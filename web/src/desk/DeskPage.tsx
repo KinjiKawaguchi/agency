@@ -58,7 +58,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
   useEffect(() => saveDrafts(drafts), [drafts])
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
-  useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).givesDraftBack ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
+  useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
 
   /** Opens the document; where the paper sits below the pile, brings it into view so the tap visibly does something. */
   const pick = useCallback(

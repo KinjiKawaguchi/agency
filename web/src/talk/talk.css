@@ -25,3 +25,12 @@
 .talk-held { margin: 0; font-style: italic; }
 .talk-meta { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin-top: 0.375rem; font-size: 0.85em; }
 .talk-status.is-refused, .talk-status.is-expired { color: var(--hold); }
+.talk-composer { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; max-width: 42rem; }
+.talk-cannot { margin: 0; }
+.talk-field { width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--panel); color: inherit; font: inherit; resize: vertical; }
+.talk-field[aria-invalid="true"] { border-color: var(--hold); }
+.talk-composer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.talk-count { margin-right: auto; }
+.talk-count.is-over, .talk-problem { color: var(--hold); }
+.talk-item.is-kept { border-style: dashed; }
+.talk-item.is-failed .talk-status { color: var(--hold); }
