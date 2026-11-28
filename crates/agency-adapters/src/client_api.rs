@@ -45,6 +45,7 @@ mod pages;
 mod push;
 mod route;
 mod telemetry;
+mod tickets;
 
 pub use admission::is_via_cloudflare;
 use admission::{caller_of, guard, is_owner_request};
@@ -139,7 +140,7 @@ fn json_body<T: serde::de::DeserializeOwned>(bytes: &Bytes, what: &str) -> Resul
 const ROUTES: &[Route] = &[Route::get(HANDOFF_PATH), Route::get(CALLBACK_PATH)];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 12] = [
+const PARTS: [&[Route]; 13] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -152,6 +153,7 @@ const PARTS: [&[Route]; 12] = [
     metrics::ROUTES,
     telemetry::ROUTES,
     claims::ROUTES,
+    tickets::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -196,6 +198,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(metrics::routes(api.clone()))
         .merge(telemetry::routes())
         .merge(claims::routes())
+        .merge(tickets::routes(api.clone()))
         .fallback(pages::page)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(middleware::from_fn_with_state(api.clone(), guard))

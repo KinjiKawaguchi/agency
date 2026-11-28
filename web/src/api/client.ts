@@ -3,12 +3,13 @@ import { labelsMadePrintable } from '../shared/printable'
 import { at, type Target } from './routes'
 import { statusOf, wholeMs, type Sample } from '../telemetry/samples'
 import { looksLikeExpiredSignIn, SignInExpiredError } from './session'
-import type { About, BudgetStatus, DecisionLog, DecisionResult, DeviceChange, DeviceChangeResult, DeviceList, DeviceRequest, DeviceRequestInput, Me, OrgDefinition, OrgHistory, OrgMembers, PushSubscription, PushSubscriptionInput, PushSubscriptionList, PushTokenInput, PushTokenList, Session, Signed, SignedDecisionInput, TeamSnapshot, TelemetryReport, TokenUsage, VapidKey } from './clientApi'
+import type { About, BudgetStatus, DecisionLog, DecisionResult, DeviceChange, DeviceChangeResult, DeviceList, DeviceRequest, DeviceRequestInput, Me, OrgChart, OrgDefinition, OrgHistory, OrgMembers, PushSubscription, PushSubscriptionInput, PushSubscriptionList, PushTokenInput, PushTokenList, Session, Signed, SignedDecisionInput, TeamSnapshot, TelemetryReport, TokenUsage, VapidKey } from './clientApi'
 import { MalformedAnswer, readEffort, readEvaluation } from './evaluationAnswers'
 import { readActivity } from './activityAnswers'
 import { readBudget } from './budgetAnswers'
 import { readMembers } from './membersAnswers'
 import { readHistory } from './historyAnswers'
+import { readOrgChart } from './orgChartAnswers'
 import type { Activity } from './activityApi'
 import type { Effort, Evaluation } from './evaluationApi'
 import type { Metrics } from './metricsApi'
@@ -94,6 +95,8 @@ export interface ApiClient {
   orgMembers: (org: string) => Promise<OrgMembers>
   /** The org's change history, oldest first, as the node works it out: at most `limit` entries after the version `after` (none: from the first), and `more` when the node left later ones out. The owner's alone (403 for anyone else, 404 for an org that is not theirs). */
   orgHistory: (org: string, page: { after?: number; limit?: number }) => Promise<OrgHistory>
+  /** Who is on the org's chart and who reports to whom, as the node works it out: its units (areas that nest, with what they hold and what waits in them) and its people and agents. 403 or 404 where the node does not give it to this viewer. */
+  orgChart: (org: string) => Promise<OrgChart>
   outcomes: (org: string, days: number) => Promise<Outcomes>
   /** How each aim's KPI stands around the day its epic shipped: owner only, as `outcomes`. */
   readings: (org: string) => Promise<Readings>
@@ -289,6 +292,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     metrics: (days, hourBuckets = false) => get<unknown>(at('GET /api/metrics', {}, { days, hourBuckets: hourBuckets ? 1 : undefined })).then(checked(readMetrics)),
     activity: (org, team, since, signal) => get<unknown>(at('GET /api/orgs/{org}/teams/{team}/activity', { org, team }, { since }), signal).then(checked(readActivity)),
     orgMembers: (org) => get<unknown>(at('GET /api/orgs/{org}/members', { org })).then(checked(readMembers)),
+    orgChart: (org) => get<unknown>(at('GET /api/orgs/{org}/chart', { org })).then(checked(readOrgChart)),
     orgHistory: (org, { after, limit }) => get<unknown>(at('GET /api/orgs/{org}/history', { org }, { after, limit })).then(checked(readHistory)),
     outcomes: (org, days) => get<unknown>(at('GET /api/orgs/{org}/outcomes', { org }, { days })).then(checked(readOutcomes)),
     readings: (org) => get<unknown>(at('GET /api/orgs/{org}/outcomes/readings', { org })).then(checked(readReadings)),

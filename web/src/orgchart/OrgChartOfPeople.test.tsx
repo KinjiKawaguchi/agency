@@ -1,0 +1,245 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createApiClient, type ApiClient } from '../api/client'
+import { createMockNode } from '../mock/node'
+import { renderApp } from '../test/render'
+import { createTestNode } from '../test/testDevice'
+
+const chartNode = () => createTestNode({ chart: 'sample' })
+
+/** The area of a unit, named by its label. */
+const area = (label: string): Promise<HTMLElement> => screen.findByRole('region', { name: label })
+
+/** The header of an area: its own, not the headers of the areas in it. */
+const header = (of: HTMLElement): HTMLElement => of.querySelector(':scope > .pc-head') as HTMLElement
+
+/** The client over a node, answering the chart's route as the test says, and listing what it was asked. */
+function clientOver(node: ReturnType<typeof createMockNode>, chart?: Response): { client: ApiClient; asked: string[] } {
+  const asked: string[] = []
+  const client = createApiClient((request) => {
+    asked.push(`${request.method} ${new URL(request.url, 'http://mock.local').pathname}`)
+    return new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/chart' && chart !== undefined ? Promise.resolve(chart.clone()) : node.handle(request)
+  })
+  return { client, asked }
+}
+
+beforeEach(() => window.localStorage.clear())
+
+describe('the org chart of people and agents', () => {
+  it('draws the units as areas that nest, each with its head, what it holds and what waits in it', async () => {
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    const product = await area('Product')
+    expect(within(header(product)).getByText('Department head: Alice')).toBeInTheDocument()
+    expect(within(header(product)).getByText('3 people, 2 agents')).toBeInTheDocument()
+    const dev = within(product).getByRole('region', { name: 'Development' })
+    expect(within(header(dev)).getByText('Department head: Development lead')).toBeInTheDocument()
+    expect(within(header(dev)).getByText('7 requests waiting')).toBeInTheDocument()
+    // The head is named by where it is drawn: a department's head, a team's lead.
+    expect(within(header(within(dev).getByRole('region', { name: 'Web' }))).getByText('Team lead: Development lead')).toBeInTheDocument()
+    // A unit is inside the unit it names as its parent, and a team inside a team.
+    expect(within(within(dev).getByRole('region', { name: 'App' })).getByRole('region', { name: 'App for iPhone' })).toBeInTheDocument()
+    expect(within(product).getByRole('region', { name: 'Studio' })).toBeInTheDocument()
+  })
+
+  it('says a unit with a team is a team, and one without a department', async () => {
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    expect(within(header(await area('App'))).getByText('Team')).toBeInTheDocument()
+    expect(within(header(await area('Studio'))).getByText('Department')).toBeInTheDocument()
+  })
+
+  it('says nothing of what waits in a unit for which the node says nothing, never 0', async () => {
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    const studio = await area('Studio')
+    expect(studio).not.toHaveTextContent(/waiting/)
+    expect(await area('Labs')).not.toHaveTextContent(/waiting/)
+  })
+
+  it('draws each person and agent as a card with what they are in that area, and who they report to', async () => {
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    const web = await area('Web')
+    const carol = within(web).getByText('Carol').closest('li') as HTMLElement
+    expect(carol).toHaveTextContent('Person')
+    expect(carol).toHaveTextContent('Reports to Development lead')
+    const appLead = within(await area('App')).getAllByText('App lead')[0]?.closest('li') as HTMLElement
+    expect(appLead).toHaveTextContent('Team lead')
+    expect(appLead).toHaveTextContent('Agent')
+    expect(appLead).toHaveTextContent('Reports to Development lead')
+    expect(within(await area('Studio')).getByText('Bob').closest('li')).toHaveTextContent('Reports to Alice')
+  })
+
+  it('draws the org’s head first in the org’s own area, with the people in no unit', async () => {
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    const chart = await screen.findByRole('group', { name: 'Organization chart' })
+    const top = chart.querySelector('.pc-org > .pc-body > .pc-cards') as HTMLElement
+    const names = [...top.querySelectorAll('.pc-name')].map((name) => name.textContent)
+    expect(names).toEqual(['Alice', 'Erin'])
+    expect(top.querySelector('li')).toHaveTextContent('Head of the organization')
+    expect(within(top).getByText('Erin').closest('li')).toHaveTextContent('Reports to Alice')
+  })
+
+  it('draws a head of several units in each of them, marked, and a copy says where they sit and has no line of its own', async () => {
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    const dev = within(await area('Development'))
+    const home = dev.getAllByText('Development lead')[0]?.closest('li') as HTMLElement
+    expect(home).toHaveTextContent('Heads 2 units')
+    expect(home).not.toHaveClass('is-copy')
+    expect(home).toHaveTextContent('Department head')
+    const copy = within(await area('Web')).getAllByText('Development lead')[0]?.closest('li') as HTMLElement
+    expect(copy).toHaveClass('is-copy')
+    expect(copy).toHaveTextContent('Heads 2 units')
+    expect(copy).toHaveTextContent('Team lead')
+    expect(copy).toHaveTextContent('Sits in Development')
+    expect(copy).not.toHaveTextContent('Reports to')
+    // The org's head heads the org and Product: marked the same.
+    const alice = (await screen.findAllByText('Alice')).map((one) => one.closest('li')).filter((one): one is HTMLLIElement => one instanceof HTMLLIElement)
+    expect(alice.filter((card) => card.textContent?.includes('Heads 2 units'))).toHaveLength(2)
+  })
+
+  it('marks a unit whose harness names a lead other than its head, by the lead’s name in the org when the node gives it', async () => {
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    expect(await within(await area('Web')).findByText('The team’s runtime says its lead is Carol')).toBeInTheDocument()
+    expect(within(await area('App')).queryByText(/runtime says/)).not.toBeInTheDocument()
+  })
+
+  it('names the head of a unit that names none: nobody', async () => {
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    expect(within(await area('Studio')).getByText('No head')).toBeInTheDocument()
+  })
+
+  it('folds a unit on the viewer’s own act, and a folded unit still says what it holds and what waits in it', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    const dev = await area('Development')
+    expect(within(dev).getByRole('region', { name: 'App' })).toBeInTheDocument()
+    await user.click(within(dev).getByRole('button', { name: 'Fold Development' }))
+    expect(within(dev).queryByRole('region', { name: 'App' })).not.toBeInTheDocument()
+    expect(within(dev).queryByText('Carol')).not.toBeInTheDocument()
+    expect(within(header(dev)).getByText('7 requests waiting')).toBeInTheDocument()
+    expect(within(header(dev)).getByText('1 person, 2 agents')).toBeInTheDocument()
+    const toggle = within(dev).getByRole('button', { name: 'Unfold Development' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(within(dev).getByRole('region', { name: 'App' })).toBeInTheDocument()
+  })
+
+  it('starts with every unit open, and folds or opens them all', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: createTestNode({ chart: 'large' }), enrolled: true })
+    await area('Department 1')
+    expect(screen.getAllByRole('button', { name: /^Fold (?!all)/ }).length).toBeGreaterThan(20)
+    expect(screen.queryByRole('button', { name: /^Unfold (?!all)/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unfold all' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Fold all' }))
+    expect(screen.queryByRole('button', { name: /^Fold (?!all)/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fold all' })).toBeDisabled()
+    expect((await screen.findAllByRole('button', { name: /^Unfold (?!all)/ })).length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: 'Unfold all' }))
+    expect(screen.queryByRole('button', { name: /^Unfold (?!all)/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps what the viewer folded in this browser, and starts open where there is nothing kept', async () => {
+    const user = userEvent.setup()
+    const first = renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    await user.click(within(await area('Studio')).getByRole('button', { name: 'Fold Studio' }))
+    first.unmount()
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    expect(await screen.findByRole('button', { name: 'Unfold Studio' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fold Development' })).toBeInTheDocument()
+  })
+
+  it('reads right when the browser keeps nothing, or keeps what is not a list', async () => {
+    window.localStorage.setItem('agency.orgchart.folded.acme', '{not json')
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    expect(await screen.findByRole('button', { name: 'Fold Studio' })).toBeInTheDocument()
+  })
+
+  it('draws a line for each of the reports to, over the areas, and fewer when a unit folds them away', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    await area('Product')
+    const lines = (): number => document.querySelectorAll('.pc-lines path').length
+    await waitFor(() => expect(lines()).toBe(5))
+    await user.click(screen.getByRole('button', { name: 'Fold Development' }))
+    // The lines of the cards inside it are gone, and the one that went from it to Alice now starts at its header.
+    await waitFor(() => expect(lines()).toBe(3))
+  })
+
+  it('says in words, on each card, who it reports to, since a line is not the only way to read it', async () => {
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    await area('Product')
+    expect(screen.getAllByText(/^Reports to /).length).toBe(5)
+  })
+
+  it('reads in Japanese: the owner’s words for the roles, the mark of a head of several, and who it reports to', async () => {
+    renderApp({ path: '/org', node: chartNode(), enrolled: true, locale: 'ja' })
+    const web = await area('Web')
+    expect(within(web).getAllByText('リーダー').length).toBeGreaterThan(0)
+    expect(within(await area('Development')).getAllByText('部長').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('組織の長').length).toBe(1)
+    expect(screen.getAllByText('2 つを兼務').length).toBe(4)
+    expect(within(web).getByText('報告先: Development lead')).toBeInTheDocument()
+    expect(within(header(await area('Product'))).getByText('部長: Alice')).toBeInTheDocument()
+    expect(within(header(web)).getByText('リーダー: Development lead')).toBeInTheDocument()
+    expect(within(header(await area('Product'))).getByText('組織のメンバー 3 人、AI エージェント 2 体')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Development を畳む' })).toBeInTheDocument()
+  })
+})
+
+describe('where the chart of people and agents is not given', () => {
+  it('is the chart of departments and teams, for a node that does not list the capability, and the node is not asked for the chart', async () => {
+    const { client, asked } = clientOver(createTestNode())
+    renderApp({ path: '/org', client, enrolled: true })
+    expect(await screen.findByText('Led by Alice')).toBeInTheDocument()
+    expect(asked).toContain('GET /api/about')
+    expect(asked).not.toContain('GET /api/orgs/acme/chart')
+  })
+
+  it('is the chart of departments and teams where the node says it does not give it to this viewer (403, 404)', async () => {
+    for (const status of [403, 404]) {
+      const { client } = clientOver(chartNode(), new Response(JSON.stringify({ error: 'No.' }), { status, headers: { 'content-type': 'application/json' } }))
+      const view = renderApp({ path: '/org', client, enrolled: true })
+      expect(await screen.findByText('Led by Alice')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
+  it('says a failure of the chart in place, with the reason, and does not draw the other chart over it', async () => {
+    const { client } = clientOver(chartNode(), new Response(JSON.stringify({ error: 'The node is down.' }), { status: 503, headers: { 'content-type': 'application/json' } }))
+    renderApp({ path: '/org', client, enrolled: true, retryDelays: [] })
+    expect(await screen.findByRole('alert')).toHaveTextContent('The node is down.')
+    expect(screen.queryByText('Led by Alice')).not.toBeInTheDocument()
+  })
+
+  it('shows a skeleton until the node answers, not an empty chart', async () => {
+    renderApp({ path: '/org', node: chartNode(), enrolled: true })
+    expect(screen.queryByText('Nobody is on this chart yet.')).not.toBeInTheDocument()
+    await area('Product')
+  })
+
+  it('refuses an answer it cannot draw, as a failure', async () => {
+    const answer = new Response(JSON.stringify({ org: 'acme', label: 'Acme', version: 1, units: [{ id: 'a', label: 'A', parent: 'missing', holds: { people: 0, agents: 0 } }], members: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
+    const { client } = clientOver(chartNode(), answer)
+    renderApp({ path: '/org', client, enrolled: true, retryDelays: [] })
+    expect(await screen.findByRole('alert')).toHaveTextContent('bad unit before its parent')
+  })
+
+  it('asks a member the node hosts nothing, the node’s own words about itself included: the owner’s page is not opened for them', async () => {
+    const node = createMockNode({ chart: 'sample', guest: { member: 'carol', label: 'Carol' } })
+    const { client, asked } = clientOver(node)
+    renderApp({ path: '/org', client, enrolled: true })
+    await screen.findByRole('heading', { name: /./, level: 1 })
+    await waitFor(() => expect(asked).toContain('GET /api/me'))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(asked).not.toContain('GET /api/about')
+    expect(asked).not.toContain('GET /api/orgs/acme/chart')
+  })
+
+  it('leaves the chart of every org as it is: orgs side by side, each opening its own chart of people', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: createTestNode({ chart: 'sample', moreOrgs: true }), enrolled: true })
+    const all = await screen.findByRole('group', { name: 'Chart of every organization' })
+    await user.click(within(all).getAllByRole('link').find((link) => link.textContent?.includes('OrganizationAcme')) as HTMLElement)
+    expect(await area('Product')).toBeInTheDocument()
+  })
+})

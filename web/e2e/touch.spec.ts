@@ -96,9 +96,10 @@ for (const route of ROUTES) {
     await expect(page.locator(route.ready).first()).toBeVisible()
     // Every line of text gets a word with no place to break, as a path or an id has. A time, a status
     // word, and a percentage are short values we format ourselves, so they are left as they are.
+    // The menus are our own words, never an id or a path; they wrap onto rows, and every entry is held in sight by menu-ja.spec.ts.
     await page.evaluate(() => {
       for (const element of Array.from(document.querySelectorAll('main *, .appbar *'))) {
-        if (element.children.length === 0 && (element.textContent ?? '').trim() !== '' && element.closest('select, option, button, table, .stamp-time, .decided-tag, .fund-pct, .fund-left') === null) {
+        if (element.children.length === 0 && (element.textContent ?? '').trim() !== '' && element.closest('select, option, button, table, .mainnav, .subnav, .stamp-time, .decided-tag, .fund-pct, .fund-left') === null) {
           element.textContent = `${element.textContent} ${'x'.repeat(70)}`
         }
       }

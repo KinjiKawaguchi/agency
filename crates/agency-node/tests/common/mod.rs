@@ -394,3 +394,23 @@ pub fn read_delivery_on(alice: &Running, host: &str) {
         })
         .unwrap();
 }
+
+/// The `agency` binary on the data directory `dir`, with a configuration of its own beside `dir`
+/// (`XDG_CONFIG_HOME`), so that what a command keeps there, such as an org's root key, never goes into the
+/// configuration of the account the tests run as. Every test that runs the binary starts it here
+/// (`binary_keeps_to_test_dirs.rs`).
+pub fn agency_in(dir: &std::path::Path) -> std::process::Command {
+    let name = dir
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_agency"));
+    command
+        .env(
+            "XDG_CONFIG_HOME",
+            dir.with_file_name(format!("{name}-config")),
+        )
+        .arg("--dir")
+        .arg(dir);
+    command
+}

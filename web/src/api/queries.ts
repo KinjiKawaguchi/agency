@@ -85,6 +85,9 @@ export const evaluationQuery = (api: ApiClient, org: string, days: number) =>
 
 /** An org's members, devices, open seats and what waits for the root key: the owner's. */
 export const membersQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['members', org], queryFn: () => api.orgMembers(org), staleTime: 2 * POLL_MS })
+/** An org's chart of people and agents, as the node works it out. */
+export const orgChartQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['org-chart', org], queryFn: () => api.orgChart(org), staleTime: 2 * POLL_MS })
+
 /** How many entries of an org's history one read asks for: the node's own default, so a page is what the node gives when asked for none. */
 export const HISTORY_PAGE = 200
 
