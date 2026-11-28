@@ -1,13 +1,13 @@
 //! `agency status` and `sync`: what this node is and holds, and one pass of what it does in the background;
 //! and the warnings about teams placed elsewhere, which `serve` also writes to the log.
-use crate::{dept_cli, kpi_cli, peer_cli, seat_cli, seen_cli};
+use crate::{dept_cli, kpi_cli, peer_cli, seat_cli, seen_cli, unit_cli};
 use agency_adapters::files::DataDir;
 use agency_core::invites::{finish_joins, Joined};
 use agency_core::outbox::{deliver_due, pending};
 use agency_core::{orgs, Node};
 use anyhow::Result;
 
-pub fn status(node: &Node, data: &DataDir) {
+pub async fn status(node: &Node, data: &DataDir) {
     let releases = agency_adapters::runtime_releases::read(data);
     let config = node.config();
     println!(
@@ -87,6 +87,7 @@ pub fn status(node: &Node, data: &DataDir) {
             .chain(kpi_cli::kpi_lines(&doc.body))
             .chain(seat_cli::seat_lines(&doc.body))
             .chain(peer_cli::peer_lines(node, &doc.body.org))
+            .chain(lead_lines(node, &doc.body).await)
         {
             println!("{line}");
         }
@@ -130,6 +131,23 @@ pub fn status(node: &Node, data: &DataDir) {
             parcel.attempts,
             parcel.last_error.unwrap_or_default()
         );
+    }
+}
+
+/// Where a hosted team's runtime differs from who the org names for the unit, for an org written in units. The chart
+/// holds the comparison; a runtime that does not answer in time says nothing here.
+async fn lead_lines(node: &Node, body: &agency_proto::OrgDefinition) -> Vec<String> {
+    let has_team_here = body.is_in_units()
+        && body
+            .teams()
+            .any(|team| node.hosted(&body.org, &team.id).is_some());
+    if !has_team_here {
+        return vec![];
+    }
+    let asked = agency_core::org_chart::org_chart(node, &body.org);
+    match tokio::time::timeout(std::time::Duration::from_secs(10), asked).await {
+        Ok(Ok(chart)) => unit_cli::lead_lines(&chart),
+        _ => vec![],
     }
 }
 

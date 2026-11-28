@@ -403,20 +403,19 @@ pub(crate) fn amend_with(
 pub fn add_team(node: &Node, org: &Id, team: TeamPlace) -> Result<SignedOrg> {
     amend(node, org, |body| {
         if let Some(department) = &team.department {
-            if body.group(department).is_none() {
+            if !body.may_hold(department) {
                 return Err(Error::not_found(format!(
                     "no department {department} in org {org}"
                 )));
             }
         }
-        if body.team(&team.id).is_some() {
+        if body.team(&team.id).is_some() || body.is_unit_id_taken(&team.id) {
             return Err(Error::new(
                 ErrorKind::Conflict,
                 format!("team {} already exists", team.id),
             ));
         }
-        body.teams_mut().push(team);
-        Ok(())
+        body.put_team(team).map_err(Error::bad_request)
     })
 }
 
@@ -426,9 +425,7 @@ pub fn add_team(node: &Node, org: &Id, team: TeamPlace) -> Result<SignedOrg> {
 pub fn move_team(node: &Node, org: &Id, team: &Id, origin: String) -> Result<SignedOrg> {
     amend(node, org, |body| {
         let place = body
-            .teams_mut()
-            .iter_mut()
-            .find(|place| &place.id == team)
+            .team(team)
             .ok_or_else(|| Error::not_found(format!("team {team} is not in org {org}")))?;
         if place.node == origin {
             return Err(Error::new(
@@ -436,8 +433,8 @@ pub fn move_team(node: &Node, org: &Id, team: &Id, origin: String) -> Result<Sig
                 format!("team {team} is already at {origin}"),
             ));
         }
-        place.node = origin;
-        Ok(())
+        body.put_team(place.with_node(origin))
+            .map_err(Error::bad_request)
     })
 }
 
@@ -496,6 +493,7 @@ pub fn unknown_addressees(node: &Node) -> Vec<UnknownAddressee> {
                 .people
                 .iter()
                 .any(|one| &one.id == id || one.formerly.contains(id))
+                || body.agents().iter().any(|one| &one.id == id)
                 || body.seats.iter().any(|one| &one.id == id)
                 || body.externals.iter().any(|one| &one.id == id);
             if !is_known {

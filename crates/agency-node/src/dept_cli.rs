@@ -8,11 +8,11 @@ use agency_proto::Id;
 use anyhow::Result;
 use clap::Args;
 
-fn id(raw: &str) -> Result<Id> {
+pub(crate) fn id(raw: &str) -> Result<Id> {
     Id::parse(raw).map_err(anyhow::Error::msg)
 }
 
-fn optional(raw: Option<&str>) -> Result<Option<Id>> {
+pub(crate) fn optional(raw: Option<&str>) -> Result<Option<Id>> {
     raw.map(id).transpose()
 }
 
@@ -79,11 +79,11 @@ pub struct TeamDept {
     none: bool,
 }
 
-fn report(what: String, doc: &SignedOrg) {
+pub(crate) fn report(what: String, doc: &SignedOrg) {
     println!("{what} (version {})", doc.body.version);
 }
 
-fn cleared_or(is_cleared: bool, value: Option<&str>) -> Result<Option<Option<Id>>> {
+pub(crate) fn cleared_or(is_cleared: bool, value: Option<&str>) -> Result<Option<Option<Id>>> {
     if is_cleared {
         return Ok(Some(None));
     }
@@ -185,7 +185,7 @@ pub struct TeamPlanArgs {
     debt: Option<u32>,
     #[arg(long, required_unless_present = "none")]
     incident: Option<u32>,
-    /// The weekly spend the org intends, in whole US dollars at API prices
+    /// The weekly spend the org intends, in whole US dollars at API prices (at most 1000000)
     #[arg(long, required_unless_present = "none")]
     weekly_budget_usd: Option<u32>,
     #[arg(long)]

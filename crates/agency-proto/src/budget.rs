@@ -40,9 +40,11 @@ pub struct BudgetPart {
 #[serde(rename_all = "camelCase")]
 #[ts(export, optional_fields)]
 pub struct OrgBudget {
-    /// The sum of the weekly budgets of the teams that have a plan; left out when none has.
+    /// The sum of the weekly budgets of the teams that have a plan; left out when none has. A sum of 32-bit
+    /// budgets, so it is 64 bits wide.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cap_usd: Option<u32>,
+    #[ts(optional, type = "number")]
+    pub cap_usd: Option<u64>,
     /// What those teams spent this week, the ones whose usage was read.
     pub spent_usd: f64,
     pub state: BudgetState,
