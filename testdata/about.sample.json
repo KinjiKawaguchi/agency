@@ -35,6 +35,7 @@
     "claimLinks",
     "viewUnchanged",
     "orgUnits",
-    "tickets"
+    "tickets",
+    "prioritize"
   ]
 }
