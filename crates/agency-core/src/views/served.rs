@@ -57,10 +57,18 @@ pub async fn hosted_view(
         Some(definition) => answers_for(definition, &hosted, &reader.id),
         None => vec![],
     };
+    let may_message = hosted.owner == reader.id;
+    // A wrong `talk` setting takes none: messages to the team's agents are off, and the owner is told so.
+    let takes_custody = match may_message {
+        true => hosted.talk_custody().unwrap_or_default(),
+        false => vec![],
+    };
     Ok(FederatedView {
         view,
         viewer: viewer_name(&hosted, &reader.id),
         answers_for,
+        may_message,
+        takes_custody,
     })
 }
 
