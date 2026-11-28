@@ -432,3 +432,59 @@ pub fn agency_in(dir: &std::path::Path) -> std::process::Command {
         .arg(dir);
     command
 }
+
+/// Writes the org as its root signs it when it moves it to units: the next version of what `alice` has, with
+/// `units` and `agents` (JSON, as the definition writes them), each person in the unit `places` gives for their
+/// id (`elsewhere` for the others) and each seat in `elsewhere`. Every other word of the definition stays. It
+/// goes to the store as it is: the other nodes do not take a definition in units yet.
+pub fn put_org_in_units(
+    alice: &Running,
+    units: Value,
+    agents: Value,
+    places: &[(&str, &str)],
+    elsewhere: &str,
+) {
+    use agency_proto::org::OrgDefinition;
+    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut body = serde_json::to_value(&current.body).unwrap();
+    let object = body.as_object_mut().unwrap();
+    object.remove("departments");
+    object.remove("teams");
+    object.insert("shape".into(), serde_json::json!(2));
+    object.insert("units".into(), units);
+    object.insert("agents".into(), agents);
+    for person in object["people"].as_array_mut().unwrap() {
+        // An account that only hosts teams, named `*-node`, has no unit and is marked as one.
+        if person["id"].as_str().unwrap().ends_with("-node") {
+            person.as_object_mut().unwrap().remove("department");
+            person["kind"] = serde_json::json!("node");
+            continue;
+        }
+        let unit = places
+            .iter()
+            .find(|(who, _)| *who == person["id"].as_str().unwrap())
+            .map_or(elsewhere, |(_, unit)| *unit);
+        person.as_object_mut().unwrap().remove("department");
+        person["unit"] = serde_json::json!(unit);
+    }
+    for seat in object
+        .get_mut("seats")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        seat.as_object_mut().unwrap().remove("department");
+        seat["unit"] = serde_json::json!(elsewhere);
+    }
+    object["version"] = serde_json::json!(current.body.version + 1);
+    object["prev"] = serde_json::json!(current.digest());
+    let moved: OrgDefinition = serde_json::from_value(body).unwrap();
+    let signed = agency_proto::Signed::sign(
+        agency_proto::Kind::Org,
+        moved,
+        id("alice"),
+        alice.node.key(),
+    )
+    .unwrap();
+    alice.node.store().save_org(&signed).unwrap();
+}
