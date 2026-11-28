@@ -1,5 +1,7 @@
 import type { BudgetPart, BudgetStatus } from '../api/clientApi'
 import { useI18n } from '../i18n'
+import '../i18n/areas/org'
+import '../i18n/areas/evaluation'
 
 /**
  * A team's weekly budget as the node computed it: this week from Monday, what was spent, the cap, and the node's own state (`ok`, `warning`,

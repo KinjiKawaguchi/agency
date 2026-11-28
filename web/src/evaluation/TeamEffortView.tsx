@@ -6,6 +6,7 @@ import { TeamBudget } from './TeamBudget'
 import { Columns } from './Columns'
 import { EFFORT_COLORS, EFFORT_TYPES, pointsFromPlan, sharesOf, shownShare, totalCost } from './effort'
 import { daysEnding, niceMax } from './series'
+import '../i18n/areas/evaluation'
 
 /** What is known of the team's plan: the org definition it is in is still being read (`loading`), could not be read, or states it (or does not). */
 export type PlanState = { kind: 'stated'; plan: TeamPlan } | { kind: 'none' } | { kind: 'loading' } | { kind: 'unreadable' }

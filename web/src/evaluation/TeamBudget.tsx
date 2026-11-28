@@ -6,6 +6,7 @@ import { aboutQuery, budgetQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { BudgetMeter } from './BudgetMeter'
+import '../i18n/areas/evaluation'
 
 /**
  * A team's weekly budget. A node that lists the `budget` capability says it: the meter shows that answer. A node that does not is not asked,

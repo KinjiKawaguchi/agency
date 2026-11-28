@@ -1,5 +1,6 @@
 import type { OrgMember } from '../api/clientApi'
 import { useI18n } from '../i18n'
+import '../i18n/areas/members'
 
 /** One member of the org: who they are, how they are listed, and the devices that sign for them. */
 export function MemberCard({ member }: { member: OrgMember }) {

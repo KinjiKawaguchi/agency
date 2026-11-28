@@ -8,6 +8,8 @@ import { useI18n } from '../i18n'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { formatKpiValue } from './format'
 import { replacedIn } from './numberInput'
+import '../i18n/areas/outcomes'
+import '../i18n/areas/evaluation'
 
 /** Every number entered for a KPI, newest first, with where it came from; one that a later entry for its day replaced is marked, not hidden. */
 export function NumberHistory({ org, kpi }: { org: string; kpi: KpiInfo }) {

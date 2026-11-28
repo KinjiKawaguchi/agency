@@ -5,6 +5,7 @@ import type { PersonStatus } from '../api/teamview'
 import { useI18n } from '../i18n'
 import { Face } from './Face'
 import { presenceOf } from './state'
+import '../i18n/areas/people'
 
 /** How many refs a person's card shows before the rest fold away. */
 const HELD_SHOWN = 6

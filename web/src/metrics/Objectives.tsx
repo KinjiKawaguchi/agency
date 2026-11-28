@@ -2,6 +2,7 @@ import type { Objective } from '../api/metricsApi'
 import { useI18n } from '../i18n'
 import { groupName } from './groupName'
 import { useBoundText } from './useBound'
+import '../i18n/areas/metrics'
 
 /** The objectives the operator set, and what the node says of each: it is the node that compares, so this only says it. */
 export function Objectives({ objectives }: { objectives: readonly Objective[] }) {

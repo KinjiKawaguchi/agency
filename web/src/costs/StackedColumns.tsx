@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n'
 import type { Column, Series } from './usage'
+import '../i18n/areas/costs'
 
 interface StackedColumnsProps {
   columns: readonly Column[]

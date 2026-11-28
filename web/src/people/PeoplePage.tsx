@@ -10,6 +10,7 @@ import { ReplicaNotice } from '../shared/ReplicaNotice'
 import { TeamFailed } from '../shared/TeamFailed'
 import { WorkList } from './WorkList'
 import './people.css'
+import '../i18n/areas/people'
 
 function TeamSection({ team }: { team: Team }) {
   const { t } = useI18n()
