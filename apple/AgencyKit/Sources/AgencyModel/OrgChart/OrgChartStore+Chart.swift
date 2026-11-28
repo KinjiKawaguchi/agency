@@ -1,0 +1,103 @@
+import AgencyAPI
+import Foundation
+
+/// The chart of people and agents in units: asked of a node that lists `orgChart`, drawn from what it answers.
+extension OrgChartStore {
+    /// What is known of one org's chart.
+    public enum ChartState: Equatable, Sendable {
+        /// Asked, and not answered yet.
+        case loading
+        case ready(OrgChartAnswer)
+        /// The node does not serve the chart: the org is drawn from its definition.
+        case unavailable
+        case failed(String)
+    }
+
+    /// The state of the chart of the one org drawn; `nil` when every org is drawn, or none.
+    public var chartState: ChartState? {
+        guard !isAll, let org else { return nil }
+        return chartStates[org.id]
+    }
+
+    /// The chart of people and agents is what the screen draws, whatever its state; the definition's chart is for a node without it.
+    public var usesChart: Bool {
+        guard let state = chartState else { return false }
+        return state != .unavailable
+    }
+
+    /// The chart of the org drawn, with its units folded as they are.
+    public var drawing: ChartDrawing? {
+        guard case .ready(let chart)? = chartState else { return nil }
+        return ChartDrawing(chart, folded: folds[chart.org] ?? [])
+    }
+
+    /// Folds a unit of the org drawn, or opens it when it is folded.
+    public func toggleFold(_ unit: String) {
+        guard case .ready(let chart)? = chartState else { return }
+        var folded = folds[chart.org] ?? []
+        if !folded.insert(unit).inserted { folded.remove(unit) }
+        folds[chart.org] = folded
+    }
+
+    /// Folds every unit that has something in it, or opens them all.
+    public func foldAll(_ isFolded: Bool) {
+        guard case .ready(let chart)? = chartState else { return }
+        folds[chart.org] = isFolded ? Set(ChartDrawing(chart, folded: []).foldable) : []
+    }
+
+    /// Waits for the read that `choose` started, for a test.
+    public func chartSettled() async { await chartTask?.value }
+
+    func startReadingChart() {
+        guard !isAll, let id = org?.id else { return }
+        // At once, so that the screen of an org not asked yet is loading and never the definition's chart for a frame.
+        if chartStates[id] == nil { chartStates[id] = .loading }
+        chartTask = Task { await readChart(of: id) }
+    }
+
+    func readDrawnChart() async {
+        guard !isAll, let id = org?.id else { return }
+        await readChart(of: id)
+    }
+
+    /// Reads the chart of one org: the capability first, then the chart. An answer that is no longer the latest read of the org is dropped; a
+    /// chart that was read stays on screen when a later read fails.
+    func readChart(of org: String) async {
+        let read = (chartReads[org] ?? 0) + 1
+        chartReads[org] = read
+        if chartStates[org] == nil { chartStates[org] = .loading }
+        let state = await askForChart(of: org)
+        guard chartReads[org] == read, let state else { return }
+        switch (state, chartStates[org]) {
+        case (.failed, .ready?): break
+        default: chartStates[org] = state
+        }
+    }
+
+    /// `nil` when the read was cancelled and says nothing.
+    private func askForChart(of org: String) async -> ChartState? {
+        let (source, retry) = (self.source, self.retry)
+        do {
+            let about = try await knownAbout()
+            guard about.has(.orgChart) else { return .unavailable }
+            return .ready(try await retry.run { try await source.orgChart(org: org) })
+        } catch NodeError.http(404, _) {
+            return .unavailable
+        } catch where DeskStore.isCancelled(error) {
+            return nil
+        } catch {
+            if TeamFailure(error: error).signInEnded { needsSignIn = true }
+            return .failed(DeskStore.reason(error))
+        }
+    }
+
+    /// What the node says of itself: asked until it has answered, then kept. A node without the route has no capabilities.
+    private func knownAbout() async throws -> About {
+        if let nodeAbout { return nodeAbout }
+        let (source, retry) = (self.source, self.retry)
+        let said: About
+        do { said = try await retry.run { try await source.about() } } catch NodeError.http(404, _) { said = About(capabilities: []) }
+        nodeAbout = said
+        return said
+    }
+}

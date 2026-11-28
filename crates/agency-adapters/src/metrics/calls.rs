@@ -193,6 +193,20 @@ impl<P: Peers> Peers for TimedPeers<P> {
         .await
     }
 
+    async fn get_tickets(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Tickets, PeerError> {
+        self.call(
+            "peer get_tickets",
+            node,
+            self.inner.get_tickets(node, path, auth),
+        )
+        .await
+    }
+
     async fn get_about(&self, node: &str, path: &str, auth: &ReadAuth) -> Result<About, PeerError> {
         self.call(
             "peer get_about",

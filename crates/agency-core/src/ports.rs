@@ -443,6 +443,13 @@ pub trait Peers: Send + Sync {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<Effort, PeerError>;
+    /// A team's tickets, from the node it runs on.
+    async fn get_tickets(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Tickets, PeerError>;
     /// What another node says about itself (`routes::about`), by a member's signed read.
     async fn get_about(&self, node: &str, path: &str, auth: &ReadAuth) -> Result<About, PeerError>;
     async fn get_definition(

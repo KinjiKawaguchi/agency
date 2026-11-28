@@ -41,6 +41,8 @@ public struct About: Decodable, Equatable, Sendable {
         case pushDevice
         /// The node serves a team's weekly budget status (`GET /api/orgs/<org>/teams/<team>/budget`).
         case budget
+        /// The node serves an org's chart of people and agents in units (`GET /api/orgs/<org>/chart`).
+        case orgChart
     }
 }
 

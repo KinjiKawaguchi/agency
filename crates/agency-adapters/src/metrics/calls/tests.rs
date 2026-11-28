@@ -89,6 +89,9 @@ impl Peers for FakePeers {
     async fn get_effort(&self, _: &str, _: &str, _: &ReadAuth) -> Result<Effort, PeerError> {
         self.fail().await
     }
+    async fn get_tickets(&self, _: &str, _: &str, _: &ReadAuth) -> Result<Tickets, PeerError> {
+        self.fail().await
+    }
     async fn get_about(&self, _: &str, _: &str, _: &ReadAuth) -> Result<About, PeerError> {
         self.fail().await
     }
