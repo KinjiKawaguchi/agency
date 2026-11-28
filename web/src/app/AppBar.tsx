@@ -123,7 +123,7 @@ export function AppBar() {
           <span className="brand-seal" aria-hidden="true" />
           {t.app.name}
         </Link>
-        {nodeName === undefined ? null : <Link className="node-chip" to="/devices" title={t.devices.homeNodes.title}>{nodeName}</Link>}
+        {nodeName === undefined ? null : <Link className="node-chip" to="/devices" title={t.devices.homeNodeTitle}>{nodeName}</Link>}
         <nav className="mainnav" aria-label={t.nav.label}>
           {groups.map((group) => (
             <Link key={group.key} to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'} aria-current={group === current ? 'page' : undefined}>

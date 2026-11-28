@@ -15,6 +15,7 @@ import { QueuedDecisions } from './QueuedDecisions'
 import { queuedCount } from './queuedCount'
 import { isRemovable, removalPlanOf, removeChangeFor, type RemovalPlan } from './removal'
 import { useReplaceDeviceKey } from './useDeviceKey'
+import '../i18n/areas/devicesPage'
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
@@ -31,7 +32,7 @@ interface Props {
  */
 export function RemoveDevice({ device, list, ownKey }: Props) {
   const { t } = useI18n()
-  const words = t.devices.remove
+  const words = t.devicesPage.remove
   const plan = removalPlanOf(list, device.publicKey, ownKey.publicKey)
   const [isAsking, setAsking] = useState(false)
   const [told, setTold] = useState<readonly string[]>([]) /* stand-in-ok(device): what this click was told by the node, kept in this row */
@@ -69,7 +70,7 @@ export const keptBy = (plan: RemovalPlan, entries: readonly OutboxEntry[]): numb
 
 function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'device' | 'ownKey'> & { plan: RemovalPlan; onDone: (messages: readonly string[]) => void; onCancel: () => void }) {
   const { t } = useI18n()
-  const words = t.devices.remove
+  const words = t.devicesPage.remove
   const api = useApi()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -83,7 +84,7 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
   const pendingWords = `${words.pendingRoot[0]}agency root-sign${words.pendingRoot[1]}`
   const remove = useMutation({
     mutationFn: async () => {
-      if (me.data === undefined) throw new Error(t.devices.accountUnknown)
+      if (me.data === undefined) throw new Error(t.devicesPage.accountUnknown)
       const fresh = removalPlanOf(await queryClient.fetchQuery({ ...devicesQuery(api), staleTime: 0 }), device.publicKey, ownKey.publicKey)
       // Already gone from every org that listed it: nothing is left to sign.
       if (fresh.orgs.length === 0) {

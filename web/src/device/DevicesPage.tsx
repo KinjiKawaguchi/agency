@@ -24,6 +24,7 @@ import { answerOf } from '../rootchange/changes'
 import { RemoveDevice } from './RemoveDevice'
 import { useDeviceKey } from './useDeviceKey'
 import './device.css'
+import '../i18n/areas/devicesPage'
 
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
@@ -39,9 +40,9 @@ function AskToBeAdded({ deviceKey, onAsk }: { deviceKey: DeviceKey; onAsk: () =>
   })
   return (
     <>
-      <p className="device-lead">{t.devices.notAdded}</p>
+      <p className="device-lead">{t.devicesPage.notAdded}</p>
       <label className="device-field">
-        <span>{t.devices.labelField}</span>
+        <span>{t.devicesPage.labelField}</span>
         <input type="text" value={label} maxLength={80} onChange={(event) => setLabel(event.target.value)} />
       </label>
       <button className="btn primary" type="button" disabled={ask.isPending || label.trim() === ''} onClick={() => {
@@ -49,9 +50,9 @@ function AskToBeAdded({ deviceKey, onAsk }: { deviceKey: DeviceKey; onAsk: () =>
         onAsk()
         ask.mutate()
       }}>
-        {ask.isPending ? t.devices.asking : t.devices.ask}
+        {ask.isPending ? t.devicesPage.asking : t.devicesPage.ask}
       </button>
-      {ask.error === null ? null : <p className="device-invalid" role="alert">{t.devices.askFailed(messageOf(ask.error))}</p>}
+      {ask.error === null ? null : <p className="device-invalid" role="alert">{t.devicesPage.askFailed(messageOf(ask.error))}</p>}
     </>
   )
 }
@@ -66,19 +67,19 @@ function ThisDevice({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceLis
   const kept: KeyKeeping = useKeyKeeping({ isEnrolled: enrollment.status === 'enrolled' })
   return (
     <section className="device-card">
-      <h2 className="sub-head">{t.devices.thisDevice}</h2>
+      <h2 className="sub-head">{t.devicesPage.thisDevice}</h2>
       <KeyKeepingNotes keeping={kept.keeping} isLost={kept.isLost} />
-      <PairingCode code={deviceKey.pairingCode} label={t.devices.codeLabel} large={enrollment.status === 'pending'} />
+      <PairingCode code={deviceKey.pairingCode} label={t.devicesPage.codeLabel} large={enrollment.status === 'pending'} />
       {enrollment.status === 'none' ? <AskToBeAdded deviceKey={deviceKey} onAsk={kept.ask} /> : null}
       {enrollment.status === 'pending' ? (
         <>
-          <p className="device-lead" role="status">{t.devices.waitingLead}</p>
+          <p className="device-lead" role="status">{t.devicesPage.waitingLead}</p>
           <ApprovalSteps list={list} publicKey={deviceKey.publicKey} />
         </>
       ) : null}
       {enrollment.status === 'enrolled' ? (
         <p className="device-lead" role="status">
-          {t.devices.added} {t.devices.addedAs(enrollment.deviceId)}
+          {t.devicesPage.added} {t.devicesPage.addedAs(enrollment.deviceId)}
         </p>
       ) : null}
     </section>
@@ -91,20 +92,20 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
   const queryClient = useQueryClient()
   const toast = useToast()
   const me = useQuery(meQuery(api))
-  const pendingWords = `${t.devices.pendingRoot[0]}agency root-sign${t.devices.pendingRoot[1]}`
+  const pendingWords = `${t.devicesPage.pendingRoot[0]}agency root-sign${t.devicesPage.pendingRoot[1]}`
   const [heldHere, setHeld] = useState<readonly string[]>([]) /* stand-in-ok(device): what this click was told by the node, kept in this card; the node's own answer is read from `Me` below */
   // What this click was told, or else what the node says it holds: so that a reload does not offer the same approval again.
   const held = heldHere.length > 0 ? heldHere : me.data !== undefined && isHeldFor(me.data, request) ? [pendingWords] : []
   const confirm = useMutation({
     mutationFn: async () => {
-      if (me.data === undefined) throw new Error(t.devices.accountUnknown)
+      if (me.data === undefined) throw new Error(t.devicesPage.accountUnknown)
       // Each org holds its own list of devices, so the new device is added to every org that lacks it,
       // and only an org that holds this device's key accepts its signature.
       const orgs = orgsLacking(list, request.publicKey).flatMap((org) => {
         const signerId = deviceIdIn(list, deviceKey.publicKey, org)
         return signerId === undefined ? [] : [{ org, signerId }]
       })
-      if (orgs.length === 0) throw new Error(t.devices.nowhereToAdd)
+      if (orgs.length === 0) throw new Error(t.devicesPage.nowhereToAdd)
       const waiting: string[] = []
       for (const { org, signerId } of orgs) {
         const result = await api.submitDeviceChange(await signChange(deviceKey, signerId, addChangeFor(request, org, me.data.account.id, new Date())))
@@ -118,18 +119,18 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
     },
     // A change the root key's node holds for its owner is neither added nor refused: it is said as it is, not as a success.
     onSuccess: (waiting) => {
-      if (waiting.length === 0) toast(t.devices.confirmed(request.label))
+      if (waiting.length === 0) toast(t.devicesPage.confirmed(request.label))
     },
-    onError: (failure) => toast(t.devices.confirmFailed(messageOf(failure)), 'error'),
+    onError: (failure) => toast(t.devicesPage.confirmFailed(messageOf(failure)), 'error'),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   return (
     <li className="device-request">
       <p className="device-request-head">
-        <b>{request.label}</b> <span className="muted">{t.devices.requestedAt(fmt.relative(request.requestedAt, t.time.justNow))}</span>
+        <b>{request.label}</b> <span className="muted">{t.devicesPage.requestedAt(fmt.relative(request.requestedAt, t.time.justNow))}</span>
       </p>
-      <PairingCode code={request.pairingCode} label={t.devices.codeOf(request.label)} />
-      <p className="device-compare-note">{t.devices.compare}</p>
+      <PairingCode code={request.pairingCode} label={t.devicesPage.codeOf(request.label)} />
+      <p className="device-compare-note">{t.devicesPage.compare}</p>
       {held.length === 0 ? null : (
         <div className="device-lead" role="status">
           {[...new Set(held)].map((message) => (
@@ -138,7 +139,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
         </div>
       )}
       <button className="btn primary" type="button" disabled={confirm.isPending || me.data === undefined || held.length > 0} onClick={() => confirm.mutate()}>
-        {confirm.isPending ? t.devices.confirming : t.devices.confirm}
+        {confirm.isPending ? t.devicesPage.confirming : t.devicesPage.confirm}
       </button>
     </li>
   )
@@ -149,9 +150,9 @@ function Requests({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceList 
   const requests = requestsFromOthers(list, deviceKey.publicKey)
   return (
     <section className="device-card">
-      <h2 className="sub-head">{t.devices.requests}</h2>
+      <h2 className="sub-head">{t.devicesPage.requests}</h2>
       {requests.length === 0 ? (
-        <p className="muted">{t.devices.noRequests}</p>
+        <p className="muted">{t.devicesPage.noRequests}</p>
       ) : (
         <ul className="device-requests">
           {requests.map((request) => (
@@ -168,13 +169,13 @@ function YourDevices({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceLi
   const seen = new Map(list.orgs.flatMap((org) => org.devices).map((device) => [device.id, device]))
   return (
     <section className="device-card">
-      <h2 className="sub-head">{t.devices.yourDevices}</h2>
+      <h2 className="sub-head">{t.devicesPage.yourDevices}</h2>
       <ul className="device-list">
         {[...seen.values()].map((device) => (
           <li key={device.id}>
             <b>{device.label}</b>
-            {device.publicKey === deviceKey.publicKey ? <span className="device-here">{t.devices.thisOne}</span> : null}
-            <span className="muted">{t.devices.addedOn(fmt.dateTime(device.addedAt))}</span>
+            {device.publicKey === deviceKey.publicKey ? <span className="device-here">{t.devicesPage.thisOne}</span> : null}
+            <span className="muted">{t.devicesPage.addedOn(fmt.dateTime(device.addedAt))}</span>
             <RemoveDevice device={device} list={list} ownKey={deviceKey} />
           </li>
         ))}
@@ -189,7 +190,7 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
   // While this screen is open the list is read every few seconds (not in a hidden tab), so a device that asks to be added, or that was approved, shows up by itself.
   const devices = useQuery(devicesQuery(api, DEVICES_LIVE_MS))
   if (devices.data === undefined) {
-    return devices.error === null ? <p className="muted">{t.devices.loadingList}</p> : <p className="empty" role="alert">{t.devices.listFailed(messageOf(devices.error))}</p>
+    return devices.error === null ? <p className="muted">{t.devicesPage.loadingList}</p> : <p className="empty" role="alert">{t.devicesPage.listFailed(messageOf(devices.error))}</p>
   }
   const enrollment = enrollmentOf(deviceKey.publicKey, devices.data)
   return (
@@ -208,11 +209,11 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
 function Unsupported() {
   const { t } = useI18n()
   const found = deviceKeyCapabilities()
-  const word = (has: boolean): string => (has ? t.devices.yes : t.devices.no)
+  const word = (has: boolean): string => (has ? t.devicesPage.yes : t.devicesPage.no)
   return (
     <>
-      <p className="empty" role="alert">{t.devices.unsupported}</p>
-      <p className="muted">{t.devices.capabilities(word(found.secureContext), word(found.webCrypto), word(found.indexedDb))}</p>
+      <p className="empty" role="alert">{t.devicesPage.unsupported}</p>
+      <p className="muted">{t.devicesPage.capabilities(word(found.secureContext), word(found.webCrypto), word(found.indexedDb))}</p>
     </>
   )
 }
@@ -226,11 +227,11 @@ export function DevicesPage() {
   const webPush = useWebPush(useApi(), useWebPushBrowser(), useThisDeviceId())
   return (
     <>
-      <h1 className="page-title">{t.devices.title}</h1>
-      <p className="muted">{t.devices.intro}</p>
-      {key.status === 'loading' ? <p className="muted">{t.devices.loading}</p> : null}
+      <h1 className="page-title">{t.devicesPage.title}</h1>
+      <p className="muted">{t.devicesPage.intro}</p>
+      {key.status === 'loading' ? <p className="muted">{t.devicesPage.loading}</p> : null}
       {key.status === 'unsupported' ? <Unsupported /> : null}
-      {key.status === 'failed' ? <p className="empty" role="alert">{t.devices.failed(key.reason)}</p> : null}
+      {key.status === 'failed' ? <p className="empty" role="alert">{t.devicesPage.failed(key.reason)}</p> : null}
       {key.status === 'ready' ? <WithDeviceKey deviceKey={key.key} /> : null}
       {standing.status === 'member' ? <HomeNodesCard /> : null}
       <OsNoticesCard webPush={webPush} />
