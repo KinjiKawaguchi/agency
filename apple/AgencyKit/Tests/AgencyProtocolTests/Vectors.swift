@@ -24,6 +24,7 @@ struct Vectors {
     let fingerprint: String
     let envelope: Signed
     let commentEnvelope: Signed
+    let prioritizeEnvelope: Signed
     let deviceChange: Signed
     let org: Signed
     let canonicalCases: [CanonicalCase]
@@ -98,6 +99,7 @@ struct Vectors {
             fingerprint: string(root["fingerprint"]),
             envelope: signed("envelope"),
             commentEnvelope: signed("commentEnvelope"),
+            prioritizeEnvelope: signed("prioritizeEnvelope"),
             deviceChange: signed("deviceChange"),
             org: signed("org"),
             canonicalCases: cases,

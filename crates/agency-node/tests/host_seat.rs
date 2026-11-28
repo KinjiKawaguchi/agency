@@ -384,10 +384,11 @@ fn block_the_guest_record(running: &Running, email: &str) {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    let blocked = running
+    let record = running
         .data_dir()
         .join("guests")
-        .join(format!("{name}.tmp-{}", std::process::id()));
+        .join(format!("{name}.json"));
+    let blocked = agency_adapters::files::temp_path(&record);
     std::fs::create_dir_all(blocked).unwrap();
 }
 

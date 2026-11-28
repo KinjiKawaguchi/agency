@@ -363,3 +363,39 @@ async fn a_teams_people_may_name_an_agent_and_only_a_name_no_one_has_is_unknown(
     let named: Vec<&str> = unknown.iter().map(|one| one.name.as_str()).collect();
     assert_eq!(named, ["typo"], "an agent of the org is someone it knows");
 }
+
+#[tokio::test]
+async fn an_agent_may_not_take_a_name_a_team_runtime_reserves() {
+    let alice = in_units().await;
+    let said = refused(
+        units::add_agent(&alice.node, &acme(), Agent::new(id("owner"), "Owner", None)),
+        ErrorKind::BadRequest,
+    );
+    assert!(said.contains("a name a team runtime reserves"), "{said}");
+}
+
+#[tokio::test]
+async fn an_agent_may_not_be_given_a_label_that_is_a_members_and_a_rename_is_checked_too() {
+    let alice = in_units().await;
+    let node = &alice.node;
+    let member_label = current(&alice).body.people[0].label.clone();
+    let said = refused(
+        units::add_agent(
+            node,
+            &acme(),
+            Agent::new(id("planner"), member_label.to_uppercase(), None),
+        ),
+        ErrorKind::Conflict,
+    );
+    assert!(said.contains("the label of member alice"), "{said}");
+    units::add_agent(node, &acme(), Agent::new(id("planner"), "Planner", None)).unwrap();
+    let rename = AgentChange {
+        label: Some(format!(" {member_label} ")),
+        unit: None,
+    };
+    let said = refused(
+        units::change_agent(node, &acme(), &id("planner"), rename),
+        ErrorKind::Conflict,
+    );
+    assert!(said.contains("the label of member alice"), "{said}");
+}

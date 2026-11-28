@@ -46,21 +46,50 @@ describe('org chart', () => {
     expect(await box('Department', 'Design')).not.toHaveTextContent('wait for you')
   })
 
-  it('focuses on a department and comes back to the whole organization', async () => {
+  /** The breadcrumb of the chart, as the names of its steps. */
+  const crumbs = async (): Promise<string[]> => within(await screen.findByRole('navigation', { name: 'Where you are in the chart' })).getAllByRole('listitem').map((item) => item.textContent ?? '')
+
+  it('focuses on a department, with the way back up, and comes back to the whole organization', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/org' })
     await user.click(await box('Department', 'Engineering'))
-    expect(await screen.findByRole('link', { name: 'Back to the whole organization' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Engineering' })).toBeInTheDocument()
+    expect(await crumbs()).toEqual(['Acme', 'Engineering'])
     expect(await box('Department', 'Platform')).toBeInTheDocument()
     expect(screen.queryByText('Design')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('link', { name: 'Back to the whole organization' }))
+    await user.click(within(await screen.findByRole('navigation', { name: 'Where you are in the chart' })).getByRole('link', { name: 'Acme' }))
     expect(await box('Department', 'Design')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Where you are in the chart' })).not.toBeInTheDocument()
   })
 
-  it('shows the whole organization for a department that does not exist', async () => {
-    renderApp({ path: '/org?unit=nowhere' })
-    expect(await box('Department', 'Design')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Back to the whole organization' })).not.toBeInTheDocument()
+  it('focuses on a team in the same chart: its agents are the cards below it, and its own pages are links on its heading, not where a click goes', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org' })
+    await user.click(await box('Team', 'App'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'App' })).toBeInTheDocument()
+    expect(await crumbs()).toEqual(['Acme', 'Engineering', 'App'])
+    const chart = within(await screen.findByRole('group', { name: 'Organization chart' }))
+    expect(chart.getByText('Backend')).toBeInTheDocument()
+    expect(chart.getByText('Lead (agent)')).toBeInTheDocument()
+    // The departments are not drawn: the team is the root.
+    expect(chart.queryByText('Platform')).not.toBeInTheDocument()
+    const pages = within(screen.getByRole('navigation', { name: 'Pages of this team' }))
+    expect(pages.getByRole('link', { name: 'Participants and work' })).toHaveAttribute('href', '/people')
+    expect(pages.getByRole('link', { name: 'Decisions' })).toHaveAttribute('href', '/desk?team=acme%2Fapp')
+    expect(pages.getByRole('link', { name: 'Evaluation' })).toHaveAttribute('href', '/evaluation?org=acme')
+    // Back up: to the department, and then to the org.
+    await user.click(within(screen.getByRole('navigation', { name: 'Where you are in the chart' })).getByRole('link', { name: 'Engineering' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Engineering' })).toBeInTheDocument()
+  })
+
+  it('says a department or a team that the org does not have, with the way back to the org, and draws no chart for it', async () => {
+    for (const path of ['/org?unit=nowhere', '/org?team=nowhere']) {
+      const view = renderApp({ path })
+      expect(await screen.findByText('This is not in this organization.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Back to the whole organization' })).toHaveAttribute('href', '/org?org=acme')
+      expect(screen.queryByRole('group', { name: 'Organization chart' })).not.toBeInTheDocument()
+      view.unmount()
+    }
   })
 
   it('marks a team whose data is an old copy, with its age and the reason in the mark’s title', async () => {
@@ -184,10 +213,11 @@ describe('org chart', () => {
       await waitFor(async () => expect((await box('Team', 'Notebook')).querySelector('.oc-old')).toHaveTextContent('Old data'))
     })
 
-    it('opens the requests of a team on the desk when the viewer has some, and the overview otherwise', async () => {
+    it('focuses a team in its org’s chart from its box, as a department’s box does, and leaves the desk and the overview to its pages', async () => {
       renderApp({ path: '/org', moreOrgs: true })
-      await waitFor(async () => expect(await box('Team', 'App')).toHaveAttribute('href', '/desk?team=acme%2Fapp'))
-      expect(await box('Team', 'Site')).toHaveAttribute('href', '/overview')
+      expect(await box('Team', 'App')).toHaveAttribute('href', '/org?org=acme&team=app')
+      expect(await box('Team', 'Site')).toHaveAttribute('href', '/org?org=acme&team=site')
+      expect(await box('Department', 'Engineering')).toHaveAttribute('href', '/org?org=acme&unit=engineering')
     })
 
     it('says a team could not be read in its place', async () => {

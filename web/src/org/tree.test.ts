@@ -47,13 +47,13 @@ describe('buildOrgTree', () => {
   })
 
   it('focuses on one department and what is below it', () => {
-    const focused = buildOrgTree(ORG_DEFINITION, views, 'alice', 'engineering')
-    expect(focused.focus?.department.id).toBe('engineering')
+    const focused = buildOrgTree(ORG_DEFINITION, views, 'alice', { unit: 'engineering' })
+    expect(focused.focus).toMatchObject({ kind: 'department', department: { id: 'engineering' } })
     expect(focused.children.map((child) => child.kind)).toEqual(['department', 'team', 'person'])
   })
 
   it('shows the whole organization when the focus is unknown', () => {
-    expect(buildOrgTree(ORG_DEFINITION, views, 'alice', 'nowhere').focus).toBeUndefined()
+    expect(buildOrgTree(ORG_DEFINITION, views, 'alice', { unit: 'nowhere' }).focus).toBeUndefined()
   })
 
   it('leaves out departments that cannot be reached from the top, such as a loop of parents', () => {

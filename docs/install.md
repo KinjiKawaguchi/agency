@@ -603,13 +603,15 @@ The org states what it measures (its KPIs) in its definition, with no number. Th
 
 ## Moving an org to units
 
-An org is written with departments and teams until its root moves it to units: areas that nest, a team being the area a harness runs, the org's AI agents, and a head for each unit and for the org. The move is one signed version that changes nothing else, and it is one way: a later version is written in units too. Run it on the root's node:
+An org is written with departments and teams until its root moves it to units: areas that nest, a team being the area a harness runs, the org's AI agents, and a head for each unit and for the org. The move is one signed version, and it is one way: a later version is written in units too. Run it on the root's node:
 
 ```sh
 agency org-shape --org acme
 ```
 
-It is refused, with the reason, when a department and a team share an id (there is no rename: add a department with another id, move what the old one holds, and remove it), when the org is in units already, or when a node of the org does not list `orgUnits` yet: the refusal names each node that is behind. Update those nodes, then run `agency sync` and try again. Every team keeps its id through the move.
+It reads the runtime of each team that runs on this node and prints what it would sign: the move, an agent for each AI agent a team reports (its name made into an id, with the team's id before it when the org has that id already), and each team's lead as the head of its unit when the lead is one of those agents or, for a person, a member the team's `people` map names. The plan lists each agent with its runtime name, team and label side by side, each quoted with the quote and the backslash escaped, so that a name cannot end its own column; it warns under an agent whose label looks like a member's, seat's or external party's (a Cyrillic А for the Latin one, say), holds one inside it (`Owner (Alice)`) or mixes Latin letters with lookalikes of another script, and it ends with a line that counts what it does (`org-apply` shows the same). An agent is left out, and the plan says why, when its label is the label of a member, seat or external party (ignoring case and spaces: an agent's label comes from its runtime, and must not pass for a person) or when the team's `people` map gives its runtime name to a member; `agent-add` and `org-apply` refuse such a label too. It then asks before signing, so the root key's one prompt covers all of it, and the prompt names every removal and every change to a team, however long the list. A team that runs on another node is not read: that node's agents are added with `agent-add` or `org-apply`. `--yes` signs without asking, and `--plain` moves the org and nothing else (no agents, no heads).
+
+It is refused, with the reason, when a department and a team share an id (there is no rename: add a department with another id, move what the old one holds, and remove it), when the org is in units already, or when a node of the org does not list `unitShape` yet: the refusal names each node that is behind. Update those nodes, then run `agency sync` and try again. Every team keeps its id through the move.
 
 Once the org is in units:
 
@@ -618,6 +620,18 @@ Once the org is in units:
 - `org-head --org acme --head alice` names the org's head, and `--none` leaves it to the root's person.
 - A head is a person or an agent of the org. It decides nothing: it shows who reports to whom on the org chart.
 - `dept-add`, `dept-set`, `dept-remove`, `team-add`, `team-dept`, `team-set`, `team-move`, `team-plan` and `team-remove` keep working on both shapes. In units a team may be put under another team (`team-dept --dept <a team's id>`).
+- `org-apply --org acme --file changes.json` applies a list of changes as one version, for a later reorganization: all of it or nothing, so one change the org refuses writes nothing. The file is JSON; a field you leave out stays as it is, and `null` clears it (a new unit or agent needs its `label`; a unit that a harness runs can change its label, parent and head, and `team-move` says where it runs):
+
+  ```json
+  {
+    "units": [ { "id": "studio", "label": "Studio", "parent": "product", "head": "alice" } ],
+    "agents": [ { "id": "planner", "label": "Planner", "unit": "studio" } ],
+    "head": "alice",
+    "remove": { "units": [], "agents": [] }
+  }
+  ```
+
+  What is removed goes last, so one file can move a head off an agent and remove the agent.
 - A team's `people` map in `config.json` may name an agent, so that the chart says who the team's harness calls its lead.
 
 When a team's runtime names a lead who is not the unit's head, or names one while the unit has none, `agency status` says so under the org, with the command that fixes it. The node never changes the definition itself: the org's word wins, and the chart draws the head.

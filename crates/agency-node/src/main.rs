@@ -18,6 +18,7 @@ mod metrics_cli;
 mod org_cli;
 mod outcome_cli;
 mod peer_cli;
+mod prompt;
 mod recovery_cli;
 mod root_sign_cli;
 mod seat_cli;
@@ -57,6 +58,7 @@ enum Command {
     DeptSet(dept_cli::DeptSet),
     DeptRemove(dept_cli::DeptRemove),
     OrgShape(unit_cli::OrgShape),
+    OrgApply(unit_cli::OrgApply),
     UnitAdd(unit_cli::UnitAdd),
     UnitSet(unit_cli::UnitSet),
     UnitRemove(unit_cli::UnitRemove),
@@ -177,7 +179,8 @@ async fn run(cli: Cli) -> Result<()> {
         Command::DeptAdd(args) => dept_cli::dept_add(&node, args)?,
         Command::DeptSet(args) => dept_cli::dept_set(&node, args)?,
         Command::DeptRemove(args) => dept_cli::dept_remove(&node, args)?,
-        Command::OrgShape(args) => unit_cli::org_shape(&node, args)?,
+        Command::OrgShape(args) => unit_cli::org_shape(&node, args).await?,
+        Command::OrgApply(args) => unit_cli::org_apply(&node, args)?,
         Command::UnitAdd(args) => unit_cli::unit_add(&node, args)?,
         Command::UnitSet(args) => unit_cli::unit_set(&node, args)?,
         Command::UnitRemove(args) => unit_cli::unit_remove(&node, args)?,

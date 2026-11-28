@@ -10,22 +10,32 @@ public enum EnvelopeError: Error, Equatable, Sendable {
     case empty
     /// A kind of envelope this app does not know how to make.
     case unknownKind
+    /// A `prioritize` whose choice is none of the six words, or that has a text.
+    case malformedPriority
 }
 
-/// A decision envelope: one answer to a request, or one decision on a board item. A device key
-/// signs it (`signedText(kind: .envelope, ...)`) and the team's node applies it.
+/// A decision envelope: one answer to a request, one decision on a board item, or the owner's priority for a ticket.
+/// A device key signs it (`signedText(kind: .envelope, ...)`) and the team's node applies it.
 ///
 /// A comment is an answer with text and no choice: the team gets the message and nothing is decided.
+///
+/// A `prioritize` answers no request: its `target` is the ticket's `prioritizeWith`, its `choice` one of
+/// `priorityChoices` (`none` clears the ticket's own priority) and its text is empty.
 public struct DecisionEnvelope: Equatable, Sendable {
     public enum Kind: String, OpenWireEnum {
         /// Answers a request (`target` is the request id).
         case answer
         /// Decides a board item that waits for a decision (`target` is the item's reference).
         case judge
+        /// Sets or clears a ticket's priority (`target` is the ticket's `prioritizeWith`, `choice` a priority word).
+        case prioritize
         /// A kind a node names that this app does not know. It is read, so that the list around it still reads, and it is never
         /// signed: `validate()` refuses it.
         case unknown
     }
+
+    /// The choices of a `prioritize`: the five priorities of a ticket, and `none` to clear its own.
+    public static let priorityChoices = ["highest", "high", "medium", "low", "deferred", "none"]
 
     public static let maxTextLength = 4000
     public static let maxChoiceLength = 20
@@ -76,13 +86,28 @@ public struct DecisionEnvelope: Equatable, Sendable {
             throw EnvelopeError.malformedID(field: field)
         }
         guard Self.isTarget(target) else { throw EnvelopeError.malformedTarget }
+        if kind == .prioritize { try validatePriority() } else { try validateAnswer() }
+    }
+
+    /// A priority is one of the six words and no text: it has no comment and no free answer.
+    private func validatePriority() throws {
+        guard let choice, Self.priorityChoices.contains(choice), text.isEmpty else { throw EnvelopeError.malformedPriority }
+        try requireTime()
+    }
+
+    /// The payload of an answer or a judgment: a text, a choice, or both.
+    private func validateAnswer() throws {
         guard text.unicodeScalars.count <= Self.maxTextLength else { throw EnvelopeError.textTooLong }
         if let choice, choice.isEmpty || choice.unicodeScalars.count > Self.maxChoiceLength {
             throw EnvelopeError.malformedChoice
         }
-        guard Timestamp.date(from: at) != nil else { throw EnvelopeError.malformedTime }
+        try requireTime()
         let hasText = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         guard hasText || choice != nil else { throw EnvelopeError.empty }
+    }
+
+    private func requireTime() throws {
+        guard Timestamp.date(from: at) != nil else { throw EnvelopeError.malformedTime }
     }
 
     /// `[a-z0-9][a-z0-9-]{0,39}`

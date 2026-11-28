@@ -16,6 +16,8 @@ pub enum Kind {
     /// A read bound to the node it is made for (`read_text_for`): a new signed-text version of `Read`.
     ReadFor,
     Device,
+    /// A member's message to an agent of a team (`message::Message`), signed by one of the member's devices.
+    Message,
 }
 
 impl Kind {
@@ -27,6 +29,7 @@ impl Kind {
             Self::Read => "agency/v1/read\n",
             Self::ReadFor => "agency/v2/read\n",
             Self::Device => "agency/v1/device\n",
+            Self::Message => "agency/v1/message\n",
         }
     }
 
