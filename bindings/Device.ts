@@ -5,7 +5,8 @@ import type { Timestamp } from "./Timestamp.js";
 
 /**
  * A key held by one of a person's clients (a browser, a phone, the CLI). Its private key never leaves
- * that client.
+ * that client. Made with `Device::new`, so a new field gets its default in one place and not in every place
+ * that builds one.
  */
 export type Device = { 
 /**
