@@ -1,0 +1,119 @@
+@testable import AgencyAPI
+@testable import AgencyModel
+import Foundation
+import Testing
+
+@Suite("What the screen of all the work draws")
+struct TicketsScreenTests {
+    private func content(_ answer: OrgTicketsAnswer = Fixture.decode(OrgTicketsAnswer.self, "tickets")) -> TicketsScreenContent {
+        TicketsScreenContent(OrgTickets(id: "acme", label: "Acme", answer: answer, readAt: Date(timeIntervalSince1970: 0)))
+    }
+
+    @Test("the node's own answer: the epic under High with how far it is, its children with where their priority comes from, and the tickets in no epic")
+    func sample() throws {
+        let screen = content()
+        #expect(screen.missing.isEmpty && screen.finishedTitle == nil && screen.finished.isEmpty && !screen.isEmpty)
+        #expect(screen.epicSections.map(\.title) == ["高"])
+        let epic = try #require(screen.epicSections.first?.lines.first)
+        #expect(epic.ticket.title == "Sign in with a passkey" && epic.ticket.priority == "高" && epic.progress == "3 件中 1 件完了")
+        #expect(epic.children.map(\.priority) == ["高(エピックから)", "高(エピックから)", "低"])
+        let held = epic.children[1]
+        #expect(held.facts == ["進行中", "チーム App", "担当 bob", "5 ポイント"])
+        #expect(held.pullRequests == ["acme/app#41 feat(web): ask for a passkey on the sign-in page"])
+        #expect(screen.looseSections.map(\.title) == ["後回し", "優先度なし"])
+        #expect(screen.looseSections.allSatisfy { $0.lines.allSatisfy { !$0.isHandedOut } }, "Deferred and no priority are not handed out")
+        #expect(epic.ticket.isHandedOut)
+    }
+
+    @Test("what the node left out is not said: no team, no points; nobody holding it is said as such")
+    func leftOut() throws {
+        let screen = content()
+        let loose = try #require(screen.looseSections.last?.lines.first)
+        #expect(loose.facts == ["次", "チーム App", "担当なし", "1 ポイント"])
+        let bare = TicketLine(team: "app", ticket: Ticket(ref: "app#1", title: "t", status: .backlog))
+        #expect(bare.facts == ["バックログ", "担当なし"] && bare.priority == "優先度なし" && bare.pullRequests.isEmpty)
+    }
+
+    @Test("the teams that are not here come first with the node's reason, and finished epics are folded apart with how many there are")
+    func missingAndFinished() throws {
+        let sample = Fixture.decode(OrgTicketsAnswer.self, "tickets")
+        let team = try #require(sample.teams.first)
+        let epic = try #require(team.epics.first)
+        let done = TicketEpic(ticket: Ticket(ref: "app#1", title: "Old", status: .done), children: epic.children.map { Ticket(ref: $0.ref, title: $0.title, status: .done) })
+        let answer = OrgTicketsAnswer(
+            org: "acme", generatedAt: sample.generatedAt,
+            teams: [TeamTickets(org: "acme", team: "app", generatedAt: team.generatedAt, epics: [epic, done], withoutEpic: [])],
+            unavailable: [TicketsUnavailable(team: "site", reason: "the team's node did not answer")]
+        )
+        let screen = content(answer)
+        #expect(screen.missing == ["site: the team's node did not answer"])
+        #expect(screen.epicSections.flatMap(\.lines).map(\.ticket.ref) == ["app#10"])
+        #expect(screen.finishedTitle == "完了したエピック(1)" && screen.finished.map(\.ticket.ref) == ["app#1"])
+    }
+
+    @Test("an org whose epics are all finished is not empty: the fold is there, and so is its count")
+    func allFinished() {
+        let done = TicketEpic(ticket: Ticket(ref: "app#1", title: "Old", status: .done), children: [])
+        let other = TicketEpic(ticket: Ticket(ref: "app#2", title: "Older", status: .done), children: [])
+        let answer = OrgTicketsAnswer(
+            org: "acme", generatedAt: "2026-11-24T12:00:00Z",
+            teams: [TeamTickets(org: "acme", team: "app", generatedAt: "2026-11-24T12:00:00Z", epics: [done, other], withoutEpic: [])], unavailable: []
+        )
+        let screen = content(answer)
+        #expect(!screen.isEmpty && screen.epicSections.isEmpty && screen.finishedTitle == "完了したエピック(2)")
+    }
+
+    @Test("the tickets page is in the organization tab only once the node lets the owner read it, and a choice of it falls back to the chart")
+    func page() {
+        #expect(OrganizationPage.pages(isTicketsAvailable: true) == [.orgChart, .tickets, .people])
+        #expect(OrganizationPage.pages(isTicketsAvailable: false) == [.orgChart, .people])
+        #expect(OrganizationPage.shown(.tickets, isTicketsAvailable: false) == .orgChart)
+        #expect(OrganizationPage.shown(.tickets, isTicketsAvailable: true) == .tickets)
+        #expect(OrganizationPage.shown(.people, isTicketsAvailable: false) == .people)
+    }
+
+    @Test("an org read now has no notice; one read before says when and why it was not read again; one never read says why, and is not empty")
+    func notices() {
+        let answer = Fixture.decode(OrgTicketsAnswer.self, "tickets")
+        let readAt = Date(timeIntervalSince1970: 1_795_000_000)
+        #expect(content(answer).notice == nil)
+        let stale = TicketsScreenContent(OrgTickets(id: "acme", label: "Acme", answer: answer, readAt: readAt, failure: "down"))
+        #expect(stale.notice == Ja.Tickets.stale(readAt: JaFormat.dateTime(readAt), reason: "down"))
+        #expect(stale.epicSections.map(\.title) == ["高"], "its earlier rows are drawn")
+        let never = TicketsScreenContent(OrgTickets(id: "lab", label: "Lab", answer: nil, readAt: nil, failure: "down"))
+        #expect(never.notice == Ja.Tickets.unreadable("down") && !never.isEmpty && never.epicSections.isEmpty)
+    }
+
+    @Test("two teams whose harnesses use the same reference keep their own rows: a row is the team's and the reference")
+    func sameRefTwoTeams() {
+        let ticket = Ticket(ref: "x#1", title: "t", status: .next)
+        let team = { (id: String) in TeamTickets(org: "acme", team: id, generatedAt: "2026-11-24T12:00:00Z", epics: [], withoutEpic: [ticket]) }
+        let answer = OrgTicketsAnswer(org: "acme", generatedAt: "2026-11-24T12:00:00Z", teams: [team("app"), team("site")], unavailable: [])
+        let lines = content(answer).looseSections.flatMap(\.lines)
+        #expect(lines.map(\.id) == ["app/x#1", "site/x#1"])
+        #expect(Set(lines.map(\.id)).count == 2, "SwiftUI draws one row per id")
+    }
+
+    @Test("the apps say what the web says: the words are read from the web's Japanese dictionary")
+    func sameWordsAsTheWeb() throws {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { url.deleteLastPathComponent() }
+        let web = try String(contentsOf: url.appendingPathComponent("web/src/i18n/ja/tickets.ts"), encoding: .utf8)
+        func word(_ key: String) -> String? {
+            guard let range = web.range(of: #"\b"# + key + #": '([^']*)'"#, options: .regularExpression) else { return nil }
+            let found = String(web[range])
+            return String(found.dropFirst(key.count + 3).dropLast())
+        }
+        let pairs: [(String, String)] = [
+            ("title", Ja.Tickets.title), ("lead", Ja.Tickets.lead), ("empty", Ja.Tickets.empty), ("epics", Ja.Tickets.epics),
+            ("withoutEpic", Ja.Tickets.withoutEpic), ("notHandedOut", Ja.Tickets.notHandedOut), ("noChildren", Ja.Tickets.noChildren),
+            ("unheld", Ja.Tickets.unheld), ("pullRequests", Ja.Tickets.pullRequests), ("teamsMissing", Ja.Tickets.teamsMissing),
+            ("highest", Ja.Tickets.priority(.highest)), ("high", Ja.Tickets.priority(.high)), ("medium", Ja.Tickets.priority(.medium)),
+            ("low", Ja.Tickets.priority(.low)), ("deferred", Ja.Tickets.priority(.deferred)), ("none", Ja.Tickets.group(.none)),
+            ("backlog", Ja.Tickets.status(.backlog)), ("inProgress", Ja.Tickets.status(.inProgress)), ("done", Ja.Tickets.status(.done)),
+        ]
+        for (key, apps) in pairs {
+            #expect(word(key) == apps, "\(key): the web says \(word(key) ?? "nothing"), the apps \(apps)")
+        }
+    }
+}
