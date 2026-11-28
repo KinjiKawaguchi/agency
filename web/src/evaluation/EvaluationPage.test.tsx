@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
+import { teamEvaluation } from '../mock/evaluation'
 import { createMockNode } from '../mock/node'
+import { formatDuration } from './duration'
 import { renderApp } from '../test/render'
 
 const section = async (name: string) => within((await screen.findByRole('heading', { level: 2, name })).closest('section') as HTMLElement)
@@ -11,9 +13,52 @@ describe('evaluation', () => {
     renderApp({ path: '/evaluation', evaluation: true })
     const app = await section('App team')
     const labels = Array.from(document.querySelectorAll('.ev-team')[0]?.querySelectorAll('.ev-tile-label') ?? []).map((label) => label.textContent)
-    expect(labels).toEqual(['New features merged', 'Pull requests merged', 'Lead time, pull request', 'Lead time, issue', 'Main was red', 'Reverts', 'Cost per merged pull request'])
+    expect(labels).toEqual(['New features merged', 'New features: lead time, pull request', 'New features: lead time, issue', 'Pull requests merged', 'Lead time, pull request', 'Lead time, issue', 'Main was red', 'Reverts', 'Cost per merged pull request'])
     expect(app.getByText('New features merged').parentElement?.querySelector('.ev-tile-value')?.textContent).toMatch(/^\d+$/)
     expect(screen.getByRole('heading', { level: 2, name: 'Site team' })).toBeInTheDocument()
+  })
+
+  /** The value and the note of the tile with this label, in the first team's numbers. */
+  const tile = (label: string): { value: string | null | undefined; note: string | null | undefined } => {
+    const found = Array.from(document.querySelectorAll('.ev-team')[0]?.querySelectorAll('.ev-tile') ?? []).find((one) => one.querySelector('.ev-tile-label')?.textContent === label)
+    return { value: found?.querySelector('.ev-tile-value')?.textContent, note: found?.querySelector('.ev-tile-note')?.textContent }
+  }
+
+  it('shows the lead times of new features alone, as the node gives them, beside those of every pull request', async () => {
+    const now = new Date('2026-11-19T12:00:00Z')
+    renderApp({ path: '/evaluation', node: createMockNode({ evaluation: true, now }) })
+    await section('App team')
+    const numbers = teamEvaluation('app', 14, now).summary
+    const duration = (seconds: number | undefined): string => formatDuration(seconds ?? Number.NaN, { minute: 'm', hour: 'h', day: 'd' })
+    const feature = numbers.newFeature
+    expect(feature?.prLeadMedianSeconds).toBeDefined()
+    expect(tile('New features: lead time, pull request')).toEqual({ value: duration(feature?.prLeadMedianSeconds), note: `Median. 9 in 10 take under ${duration(feature?.prLeadP90Seconds)}.` })
+    expect(tile('New features: lead time, issue')).toEqual({ value: duration(feature?.issueLeadMedianSeconds), note: `Median. 9 in 10 take under ${duration(feature?.issueLeadP90Seconds)}.` })
+    // Beside them, the lead times of every pull request, which are other numbers.
+    expect(tile('Lead time, pull request').value).toBe(duration(numbers.prLeadMedianSeconds))
+    expect(tile('Lead time, pull request').value).not.toBe(tile('New features: lead time, pull request').value)
+  })
+
+  it('says there is none, not 0, when the node leaves the new features out of a period in which none merged', async () => {
+    const node = createMockNode({ evaluation: true })
+    const client = createApiClient(async (request) => {
+      const answer = await node.handle(request)
+      if (!new URL(request.url).pathname.endsWith('/evaluation')) return answer
+      const body = (await answer.json()) as { teams: Array<{ summary: Record<string, unknown> }> }
+      for (const team of body.teams) delete team.summary.newFeature
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    renderApp({ path: '/evaluation', node, client })
+    await section('App team')
+    for (const label of ['New features: lead time, pull request', 'New features: lead time, issue']) expect(tile(label), label).toEqual({ value: '—', note: 'None in this period' })
+    expect(tile('Lead time, pull request').value).toMatch(/\d/)
+  })
+
+  it('reads in Japanese', async () => {
+    renderApp({ path: '/evaluation', evaluation: true, locale: 'ja' })
+    await screen.findByRole('heading', { level: 2, name: /App/ })
+    expect(tile('新機能のリードタイム (プルリクエスト)').value).toMatch(/\d/)
+    expect(tile('新機能のリードタイム (issue)').value).toMatch(/\d/)
   })
 
   it('draws merged pull requests per day, one column for each day, and names every type', async () => {
