@@ -8,24 +8,22 @@ use agency_proto::Id;
 use std::fs;
 use std::path::Path;
 
-/// The lock of `org`'s versions, in the directory `dir` of the orgs: waited for with `wait`, else `None` while another
-/// holds it.
+/// The lock of `org`'s versions, in the directory `dir` of the orgs: waited for with `wait`, else tried for `LOCK_TRY`
+/// and `None` while another still holds it. The try is not a single one: a holder lets go in a moment, and a child
+/// process forked while the lock is held keeps it until it starts its program.
 pub(crate) fn lock(dir: &Path, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>> {
     fs::create_dir_all(dir).map_err(|error| io_error(dir, error))?;
     let path = dir.join(format!("{org}.lock"));
     let file = open_lock_file(&path).map_err(|error| io_error(&path, error))?;
     // Held by the open file: released when it is closed, also when the process ends.
     let taken = if wait {
-        file.lock()
+        file.lock().map(|()| true)
     } else {
-        match file.try_lock() {
-            Ok(()) => Ok(()),
-            Err(fs::TryLockError::WouldBlock) => return Ok(None),
-            Err(fs::TryLockError::Error(error)) => Err(error),
-        }
+        try_for(&file, LOCK_TRY)
     };
     match taken {
-        Ok(()) => Ok(Some(Box::new(file))),
+        Ok(true) => Ok(Some(Box::new(file))),
+        Ok(false) => Ok(None),
         // A file system that keeps no file locks (an NFS mount without its lock service): writers then do not wait
         // for each other, and the one that loses is refused by `save_org` and told to run again.
         Err(error) if gives_no_locks(&error) => {
@@ -39,8 +37,8 @@ pub(crate) fn lock(dir: &Path, org: &Id, wait: bool) -> Result<Option<Box<dyn Se
     }
 }
 
-/// How long the node that serves tries for the lock of the configuration before it says it is busy.
-const CONFIG_LOCK_TRY: std::time::Duration = std::time::Duration::from_secs(2);
+/// How long the node that serves tries for a lock (an org's versions, the configuration) before it says it is busy.
+const LOCK_TRY: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Opens the file of a lock, made for its owner only (the data directory is its owner's too).
 fn open_lock_file(path: &Path) -> std::io::Result<fs::File> {
@@ -63,7 +61,7 @@ pub(crate) fn lock_file(path: &Path, what: &str, wait: bool) -> Result<Option<Bo
     let taken = if wait {
         file.lock().map(|()| true)
     } else {
-        try_for(&file, CONFIG_LOCK_TRY)
+        try_for(&file, LOCK_TRY)
     };
     match taken {
         Ok(true) => Ok(Some(Box::new(file))),
