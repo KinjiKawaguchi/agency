@@ -310,3 +310,45 @@ fn wire_state(state: MessageState) -> agency_proto::conversation_answers::Messag
         MessageState::Refused => Wire::Refused,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn agent(org: &str, talk_with: &str, org_agent: &str) -> TalkableAgent {
+        TalkableAgent {
+            org: Id::parse(org).unwrap(),
+            team: Id::parse("app").unwrap(),
+            team_label: "App".into(),
+            talk_with: talk_with.into(),
+            label: talk_with.into(),
+            state: None,
+            org_agent: Some(Id::parse(org_agent).unwrap()),
+            last: None,
+            is_awaiting_reply: false,
+            takes_custody: vec![],
+        }
+    }
+
+    fn named(agents: &[TalkableAgent]) -> Vec<Option<&str>> {
+        agents
+            .iter()
+            .map(|one| one.org_agent.as_ref().map(Id::as_str))
+            .collect()
+    }
+
+    #[test]
+    fn one_org_agent_named_twice_in_an_org_links_to_neither_and_the_same_id_in_two_orgs_is_two_agents(
+    ) {
+        let one_org = without_shared_org_agents(vec![
+            agent("acme", "lead", "lead"),
+            agent("acme", "swe-1", "lead"),
+        ]);
+        assert_eq!(named(&one_org), [None, None]);
+        let two_orgs = without_shared_org_agents(vec![
+            agent("acme", "lead", "lead"),
+            agent("globex", "lead", "lead"),
+        ]);
+        assert_eq!(named(&two_orgs), [Some("lead"), Some("lead")]);
+    }
+}
