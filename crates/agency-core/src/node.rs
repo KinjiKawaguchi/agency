@@ -319,15 +319,18 @@ impl Node {
             .unwrap_or_else(|poisoned| poisoned.into_inner().clone())
     }
 
-    /// Edits the configuration and saves it.
+    /// Edits the configuration and saves it. The edit is made to the file as it is now, under the lock of the
+    /// configuration, and not to this node's copy in memory: a change that another process made to the file (a command
+    /// of the CLI, while this node serves) is kept, and this node takes it up with its own.
     pub fn update_config(&self, edit: impl FnOnce(&mut NodeConfig)) -> Result<()> {
-        let mut guard = self
+        let _file = self.ports.store.lock_config()?;
+        let mut fresh = self.ports.store.load_config()?;
+        edit(&mut fresh);
+        self.ports.store.save_config(&fresh)?;
+        *self
             .config
             .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        edit(&mut guard);
-        self.ports.store.save_config(&guard)?;
-        drop(guard);
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = fresh;
         self.remember_own_origin()
     }
 

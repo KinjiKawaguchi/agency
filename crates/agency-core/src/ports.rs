@@ -59,6 +59,11 @@ pub trait WriteLock: Send + Sync {
 pub trait ConfigStore {
     fn load_config(&self) -> Result<NodeConfig>;
     fn save_config(&self, config: &NodeConfig) -> Result<()>;
+    /// Held, for this process and every other one on this data directory, until the guard is dropped: a writer of
+    /// the configuration takes it before it reads the file and keeps it until it has written it back, so a change by
+    /// another process (a command of the CLI, the node that serves) is neither lost nor overwritten. It blocks while
+    /// another holds it, which is only for as long as that one reads and writes a small file.
+    fn lock_config(&self) -> Result<Box<dyn Send>>;
 }
 
 /// The root keys of the orgs this node is root of, kept apart from its account key: the account key

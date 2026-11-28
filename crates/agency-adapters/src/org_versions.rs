@@ -44,6 +44,29 @@ pub(crate) fn lock(dir: &Path, org: &Id, wait: bool) -> Result<Option<Box<dyn Se
     }
 }
 
+/// A lock of the file at `path`, across processes, waited for: the writers of `what` take it from reading it to
+/// writing it back. It is held only for that, never across a wait for anything else.
+pub(crate) fn lock_file(path: &Path, what: &str) -> Result<Box<dyn Send>> {
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path)
+        .map_err(|error| io_error(path, error))?;
+    match file.lock() {
+        Ok(()) => Ok(Box::new(file)),
+        // A file system that keeps no file locks: writers then do not wait for each other.
+        Err(error) if gives_no_locks(&error) => {
+            eprintln!(
+                "agency: {} cannot be locked on this file system ({error}); commands that change {what} at once may lose a change",
+                path.display()
+            );
+            Ok(Box::new(()))
+        }
+        Err(error) => Err(io_error(path, error)),
+    }
+}
+
 /// Writes the version `doc` at `path` only when no version is there, in one step (a hard link of a written file, which
 /// fails when the name is taken), so that of two writers of one version number exactly one is kept. The same
 /// version written again is taken as it is; another one is refused and the file left as it was.
