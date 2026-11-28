@@ -6,6 +6,7 @@ import { useApi } from '../api/context'
 import { DECISIONS_KEY, decisionsQuery, meQuery, TEAM_KEY, TICKETS_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import { afterFailure, classify, dueEntries, nextDueAt, priorityKey, sendAgain, type OutboxEntry } from './entry'
+import { behaviorOf } from './kinds'
 import { loadOutbox, OUTBOX_STORAGE_KEY, saveOutbox } from './storage'
 
 /** How many decisions are on their way at once. */
@@ -112,7 +113,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
     async (entry: OutboxEntry) => {
       inFlight.current.add(entry.id)
       try {
-        await api.decideSigned(entry.org, entry.team, { envelope: entry.envelope, ...(entry.title === undefined ? {} : { title: entry.title }), ...(entry.choiceLabel === undefined ? {} : { choiceLabel: entry.choiceLabel }) })
+        await behaviorOf(entry).send(api, entry)
         // The node has it: the entry is done at once. The request stays off the pile until what the node says of it has been read, so that it does
         // not come back for the moment between (a slow team node makes that moment long).
         update(entry.id, () => undefined)
