@@ -360,13 +360,13 @@ async fn a_custody_hold_is_not_signed_with_an_account_key_root_even_where_the_ke
         .into_iter()
         .map(|one| one.id)
         .collect();
-    let refused = agency_core::pending_root::sign_held(&running.node, &id("legacy"), &ids)
+    let run = agency_core::pending_root::sign_held(&running.node, &id("legacy"), &ids)
         .await
-        .unwrap_err();
+        .unwrap();
     assert!(
-        refused.message.contains("presence check"),
-        "the account key signs without the keychain's prompt: {}",
-        refused.message
+        run.signed.is_empty(),
+        "the account key signs without the keychain's prompt"
     );
+    assert_eq!(run.waiting.len(), 1);
     assert!(running.root_keys.prompts().is_empty());
 }

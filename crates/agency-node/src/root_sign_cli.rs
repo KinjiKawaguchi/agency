@@ -1,7 +1,9 @@
 //! `agency root-sign`: the changes others asked the root to sign (joins, device changes), held because the
 //! root key asks for the owner's presence. Every one is listed before the one prompt, and only those are
 //! signed.
-use agency_core::pending_root::{self, purpose_of, sign_held, PendingRootChange, MOST_PER_PROMPT};
+use agency_core::pending_root::{
+    self, cannot_sign_here, purpose_of, sign_held, PendingRootChange, MOST_PER_PROMPT,
+};
 use agency_core::Node;
 use agency_proto::Id;
 use anyhow::Result;
@@ -64,13 +66,31 @@ pub async fn root_sign(node: &Node, args: RootSign) -> Result<()> {
                 one.received_at
             );
         }
-        for group in list.chunks(MOST_PER_PROMPT) {
+        // A change this node may not sign is named with why, and left out of every prompt: it stays held.
+        let (signable, waiting): (Vec<PendingRootChange>, Vec<PendingRootChange>) = list
+            .into_iter()
+            .partition(|one| cannot_sign_here(node, &current, one).is_none());
+        for one in &waiting {
+            let why = cannot_sign_here(node, &current, one).unwrap_or_default();
+            println!("  Waits, not signed here: {} ({why})", one.id);
+        }
+        for group in signable.chunks(MOST_PER_PROMPT) {
             if !crate::prompt::confirm(&format!("{}?", purpose_of(&current.body, group))) {
                 println!("  Not signed.");
                 continue;
             }
             let ids: Vec<String> = group.iter().map(|one| one.id.clone()).collect();
-            let run = sign_held(node, &org, &ids).await?;
+            // A run that fails is told, and the next group and org are still offered.
+            let run = match sign_held(node, &org, &ids).await {
+                Ok(run) => run,
+                Err(error) => {
+                    println!(
+                        "  Not signed: {}",
+                        agency_proto::org::printable(&error.to_string())
+                    );
+                    continue;
+                }
+            };
             for (one, doc) in &run.signed {
                 println!("  Signed: {} (version {})", one.what(), doc.body.version);
             }
