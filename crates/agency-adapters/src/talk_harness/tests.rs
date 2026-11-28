@@ -1,0 +1,132 @@
+use super::*;
+use serde_json::json;
+
+fn chmod(path: &Path, mode: u32) {
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+fn settings_with(dir: &Path, pre_tool_use: serde_json::Value) -> PathBuf {
+    let path = dir.join("settings.json");
+    std::fs::write(
+        &path,
+        json!({ "hooks": { "PreToolUse": pre_tool_use } }).to_string(),
+    )
+    .unwrap();
+    path
+}
+
+fn ours(matcher: &str) -> serde_json::Value {
+    json!([{ "matcher": matcher, "hooks": [{ "type": "command", "command": "/opt/scrum-harness/bin/scrum hook PreToolUse" }] }])
+}
+
+#[test]
+fn the_guard_passes_only_when_its_matcher_names_every_tool_that_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let full = settings_with(dir.path(), ours("Bash|Edit|Write|MultiEdit|NotebookEdit"));
+    assert_eq!(guard(&full).outcome, Outcome::Passed);
+    let without = settings_with(dir.path(), ours("Bash|Edit|Write|MultiEdit"));
+    let failed = guard(&without);
+    assert_eq!(failed.outcome, Outcome::Failed);
+    assert!(failed.says.contains("NotebookEdit"), "{}", failed.says);
+    let bash_only = settings_with(dir.path(), ours("Bash"));
+    assert!(guard(&bash_only)
+        .says
+        .contains("Edit, Write, MultiEdit, NotebookEdit"));
+    let everything = settings_with(dir.path(), ours("*"));
+    assert_eq!(
+        guard(&everything).outcome,
+        Outcome::Passed,
+        "a matcher of every tool"
+    );
+}
+
+#[test]
+fn a_guard_that_is_not_the_harnesss_or_not_there_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    let other = json!([{ "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "/usr/bin/other-hook" }] }]);
+    let theirs = settings_with(dir.path(), other);
+    assert!(guard(&theirs)
+        .says
+        .contains("no PreToolUse hook of the harness"));
+    let gone = guard(&dir.path().join("nowhere.json"));
+    assert_eq!(gone.outcome, Outcome::Failed);
+    assert!(gone.says.contains("scrum install"), "{}", gone.says);
+}
+
+#[test]
+fn the_settings_files_follow_the_harnesss_configuration() {
+    let home = Path::new("/home/alice");
+    let default = settings_files(&json!({}), None, Some(home));
+    assert_eq!(default, [home.join(".claude/settings.json")]);
+    let listed = settings_files(
+        &json!({ "claudeConfigDirs": ["~/.claude-a", "/srv/b"] }),
+        None,
+        Some(home),
+    );
+    assert_eq!(
+        listed,
+        [
+            home.join(".claude-a/settings.json"),
+            PathBuf::from("/srv/b/settings.json")
+        ]
+    );
+    let one = settings_files(
+        &json!({ "claudeConfigDirs": ["/srv/b"] }),
+        Some("/srv/settings.json"),
+        Some(home),
+    );
+    assert_eq!(
+        one,
+        [PathBuf::from("/srv/settings.json")],
+        "SCRUM_SETTINGS replaces the list"
+    );
+}
+
+#[test]
+fn a_package_with_a_file_writable_by_others_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    let owner = talk_paths::owner_of(dir.path()).unwrap();
+    let package = dir.path().join("scrum-harness");
+    std::fs::create_dir_all(package.join("src/talk")).unwrap();
+    std::fs::write(package.join("src/talk/rules.ts"), "export {}").unwrap();
+    for path in [&package, &package.join("src"), &package.join("src/talk")] {
+        chmod(path, 0o755);
+    }
+    chmod(&package.join("src/talk/rules.ts"), 0o644);
+    assert_eq!(package_check(&package, owner).outcome, Outcome::Passed);
+    chmod(&package.join("src/talk/rules.ts"), 0o664);
+    let open = package_check(&package, owner);
+    assert_eq!(open.outcome, Outcome::Failed);
+    assert!(open.says.contains("rules.ts"), "{}", open.says);
+    chmod(&package.join("src/talk/rules.ts"), 0o644);
+    chmod(&package.join("src"), 0o777);
+    assert_eq!(
+        package_check(&package, owner).outcome,
+        Outcome::Failed,
+        "a directory open to writing"
+    );
+    chmod(&package.join("src"), 0o755);
+    assert_eq!(
+        package_check(&package, owner + 1).outcome,
+        Outcome::Failed,
+        "another user's"
+    );
+}
+
+#[test]
+fn the_nodes_data_directory_passes_only_at_0700() {
+    let dir = tempfile::tempdir().unwrap();
+    let owner = talk_paths::owner_of(dir.path()).unwrap();
+    let data = dir.path().join("node");
+    std::fs::create_dir(&data).unwrap();
+    chmod(&data, 0o700);
+    let closed = data_dir(&data, owner);
+    assert_eq!(closed.outcome, Outcome::Passed);
+    assert!(closed.what.starts_with("this node's data directory"));
+    chmod(&data, 0o755);
+    assert_eq!(data_dir(&data, owner).outcome, Outcome::Failed);
+}
+
+fn package_check(dir: &Path, owner: u32) -> Check {
+    package(dir, owner)
+}
