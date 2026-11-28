@@ -175,3 +175,90 @@ test('a node without the chart keeps the chart of departments and teams', async 
   await expect(page.locator('.orgchart .oc-node.agent').first()).toBeVisible()
   await expect(page.locator('.pc')).toHaveCount(0)
 })
+
+// The chart of every org: one area for each org, each drawn as that org's own chart is.
+
+test('the chart of every org has an area for each org with its own chart and its own lines, and opens an org’s own chart', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', moreOrgs: true })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/org')
+  const areas = page.locator('.pc-orgarea')
+  await expect(areas).toHaveCount(3)
+  await expect(page.locator('.pc')).toHaveCount(3)
+  await expect(areas.locator('.pc-orgtitle')).toHaveText(['Acme', 'Lab', 'Club'])
+  // Each org's lines are its own: Acme's five, and three each for the Lab and the Club.
+  await expect(areas.nth(0).locator(LINES)).toHaveCount(5)
+  await expect(areas.nth(1).locator(LINES)).toHaveCount(3)
+  await expect(areas.nth(2).locator(LINES)).toHaveCount(3)
+  // A heading says what waits for the viewer where the node can say it, and that some teams could not be read where it cannot (Acme's sample has teams the mock node has no view of).
+  await expect(areas.nth(1).locator('.pc-orgbar')).toContainText('1 request waits for you')
+  await expect(areas.nth(0).locator('.pc-orgbar')).toContainText('Some teams could not be read')
+  expect(await pageScrollsSideways(page)).toBe(false)
+  await areas.nth(1).getByRole('link', { name: 'Open the chart of Lab' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Lab organization' })).toBeVisible()
+  await expect(page.locator('.pc-orgarea')).toHaveCount(0)
+})
+
+test('the chart of every org fits the width, zooms, and downloads whole: every org, its lines and its names', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', moreOrgs: true })
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto('/org?theme=light')
+  await expect(page.locator(LINES)).toHaveCount(5 + 3 + 3)
+  const percent = page.getByRole('button', { name: 'Actual size' })
+  await page.getByRole('button', { name: 'Fit to width' }).click()
+  const fitted = Number.parseInt((await percent.textContent()) ?? '0', 10)
+  expect(fitted).toBeLessThanOrEqual(100)
+  expect(await page.locator('.oc-frame').evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  expect(Number.parseInt((await percent.textContent()) ?? '0', 10)).toBeGreaterThan(fitted)
+  await percent.click()
+  const natural = await page.locator('.pc-all').evaluate((element) => ({ width: (element as HTMLElement).offsetWidth, height: (element as HTMLElement).offsetHeight }))
+  const svgDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'SVG' }).click()
+  const svg = readFileSync((await (await svgDownload).path()) ?? '', 'utf8')
+  for (const name of ['Acme', 'Lab', 'Club', 'Rhea', 'Gus', 'Development lead']) expect(svg).toContain(name)
+  expect((svg.match(/<path /g) ?? []).length).toBe(5 + 3 + 3)
+  expect(svg).toContain(`height="${natural.height + 48}"`)
+  const pngDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'PNG' }).click()
+  const bytes = readFileSync((await (await pngDownload).path()) ?? '')
+  expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+  expect(bytes.readUInt32BE(16) / bytes.readUInt32BE(20)).toBeCloseTo((natural.width + 48) / (natural.height + 48), 1)
+})
+
+test('on a phone the orgs are one list: each in turn, no lines, nothing wider than the screen', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', moreOrgs: true })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/org')
+  await expect(page.locator('.pc-orgarea')).toHaveCount(3)
+  await expect(page.locator('.pc-card').first()).toBeVisible()
+  await expect(page.locator('.pc-lines').first()).toBeHidden()
+  expect(await pageScrollsSideways(page)).toBe(false)
+  // One under the other, in the order the node lists them.
+  const tops = await page.locator('.pc-orgarea').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top))
+  expect(tops).toEqual([...tops].sort((a, b) => a - b))
+  for (const card of await page.locator('.pc-card').all()) {
+    const at = (await card.boundingBox())!
+    expect(at.x).toBeGreaterThanOrEqual(0)
+    expect(at.x + at.width).toBeLessThanOrEqual(375 + 0.5)
+  }
+})
+
+test('an org that cannot be read is said in its place, and the others are drawn', async ({ page, request }) => {
+  await resetNode(request, { chart: 'partial', moreOrgs: true })
+  await page.goto('/org')
+  const club = page.getByRole('region', { name: 'Club' })
+  await expect(club.getByRole('alert')).toHaveText('Could not be read')
+  await expect(club.locator('.pc')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Lab' }).locator('.pc')).toHaveCount(1)
+  await expect(page.getByRole('region', { name: 'Acme' }).locator('.pc')).toHaveCount(1)
+})
+
+test('the chart of every org reads in Japanese at a phone’s width', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', moreOrgs: true })
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/org?lang=ja')
+  await expect(page.getByRole('link', { name: 'Lab の図を開く' })).toBeVisible()
+  await expect(page.getByText('組織の長').first()).toBeVisible()
+  expect(await pageScrollsSideways(page)).toBe(false)
+})
