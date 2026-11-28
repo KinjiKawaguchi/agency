@@ -17,6 +17,54 @@ public struct Evaluation: Decodable, Equatable, Sendable {
     public let teams: [TeamEvaluation]
     /// Teams that could not answer, so that one of them does not blank the others.
     public let unavailable: [TeamUnavailable]
+    /// The org's pull requests without a team (`docs/glossary.md`), each once; `nil` when no team names the board's team field.
+    public let withoutTeam: OrgWithoutTeam?
+}
+
+/// The pull requests of one repository that teams share and that count for no team: they close no issue, or their issue has no option in
+/// the board's team field. Counted like a summary: by type, the reverts apart.
+public struct WithoutTeamRepository: Decodable, Equatable, Sendable {
+    /// `owner/name`, as the team that lists it writes it.
+    public let repo: String
+    public let merged: MergedCounts
+    public let reverts: Int
+
+    public init(repo: String, merged: MergedCounts, reverts: Int) {
+        self.repo = repo
+        self.merged = merged
+        self.reverts = reverts
+    }
+
+    private enum Keys: String, CodingKey { case repo, merged, reverts }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: Keys.self)
+        repo = try container.decode(String.self, forKey: .repo)
+        merged = try container.decode(MergedCounts.self, forKey: .merged)
+        reverts = Int(try container.amount(.reverts))
+    }
+}
+
+/// The org's pull requests without a team, each once whatever number of its teams share the repository: the totals, and each repository.
+public struct OrgWithoutTeam: Decodable, Equatable, Sendable {
+    public let merged: MergedCounts
+    public let reverts: Int
+    public let byRepository: [WithoutTeamRepository]
+
+    public init(merged: MergedCounts, reverts: Int, byRepository: [WithoutTeamRepository]) {
+        self.merged = merged
+        self.reverts = reverts
+        self.byRepository = byRepository
+    }
+
+    private enum Keys: String, CodingKey { case merged, reverts, byRepository }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: Keys.self)
+        merged = try container.decode(MergedCounts.self, forKey: .merged)
+        reverts = Int(try container.amount(.reverts))
+        byRepository = try container.decode([WithoutTeamRepository].self, forKey: .byRepository)
+    }
 }
 
 /// A team the node could not get numbers for. The reason is plain text, with no secret and no address in it.
@@ -40,6 +88,9 @@ public struct TeamEvaluation: Decodable, Equatable, Sendable {
     /// The pull requests merged in the period that no participant is named the author of, so that the participants' `merged` and
     /// this add up to the summary's. There with `participants`.
     public let unattributedMerged: Int?
+    /// The pull requests merged in the team's repositories that count for no team, by repository: not in the team's numbers. `nil` when the
+    /// team names no board field, or has none.
+    public let withoutTeam: [WithoutTeamRepository]?
 }
 
 /// One participant's numbers over the period, from the team runtime's own record and the pull requests GitHub says merged.
