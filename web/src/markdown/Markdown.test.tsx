@@ -62,6 +62,34 @@ describe('Markdown', () => {
     expect(container).toHaveTextContent('a?b (https://example.com/p.png)')
   })
 
+  describe('a character that hides or reorders text', () => {
+    const rlo = String.fromCharCode(0x202e)
+    const zeroWidth = String.fromCharCode(0x200b)
+    const joiner = String.fromCharCode(0x200d)
+
+    it('is shown as ? in a heading, a list item, a link’s words and plain text, so that none of them can be reordered or hidden', () => {
+      const source = `# Plan${rlo}A\n\n- first${zeroWidth}item\n\n[go${rlo}](https://example.com/x)\n\nplain${zeroWidth}text`
+      const { container } = render(<Markdown source={source} />)
+      expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Plan?A')
+      expect(screen.getByRole('listitem')).toHaveTextContent('first?item')
+      expect(container).toHaveTextContent('go? (https://example.com/x)')
+      expect(container).toHaveTextContent('plain?text')
+      expect(container.textContent ?? '').not.toContain(rlo)
+      expect(container.textContent ?? '').not.toContain(zeroWidth)
+    })
+
+    it('is shown as ? in a code block, which keeps its line breaks and tabs and drops nothing', () => {
+      const { container } = render(<Markdown source={`\`\`\`\na${rlo}b\n\tc${zeroWidth}d\n\`\`\`\n\nand \`in${rlo}line\``} />)
+      expect(container.querySelector('pre code')?.textContent).toBe('a?b\n\tc?d\n')
+      expect(container.querySelector('p code')?.textContent).toBe('in?line')
+    })
+
+    it('leaves a joiner of a script or an emoji as written', () => {
+      const { container } = render(<Markdown source={`family\u{1F469}${joiner}\u{1F467}`} />)
+      expect(container.textContent).toContain(joiner)
+    })
+  })
+
   it('starts headings at level 3 so the document title stays the only level 2', () => {
     render(<Markdown source={'# One\n\n## Two'} />)
     expect(screen.getByRole('heading', { level: 3, name: 'One' })).toBeInTheDocument()
