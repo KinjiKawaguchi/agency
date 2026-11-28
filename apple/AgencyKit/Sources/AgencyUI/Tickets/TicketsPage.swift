@@ -1,0 +1,150 @@
+#if canImport(SwiftUI)
+import AgencyModel
+import SwiftUI
+
+/// The screen of all the work without a navigation stack around it, so that the organization screen can hold it as a page. Every word is
+/// worked out by `TicketsScreenContent`; this view only places them.
+struct TicketsPage: View {
+    let store: TicketsStore
+    let onSignInAgain: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.spacing) {
+                banner
+                if store.hasAnswered {
+                    Text(Ja.Tickets.lead).font(.subheadline).foregroundStyle(.secondary).wrapping()
+                    ForEach(store.orgs) { org in
+                        OrgTicketsView(content: TicketsScreenContent(org), label: store.orgs.count > 1 ? org.label : nil)
+                    }
+                }
+            }
+            .padding(Theme.gutter)
+        }
+        .refreshable { await store.refresh() }
+        .polling { await store.refresh() }
+    }
+
+    @ViewBuilder
+    private var banner: some View {
+        if store.needsSignIn {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(Ja.Desk.signInEnded).font(.subheadline).wrapping()
+                Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
+            }
+            .card()
+        } else if case .failed(let reason) = store.loading {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(Ja.Desk.loadFailed(reason)).font(.subheadline).foregroundStyle(Theme.danger).wrapping()
+                Button(Ja.Desk.reload) { Task { await store.refresh() } }.buttonStyle(.bordered)
+            }
+            .card()
+        } else if !store.hasAnswered {
+            SkeletonCard()
+        }
+    }
+}
+
+/// One org's tickets: the teams that are not here, the epics by priority, the finished epics folded, and the tickets in no epic.
+private struct OrgTicketsView: View {
+    let content: TicketsScreenContent
+    /// The org's name, said only when the owner has several.
+    let label: String?
+    @State private var isFinishedOpen = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.spacing) {
+            if let label { Text(label).font(.title3.bold()).wrapping() }
+            if !content.missing.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(Ja.Tickets.teamsMissing).font(.subheadline)
+                    ForEach(content.missing, id: \.self) { Text($0).font(.footnote).wrapping() }
+                }
+                .padding(.leading, 8)
+                .overlay(alignment: .leading) { Rectangle().fill(Theme.warning).frame(width: 3) }
+            }
+            if content.isEmpty {
+                Text(Ja.Tickets.empty).foregroundStyle(.secondary).wrapping()
+            }
+            if !content.epicSections.isEmpty || content.finishedTitle != nil {
+                Text(Ja.Tickets.epics).font(.headline)
+                ForEach(content.epicSections) { section in
+                    Text(section.title).font(.subheadline.bold())
+                    ForEach(section.lines) { EpicView(epic: $0) }
+                }
+                if let title = content.finishedTitle {
+                    DisclosureGroup(title, isExpanded: $isFinishedOpen) {
+                        ForEach(content.finished) { EpicView(epic: $0) }
+                    }
+                }
+            }
+            if !content.looseSections.isEmpty {
+                Text(Ja.Tickets.withoutEpic).font(.headline)
+                ForEach(content.looseSections) { section in
+                    Text(section.title).font(.subheadline.bold())
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(section.lines) { TicketView(ticket: $0) }
+                    }
+                    .card()
+                }
+            }
+        }
+    }
+}
+
+private struct EpicView: View {
+    let epic: EpicLine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TicketHeader(ticket: epic.ticket, isEpic: true)
+            Text(([epic.progress] + epic.ticket.facts).joined(separator: "  ")).font(.footnote).foregroundStyle(.secondary).wrapping()
+            if epic.children.isEmpty {
+                Text(Ja.Tickets.noChildren).font(.footnote).foregroundStyle(.secondary)
+            } else {
+                ForEach(epic.children) { child in
+                    Divider()
+                    TicketView(ticket: child)
+                }
+            }
+        }
+        .card()
+    }
+}
+
+private struct TicketView: View {
+    let ticket: TicketLine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            TicketHeader(ticket: ticket, isEpic: false)
+            Text(ticket.facts.joined(separator: "  ")).font(.footnote).foregroundStyle(.secondary).wrapping()
+            if !ticket.pullRequests.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(ticket.pullRequests, id: \.self) { Text($0).font(.footnote).wrapping() }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Ja.Tickets.pullRequests)
+            }
+        }
+    }
+}
+
+private struct TicketHeader: View {
+    let ticket: TicketLine
+    let isEpic: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(ticket.title).font(isEpic ? .headline : .subheadline.bold()).wrapping()
+            HStack(spacing: 8) {
+                Text(ticket.ref).font(.caption.monospaced()).foregroundStyle(.secondary)
+                Text(ticket.priority).font(.caption.bold())
+                if !ticket.isHandedOut {
+                    Text(Ja.Tickets.notHandedOut).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+#endif

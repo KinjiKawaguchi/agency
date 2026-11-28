@@ -48,6 +48,8 @@ final class NativeSession {
     let orgChart: OrgChartStore
     /// The owner's numbers for what each org measures: offered only when the node lets the owner read them.
     let outcomes: OutcomesStore
+    /// The owner's screen of all the work: read from the node at each refresh, and nothing of it kept on the device.
+    let tickets: TicketsStore
     /// What the app observed of its calls to this home node, for the node to show beside its own timing.
     let telemetry: ClientTelemetry
     /// What is new since the last read, as banners.
@@ -120,6 +122,7 @@ final class NativeSession {
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
+        tickets = TicketsStore(source: client)
         let pairing = pairing
         let ownKey = signer?.publicKey.string ?? ""
         let news = NewsStore(source: CachedNewsSource(cache: cache, client: client)) {
