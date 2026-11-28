@@ -4,7 +4,7 @@ mod common;
 
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::orgs;
-use agency_core::tickets::{NOT_ANSWERED, NOT_REPORTED, ON_ANOTHER_NODE};
+use agency_core::tickets::{NODE_SILENT, NOT_ANSWERED, NOT_REPORTED};
 use agency_proto::org::TeamPlace;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::tickets::{OrgTickets, Tickets};
@@ -42,7 +42,7 @@ fn unavailable(answer: &Value) -> Vec<(String, String)> {
 }
 
 #[tokio::test]
-async fn the_owner_reads_the_teams_on_the_node_and_is_told_which_run_elsewhere() {
+async fn the_owner_reads_the_teams_on_the_node_and_is_told_which_teams_node_did_not_answer() {
     let (alice, memory) = behind_access_with_runtime(None).await;
     answer_with(&memory, Some(Ok(sample())));
     let here = TeamPlace::new(id("app"), "app", alice.url());
@@ -68,7 +68,7 @@ async fn the_owner_reads_the_teams_on_the_node_and_is_told_which_run_elsewhere()
     );
     assert_eq!(
         unavailable(&answer),
-        [("site".to_owned(), ON_ANOTHER_NODE.to_owned())]
+        [("site".to_owned(), NODE_SILENT.to_owned())]
     );
 }
 

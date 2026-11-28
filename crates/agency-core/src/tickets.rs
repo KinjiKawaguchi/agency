@@ -1,57 +1,147 @@
 //! The tickets of an org's teams for the owner's screen of all the work (docs/protocol.md, "Tickets"): each
-//! team's runtime reads its board and answers; this module joins the answers of the org's teams and says
-//! why a team has none. Nothing is stored here, and nothing here works out an order.
+//! team's runtime reads its board and answers; this module joins the answers of the org's teams, reads a
+//! team on another node from its node, and says why a team has none. Nothing is stored here, and nothing
+//! here works out an order.
 use crate::client::membership;
-use crate::error::Result;
+use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
+use crate::peer_about::note_not_found;
+use crate::peer_features::refusal_for_lacking;
+use crate::ports::PeerError;
+use crate::read_auth::{sign_read, verify_read_once, ReadAuth};
+use crate::routes;
+use crate::unseen;
+use agency_proto::about::Capability;
 use agency_proto::evaluation::TeamUnavailable;
+use agency_proto::org::TeamPlace;
 use agency_proto::tickets::{OrgTickets, Tickets};
-use agency_proto::{Id, Timestamp};
+use agency_proto::{Id, Role, Timestamp};
 
-/// Why a team on another node has no tickets here: this node reads only the teams it runs.
-pub const ON_ANOTHER_NODE: &str =
-    "the team runs on another node, whose tickets this node does not read";
 /// Why a team whose runtime does not report tickets has none.
 pub const NOT_REPORTED: &str = "the team's runtime does not report tickets";
 /// Why a team whose runtime failed has none. The runtime's own words stay in the node's log: they can
 /// name paths and commands of the machine.
 pub const NOT_ANSWERED: &str = "the team's runtime did not answer";
+/// Why a team on another node has none when its node says it has no tickets to give.
+pub const NODE_GIVES_NONE: &str = "the team's node does not give tickets";
+/// Why a team on another node has none when its node does not give them to this account.
+pub const NODE_REFUSES: &str = "the team's node does not give tickets to this account";
+/// Why a team on another node has none when its node did not answer.
+pub const NODE_SILENT: &str = "the team's node did not answer";
+/// Why a team on another node has none when its node answered with what was not asked for.
+pub const NODE_WRONG: &str = "the team's node sent an answer that is not what was asked for";
 
 /// The tickets of every team of `org` for the node's owner, in the definition's order: a team on this node
-/// from its runtime, and every other team in `unavailable` with the reason. Not found when the node's
-/// account is not a member of the org. Who may read it is the route's rule (the owner only).
+/// from its runtime, a team on another node from that node, and every team that has none in `unavailable`
+/// with the reason. Not found when the node's account is not a member of the org. Who may read it is the
+/// route's rule (the owner only).
 pub async fn org_tickets(node: &Node, org: &Id) -> Result<OrgTickets> {
     let (doc, _) = membership(node, org)?;
-    let mut teams = Vec::new();
-    let mut unavailable = Vec::new();
-    for place in doc.body.teams() {
-        match team_tickets(node, org, &place.id).await {
+    let places: Vec<TeamPlace> = doc.body.teams().collect();
+    // Together: a node that does not answer holds back only its own teams.
+    let reads = places.iter().map(|place| team_tickets(node, org, place));
+    let answers = futures_util::future::join_all(reads).await;
+    let (mut teams, mut unavailable) = (Vec::new(), Vec::new());
+    for (place, answer) in places.iter().zip(answers) {
+        match answer {
             Ok(tickets) => teams.push(tickets),
             Err(reason) => unavailable.push(TeamUnavailable {
                 team: place.id.clone(),
-                reason: reason.to_owned(),
+                reason,
             }),
         }
     }
     Ok(OrgTickets {
         org: org.clone(),
-        generated_at: Timestamp::parse(&node.now_text()).expect("the node's time is RFC 3339"),
+        generated_at: generated_at(node),
         teams,
         unavailable,
     })
 }
 
+fn generated_at(node: &Node) -> Timestamp {
+    Timestamp::parse(&node.now_text()).expect("the node's time is RFC 3339")
+}
+
 async fn team_tickets(
     node: &Node,
     org: &Id,
-    team: &Id,
-) -> std::result::Result<Tickets, &'static str> {
-    let hosted = node.hosted(org, team).ok_or(ON_ANOTHER_NODE)?;
+    place: &TeamPlace,
+) -> std::result::Result<Tickets, String> {
+    match node.hosted(org, &place.id) {
+        Some(hosted) => node
+            .runtime()
+            .tickets(&hosted)
+            .await
+            .map_err(|error| match error.status {
+                404 => NOT_REPORTED.to_owned(),
+                _ => NOT_ANSWERED.to_owned(),
+            }),
+        None => remote_tickets(node, org, place).await,
+    }
+}
+
+/// The tickets of a team on another node, read live from it. Whatever goes wrong becomes the reason the
+/// team is unavailable: no address and nothing the other node said is passed on, except the release of a
+/// node that has been read and does not list the `tickets` capability (the route is not called then).
+async fn remote_tickets(
+    node: &Node,
+    org: &Id,
+    place: &TeamPlace,
+) -> std::result::Result<Tickets, String> {
+    if let Some(reason) =
+        refusal_for_lacking(node, org, &place.node, Capability::Tickets, "tickets")
+    {
+        return Err(reason);
+    }
+    let path = routes::tickets(org, &place.id);
+    let auth = sign_read(node.key(), &node.account(), "GET", &path, node.now());
+    let answer = node
+        .peers()
+        .get_tickets(&place.node, &path, &auth)
+        .await
+        .map_err(|error| match error {
+            PeerError::Status { status: 404, .. } => {
+                let _ = note_not_found(node, org, &place.node);
+                NODE_GIVES_NONE.to_owned()
+            }
+            PeerError::Status { status: 403, .. } => NODE_REFUSES.to_owned(),
+            _ => NODE_SILENT.to_owned(),
+        })?;
+    // What another node says is read as untrusted: it is the team's own answer within the limits, and what
+    // people wrote in it is printable, however the other node served it.
+    match answer.check(org, &place.id) {
+        Ok(()) => Ok(answer.printable()),
+        Err(_) => Err(NODE_WRONG.to_owned()),
+    }
+}
+
+/// The tickets of a team on this node, for a signed read by a member of its org. The signature covers the
+/// path (`routes::tickets`, which has no query). An answerer does not read them.
+pub async fn hosted_tickets(node: &Node, org: &Id, team: &Id, auth: &ReadAuth) -> Result<Tickets> {
+    let hosted = node.hosted(org, team);
+    let doc = node.store().load_org(org);
+    let reader = verify_read_once(
+        node,
+        doc.as_ref().map(|doc| &doc.body),
+        hosted.is_some(),
+        auth,
+        "GET",
+        &routes::tickets(org, team),
+    )?;
+    let hosted =
+        hosted.ok_or_else(|| unseen::refused("a read of a team that does not run here"))?;
+    if reader.role == Role::Answerer {
+        return Err(Error::new(
+            ErrorKind::Forbidden,
+            "an answerer does not read the team's tickets",
+        ));
+    }
     node.runtime()
         .tickets(&hosted)
         .await
         .map_err(|error| match error.status {
-            404 => NOT_REPORTED,
-            _ => NOT_ANSWERED,
+            404 => Error::not_found(NOT_REPORTED),
+            _ => Error::new(ErrorKind::Unavailable, NOT_ANSWERED),
         })
 }
