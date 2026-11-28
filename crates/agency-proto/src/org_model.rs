@@ -36,6 +36,16 @@ impl OrgDefinition {
         self.shape == Some(UNIT_SHAPE)
     }
 
+    /// The shape the definition is written in as a number: 1 for departments and teams (a definition that has no
+    /// `shape`), 2 for units.
+    pub fn shape_number(&self) -> u8 {
+        if self.is_in_units() {
+            UNIT_SHAPE
+        } else {
+            1
+        }
+    }
+
     /// The org's teams, in the definition's order: each one's id, label, node, the unit it is in
     /// (`department`), and its plan.
     pub fn teams(&self) -> impl Iterator<Item = TeamPlace> + '_ {

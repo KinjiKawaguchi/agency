@@ -74,6 +74,7 @@ export function readOrgChart(raw: unknown): OrgChart {
   if (!Array.isArray(given.units)) throw new MalformedAnswer('units')
   if (!Array.isArray(given.members)) throw new MalformedAnswer('members')
   if (typeof given.version !== 'number' || !Number.isInteger(given.version) || given.version < 1) throw new MalformedAnswer('version')
+  if (given.shape !== undefined && given.shape !== 1 && given.shape !== 2) throw new MalformedAnswer('shape')
   const units = given.units.map(unitOf)
   const members = given.members.map(memberOf)
   const head = optionalText(given.head, 'org head')
@@ -91,5 +92,5 @@ export function readOrgChart(raw: unknown): OrgChart {
     if (member.heads.some((unit) => !unitIds.has(unit))) throw new MalformedAnswer('member heads')
   }
   if (head !== undefined && !memberIds.has(head)) throw new MalformedAnswer('org head')
-  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(head === undefined ? {} : { head }), units, members }
+  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(given.shape === undefined ? {} : { shape: given.shape }), ...(head === undefined ? {} : { head }), units, members }
 }

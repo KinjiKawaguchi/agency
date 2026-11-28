@@ -53,6 +53,7 @@ async fn an_org_written_with_departments_has_its_chart_with_the_team_in_its_depa
     })
     .unwrap();
     let chart = read_chart(&alice).await;
+    assert_eq!(chart.shape, Some(1), "an org written with departments");
     let units: Vec<(&str, Option<&str>)> = chart
         .units
         .iter()
@@ -103,6 +104,7 @@ async fn an_org_in_units_has_agents_heads_and_who_reports_to_whom_worked_out() {
         "studio",
     );
     let chart = read_chart(&alice).await;
+    assert_eq!(chart.shape, Some(2), "an org written in units");
     let order: Vec<&str> = chart.units.iter().map(|unit| unit.id.as_str()).collect();
     assert_eq!(
         order,
