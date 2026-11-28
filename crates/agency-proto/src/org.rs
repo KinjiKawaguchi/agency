@@ -275,6 +275,12 @@ impl TeamPlace {
     }
 }
 
+/// The most one team's weekly budget may be when a plan is written, in whole US dollars. Only a plan written now is
+/// held to it (the root's node refuses to sign one above it): `validate` takes every version, old and new, and a
+/// version already signed with more must stay valid for every node, so no bound is part of it. The org's cap
+/// (`OrgBudget`) is a sum in 64 bits, which no number of teams at `u32::MAX` can overflow.
+pub const MAX_WEEKLY_BUDGET_USD: u32 = 1_000_000;
+
 /// What an org intends for a team: the share of its effort for each kind of work, and how much it
 /// means to spend a week.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -185,7 +185,7 @@ pub struct TeamPlanArgs {
     debt: Option<u32>,
     #[arg(long, required_unless_present = "none")]
     incident: Option<u32>,
-    /// The weekly spend the org intends, in whole US dollars at API prices
+    /// The weekly spend the org intends, in whole US dollars at API prices (at most 1000000)
     #[arg(long, required_unless_present = "none")]
     weekly_budget_usd: Option<u32>,
     #[arg(long)]
