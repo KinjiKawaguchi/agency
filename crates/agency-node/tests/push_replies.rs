@@ -409,6 +409,8 @@ async fn two_teams_replies_with_the_same_id_are_each_told() {
             reply("y-1"),
         )],
     );
+    assert_eq!(notify_waiting(&alice.node).await.unwrap().sent, 1);
+    // Later, the other team's reply with the same id: a new reply, told in its turn.
     let message = RecordEntry::Message {
         id: EnvelopeId::from_bytes([1; 16]),
         text: "When is the launch?".into(),
@@ -424,7 +426,11 @@ async fn two_teams_replies_with_the_same_id_are_each_told() {
         .store()
         .save_conversation(&id("acme"), &id("web"), &records)
         .unwrap();
-    assert_eq!(notify_waiting(&alice.node).await.unwrap().sent, 2);
+    assert_eq!(
+        notify_waiting(&alice.node).await.unwrap().sent,
+        1,
+        "the other team's is not taken for told"
+    );
     let teams: Vec<String> = sent(&alice)
         .iter()
         .map(|(_, notice)| reply_of(notice).1.to_owned())
