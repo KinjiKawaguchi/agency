@@ -49,9 +49,16 @@ fn check_free(body: &OrgDefinition, id: &Id) -> Result<()> {
     Ok(())
 }
 
+/// Adds `seat`, in no unit.
 pub fn add_seat(node: &Node, org: &Id, seat: Seat) -> Result<SignedOrg> {
+    add_seat_in(node, org, seat, None)
+}
+
+/// Adds `seat` in `unit` (or in none), written in the field of the definition's shape.
+pub fn add_seat_in(node: &Node, org: &Id, seat: Seat, unit: Option<Id>) -> Result<SignedOrg> {
     amend(node, org, |body| {
         check_free(body, &seat.id)?;
+        let seat = body.seat_in(seat, unit);
         body.seats.push(seat);
         Ok(())
     })
@@ -60,16 +67,18 @@ pub fn add_seat(node: &Node, org: &Id, seat: Seat) -> Result<SignedOrg> {
 /// Changes only what `change` gives.
 pub fn change_seat(node: &Node, org: &Id, id: &Id, change: SeatChange) -> Result<SignedOrg> {
     amend(node, org, |body| {
-        let seat = body
+        let at = body
             .seats
-            .iter_mut()
-            .find(|one| &one.id == id)
+            .iter()
+            .position(|one| &one.id == id)
             .ok_or_else(|| not_found("seat", id, org))?;
+        if let Some(department) = change.department {
+            let placed = body.seat_in(body.seats[at].clone(), department);
+            body.seats[at] = placed;
+        }
+        let seat = &mut body.seats[at];
         if let Some(label) = change.label {
             seat.label = label;
-        }
-        if let Some(department) = change.department {
-            seat.department = department;
         }
         if let Some(ask_about) = change.ask_about {
             seat.ask_about = ask_about;
@@ -149,9 +158,10 @@ pub(crate) fn check_email_is_free(node: &Node, email: &str, org: &Id, seat: &Id)
 /// and `device` as its only device. Not found when the seat is not in the org.
 pub(crate) fn host_in(body: &mut OrgDefinition, org: &Id, seat: &Id, device: Device) -> Result<()> {
     let taken = take_seat(body, seat).map_err(|_| not_found("seat", seat, org))?;
-    let member = Person::hosted(taken.id, taken.label, vec![device])
-        .with_department(taken.department)
-        .with_ask_about(taken.ask_about);
+    let unit = body.seat_unit(&taken);
+    let member =
+        Person::hosted(taken.id, taken.label, vec![device]).with_ask_about(taken.ask_about);
+    let member = body.person_in(member, unit);
     body.people.push(member);
     Ok(())
 }
