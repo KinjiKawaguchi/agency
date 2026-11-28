@@ -601,6 +601,27 @@ The org states what it measures (its KPIs) in its definition, with no number. Th
   `metric` is one of `newFeaturesMerged` (a count), `newFeaturePrLeadMedianSeconds`, `prLeadMedianSeconds` and `mainRedSeconds` (seconds), and `costPerMergedPrUsd` (money in USD); the KPI's unit must be that one, and the node refuses to start, naming `outcomes.connectors[n].metric`, when it is not. The team must run on this node and have `delivery` set (see "Delivery metrics"), and a KPI has one connector. Once a day is over (in the node's time zone) the node enters that day's number with the source `connector` named `delivery`, for the last 30 days at most when it first starts. It never enters a day that already has a number of any kind, so a number entered by hand stays, and it enters a day once (and only from numbers read after the day was over: a day that ended after GitHub was last read waits for a newer read): when GitHub's facts are corrected later, the number is not written again (enter a corrected one by hand to replace it, as for any number). A day with nothing to compute a median or a cost from has no number, which is not 0; a KPI that the org's definition does not list yet waits until it does. What the node could not read (GitHub not answering, a runtime that gives no token usage for the cost) is tried again after ten minutes and said once in the node's log.
 - **The readings.** `GET /api/orgs/<org>/outcomes/readings` (the owner only, like the numbers) says how each KPI a team's plan aims an epic at stood around the day the epic shipped. A team's view keeps a finished epic for a limited time (30 days for the scrum harness), so the node writes the day it first sees an aimed epic finished into `outcomes/<org>.ships.jsonl` (the same directory, the file `0600`; it holds a team, an epic and a time, and no number) and never changes it. Keep it with the numbers, and back it up the same way: without it, a reading of an epic that left the team's view cannot be made.
 
+## Moving an org to units
+
+An org is written with departments and teams until its root moves it to units: areas that nest, a team being the area a harness runs, the org's AI agents, and a head for each unit and for the org. The move is one signed version that changes nothing else, and it is one way: a later version is written in units too. Run it on the root's node:
+
+```sh
+agency org-shape --org acme
+```
+
+It is refused, with the reason, when a department and a team share an id (there is no rename: add a department with another id, move what the old one holds, and remove it), when the org is in units already, or when a node of the org does not list `orgUnits` yet: the refusal names each node that is behind. Update those nodes, then run `agency sync` and try again. Every team keeps its id through the move.
+
+Once the org is in units:
+
+- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` adds a unit that no harness runs, `unit-set` changes its `--label`, `--parent` (or `--no-parent`) and `--head` (or `--no-head`), and `unit-remove` removes one that holds nothing. Units nest at most 16 deep and an org has at most 200 of them; the refusal names the limit.
+- `agent-add --org acme --agent app-lead --label "App lead" [--unit app]`, `agent-set` and `agent-remove` change the org's AI agents. An agent has no key, no account and no devices: it signs and answers nothing. One that heads a unit or the org is kept until another head is named.
+- `org-head --org acme --head alice` names the org's head, and `--none` leaves it to the root's person.
+- A head is a person or an agent of the org. It decides nothing: it shows who reports to whom on the org chart.
+- `dept-add`, `dept-set`, `dept-remove`, `team-add`, `team-dept`, `team-set`, `team-move`, `team-plan` and `team-remove` keep working on both shapes. In units a team may be put under another team (`team-dept --dept <a team's id>`).
+- A team's `people` map in `config.json` may name an agent, so that the chart says who the team's harness calls its lead.
+
+When a team's runtime names a lead who is not the unit's head, or names one while the unit has none, `agency status` says so under the org, with the command that fixes it. The node never changes the definition itself: the org's word wins, and the chart draws the head.
+
 ## Updating a node
 
 ```sh

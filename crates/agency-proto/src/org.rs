@@ -269,6 +269,22 @@ impl TeamPlace {
         Self { department, ..self }
     }
 
+    /// The same team with this label.
+    pub fn with_label(self, label: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            ..self
+        }
+    }
+
+    /// The same team on the node at this origin.
+    pub fn with_node(self, node: impl Into<String>) -> Self {
+        Self {
+            node: node.into(),
+            ..self
+        }
+    }
+
     /// The same team with this plan (or none).
     pub fn with_plan(self, plan: Option<TeamPlan>) -> Self {
         Self { plan, ..self }
