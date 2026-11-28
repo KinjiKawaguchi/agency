@@ -268,6 +268,10 @@ impl OrgStore for DataDir {
     }
 
     fn save_org(&self, doc: &SignedOrg) -> Result<()> {
+        // Before the version is written, so a release that cannot read units never finds one it can't read.
+        if doc.body.is_in_units() {
+            self.raise_format(agency_core::data_format::UNITS)?;
+        }
         let history = self.org_version_path(&doc.body.org, doc.body.version);
         write_json(&history, doc)?;
         write_json(&self.org_path(&doc.body.org), doc)
