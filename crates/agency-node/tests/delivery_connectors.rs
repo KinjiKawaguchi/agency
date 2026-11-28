@@ -506,3 +506,31 @@ async fn a_node_whose_connector_does_not_fit_its_kpis_unit_does_not_start() {
         "{error}"
     );
 }
+
+#[tokio::test]
+async fn a_day_that_ended_after_the_numbers_were_read_is_not_written_from_them() {
+    let (alice, _) = alice_with_connectors().await;
+    // The node's time is 2026-11-24T12:00Z. Numbers read 30 hours ago were read on the 23rd: the 23rd was not
+    // over, so a pull request merged on it after the read is not in them.
+    alice.delivery.0.lock().unwrap().age = Some(std::time::Duration::from_secs(30 * 3600));
+    let pass = write_finished_days(&alice.node).await;
+    assert!(
+        pass.failures
+            .iter()
+            .any(|failure| failure.contains("2026-11-23 was over")),
+        "the day waits for a newer read, and the pass is not finished: {pass:?}"
+    );
+    assert_eq!(on(&alice, "features", "2026-11-23"), None);
+    assert!(
+        on(&alice, "features", "2026-11-22").is_some(),
+        "the days it saw to the end are written"
+    );
+    // A newer read sees the 23rd to its end, and the day is written, once.
+    alice.delivery.0.lock().unwrap().age = Some(std::time::Duration::from_secs(3600));
+    let pass = write_finished_days(&alice.node).await;
+    assert!(pass.failures.is_empty(), "{pass:?}");
+    assert_eq!(
+        on(&alice, "features", "2026-11-23").map(|one| one.value),
+        Some(1.0)
+    );
+}

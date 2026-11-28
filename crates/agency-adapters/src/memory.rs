@@ -92,6 +92,8 @@ pub struct MemoryDeliveryState {
     pub asked: Vec<(DeliverySite, OffsetDateTime)>,
     /// How long a read takes (GitHub is slow): it answers after this.
     pub delay: std::time::Duration,
+    /// How old it says the facts it answers are, when set.
+    pub age: Option<std::time::Duration>,
 }
 
 /// A source of delivery facts that answers from memory.
@@ -121,7 +123,10 @@ impl DeliverySource for MemoryDelivery {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         match &state.facts {
-            Some(Ok(facts)) => Ok(facts.clone()),
+            Some(Ok(facts)) => Ok(DeliveryFacts {
+                age: state.age.or(facts.age),
+                ..facts.clone()
+            }),
             Some(Err(reason)) => Err(DeliveryError(reason.clone())),
             None => Err(DeliveryError("GitHub did not answer the request".into())),
         }
