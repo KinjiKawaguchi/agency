@@ -229,12 +229,12 @@ pub fn org_with_seats(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
 pub fn org_with_hosted_member(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     let mut body = OrgDefinition::successor_of(org, AT.into());
     let browser = AccountKey::from_seed([0x61; 32]).public();
-    let device = Device {
-        id: browser.device_id(),
-        label: "Carol's laptop".into(),
-        public_key: browser,
-        added_at: Timestamp::parse(AT).unwrap(),
-    };
+    let device = Device::new(
+        browser.device_id(),
+        "Carol's laptop".into(),
+        browser,
+        Timestamp::parse(AT).unwrap(),
+    );
     body.people
         .push(Person::hosted(id("carol"), "Carol", vec![device]));
     let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
@@ -318,6 +318,23 @@ pub fn org_moved_to_units(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
     body.version = org.body.version + 1;
     body.prev = Some(org.digest());
     body.at = AT.into();
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(org, &signed).is_ok());
+    signed
+}
+
+/// The move with the agents and the heads it may carry: an agent in the team `app`, which heads it and the org.
+pub fn org_moved_with_agents(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
+    use agency_proto::org_units::Agent;
+    let mut body = agency_proto::org_units::lift(&org.body).unwrap();
+    body.version = org.body.version + 1;
+    body.prev = Some(org.digest());
+    body.at = AT.into();
+    body.units_mut()[1].head = Some(id("lead"));
+    body = body
+        .with_agents(vec![Agent::new(id("lead"), "Lead", Some(id("app")))])
+        .with_head(Some(id("lead")));
+    body.validate().unwrap();
     let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
     assert!(verify_successor(org, &signed).is_ok());
     signed
@@ -407,6 +424,13 @@ pub fn rich_org_moved_to_units(root: &AccountKey, org: &SignedOrg) -> serde_json
     let rich = rich_org(root, org);
     let moved = org_moved_to_units(root, &rich);
     serde_json::json!({ "before": { "canonical": canonical_of(&rich.body).unwrap(), "signature": rich.signature, "digest": rich.digest() },
+                        "moved": { "canonical": canonical_of(&moved.body).unwrap(), "signature": moved.signature, "digest": moved.digest() } })
+}
+
+/// The move that carries an agent and the heads: `before` and `moved`, each with its signature, as for the others.
+pub fn moved_with_agents_vector(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
+    let moved = org_moved_with_agents(root, org);
+    serde_json::json!({ "before": { "canonical": canonical_of(&org.body).unwrap(), "signature": org.signature, "digest": org.digest() },
                         "moved": { "canonical": canonical_of(&moved.body).unwrap(), "signature": moved.signature, "digest": moved.digest() } })
 }
 

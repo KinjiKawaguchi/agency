@@ -142,7 +142,7 @@ fn refuse_new_hidden_labels(node: &Node, body: &OrgDefinition) -> Result<()> {
     Ok(())
 }
 
-/// The ids of the people, seats, and external parties of `body`, with what each names.
+/// The ids of the people, seats, external parties and agents of `body`, with what each names.
 fn identities(body: &OrgDefinition) -> Vec<(&'static str, &Id)> {
     let people = body.people.iter().map(|one| ("a member", &one.id));
     let seats = body.seats.iter().map(|one| ("a seat", &one.id));
@@ -150,7 +150,8 @@ fn identities(body: &OrgDefinition) -> Vec<(&'static str, &Id)> {
         .externals
         .iter()
         .map(|one| ("an external party", &one.id));
-    people.chain(seats).chain(externals).collect()
+    let agents = body.agents().iter().map(|one| ("an agent", &one.id));
+    people.chain(seats).chain(externals).chain(agents).collect()
 }
 
 /// Refuses a version that gives a member, a seat, or an external party a name a team runtime reserves
@@ -185,6 +186,7 @@ pub(crate) fn sign_by(node: &Node, body: OrgDefinition, sign: &RootSigner) -> Re
     let mut body = body;
     body.root.pending = None;
     body.validate().map_err(Error::bad_request)?;
+    refuse_too_large(&body)?;
     refuse_new_hidden_labels(node, &body)?;
     refuse_new_reserved_ids(node, &body)?;
     let org = body.org.clone();
@@ -196,6 +198,21 @@ pub(crate) fn sign_by(node: &Node, body: OrgDefinition, sign: &RootSigner) -> Re
             format!("the root key of {org} did not sign: {why}"),
         )
     })
+}
+
+/// The most bytes a version's definition has, as it travels (`wire::encoded_len`), when this node signs it. Another node reads at most 2 MiB of an
+/// answer, and the versions route answers at least one version, so a larger one could never be read from here. It is
+/// a check on what is written, not part of `validate`: a node takes a version of any size that `validate` takes.
+pub const MAX_VERSION_BYTES: usize = 1536 * 1024;
+
+fn refuse_too_large(body: &OrgDefinition) -> Result<()> {
+    let size = agency_proto::wire::encoded_len(body);
+    if size > MAX_VERSION_BYTES {
+        return Err(Error::bad_request(format!(
+            "the definition would be {size} bytes, and a version is at most {MAX_VERSION_BYTES}, so other nodes can read it"
+        )));
+    }
+    Ok(())
 }
 
 /// Whether this node holds the org's root key: its own root key, or the account key for an org made
@@ -323,6 +340,7 @@ pub fn create(node: &Node, org: Id, label: String) -> Result<SignedOrg> {
 /// forgotten once the version naming the new one is published. Other nodes check it as any next
 /// version (`verify_successor`: signed by the root of the version they have).
 pub fn rotate_root(node: &Node, org: &Id) -> Result<SignedOrg> {
+    let _versions = crate::orgs::hold_versions(node, org)?;
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
@@ -363,6 +381,22 @@ pub fn rotate_root(node: &Node, org: &Id) -> Result<SignedOrg> {
     Ok(doc)
 }
 
+/// The lock of `org`'s versions, held by a writer of a version from reading the current one to saving the next. A
+/// command of the CLI waits for another one; the node that serves never waits, since a command may hold the lock
+/// across the owner's presence prompt: it answers 503 at once, and the asker tries again.
+pub(crate) fn hold_versions(node: &Node, org: &Id) -> Result<Box<dyn Send>> {
+    node.store()
+        .lock_versions(org, !node.is_serving())?
+        .ok_or_else(|| {
+            Error::new(
+                ErrorKind::Unavailable,
+                format!(
+                    "org {org} is being changed by a command on this node; try again in a moment"
+                ),
+            )
+        })
+}
+
 /// On the root key's node: edits the definition into its next version, signs it, and sends it out.
 pub fn amend(
     node: &Node,
@@ -381,6 +415,8 @@ pub(crate) fn amend_with(
     edit: impl FnOnce(&mut OrgDefinition) -> Result<()>,
     before_publish: impl FnOnce(&SignedOrg) -> Result<()>,
 ) -> Result<SignedOrg> {
+    // From reading the current version to saving the next: two root commands at once wait for each other.
+    let _versions = crate::orgs::hold_versions(node, org)?;
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
@@ -587,6 +623,9 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
     }
     let _guard = node.write_lock().lock().await;
     let org = doc.body.org.clone();
+    // A version from another node is a writer of a version too: it waits for no command, and a sender whose
+    // version is refused with 503 sends it again.
+    let _versions = hold_versions(node, &org)?;
     let Some(current) = node.store().load_org(&org) else {
         return receive_first(node, doc);
     };
@@ -714,8 +753,12 @@ fn receive_first(node: &Node, doc: SignedOrg) -> Result<()> {
 
 /// At most this many versions go in one answer of the versions route; a node further behind asks again.
 pub const VERSIONS_PER_ANSWER: u64 = 20;
+/// The most bytes of encoded versions one answer of the versions route holds (it holds one version, whatever its
+/// size, when the first is larger). Another node reads at most 2 MiB of an answer.
+pub const VERSIONS_ANSWER_BYTES: usize = 1024 * 1024;
 
-/// The versions of an org's definition after `after`, oldest first and at most `VERSIONS_PER_ANSWER`,
+/// The versions of an org's definition after `after`, oldest first, at most `VERSIONS_PER_ANSWER` and at most
+/// `VERSIONS_ANSWER_BYTES` of them encoded but always at least one (a reader asks again from the last it took),
 /// for a member's signed read of `path` (`routes::versions`). They come from this node's history, so a
 /// node that joined later than `after` does not have them all and says so.
 pub fn read_versions(
@@ -733,14 +776,21 @@ pub fn read_versions(
         .body
         .version;
     let last = current.min(after.saturating_add(VERSIONS_PER_ANSWER));
-    let versions = (after.saturating_add(1)..=last)
-        .map(|version| node.store().load_org_version(org, version))
-        .collect::<Option<Vec<_>>>()
-        .ok_or_else(|| {
+    let mut versions = vec![];
+    let mut bytes = 0;
+    for version in after.saturating_add(1)..=last {
+        let doc = node.store().load_org_version(org, version).ok_or_else(|| {
             Error::not_found(format!(
                 "this node does not have every version of {org} after {after}"
             ))
         })?;
+        let size = agency_proto::wire::encoded_len(&doc);
+        if !versions.is_empty() && bytes + size > VERSIONS_ANSWER_BYTES {
+            break;
+        }
+        bytes += size;
+        versions.push(doc);
+    }
     Ok(Versions { versions })
 }
 

@@ -94,6 +94,19 @@ impl Running {
         self._dir.path().join("node")
     }
 
+    /// Writes `doc` over the version of its number that the node keeps: a test's way to give a node a copy of
+    /// the org that differs from what it took. A store keeps one version of each number and refuses another
+    /// (agency#794), so the kept one is taken out first.
+    pub fn replace_kept_version(&self, doc: &agency_proto::org::SignedOrg) {
+        let kept = self
+            .data_dir()
+            .join("orgs")
+            .join(format!("{}.history", doc.body.org))
+            .join(format!("{:06}.json", doc.body.version));
+        let _ = std::fs::remove_file(kept);
+        self.node.store().save_org(doc).unwrap();
+    }
+
     /// The node's HTTP app, to call without a socket (with a chosen peer address).
     pub fn app(&self) -> axum::Router {
         self.opened

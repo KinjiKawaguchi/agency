@@ -320,7 +320,7 @@ async fn a_record_on_a_node_that_is_not_the_roots_admits_no_one() {
     let mut doc = alice.node.store().load_org(&id("acme")).unwrap();
     doc.body.root.account = id("bob");
     doc.body.root.public_key = AccountKey::from_seed([0x84; 32]).public();
-    alice.node.store().save_org(&doc).unwrap();
+    alice.replace_kept_version(&doc);
     let (_, me) = call(&alice, Method::GET, "/api/me", CAROL, None).await;
     assert!(
         me.get("guest").is_none(),

@@ -127,8 +127,18 @@ pub trait PendingRootStore {
 
 pub trait OrgStore {
     fn load_org(&self, org: &Id) -> Option<SignedOrg>;
-    /// Replaces the current definition and keeps the previous versions as history.
+    /// Replaces the current definition and keeps the previous versions as history. A version is kept once: a
+    /// version whose number is kept already with other content is refused (`Conflict`) and nothing of it is
+    /// written, whoever writes it, so two writers that read the same version never both have their next one taken.
     fn save_org(&self, doc: &SignedOrg) -> Result<()>;
+    /// Holds the writing of `org`'s versions, for this process and every other one on this data directory, until
+    /// the guard is dropped: a writer takes it before it reads the current version and keeps it until the next
+    /// is saved. With `wait` it blocks the thread until the holder lets go (a command of the CLI, which then waits
+    /// for another one); without, it answers `None` at once while another holds it (the node that serves, which
+    /// never blocks a request on a command that may wait at a presence prompt). A function under it never takes it
+    /// again (it does not call `amend`). On a file system that keeps no file locks it is given without one, and
+    /// `save_org` alone keeps a version once.
+    fn lock_versions(&self, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>>;
     fn orgs(&self) -> Vec<SignedOrg>;
     /// One version of an org's definition, from the history this node kept.
     fn load_org_version(&self, org: &Id, version: u64) -> Option<SignedOrg>;
@@ -557,6 +567,36 @@ pub trait TeamRuntime: Send + Sync {
         Err(RuntimeError {
             status: 404,
             message: "the team runtime does not take priorities".into(),
+        })
+    }
+
+    /// Hands a message the node has checked to the team's runtime, which stores it and puts it into the agent's
+    /// session before it expires (`{}` never means it was read). A runtime that takes no messages (it does not list
+    /// both `message` and `conversation`) answers 404, which is what a runtime that does not implement this answers.
+    async fn message(
+        &self,
+        _team: &HostedTeam,
+        _message: agency_proto::conversation::RuntimeMessage,
+    ) -> Result<(), RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime takes no messages".into(),
+        })
+    }
+
+    /// What became of the messages, and the agents' replies, after the cursor `after`, checked
+    /// (`ConversationFeed::check`): at most `limit` entries, the runtime holding its answer up to `wait_seconds`
+    /// for one. A runtime that takes no messages answers 404.
+    async fn conversation(
+        &self,
+        _team: &HostedTeam,
+        _after: Option<String>,
+        _limit: u32,
+        _wait_seconds: u32,
+    ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime takes no messages".into(),
         })
     }
 }

@@ -19,7 +19,7 @@ struct ShellScreen: View {
             OverviewScreen(store: session.overview, onOpenDesk: { model.router.tab = .desk }, onSignInAgain: signInAgain)
         case .organization:
             OrganizationScreen(
-                orgChart: session.orgChart, people: session.people, page: Bindable(model.router).organizationPage,
+                orgChart: session.orgChart, people: session.people, tickets: session.tickets, page: Bindable(model.router).organizationPage,
                 onOpenDesk: { model.router.tab = .desk }, onOpenOverview: { model.router.tab = .overview }, onSignInAgain: signInAgain
             )
         case .results:

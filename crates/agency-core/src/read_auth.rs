@@ -265,6 +265,28 @@ pub fn verify_read_once<'a>(
     Ok(person)
 }
 
+/// `verify_read_once` for the reads of what a team holds (its view, usage, activity, evaluation, effort and tickets): an
+/// account that only hosts teams (`kind: node`) is a member with no person's standing, and its key is often kept on a
+/// shared machine, so it gets the refusal a stranger gets. What a node needs as a node (the definition, its
+/// versions and `about`) goes through `verify_read_once` and is still read by it.
+pub fn verify_team_read_once<'a>(
+    node: &Node,
+    definition: Option<&'a OrgDefinition>,
+    is_here: bool,
+    auth: &ReadAuth,
+    method: &str,
+    path: &str,
+) -> Result<&'a Person> {
+    let reader = verify_read_once(node, definition, is_here, auth, method, path)?;
+    if reader.is_node() {
+        return Err(unseen::refused_member(format!(
+            "a read by {}, an account that only hosts teams, of what a team holds",
+            reader.id
+        )));
+    }
+    Ok(reader)
+}
+
 fn unbound_policy(
     node: &Node,
     config: &crate::config::NodeConfig,

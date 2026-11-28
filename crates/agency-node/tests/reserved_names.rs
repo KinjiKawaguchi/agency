@@ -82,7 +82,7 @@ async fn an_org_that_already_has_a_reserved_name_still_signs_its_other_changes()
     // Stands in for an org that took the name before it was reserved: the version the node keeps has it.
     let mut kept = alice.node.store().load_org(&acme()).unwrap();
     kept.body.seats.push(seat("owner"));
-    alice.node.store().save_org(&kept).unwrap();
+    alice.replace_kept_version(&kept);
 
     seats::add_seat(&alice.node, &acme(), seat("finance")).unwrap();
     let now = alice.node.store().load_org(&acme()).unwrap();

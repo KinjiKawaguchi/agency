@@ -93,12 +93,12 @@ fn node_of(account: &str) -> Fixture {
 fn alice() -> Fixture {
     let fixture = node_of("alice");
     orgs::create(&fixture.node, id("acme"), "Acme".into()).unwrap();
-    let laptop = Device {
-        id: laptop().public().device_id(),
-        label: "Laptop".into(),
-        public_key: laptop().public(),
-        added_at: Timestamp::parse(T0).unwrap(),
-    };
+    let laptop = Device::new(
+        laptop().public().device_id(),
+        "Laptop".into(),
+        laptop().public(),
+        Timestamp::parse(T0).unwrap(),
+    );
     orgs::amend(&fixture.node, &id("acme"), |body| {
         body.people[0].devices.push(laptop);
         Ok(())
@@ -134,12 +134,12 @@ fn device_change(account: &str, signer: &AccountKey) -> Signed<DeviceChange> {
         org: id("acme"),
         account: id(account),
         op: DeviceOp::Add {
-            device: Box::new(Device {
-                id: phone.device_id(),
-                label: "Phone".into(),
-                public_key: phone,
-                added_at: Timestamp::parse(T0).unwrap(),
-            }),
+            device: Box::new(Device::new(
+                phone.device_id(),
+                "Phone".into(),
+                phone,
+                Timestamp::parse(T0).unwrap(),
+            )),
         },
         at: Timestamp::parse(T0).unwrap(),
     };
@@ -381,6 +381,8 @@ async fn a_definition_checked_against_a_root_that_changed_while_it_waited_is_ref
         &carol,
         async move { receive(&queued.node, next).await },
         |fixture| {
+            // Another root's org in this one's place. Its files go first: a store keeps one version of each number.
+            std::fs::remove_dir_all(fixture._dir.path().join("node/orgs")).unwrap();
             fixture
                 .node
                 .store()

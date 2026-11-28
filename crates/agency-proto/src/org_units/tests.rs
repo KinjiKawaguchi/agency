@@ -111,10 +111,10 @@ fn a_definition_in_units_is_taken_by_this_release_and_named_by_its_capability() 
     assert_eq!(acme().validate(), Ok(()));
     let used = crate::about::Capability::used_by(&acme());
     assert!(
-        used.contains(&crate::about::Capability::OrgUnits),
+        used.contains(&crate::about::Capability::UnitShape),
         "{used:?}"
     );
-    assert!(crate::about::Capability::ALL.contains(&crate::about::Capability::OrgUnits));
+    assert!(crate::about::Capability::ALL.contains(&crate::about::Capability::UnitShape));
 }
 
 #[test]
@@ -341,12 +341,12 @@ fn a_node_account_acts_for_no_one() {
         Ok(()),
         "bob as a node account, in no unit"
     );
-    let device = crate::org::Device {
-        id: id("d-1"),
-        label: "Laptop".into(),
-        public_key: AccountKey::from_seed([9; 32]).public(),
-        added_at: crate::Timestamp::parse("2026-11-28T00:00:00Z").unwrap(),
-    };
+    let device = crate::org::Device::new(
+        id("d-1"),
+        "Laptop".into(),
+        AccountKey::from_seed([9; 32]).public(),
+        crate::Timestamp::parse("2026-11-28T00:00:00Z").unwrap(),
+    );
     let cases: [Case; 5] = [
         ("a device", &|org| {
             org.people[1].devices = vec![device.clone()]

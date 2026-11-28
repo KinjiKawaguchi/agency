@@ -2,20 +2,43 @@
 //! `org-head`: moving an org to units (agency#674), and the units, agents and heads of one, changed on the root
 //! key's node. The department and team commands work on both shapes.
 use crate::dept_cli::{cleared_or, id, optional, report};
+use agency_core::reorganize::{self, Reorganization};
 use agency_core::units::{self, AgentChange, UnitChange};
 use agency_core::Node;
 use agency_proto::org_chart::OrgChart;
 use agency_proto::org_units::{Agent, OrgUnit};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Args;
+use std::io::{IsTerminal, Write};
 
-/// Moves an org written with departments and teams to units: one version that changes nothing else (on the
-/// root key's node). It is refused, with the reason, when a department and a team share an id or a node of the
-/// org does not list `orgUnits` yet
+/// Moves an org written with departments and teams to units, as one version (on the root key's node): the move,
+/// an agent for each agent the runtime of each team on this node reports, and each team's lead as its unit's
+/// head. It prints what it would sign and asks first. It is refused, with the reason, when a department and a
+/// team share an id or a node of the org does not list `unitShape` yet
 #[derive(Args)]
 pub struct OrgShape {
     #[arg(long)]
     org: String,
+    /// Moves the org and nothing else: no agent and no head from the runtimes
+    #[arg(long)]
+    plain: bool,
+    /// Signs without asking
+    #[arg(long)]
+    yes: bool,
+}
+
+/// Applies the changes in a JSON file to an org written in units, as one version (on the root key's node): units
+/// and agents to add or change, the org's head, and what to remove. One change the org refuses writes nothing
+#[derive(Args)]
+pub struct OrgApply {
+    #[arg(long)]
+    org: String,
+    /// The file: {"units": [{"id", "label", "parent", "head"}], "agents": [{"id", "label", "unit"}], "head": "id", "remove": {"units": [], "agents": []}}
+    #[arg(long)]
+    file: std::path::PathBuf,
+    /// Signs without asking
+    #[arg(long)]
+    yes: bool,
 }
 
 /// Adds a unit that no harness runs, to an org written in units (on the root key's node)
@@ -120,9 +143,72 @@ pub struct OrgHead {
     none: bool,
 }
 
-pub fn org_shape(node: &Node, args: OrgShape) -> Result<()> {
-    let doc = units::org_shape(node, &id(&args.org)?)?;
+/// Asks whether to sign, unless `yes`. A node's owner signs with a presence check, so what is signed is shown first;
+/// without a terminal to ask on, `--yes` is the way.
+fn confirm(yes: bool) -> Result<()> {
+    if yes {
+        return Ok(());
+    }
+    if !std::io::stdin().is_terminal() {
+        anyhow::bail!(
+            "nothing was signed: there is no terminal to ask on; run again with --yes to sign it"
+        );
+    }
+    print!("Sign this version? [y/N] ");
+    std::io::stdout().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    if !matches!(answer.trim(), "y" | "Y" | "yes") {
+        anyhow::bail!("nothing was signed");
+    }
+    Ok(())
+}
+
+pub async fn org_shape(node: &Node, args: OrgShape) -> Result<()> {
+    let org = id(&args.org)?;
+    let plan = if args.plain {
+        reorganize::MovePlan {
+            change: Reorganization::default(),
+            lines: vec![format!(
+                "Org {org} moves to units with no agent and no head."
+            )],
+        }
+    } else {
+        reorganize::plan_move(node, &org).await?
+    };
+    for line in &plan.lines {
+        println!("{line}");
+    }
+    confirm(args.yes)?;
+    let doc = reorganize::move_to_units(node, &org, &plan.change)?;
     report(format!("Org {} is written in units now", args.org), &doc);
+    Ok(())
+}
+
+/// The most a file of changes may hold: it is read whole, and an org has at most 200 units and 500 agents.
+const MAX_FILE_BYTES: u64 = 1 << 20;
+
+pub fn org_apply(node: &Node, args: OrgApply) -> Result<()> {
+    let size = std::fs::metadata(&args.file)
+        .with_context(|| format!("cannot read {}", args.file.display()))?
+        .len();
+    anyhow::ensure!(
+        size <= MAX_FILE_BYTES,
+        "{} is larger than 1 MiB",
+        args.file.display()
+    );
+    let text = std::fs::read_to_string(&args.file)
+        .with_context(|| format!("cannot read {}", args.file.display()))?;
+    let change: Reorganization = serde_json::from_str(&text)
+        .with_context(|| format!("{} is not a list of changes", args.file.display()))?;
+    let org = id(&args.org)?;
+    let current = node.store().load_org(&org);
+    for line in agency_core::change_plan::describe(&change, current.as_ref().map(|doc| &doc.body)) {
+        println!("{line}");
+    }
+    confirm(args.yes)?;
+    let doc = reorganize::reorganize(node, &org, &change)?;
+    report(format!("Changed org {} in one version", args.org), &doc);
     Ok(())
 }
 

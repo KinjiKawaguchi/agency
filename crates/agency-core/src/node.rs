@@ -46,6 +46,9 @@ pub struct Node {
     /// team's view: a replica waiting for such a node is read at the next pass (`views`). Kept in memory only, and
     /// never written to a replica, so it cannot overwrite what a read saved.
     answers: Mutex<HashMap<String, OffsetDateTime>>,
+    /// Whether this node answers requests (`agency serve`): it then never waits on the lock of an org's versions,
+    /// which a command of the CLI may hold across a presence prompt (see `orgs::hold_versions`).
+    is_serving: AtomicBool,
 }
 
 /// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
@@ -90,6 +93,7 @@ impl Node {
             is_unreadable_said: AtomicBool::new(false),
             is_own_origins_unreadable_said: AtomicBool::new(false),
             answers: Mutex::default(),
+            is_serving: AtomicBool::new(false),
         };
         node.remember_own_origin()?;
         Ok(node)
@@ -273,6 +277,17 @@ impl Node {
 
     pub(crate) fn root_keys(&self) -> &dyn RootKeys {
         self.ports.root_keys.as_ref()
+    }
+
+    /// Marks this node as the one that answers requests: from now on a writer of a version is refused at once
+    /// (503) while a command holds the org's versions, instead of waiting for it.
+    pub fn serves(&self) {
+        self.is_serving
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub(crate) fn is_serving(&self) -> bool {
+        self.is_serving.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     pub(crate) fn write_lock(&self) -> &dyn WriteLock {

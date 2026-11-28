@@ -43,6 +43,10 @@ pub struct Fed {
 type Shared = State<Arc<Fed>>;
 
 const BODY_LIMIT: usize = 256 * 1024;
+/// The body limit of a pushed definition: the largest version the root's node signs (`orgs::MAX_VERSION_BYTES`) and
+/// room for its signature and the JSON around it, so that every version the root's node signs can be pushed. Every
+/// other federation route keeps `BODY_LIMIT`.
+const DEFINITION_BODY_LIMIT: usize = agency_core::orgs::MAX_VERSION_BYTES + 64 * 1024;
 
 pub fn status_of(kind: ErrorKind) -> StatusCode {
     match kind {
@@ -74,11 +78,22 @@ fn respond<T: Serialize>(
     }
     match result {
         Ok(body) => Json(body).into_response(),
-        Err(error) => (
-            status_of(error.kind),
-            Json(json!({ "error": error.message })),
-        )
-            .into_response(),
+        Err(error) => {
+            let is_busy = error.kind == ErrorKind::Unavailable;
+            let mut response = (
+                status_of(error.kind),
+                Json(json!({ "error": error.message })),
+            )
+                .into_response();
+            // A node that cannot take it now (a command holds the org's versions): the asker tries again soon.
+            if is_busy {
+                response.headers_mut().insert(
+                    axum::http::header::RETRY_AFTER,
+                    axum::http::HeaderValue::from_static("2"),
+                );
+            }
+            response
+        }
     }
 }
 
@@ -430,7 +445,9 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
     Router::new()
         .route(
             "/fed/v1/orgs/{org}/definition",
-            get(get_definition).post(post_definition),
+            get(get_definition)
+                .post(post_definition)
+                .layer(DefaultBodyLimit::max(DEFINITION_BODY_LIMIT)),
         )
         .route("/fed/v1/orgs/{org}/about", get(get_about))
         .route("/fed/v1/orgs/{org}/versions", get(get_versions))

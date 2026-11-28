@@ -11,7 +11,16 @@ export interface DecisionDraft {
   choice: string | null
 }
 
+/** What a kept entry is. What differs between the kinds (how it is sent, what discarding gives back, the words of a refusal) is in `kinds.ts`, one place for each kind. */
+export type EntryKind = 'answer' | 'priority'
+
+export const ENTRY_KINDS: readonly EntryKind[] = ['answer', 'priority']
+
+/** The kind of an entry whose signed document is this envelope: a `prioritize` sets a ticket's priority, every other envelope answers a request. */
+export const kindOfEnvelope = (envelope: Signed<Envelope>): EntryKind => (envelope.body.kind === 'prioritize' ? 'priority' : 'answer')
+
 export interface OutboxEntry {
+  kind: EntryKind
   /** The envelope's id: the same for every try, and what the node knows the decision by. */
   id: string
   org: string
@@ -42,9 +51,6 @@ export interface OutboxEntry {
 
 /** The key of a decision that sets a ticket's priority: `itemKey` of its entry, and what the log's entry of it is matched by. A request's key never starts with `priority:`. */
 export const priorityKey = (org: string, team: string, target: string): string => `priority:${org}:${team}:${target}`
-
-/** Whether the entry is a decision that sets a ticket's priority, which no request waits for and which the desk gives no draft back for. */
-export const isPriorityEntry = (entry: OutboxEntry): boolean => entry.envelope.body.kind === 'prioritize'
 
 /** The wait before try number `attempts` + 1, in milliseconds: 5 seconds, 15 seconds, a minute, 5 minutes, and 5 minutes after that. */
 export const BACKOFF_MS: readonly number[] = [5_000, 15_000, 60_000, 300_000]

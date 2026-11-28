@@ -109,12 +109,12 @@ pub fn device_change_p256() -> serde_json::Value {
         org: id("acme"),
         account: id("alice"),
         op: DeviceOp::Add {
-            device: Box::new(Device {
-                id: id("tablet"),
-                label: "Tablet".into(),
-                public_key: tablet,
-                added_at: at.clone(),
-            }),
+            device: Box::new(Device::new(
+                id("tablet"),
+                "Tablet".into(),
+                tablet,
+                at.clone(),
+            )),
         },
         at: at.clone(),
     };
@@ -130,5 +130,30 @@ pub fn device_change_p256() -> serde_json::Value {
         "signerKey": p256_key(0x0b).1.encoded(),
         "add": p256_signed_change(&add),
         "remove": p256_signed_change(&remove),
+    })
+}
+
+/// A member's message signed by the P-256 device (scalar `0b`), as the iPhone app and a browser sign one: the
+/// canonical JSON, the signer's device id, its public key, and the signature over `agency/v1/message`.
+pub fn message_p256(message: &agency_proto::Message) -> serde_json::Value {
+    use base64::Engine;
+    use p256::ecdsa::signature::Signer;
+    let (key, public) = p256_key(0x0b);
+    let canonical = agency_proto::canonical::canonical_of(message).unwrap();
+    let text = Kind::Message.message(&canonical);
+    let signature: p256::ecdsa::Signature = key.sign(&text);
+    let signature = base64::engine::general_purpose::STANDARD.encode(signature.to_bytes());
+    let signed = agency_proto::Signed {
+        body: message.clone(),
+        signer: public.device_id(),
+        signature: signature.clone(),
+    };
+    assert!(signed.verify(Kind::Message, &public));
+    assert!(!signed.verify(Kind::Envelope, &public));
+    serde_json::json!({
+        "canonical": canonical,
+        "signer": public.device_id(),
+        "publicKey": public.encoded(),
+        "signature": signature,
     })
 }

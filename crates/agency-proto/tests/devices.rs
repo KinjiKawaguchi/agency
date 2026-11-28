@@ -43,12 +43,12 @@ fn org(keys: &Keys) -> OrgDefinition {
 }
 
 fn device(name: &str, key: &AccountKey) -> Device {
-    Device {
-        id: id(name),
-        label: name.into(),
-        public_key: key.public(),
-        added_at: Timestamp::parse(AT).unwrap(),
-    }
+    Device::new(
+        id(name),
+        name.into(),
+        key.public(),
+        Timestamp::parse(AT).unwrap(),
+    )
 }
 
 fn change(account: &str, op: DeviceOp) -> DeviceChange {
@@ -190,13 +190,11 @@ fn node_keys_and_repeated_keys_are_never_device_keys() {
             "a repeated device id",
             device("laptop", &AccountKey::generate()),
         ),
-        (
-            "an empty label",
-            Device {
-                label: String::new(),
-                ..device("phone", &AccountKey::generate())
-            },
-        ),
+        ("an empty label", {
+            let mut unnamed = device("phone", &AccountKey::generate());
+            unnamed.label = String::new();
+            unnamed
+        }),
     ];
     for (name, new) in cases {
         let change = signed(add("bob", new), "laptop", &laptop);
