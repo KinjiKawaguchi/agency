@@ -1,0 +1,100 @@
+# Talking to a team's agents
+
+This guide is for the owner of a team. It says what writing to an agent from the Agency app is, which device can do it, what you see after you send, and how to turn it on for a team and off again.
+
+The Japanese version is [talk.ja.md](talk.ja.md). It has the same sections; this English version is the source.
+
+The examples use the account `alice`, the org `acme`, and the team `app`; use your own. The words follow the [glossary](glossary.md#conversations-with-agents): a **message** is what you write, a **reply** is what the agent writes back, and the two together are a **conversation**.
+
+## What it is
+
+You write to one agent of a team you own, in the app, and its reply comes back to the same place. Agency carries the words both ways and does nothing else with them: it sends them to no other agent, sums nothing up, and no agent has a role of its own for this. Any agent of any of your teams is talked to the same way.
+
+- A message is not a decision. It answers no request, approves nothing and sets nothing. To decide, answer the request.
+- A message is signed by one of your devices, so the team's node can tell it is yours, and it is a signed kind of its own that no decision's signature can pass for.
+- Only text goes in and out. Voice is not part of this yet.
+
+## Who can write, and from which device
+
+Only the **owner of the team** (the member whose answer an unaddressed request waits for) writes to its agents: the member who owns the team on the node that runs it. Nobody else sees an agent to talk to, and a member the node hosts (a guest) never does.
+
+The words you write become instructions to an agent that runs as a program on the team's machine, so the team takes a message only from a device whose key is kept where such a program cannot read it. By default that is `hardware`:
+
+| Where the key is kept | Which device | Writes by default |
+|---|---|---|
+| `hardware` | The iPhone app and the Mac app (the Secure Enclave keeps the key and never gives it out) | Yes |
+| `browser` | A browser (a key the browser cannot export, in a profile the machine's operating-system account can read) | No |
+| `file` | The CLI on the node's terminal | Never |
+
+- **A browser shows a warning before you type.** The page that opens a conversation says, above the field, what the team takes (for example "This team takes messages only from a key kept in hardware") and where this device's key is kept. You can still write; a message the team does not take is shown as **Not delivered** with the reason, and never disappears silently.
+- **A device added before custody existed counts as `file`.** Add the phone again (the **Devices** screen), so that it says it keeps its key in hardware. When the root key asks for your presence, the addition waits for you to run `agency root-sign`: compare the pairing code on the phone with the one in the prompt before you approve.
+- **To let browsers write too**, add `browser` to the team's `talk.custody` (see below). Do that only on a machine where the agents do not run under the same operating-system account as your browser; otherwise the agents can read the same profile. `file` is never accepted.
+
+## Writing a message
+
+Open **Talk** in the menu for the agents you can talk to, or press **Talk to** on an agent's card on the org chart or the people page. A team's agent is listed only when its team's node takes messages.
+
+- The field takes up to 4,000 characters. **Cmd or Ctrl and Enter sends**; Enter alone starts a new line, and an Enter that confirms a Japanese conversion never sends. The words you have not sent are kept on the device for that conversation.
+- A message with a character that hides or reorders text, or a control character other than a line feed and a tab, is refused before anything is signed, with the reason.
+- On the iPhone, each message asks for Face ID once.
+- A message is good for **one hour**. If the agent's session has not taken it by then, it expires and is never delivered late. Send a new one if you still mean it.
+
+## What you see
+
+After you press send, the message is kept on your device until your node has taken it, then the node says where it is.
+
+| What the screen says | What it means |
+|---|---|
+| Sending… | Being signed or sent to your node. |
+| Not sent yet. Next try … | Your node did not answer; the same signed message is sent again by itself, and **Send again** sends it at once. |
+| Not sent: <reason> | Your node refused it for good. **Discard** puts the words back in the field. |
+| Waiting for <agent> | The team's node holds it and the agent's session does not have it yet. |
+| Delivered to <agent> | The agent's session has it. This does not say the agent has read it or will do what it says. |
+| Not delivered: it expired | It did not reach the session within an hour. |
+| Not delivered: <reason> | The team's node refused it, and says why: for example that this device cannot write to agents, or that the agent is not offered. |
+| No reply yet | A delivered message has waited a day for a reply. It is a fact, not a failure. |
+
+When an agent's session is not running, the top of its conversation says so; a message waits for it until it starts, for an hour at most.
+
+## The reply and its notice
+
+The reply is the agent's last message of the turn that your message started. It is shown as plain text or simple Markdown, never as anything that runs, and a link shows its address beside its words. It is signed by nobody and grants nothing: a reply is not a decision.
+
+A reply that looks as if it holds a secret (a key or a token) is **held**: the conversation says so and shows no text.
+
+A reply sends a notice like the app's other notices: **"<agent> replied"**, in the page while it is open and by push when the app is closed, set up as in [Notifications with the app closed](install.md#notifications-with-the-app-closed-check-and-turn-off). The push has no text from the reply and, on a node that hides titles, does not name the agent. Opening it opens the conversation, which reads the reply from your node.
+
+What the agent may do with a message is bounded in the words it is given: it acts on it as on your words at its terminal, except that it decides nothing, changes none of its own permissions, rules or configuration, does nothing irreversible or outside the org without asking back first, passes it on to others only as its own words, and holds no secret in its reply, since the reply leaves the machine.
+
+## What is kept
+
+Your node keeps the conversation (the messages' and replies' text) for the last 500 entries of each conversation and at most 30 days, and never writes it to a log. [data.md](data.md) says where and how to delete it. The team's harness keeps a message until its session has it, under its own state directory.
+
+## Turn it on for a team
+
+You need: a node and a harness that both list the `agentMessages` capability, the org's root key, and a device that keeps its key in hardware. Turn it on for one team first, one whose agents' work is easy to review.
+
+1. **The node.** With nothing set, the team takes messages from `hardware` devices only. To change it, set `talk` on the team's entry in `config.json`, then restart the node:
+
+   ```json
+   "talk": { "custody": ["hardware"] }
+   ```
+
+   A list with `file`, or an empty list, is a setting the node refuses: messages to that team are off, the node still starts, and `agency status` says why.
+2. **The harness.** In the team's harness configuration, add the section that pins who may write. Each value is exactly what the node has for this team; a mistake in any of them leaves messages off, and never turns them on by accident:
+
+   ```json
+   "runtime": { "talk": { "enabled": true, "rootKey": "<the org's root public key>", "owner": "alice", "org": "acme", "team": "app", "custody": ["hardware"] } }
+   ```
+
+   Then follow the harness's own rollout steps (they are in the epic's comments, [#808](https://github.com/KinjiKawaguchi/agency/issues/808)): install its hooks again and restart the team's sessions as they say.
+3. **The phone.** Make sure the iPhone is a device of the org with its key in hardware (above).
+4. **Check.** `agency talk-check --org acme --team app` reads, and changes nothing. It prints each check as passed, failed (with what to do) or not checkable on this machine: the team's `talk.custody` is set and has no `file`; the root key is in the keychain and is not the account key; you have a `hardware` device; the harness's `talk` section is on and names this node's root key, owner, org and team; the harness's state directory and its socket are private to this operating-system account; and both sides list `agentMessages`.
+5. **Try it.** Write one message from the phone to an agent. It should be delivered, the agent's session should have it, and its reply should come back with a notice. Then write one from a browser: it should show **Not delivered** with the reason, not silence.
+
+## Turn it off again
+
+- **At the harness (the quick way).** Set `runtime.talk.enabled` to `false`, or remove the section. At the next call the harness no longer offers messages, the team's agents drop out of **Talk**, and nothing more is delivered. A message already stored stays on that machine; delete its `talk/` directory under the team's state directory if the messages and replies must not stay.
+- **At the node.** Set the team's `talk.custody` to a list the node refuses (an empty one) and restart: every message to that team is refused, and `agency status` says so. Remove the setting to return to hardware only.
+
+Write down which of the two you use, and try it once before the first real message.

@@ -798,3 +798,5 @@ Set up the harness by its own instructions. What the node needs from it:
 - Requests for you leave `to` out or set it to `owner`. In an org where you are the only member, every request is yours. A participant waiting on you has `waitingOn` set to `{ "kind": "person", "person": "owner" }`.
 
 While it runs, the node asks the runtime for the team's view every 30 seconds and each time a page reads the team, so `view` should be cheap.
+
+To write to the team's agents from the app, see [Talking to a team's agents](talk.md): which device can write, and how to turn it on for a team and off again.
