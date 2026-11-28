@@ -2,6 +2,7 @@ import type { ShownEpic } from '../api/ticketsAnswers'
 import { useI18n } from '../i18n'
 import { progressOf } from './order'
 import { PriorityBadge, TicketRow } from './TicketRow'
+import '../i18n/areas/tickets'
 
 /** An epic, how many of its children are done, and every child, open and closed, in the order the node gave. */
 export function EpicCard({ epic }: { epic: ShownEpic }) {

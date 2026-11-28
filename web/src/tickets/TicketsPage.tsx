@@ -10,6 +10,7 @@ import { epicsOf, grouped, looseOf } from './order'
 import { TicketRow } from './TicketRow'
 import { useTicketsAccess } from './useTicketsAccess'
 import './tickets.css'
+import '../i18n/areas/tickets'
 
 interface PageProps {
   /** The org to show; the first the owner can read when absent or unknown. */

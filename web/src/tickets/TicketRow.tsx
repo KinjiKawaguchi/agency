@@ -1,6 +1,7 @@
 import type { ShownPriority, ShownTicket } from '../api/ticketsAnswers'
 import { useI18n } from '../i18n'
 import { sourceOf } from './order'
+import '../i18n/areas/tickets'
 
 /** A ticket's priority as the screen says it: its own, its epic's, or none, and whether that means it is not handed out. */
 export function PriorityBadge({ ticket }: { ticket: ShownTicket }) {
