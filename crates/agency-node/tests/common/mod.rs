@@ -70,6 +70,8 @@ pub struct Running {
     pub delivery: MemoryDelivery,
     /// The org root keys the node holds; a test can make it refuse to sign.
     pub root_keys: Arc<MemoryRootKeys>,
+    /// The sequencer keys the node holds; a test reads how many marks it made.
+    pub sequencer_keys: Arc<agency_adapters::memory::MemorySequencerKeys>,
     opened: Opened,
     pub port: u16,
     /// The socket the node will serve on, held from the moment its port was chosen until `start`: a port
@@ -207,6 +209,7 @@ async fn node_from(
     let notifier = MemoryNotifier::default();
     let delivery = MemoryDelivery::default();
     let root_keys = Arc::new(seed.map_or_else(MemoryRootKeys::default, MemoryRootKeys::seeded));
+    let sequencer_keys = Arc::new(agency_adapters::memory::MemorySequencerKeys::default());
     let overrides = Overrides {
         runtime: Some(runtime),
         clock: Some(Arc::new(clock.clone())),
@@ -228,6 +231,7 @@ async fn node_from(
             data_dir: "/var/lib/agency".into(),
         }),
         root_keys: Some(root_keys.clone()),
+        sequencer_keys: Some(sequencer_keys.clone()),
     };
     let opened = agency_node::open(data, overrides).unwrap();
     let mut running = Running {
@@ -236,6 +240,7 @@ async fn node_from(
         notifier,
         delivery,
         root_keys,
+        sequencer_keys,
         opened,
         port,
         listener: Some(listener),

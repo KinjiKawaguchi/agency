@@ -310,6 +310,49 @@ impl OrgStore for DataDir {
         crate::org_versions::lock(&self.dir("orgs"), org, wait)
     }
 
+    fn suspended_unit_keys(&self, org: &Id) -> Vec<Id> {
+        let all: std::collections::BTreeMap<Id, Vec<Id>> =
+            read_json(&self.0.join("suspended-unit-keys.json")).unwrap_or_default();
+        all.get(org).cloned().unwrap_or_default()
+    }
+
+    fn unit_marks(&self, org: &Id) -> Vec<agency_core::ports::UnitMark> {
+        read_json(&self.dir("orgs").join(format!("{org}.unit-marks.json"))).unwrap_or_default()
+    }
+
+    fn add_unit_mark(
+        &self,
+        org: &Id,
+        mark: &agency_core::ports::UnitMark,
+        since: &str,
+    ) -> Result<()> {
+        let since = agency_proto::clock::parse(since);
+        let is_recent = |one: &agency_core::ports::UnitMark| {
+            agency_proto::clock::parse(&one.at)
+                .zip(since)
+                .is_none_or(|(at, since)| at >= since)
+        };
+        let mut marks: Vec<agency_core::ports::UnitMark> =
+            self.unit_marks(org).into_iter().filter(is_recent).collect();
+        marks.push(mark.clone());
+        write_json(
+            &self.dir("orgs").join(format!("{org}.unit-marks.json")),
+            &marks,
+        )
+    }
+
+    fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()> {
+        let path = self.0.join("suspended-unit-keys.json");
+        let mut all: std::collections::BTreeMap<Id, Vec<Id>> = read_json(&path).unwrap_or_default();
+        let units = all.entry(org.clone()).or_default();
+        units.retain(|one| one != unit);
+        if is_suspended {
+            units.push(unit.clone());
+        }
+        all.retain(|_, units| !units.is_empty());
+        write_json(&path, &all)
+    }
+
     fn orgs(&self) -> Vec<SignedOrg> {
         read_all(&self.dir("orgs"))
     }

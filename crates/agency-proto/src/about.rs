@@ -106,7 +106,6 @@ impl About {
             },
             capabilities: Capability::ALL
                 .iter()
-                .filter(|one| one.is_listed())
                 .map(|one| one.name().to_owned())
                 .collect(),
             oldest_app: None,
@@ -141,13 +140,6 @@ macro_rules! capabilities {
         impl Capability {
             pub const ALL: [Capability; [$(Capability::$variant),*].len()] =
                 [$(Capability::$variant),*];
-
-            /// Whether this release lists the capability in its `about`. `UnitKeys` is declared, so that the
-            /// definition's fields have their capability, and not listed until every reader of a version in this
-            /// release takes a unit-signed one and the root's node marks one (agency#684).
-            pub fn is_listed(self) -> bool {
-                !matches!(self, Capability::UnitKeys)
-            }
 
             pub fn name(self) -> &'static str {
                 match self {
@@ -443,12 +435,8 @@ mod tests {
         assert_eq!(again, serde_json::from_str::<Value>(SAMPLE).unwrap());
         assert!(again.get("oldestApp").is_none(), "left out, never null");
         for one in Capability::ALL {
-            assert_eq!(sample.lists(one), one.is_listed(), "{one:?}");
+            assert!(sample.lists(one), "{one:?}");
         }
-        assert!(
-            !sample.lists(Capability::UnitKeys),
-            "declared, not listed yet"
-        );
     }
 
     #[test]
