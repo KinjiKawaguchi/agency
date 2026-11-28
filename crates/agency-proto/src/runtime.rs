@@ -77,6 +77,8 @@ pub enum RuntimeCall {
     },
     /// Answered with `Tickets`: the epics the team answers for with every child, and its tickets in no epic.
     Tickets,
+    /// Answered with `TalkSettingsReport` (`talk_settings`): the runtime's own setting for messages to its agents.
+    TalkSettings,
     /// Answered with `Decided`: sets the board's Priority of the ticket `target` names (a ticket's
     /// `prioritizeWith`), or clears it. `by` and `byParticipant` are as in `RuntimeDecision`. A priority
     /// never goes through `Decide`.

@@ -7,6 +7,7 @@ use crate::swr::{ReadCounts, Run, Swr};
 use crate::Log;
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::ports::TeamRuntime;
+use agency_core::talk_check::TalkSetup;
 use agency_core::views::check_view;
 use agency_proto::activity::{Activity, MAX_LIMIT};
 use agency_proto::clock;
@@ -19,6 +20,7 @@ use agency_proto::runtime::{
     Decided, Describe, RuntimeError, ACTIVITY_OP, PARTICIPANT_METRICS_OP, TICKETS_OP,
     TOKEN_USAGE_OP,
 };
+use agency_proto::talk_settings::TALK_SETTINGS_OP;
 use agency_proto::tickets::Tickets;
 use agency_proto::{
     Id, RuntimeCall, RuntimeDecision, RuntimeRequest, RuntimeResponse, TeamView, Timestamp,
@@ -353,6 +355,26 @@ impl Inner {
 
     /// One run of the team's `tickets` op, if the runtime lists it (404 without running the command
     /// otherwise): checked as the team's own answer and made printable before it is kept.
+    /// Whether `describe` lists the message ops, and the runtime's `talkSettings` when it lists that op: never cached,
+    /// since `agency talk-check` asks it once, as it is now.
+    async fn run_talk_setup(&self, team: &HostedTeam) -> Result<TalkSetup, RuntimeError> {
+        let run = async {
+            let described = self.ensure_described(team).await?;
+            let report = if described.supports(TALK_SETTINGS_OP) {
+                Some(call(&team.runtime, &request(team, RuntimeCall::TalkSettings)).await?)
+            } else {
+                None
+            };
+            Ok(TalkSetup {
+                takes_messages: described.takes_messages(),
+                report,
+            })
+        };
+        let result = run.await;
+        self.observe(team, &result);
+        result
+    }
+
     async fn run_tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError> {
         let run = async {
             if !self.ensure_described(team).await?.supports(TICKETS_OP) {
@@ -641,6 +663,10 @@ impl TeamRuntime for CommandRuntime {
 
     /// Called only if the runtime listed `tickets` in `describe`; otherwise 404. Served from memory and
     /// refreshed in the background (see `Swr`); an answer of another team or beyond the limits is refused.
+    async fn talk_setup(&self, team: &HostedTeam) -> Result<TalkSetup, RuntimeError> {
+        self.inner.run_talk_setup(team).await
+    }
+
     async fn tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError> {
         self.inner
             .tickets

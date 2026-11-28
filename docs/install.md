@@ -789,7 +789,7 @@ The node's answers, in the browser or with `curl`, say what went wrong in their 
 
 ## The team runtime
 
-The node never reads the harness's files. For each team, it runs the team's runtime command (`<scrum> runtime`, with `SCRUM_STATE_DIR` set to the team's state directory) and talks to it in agency-runtime/1; see [protocol.md](protocol.md#agency-runtime1).
+The node never reads the harness's files, except for `agency talk-check` (below), which only reads them. For each team, it runs the team's runtime command (`<scrum> runtime`, with `SCRUM_STATE_DIR` set to the team's state directory) and talks to it in agency-runtime/1; see [protocol.md](protocol.md#agency-runtime1).
 Set up the harness by its own instructions. What the node needs from it:
 
 - A command that answers agency-runtime/1: `describe`, `view`, and `decide`, and `tokenUsage` for the costs screen. Each call must answer within 20 seconds.
@@ -798,3 +798,18 @@ Set up the harness by its own instructions. What the node needs from it:
 - Requests for you leave `to` out or set it to `owner`. In an org where you are the only member, every request is yours. A participant waiting on you has `waitingOn` set to `{ "kind": "person", "person": "owner" }`.
 
 While it runs, the node asks the runtime for the team's view every 30 seconds and each time a page reads the team, so `view` should be cheap.
+
+### Before messages to a team's agents are turned on
+
+`agency talk-check --org acme --team app`, on the team's node and then on your home node, runs the checks to make before the first message to the team's agents, and changes nothing. Each line says `passed`, `FAILED` with what to do, or `not here` with where it can be checked. The command fails when any check fails.
+
+- **The team's `talk`:** left out (hardware keys only), or `["hardware"]`. The line also says how to stop messages to the team at once. Try that once before the first real message.
+- **The root key:** in the keychain, asking for your presence, and not this node's account key. This is checked on the root's node. And **your phone**, added as a `hardware` device, with its pairing code to compare on the phone.
+- **The harness, as this node finds it itself:**
+  - the paths come from the team's `SCRUM_STATE_DIR` (or `~/.claude/scrum`) and `SCRUM_RUNTIME_SOCKET` (or `.runtime.sock` in the harness's package);
+  - `runtime.talk` is read from its `config.json`;
+  - both are compared with what the team's runtime answers (`talkSettings`), so a runtime that answers for another team fails.
+  
+  The pins must be this node's trusted root key and the team's owner, org and team, with `custody` left at `["hardware"]`.
+- **Permissions:** the state directory, `talk/` and the socket's directory are 0700, and `config.json` and the socket are 0600, each this user's. A link is followed and its target judged. A `talk/` not made yet, or a socket while no runtime server runs, is said rather than failed.
+- **Versions:** this node's release, and every other node of the org's as this node last read it (`agency sync`), with whether each lists `agentMessages`.
