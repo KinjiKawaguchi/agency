@@ -17,6 +17,12 @@ export const agencyBinary = (): string => {
   return path
 }
 
+/** The port a node of this run listens on: `AGENCY_E2E_NODE_PORT` when the machine gives each person a range, else one nothing listens on now. */
+export async function nodePort(): Promise<number> {
+  const given = Number(process.env.AGENCY_E2E_NODE_PORT)
+  return Number.isInteger(given) && given > 0 ? given : freePort()
+}
+
 /** A port nothing listens on now. */
 export function freePort(): Promise<number> {
   return new Promise((done, fail) => {
@@ -124,28 +130,75 @@ export class TestNode {
    * Approves the device that asked to be added, as the person does at the node's terminal: `agency device-add` takes a `y` only when it is typed at
    * a terminal, so it runs under `script`, which gives it a pseudo-terminal (Linux, util-linux).
    */
-  async approveDevice(): Promise<string> {
-    const run = spawn('script', ['-qec', `${agencyBinary()} device-add --dir ${this.dir}`, '/dev/null'], { stdio: ['pipe', 'pipe', 'pipe'] })
+  approveDevice(): Promise<string> {
+    return this.atTerminal('device-add')
+  }
+
+  /**
+   * Signs what waits for the root key, as the person does with `agency root-sign`, answering `y` to each prompt. A device that states `browser` or
+   * `hardware` and that the account key added waits for it (docs/protocol.md, "Devices"): `approveDevice` and then this add it.
+   */
+  signHeld(org = 'acme'): Promise<string> {
+    return this.atTerminal('root-sign', '--org', org)
+  }
+
+  /** Runs one of the node's commands under a pseudo-terminal, typing `y` at each `[y/N]` it asks. */
+  private async atTerminal(command: string, ...args: string[]): Promise<string> {
+    const line = [agencyBinary(), command, '--dir', this.dir, ...args].join(' ')
+    const run = spawn('script', ['-qec', line, '/dev/null'], { stdio: ['pipe', 'pipe', 'pipe'] })
     let text = ''
+    let answered = 0
     run.stdout.on('data', (chunk) => {
       text += String(chunk)
-      if (/\[y\/N\] $/.test(text)) run.stdin.write('y\n')
+      const asked = text.match(/\[y\/N\] /g)?.length ?? 0
+      for (; answered < asked; answered += 1) run.stdin.write('y\n')
     })
     run.stderr.on('data', (chunk) => (text += String(chunk)))
     const status = await new Promise<number | null>((done) => run.once('exit', done))
-    if (status !== 0) throw new Error(`agency device-add failed (${status}): ${text}`)
+    if (status !== 0) throw new Error(`agency ${command} failed (${status}): ${text}`)
     return text
   }
+
+  /** Lets the team's agents take messages from devices of these custodies (`talk.custody` of the team in the node's configuration). Before `serve`. */
+  setTalkCustody(org: string, team: string, custody: readonly string[]): void {
+    const path = join(this.dir, 'config.json')
+    const config = JSON.parse(readFileSync(path, 'utf8')) as { teams: Array<{ org: string; team: string; talk?: unknown }> }
+    const teams = config.teams.map((one) => (one.org === org && one.team === team ? { ...one, talk: { custody } } : one))
+    writeFileSync(path, JSON.stringify({ ...config, teams }, null, 2))
+  }
+}
+
+/** An agent of the team that takes messages: a participant of the view with its `talkWith`, and how it answers. */
+export interface TalkingAgent {
+  talkWith: string
+  label: string
+  /** What the agent answers to each message, and how many seconds after it was handed over. */
+  reply: { text: string; afterSeconds?: number }
 }
 
 /**
  * A running node with a team. What the stand-in runtime holds (`arranged`, a file name and its content each) is written before the node serves: a node
  * keeps the view it read for up to a minute, so a file written later would not show at once.
  */
-export async function startNode(spec: NodeSpec, arranged: Record<string, unknown> = {}, org = 'acme', team = 'app'): Promise<TestNode> {
-  const node = TestNode.create(spec, await freePort())
+export async function startNode(spec: NodeSpec, arranged: Record<string, unknown> = {}, org = 'acme', team = 'app', port?: number): Promise<TestNode> {
+  const node = TestNode.create(spec, port ?? (await freePort()))
   node.createOrg(org, 'Acme', team, 'App')
   for (const [name, value] of Object.entries(arranged)) node.arrange(name, value)
+  await node.serve()
+  return node
+}
+
+/**
+ * A running node whose team has an agent that takes messages and answers them, and that takes them from a browser's key as well as a phone's
+ * (`talk.custody` of hardware and browser). `port` is the run's own, when it has one; else a free one.
+ */
+export async function startTalkingNode(spec: NodeSpec, agent: TalkingAgent, port?: number, org = 'acme', team = 'app'): Promise<TestNode> {
+  const node = TestNode.create(spec, port ?? (await nodePort()))
+  node.createOrg(org, 'Acme', team, 'App')
+  node.setTalkCustody(org, team, ['hardware', 'browser'])
+  const participant = { id: agent.talkWith, label: agent.label, kind: 'agent', role: 'lead', state: 'idle', status: 'Waiting for work', holding: [], talkWith: agent.talkWith }
+  node.arrange('people.json', [participant])
+  node.arrange('reply.json', agent.reply)
   await node.serve()
   return node
 }
