@@ -12,6 +12,7 @@ pub struct Route {
     is_for_guests: bool,
     is_for_claimants: bool,
     is_reported: bool,
+    owner_refusal: Option<&'static str>,
 }
 
 impl Route {
@@ -22,6 +23,7 @@ impl Route {
             is_for_guests: false,
             is_for_claimants: false,
             is_reported: false,
+            owner_refusal: None,
         }
     }
 
@@ -59,6 +61,20 @@ impl Route {
             is_reported: true,
             ..self
         }
+    }
+
+    /// The same route, which only the node's owner reaches (`owners`): anyone else is refused with 403 and
+    /// `refusal`, a read too. Such a route is for no guest and no claimant.
+    pub const fn owner_only(self, refusal: &'static str) -> Self {
+        Self {
+            owner_refusal: Some(refusal),
+            ..self
+        }
+    }
+
+    /// The words anyone but the owner is refused with, for a route only the owner reaches.
+    pub fn owner_refusal(&self) -> Option<&'static str> {
+        self.owner_refusal
     }
 
     pub fn is_for_guests(&self) -> bool {
