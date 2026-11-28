@@ -7,7 +7,7 @@ use crate::node::Node;
 use crate::orgs;
 use crate::peer_about;
 use crate::ports::{DefinitionAccess, PeerError, ViewRead};
-use crate::read_auth::sign_for_peer;
+use crate::read_auth::sign_team_read;
 use crate::routes;
 use agency_proto::about::Capability;
 use agency_proto::clock;
@@ -36,7 +36,7 @@ async fn fetch_view(
     have: Option<&str>,
 ) -> Result<Fetched, FetchFailure> {
     let path = routes::view(org, &place.id);
-    let auth = sign_for_peer(node, org, &place.node, &path);
+    let auth = sign_team_read(node, org, place, &path);
     let read = node
         .peers()
         .get_view(&place.node, &path, &auth, have)
@@ -143,7 +143,7 @@ async fn refresh_definition(node: &Node, doc: &SignedOrg) {
         return;
     };
     let path = routes::definition(&doc.body.org);
-    let access = DefinitionAccess::Signed(sign_for_peer(node, &doc.body.org, &place.node, &path));
+    let access = DefinitionAccess::Signed(sign_team_read(node, &doc.body.org, place, &path));
     if let Ok(newer) = node
         .peers()
         .get_definition(&place.node, &path, &access)
