@@ -9,7 +9,7 @@ use crate::unseen;
 use agency_proto::clock::{self, Duration};
 use agency_proto::device::{DeviceChange, DeviceOp};
 use agency_proto::invite::{code_from_bytes, JoinRequest};
-use agency_proto::org::{Device, SignedOrg};
+use agency_proto::org::{Device, OrgDefinition, SignedOrg};
 use agency_proto::root_change::{
     waiting_message, PendingRootAnswer, RootAnswer, RootChangeKind, RootChangeRef,
     PENDING_ROOT_DAYS,
@@ -69,6 +69,28 @@ impl PendingRootChange {
     /// is shown as `?`, so it can neither move the terminal's cursor nor push a name out of the prompt.
     pub fn what(&self) -> String {
         printable(&self.raw_what())
+    }
+
+    /// How the presence prompt and the terminal name it: `what`, and the pairing code of the key it adds or removes:
+    /// a joiner's account key, a device's key, the key of a seat's claiming device. A label and an account are the
+    /// requester's words, and two devices can share a label, so the owner compares the code with what the other side
+    /// shows: "approve this key", not "approve something called iPhone". A removed device's key is looked up in
+    /// `current`, the org's definition now; one it no longer lists is named without a code.
+    pub fn named(&self, current: &OrgDefinition) -> String {
+        let code = match &self.change {
+            RootChange::Device { change } => match &change.body.op {
+                DeviceOp::Add { device } => Some(device.public_key.pairing_code()),
+                DeviceOp::Remove { device } => current
+                    .device(&change.body.account, device)
+                    .map(|(_, listed)| listed.public_key.pairing_code()),
+            },
+            RootChange::Join { request } => Some(request.body.public_key.pairing_code()),
+            RootChange::ClaimSeat { device, .. } => Some(device.public_key.pairing_code()),
+        };
+        match code {
+            Some(code) => format!("{} (pairing code {code})", self.what()),
+            None => self.what(),
+        }
     }
 
     fn raw_what(&self) -> String {
@@ -305,8 +327,9 @@ pub struct SignRun {
 
 /// The words of the presence prompt for `held`: how many, the org, and every one of them (at most
 /// `MOST_PER_PROMPT`), so that one press never approves something the prompt did not name.
-pub fn purpose_of(org: &Id, held: &[PendingRootChange]) -> String {
-    let named: Vec<String> = held.iter().map(PendingRootChange::what).collect();
+pub fn purpose_of(current: &OrgDefinition, held: &[PendingRootChange]) -> String {
+    let org = &current.org;
+    let named: Vec<String> = held.iter().map(|one| one.named(current)).collect();
     format!(
         "Sign {} change{} for {org}: {}",
         held.len(),
@@ -392,7 +415,7 @@ fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) 
         work(&account)
     } else {
         node.root_keys()
-            .with_signer(org, &key, &purpose_of(org, held), &mut work)
+            .with_signer(org, &key, &purpose_of(&current.body, held), &mut work)
     };
     answer.map_err(|why| {
         Error::new(
