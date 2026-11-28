@@ -486,3 +486,76 @@ async fn a_version_from_the_roots_node_is_kept_only_if_the_root_signed_it() {
     assert_eq!(after.body.version, before.body.version);
     assert_eq!(after.body.label, "Acme");
 }
+
+#[tokio::test]
+async fn a_device_says_where_it_keeps_its_key_and_the_approver_sees_it() {
+    let (alice, _) = alice().await;
+    let phone = AccountKey::generate();
+    let (status, request) = send(
+        &alice,
+        "/api/devices/requests",
+        &json!({ "label": "iPhone", "publicKey": phone.public().encoded(), "custody": "hardware" }),
+    )
+    .await;
+    assert_eq!(status, 200, "{request}");
+    assert_eq!(request["custody"], "hardware");
+    let listed = devices(&alice).await;
+    assert_eq!(listed["requests"][0]["custody"], "hardware", "{listed}");
+    let waiting = agency_core::devices::pending_requests(&alice.node).unwrap();
+    assert_eq!(waiting[0].custody, Some(agency_proto::Custody::Hardware));
+
+    let (status, refused) = send(
+        &alice,
+        "/api/devices/requests",
+        &json!({ "label": "x", "publicKey": AccountKey::generate().public().encoded(), "custody": "vault" }),
+    )
+    .await;
+    assert_eq!(
+        status, 400,
+        "a custody the protocol does not name is refused: {refused}"
+    );
+}
+
+#[tokio::test]
+async fn the_account_key_adding_a_hardware_key_is_held_for_the_root_and_a_file_key_is_not() {
+    let (alice, _) = alice().await;
+    let phone = AccountKey::generate();
+    let added = agency_core::devices::add_device_kept(
+        &alice.node,
+        "iPhone",
+        &phone.public(),
+        Some(agency_proto::Custody::Hardware),
+        None,
+    )
+    .await;
+    assert!(
+        matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Pending),
+        "the first phone is held for the root, though alice's root key asks no presence: {added:?}"
+    );
+    let listed = devices(&alice).await;
+    assert_eq!(listed["orgs"][0]["devices"], json!([]), "not added yet");
+
+    let cli = AccountKey::generate();
+    let added = agency_core::devices::add_device_kept(
+        &alice.node,
+        "CLI",
+        &cli.public(),
+        Some(agency_proto::Custody::File),
+        None,
+    )
+    .await;
+    assert!(
+        matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Applied),
+        "{added:?}"
+    );
+    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let (_, kept) = doc
+        .body
+        .device(&id("alice"), &cli.public().device_id())
+        .unwrap();
+    assert_eq!(
+        kept.custody,
+        Some(agency_proto::Custody::File),
+        "the custody is signed into the change"
+    );
+}

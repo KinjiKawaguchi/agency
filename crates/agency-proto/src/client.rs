@@ -432,9 +432,15 @@ pub struct SignedDecisionInput {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
+#[ts(optional_fields)]
 pub struct DeviceRequestInput {
     pub label: String,
     pub public_key: PublicKey,
+    /// Where the asking device keeps its key: the iPhone and Mac apps `hardware`, a browser `browser`. The device that
+    /// approves it signs this into the change, and an approver of a lower rank is held for the root (key custody,
+    /// docs/protocol.md "Devices"). Left out by a client that says nothing, which is a `file` key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custody: Option<crate::org::Custody>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -447,6 +453,10 @@ pub struct DeviceRequest {
     pub device_id: Id,
     pub pairing_code: String,
     pub requested_at: Timestamp,
+    /// Where the asking device says it keeps its key, as it asked; the approver sees it before it signs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub custody: Option<crate::org::Custody>,
 }
 
 /// The account's devices in each org it belongs to, and the devices waiting to be added.

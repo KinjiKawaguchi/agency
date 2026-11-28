@@ -39,6 +39,9 @@ pub struct DeviceRequestRecord {
     /// The hosted member the device asks to be added for, and its org; left out for the node's own account.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guest: Option<GuestRef>,
+    /// Where the asking device says it keeps its key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custody: Option<agency_proto::Custody>,
 }
 
 /// The orgs this node's account belongs to.
@@ -106,6 +109,7 @@ fn to_request(record: DeviceRequestRecord) -> Result<DeviceRequest> {
         label: record.label,
         public_key: record.public_key,
         requested_at,
+        custody: record.custody,
     })
 }
 
@@ -138,6 +142,7 @@ pub fn request_device_as(
         public_key: input.public_key,
         requested_at: node.now_text(),
         guest: scope.clone(),
+        custody: input.custody,
     };
     let elsewhere = node
         .store()
@@ -412,6 +417,18 @@ pub async fn add_device(
     public_key: &PublicKey,
     cli: Option<&DeviceSigner<'_>>,
 ) -> Vec<(Id, Added)> {
+    add_device_kept(node, label, public_key, None, cli).await
+}
+
+/// `add_device`, for a device that says where it keeps its key (`custody`): it is signed into the change, and the
+/// root's node holds the change when the signer's custody ranks below it.
+pub async fn add_device_kept(
+    node: &Node,
+    label: &str,
+    public_key: &PublicKey,
+    custody: Option<agency_proto::Custody>,
+    cli: Option<&DeviceSigner<'_>>,
+) -> Vec<(Id, Added)> {
     let mut results = vec![];
     for doc in my_orgs(node) {
         let org = doc.body.org.clone();
@@ -419,7 +436,7 @@ pub async fn add_device(
             results.push((org, Added::NeedsDevice));
             continue;
         };
-        let outcome = match add_change(node, &org, label, public_key, signer, key) {
+        let outcome = match add_change(node, &org, label, public_key, custody, signer, key) {
             Ok(signed) => match submit_device_change(node, signed).await {
                 Ok(result) => Added::Done(result),
                 Err(error) => Added::Failed(error),
@@ -436,6 +453,7 @@ fn add_change(
     org: &Id,
     label: &str,
     public_key: &PublicKey,
+    custody: Option<agency_proto::Custody>,
     signer: Id,
     key: &AccountKey,
 ) -> Result<Signed<DeviceChange>> {
@@ -447,6 +465,10 @@ fn add_change(
         public_key.clone(),
         at.clone(),
     );
+    let device = match custody {
+        Some(custody) => device.with_custody(custody),
+        None => device,
+    };
     let change = DeviceChange {
         org: org.clone(),
         account: node.account(),

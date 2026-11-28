@@ -2,7 +2,9 @@
 //! here, on the node's terminal, after the person compares pairing codes. Later devices are added by
 //! one of the person's devices: from a client, or here with the CLI device once it is added.
 use agency_adapters::files::DataDir;
-use agency_core::devices::{add_device, pending_requests, request_device, Added, DeviceSigner};
+use agency_core::devices::{
+    add_device_kept, pending_requests, request_device, Added, DeviceSigner,
+};
 use agency_core::Node;
 use agency_proto::client::{DeviceChangeOutcome, DeviceRequestInput};
 use agency_proto::org::printable;
@@ -70,10 +72,11 @@ async fn add_and_report(
     node: &Node,
     label: &str,
     key: &PublicKey,
+    custody: Option<agency_proto::Custody>,
     cli: Option<&DeviceSigner<'_>>,
 ) -> bool {
     let mut needs_device = false;
-    for (org, outcome) in add_device(node, label, key, cli).await {
+    for (org, outcome) in add_device_kept(node, label, key, custody, cli).await {
         match outcome {
             Added::Done(result) => {
                 println!(
@@ -108,10 +111,20 @@ async fn add_cli_device(node: &Node, data: &DataDir) -> Result<()> {
         public.device_id(),
         public.pairing_code()
     );
-    if add_and_report(node, "CLI", &public, None).await {
+    // The CLI keeps its key in a file, and says so.
+    if add_and_report(
+        node,
+        "CLI",
+        &public,
+        Some(agency_proto::Custody::File),
+        None,
+    )
+    .await
+    {
         let input = DeviceRequestInput {
             label: "CLI".into(),
             public_key: public.clone(),
+            custody: Some(agency_proto::Custody::File),
         };
         request_device(node, input)?;
         println!(
@@ -139,7 +152,14 @@ async fn add_requested_device(node: &Node, data: &DataDir) -> Result<()> {
             request.pairing_code
         );
         if crate::prompt::confirm(&question) {
-            add_and_report(node, &request.label, &request.public_key, signer.as_ref()).await;
+            add_and_report(
+                node,
+                &request.label,
+                &request.public_key,
+                request.custody,
+                signer.as_ref(),
+            )
+            .await;
         }
     }
     Ok(())
