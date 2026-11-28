@@ -95,6 +95,36 @@ To change something, send a signed envelope to its writer.
 - `teams[].node` is the origin where other nodes reach a team. The node that runs a team knows it from its own configuration, not from this field, so a team keeps running and being served if the field still names an old origin of its node. That node reports the mismatch. The root's node fixes it with a new version that changes only that team's `node` (`agency team-move`).
 - `role`: `member` (reads and answers) or `answerer` (only answers). Either decides only the requests addressed to them (see "Requests"). An answerer also reads only those: a team's node serves an answerer a TeamView with just the requests addressed to it, and no people, work items, or epics, and does not serve it token usage (403).
 
+### Written in units
+
+A definition can also be written in **units** (`"shape": 2`, capability `orgUnits`): units that nest, of which a harness may run some, the org's agents, and a head for each unit and for the org. Every version signed before carries no `shape` and keeps its bytes and its signature; the fields below are left out when absent.
+
+```json
+{
+  "org": "acme", "label": "Acme", "version": 5, "prev": "...", "root": { "account": "alice", "publicKey": "..." },
+  "shape": 2,
+  "head": "lead",
+  "units": [{ "id": "dev", "label": "Development", "head": "owner" },
+            { "id": "app", "label": "app", "parent": "dev", "head": "lead", "team": { "node": "https://alice.example" } },
+            { "id": "ios", "label": "iOS", "parent": "app", "team": { "node": "https://host.example" },
+              "plan": { "allocation": { "newFeature": 40, "improvement": 20, "maintenance": 20, "debt": 15, "incident": 5 }, "weeklyBudgetUsd": 200 } }],
+  "agents": [{ "id": "lead", "label": "Lead", "unit": "dev" }],
+  "people": [{ "id": "owner", "label": "Alice", "account": "alice", "publicKey": "...", "unit": "dev", "role": "member" },
+             { "id": "host", "label": "Host", "account": "host", "publicKey": "...", "kind": "node", "role": "member" }],
+  "seats": [{ "id": "designer", "label": "Designer", "unit": "app" }],
+  "departments": [], "teams": [], "revoked": [], "at": "2026-11-24T12:00:00Z"
+}
+```
+
+- **Units.** `units[]` takes the place of `departments` and `teams`: `{ id, label, parent?, head?, team?: { node }, plan? }`. `team` says a harness runs the unit, on that node, which makes it a team; `plan` is allowed only beside it. Units nest by `parent`, never under themselves and at most 16 deep; ids are one namespace, so a team keeps its id when the org moves to units and is still addressed as `<org>/<unit id>`. At most 200 units.
+- **Agents.** `agents[]` is `{ id, label, unit? }`: no key, no account, no devices. An agent is never a member, so it signs and answers nothing. Which harness runs it is the node's configuration (the team's `people` map). At most 500.
+- **People and seats** sit in a unit with `unit` (in place of `department`). The ids of people, the seats they took, seats, externals and agents are one namespace.
+- **Heads.** A unit's `head`, and the org's `head` (left out: the root's person), name a person or an agent; one may head several units. **A head holds no authority**: no check of a signature, a write, a read, a join, a claim or a decision reads it (a test reads the sources for it). Whom one reports to is worked out, never stored: the head of one's unit, for that unit's head the nearest head above, then the org's head, who reports to no one.
+- **Node accounts.** `people[].kind: "node"` is an account that only hosts teams: it signs reads and runs harnesses, has no devices, sits in no unit, took no seat, answers for no seat or external party, heads nothing, and is not the root's account.
+- **The two shapes never mix.** A version with no `shape` has none of these fields, and one with `"shape": 2` has no department, no team, and no `department` on a person or a seat. `shape` is absent or exactly `2`.
+- **Moving an org to units** is one version, which changes nothing else: it is exactly the **lift** of the version before, with the next `version`, its `prev` and its `at`, signed by the root key. The lift is part of the protocol, so every node works it out the same way: the departments become units with no team, in their order, then the teams become units with a team, in their order, each with its department as `parent` and with its plan; each person's and seat's `department` becomes its `unit`; there are no agents and no `head`. An org whose department and team share an id is refused, never renamed: the department gets another id first. A version in units is followed only by one in units. The vectors `orgMovedToUnits` and `orgInUnits` pin the move of version 1 and a version that uses every field.
+- **Rollout.** `orgUnits` is a signed field: the root's node signs the move, and every version in units, only when every node of the org lists it (see "Signed data" in compatibility.md). The move is one way.
+
 ## The directory for agents
 
 An org's agents must know whom to ask for what: this thing goes to this member, that one to a seat, a legal check to an outside party. A team's runtime knows the people of its team only by its own names (see "Requests"), and the org definition reaches it no other way, so a team's harness reads the directory from **its own node**:

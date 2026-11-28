@@ -4,7 +4,7 @@
 //! another way is read by the same code (agency#674). The lists are private to this crate, so a reader that went
 //! around these would not compile.
 use crate::org::{Department, OrgDefinition, Person, TeamPlace};
-use crate::org_units::{Agent, UNIT_SHAPE};
+use crate::org_units::{Agent, OrgUnit, UNIT_SHAPE};
 use crate::Id;
 
 /// A unit of the org: a department, or a team (`team` is then the team's place).
@@ -107,6 +107,22 @@ impl OrgDefinition {
             }),
         });
         groups.chain(teams).chain(in_units)
+    }
+
+    /// The same definition with these units, in a definition written in units (its `shape` is set by `lift`).
+    pub fn with_units(self, units: Vec<OrgUnit>) -> Self {
+        Self { units, ..self }
+    }
+
+    /// The same definition naming `head` as the org's head, in a definition written in units.
+    pub fn with_head(self, head: Option<Id>) -> Self {
+        Self { head, ..self }
+    }
+
+    /// The units as written, in a definition written in units, for the commands that change them. Every reader
+    /// goes through `units()`.
+    pub fn units_mut(&mut self) -> &mut Vec<OrgUnit> {
+        &mut self.units
     }
 
     /// The same definition with these agents. They are read only in a definition written in units, which refuses

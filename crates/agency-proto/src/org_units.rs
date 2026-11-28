@@ -260,21 +260,18 @@ pub fn lift(definition: &crate::org::OrgDefinition) -> Result<crate::org::OrgDef
 
 /// Whether `next` may follow `now` as far as their shapes go. A definition written in units is followed only by
 /// one written in units, and one written with departments and teams by either: by its own shape, or once, by the
-/// version that moves it to units, which is exactly its lift with the next version, link and time, signed by the
-/// root key.
+/// version that moves it to units, which is exactly its lift with the next version, link and time. Only the root
+/// key signs it: a version the recovery key signs must equal what a recovery may change (`succession`), which
+/// keeps the shape, so a move signed so is refused there, before this.
 pub(crate) fn check_shape_change(
     now: &crate::org::OrgDefinition,
     next: &crate::org::OrgDefinition,
-    is_signed_by_root: bool,
 ) -> Result<(), String> {
     match (now.shape, next.shape) {
         (Some(_), None) => {
             Err("a definition written in units is followed only by one in units".into())
         }
         (None, Some(_)) => {
-            if !is_signed_by_root {
-                return Err("only the root key moves an org to units".into());
-            }
             let mut expected = lift(now)?;
             expected.version = next.version;
             expected.prev = next.prev.clone();

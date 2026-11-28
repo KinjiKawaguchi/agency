@@ -35,6 +35,7 @@ fn vectors_match_testdata() {
     let comment = comment_envelope();
     let signed_comment =
         Signed::sign(Kind::Envelope, comment.clone(), id("laptop"), &device_key).unwrap();
+    let (moved_to_units, in_units) = org_units_vectors(&key, &org);
     let actual = serde_json::json!({
         "seed": "0707070707070707070707070707070707070707070707070707070707070707",
         "publicKey": key.public().encoded(),
@@ -60,6 +61,8 @@ fn vectors_match_testdata() {
         "deviceChangeP256": device_change_p256(),
         "signedRead": signed_read(&key),
         "viewTag": view_tag_vector(),
+        "orgMovedToUnits": moved_to_units,
+        "orgInUnits": in_units,
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {

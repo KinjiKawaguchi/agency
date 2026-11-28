@@ -1,0 +1,144 @@
+//! Moving an org to units (#674): the version that does it is exactly the lift of the one before, and changes
+//! nothing else; it is the root's to sign; a definition in units is followed only by one in units; and a
+//! department and a team that share an id are refused, never renamed.
+mod common;
+
+use agency_proto::keys::AccountKey;
+use agency_proto::org::{verify_successor, Department, Root, SignedOrg, Succession, TeamPlace};
+use agency_proto::org_units::{lift, Agent, OrgUnit};
+use agency_proto::signed::{Kind, Signed};
+use agency_proto::OrgDefinition;
+use common::org_vectors::{org_in_units, org_moved_to_units};
+use common::*;
+
+/// A change made to a move, and what it is.
+type Change = (&'static str, Box<dyn FnOnce(&mut OrgDefinition)>);
+
+fn root() -> AccountKey {
+    AccountKey::from_seed([7u8; 32])
+}
+
+/// The move of `org` with `edit` made to it, signed by `key`.
+fn move_with(
+    org: &SignedOrg,
+    key: &AccountKey,
+    edit: impl FnOnce(&mut OrgDefinition),
+) -> SignedOrg {
+    let mut body = lift(&org.body).unwrap();
+    body.version = org.body.version + 1;
+    body.prev = Some(org.digest());
+    body.at = AT.into();
+    edit(&mut body);
+    Signed::sign(Kind::Org, body, id("alice"), key).unwrap()
+}
+
+#[test]
+fn the_move_is_the_lift_of_the_version_before_signed_by_the_root() {
+    let org = genesis(&root());
+    let moved = org_moved_to_units(&root(), &org);
+    assert_eq!(verify_successor(&org, &moved), Ok(Succession::Root));
+    let units: Vec<_> = moved.body.units().map(|unit| unit.id.to_string()).collect();
+    assert_eq!(units, ["dev", "app"], "the departments, then the teams");
+    assert_eq!(
+        moved.body.team(&id("app")).unwrap().department,
+        Some(id("dev"))
+    );
+}
+
+#[test]
+fn a_move_that_changes_anything_else_is_refused() {
+    let org = genesis(&root());
+    let changes: [Change; 4] = [
+        ("a label", Box::new(|body| body.label = "Acme Inc".into())),
+        (
+            "an agent",
+            Box::new(|body| {
+                *body = body
+                    .clone()
+                    .with_agents(vec![Agent::new(id("lead"), "Lead", None)])
+            }),
+        ),
+        (
+            "a revoked key",
+            Box::new(|body| body.revoked.push(AccountKey::from_seed([3; 32]).public())),
+        ),
+        (
+            "a unit",
+            Box::new(|body| body.units_mut().push(OrgUnit::new(id("ops"), "Ops"))),
+        ),
+    ];
+    for (what, edit) in changes {
+        let moved = move_with(&org, &root(), edit);
+        let error = verify_successor(&org, &moved).unwrap_err();
+        assert!(error.contains("changes nothing else"), "{what}: {error}");
+    }
+}
+
+#[test]
+fn a_department_and_a_team_that_share_an_id_are_refused_not_renamed() {
+    let body = genesis(&root()).body.with_teams(vec![TeamPlace::new(
+        id("dev"),
+        "Dev",
+        "https://alice.example",
+    )
+    .with_department(Some(id("dev")))]);
+    let org = Signed::sign(Kind::Org, body, id("alice"), &root()).unwrap();
+    assert!(lift(&org.body).unwrap_err().contains("share an id"));
+    let mut forced = OrgDefinition::successor_of(&org, AT.into());
+    forced.teams_mut()[0].id = id("dev-team");
+    let renamed = Signed::sign(Kind::Org, lift(&forced).unwrap(), id("alice"), &root()).unwrap();
+    assert!(
+        verify_successor(&org, &renamed).is_err(),
+        "a lift of another version is no move"
+    );
+}
+
+#[test]
+fn the_recovery_key_does_not_move_an_org() {
+    let recovery = AccountKey::from_seed([0x0e; 32]);
+    let mut body = genesis(&root()).body;
+    body.root = Root::new(id("alice"), root().public()).with_recovery(recovery.public());
+    let org = Signed::sign(Kind::Org, body, id("alice"), &root()).unwrap();
+    let by_recovery = move_with(&org, &recovery, |_| {});
+    assert!(verify_successor(&org, &by_recovery).is_err());
+    let by_root = move_with(&org, &root(), |_| {});
+    assert_eq!(verify_successor(&org, &by_root), Ok(Succession::Root));
+}
+
+#[test]
+fn a_definition_in_units_is_followed_only_by_one_in_units() {
+    let org = genesis(&root());
+    let moved = org_moved_to_units(&root(), &org);
+    let in_units = org_in_units(&root(), &moved);
+    assert_eq!(verify_successor(&moved, &in_units), Ok(Succession::Root));
+    let mut back = OrgDefinition::successor_of(&in_units, AT.into());
+    back = OrgDefinition::new(
+        back.org.clone(),
+        back.label.clone(),
+        back.root.clone(),
+        AT.into(),
+    )
+    .with_people(
+        back.people
+            .iter()
+            .map(|p| {
+                let mut p = p.clone();
+                p.unit = None;
+                p.kind = None;
+                p
+            })
+            .filter(|p| p.id != id("host"))
+            .collect(),
+    )
+    .with_departments(vec![Department {
+        id: id("dev"),
+        label: "開発".into(),
+        parent: None,
+        head: None,
+    }]);
+    back.version = in_units.body.version + 1;
+    back.prev = Some(in_units.digest());
+    let back = Signed::sign(Kind::Org, back, id("alice"), &root()).unwrap();
+    let error = verify_successor(&in_units, &back).unwrap_err();
+    assert!(error.contains("followed only by one in units"), "{error}");
+}

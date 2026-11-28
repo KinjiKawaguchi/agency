@@ -33,6 +33,7 @@
     "history",
     "members",
     "claimLinks",
-    "viewUnchanged"
+    "viewUnchanged",
+    "orgUnits"
   ]
 }
