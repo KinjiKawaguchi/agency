@@ -310,6 +310,7 @@ mod tests {
             waiting_on,
             status: String::new(),
             holding: vec![],
+            talk_with: None,
         }
     }
 

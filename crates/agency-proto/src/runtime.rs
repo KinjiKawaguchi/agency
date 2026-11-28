@@ -92,6 +92,37 @@ pub enum RuntimeCall {
         #[ts(optional)]
         by_participant: Option<String>,
     },
+    /// Answered with `Decided`: the runtime has stored the message and will put it into the agent's session before
+    /// it expires, or report that it did not (`conversation`). It never means "read".
+    Message(Box<crate::conversation::RuntimeMessage>),
+    /// Answered with `ConversationFeed`: at most `limit` (1 to 500) entries after the cursor `after`, oldest first.
+    /// With `waitSeconds` (0 to 15), a runtime that has no entry yet may hold its answer up to that long for one.
+    Conversation {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        after: Option<String>,
+        limit: u32,
+        #[serde(
+            default,
+            rename = "waitSeconds",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(optional)]
+        wait_seconds: Option<u32>,
+    },
+}
+
+impl RuntimeCall {
+    /// A `conversation` call within the contract's ranges: `limit` 1 to `MAX_FEED_LIMIT`, `wait_seconds` at most
+    /// `MAX_WAIT_SECONDS` (none for 0), so that the numbers live in one place.
+    pub fn conversation(after: Option<String>, limit: u32, wait_seconds: u32) -> Self {
+        use crate::conversation::{MAX_FEED_LIMIT, MAX_WAIT_SECONDS};
+        Self::Conversation {
+            after,
+            limit: limit.clamp(1, MAX_FEED_LIMIT),
+            wait_seconds: Some(wait_seconds.min(MAX_WAIT_SECONDS)).filter(|wait| *wait > 0),
+        }
+    }
 }
 
 /// The optional operation name for `RuntimeCall::TokenUsage` in `Describe::ops`.
@@ -167,6 +198,13 @@ impl Describe {
 
     pub fn supports(&self, op: &str) -> bool {
         self.ops.iter().any(|one| one == op)
+    }
+
+    /// Whether it takes messages to its agents: it lists both `message` and `conversation`. A runtime that lists only
+    /// one of them is a team with no conversations, and its view's `talkWith` is not offered.
+    pub fn takes_messages(&self) -> bool {
+        self.supports(crate::conversation::MESSAGE_OP)
+            && self.supports(crate::conversation::CONVERSATION_OP)
     }
 }
 
