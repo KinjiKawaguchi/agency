@@ -363,3 +363,13 @@ async fn a_teams_people_may_name_an_agent_and_only_a_name_no_one_has_is_unknown(
     let named: Vec<&str> = unknown.iter().map(|one| one.name.as_str()).collect();
     assert_eq!(named, ["typo"], "an agent of the org is someone it knows");
 }
+
+#[tokio::test]
+async fn an_agent_may_not_take_a_name_a_team_runtime_reserves() {
+    let alice = in_units().await;
+    let said = refused(
+        units::add_agent(&alice.node, &acme(), Agent::new(id("owner"), "Owner", None)),
+        ErrorKind::BadRequest,
+    );
+    assert!(said.contains("a name a team runtime reserves"), "{said}");
+}

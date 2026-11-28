@@ -74,6 +74,7 @@ fn vectors_match_testdata() {
         "orgInUnits": in_units,
         "richOrgMovedToUnits": rich_org_moved_to_units(&key, &org),
         "orgShapeChangesRefused": refused_shape_changes(&key, &org),
+        "orgMovedToUnitsWithAgents": moved_with_agents_vector(&key, &org),
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {

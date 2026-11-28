@@ -8,7 +8,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::amend;
 use agency_proto::org::SignedOrg;
-use agency_proto::org_units::{lift, Agent, OrgUnit};
+use agency_proto::org_units::{Agent, OrgUnit};
 use agency_proto::{Id, OrgDefinition};
 
 /// What to change in a unit. `None` leaves a field as it is; `Some(None)` clears it.
@@ -26,23 +26,13 @@ pub struct AgentChange {
     pub unit: Option<Option<Id>>,
 }
 
-/// Moves the org to units, on the root's node: the one version that is the lift of the current one and changes
-/// nothing else. It is refused, with the reason, when a department and a team share an id, when a node of the org
-/// does not list `orgUnits` yet (naming each), and when the org is in units already.
+/// Moves the org to units and nothing else, on the root's node: the one version that is the lift of the current
+/// one. `reorganize::move_to_units` makes the same version with the agents and heads of the teams' runtimes.
 pub fn org_shape(node: &Node, org: &Id) -> Result<SignedOrg> {
-    amend(node, org, |body| {
-        if body.is_in_units() {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                format!("org {org} is written in units already"),
-            ));
-        }
-        *body = lift(body).map_err(|reason| Error::new(ErrorKind::Conflict, reason))?;
-        Ok(())
-    })
+    crate::reorganize::move_to_units(node, org, &crate::reorganize::Reorganization::default())
 }
 
-fn require_units(body: &OrgDefinition) -> Result<()> {
+pub(crate) fn require_units(body: &OrgDefinition) -> Result<()> {
     if body.is_in_units() {
         return Ok(());
     }
@@ -55,12 +45,12 @@ fn require_units(body: &OrgDefinition) -> Result<()> {
     ))
 }
 
-fn not_found(what: &str, id: &Id, org: &Id) -> Error {
+pub(crate) fn not_found(what: &str, id: &Id, org: &Id) -> Error {
     Error::not_found(format!("no {what} {id} in org {org}"))
 }
 
 /// A head is a person of the org (not an account that only hosts teams) or one of its agents.
-fn check_head(body: &OrgDefinition, head: &Id) -> Result<()> {
+pub(crate) fn check_head(body: &OrgDefinition, head: &Id) -> Result<()> {
     let is_person = body
         .people
         .iter()
@@ -72,7 +62,7 @@ fn check_head(body: &OrgDefinition, head: &Id) -> Result<()> {
     Err(not_found("person or agent", head, &body.org))
 }
 
-fn check_unit_links(body: &OrgDefinition, unit: &OrgUnit) -> Result<()> {
+pub(crate) fn check_unit_links(body: &OrgDefinition, unit: &OrgUnit) -> Result<()> {
     if let Some(parent) = &unit.parent {
         if parent == &unit.id || !body.may_hold(parent) {
             return Err(not_found("unit", parent, &body.org));
@@ -143,14 +133,14 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
 }
 
 /// A member, seat, external party or agent of this id is there already.
-fn is_party(body: &OrgDefinition, id: &Id) -> bool {
+pub(crate) fn is_party(body: &OrgDefinition, id: &Id) -> bool {
     body.people.iter().any(|one| &one.id == id)
         || body.seats.iter().any(|one| &one.id == id)
         || body.externals.iter().any(|one| &one.id == id)
         || body.agents().iter().any(|one| &one.id == id)
 }
 
-fn check_agent_unit(body: &OrgDefinition, unit: &Option<Id>) -> Result<()> {
+pub(crate) fn check_agent_unit(body: &OrgDefinition, unit: &Option<Id>) -> Result<()> {
     match unit {
         Some(unit) if !body.is_unit_id_taken(unit) => Err(not_found("unit", unit, &body.org)),
         _ => Ok(()),
@@ -194,7 +184,7 @@ pub fn change_agent(node: &Node, org: &Id, id: &Id, change: AgentChange) -> Resu
 }
 
 /// The units and the org that name `agent` as their head.
-fn headed_by(body: &OrgDefinition, agent: &Id) -> Vec<String> {
+pub(crate) fn headed_by(body: &OrgDefinition, agent: &Id) -> Vec<String> {
     let units = body
         .units()
         .filter(|unit| unit.head.as_ref() == Some(agent))

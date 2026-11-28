@@ -11,7 +11,7 @@ use agency_proto::org::{
 use agency_proto::org_units::{lift, Agent, OrgUnit};
 use agency_proto::signed::{Kind, Signed};
 use agency_proto::OrgDefinition;
-use common::org_vectors::{org_in_units, org_moved_to_units, rich_org};
+use common::org_vectors::{org_in_units, org_moved_to_units, org_moved_with_agents, rich_org};
 use common::*;
 
 /// A change made to a move, and what it is.
@@ -49,13 +49,41 @@ fn the_move_is_the_lift_of_the_version_before_signed_by_the_root() {
 }
 
 #[test]
+fn a_move_may_add_agents_and_heads_and_only_those() {
+    let org = genesis(&root());
+    let moved = org_moved_with_agents(&root(), &org);
+    assert_eq!(verify_successor(&org, &moved), Ok(Succession::Root));
+    assert_eq!(moved.body.agents().len(), 1);
+    assert_eq!(moved.body.head(), Some(&id("lead")));
+    let heads: Vec<_> = moved.body.units().filter_map(|unit| unit.head).collect();
+    assert_eq!(
+        heads,
+        [id("owner"), id("lead")],
+        "the department keeps its head and the team app is headed by its agent"
+    );
+    // Whatever else the version carries is the lift's, so a unit that is not the lift's is still refused.
+    let extra = move_with(&org, &root(), |body| {
+        body.units_mut().push(OrgUnit::new(id("ops"), "Ops"));
+        *body = body
+            .clone()
+            .with_agents(vec![Agent::new(id("lead"), "Lead", None)]);
+    });
+    assert!(verify_successor(&org, &extra).is_err());
+    // A head that is no one of the org is refused by the definition itself, as in any version.
+    let mut nobody = lift(&org.body).unwrap();
+    nobody.units_mut()[0].head = Some(id("nobody"));
+    assert!(nobody.validate().is_err());
+}
+
+#[test]
 fn a_move_that_changes_anything_else_is_refused() {
     let org = genesis(&root());
     let changes: [Change; 4] = [
         ("a label", Box::new(|body| body.label = "Acme Inc".into())),
         (
-            "an agent",
+            "an agent and a label",
             Box::new(|body| {
+                body.label = "Acme Inc".into();
                 *body = body
                     .clone()
                     .with_agents(vec![Agent::new(id("lead"), "Lead", None)])
