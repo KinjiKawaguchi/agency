@@ -9,6 +9,7 @@ pub mod claim;
 pub mod client;
 pub mod client_version;
 pub mod clock;
+pub mod conversation;
 pub mod device;
 pub mod digest;
 pub mod directory;
