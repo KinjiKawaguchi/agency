@@ -109,14 +109,7 @@ where
 }
 
 fn carol_seat() -> Seat {
-    Seat {
-        id: id("carol"),
-        label: "Carol (finance)".into(),
-        department: None,
-        unit: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    }
+    Seat::new(id("carol"), "Carol (finance)").with_relays(vec![id("alice")])
 }
 
 #[tokio::test]

@@ -30,6 +30,14 @@ export const epicsOf = (answer: OrgTicketsAnswer): ReadonlyArray<Placed<ShownEpi
 /** Every ticket in no epic, team by team in the order the node gave. */
 export const looseOf = (answer: OrgTicketsAnswer): ReadonlyArray<Placed<ShownTicket>> => answer.teams.flatMap((team) => team.withoutEpic.map((item) => ({ team: team.team, item })))
 
+/** Whether an epic is finished: it is done itself and so is every child. One that is done with a child still open is not, so open work is never folded away. */
+export const isFinished = (epic: ShownEpic): boolean => epic.status === 'done' && epic.children.every((child) => child.status === 'done')
+
+/** The epics that still have work, and those that are finished, each in the order the node gave. */
+export function splitFinished(epics: ReadonlyArray<Placed<ShownEpic>>): { open: ReadonlyArray<Placed<ShownEpic>>; finished: ReadonlyArray<Placed<ShownEpic>> } {
+  return { open: epics.filter(({ item }) => !isFinished(item)), finished: epics.filter(({ item }) => isFinished(item)) }
+}
+
 /** How far an epic is: its children that are done, out of all of them. */
 export const progressOf = (epic: ShownEpic): { done: number; total: number } => ({ done: epic.children.filter((child) => child.status === 'done').length, total: epic.children.length })
 

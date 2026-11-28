@@ -9,6 +9,7 @@ export const tickets: Messages['tickets'] = {
   empty: 'チケットを返したチームはありません。',
   epics: 'エピック',
   withoutEpic: 'エピックに属さないチケット',
+  finished: (count) => `完了したエピック(${count})`,
   priorities: { highest: '最優先', high: '高', medium: '中', low: '低', deferred: '後回し', unknown: 'この画面が知らない優先度', none: '優先度なし' },
   notHandedOut: '配られません',
   fromEpic: (priority) => `${priority}(エピックから)`,
@@ -23,4 +24,11 @@ export const tickets: Messages['tickets'] = {
   teamsMissing: '次のチームのチケットはここにありません:',
   missing: (team, reason) => `${team}: ${reason}`,
   source: (path) => `AI エージェントが読むのと同じ答えです: GET ${path}`,
+  // チケットの優先度を決める: チームの既定の回答者の決定。この端末が署名し、ほかの決定と同じように送る。
+  set: {
+    label: (title) => `${title} の優先度`,
+    placeholder: '優先度を決める…',
+    clear: '外す(エピックのものに従う)',
+    notSent: (reason) => `優先度を送れませんでした: ${reason}`,
+  },
 }

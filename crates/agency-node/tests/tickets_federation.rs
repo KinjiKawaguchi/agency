@@ -274,3 +274,25 @@ fn twice() -> String {
         tickets["withoutEpic"].as_array_mut().unwrap().push(child);
     })
 }
+
+#[tokio::test]
+async fn a_reader_whose_reads_name_the_node_still_reads_the_tickets_there() {
+    let (alice, memory) = alice().await;
+    reports(&memory);
+    let bob = joined_bob(&alice).await;
+    // Bob's node reads alice's about, learns she lists readAudience, and names her node in its next read: from then on alice's
+    // node takes no read of bob's account that does not name it.
+    agency_core::views::refresh(&bob.node).await.unwrap();
+    agency_core::views::refresh(&bob.node).await.unwrap();
+    assert!(alice
+        .node
+        .store()
+        .bound_readers()
+        .unwrap()
+        .contains(&id("bob")));
+
+    let (status, answer) = org_tickets(&bob).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let tickets: OrgTickets = serde_json::from_value(answer.clone()).unwrap();
+    assert_eq!(tickets.teams, vec![sample()], "read by name: {answer}");
+}

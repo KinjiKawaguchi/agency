@@ -10,7 +10,7 @@ use crate::node::Node;
 use crate::peer_about::note_not_found;
 use crate::peer_features::refusal_for_lacking;
 use crate::ports::{DeliveryError, PeerError};
-use crate::read_auth::{sign_read, verify_read_once};
+use crate::read_auth::{sign_team_read, verify_read_once};
 use crate::routes;
 use crate::unseen;
 use crate::usage::check_days;
@@ -122,7 +122,7 @@ async fn remote_effort(
         return Err(reason);
     }
     let path = routes::effort(org, &place.id, days);
-    let auth = sign_read(node.key(), &node.account(), "GET", &path, node.now());
+    let auth = sign_team_read(node, org, place, &path);
     let answer = node
         .peers()
         .get_effort(&place.node, &path, &auth)

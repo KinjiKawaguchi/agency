@@ -366,3 +366,31 @@ async fn a_node_that_cannot_be_reached_is_kept_as_not_answering() {
     assert_eq!(entry.about, None);
     assert!(entry.error.is_some());
 }
+
+#[tokio::test]
+async fn the_move_to_units_waits_for_every_node_of_the_org_to_list_orgunits_and_names_the_ones_behind(
+) {
+    let (alice, bob) = alice_and_bob().await;
+    keep(&alice, &bob, without(&["orgUnits"]), Duration::minutes(5));
+    let before = version(&alice);
+    let refused = agency_core::units::org_shape(&alice.node, &id("acme")).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Conflict);
+    for part in [bob.url().as_str(), "does not list orgUnits", "agency sync"] {
+        assert!(
+            refused.message.contains(part),
+            "{part}: {}",
+            refused.message
+        );
+    }
+    assert_eq!(version(&alice), before, "nothing was written");
+
+    keep(
+        &alice,
+        &bob,
+        About::of_release("0.3.0"),
+        Duration::minutes(5),
+    );
+    let moved = agency_core::units::org_shape(&alice.node, &id("acme")).unwrap();
+    assert!(moved.body.is_in_units());
+    assert_eq!(version(&alice), before + 1);
+}

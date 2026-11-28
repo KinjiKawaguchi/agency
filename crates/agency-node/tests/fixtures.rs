@@ -336,14 +336,11 @@ async fn org_members_answer(alice: &Running) -> Value {
         definition
             .people
             .push(Person::hosted(id("carol"), "Carol", vec![device]));
-        definition.seats.push(Seat {
-            id: id("dan"),
-            label: "Dan (finance)".into(),
-            department: None,
-            unit: None,
-            ask_about: vec!["invoices".into()],
-            relays: vec![id("bob")],
-        });
+        definition.seats.push(
+            Seat::new(id("dan"), "Dan (finance)")
+                .with_ask_about(vec!["invoices".into()])
+                .with_relays(vec![id("bob")]),
+        );
         definition.externals.push(External {
             id: id("erin"),
             label: "Erin (outside counsel)".into(),
@@ -504,6 +501,14 @@ async fn the_client_fixtures_are_what_the_node_answers() {
         .teams()
         .next()
         .unwrap();
+    // An account that only hosts teams: put_org_in_units marks a member whose id ends in `-node` as one.
+    let host = AccountKey::from_seed([0x21; 32]).public();
+    agency_core::orgs::amend(&alice.node, &id("acme"), |body| {
+        let host = agency_proto::Person::new(id("host-node"), "Host", id("host-node"), host);
+        body.people.push(host);
+        Ok(())
+    })
+    .unwrap();
     common::put_org_in_units(
         &alice,
         json!([
@@ -517,6 +522,10 @@ async fn the_client_fixtures_are_what_the_node_answers() {
         "studio",
     );
     answers.push(("org-in-units", read(&alice, "/api/orgs/acme").await));
+    answers.push((
+        "org-members-in-units",
+        read(&alice, "/api/orgs/acme/members").await,
+    ));
     answers.push((
         "org-chart-in-units",
         read(&alice, "/api/orgs/acme/chart").await,

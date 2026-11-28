@@ -7,7 +7,7 @@ use crate::delivery::{attribute, evaluate, of_team, without_team, Input, Period}
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::ports::{DeliveryError, PeerError};
-use crate::read_auth::{sign_for_peer, verify_read_once, ReadAuth};
+use crate::read_auth::{sign_team_read, verify_read_once, ReadAuth};
 use crate::routes;
 use crate::unseen;
 use crate::usage::check_days;
@@ -153,6 +153,9 @@ pub async fn evaluate_hosted(
     if let Some(report) = &participants {
         (team.participants, team.unattributed_merged) = attribute(report, &pull_requests, &period);
     }
+    // The org's part of an answer lists what its teams list, so that the answer is well formed whoever reads it:
+    // for one team, that team's own pull requests without a team.
+    let without_team = org_without_team(std::slice::from_ref(&team));
     Evaluation {
         org: hosted.org.clone(),
         days,
@@ -161,7 +164,7 @@ pub async fn evaluate_hosted(
         generated_at: generated_at(node),
         teams: vec![team],
         unavailable: vec![],
-        without_team: None,
+        without_team,
     }
 }
 
@@ -174,8 +177,8 @@ async fn remote_evaluation(
     days: u32,
 ) -> std::result::Result<Evaluation, String> {
     let path = routes::evaluation(org, &place.id, days);
-    let auth = sign_for_peer(node, org, &place.node, &path);
-    let answer = node
+    let auth = sign_team_read(node, org, place, &path);
+    let mut answer = node
         .peers()
         .get_evaluation(&place.node, &path, &auth)
         .await
@@ -188,6 +191,10 @@ async fn remote_evaluation(
             }
             _ => "the team's node did not answer".to_owned(),
         })?;
+    // The org's part of what a node answers for one team is worked out here from the team's own lists, as the
+    // org's answer does for every team, and not taken from the node: a node that does not give it (one of an
+    // earlier release left it out) is still read, and the lists it gives are still checked.
+    answer.without_team = org_without_team(&answer.teams);
     let names_the_team = |teams: &[Id]| teams.len() == 1 && teams[0] == place.id;
     let named: Vec<Id> = answer
         .teams

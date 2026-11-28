@@ -36,7 +36,15 @@ export interface OutboxEntry {
   nextAt?: string
   /** Why the last try did not take, as the node (or the browser) said it. */
   reason?: string
+  /** The HTTP status of the refusal that stopped it, when the node gave one: the words of some decisions are chosen by it. */
+  status?: number
 }
+
+/** The key of a decision that sets a ticket's priority: `itemKey` of its entry, and what the log's entry of it is matched by. A request's key never starts with `priority:`. */
+export const priorityKey = (org: string, team: string, target: string): string => `priority:${org}:${team}:${target}`
+
+/** Whether the entry is a decision that sets a ticket's priority, which no request waits for and which the desk gives no draft back for. */
+export const isPriorityEntry = (entry: OutboxEntry): boolean => entry.envelope.body.kind === 'prioritize'
 
 /** The wait before try number `attempts` + 1, in milliseconds: 5 seconds, 15 seconds, a minute, 5 minutes, and 5 minutes after that. */
 export const BACKOFF_MS: readonly number[] = [5_000, 15_000, 60_000, 300_000]
@@ -44,7 +52,7 @@ export const BACKOFF_MS: readonly number[] = [5_000, 15_000, 60_000, 300_000]
 export const backoffMs = (attempts: number): number => BACKOFF_MS[Math.min(Math.max(attempts, 1), BACKOFF_MS.length) - 1] ?? 300_000
 
 /** How a try that did not take ends: it is tried again, it stops for good, or all sending waits for the sign-in. */
-export type Failure = { kind: 'retry'; reason: string; retryAfterMs?: number } | { kind: 'stop'; reason: string } | { kind: 'sign-in' }
+export type Failure = { kind: 'retry'; reason: string; retryAfterMs?: number } | { kind: 'stop'; reason: string; status?: number } | { kind: 'sign-in' }
 
 /** HTTP statuses that are tried again: the node or the way to it was busy, not a refusal. */
 const RETRIED_STATUSES: readonly number[] = [408, 425, 429]
@@ -57,19 +65,20 @@ export function classify(failure: { status?: number; message: string; isNetwork?
     const retryAfterMs = failure.retryAfterSeconds === undefined ? undefined : Math.min(failure.retryAfterSeconds, 3600) * 1000
     return { kind: 'retry', reason: failure.message, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) }
   }
-  return { kind: 'stop', reason: failure.message }
+  return { kind: 'stop', reason: failure.message, ...(status === undefined ? {} : { status }) }
 }
 
 /** The entry after a try that ended: waiting for the next, or stopped. A refusal that will not change gives `failed`; "Send again" starts it over. */
 export function afterFailure(entry: OutboxEntry, failure: Failure, now: number): OutboxEntry {
   if (failure.kind === 'sign-in') return { ...entry, phase: 'sending' }
   const attempts = entry.attempts + 1
-  if (failure.kind === 'stop') return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason }
+  if (failure.kind === 'stop') return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason, ...(failure.status === undefined ? {} : { status: failure.status }) }
   const wait = failure.retryAfterMs === undefined ? backoffMs(attempts) : Math.max(failure.retryAfterMs, backoffMs(attempts))
-  return { ...entry, attempts, phase: 'retrying', nextAt: new Date(now + wait).toISOString(), reason: failure.reason }
+  return { ...withoutNext(entry), attempts, phase: 'retrying', nextAt: new Date(now + wait).toISOString(), reason: failure.reason }
 }
 
-const withoutNext = ({ nextAt: _nextAt, ...rest }: OutboxEntry): OutboxEntry => rest
+/** The entry without what a try that ended left: its next time and the status that stopped it. */
+const withoutNext = ({ nextAt: _nextAt, status: _status, ...rest }: OutboxEntry): OutboxEntry => rest
 
 /** "Send again": the same envelope, at once, whatever the wait was. */
 export const sendAgain = (entry: OutboxEntry): OutboxEntry => ({ ...withoutNext(entry), phase: 'sending' })

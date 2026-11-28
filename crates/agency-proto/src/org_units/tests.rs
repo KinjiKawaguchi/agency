@@ -18,14 +18,7 @@ fn person(name: &str, seed: u8, unit: Option<&str>) -> Person {
 }
 
 fn seat(name: &str, unit: Option<&str>) -> Seat {
-    Seat {
-        id: id(name),
-        label: name.into(),
-        department: None,
-        unit: unit.map(id),
-        ask_about: vec![],
-        relays: vec![],
-    }
+    Seat::new(id(name), name).placed(unit.map(id), true)
 }
 
 /// acme in units: `product` (headed by alice) holds `dev` (headed by the agent dev-lead), which holds the team
@@ -514,10 +507,9 @@ fn an_org_in_units_is_shown_to_an_app_as_departments_and_teams_with_no_team_as_a
         (Some(id("dev")), None, None),
         "in a team: the department it is in"
     );
-    assert_eq!(
-        place("dave"),
-        (Some(id("dev")), None, None),
-        "in a team under a team, and no `kind`"
+    assert!(
+        shown.people.iter().all(|person| person.id != id("dave")),
+        "an account that only hosts teams is no person to show"
     );
     assert_eq!(place("alice"), (Some(id("product")), None, None));
     assert_eq!(

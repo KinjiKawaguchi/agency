@@ -54,7 +54,9 @@ fn compare<T: PartialEq>(
 fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
     for person in &after.people {
         let Some(old) = before.people.iter().find(|one| one.id == person.id) else {
-            let role = if person.role == Role::Answerer {
+            let role = if person.is_node() {
+                " as an account that only hosts teams"
+            } else if person.role == Role::Answerer {
                 " as answerer"
             } else {
                 ""
@@ -82,6 +84,14 @@ fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
             changes.push(change("member", format!("make {} {role}", person.id)));
         }
         let named_before = changes.len();
+        if old.is_node() != person.is_node() {
+            let what = if person.is_node() {
+                "an account that only hosts teams"
+            } else {
+                "a person"
+            };
+            changes.push(change("member", format!("make {} {what}", person.id)));
+        }
         if (&old.label, before.unit_of(old)) != (&person.label, after.unit_of(person)) {
             changes.push(change("member", format!("change member {}", person.id)));
         }
@@ -400,13 +410,11 @@ mod tests {
     fn with_seats(count: usize) -> OrgDefinition {
         let mut before = org();
         before.seats = (0..count)
-            .map(|n| agency_proto::seat::Seat {
-                id: Id::parse(&format!("seat-{n}")).unwrap(),
-                label: format!("Seat {n}"),
-                department: None,
-                unit: None,
-                ask_about: vec![],
-                relays: vec![],
+            .map(|n| {
+                agency_proto::seat::Seat::new(
+                    Id::parse(&format!("seat-{n}")).unwrap(),
+                    format!("Seat {n}"),
+                )
             })
             .collect();
         let bob = AccountKey::from_seed([3; 32]).public();
@@ -479,15 +487,17 @@ mod tests {
         use agency_proto::org::{Department, TeamPlace};
         let id = |raw: &str| Id::parse(raw).unwrap();
         let key = AccountKey::from_seed([1; 32]).public();
-        org()
-            .with_departments(vec![Department {
-                id: id("dev"),
-                label: "Dev".into(),
-                parent: None,
-                head: None,
-            }])
-            .with_people(vec![Person::new(id("alice"), "Alice", id("alice"), key)
-                .with_department(Some(id("dev")))])
+        let body = org().with_departments(vec![Department {
+            id: id("dev"),
+            label: "Dev".into(),
+            parent: None,
+            head: None,
+        }]);
+        let alice = body.person_in(
+            Person::new(id("alice"), "Alice", id("alice"), key),
+            Some(id("dev")),
+        );
+        body.with_people(vec![alice])
             .with_teams(vec![TeamPlace::new(
                 id("app"),
                 "App",

@@ -5,6 +5,7 @@
 //! around these would not compile.
 use crate::org::{Department, OrgDefinition, Person, TeamPlace};
 use crate::org_units::{Agent, OrgUnit, UNIT_SHAPE};
+use crate::seat::Seat;
 use crate::Id;
 
 /// A unit of the org: a department, or a team (`team` is then the team's place).
@@ -19,14 +20,14 @@ pub struct Unit {
 }
 
 impl OrgDefinition {
-    /// The departments as written, for the commands that change them in a definition written with departments.
-    /// Every reader goes through `groups()` or `units()`.
+    /// The departments as written, for a test or a fixture that builds a definition written with departments.
+    /// Every command writes through `put_group` and `drop_group`, and every reader goes through `groups()`.
     pub fn departments_mut(&mut self) -> &mut Vec<Department> {
         &mut self.departments
     }
 
-    /// The team places as written, for the commands that change them in a definition written with teams. Every
-    /// reader goes through `teams()` or `team()`.
+    /// The team places as written, for a test or a fixture that builds a definition written with teams. Every
+    /// command writes through `put_team` and `drop_team`, and every reader goes through `teams()` or `team()`.
     pub fn teams_mut(&mut self) -> &mut Vec<TeamPlace> {
         &mut self.teams
     }
@@ -34,6 +35,16 @@ impl OrgDefinition {
     /// Whether the definition is written in units (shape 2) rather than with departments and teams.
     pub fn is_in_units(&self) -> bool {
         self.shape == Some(UNIT_SHAPE)
+    }
+
+    /// The shape the definition is written in as a number: 1 for departments and teams (a definition that has no
+    /// `shape`), 2 for units.
+    pub fn shape_number(&self) -> u8 {
+        if self.is_in_units() {
+            UNIT_SHAPE
+        } else {
+            1
+        }
     }
 
     /// The org's teams, in the definition's order: each one's id, label, node, the unit it is in
@@ -109,6 +120,97 @@ impl OrgDefinition {
         groups.chain(teams).chain(in_units)
     }
 
+    /// Whether a unit of this id is there in a definition written in units, where a department and a team are one
+    /// kind of thing and share one namespace. Always false for one written with departments and teams, which
+    /// allows a department and a team of one id.
+    pub fn is_unit_id_taken(&self, id: &Id) -> bool {
+        self.is_in_units() && self.units.iter().any(|one| &one.id == id)
+    }
+
+    /// Writes a department: replaces the one of its id, or adds it, in the place this shape keeps it (`departments`,
+    /// or a unit with no harness). Every command that changes a department goes through it, so it works the same
+    /// on an org with departments and one in units. A unit found by its id is changed in place, so a field the
+    /// department does not carry stays as it is. It refuses a unit that is a team, which is not a department.
+    pub fn put_group(&mut self, group: Department) -> Result<(), String> {
+        if !self.is_in_units() {
+            match self.departments.iter_mut().find(|one| one.id == group.id) {
+                Some(one) => *one = group,
+                None => self.departments.push(group),
+            }
+            return Ok(());
+        }
+        match self.units.iter_mut().find(|one| one.id == group.id) {
+            Some(unit) if unit.team.is_some() => {
+                return Err(format!(
+                    "{} is a team, not a department: its harness would be dropped",
+                    group.id
+                ))
+            }
+            Some(unit) => {
+                unit.label = group.label;
+                unit.parent = group.parent;
+                unit.head = group.head;
+            }
+            None => self.units.push(
+                OrgUnit::new(group.id, group.label)
+                    .with_parent(group.parent)
+                    .with_head(group.head),
+            ),
+        }
+        Ok(())
+    }
+
+    /// Takes the department of this id out (not a team: see `put_group`); whether there was one.
+    pub fn drop_group(&mut self, id: &Id) -> bool {
+        let before = self.departments.len() + self.units.len();
+        self.departments.retain(|one| &one.id != id);
+        self.units.retain(|one| &one.id != id || one.team.is_some());
+        before != self.departments.len() + self.units.len()
+    }
+
+    /// Writes a team's place: replaces the one of its id, or adds it, in the place this shape keeps it (`teams`, or
+    /// a unit with a harness). Every command that changes a team goes through it. A unit found by its id is changed
+    /// in place, so its head, and any field a team does not carry, stay as they are. It refuses a unit that is a
+    /// department, which a harness does not run.
+    pub fn put_team(&mut self, team: TeamPlace) -> Result<(), String> {
+        if !self.is_in_units() {
+            match self.teams.iter_mut().find(|one| one.id == team.id) {
+                Some(one) => *one = team,
+                None => self.teams.push(team),
+            }
+            return Ok(());
+        }
+        match self.units.iter_mut().find(|one| one.id == team.id) {
+            Some(unit) => {
+                let Some(harness) = unit.team.as_mut() else {
+                    return Err(format!(
+                        "{} is a department, not a team: it would become one",
+                        team.id
+                    ));
+                };
+                harness.node = team.node;
+                unit.label = team.label;
+                unit.parent = team.department;
+                unit.plan = team.plan;
+            }
+            None => self.units.push(
+                OrgUnit::new(team.id, team.label)
+                    .with_parent(team.department)
+                    .with_team(team.node)
+                    .with_plan(team.plan),
+            ),
+        }
+        Ok(())
+    }
+
+    /// Takes the team of this id out; whether there was one.
+    pub fn drop_team(&mut self, id: &Id) -> bool {
+        let before = self.teams.len() + self.units.len();
+        self.teams.retain(|one| &one.id != id);
+        self.units.retain(|one| &one.id != id || one.team.is_none());
+        before != self.teams.len() + self.units.len()
+    }
+
     /// The same definition with these units, in a definition written in units (its `shape` is set by `lift`).
     pub fn with_units(self, units: Vec<OrgUnit>) -> Self {
         Self { units, ..self }
@@ -143,6 +245,53 @@ impl OrgDefinition {
         } else {
             person.department.clone()
         }
+    }
+
+    /// The unit a seat is in: `unit` in a definition written in units, `department` otherwise.
+    pub fn seat_unit(&self, seat: &Seat) -> Option<Id> {
+        if self.is_in_units() {
+            seat.unit.clone()
+        } else {
+            seat.department.clone()
+        }
+    }
+
+    /// The department a member is shown in: the nearest unit at or above their place that is not a team
+    /// (`group_at_or_above`), which a reader written for departments and teams knows. In a definition with
+    /// departments it is their department.
+    pub fn department_of(&self, person: &Person) -> Option<Id> {
+        self.unit_of(person)
+            .and_then(|unit| self.group_at_or_above(&unit))
+    }
+
+    /// The department a seat is shown in, as `department_of`.
+    pub fn seat_department(&self, seat: &Seat) -> Option<Id> {
+        self.seat_unit(seat)
+            .and_then(|unit| self.group_at_or_above(&unit))
+    }
+
+    /// `person` in `unit` (or in none), written in the field of this definition's shape. Every command that
+    /// places a member goes through it, so a member added to an org written in units is never given a department.
+    pub fn person_in(&self, person: Person, unit: Option<Id>) -> Person {
+        person.placed(unit, self.is_in_units())
+    }
+
+    /// `seat` in `unit` (or in none), written in the field of this definition's shape, as `person_in`.
+    pub fn seat_in(&self, seat: Seat, unit: Option<Id>) -> Seat {
+        seat.placed(unit, self.is_in_units())
+    }
+
+    /// Whether `id` is a participant of the org that signs no decision: one of its agents, or a member that is an
+    /// account that only hosts teams. A request addressed to one goes to the team's owner instead.
+    pub fn signs_no_decision(&self, id: &Id) -> bool {
+        self.agents.iter().any(|agent| &agent.id == id)
+            || self.people.iter().any(|one| &one.id == id && one.is_node())
+    }
+
+    /// Whether a member or a seat may be in `id`: a department, in a definition written with departments and
+    /// teams; any unit, a team too, in one written in units.
+    pub fn may_hold(&self, id: &Id) -> bool {
+        self.holder(id).is_some()
     }
 
     /// The unit a parent or a member's unit names, as a unit that may hold others: in a definition written with
@@ -216,9 +365,11 @@ impl OrgDefinition {
                 team.with_department(department)
             })
             .collect();
+        // An account that only hosts teams is no person, so a reader written for people only does not list it.
         let people = self
             .people
             .iter()
+            .filter(|person| !person.is_node())
             .cloned()
             .map(|mut person| {
                 person.department = above(&person.unit);

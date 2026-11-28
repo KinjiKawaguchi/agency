@@ -262,3 +262,21 @@ test('the chart of every org reads in Japanese at a phone’s width', async ({ p
   await expect(page.getByText('組織の長').first()).toBeVisible()
   expect(await pageScrollsSideways(page)).toBe(false)
 })
+
+// The chart of people and AI agents is for an org the node says is in units (shape 2); any other org keeps the chart of departments and teams, with what its teams' runtimes say.
+
+for (const [name, chart] of [['says shape 1', 'shape1'], ['says no shape', 'noShape']] as const) {
+  test(`a node that ${name} for the org keeps the chart of departments and teams, with the agents of its teams`, async ({ page, request }) => {
+    await resetNode(request, { chart })
+    await page.goto('/org')
+    await expect(page.locator('.orgchart .oc-node.agent').first()).toBeVisible()
+    await expect(page.locator('.pc')).toHaveCount(0)
+  })
+
+  test(`a node that ${name} for its orgs keeps the chart of every org as boxes in a tree`, async ({ page, request }) => {
+    await resetNode(request, { chart, moreOrgs: true })
+    await page.goto('/org')
+    await expect(page.locator('.orgchart.all .oc-node.team').first()).toBeVisible()
+    await expect(page.locator('.pc-all')).toHaveCount(0)
+  })
+}
