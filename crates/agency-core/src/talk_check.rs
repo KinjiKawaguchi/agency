@@ -256,8 +256,18 @@ pub fn runtime_checks(
         }
         Ok(Some(file)) => file,
     };
-    checks.extend(pinned.of(file, "config.json"));
     let answered = setup.ok().and_then(|setup| setup.report);
+    let file_checks = pinned.of(file, "config.json");
+    // Without the runtime's answer, nothing says the harness reads this file as it is read here (an older harness may
+    // read it otherwise): a pin that holds is not yet a pass. One that does not hold fails all the same.
+    checks.extend(file_checks.into_iter().map(|one| match (&answered, one.outcome) {
+        (None, Outcome::Passed) => Check {
+            outcome: Outcome::NotHere,
+            says: format!("{}, but the runtime gives no talkSettings to say it reads the file so (update the harness)", one.says),
+            ..one
+        },
+        _ => one,
+    }));
     checks.push(agreement(answered.as_ref(), file));
     checks
 }
@@ -290,10 +300,11 @@ fn from_the_runtime(
         Check::new("the runtime's ops", Outcome::Failed, says)
     };
     let Some(report) = &setup.report else {
-        let says = "the runtime does not report talkSettings (update the harness)";
+        // An older harness answers nothing of its setting: nothing here can pass for it, so it fails until it is updated.
+        let says = "the runtime does not report talkSettings: update the harness, since nothing it reads can be confirmed until then";
         return vec![
             ops,
-            Check::new("the runtime's answer", Outcome::NotHere, says),
+            Check::new("the runtime's answer", Outcome::Failed, says),
         ];
     };
     let mut checks = vec![ops];

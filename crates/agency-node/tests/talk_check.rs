@@ -93,8 +93,8 @@ async fn the_runtimes_answer_reaches_the_checks() {
     let silent = find(&checks, "the runtime's answer");
     assert_eq!(
         silent.outcome,
-        Outcome::NotHere,
-        "the memory runtime reports no talkSettings yet"
+        Outcome::Failed,
+        "the memory runtime reports no talkSettings yet, which fails"
     );
 
     memory.lock().unwrap().talk_settings = Some(TalkSettingsReport {

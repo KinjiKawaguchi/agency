@@ -853,6 +853,7 @@ agency logs --json | jq 'select(.event == "push")'   # ファイルにあるま�
   - パスは、チームの `SCRUM_STATE_DIR`（なければ `~/.claude/scrum`）と `SCRUM_RUNTIME_SOCKET`（なければハーネスのパッケージ内の `.runtime.sock`）から決めます。
   - `runtime.talk` は、ハーネスの `config.json` から読みます。
   - どちらも、チームランタイムの答え（`talkSettings`）と比べます。別のチームの代わりに答えるランタイムは不合格になります。
+  - `talkSettings` に答えない古いハーネスは不合格になります。その `config.json` の行は、答えるまで `not here` になります。ここで読んだとおりにハーネスがファイルを読むと確かめる手段がないからです。
   
   固定する値は、このノードが信頼する組織のルートキーと、チームの所有者・組織・チームです。`custody` は `["hardware"]` のままにします。
 - **ガード：** ハーネスがフックを入れる Claude Code の各 `settings.json`（`claudeConfigDirs`、または `SCRUM_SETTINGS`）で、ハーネスの PreToolUse フックが `Edit`、`Write`、`MultiEdit`、`NotebookEdit` を挙げていること。

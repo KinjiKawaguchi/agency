@@ -814,7 +814,8 @@ While it runs, the node asks the runtime for the team's view every 30 seconds an
 - **The harness, as this node finds it itself:**
   - the paths come from the team's `SCRUM_STATE_DIR` (or `~/.claude/scrum`) and `SCRUM_RUNTIME_SOCKET` (or `.runtime.sock` in the harness's package);
   - `runtime.talk` is read from its `config.json`;
-  - both are compared with what the team's runtime answers (`talkSettings`), so a runtime that answers for another team fails.
+  - both are compared with what the team's runtime answers (`talkSettings`), so a runtime that answers for another team fails;
+  - a harness too old to answer `talkSettings` fails, and the lines of its `config.json` say `not here` until it answers, since nothing confirms it reads the file as written here.
   
   The pins must be this node's trusted root key and the team's owner, org and team, with `custody` left at `["hardware"]`.
 - **The guard:** in each Claude Code `settings.json` the harness installs into (its `claudeConfigDirs`, or `SCRUM_SETTINGS`), the harness's PreToolUse hook names `Edit`, `Write`, `MultiEdit` and `NotebookEdit`.

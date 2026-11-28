@@ -271,3 +271,52 @@ fn the_default_state_directory_is_under_the_teams_own_home_when_it_sets_one() {
     let state = paths.iter().find(|one| one.what == "state").unwrap();
     assert_eq!(state.path, "/home/team/.claude/scrum");
 }
+
+#[test]
+fn each_rule_of_the_harnesss_talk_section_makes_a_wrong_one_none() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("config.json");
+    let root = agency_proto::AccountKey::from_seed([7; 32])
+        .public()
+        .encoded();
+    let p256 = {
+        use base64::Engine;
+        let key = p256::ecdsa::SigningKey::from_slice(&[8; 32]).unwrap();
+        let point = key.verifying_key().to_sec1_point(false).as_bytes().to_vec();
+        format!(
+            "p256:{}",
+            base64::engine::general_purpose::STANDARD.encode(point)
+        )
+    };
+    let good = serde_json::json!({ "enabled": true, "rootKey": root, "owner": "alice", "org": "acme", "team": "app" });
+    let read = |talk: serde_json::Value| {
+        std::fs::write(
+            &config,
+            serde_json::json!({ "runtime": { "talk": talk } }).to_string(),
+        )
+        .unwrap();
+        read_config(&config).unwrap()
+    };
+    assert!(read(good.clone()).is_some());
+    let wrong: [(&str, serde_json::Value); 9] = [
+        ("enabled", serde_json::Value::Null),
+        ("enabled", serde_json::json!("yes")),
+        ("rootKey", serde_json::json!("not a key")),
+        ("rootKey", serde_json::json!(p256)),
+        ("custody", serde_json::json!([])),
+        ("org", serde_json::json!("Acme")),
+        ("org", serde_json::Value::Null),
+        ("team", serde_json::json!("app team")),
+        ("team", serde_json::Value::Null),
+    ];
+    for (field, value) in wrong {
+        let mut talk = good.clone();
+        match value {
+            serde_json::Value::Null => {
+                talk.as_object_mut().unwrap().remove(field);
+            }
+            value => talk[field] = value,
+        }
+        assert_eq!(read(talk.clone()), None, "{field}: {talk}");
+    }
+}

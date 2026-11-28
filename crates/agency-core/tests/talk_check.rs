@@ -258,9 +258,13 @@ fn a_runtime_without_the_op_or_the_message_ops_or_an_answer_is_said() {
     assert!(failed(&all)
         .iter()
         .any(|one| one.starts_with("the runtime's ops")));
-    assert!(all
-        .iter()
-        .any(|one| one.outcome == Outcome::NotHere && one.says.contains("talkSettings")));
+    let missing = failed(&all);
+    assert!(
+        missing
+            .iter()
+            .any(|one| one.starts_with("the runtime's answer") && one.contains("talkSettings")),
+        "an older harness fails: {missing:?}"
+    );
     let silent = Err(RuntimeError {
         status: 503,
         message: "not running".into(),
@@ -315,4 +319,46 @@ fn an_empty_custody_is_said_to_be_the_way_back() {
     let off = custody(&team().with_talk_custody(vec![]));
     assert_eq!(off.outcome, Outcome::Failed);
     assert!(off.says.contains("the way back"), "{}", off.says);
+}
+
+#[test]
+fn without_the_runtimes_answer_a_pin_the_file_holds_is_not_yet_a_pass() {
+    let older = Ok(TalkSetup {
+        takes_messages: true,
+        report: None,
+    });
+    let all = checks(older, &files(pinned()));
+    let file_lines: Vec<&Check> = all
+        .iter()
+        .filter(|one| one.what.ends_with("(config.json)"))
+        .collect();
+    assert_eq!(file_lines.len(), 6, "{all:?}");
+    assert!(
+        file_lines.iter().all(|one| one.outcome == Outcome::NotHere),
+        "{file_lines:?}"
+    );
+    let failures = failed(&all);
+    assert_eq!(
+        failures.len(),
+        1,
+        "only the missing answer fails, and nothing passes on the file's word: {failures:?}"
+    );
+    assert!(
+        failures[0].starts_with("the runtime's answer"),
+        "{failures:?}"
+    );
+
+    let mut wrong = pinned();
+    wrong.owner = Some(Id::parse("bob").unwrap());
+    let older = Ok(TalkSetup {
+        takes_messages: true,
+        report: None,
+    });
+    let failures = failed(&checks(older, &files(wrong)));
+    assert!(
+        failures
+            .iter()
+            .any(|one| one.starts_with("runtime.talk.owner (config.json)")),
+        "a wrong pin fails all the same"
+    );
 }
