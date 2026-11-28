@@ -36,7 +36,7 @@ export const evaluation = {
   units: { minute: 'm', hour: 'h', day: 'd' },
   withoutTeam: {
     title: 'Pull requests without a team',
-    lead: 'Merged in a repository that teams share, with no Team value on the issue they close, or closing no issue: they count for no team, and each is counted once here. Set the Team field when you file an issue.',
+    lead: 'Merged in a repository that teams share, with no value in the team field on the issue they close, or closing no issue: they count for no team, and each is counted once here. Set the team field when you file an issue.',
     repository: 'Repository',
     merged: 'Merged',
     byType: 'By type',

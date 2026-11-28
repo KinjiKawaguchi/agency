@@ -32,19 +32,19 @@ export const evaluation: Messages['evaluation'] = {
   noData: 'この期間はありません',
   teamReading: 'GitHub から数字を読み込んでいます。この画面は自動でもう一度確認します。',
   readAt: (when) => `${when}の数字`,
-
   teamUnavailable: (reason) => `このチームは数字を返せませんでした: ${reason}`,
   units: { minute: '分', hour: '時間', day: '日' },
   withoutTeam: {
     title: 'チームのないプルリクエスト',
-    lead: '複数のチームが共有するリポジトリにマージされ、閉じたイシューに Team の値がないもの、またはイシューを閉じていないものです。どのチームの数字にも入らず、ここで 1 件ずつ数えます。イシューを作るときに Team の欄を設定してください。',
+    lead: '複数のチームが共有するリポジトリにマージされ、閉じたイシューにチームの欄の値がないもの、またはイシューを閉じていないものです。どのチームの数字にも入らず、ここで 1 件ずつ数えます。イシューを作るときにチームの欄を設定してください。',
     repository: 'リポジトリ',
     merged: 'マージ',
     byType: '種類別',
     reverts: 'リバート',
     total: 'すべてのリポジトリ',
     inTeam: (count) => `このチームのリポジトリには、ほかにチームのないマージが ${count} 件あります。この数字には入っておらず、下の組織の一覧で 1 件ずつ数えています。`,
-  },  types: { feat: '新機能', fix: '修正', refactor: 'リファクタリング', docs: 'ドキュメント', test: 'テスト', chore: '雑務', other: 'その他', revert: 'リバート' },
+  },
+  types: { feat: '新機能', fix: '修正', refactor: 'リファクタリング', docs: 'ドキュメント', test: 'テスト', chore: '雑務', other: 'その他', revert: 'リバート' },
   tiles: {
     features: 'マージした新機能',
     merged: 'マージしたプルリクエスト',

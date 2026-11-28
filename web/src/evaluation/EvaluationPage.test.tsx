@@ -81,7 +81,7 @@ describe('evaluation', () => {
       ['acme/app', '3', 'New feature 1 · Fix 2', '1'],
       ['All repositories', '3', 'New feature 1 · Fix 2', '1'],
     ])
-    expect(without.getByText(/Set the Team field when you file an issue/)).toBeInTheDocument()
+    expect(without.getByText(/Set the team field when you file an issue/)).toBeInTheDocument()
     const sections = Array.from(document.querySelectorAll('section.ev-team h2')).map((heading) => heading.textContent)
     expect(sections.indexOf('Pull requests without a team')).toBeGreaterThan(sections.indexOf('App team'))
   })
