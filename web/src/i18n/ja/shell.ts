@@ -34,6 +34,7 @@ export const nav: Messages['nav'] = {
   devices: '端末',
   members: '組織のメンバー',
   history: '組織の変更履歴',
+  tickets: 'チケット',
 }
 
 export const settings: Messages['settings'] = {

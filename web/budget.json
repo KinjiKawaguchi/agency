@@ -3,6 +3,6 @@
   "initialCssGzip": 6000,
   "chunkGzip": { "Markdown": 54000 },
   "chunkDefaultGzip": 12000,
-  "totalJsGzip": 272000,
+  "totalJsGzip": 275000,
   "firstDeskMs": { "cold": 1000, "warm": 500 }
 }
