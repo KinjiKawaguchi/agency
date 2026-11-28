@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { atTerminal, freePort, TestNode } from './harness'
@@ -22,6 +23,20 @@ test('a node that does not answer is stopped and its directories removed before 
     () => false,
   )
   expect(isAnswering, 'the started agency serve was stopped').toBe(false)
+})
+
+test('a node that stops at start is cleaned up before serve throws', async () => {
+  // Its port is taken, so `agency serve` cannot listen and stops.
+  const taken = createServer()
+  const port = await new Promise<number>((done) => taken.listen(0, '127.0.0.1', () => done((taken.address() as { port: number }).port)))
+  try {
+    const node = TestNode.create({ account: 'alice', label: 'Alice' }, port)
+    node.createOrg('acme', 'Acme', 'app', 'App')
+    await expect(node.serve(20_000)).rejects.toThrow(/stopped at start/)
+    expect(existsSync(node.dir)).toBe(false)
+  } finally {
+    taken.close()
+  }
 })
 
 test('a command at the terminal that never finishes fails within its time, and is killed', async () => {

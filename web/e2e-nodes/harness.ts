@@ -115,9 +115,10 @@ export class TestNode {
     for (;;) {
       if (child.exitCode !== null) throw new Error(`the node ${this.spec.account} stopped at start: ${await this.stop()}`)
       try {
-        if ((await fetch(`${this.url}/api/me`)).ok) return
+        // Each try waits a moment only: something on the port that never answers holds no try longer.
+        if ((await fetch(`${this.url}/api/me`, { signal: AbortSignal.timeout(1_000) })).ok) return
       } catch {
-        // Not listening yet.
+        // Not listening yet, or not answering.
       }
       if (Date.now() > stopAt) throw new Error(`the node ${this.spec.account} did not answer in ${answerWithinMs} ms: ${await this.stop()}`)
       await new Promise((wait) => setTimeout(wait, 100))
