@@ -1,57 +1,39 @@
 //! The routes of the outcome analysis (docs/protocol.md, "Outcomes"). Business data: every route is owner-only,
 //! a read as well as the write, unlike the rest of the Client API, because someone who may read a team's board
 //! must not read the revenue.
-use super::{is_owner_request, json_body, refuse, respond, Admitted, ClientApi, Route, Shared};
+use super::{json_body, refuse, respond, ClientApi, Route, Shared};
 use agency_core::{outcome_readings, outcomes};
 use agency_proto::observation::ObservationInput;
 use agency_proto::Id;
 use axum::body::Bytes;
-use axum::extract::{Extension, Path, Query, Request, State};
+use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// Lets the owner through and refuses everyone else, for every route here: one place for the rule, whichever
-/// route and whichever method. A write also meets `check_write`, which asks the same of a sign-in through
-/// Access; a read meets only this, so this is the line that keeps the numbers from the other people Access
-/// lets in.
-async fn require_owner(
-    State(api): Shared,
-    Extension(admitted): Extension<Admitted>,
-    request: Request,
-    next: Next,
-) -> Response {
-    if !is_owner_request(&api, &admitted) {
-        return refuse(
-            StatusCode::FORBIDDEN,
-            "only the node's owner may read or enter the org's numbers",
-        );
-    }
-    next.run(request).await
-}
+/// What anyone but the owner is told on these routes.
+const OWNER_ONLY: &str = "only the node's owner may read or enter the org's numbers";
 
-/// The routes below.
+/// The routes below, every one the owner's alone.
 pub(super) const ROUTES: &[Route] = &[
-    Route::get(OUTCOMES).reported(),
-    Route::get(OBSERVATIONS).reported(),
-    Route::post(OBSERVATIONS).reported(),
-    Route::get(READINGS).reported(),
+    Route::get(OUTCOMES).reported().owner_only(OWNER_ONLY),
+    Route::get(OBSERVATIONS).reported().owner_only(OWNER_ONLY),
+    Route::post(OBSERVATIONS).reported().owner_only(OWNER_ONLY),
+    Route::get(READINGS).reported().owner_only(OWNER_ONLY),
 ];
 const OUTCOMES: &str = "/api/orgs/{org}/outcomes";
 const OBSERVATIONS: &str = "/api/orgs/{org}/outcomes/observations";
 const READINGS: &str = "/api/orgs/{org}/outcomes/readings";
 
-/// The routes of the numbers and of the readings of them, every one behind `require_owner`.
-pub(super) fn routes(api: Arc<ClientApi>) -> Router<Arc<ClientApi>> {
+/// The routes of the numbers and of the readings of them.
+pub(super) fn routes() -> Router<Arc<ClientApi>> {
     Router::new()
         .route(OUTCOMES, get(get_outcomes))
         .route(OBSERVATIONS, get(get_history).post(post_observation))
         .route(READINGS, get(get_readings))
-        .route_layer(middleware::from_fn_with_state(api, require_owner))
 }
 
 fn org_of(raw: &str) -> Result<Id, agency_core::Error> {

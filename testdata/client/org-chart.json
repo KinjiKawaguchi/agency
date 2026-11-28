@@ -24,6 +24,7 @@
     }
   ],
   "org": "acme",
+  "shape": 1,
   "units": [
     {
       "holds": {

@@ -39,6 +39,7 @@
     }
   ],
   "org": "acme",
+  "shape": 2,
   "units": [
     {
       "head": "alice",

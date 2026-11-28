@@ -28,6 +28,7 @@ pub async fn org_chart(node: &Node, org: &Id) -> Result<OrgChart> {
         org: org.clone(),
         label: body.label.clone(),
         version: body.version,
+        shape: Some(body.shape_number()),
         head: body
             .head()
             .filter(|head| members.iter().any(|one| &one.id == *head))
