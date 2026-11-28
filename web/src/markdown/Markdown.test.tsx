@@ -15,6 +15,19 @@ describe('Markdown', () => {
     expect(container).toHaveTextContent('Sign in to Access (https://evil.example/a/very/long/path?token=abc#frag)')
   })
 
+  it('keeps the words of a link from reversing its address: the words and the address are each isolated, the address left to right', () => {
+    const rlo = String.fromCharCode(0x202e)
+    const { container } = render(<Markdown source={`[docs${rlo}](https://example.com/docs)\n\n![chart${rlo}](https://example.com/p.png)`} />)
+    const links = [...container.querySelectorAll('.md-link')]
+    expect(links).toHaveLength(2)
+    for (const link of links) {
+      expect(link.querySelectorAll('bdi')).toHaveLength(2)
+      expect(link.querySelector('bdi.md-address')).toHaveAttribute('dir', 'ltr')
+      expect(link.firstElementChild?.tagName).toBe('BDI')
+      expect(link.firstElementChild).not.toHaveClass('md-address')
+    }
+  })
+
   it('shows a bare address once, as text', () => {
     const { container } = render(<Markdown source="See https://example.com/docs for it." />)
     expect(container.querySelector('a')).toBeNull()

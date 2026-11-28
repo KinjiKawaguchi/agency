@@ -32,9 +32,24 @@ function Address({ href, children }: { href: string | undefined; children?: Reac
   const isShown = address !== '' && textOf(children).trim() !== address
   return (
     <span className="md-link">
-      {children}
-      {isShown ? <span className="md-address"> ({address})</span> : null}
+      <bdi>{children}</bdi>
+      {isShown ? <Shown address={address} /> : null}
     </span>
+  )
+}
+
+/**
+ * The address, after the words. The words are the agent's and can hold a character that reverses the text after it (a right-to-left override with
+ * no end), so they are isolated in a `bdi` and cannot reach the address; the address is read left to right in an isolate of its own.
+ */
+function Shown({ address }: { address: string }) {
+  return (
+    <>
+      {' '}
+      <bdi className="md-address" dir="ltr">
+        ({address})
+      </bdi>
+    </>
   )
 }
 
@@ -43,8 +58,8 @@ function ImageAddress({ src, alt }: { src: string | undefined; alt: string | und
   const address = src ?? ''
   return (
     <span className="md-link">
-      {printable(alt ?? '')}
-      {address === '' ? null : <span className="md-address"> ({address})</span>}
+      <bdi>{printable(alt ?? '')}</bdi>
+      {address === '' ? null : <Shown address={address} />}
     </span>
   )
 }
