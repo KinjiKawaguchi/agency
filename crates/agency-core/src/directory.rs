@@ -61,7 +61,7 @@ pub fn directory(node: &Node, org: &Id) -> Result<Directory> {
     let members = body.people.iter().map(|person| DirectoryMember {
         id: person.id.clone(),
         label: person.label.clone(),
-        department: body.unit_of(person),
+        department: body.department_of(person),
         role: match person.role {
             Role::Member => "member",
             Role::Answerer => "answerer",
@@ -78,7 +78,7 @@ pub fn directory(node: &Node, org: &Id) -> Result<Directory> {
     let seats = body.seats.iter().map(|seat| DirectoryParty {
         id: seat.id.clone(),
         label: seat.label.clone(),
-        department: body.seat_unit(seat),
+        department: body.seat_department(seat),
         ask_about: seat.ask_about.clone(),
         answered_by: seat.relays.clone(),
         runtime_names: names_in(&teams, &[&seat.id]),
