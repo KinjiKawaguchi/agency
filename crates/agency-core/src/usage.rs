@@ -9,8 +9,9 @@ use crate::read_auth::{sign_team_read, verify_read_once, ReadAuth};
 use crate::routes;
 use crate::unseen;
 use agency_proto::org::TeamPlace;
-use agency_proto::usage::{valid_days, DEFAULT_USAGE_DAYS, MAX_USAGE_DAYS};
+use agency_proto::usage::{valid_days, DayCost, DEFAULT_USAGE_DAYS, MAX_USAGE_DAYS};
 use agency_proto::{Id, Role, TokenUsage};
+use std::collections::BTreeMap;
 
 pub(crate) fn check_days(days: u32) -> Result<u32> {
     if valid_days(days) {
@@ -105,5 +106,29 @@ pub async fn hosted_usage(
             "an answerer does not read the team's usage",
         ));
     }
-    runtime_usage(node, &hosted, check_days(days)?).await
+    let usage = runtime_usage(node, &hosted, check_days(days)?).await?;
+    // An account that only hosts teams reads the cost, for the org's weekly budget its node enforces for its own
+    // teams, and no more: not who spent it, nor how many tokens.
+    Ok(if reader.is_node() {
+        cost_only(usage)
+    } else {
+        usage
+    })
+}
+
+/// `usage` with nothing but what each day cost: the days' costs summed under one name, and no person.
+fn cost_only(usage: TokenUsage) -> TokenUsage {
+    let by_day = usage
+        .by_day
+        .into_iter()
+        .map(|day| DayCost {
+            date: day.date,
+            cost_usd: BTreeMap::from([("total".to_owned(), day.cost_usd.values().sum())]),
+        })
+        .collect();
+    TokenUsage {
+        by_day,
+        by_person: vec![],
+        ..usage
+    }
 }
