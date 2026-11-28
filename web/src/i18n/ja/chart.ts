@@ -18,6 +18,9 @@ export const chart: Messages['chart'] = {
   folding: '畳み',
   openOrg: (org) => `${org} の図を開く`,
   runtimeLead: (name) => `チームのランタイムは、${name} をリーダーとしています`,
+  crumbs: 'この図の中の位置',
+  teamPages: 'このチームのページ',
+  noSuchFocus: 'これはこの組織にありません。',
   agent: 'AI エージェント',
   person: '組織のメンバー',
 }

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import type { OrgChart } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { OrgChartViewer } from '../org/OrgChartViewer'
-import { buildAreas, type ChartAreas } from './areas'
+import { areaOfUnit, buildAreas, type ChartAreas } from './areas'
 import { useFolding, type Folding } from './foldState'
 import { PersonCard } from './PersonCard'
 import { ReportLines } from './ReportLines'
@@ -36,10 +36,12 @@ interface BodyProps {
   folding: Folding
   /** What names the chart to a screen reader; the org chart's, unless it is one of several orgs' on a page. */
   label?: string
+  /** The unit the chart is rooted at, by its id; the org itself when none. */
+  focus?: string | undefined
 }
 
 /** One org's chart as areas: the org, and its units nested in it, with the cards of its people and AI agents and the lines "reports to" over them. */
-export function OrgPeopleBody({ answer, areas: chart, folding, label }: BodyProps) {
+export function OrgPeopleBody({ answer, areas: chart, folding, label, focus }: BodyProps) {
   const { t } = useI18n()
   // The lines are drawn from where the chart's boxes are, so they need the chart itself once it is on the page: a ref would not say so.
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
@@ -55,9 +57,15 @@ export function OrgPeopleBody({ answer, areas: chart, folding, label }: BodyProp
     },
     [chart, folded],
   )
+  const rooted = focus === undefined ? undefined : areaOfUnit(chart, focus)
   const isEmpty = chart.root.cards.length === 0 && chart.root.children.length === 0
   return (
     <div ref={setRoot} className="pc" role="group" aria-label={label ?? t.org.chartLabel}>
+      {rooted !== undefined ? (
+        <div className="pc-org">
+          <UnitArea org={answer.org} focused={focus} area={rooted} chart={chart} labels={labels} reportsTo={reportsTo} folded={folded} onToggle={toggle} />
+        </div>
+      ) : (
       <div className="pc-org">
         <div className="pc-head pc-orghead">
           <span className="pc-kind">{t.org.kinds.organization}</span>
@@ -76,23 +84,24 @@ export function OrgPeopleBody({ answer, areas: chart, folding, label }: BodyProp
             )}
             <div className="pc-areas">
               {chart.root.children.map((area) => (
-                <UnitArea key={area.id} area={area} chart={chart} labels={labels} reportsTo={reportsTo} folded={folded} onToggle={toggle} />
+                <UnitArea key={area.id} org={answer.org} area={area} chart={chart} labels={labels} reportsTo={reportsTo} folded={folded} onToggle={toggle} />
               ))}
             </div>
           </div>
         )}
       </div>
+      )}
       <ReportLines root={root} links={chart.links} anchorOf={anchorOf} />
     </div>
   )
 }
 
 /** The org chart of people and AI agents: units are areas that nest and fold, the nodes are people and AI agents, and a line means "reports to". */
-export function OrgPeopleChart({ chart: answer, fileName }: { chart: OrgChart; fileName: string }) {
+export function OrgPeopleChart({ chart: answer, fileName, focus }: { chart: OrgChart; fileName: string; focus?: string | undefined }) {
   const { areas, folding } = usePeopleChart(answer)
   return (
-    <OrgChartViewer resetKey={answer.org} fileName={fileName} extra={<FoldButtons areas={areas} folding={folding} />}>
-      <OrgPeopleBody answer={answer} areas={areas} folding={folding} />
+    <OrgChartViewer resetKey={`${answer.org}/${focus ?? '' /* stand-in-ok(routing): the key that resets the chart's view when the focus changes */}`} fileName={fileName} extra={<FoldButtons areas={areas} folding={folding} />}>
+      <OrgPeopleBody answer={answer} areas={areas} folding={folding} focus={focus} />
     </OrgChartViewer>
   )
 }
