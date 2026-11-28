@@ -668,7 +668,8 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
     }
     let succession = verify_successor(&current, &doc).map_err(Error::bad_request)?;
     match succession {
-        Succession::Root => {}
+        // A unit-signed version is taken as a root one is: its key, its mark and its subtree are checked already.
+        Succession::Root | Succession::Unit { .. } => {}
         Succession::RecoveryStart => {
             // Noted before the version is kept: a start kept without its note could never finish.
             let now = clock::format(node.now());

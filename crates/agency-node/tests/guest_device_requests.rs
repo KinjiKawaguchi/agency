@@ -96,9 +96,15 @@ async fn a_guests_request_is_listed_for_its_member_with_its_pairing_code_and_no_
     assert_eq!(asked["label"], "Phone");
     let code = asked["pairingCode"].as_str().unwrap();
     assert_eq!(code, key(0x82).public().pairing_code());
+    assert_eq!(
+        asked["via"],
+        json!({ "kind": "access", "email": CAROL }),
+        "how it reached the node"
+    );
 
     let (_, list) = call(&alice, Method::GET, "/api/devices", CAROL, None).await;
     assert_eq!(list["requests"][0]["pairingCode"], code);
+    assert_eq!(list["requests"][0]["via"]["kind"], "access");
     assert_eq!(
         list["requests"][0]["deviceId"],
         key(0x82).public().device_id().as_str()

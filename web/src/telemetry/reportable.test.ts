@@ -26,6 +26,9 @@ const usedTemplates = (): Set<string> => {
  */
 const NOT_REPORTED: Readonly<Record<string, string>> = {
   'POST /api/telemetry': 'the report itself is never timed',
+  // The node's table lists a route when the node serves it (agency#822, agency#823); this test says so when it does, since a route in the table is not left out here.
+  'GET /api/conversations': 'the node does not serve conversations yet, so its table does not list the route',
+  'GET /api/orgs/{org}/teams/{team}/conversations/{target}': 'the node does not serve conversations yet, so its table does not list the route',
 }
 
 describe('the routes the page may name in a report', () => {

@@ -54,9 +54,29 @@ async fn post_device_request(
     Extension(admitted): Extension<Admitted>,
     bytes: Bytes,
 ) -> Response {
+    let via = via_of(&api, &admitted);
     let result = json_body::<DeviceRequestInput>(&bytes, "device request")
-        .and_then(|input| request_device_as(&api.node, &caller_of(&admitted), input));
+        .and_then(|input| request_device_as(&api.node, &caller_of(&admitted), input, via));
     respond(result)
+}
+
+/// How this node admitted the caller of a device request, for the approver to see (RED-72): never from the request.
+fn via_of(api: &ClientApi, admitted: &Admitted) -> Option<agency_proto::client::RequestVia> {
+    use agency_proto::client::RequestVia;
+    match admitted {
+        Admitted::Local => Some(RequestVia::Local),
+        Admitted::Guest(guest) => Some(RequestVia::Access {
+            email: guest.email.clone(),
+        }),
+        Admitted::Access(identity) if api.node.config().oidc.is_some() => identity
+            .subject
+            .clone()
+            .map(|subject| RequestVia::Oidc { subject }),
+        Admitted::Access(identity) => identity.email.as_ref().map(|email| RequestVia::Access {
+            email: email.to_lowercase(),
+        }),
+        Admitted::Claimant(_) => None,
+    }
 }
 
 /// A device change signed by one of the account's devices, relayed to the org's root node.

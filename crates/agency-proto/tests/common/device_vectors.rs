@@ -147,6 +147,8 @@ pub fn message_p256(message: &agency_proto::Message) -> serde_json::Value {
         body: message.clone(),
         signer: public.device_id(),
         signature: signature.clone(),
+        unit: None,
+        sequence: None,
     };
     assert!(signed.verify(Kind::Message, &public));
     assert!(!signed.verify(Kind::Envelope, &public));
@@ -156,4 +158,33 @@ pub fn message_p256(message: &agency_proto::Message) -> serde_json::Value {
         "publicKey": public.encoded(),
         "signature": signature,
     })
+}
+
+/// A device change that adds a device stating `custody`, signed by the laptop device (seed 9), as an approving client
+/// signs one: the custody inside `device`, so its canonical keys run `addedAt`, `custody`, `id`, `label`, `publicKey`.
+pub fn device_change_with_custody(custody: agency_proto::Custody) -> serde_json::Value {
+    let laptop = agency_proto::AccountKey::from_seed([9u8; 32]);
+    let tablet = agency_proto::AccountKey::from_seed([0x74; 32]).public();
+    let device = Device::new(
+        tablet.device_id(),
+        "Tablet".into(),
+        tablet,
+        agency_proto::Timestamp::parse(AT).unwrap(),
+    )
+    .with_custody(custody);
+    let change = DeviceChange {
+        org: id("acme"),
+        account: id("alice"),
+        op: DeviceOp::Add {
+            device: Box::new(device),
+        },
+        at: agency_proto::Timestamp::parse(AT).unwrap(),
+    };
+    let signed = Signed::sign(Kind::Device, change.clone(), id("laptop"), &laptop).unwrap();
+    let canonical = agency_proto::canonical::canonical_of(&change).unwrap();
+    assert!(
+        canonical.contains("\"addedAt\":\"2026-11-24T12:00:00Z\",\"custody\":"),
+        "{canonical}"
+    );
+    serde_json::json!({ "canonical": canonical, "signer": "laptop", "signature": signed.signature })
 }
