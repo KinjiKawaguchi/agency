@@ -68,6 +68,9 @@ describe('what the node takes of a subscription', () => {
     const subscription = { endpoint: 'https://push.example/x', keys: { p256dh: 'P', auth: 'A' } }
     expect(subscriptionInput(subscription, 'Chrome on macOS', 'd-0123456789ab')).toMatchObject({ device: 'd-0123456789ab' })
     expect(subscriptionInput(subscription, 'Chrome on macOS')).not.toHaveProperty('device')
+    // A reply is asked for only when the caller says the node takes it.
+    expect(subscriptionInput(subscription, 'Chrome on macOS', undefined, true)).toMatchObject({ events: ['request', 'root', 'reply'] })
+    expect(subscriptionInput(subscription, 'Chrome on macOS', undefined, false)).toMatchObject({ events: ['request', 'root'] })
   })
 })
 

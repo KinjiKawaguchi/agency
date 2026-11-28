@@ -50,11 +50,16 @@ type Api = Pick<ApiClient, 'about' | 'vapidKey' | 'registerPushSubscription' | '
 /** The capability of a node that ties a registration to the device it names, and drops it when that device is removed. A node without it refuses a field it does not know. */
 const PUSH_DEVICE = 'pushDevice'
 
-/** The device a registration names: this browser's, when the node knows what to do with it (`pushDevice`) and this browser is added. */
-async function deviceToName(api: Api, device: string | undefined): Promise<string | undefined> {
-  if (device === undefined) return undefined
+/** The capability of a node that takes messages for agents and tells their replies. A node without it refuses the kind `reply`. */
+const AGENT_MESSAGES = 'agentMessages'
+
+/** What a registration may say that depends on the node: the device it names (`pushDevice`), and whether it asks to hear replies (`agentMessages`). */
+async function whatTheNodeTakes(api: Api, device: string | undefined): Promise<{ device: string | undefined; hearsReplies: boolean }> {
   const about = await api.about().catch(() => undefined)
-  return about?.capabilities.includes(PUSH_DEVICE) === true ? device : undefined
+  return {
+    device: device !== undefined && about?.capabilities.includes(PUSH_DEVICE) === true ? device : undefined,
+    hearsReplies: about?.capabilities.includes(AGENT_MESSAGES) === true,
+  }
 }
 
 const failed = (error: unknown): WebPushState => ({ kind: 'failed', message: error instanceof Error ? error.message : String(error) })
@@ -62,7 +67,8 @@ const failed = (error: unknown): WebPushState => ({ kind: 'failed', message: err
 /** Registers what the browser holds at the node (idempotent), and says whether it can be sent to. */
 async function stateWithSubscription(api: Api, browser: WebPushBrowser, subscription: PushSubscription, key: Uint8Array, device: string | undefined): Promise<WebPushState> {
   if (!isMadeWith(subscription.options.applicationServerKey, key)) return { kind: 'stale' }
-  const input = subscriptionInput(subscription.toJSON(), browserLabel(browser.support().userAgent), await deviceToName(api, device))
+  const takes = await whatTheNodeTakes(api, device)
+  const input = subscriptionInput(subscription.toJSON(), browserLabel(browser.support().userAgent), takes.device, takes.hearsReplies)
   if (input === undefined) return { kind: 'stale' }
   const registered = await api.registerPushSubscription(input)
   // `id` is the node's name for this browser's registration: the list of where notices are sent says which row is this browser's by it.
