@@ -12,6 +12,7 @@ import { useActivityStream } from './useActivityStream'
 import { useReducedMotion } from './useReducedMotion'
 import { useTicker } from './useTicker'
 import './live.css'
+import '../i18n/areas/live'
 
 /** A page to leave open: the department moving. Experimental, and rough on purpose. */
 export function LivePage() {

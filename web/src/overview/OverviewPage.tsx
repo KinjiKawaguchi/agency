@@ -7,6 +7,7 @@ import { OverviewSkeleton } from './OverviewSkeleton'
 import { orderTeams, orgRank, summarize } from './summary'
 import { TeamCard } from './TeamCard'
 import './overview.css'
+import '../i18n/areas/overview'
 
 /** Every org and team of the account on one screen, the ones that need the viewer first. */
 export function OverviewPage() {

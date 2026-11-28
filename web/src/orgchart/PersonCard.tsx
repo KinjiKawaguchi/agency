@@ -1,6 +1,7 @@
 import { useI18n } from '../i18n'
 import { Face } from '../people/Face'
 import type { Card } from './areas'
+import '../i18n/areas/chart'
 
 interface Props {
   card: Card

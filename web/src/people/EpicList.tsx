@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n'
 import { blockedTotal, doneTime, epicSegments, isDone, sortEpics, type Epic, type SegmentKind } from './work'
+import '../i18n/areas/people'
 
 const LEGEND: readonly SegmentKind[] = ['done', 'doing', 'blocked', 'rest']
 

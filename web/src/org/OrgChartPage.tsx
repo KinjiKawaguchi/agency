@@ -17,6 +17,7 @@ import { OrgChartViewer } from './OrgChartViewer'
 import { AllOrgsTree, OrgTree } from './OrgTree'
 import { buildAllOrgsTree, buildOrgTree } from './tree'
 import './org.css'
+import '../i18n/areas/org'
 
 /** The value of the organization menu that draws every org in one chart. */
 export const ALL_ORGS = 'all'
