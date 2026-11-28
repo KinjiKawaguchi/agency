@@ -1,5 +1,7 @@
 //! A node that finds data or settings of a newer release says so and stops, and writes nothing into the
 //! directory ("Node data and configuration" in docs/compatibility.md).
+mod common;
+
 use agency_adapters::files::DataDir;
 use agency_core::config::{Account, NodeConfig};
 use agency_core::ports::ConfigStore;
@@ -7,7 +9,6 @@ use agency_node::{open, Overrides};
 use agency_proto::Id;
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::process::Command;
 use tempfile::TempDir;
 
 /// A data directory as an earlier release left it: an account key and a configuration, and no `format` file.
@@ -173,9 +174,7 @@ fn every_command_that_reads_the_directory_refuses_a_newer_format() {
     let data = data_dir_of(root.path());
     std::fs::write(data.root().join("format"), "2\n").unwrap();
     for command in [["logs"].as_slice(), &["metrics"], &["funding", "list"]] {
-        let output = Command::new(env!("CARGO_BIN_EXE_agency"))
-            .arg("--dir")
-            .arg(data.root())
+        let output = common::agency_in(data.root())
             .args(command)
             .output()
             .unwrap();
@@ -190,9 +189,7 @@ fn init_writes_format_1_and_refuses_a_directory_of_a_newer_format() {
     let root = TempDir::new().unwrap();
     let dir = root.path().join("fresh");
     let init = |dir: &Path| {
-        Command::new(env!("CARGO_BIN_EXE_agency"))
-            .arg("--dir")
-            .arg(dir)
+        common::agency_in(dir)
             .args(["init", "--account", "alice", "--label", "Alice"])
             .args(["--url", "http://127.0.0.1:1", "--listen", "127.0.0.1:1"])
             .output()

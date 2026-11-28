@@ -1,6 +1,8 @@
 //! `agency status` says which harness release each hosted team's runtime reports in `describe`: a runtime that
 //! says one is shown with it, one that does not is read as before and said so, and a team not read yet is said
 //! so too.
+mod common;
+
 use agency_adapters::files::DataDir;
 use agency_core::config::{Account, HostedTeam, NodeConfig, RuntimeCommand};
 use agency_core::orgs;
@@ -9,7 +11,6 @@ use agency_core::usage::team_usage;
 use agency_node::{open, Overrides};
 use agency_proto::org::TeamPlace;
 use agency_proto::Id;
-use std::process::Command;
 use tempfile::TempDir;
 
 fn id(raw: &str) -> Id {
@@ -30,9 +31,7 @@ fn describe(extra: &str) -> String {
 }
 
 fn status_of(data: &DataDir) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_agency"))
-        .arg("--dir")
-        .arg(data.root())
+    let output = common::agency_in(data.root())
         .arg("status")
         .output()
         .unwrap();
@@ -70,7 +69,13 @@ async fn status_says_the_release_each_runtime_reported_and_which_did_not() {
     ];
     config.teams = teams.to_vec();
     data.save_config(&config).unwrap();
-    let opened = open(data.clone(), Overrides::default()).unwrap();
+    // The org's root key stays in memory: the default store is the account's own configuration directory.
+    let root_keys = std::sync::Arc::new(agency_adapters::memory::MemoryRootKeys::default());
+    let overrides = Overrides {
+        root_keys: Some(root_keys),
+        ..Overrides::default()
+    };
+    let opened = open(data.clone(), overrides).unwrap();
 
     orgs::create(&opened.node, id("acme"), "Acme".into()).unwrap();
     for team in &teams {
