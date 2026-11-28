@@ -34,6 +34,16 @@ export const evaluation = {
   readAt: (when: string) => `Numbers read ${when}`,
   teamUnavailable: (reason: string) => `This team could not report its numbers: ${reason}`,
   units: { minute: 'm', hour: 'h', day: 'd' },
+  withoutTeam: {
+    title: 'Pull requests without a team',
+    lead: 'Merged in a repository that teams share, with no value in the team field on the issue they close, or closing no issue: they count for no team, and each is counted once here. Set the team field when you file an issue.',
+    repository: 'Repository',
+    merged: 'Merged',
+    byType: 'By type',
+    reverts: 'Reverts',
+    total: 'All repositories',
+    inTeam: (count: number) => `${count} more merged in this team’s repositories with no team: they are not in these numbers, and the org’s list below counts each once.`,
+  },
   types: { feat: 'New feature', fix: 'Fix', refactor: 'Refactor', docs: 'Docs', test: 'Test', chore: 'Chore', other: 'Other', revert: 'Revert' },
   tiles: {
     features: 'New features merged',
