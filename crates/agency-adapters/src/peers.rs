@@ -313,6 +313,15 @@ impl Peers for HttpPeers {
         Ok(())
     }
 
+    async fn post_unit_version(
+        &self,
+        node: &str,
+        path: &str,
+        doc: &SignedOrg,
+    ) -> Result<SignedOrg, PeerError> {
+        self.post::<_, SignedOrg>(node, path, doc).await
+    }
+
     async fn post_device_change(
         &self,
         node: &str,

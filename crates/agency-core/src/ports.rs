@@ -570,6 +570,13 @@ pub trait Peers: Send + Sync {
         path: &str,
         doc: &SignedOrg,
     ) -> Result<(), PeerError>;
+    /// Sends a version a unit's key signed to the root's node, which answers with it marked (agency#684).
+    async fn post_unit_version(
+        &self,
+        node: &str,
+        path: &str,
+        doc: &SignedOrg,
+    ) -> Result<SignedOrg, PeerError>;
     /// Sends a member's message to an agent to the team's node.
     async fn post_message(
         &self,

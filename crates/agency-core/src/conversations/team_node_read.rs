@@ -111,6 +111,24 @@ fn unanswered(error: PeerError) -> Error {
 mod tests {
     use super::*;
 
+    /// The member's copy is written by `keep_message` and the outbox's `settled` under the intake, and here: the read of
+    /// the records, their merge and their store are under it too, or one write could undo another.
+    #[test]
+    fn the_merge_of_the_team_nodes_entries_is_made_under_the_intake() {
+        let source = include_str!("team_node_read.rs");
+        let body = &source[source.find("pub async fn read_team_node").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        let locked = body
+            .find("let _intake = node.intake();")
+            .expect("read_team_node takes the intake");
+        let read = body.find("node.store().conversation(org, team)").unwrap();
+        let stored = body.find("store(node, org, team, merged.records)").unwrap();
+        assert!(
+            locked < read && read < stored,
+            "the intake is taken before the records are read and stored"
+        );
+    }
+
     #[test]
     fn a_team_node_is_read_every_two_seconds_while_a_reply_is_waited_for_and_with_the_replica_pass_otherwise(
     ) {

@@ -5,9 +5,9 @@
 //! pass at once, so that the member is told within seconds. No log line holds a message's or a reply's text.
 use agency_adapters::logging::Logger;
 use agency_core::conversations::{
-    cadence, due_wait, is_team_node_due, read_runtime, read_team_node, RuntimeRead,
+    cadence, due_wait, is_team_node_due, read_runtime, read_team_node, tell_of_replies, Cadence,
+    RuntimeRead,
 };
-use agency_core::push::notify_waiting;
 use agency_core::Node;
 use agency_proto::Id;
 use std::collections::HashMap;
@@ -81,6 +81,14 @@ fn teams(node: &Node) -> Vec<(Id, Id)> {
     all
 }
 
+/// What a team's read reads now, if it is due: its runtime for a team this node runs, its node for one elsewhere.
+fn source_for(runs_here: bool, how: Cadence, since: Option<u64>, failures: u32) -> Option<Source> {
+    if runs_here {
+        return due_wait(how, since, failures).map(Source::Runtime);
+    }
+    is_team_node_due(how, since, failures).then_some(Source::TeamNode)
+}
+
 /// What the team's due read reads, when it is due; the team is then marked as being read.
 fn due(node: &Node, reads: &Reads, org: &Id, team: &Id) -> Option<Source> {
     let mut all = reads.lock().ok()?;
@@ -93,13 +101,7 @@ fn due(node: &Node, reads: &Reads, org: &Id, team: &Id) -> Option<Source> {
     }
     let how = cadence(&node.store().conversation(org, team), node.now());
     let since = one.ended.map(|ended| ended.elapsed().as_secs());
-    let source = if node.runs_here(org, team) {
-        Source::Runtime(due_wait(how, since, one.failures)?)
-    } else if is_team_node_due(how, since, one.failures) {
-        Source::TeamNode
-    } else {
-        return None;
-    };
+    let source = source_for(node.runs_here(org, team), how, since, one.failures)?;
     all.insert(
         (org.clone(), team.clone()),
         TeamReads {
@@ -144,9 +146,33 @@ async fn noted(node: &Node, logger: &Logger, org: &Id, team: &Id, read: RuntimeR
             &format!("{org}/{team}: dropped {dropped} entries that are about no message this node handed over or sent"),
         );
     }
-    if read.replies > 0 {
-        if let Err(error) = notify_waiting(node).await {
-            logger.warn("push", &format!("telling of a reply failed: {error}"));
-        }
+    if let Err(error) = tell_of_replies(node, &read).await {
+        logger.warn("push", &format!("telling of a reply failed: {error}"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_team_elsewhere_is_read_from_its_node_only_once_the_account_wrote_to_it() {
+        assert!(
+            source_for(false, Cadence::Quiet, None, 0).is_none(),
+            "no records: never read"
+        );
+        assert!(matches!(
+            source_for(false, Cadence::Waiting, None, 0),
+            Some(Source::TeamNode)
+        ));
+        assert!(
+            source_for(false, Cadence::Waiting, Some(1), 0).is_none(),
+            "the floor"
+        );
+        assert!(matches!(
+            source_for(true, Cadence::Waiting, None, 0),
+            Some(Source::Runtime(15))
+        ));
+        assert!(source_for(true, Cadence::Quiet, None, 0).is_none());
     }
 }
