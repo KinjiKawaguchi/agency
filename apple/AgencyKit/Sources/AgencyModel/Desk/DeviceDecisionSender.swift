@@ -2,12 +2,17 @@ import AgencyAPI
 import AgencyProtocol
 import Foundation
 
-/// What the sender needs from the node. `NodeClient` is the real one.
-public protocol DecisionPoster: Sendable {
+/// What signing needs from the node, for a decision and for a message alike: who the account is, which device this is in each org, and the node's clock.
+/// `NodeClient` is the real one.
+public protocol SigningPoster: Sendable {
     func me() async throws -> Me
     func devices() async throws -> DeviceList
     func refreshSession() async throws -> Session
     func nodeNow() async -> Date
+}
+
+/// What the sender needs from the node. `NodeClient` is the real one.
+public protocol DecisionPoster: SigningPoster {
     func submit(_ decision: SignedDecision, org: String, team: String) async throws -> DecisionResult
 }
 
@@ -59,8 +64,7 @@ public struct DeviceDecisionSigner: DeskSigner {
     private let signer: any DeviceSigner
     private let randomBytes: @Sendable () -> [UInt8]
     private let sent: SentDecisions?
-    private let facts = SigningFacts()
-    private let clock: @Sendable () -> Date
+    private let context: SigningContext
 
     /// - Parameter sent: remembers the id of each envelope this signs, so that the news does not announce its success.
     public init(
@@ -72,11 +76,11 @@ public struct DeviceDecisionSigner: DeskSigner {
         self.signer = signer
         self.sent = sent
         self.randomBytes = randomBytes
-        self.clock = clock
+        context = SigningContext(poster: poster, signer: signer, clock: clock)
     }
 
     public func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
-        let (account, deviceID) = try await accountAndDevice(in: decision.org)
+        let (account, deviceID) = try await context.accountAndDevice(in: decision.org)
         guard let id = DecisionEnvelope.makeID(randomBytes: randomBytes()) else { throw EnvelopeError.malformedID(field: "id") }
         let now = await poster.nodeNow()
         let envelope = decision.envelope(id: id, account: account, at: Timestamp.string(from: now))
@@ -89,10 +93,25 @@ public struct DeviceDecisionSigner: DeskSigner {
             title: decision.title, choiceLabel: decision.choiceLabel
         )
     }
+}
+
+/// The account and this device's id in an org, read from the node once and kept for a few minutes, for signing a decision or a message without waiting for the
+/// network. Shared by the two signers.
+final class SigningContext: Sendable {
+    private let poster: any SigningPoster
+    private let signer: any DeviceSigner
+    private let clock: @Sendable () -> Date
+    private let facts = SigningFacts()
+
+    init(poster: any SigningPoster, signer: any DeviceSigner, clock: @escaping @Sendable () -> Date) {
+        self.poster = poster
+        self.signer = signer
+        self.clock = clock
+    }
 
     /// The account and this device's id in `org`: from what was read lately, else read now; when reading fails and something was read
     /// before, that is used.
-    private func accountAndDevice(in org: String) async throws -> (account: String, device: String) {
+    func accountAndDevice(in org: String) async throws -> (account: String, device: String) {
         let now = clock()
         if facts.isFresh(at: now), let known = facts.accountAndDevice(org: org) { return known }
         do {
