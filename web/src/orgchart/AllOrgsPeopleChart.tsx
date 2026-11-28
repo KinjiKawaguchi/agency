@@ -1,0 +1,68 @@
+import { Link } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import type { OrgChart } from '../api/clientApi'
+import { useI18n } from '../i18n'
+import { OrgChartViewer } from '../org/OrgChartViewer'
+import { FoldButtons, OrgPeopleBody, usePeopleChart } from './OrgPeopleChart'
+import './orgchart.css'
+
+/** What the node answered of one org's chart: it is being read, it could not be, or it is here. */
+export type OrgChartResult = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; chart: OrgChart }
+
+export interface OrgOfAll {
+  id: string
+  label: string
+  result: OrgChartResult
+}
+
+/** The heading of an org's area: its label, and the way to open the chart of that org alone. */
+function OrgBar({ org, children }: { org: Pick<OrgOfAll, 'id' | 'label'>; children?: ReactNode }) {
+  const { t } = useI18n()
+  return (
+    <div className="pc-orgbar">
+      <h2 className="pc-orgtitle">{org.label}</h2>
+      <Link className="pc-orgopen" to="/org" search={{ org: org.id }}>{t.chart.openOrg(org.label)}</Link>
+      {children}
+    </div>
+  )
+}
+
+/** One org of the chart of every org, as its own chart is drawn: its folding and its lines are its own. */
+function ReadyOrg({ org, chart }: { org: OrgOfAll; chart: OrgChart }) {
+  const { areas, folding } = usePeopleChart(chart)
+  return (
+    <section className="pc-orgarea" aria-label={org.label}>
+      <OrgBar org={org}>
+        <FoldButtons areas={areas} folding={folding} />
+      </OrgBar>
+      <OrgPeopleBody answer={chart} areas={areas} folding={folding} label={org.label} />
+    </section>
+  )
+}
+
+/** An org of the chart of every org that is not here yet, or cannot be read: said in its place. */
+function MissingOrg({ org }: { org: OrgOfAll }) {
+  const { t } = useI18n()
+  return (
+    <section className="pc-orgarea" aria-label={org.label}>
+      <OrgBar org={org} />
+      {org.result.state === 'loading' ? <p className="pc-missing" aria-busy="true">{t.loading.label}</p> : <p className="pc-missing" role="alert">{t.org.orgUnavailable}</p>}
+    </section>
+  )
+}
+
+/**
+ * The chart of every org the account has: one area for each, in the order the node lists them, each drawn as that org's own chart is, one after the
+ * other (side by side would be as wide as all of them together, and a phone has one list). An org that is being read or cannot be is a line in its place.
+ */
+export function AllOrgsPeopleChart({ orgs }: { orgs: readonly OrgOfAll[] }) {
+  const { t } = useI18n()
+  const ready = orgs.filter((org) => org.result.state === 'ready').length
+  return (
+    <OrgChartViewer resetKey={`all/${ready}`} fileName="org-chart-all-orgs">
+      <div className="pc-all" role="group" aria-label={t.org.allChartLabel}>
+        {orgs.map((org) => (org.result.state === 'ready' ? <ReadyOrg key={org.id} org={org} chart={org.result.chart} /> : <MissingOrg key={org.id} org={org} />))}
+      </div>
+    </OrgChartViewer>
+  )
+}

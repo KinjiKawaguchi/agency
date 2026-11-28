@@ -243,3 +243,79 @@ describe('where the chart of people and agents is not given', () => {
     expect(await area('Product')).toBeInTheDocument()
   })
 })
+
+describe('the chart of every org, drawn the same way', () => {
+  const everyOrg = (chart: 'sample' | 'partial' = 'sample') => createTestNode({ chart, moreOrgs: true })
+
+  /** The area of an org once its chart is in it: until then the area says it is being read. */
+  const readyOrg = (label: string): Promise<HTMLElement> =>
+    waitFor(() => {
+      const found = screen.getByRole('region', { name: label })
+      expect(found.querySelector('.pc')).not.toBeNull()
+      return found
+    })
+
+  it('draws one area for each org, each as that org’s own chart: its units as areas, its people and AI agents as cards', async () => {
+    renderApp({ path: '/org', node: everyOrg(), enrolled: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'All your organizations' })).toBeInTheDocument()
+    const orgs = await Promise.all(['Acme', 'Lab', 'Club'].map(readyOrg))
+    expect(orgs.map((one) => one.querySelector('.pc-orgtitle')?.textContent)).toEqual(['Acme', 'Lab', 'Club'])
+    // The units of an org are in its area, and no other: Garden is the Club's, Research the Lab's.
+    expect(within(orgs[2] as HTMLElement).getByRole('region', { name: 'Garden' })).toBeInTheDocument()
+    expect(within(orgs[1] as HTMLElement).queryByRole('region', { name: 'Garden' })).not.toBeInTheDocument()
+    expect(within(orgs[1] as HTMLElement).getByRole('region', { name: 'Research' })).toBeInTheDocument()
+    // A card says what the person or agent is where it is drawn, and who they report to, as in an org's own chart.
+    const gwen = within(orgs[2] as HTMLElement).getByText('Gwen').closest('li') as HTMLElement
+    expect(within(gwen).getByText('Reports to Gus')).toBeInTheDocument()
+    expect(within(orgs[2] as HTMLElement).getByText('Clara').closest('li')).toHaveTextContent('Head of the organization')
+  })
+
+  it('says what waits in a unit, as an org’s own chart does, and nothing for a unit the node says nothing of', async () => {
+    renderApp({ path: '/org', node: everyOrg(), enrolled: true })
+    const club = await readyOrg('Club')
+    expect(within(within(club).getByRole('region', { name: 'Garden' }).querySelector(':scope > .pc-head') as HTMLElement).getByText('6 requests waiting')).toBeInTheDocument()
+    expect(within(club).getByRole('region', { name: 'Shop' })).not.toHaveTextContent(/waiting/)
+  })
+
+  it('opens an org’s own chart from its area', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: everyOrg(), enrolled: true })
+    const lab = await readyOrg('Lab')
+    await user.click(within(lab).getByRole('link', { name: 'Open the chart of Lab' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lab organization' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Club' })).not.toBeInTheDocument()
+  })
+
+  it('folds an org’s units on their own: folding one org leaves the others open', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: everyOrg(), enrolled: true })
+    const lab = await readyOrg('Lab')
+    const club = await readyOrg('Club')
+    await user.click(within(lab).getByRole('button', { name: 'Fold all' }))
+    expect(within(lab).getByRole('button', { name: 'Unfold Research' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(club).getByRole('button', { name: 'Fold Garden' })).toHaveAttribute('aria-expanded', 'true')
+    // What a folded unit holds is still said.
+    expect(within(lab).getByRole('region', { name: 'Research' })).toHaveTextContent('1 person, 1 agent')
+  })
+
+  it('says an org that cannot be read in its place, and draws the others', async () => {
+    renderApp({ path: '/org', node: everyOrg('partial'), enrolled: true })
+    const club = await screen.findByRole('region', { name: 'Club' })
+    expect(await within(club).findByRole('alert')).toHaveTextContent('Could not be read')
+    expect(within(club).queryByRole('region', { name: 'Garden' })).not.toBeInTheDocument()
+    expect(within(await readyOrg('Lab')).getByRole('region', { name: 'Research' })).toBeInTheDocument()
+  })
+
+  it('is the chart of departments and teams, as one org’s is, where the node gives the viewer no org’s chart', async () => {
+    renderApp({ path: '/org', node: createTestNode({ moreOrgs: true }), enrolled: true })
+    expect(await screen.findByRole('group', { name: 'Chart of every organization' })).toBeInTheDocument()
+    expect(document.querySelector('.pc-all')).toBeNull()
+  })
+
+  it('reads in Japanese with the owner’s words', async () => {
+    renderApp({ path: '/org', node: everyOrg(), enrolled: true, locale: 'ja' })
+    const lab = await readyOrg('Lab')
+    expect(within(lab).getByRole('link', { name: 'Lab の図を開く' })).toBeInTheDocument()
+    expect(within(lab).getByRole('button', { name: 'すべて畳む' })).toBeInTheDocument()
+  })
+})

@@ -3,10 +3,19 @@ import { readOrgChart } from '../../api/orgChartAnswers'
 import { chartOf, largeChart } from './chart'
 
 describe('the charts the mock node serves', () => {
-  it('serves the node’s own sample for the org it describes, and nothing for another', () => {
+  it('serves the node’s own sample for the org it describes, a small chart for each org `moreOrgs` adds, and nothing for another', () => {
     expect(chartOf('acme', 'sample')).toEqual(sample)
-    expect(chartOf('lab', 'sample')).toBeUndefined()
-    expect(chartOf('lab', 'large')).toBeUndefined()
+    expect(chartOf('nowhere', 'sample')).toBeUndefined()
+    expect(chartOf('nowhere', 'large')).toBeUndefined()
+    // The orgs `moreOrgs` adds have a chart the reader accepts, whole: a head, units that hold what the members say, and a line for each who reports.
+    for (const org of ['lab', 'club']) {
+      const chart = readOrgChart(chartOf(org, 'sample'))
+      expect(chart.org).toBe(org)
+      for (const unit of chart.units) {
+        const inside = chart.members.filter((member) => member.unit === unit.id)
+        expect(unit.holds, `${org}/${unit.id}`).toEqual({ people: inside.filter((member) => member.kind === 'person').length, agents: inside.filter((member) => member.kind === 'agent').length })
+      }
+    }
   })
 
   it('reads the sample as it is: every unit and member of it, in the order the node gave them', () => {

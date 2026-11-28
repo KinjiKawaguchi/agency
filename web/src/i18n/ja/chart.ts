@@ -16,6 +16,7 @@ export const chart: Messages['chart'] = {
   foldAll: 'すべて畳む',
   unfoldAll: 'すべて開く',
   folding: '畳み',
+  openOrg: (org) => `${org} の図を開く`,
   runtimeLead: (name) => `チームのランタイムは、${name} をリーダーとしています`,
   agent: 'AI エージェント',
   person: '組織のメンバー',

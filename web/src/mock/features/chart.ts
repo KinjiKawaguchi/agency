@@ -4,8 +4,12 @@ import { failure, json, type MockFeature } from './feature.ts'
 
 /** The chart of people and agents (`GET /api/orgs/{org}/chart`) that a node with the capability `orgChart` serves to its owner. */
 export interface ChartOptions {
-  /** `sample` is the node's own sample (`testdata/orgchart.sample.json`); `large` is an org of many units and agents, to look at folding. Otherwise the route answers 404, as a node without it. */
-  chart?: 'sample' | 'large'
+  /**
+   * `sample` is the node's own sample (`testdata/orgchart.sample.json`) for Acme, with a small chart for each org that `moreOrgs` adds; `large` is an
+   * Acme of many units and agents, to look at folding; `partial` is `sample` with the Club's route failing, as a node that cannot give one org's.
+   * Otherwise the route answers 404, as a node without it.
+   */
+  chart?: 'sample' | 'large' | 'partial'
 }
 
 const PATH = /^\/api\/orgs\/([^/]+)\/chart$/
@@ -50,8 +54,58 @@ export function largeChart(departments = 5, teams = 4, agents = 4): OrgChart {
   return { org: 'acme', label: 'Acme', version: 1, head: 'alice', units: counted, members: drawn }
 }
 
+const unit = (id: string, label: string, head: string | undefined, holds: ChartUnit['holds'], waiting?: number): ChartUnit => ({
+  id,
+  label,
+  ...(head === undefined ? {} : { head }),
+  team: { node: 'https://node.example.com' },
+  holds,
+  ...(waiting === undefined ? {} : { waiting }),
+})
+const member = (id: string, label: string, kind: ChartMember['kind'], at: { unit?: string; reportsTo?: string; heads?: string[] } = {}): ChartMember => ({
+  id,
+  label,
+  kind,
+  ...(at.unit === undefined ? {} : { unit: at.unit }),
+  ...(at.reportsTo === undefined ? {} : { reportsTo: at.reportsTo }),
+  heads: at.heads ?? [],
+})
+
+/** The small charts of the orgs that `moreOrgs` adds (Lab and Club), each as the node would work it out. */
+const MORE_CHARTS: Readonly<Record<string, OrgChart>> = {
+  lab: {
+    org: 'lab',
+    label: 'Lab',
+    version: 3,
+    head: 'lena',
+    units: [unit('research', 'Research', 'rhea', { people: 1, agents: 1 }, 3), unit('notebook', 'Notebook', 'nico', { people: 0, agents: 1 }, 1)],
+    members: [
+      member('lena', 'Lena', 'person', { heads: [] }),
+      member('rhea', 'Rhea', 'agent', { unit: 'research', reportsTo: 'lena', heads: ['research'] }),
+      member('ray', 'Ray', 'person', { unit: 'research', reportsTo: 'rhea' }),
+      member('nico', 'Nico', 'agent', { unit: 'notebook', reportsTo: 'lena', heads: ['notebook'] }),
+    ],
+  },
+  club: {
+    org: 'club',
+    label: 'Club',
+    version: 5,
+    head: 'clara',
+    units: [unit('garden', 'Garden', 'gus', { people: 1, agents: 2 }, 6), unit('shop', 'Shop', undefined, { people: 0, agents: 0 })],
+    members: [
+      member('clara', 'Clara', 'person'),
+      member('gus', 'Gus', 'agent', { unit: 'garden', reportsTo: 'clara', heads: ['garden'] }),
+      member('gwen', 'Gwen', 'agent', { unit: 'garden', reportsTo: 'gus' }),
+      member('gil', 'Gil', 'person', { unit: 'garden', reportsTo: 'gus' }),
+    ],
+  },
+}
+
 /** The chart of an org as the node would answer it, or nothing for an org the mock does not describe. */
-export const chartOf = (org: string, which: 'sample' | 'large'): OrgChart | undefined => (org !== sample.org ? undefined : which === 'large' ? largeChart() : (sample as OrgChart))
+export function chartOf(org: string, which: 'sample' | 'large' | 'partial'): OrgChart | undefined {
+  if (org === sample.org) return which === 'large' ? largeChart() : (sample as OrgChart)
+  return MORE_CHARTS[org]
+}
 
 export const chartFeature: MockFeature<ChartOptions, ChartOptions> = {
   capability: 'orgChart',
@@ -61,13 +115,15 @@ export const chartFeature: MockFeature<ChartOptions, ChartOptions> = {
       : (request, url) => {
           const matched = PATH.exec(url.pathname)
           if (matched === null || request.method !== 'GET') return undefined
-          const answer = chartOf(matched[1] ?? '', chart)
+          const org = matched[1] ?? ''
+          if (chart === 'partial' && org === 'club') return failure(500, 'The chart of this org could not be worked out.')
+          const answer = chartOf(org, chart)
           return answer === undefined ? failure(404, 'No such organization.') : json(answer)
         },
   isOwnerRoute: (pathname) => PATH.test(pathname),
   fromQuery: (query) => {
     const asked = query?.get('chart')
-    return asked === '1' ? { chart: 'sample' } : asked === 'large' ? { chart: 'large' } : {}
+    return asked === '1' ? { chart: 'sample' } : asked === 'large' ? { chart: 'large' } : asked === 'partial' ? { chart: 'partial' } : {}
   },
-  toQuery: ({ chart }) => (chart === undefined ? [] : [['chart', chart === 'large' ? 'large' : '1']]),
+  toQuery: ({ chart }) => (chart === undefined ? [] : [['chart', chart === 'sample' ? '1' : chart]]),
 }
