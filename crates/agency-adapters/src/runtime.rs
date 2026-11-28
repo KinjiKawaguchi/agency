@@ -10,7 +10,7 @@ use agency_core::ports::TeamRuntime;
 use agency_core::views::check_view;
 use agency_proto::activity::{Activity, MAX_LIMIT};
 use agency_proto::clock;
-use agency_proto::conversation::{ConversationFeed, RuntimeMessage};
+use agency_proto::conversation::{ConversationFeed, RuntimeMessage, MAX_FEED_LIMIT};
 use agency_proto::envelope::EnvelopeKind;
 use agency_proto::metrics::SeriesKind;
 use agency_proto::participant_metrics::ParticipantMetrics;
@@ -649,13 +649,12 @@ impl TeamRuntime for CommandRuntime {
     }
 
     /// Called only if the runtime lists both `message` and `conversation` in `describe`; otherwise 404 without
-    /// running the command.
+    /// running the command. The node's timing wrapper (`metrics::calls`) times it, as it times `tickets`.
     async fn message(
         &self,
         team: &HostedTeam,
         message: RuntimeMessage,
     ) -> Result<(), RuntimeError> {
-        let started = Instant::now();
         let result = async {
             self.takes_messages(team).await?;
             let call_with = RuntimeCall::Message(Box::new(message));
@@ -664,7 +663,6 @@ impl TeamRuntime for CommandRuntime {
         }
         .await;
         self.inner.observe(team, &result);
-        self.inner.record_call("runtime message", started, &result);
         result
     }
 
@@ -677,28 +675,29 @@ impl TeamRuntime for CommandRuntime {
         limit: u32,
         wait_seconds: u32,
     ) -> Result<ConversationFeed, RuntimeError> {
-        let started = Instant::now();
         let result = async {
             self.takes_messages(team).await?;
+            // The limit the call is made with is the one the answer is checked against.
+            let limit = limit.clamp(1, MAX_FEED_LIMIT);
             let call_with = RuntimeCall::conversation(after, limit, wait_seconds);
-            let RuntimeCall::Conversation { limit, .. } = call_with else {
-                unreachable!("RuntimeCall::conversation makes a conversation call")
-            };
             let feed: ConversationFeed = call(&team.runtime, &request(team, call_with)).await?;
+            // The reason names the runtime's own ids and kinds, so it is not passed on: a caller is told only that
+            // the answer was malformed.
             feed.check(&team.org, &team.team, limit)
-                .map_err(|why| RuntimeError {
+                .map_err(|_| RuntimeError {
                     status: 503,
-                    message: format!("the team runtime answered a malformed conversation: {why}"),
+                    message: MALFORMED_CONVERSATION.into(),
                 })?;
             Ok(feed)
         }
         .await;
         self.inner.observe(team, &result);
-        self.inner
-            .record_call("runtime conversation", started, &result);
         result
     }
 }
+
+/// What a caller is told of a `conversation` answer that does not check out: nothing of the runtime's words.
+pub const MALFORMED_CONVERSATION: &str = "the team runtime answered a malformed conversation";
 
 impl CommandRuntime {
     /// Whether the team's runtime takes messages; a 404 that names it when it does not.

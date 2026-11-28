@@ -142,7 +142,11 @@ async fn a_feed_that_does_not_check_out_is_refused_whole_and_says_no_word_of_it(
         .await
         .unwrap_err();
     assert_eq!(error.status, 503);
-    assert!(!error.message.contains("\u{1b}"), "{}", error.message);
+    assert_eq!(
+        error.message,
+        agency_adapters::runtime::MALFORMED_CONVERSATION,
+        "no word of the runtime's: not its kinds, ids, agents or text"
+    );
     let other_team = FEED.replace(r#""team":"app""#, r#""team":"web""#);
     fake.answer("conversation", &other_team, 0);
     let error = CommandRuntime::default()
