@@ -22,14 +22,9 @@ fn acme() -> Id {
 }
 
 fn seat(raw: &str, label: &str) -> Seat {
-    Seat {
-        id: id(raw),
-        label: label.into(),
-        department: None,
-        unit: None,
-        ask_about: vec!["invoices".into()],
-        relays: vec![id("alice")],
-    }
+    Seat::new(id(raw), label)
+        .with_ask_about(vec!["invoices".into()])
+        .with_relays(vec![id("alice")])
 }
 
 fn device_of(running: &Running, key: &AccountKey) -> Device {
@@ -118,7 +113,11 @@ async fn a_seat_becomes_a_hosted_member_with_its_id_one_device_and_no_account_ke
     assert!(carol.public_key.is_none() && carol.is_hosted());
     assert_eq!(carol.devices, vec![device]);
     assert_eq!(carol.ask_about, vec!["invoices".to_owned()]);
-    assert_eq!(carol.department, Some(id("ops")), "the seat's department");
+    assert_eq!(
+        doc.body.unit_of(carol),
+        Some(id("ops")),
+        "the seat's department"
+    );
     assert!(
         carol.formerly.is_empty(),
         "its id is its own, not a former one"

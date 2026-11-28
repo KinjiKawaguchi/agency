@@ -12,7 +12,11 @@ export type Person = { id: Id, label: string, account: Id,
  * device, never decisions. Left out only for a member hosted by the root's node (`hostedBy`), which
  * has no node and so no account key.
  */
-publicKey?: PublicKey, department: Id | null, role: Role, 
+publicKey?: PublicKey, 
+/**
+ * The department the member is in, in a definition written with departments and teams.
+ */
+department: Id | null, role: Role, 
 /**
  * Keys held by the person's clients. Only these sign decisions. Left out of JSON when empty, so
  * versions signed before devices existed keep their signatures.

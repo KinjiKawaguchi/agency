@@ -45,14 +45,11 @@ fn fill_the_org(alice: &Running) {
     orgs::amend(&alice.node, &id("acme"), |body| {
         let carol = body.people.iter_mut().find(|one| one.id == id("carol"));
         carol.unwrap().devices.push(browser);
-        body.seats.push(Seat {
-            id: id("dan"),
-            label: "Dan (finance)".into(),
-            department: None,
-            unit: None,
-            ask_about: vec!["invoices".into()],
-            relays: vec![id("carol")],
-        });
+        body.seats.push(
+            Seat::new(id("dan"), "Dan (finance)")
+                .with_ask_about(vec!["invoices".into()])
+                .with_relays(vec![id("carol")]),
+        );
         body.externals.push(External {
             id: id("erin"),
             label: "Erin (outside counsel)".into(),

@@ -37,19 +37,15 @@ pub fn genesis(root: &AccountKey) -> SignedOrg {
         parent: None,
         head: Some(id("owner")),
     }])
-    .with_people(vec![Person::new(
-        id("owner"),
-        "Alice",
-        id("alice"),
-        root.public(),
-    )
-    .with_department(Some(id("dev")))])
     .with_teams(vec![TeamPlace::new(
         id("app"),
         "app",
         "https://alice.example",
     )
     .with_department(Some(id("dev")))]);
+    let owner = Person::new(id("owner"), "Alice", id("alice"), root.public());
+    let owner = body.person_in(owner, Some(id("dev")));
+    let body = body.with_people(vec![owner]);
     Signed::sign(Kind::Org, body, id("alice"), root).unwrap()
 }
 

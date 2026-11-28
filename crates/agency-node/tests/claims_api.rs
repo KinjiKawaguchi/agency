@@ -51,14 +51,7 @@ async fn owner(running: &Running, method: Method, path: &str, body: Option<Value
 /// Alice's node with carol as a guest, and dave's seat, his link, and a redeem by his browser.
 async fn with_a_waiting_claim() -> Running {
     let (alice, _) = with_guest().await;
-    let seat = Seat {
-        id: id("dave"),
-        label: "Dave (finance)".into(),
-        department: None,
-        unit: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    };
+    let seat = Seat::new(id("dave"), "Dave (finance)").with_relays(vec![id("alice")]);
     seats::add_seat(&alice.node, &id("acme"), seat).unwrap();
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     let code = invite.link.split("code=").nth(1).unwrap().to_owned();
@@ -436,14 +429,7 @@ async fn a_held_confirmation_waits_for_every_team_node_to_read_hosted_members() 
             &std::collections::BTreeMap::from([(bob.url(), entry)]),
         )
         .unwrap();
-    let seat = Seat {
-        id: id("dave"),
-        label: "Dave (finance)".into(),
-        department: None,
-        unit: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    };
+    let seat = Seat::new(id("dave"), "Dave (finance)").with_relays(vec![id("alice")]);
     seats::add_seat(&alice.node, &id("acme"), seat).unwrap();
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     let code = invite.link.split("code=").nth(1).unwrap().to_owned();
@@ -483,14 +469,7 @@ async fn a_held_confirmation_waits_for_every_team_node_to_read_hosted_members() 
 async fn two_claims_for_one_address_signed_in_one_run_make_one_member_with_it() {
     let alice = with_a_waiting_claim().await;
     // A second seat whose link is for the same address, redeemed by another browser.
-    let erin = Seat {
-        id: id("erin"),
-        label: "Erin (legal)".into(),
-        department: None,
-        unit: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    };
+    let erin = Seat::new(id("erin"), "Erin (legal)").with_relays(vec![id("alice")]);
     seats::add_seat(&alice.node, &id("acme"), erin).unwrap();
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("erin"), DAVE).unwrap();
     let code = invite.link.split("code=").nth(1).unwrap().to_owned();
