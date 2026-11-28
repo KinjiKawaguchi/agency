@@ -3,7 +3,8 @@
 //! node runs and the root it trusts. A runtime that answers for another team (a decoy path, differing pins) fails.
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::talk_check::{
-    custody, owner_device, runtime_checks, Check, HarnessFiles, Outcome, TalkSetup,
+    by_hand, custody, kill_switch, owner_device, runtime_checks, Check, HarnessFiles, Outcome,
+    TalkSetup,
 };
 use agency_proto::org::{Custody, Device, OrgDefinition, Person, Root};
 use agency_proto::runtime::RuntimeError;
@@ -285,4 +286,26 @@ fn a_config_json_without_runtime_talk_or_unread_fails() {
     assert!(failed(&checks(answered(pinned()), &unread))
         .iter()
         .any(|one| one.contains("cannot be read")));
+}
+
+#[test]
+fn the_way_back_and_the_live_rounds_are_steps_by_hand_never_passed() {
+    let way_back = kill_switch(&team());
+    assert_eq!(way_back.outcome, Outcome::ByHand);
+    assert!(
+        way_back.says.contains("runtime.talk.enabled"),
+        "{}",
+        way_back.says
+    );
+    let steps = by_hand();
+    assert!(steps.iter().all(|one| one.outcome == Outcome::ByHand));
+    for what in [
+        "the guard's sessions",
+        "one round from the phone",
+        "a held reply",
+        "a browser device",
+        "an agent away",
+    ] {
+        assert!(steps.iter().any(|one| one.what == what), "{what}");
+    }
 }

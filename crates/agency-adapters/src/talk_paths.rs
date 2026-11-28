@@ -31,7 +31,7 @@ pub fn expected(hosted: &HostedTeam, home: Option<&Path>) -> Result<Vec<TalkPath
     };
     let socket = match env.get("SCRUM_RUNTIME_SOCKET") {
         Some(path) => absolute("SCRUM_RUNTIME_SOCKET", path)?,
-        None => package_socket(hosted)?,
+        None => package_dir(hosted)?.join(".runtime.sock"),
     };
     let socket_dir = socket.parent().map(Path::to_path_buf).unwrap_or_default();
     let at = |what: &str, path: &Path, kind: TalkPathKind| TalkPath {
@@ -58,8 +58,8 @@ fn absolute(name: &str, value: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// `.runtime.sock` in the harness's package: two levels above its command (`<package>/bin/scrum`), links resolved.
-fn package_socket(hosted: &HostedTeam) -> Result<PathBuf, String> {
+/// The harness's package: two levels above its command (`<package>/bin/scrum`), links resolved.
+pub fn package_dir(hosted: &HostedTeam) -> Result<PathBuf, String> {
     let program = hosted
         .runtime
         .command
@@ -82,11 +82,10 @@ fn package_socket(hosted: &HostedTeam) -> Result<PathBuf, String> {
     };
     let real = std::fs::canonicalize(&found)
         .map_err(|error| format!("{} cannot be resolved: {error}", found.display()))?;
-    let package = real
-        .parent()
+    real.parent()
         .and_then(Path::parent)
-        .ok_or_else(|| format!("{} is in no package", real.display()))?;
-    Ok(package.join(".runtime.sock"))
+        .map(Path::to_path_buf)
+        .ok_or_else(|| format!("{} is in no package", real.display()))
 }
 
 /// `runtime.talk` of the harness's `config.json` at `path`, by the harness's rules: `Ok(None)` when it has none, or

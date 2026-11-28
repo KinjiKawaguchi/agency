@@ -801,9 +801,15 @@ While it runs, the node asks the runtime for the team's view every 30 seconds an
 
 ### Before messages to a team's agents are turned on
 
-`agency talk-check --org acme --team app`, on the team's node and then on your home node, runs the checks to make before the first message to the team's agents, and changes nothing. Each line says `passed`, `FAILED` with what to do, or `not here` with where it can be checked. The command fails when any check fails.
+`agency talk-check --org acme --team app`, on the team's node and then on your home node, runs the checks to make before the first message to the team's agents, and changes nothing. Each line says `passed`, `FAILED` with what to do, `not here` with where it can be checked, or `by hand` for a step no program can make for you. The command fails when any check fails.
 
-- **The team's `talk`:** left out (hardware keys only), or `["hardware"]`. The line also says how to stop messages to the team at once. Try that once before the first real message.
+- **The team's `talk`:** left out (hardware keys only), or `["hardware"]`. A `by hand` line says how to stop messages to the team at once. Try that once before the first real message.
+- **By hand, on the live machines:**
+  - restart every member's session after `scrum install`;
+  - one round from the phone (the frame in the agent's session, and the reply back);
+  - a reply holding a made-up token-shaped string, shown as held;
+  - a message from a browser, shown as not delivered with the custody reason;
+  - a message to an agent that is away, shown as expired after an hour.
 - **The root key:** in the keychain, asking for your presence, and not this node's account key. This is checked on the root's node. And **your phone**, added as a `hardware` device, with its pairing code to compare on the phone.
 - **The harness, as this node finds it itself:**
   - the paths come from the team's `SCRUM_STATE_DIR` (or `~/.claude/scrum`) and `SCRUM_RUNTIME_SOCKET` (or `.runtime.sock` in the harness's package);
@@ -811,5 +817,7 @@ While it runs, the node asks the runtime for the team's view every 30 seconds an
   - both are compared with what the team's runtime answers (`talkSettings`), so a runtime that answers for another team fails.
   
   The pins must be this node's trusted root key and the team's owner, org and team, with `custody` left at `["hardware"]`.
-- **Permissions:** the state directory, `talk/` and the socket's directory are 0700, and `config.json` and the socket are 0600, each this user's. A link is followed and its target judged. A `talk/` not made yet, or a socket while no runtime server runs, is said rather than failed.
+- **The guard:** in each Claude Code `settings.json` the harness installs into (its `claudeConfigDirs`, or `SCRUM_SETTINGS`), the harness's PreToolUse hook names `Edit`, `Write`, `MultiEdit` and `NotebookEdit`.
+- **The harness's package:** where it checks every message. Every file and directory in it is this user's and not writable by the group or others. On a machine whose umask is 002, a fresh clone fails this until you `chmod -R go-w` it.
+- **Permissions:** this node's data directory, the harness's state directory, `talk/` and the socket's directory are 0700, and `config.json` and the socket are 0600, each this user's. A link is followed and its target judged. A `talk/` not made yet, or a socket while no runtime server runs, is said rather than failed.
 - **Versions:** this node's release, and every other node of the org's as this node last read it (`agency sync`), with whether each lists `agentMessages`.

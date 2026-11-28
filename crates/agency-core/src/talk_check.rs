@@ -19,6 +19,8 @@ pub enum Outcome {
     Failed,
     /// Not something this node can check: the words say where it can be.
     NotHere,
+    /// A step for the owner to take by hand, which no program can check for them.
+    ByHand,
 }
 
 /// One check: what it looks at, how it came out, and what it found or what to do.
@@ -67,6 +69,7 @@ pub async fn run(node: &Node, org: &Id, team: &Id, files: HarnessFiles) -> Resul
         })?;
     let doc = load(node, org)?;
     let mut checks = vec![custody(&hosted), kill_switch(&hosted)];
+    checks.extend(by_hand());
     checks.extend(root_key(node, &doc));
     checks.push(owner_device(&doc.body, &hosted.owner));
     let trusted = node.config().trusted_fingerprint(org).map(str::to_owned);
@@ -81,6 +84,21 @@ pub async fn run(node: &Node, org: &Id, team: &Id, files: HarnessFiles) -> Resul
     checks.extend(versions(node, &doc.body));
     let paths = files.paths;
     Ok(TalkCheck { checks, paths })
+}
+
+/// The rounds the red team's checklist has the owner make once on the live machines, and the guard's restarts: nothing
+/// a program can do for them, so they are listed to do by hand.
+pub fn by_hand() -> Vec<Check> {
+    [
+        ("the guard's sessions", "restart every member's session after scrum install, so each has the guard on the file tools"),
+        ("one round from the phone", "send one message from the phone: the frame appears in the agent's session with the channel wording, and the reply comes back"),
+        ("a held reply", "have the agent reply with a made-up token-shaped string: it shows as held, without its text"),
+        ("a browser device", "send one message from a browser: it shows Not delivered with the custody reason, not silence"),
+        ("an agent away", "send one message to an agent whose session is away: it shows expired after an hour, and is never delivered late"),
+    ]
+    .into_iter()
+    .map(|(what, says)| Check::new(what, Outcome::ByHand, says))
+    .collect()
 }
 
 /// The team's `talk` on this node: left out (hardware only) or exactly `["hardware"]`.
@@ -110,11 +128,11 @@ pub fn custody(hosted: &HostedTeam) -> Check {
     Check::new(what, Outcome::Passed, "[\"hardware\"]")
 }
 
-/// How messages to this team are stopped at once.
+/// How messages to this team are stopped at once: a step to try by hand, which nothing here can test.
 pub fn kill_switch(hosted: &HostedTeam) -> Check {
     Check::new(
         "the way back",
-        Outcome::Passed,
+        Outcome::ByHand,
         format!(
             "set runtime.talk.enabled to false in the harness (it then drops the ops, and the node strips talkWith), or set teams {}/{} talk.custody to [] in this node's config.json and restart it; try one once before the first real message",
             hosted.org, hosted.team

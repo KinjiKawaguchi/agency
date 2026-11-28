@@ -3,7 +3,7 @@
 //! node finds itself from its configuration, and the team's runtime is only one of the things compared.
 use crate::dept_cli::id;
 use agency_adapters::files::DataDir;
-use agency_adapters::talk_paths;
+use agency_adapters::{talk_harness, talk_paths};
 use agency_core::talk_check::{self, Check, HarnessFiles, Outcome};
 use agency_core::Node;
 use agency_proto::org::printable;
@@ -32,15 +32,26 @@ pub async fn talk_check(node: &Node, data: &DataDir, args: TalkCheck) -> Result<
         Ok(paths) => (paths, vec![]),
         Err(why) => (vec![], vec![failed("the harness's paths", why)]),
     };
-    let config = paths.iter().find(|one| one.what == "config").map_or_else(
+    let config_path = paths
+        .iter()
+        .find(|one| one.what == "config")
+        .map(|one| PathBuf::from(&one.path));
+    let config = config_path.as_deref().map_or_else(
         || Err("its place is unknown".to_owned()),
-        |one| talk_paths::read_config(Path::new(&one.path)),
+        talk_paths::read_config,
     );
     let found = talk_check::run(node, &org, &team, HarnessFiles { paths, config }).await?;
     checks.extend(found.checks);
     let owner = talk_paths::owner_of(data.root())
         .with_context(|| format!("cannot read {}", data.root().display()))?;
     checks.extend(found.paths.iter().map(|one| talk_paths::check(one, owner)));
+    checks.push(talk_harness::data_dir(data.root(), owner));
+    checks.extend(machine_checks(
+        &hosted,
+        config_path.as_deref(),
+        home.as_deref(),
+        owner,
+    ));
     print(&checks);
     let failures = checks
         .iter()
@@ -52,6 +63,27 @@ pub async fn talk_check(node: &Node, data: &DataDir, args: TalkCheck) -> Result<
         checks.len()
     );
     Ok(())
+}
+
+/// The guard in each Claude Code settings file the harness installs into, and the harness's package.
+fn machine_checks(
+    hosted: &agency_core::config::HostedTeam,
+    config_path: Option<&Path>,
+    home: Option<&Path>,
+    owner: u32,
+) -> Vec<Check> {
+    let config: serde_json::Value = config_path
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    let settings = hosted.runtime.env.get("SCRUM_SETTINGS").map(String::as_str);
+    let files = talk_harness::settings_files(&config, settings, home);
+    let mut checks: Vec<Check> = files.iter().map(|one| talk_harness::guard(one)).collect();
+    checks.push(match talk_paths::package_dir(hosted) {
+        Ok(package) => talk_harness::package(&package, owner),
+        Err(why) => failed("the harness's package", why),
+    });
+    checks
 }
 
 fn failed(what: &str, says: String) -> Check {
@@ -70,6 +102,7 @@ fn print(checks: &[Check]) {
             Outcome::Passed => "passed ",
             Outcome::Failed => "FAILED ",
             Outcome::NotHere => "not here",
+            Outcome::ByHand => "by hand",
         };
         println!("{mark} {}: {}", printable(&one.what), printable(&one.says));
     }
