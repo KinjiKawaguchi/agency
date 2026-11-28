@@ -44,8 +44,8 @@ impl<'a> Reader<'a> {
 
 /// The members who answer a request that is addressed to `addressee` on the team `hosted`: the member
 /// itself; for a seat someone took, that member; for a seat, the members in its `relays`, or the team's owner
-/// when it has none; for an external party, the members in its `relays`; for an account that only hosts teams, the
-/// team's owner. A seat, an external party and a node account answer nothing themselves.
+/// when it has none; for an external party, the members in its `relays`; for an agent or an account that only hosts
+/// teams, the team's owner. A seat, an external party, an agent and a node account answer nothing themselves.
 pub fn answerers<'a>(
     definition: &'a OrgDefinition,
     hosted: &'a HostedTeam,
@@ -68,13 +68,9 @@ pub fn answerers<'a>(
     if let Some(external) = definition.externals.iter().find(|one| &one.id == addressee) {
         return external.relays.iter().collect();
     }
-    // An account that only hosts teams signs no decision (it has no devices), so a request a team's `people`
-    // addresses to it goes to the team's owner instead of to no one.
-    let is_node = definition
-        .people
-        .iter()
-        .any(|one| &one.id == addressee && one.is_node());
-    if is_node {
+    // An agent and an account that only hosts teams sign no decision (they have no devices), so a request a
+    // team's `people` addresses to one goes to the team's owner instead of to no one.
+    if definition.signs_no_decision(addressee) {
         return vec![&hosted.owner];
     }
     vec![addressee]

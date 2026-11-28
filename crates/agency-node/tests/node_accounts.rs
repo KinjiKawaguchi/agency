@@ -95,7 +95,7 @@ async fn a_request_addressed_to_a_node_account_goes_to_the_teams_owner() {
     let hosted = &config.teams[0];
     let addressee = hosted.addressee(Some("reviewer"));
     assert_eq!(answerers(&doc.body, hosted, addressee), [&id("alice")]);
-    let warned = orgs::node_addressees(&alice.node);
+    let warned = orgs::addressees_that_sign_nothing(&alice.node);
     assert_eq!(warned.len(), 1);
     assert_eq!(
         (warned[0].name.as_str(), &warned[0].id),
@@ -141,4 +141,40 @@ async fn an_org_with_departments_has_no_node_accounts_and_a_second_mark_is_refus
     assert_eq!(twice.kind, ErrorKind::Conflict);
     let nobody = set_node(&alice.node, &acme(), &id("zed"), true).unwrap_err();
     assert_eq!(nobody.kind, ErrorKind::NotFound);
+}
+
+#[tokio::test]
+async fn a_request_addressed_to_an_agent_goes_to_the_teams_owner() {
+    use agency_proto::org_units::Agent;
+    let (alice, _bob) = with_bob().await;
+    let doc = orgs::amend(&alice.node, &acme(), |body| {
+        *body = body
+            .clone()
+            .with_agents(vec![Agent::new(id("planner"), "Planner", None)]);
+        Ok(())
+    })
+    .unwrap();
+    alice
+        .node
+        .update_config(|config| {
+            config.teams[0]
+                .people
+                .insert("planner".into(), id("planner"));
+            config.teams[0].people.insert("reviewer".into(), id("bob"));
+        })
+        .unwrap();
+    let config = alice.node.config();
+    let hosted = &config.teams[0];
+    assert_eq!(
+        answerers(&doc.body, hosted, hosted.addressee(Some("planner"))),
+        [&id("alice")]
+    );
+    assert_eq!(
+        answerers(&doc.body, hosted, hosted.addressee(Some("reviewer"))),
+        [&id("bob")],
+        "a person stays the addressee"
+    );
+    let warned = orgs::addressees_that_sign_nothing(&alice.node);
+    let names: Vec<&str> = warned.iter().map(|one| one.name.as_str()).collect();
+    assert_eq!(names, ["planner"]);
 }

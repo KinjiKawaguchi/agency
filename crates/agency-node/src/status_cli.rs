@@ -179,10 +179,10 @@ pub fn warn_unknown_addressees(node: &Node, write: impl Fn(String)) {
             unknown.org, unknown.team, unknown.name, unknown.id, unknown.org, unknown.name
         ));
     }
-    for node_account in orgs::node_addressees(node) {
+    for silent in orgs::addressees_that_sign_nothing(node) {
         write(format!(
-            "team {}/{}: the people entry \"{}\" names {}, an account of org {} that only hosts teams, so a request addressed to {} goes to the team's owner",
-            node_account.org, node_account.team, node_account.name, node_account.id, node_account.org, node_account.name
+            "team {}/{}: the people entry \"{}\" names {}, an agent or an account of org {} that only hosts teams, which signs no decision, so a request addressed to {} goes to the team's owner",
+            silent.org, silent.team, silent.name, silent.id, silent.org, silent.name
         ));
     }
 }

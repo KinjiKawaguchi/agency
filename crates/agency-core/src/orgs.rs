@@ -511,10 +511,10 @@ pub fn unknown_addressees(node: &Node) -> Vec<UnknownAddressee> {
     found
 }
 
-/// The entries of the hosted teams' `people` maps that name an account of the org that only hosts teams. Such an
-/// account answers nothing, so a request addressed to the name goes to the team's owner (`views::answerers`); the
-/// entry is most likely a mistake, which `agency status` says.
-pub fn node_addressees(node: &Node) -> Vec<UnknownAddressee> {
+/// The entries of the hosted teams' `people` maps that name an agent of the org or an account that only hosts teams.
+/// Neither signs a decision, so a request addressed to the name goes to the team's owner (`views::answerers`),
+/// which `agency status` says.
+pub fn addressees_that_sign_nothing(node: &Node) -> Vec<UnknownAddressee> {
     let config = node.config();
     let mut found = vec![];
     for hosted in &config.teams {
@@ -522,12 +522,7 @@ pub fn node_addressees(node: &Node) -> Vec<UnknownAddressee> {
             continue;
         };
         for (name, id) in &hosted.people {
-            let is_node = doc
-                .body
-                .people
-                .iter()
-                .any(|one| &one.id == id && one.is_node());
-            if is_node {
+            if doc.body.signs_no_decision(id) {
                 found.push(UnknownAddressee {
                     org: hosted.org.clone(),
                     team: hosted.team.clone(),
