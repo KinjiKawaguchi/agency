@@ -68,6 +68,12 @@ const text = (value: unknown, what: string): string => {
   return value
 }
 
+/** A title: text the node always gives, which may be empty. */
+const title = (value: unknown, what: string): string => {
+  if (typeof value !== 'string') throw new MalformedAnswer(what)
+  return printable(value)
+}
+
 const optionalText = (value: unknown, what: string): string | undefined => (value === undefined ? undefined : printable(text(value, what)))
 
 const count = (value: unknown, what: string): number => {
@@ -82,7 +88,7 @@ function pullRequest(raw: unknown): ShownPullRequest {
   const given = asObject(raw, 'pull request')
   const number = count(given.number, 'pull request number')
   if (number === 0) throw new MalformedAnswer('pull request number')
-  return { repo: text(given.repo, 'pull request repository'), number, title: printable(typeof given.title === 'string' ? given.title : '') }
+  return { repo: text(given.repo, 'pull request repository'), number, title: title(given.title, 'pull request title') }
 }
 
 function ticket(raw: unknown): ShownTicket {
@@ -95,7 +101,7 @@ function ticket(raw: unknown): ShownTicket {
   const prioritizeWith = given.prioritizeWith === undefined ? undefined : text(given.prioritizeWith, 'priority target')
   return {
     ref: text(given.ref, 'ticket reference'),
-    title: printable(typeof given.title === 'string' ? given.title : ''),
+    title: title(given.title, 'ticket title'),
     status: STATUSES.find((one) => one === given.status) ?? 'unknown',
     ...(team === undefined ? {} : { team }),
     ...(assignee === undefined ? {} : { assignee }),

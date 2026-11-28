@@ -49,12 +49,19 @@ describe('reading the tickets answer', () => {
     expect(answer.unavailable).toEqual([{ team: 'site', reason: 'down?' }])
   })
 
+  it('reads an empty title as empty: the node may give one', () => {
+    const answer = readTickets(answerWith((team) => void ((team.withoutEpic as Array<Record<string, unknown>>)[0]!.title = '')))
+    expect(firstLoose(answer)?.title).toBe('')
+  })
+
   it.each([
     ['no teams list', (answer: Record<string, unknown>) => void delete answer.teams],
     ['a ticket with no reference', (answer: Record<string, unknown>) => void ((answer.teams as Array<{ withoutEpic: Array<Record<string, unknown>> }>)[0]!.withoutEpic[0]!.ref = '')],
     ['an epic with no children list', (answer: Record<string, unknown>) => void delete (answer.teams as Array<{ epics: Array<Record<string, unknown>> }>)[0]!.epics[0]!.children],
     ['a pull request numbered 0', (answer: Record<string, unknown>) => void ((answer.teams as Array<{ withoutEpic: Array<Record<string, unknown>> }>)[0]!.withoutEpic[0]!.pullRequests = [{ repo: 'acme/app', number: 0, title: '' }])],
     ['points that are not a whole number', (answer: Record<string, unknown>) => void ((answer.teams as Array<{ withoutEpic: Array<Record<string, unknown>> }>)[0]!.withoutEpic[0]!.points = 1.5)],
+    ['a ticket with no title', (answer: Record<string, unknown>) => void delete (answer.teams as Array<{ withoutEpic: Array<Record<string, unknown>> }>)[0]!.withoutEpic[0]!.title],
+    ['a pull request with no title', (answer: Record<string, unknown>) => void ((answer.teams as Array<{ withoutEpic: Array<Record<string, unknown>> }>)[0]!.withoutEpic[0]!.pullRequests = [{ repo: 'acme/app', number: 7 }])],
     ['an unavailable team with no reason', (answer: Record<string, unknown>) => void (answer.unavailable = [{ team: 'site' }])],
   ])('refuses the whole answer with %s', (_name, edit) => {
     const answer = structuredClone(sample) as Record<string, unknown>
