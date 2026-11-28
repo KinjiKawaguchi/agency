@@ -1,0 +1,32 @@
+import sample from '../../../../testdata/orgchart.sample.json' with { type: 'json' }
+import { readOrgChart } from '../../api/orgChartAnswers'
+import { chartOf, largeChart } from './chart'
+
+describe('the charts the mock node serves', () => {
+  it('serves the node’s own sample for the org it describes, and nothing for another', () => {
+    expect(chartOf('acme', 'sample')).toEqual(sample)
+    expect(chartOf('lab', 'sample')).toBeUndefined()
+    expect(chartOf('lab', 'large')).toBeUndefined()
+  })
+
+  it('reads the sample as it is: every unit and member of it, in the order the node gave them', () => {
+    const read = readOrgChart(sample)
+    expect(read.units.map((unit) => unit.id)).toEqual(sample.units.map((unit) => unit.id))
+    expect(read.members.map((member) => member.id)).toEqual(sample.members.map((member) => member.id))
+  })
+
+  it('makes a large chart that the reader accepts, with counts that add up as the node adds them', () => {
+    const chart = readOrgChart(largeChart())
+    expect(chart.members.length).toBe(1 + 5 + 5 * 4 * 5)
+    const product = chart.units.find((unit) => unit.id === 'product')
+    expect(product?.holds).toEqual({ people: 1, agents: chart.members.length - 1 })
+    expect(product?.waiting).toBe(20)
+    const team = chart.units.find((unit) => unit.id === 'dept-1-team-1')
+    expect(team?.holds).toEqual({ people: 0, agents: 5 })
+    expect(team?.waiting).toBe(1)
+    // A lead reports to the head of the department above its team, and a department head to the org's head.
+    expect(chart.members.find((member) => member.id === 'dept-1-team-1-lead')?.reportsTo).toBe('dept-1-head')
+    expect(chart.members.find((member) => member.id === 'dept-1-head')?.reportsTo).toBe('alice')
+    expect(chart.members.find((member) => member.id === 'alice')?.reportsTo).toBeUndefined()
+  })
+})
