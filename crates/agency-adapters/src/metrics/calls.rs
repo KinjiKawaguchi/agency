@@ -21,11 +21,13 @@ use agency_proto::evaluation::Evaluation;
 use agency_proto::metrics::SeriesKind;
 use agency_proto::org::{SignedOrg, Versions};
 use agency_proto::participant_metrics::ParticipantMetrics;
+use agency_proto::prioritize::PriorityChoice;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::tickets::Tickets;
 use agency_proto::{
-    DeviceChange, Envelope, JoinRequest, RuntimeDecision, Signed, TeamView, Timestamp, TokenUsage,
+    DeviceChange, Envelope, Id, JoinRequest, RuntimeDecision, Signed, TeamView, Timestamp,
+    TokenUsage,
 };
 use async_trait::async_trait;
 use std::future::Future;
@@ -352,6 +354,22 @@ impl TeamRuntime for TimedRuntime {
 
     async fn tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError> {
         self.call("runtime tickets", self.inner.tickets(team)).await
+    }
+
+    async fn prioritize(
+        &self,
+        team: &HostedTeam,
+        target: &str,
+        priority: PriorityChoice,
+        by: &Id,
+        by_participant: Option<&str>,
+    ) -> Result<(), RuntimeError> {
+        self.call(
+            "runtime prioritize",
+            self.inner
+                .prioritize(team, target, priority, by, by_participant),
+        )
+        .await
     }
 }
 

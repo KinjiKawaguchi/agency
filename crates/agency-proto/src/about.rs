@@ -172,6 +172,7 @@ capabilities! {
     Members "members" "The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`.";
     ClaimLinks "claimLinks" "A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim`.";
     ViewUnchanged "viewUnchanged" "A team's view read with a tag (`ETag`, `If-None-Match`): `304` with no body when it did not change.";
+    Prioritize "prioritize" "A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op.";
 }
 
 impl Capability {

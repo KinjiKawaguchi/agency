@@ -21,6 +21,7 @@ use agency_proto::evaluation::Evaluation;
 use agency_proto::observation::Observation;
 use agency_proto::org::{SignedOrg, Versions};
 use agency_proto::participant_metrics::ParticipantMetrics;
+use agency_proto::prioritize::PriorityChoice;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::tickets::Tickets;
@@ -162,6 +163,18 @@ pub trait ClaimStore {
 pub trait AppliedLog {
     fn is_applied(&self, id: &EnvelopeId) -> bool;
     fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// The `at` of the last `prioritize` applied to `target` of a team, if its record is still kept.
+    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Option<String>;
+    /// Records that a `prioritize` made at `at` was applied to `target` of a team, at `now`. The records of
+    /// decisions made so long before `now` that an envelope of that age is refused as expired are dropped.
+    fn record_prioritized(
+        &self,
+        org: &Id,
+        team: &Id,
+        target: &str,
+        at: &str,
+        now: &str,
+    ) -> Result<()>;
 }
 
 pub trait OutboxStore {
@@ -520,6 +533,23 @@ pub trait TeamRuntime: Send + Sync {
         Err(RuntimeError {
             status: 404,
             message: "the team runtime does not report tickets".into(),
+        })
+    }
+
+    /// Sets the board's Priority of the ticket `target` names to `priority`, or clears it, as `by` (the org
+    /// member who decided; `by_participant` is their name in the team's runtime). A runtime that cannot take a
+    /// priority answers 404, which is what a runtime that does not implement this answers.
+    async fn prioritize(
+        &self,
+        _team: &HostedTeam,
+        _target: &str,
+        _priority: PriorityChoice,
+        _by: &Id,
+        _by_participant: Option<&str>,
+    ) -> Result<(), RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime does not take priorities".into(),
         })
     }
 }
