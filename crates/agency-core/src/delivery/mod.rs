@@ -20,7 +20,7 @@ pub use kinds::{board_work_type, classify, Kind};
 pub use participants::attribute;
 pub(crate) use period::proto_date;
 pub use period::Period;
-pub use team_share::of_team;
+pub use team_share::{of_team, without_team};
 
 #[cfg(test)]
 mod effort_tests;
