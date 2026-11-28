@@ -59,6 +59,12 @@ pub trait WriteLock: Send + Sync {
 pub trait ConfigStore {
     fn load_config(&self) -> Result<NodeConfig>;
     fn save_config(&self, config: &NodeConfig) -> Result<()>;
+    /// Held, for this process and every other one on this data directory, until the guard is dropped: a writer of
+    /// the configuration takes it before it reads the file and keeps it until it has written it back, so a change by
+    /// another process (a command of the CLI, the node that serves) is neither lost nor overwritten. With `wait` it
+    /// blocks until the holder lets go (a command of the CLI); without, it tries for a couple of seconds and answers
+    /// `None` while another still holds it (the node that serves, which never stalls on a holder that is alive).
+    fn lock_config(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
 }
 
 /// The root keys of the orgs this node is root of, kept apart from its account key: the account key
@@ -567,6 +573,36 @@ pub trait TeamRuntime: Send + Sync {
         Err(RuntimeError {
             status: 404,
             message: "the team runtime does not take priorities".into(),
+        })
+    }
+
+    /// Hands a message the node has checked to the team's runtime, which stores it and puts it into the agent's
+    /// session before it expires (`{}` never means it was read). A runtime that takes no messages (it does not list
+    /// both `message` and `conversation`) answers 404, which is what a runtime that does not implement this answers.
+    async fn message(
+        &self,
+        _team: &HostedTeam,
+        _message: agency_proto::conversation::RuntimeMessage,
+    ) -> Result<(), RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime takes no messages".into(),
+        })
+    }
+
+    /// What became of the messages, and the agents' replies, after the cursor `after`, checked
+    /// (`ConversationFeed::check`): at most `limit` entries, the runtime holding its answer up to `wait_seconds`
+    /// for one. A runtime that takes no messages answers 404.
+    async fn conversation(
+        &self,
+        _team: &HostedTeam,
+        _after: Option<String>,
+        _limit: u32,
+        _wait_seconds: u32,
+    ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime takes no messages".into(),
         })
     }
 }

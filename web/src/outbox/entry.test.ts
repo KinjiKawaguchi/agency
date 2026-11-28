@@ -1,9 +1,9 @@
 import type { Envelope, Signed } from '../api/clientApi'
-import { afterFailure, backoffMs, classify, dueEntries, isPriorityEntry, nextDueAt, priorityKey, sendAgain, type OutboxEntry } from './entry'
+import { afterFailure, backoffMs, classify, dueEntries, kindOfEnvelope, nextDueAt, priorityKey, sendAgain, type OutboxEntry } from './entry'
 
 const envelope = { body: { id: 'e-1' }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>
 const entry = (overrides: Partial<OutboxEntry> = {}): OutboxEntry => ({
-  id: 'e-1', org: 'acme', team: 'app', itemKey: 'acme:app:r-1', itemTitle: 'Ship it?', text: 'Go.', draft: { text: 'Go.', choice: null }, envelope, createdAt: '2026-11-27T01:00:00Z', attempts: 0, phase: 'sending', ...overrides,
+  kind: 'answer', id: 'e-1', org: 'acme', team: 'app', itemKey: 'acme:app:r-1', itemTitle: 'Ship it?', text: 'Go.', draft: { text: 'Go.', choice: null }, envelope, createdAt: '2026-11-27T01:00:00Z', attempts: 0, phase: 'sending', ...overrides,
 })
 const NOW = Date.parse('2026-11-27T01:00:00Z')
 
@@ -63,8 +63,9 @@ describe('a kept decision after a try', () => {
   })
 
   it('names the decisions that set a priority, by the kind of the envelope, and keys them apart from a request’s', () => {
-    expect(isPriorityEntry(entry())).toBe(false)
-    expect(isPriorityEntry({ ...entry(), envelope: { ...envelope, body: { ...envelope.body, kind: 'prioritize' } } })).toBe(true)
+    expect(kindOfEnvelope(envelope)).toBe('answer')
+    expect(kindOfEnvelope({ ...envelope, body: { ...envelope.body, kind: 'judge' } } as unknown as Signed<Envelope>)).toBe('answer')
+    expect(kindOfEnvelope({ ...envelope, body: { ...envelope.body, kind: 'prioritize' } } as unknown as Signed<Envelope>)).toBe('priority')
     expect(priorityKey('acme', 'app', 'app#12')).toBe('priority:acme:app:app#12')
   })
 

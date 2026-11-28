@@ -236,12 +236,12 @@ pub fn org_with_seats(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
 pub fn org_with_hosted_member(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     let mut body = OrgDefinition::successor_of(org, AT.into());
     let browser = AccountKey::from_seed([0x61; 32]).public();
-    let device = Device {
-        id: browser.device_id(),
-        label: "Carol's laptop".into(),
-        public_key: browser,
-        added_at: Timestamp::parse(AT).unwrap(),
-    };
+    let device = Device::new(
+        browser.device_id(),
+        "Carol's laptop".into(),
+        browser,
+        Timestamp::parse(AT).unwrap(),
+    );
     body.people
         .push(Person::hosted(id("carol"), "Carol", vec![device]));
     let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
@@ -484,4 +484,24 @@ pub fn refused_shape_changes(root: &AccountKey, org: &SignedOrg) -> serde_json::
         "moveThatChangesMore": { "before": as_vector(org), "refused": as_vector(&renamed) },
         "backToDepartments": { "before": as_vector(&moved), "refused": as_vector(&back) },
     })
+}
+
+/// The next version of `org`, in which the owner has a phone whose key the hardware keeps, a browser key and a CLI
+/// key in a file, each with its custody.
+pub fn org_with_device_custody(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
+    let mut body = OrgDefinition::successor_of(org, AT.into());
+    let at = || Timestamp::parse(AT).unwrap();
+    let devices = [
+        (0x71, "Phone", agency_proto::Custody::Hardware),
+        (0x72, "Browser", agency_proto::Custody::Browser),
+        (0x73, "CLI", agency_proto::Custody::File),
+    ]
+    .map(|(seed, label, custody)| {
+        let key = AccountKey::from_seed([seed; 32]).public();
+        Device::new(key.device_id(), label.into(), key, at()).with_custody(custody)
+    });
+    body.people[0].devices = devices.to_vec();
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(org, &signed).is_ok());
+    serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
 }

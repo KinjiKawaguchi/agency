@@ -23,12 +23,12 @@ fn vectors_match_testdata() {
         org: id("acme"),
         account: id("alice"),
         op: DeviceOp::Add {
-            device: Box::new(Device {
-                id: id("laptop"),
-                label: "Laptop".into(),
-                public_key: device_key.public(),
-                added_at: Timestamp::parse(AT).unwrap(),
-            }),
+            device: Box::new(Device::new(
+                id("laptop"),
+                "Laptop".into(),
+                device_key.public(),
+                Timestamp::parse(AT).unwrap(),
+            )),
         },
         at: Timestamp::parse(AT).unwrap(),
     };
@@ -71,6 +71,7 @@ fn vectors_match_testdata() {
         "orgWithSeats": org_with_seats(&key, &org),
         "orgWithClaimedSeat": org_with_a_claimed_seat(&key, &org),
         "orgWithHostedMember": org_with_hosted_member(&key, &org),
+        "orgWithDeviceCustody": org_with_device_custody(&key, &org),
         "rootRotation": root_rotation(&key, &org),
         "rootRecovery": root_recovery(&key, &org),
         "orgWithOutcomes": org_with_outcomes(&key, &org),

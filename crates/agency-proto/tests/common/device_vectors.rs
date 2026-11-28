@@ -109,12 +109,12 @@ pub fn device_change_p256() -> serde_json::Value {
         org: id("acme"),
         account: id("alice"),
         op: DeviceOp::Add {
-            device: Box::new(Device {
-                id: id("tablet"),
-                label: "Tablet".into(),
-                public_key: tablet,
-                added_at: at.clone(),
-            }),
+            device: Box::new(Device::new(
+                id("tablet"),
+                "Tablet".into(),
+                tablet,
+                at.clone(),
+            )),
         },
         at: at.clone(),
     };

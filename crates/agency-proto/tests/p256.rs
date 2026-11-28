@@ -132,12 +132,12 @@ fn only_a_device_key_may_be_p256() {
         "account"
     );
 
-    let phone = Device {
-        id: p256.device_id(),
-        label: "iPhone".into(),
-        public_key: p256,
-        added_at: Timestamp::parse(AT).unwrap(),
-    };
+    let phone = Device::new(
+        p256.device_id(),
+        "iPhone".into(),
+        p256,
+        Timestamp::parse(AT).unwrap(),
+    );
     let add = DeviceChange {
         org: id("acme"),
         account: id("bob"),
@@ -158,12 +158,12 @@ fn a_p256_device_signs_a_decision() {
     let key = signing_key(3);
     let phone = public(&key);
     let mut current = org(AccountKey::from_seed([1; 32]).public(), bob.public());
-    current.people[1].devices.push(Device {
-        id: phone.device_id(),
-        label: "iPhone".into(),
-        public_key: phone.clone(),
-        added_at: Timestamp::parse(AT).unwrap(),
-    });
+    current.people[1].devices.push(Device::new(
+        phone.device_id(),
+        "iPhone".into(),
+        phone.clone(),
+        Timestamp::parse(AT).unwrap(),
+    ));
     let body = Envelope {
         id: EnvelopeId::from_bytes([1; 16]),
         kind: EnvelopeKind::Answer,

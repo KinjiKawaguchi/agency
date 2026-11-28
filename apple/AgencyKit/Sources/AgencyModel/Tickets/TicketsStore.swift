@@ -1,4 +1,5 @@
 import AgencyAPI
+import AgencyProtocol
 import Foundation
 import Observation
 
@@ -81,13 +82,29 @@ public final class TicketsStore {
     /// Whether the node has let the owner read the tickets of at least one org. Not while it loads, not on a refusal, not when the node
     /// does not list the capability, and not when the read failed before it ever worked.
     public private(set) var isAvailable = false
+    /// Whether the owner may set a priority here: the node lists the capability `prioritize`, and this device can sign and keep a decision.
+    public private(set) var canPrioritize = false
+    /// Why the last pick of a priority was not sent, in words; `nil` when it was kept or none was made.
+    public private(set) var priorityFailure: String?
+    /// The tickets (`TicketLine.id`) whose pick is being signed now.
+    public private(set) var settingPriority: Set<String> = []
 
     @ObservationIgnored private let source: any TicketsSource
     @ObservationIgnored private let retry: RetryPolicy
     @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private let signer: (any DeskSigner)?
+    @ObservationIgnored private let outbox: DecisionOutbox?
 
-    public init(source: any TicketsSource, retry: RetryPolicy = .standard, now: @escaping @Sendable () -> Date = { Date() }) {
+    /// - Parameters:
+    ///   - signer: signs a pick of a priority with this device's key (Face ID). Without it, or without the outbox that keeps the signed
+    ///     decision until the node has taken it, the screen only reads.
+    public init(
+        source: any TicketsSource, signer: (any DeskSigner)? = nil, outbox: DecisionOutbox? = nil, retry: RetryPolicy = .standard,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.source = source
+        self.signer = signer
+        self.outbox = outbox
         self.retry = retry
         self.now = now
     }
@@ -102,6 +119,7 @@ public final class TicketsStore {
             let me = try await source.me()
             needsSignIn = false
             let about = try await retry.run { try await source.about() }
+            canPrioritize = about.capabilities.contains("prioritize") && signer != nil && outbox != nil
             guard about.capabilities.contains("tickets") else {
                 orgs = []
                 isAvailable = false
@@ -195,6 +213,39 @@ public final class TicketsStore {
             loading = .failed(failure)
         } else {
             loading = .loaded
+        }
+    }
+
+    // MARK: Setting a priority
+
+    /// Sets a ticket's priority: signs the pick (Face ID), keeps the signed decision on the device, and is done; the node is told from the
+    /// outbox, as often as it takes, and the screen reads again once it has. The ticket shows the new value only when the node's answer says
+    /// it: that read can come before the team's node has applied the pick (a team on another node answers it later), and then the next read
+    /// shows it. Only a ticket that has `prioritizeWith` can be picked for, and only one pick of a ticket is kept at a time.
+    public func setPriority(_ choice: PriorityChoice, of ticket: TicketLine) async {
+        guard canPrioritize, let signer, let outbox, let target = ticket.prioritizeWith, !settingPriority.contains(ticket.id) else { return }
+        settingPriority.insert(ticket.id)
+        priorityFailure = nil
+        defer { settingPriority.remove(ticket.id) }
+        let decision = PreparedDecision(priority: choice, target: target, org: ticket.org, team: ticket.team, title: ticket.title)
+        do {
+            let signed = try await signer.sign(decision)
+            let itemID = PendingDecision.priorityItemID(org: ticket.org, team: ticket.team, target: target)
+            try outbox.keep(PendingDecision(itemID: itemID, signed: signed, isComment: false, createdAt: now()))
+            // Sent from the outbox, which the owner is not waiting for; what the node took is read again.
+            Task {
+                await outbox.flush()
+                await refresh()
+            }
+        } catch NodeError.sessionExpired {
+            needsSignIn = true
+            priorityFailure = Ja.Outbox.signInEnded
+        } catch OutboxError.notKept {
+            priorityFailure = Ja.Outbox.notKept
+        } catch OutboxError.alreadyDecided {
+            priorityFailure = Ja.Tickets.alreadyKept
+        } catch {
+            priorityFailure = Ja.Tickets.notSent(DeskStore.reason(error))
         }
     }
 }

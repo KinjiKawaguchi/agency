@@ -29,6 +29,7 @@ fn one(raw: &str, label: &str, kind: PersonKind, role: PersonRole) -> PersonStat
         waiting_on: None,
         status: "idle".into(),
         holding: vec![],
+        talk_with: None,
     }
 }
 
@@ -601,5 +602,113 @@ async fn a_member_label_too_short_to_mean_anything_is_not_looked_for_inside_anot
         !plan.lines.iter().any(|l| l.contains("Warning")),
         "{:?}",
         plan.lines
+    );
+}
+
+fn people_of_app(alice: &Running) -> std::collections::BTreeMap<String, agency_proto::Id> {
+    alice.node.config().teams[0].people.clone()
+}
+
+#[tokio::test]
+async fn after_the_move_no_team_shows_its_runtimes_lead_as_another_than_its_head() {
+    let (alice, memory) = alice().await;
+    with_three_agents(&memory);
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    assert!(
+        plan.lines
+            .iter()
+            .any(|l| l.starts_with("People in this node's config.json")),
+        "the plan says it writes them: {:?}",
+        plan.lines
+    );
+    // The move alone leaves the disagreement the chart marks: the lead is the head, but the node cannot tell.
+    reorganize::move_to_units(&alice.node, &acme(), &plan.change).unwrap();
+    let chart = org_chart(&alice.node, &acme()).await.unwrap();
+    let app = chart.units.iter().find(|u| u.id == id("app")).unwrap();
+    assert_eq!(app.head, Some(id("planner")));
+    assert!(app.runtime_lead.is_some(), "without the map entry: {app:?}");
+
+    // With the entries, the same lead is the head and nothing is marked.
+    let (alice, memory) = common::alice().await;
+    with_three_agents(&memory);
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    reorganize::move_and_name_agents(&alice.node, &acme(), &plan).unwrap();
+    let chart = org_chart(&alice.node, &acme()).await.unwrap();
+    for unit in &chart.units {
+        assert!(unit.runtime_lead.is_none(), "{unit:?}");
+    }
+    let people = people_of_app(&alice);
+    assert_eq!(people.get("planner"), Some(&id("planner")));
+    assert_eq!(
+        people.get("Review Bot"),
+        Some(&id("review-bot")),
+        "by the runtime's own name"
+    );
+    assert!(!people.contains_key("pat"), "a human is no agent");
+}
+
+#[tokio::test]
+async fn a_name_the_map_already_has_keeps_its_entry_and_a_refused_move_writes_none() {
+    let (alice, memory) = alice().await;
+    with_three_agents(&memory);
+    alice
+        .node
+        .update_config(|config| {
+            config.teams[0].people.insert("coder".into(), id("ghost"));
+        })
+        .unwrap();
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    assert!(plan.people.iter().all(|one| one.runtime_name != "coder"));
+    reorganize::move_and_name_agents(&alice.node, &acme(), &plan).unwrap();
+    assert_eq!(
+        people_of_app(&alice).get("coder"),
+        Some(&id("ghost")),
+        "kept as it was"
+    );
+
+    // A second move is refused, and writes no entry.
+    alice
+        .node
+        .update_config(|config| config.teams[0].people.clear())
+        .unwrap();
+    assert!(reorganize::move_and_name_agents(&alice.node, &acme(), &plan).is_err());
+    assert!(
+        people_of_app(&alice).is_empty(),
+        "{:?}",
+        people_of_app(&alice)
+    );
+}
+
+#[tokio::test]
+async fn the_plans_line_of_people_entries_quotes_each_runtime_name_so_that_one_cannot_read_as_two()
+{
+    let (alice, memory) = alice().await;
+    memory.lock().unwrap().people = vec![
+        one(
+            "x\" -> evil, app \"y",
+            "Quoted",
+            PersonKind::Agent,
+            PersonRole::Member,
+        ),
+        one(
+            "back\\slash",
+            "Slash",
+            PersonKind::Agent,
+            PersonRole::Member,
+        ),
+    ];
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    let line = plan
+        .lines
+        .iter()
+        .find(|l| l.starts_with("People in this node's config.json"))
+        .unwrap();
+    assert!(
+        line.contains(r#"app "x\" -> evil, app \"y" -> x-----evil--app--y"#),
+        "{line}"
+    );
+    assert!(
+        line.contains(r#"app "back\\slash" -> back-slash"#),
+        "{line}"
     );
 }

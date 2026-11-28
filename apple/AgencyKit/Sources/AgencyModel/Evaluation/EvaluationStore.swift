@@ -87,6 +87,8 @@ public final class EvaluationStore {
     public private(set) var org: OrgRef?
     public private(set) var days = EvaluationStore.defaultDays
     public private(set) var state: EvaluationState = .loading
+    /// The org's pull requests without a team, from the last answer; `nil` when the node said none, or before it has answered.
+    public private(set) var withoutTeam: WithoutTeamReport?
     public private(set) var effort: EffortState = .loading
     /// How each team's week stands against its weekly budget, by team: what the node says, or why there is none to show.
     public private(set) var budgets: [String: BudgetRead] = [:]
@@ -138,6 +140,7 @@ public final class EvaluationStore {
         chosenOrg = id
         org = next
         state = .loading
+        withoutTeam = nil
         effort = .loading
         budgets = [:]
         await readOrg()
@@ -180,6 +183,7 @@ public final class EvaluationStore {
     private func readOrg() async {
         guard let org else {
             state = .loading
+            withoutTeam = nil
             return
         }
         let (id, days, source, retry) = (org.id, days, source, retry)
@@ -279,7 +283,9 @@ public final class EvaluationStore {
     private func apply(_ read: Fetched<Evaluation>, in org: OrgRef) {
         let outcome: EvaluationState
         switch read {
-        case .answer(let answer): outcome = .ready(reports(answer, of: org), unavailable: notes(answer.unavailable, of: org))
+        case .answer(let answer):
+            outcome = .ready(reports(answer, of: org), unavailable: notes(answer.unavailable, of: org))
+            withoutTeam = answer.withoutTeam.map(WithoutTeamReport.init)
         case .unavailable: outcome = .unavailable
         case .couldNotAnswer(let reason): outcome = .couldNotAnswer(reason)
         case .failed(let reason): outcome = .failed(reason)

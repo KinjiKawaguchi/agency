@@ -54,6 +54,62 @@ describe('evaluation', () => {
     expect(tile('Lead time, pull request').value).toMatch(/\d/)
   })
 
+  /** A node whose evaluation answer has the pull requests without a team: two in `acme/app` for the org, and the first team listing them. */
+  const withPullRequestsWithoutTeam = () => {
+    const node = createMockNode({ evaluation: true })
+    const counts = (feat: number, fix: number) => ({ feat, fix, refactor: 0, docs: 0, test: 0, chore: 0, other: 0 })
+    const client = createApiClient(async (request) => {
+      const answer = await node.handle(request)
+      if (!new URL(request.url).pathname.endsWith('/evaluation')) return answer
+      const body = (await answer.json()) as { teams: Array<Record<string, unknown>>; withoutTeam?: unknown }
+      const repository = { repo: 'acme/app', merged: counts(1, 2), reverts: 1 }
+      const first = body.teams[0]
+      if (first !== undefined) first.withoutTeam = [repository]
+      body.withoutTeam = { merged: counts(1, 2), reverts: 1, byRepository: [repository] }
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    return { node, client }
+  }
+
+  it('draws the org’s pull requests without a team after the teams, by repository and type, with the total', async () => {
+    const { node, client } = withPullRequestsWithoutTeam()
+    renderApp({ path: '/evaluation', node, client })
+    const without = within(await screen.findByRole('region', { name: 'Pull requests without a team' }))
+    const rows = without.getAllByRole('row').map((row) => Array.from(row.querySelectorAll('th, td')).map((cell) => cell.textContent))
+    expect(rows).toEqual([
+      ['Repository', 'Merged', 'By type', 'Reverts'],
+      ['acme/app', '3', 'New feature 1 · Fix 2', '1'],
+      ['All repositories', '3', 'New feature 1 · Fix 2', '1'],
+    ])
+    expect(without.getByText(/Set the team field when you file an issue/)).toBeInTheDocument()
+    const sections = Array.from(document.querySelectorAll('section.ev-team h2')).map((heading) => heading.textContent)
+    expect(sections.indexOf('Pull requests without a team')).toBeGreaterThan(sections.indexOf('App team'))
+  })
+
+  it('says under a team that lists some how many merged in its repositories with no team, and nothing under the others', async () => {
+    const { node, client } = withPullRequestsWithoutTeam()
+    renderApp({ path: '/evaluation', node, client })
+    const app = await section('App team')
+    expect(app.getByText(/^4 more merged in this team’s repositories with no team/)).toBeInTheDocument()
+    const site = await section('Site team')
+    expect(site.queryByText(/with no team/)).not.toBeInTheDocument()
+  })
+
+  it('draws nothing of them when the node leaves them out: no team names a board field', async () => {
+    renderApp({ path: '/evaluation', evaluation: true })
+    await section('App team')
+    expect(screen.queryByRole('region', { name: 'Pull requests without a team' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/with no team/)).not.toBeInTheDocument()
+  })
+
+  it('names them in Japanese with the glossary’s word', async () => {
+    const { node, client } = withPullRequestsWithoutTeam()
+    renderApp({ path: '/evaluation', node, client, locale: 'ja' })
+    const without = within(await screen.findByRole('region', { name: 'チームのないプルリクエスト' }))
+    expect(without.getByText('すべてのリポジトリ')).toBeInTheDocument()
+    expect(screen.getByText(/ほかにチームのないマージが 4 件あります/)).toBeInTheDocument()
+  })
+
   it('reads in Japanese', async () => {
     renderApp({ path: '/evaluation', evaluation: true, locale: 'ja' })
     await screen.findByRole('heading', { level: 2, name: /App/ })

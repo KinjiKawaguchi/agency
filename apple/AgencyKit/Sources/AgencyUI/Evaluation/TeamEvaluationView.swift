@@ -12,6 +12,7 @@ struct TeamEvaluationView: View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Text(report.title).font(.title3.weight(.semibold)).wrapping()
             tiles
+            if let note = report.withoutTeamNote { Text(note).font(.footnote).foregroundStyle(.secondary).wrapping() }
             ForEach(report.charts) { EvaluationChartView(chart: $0, selectedDay: selectedDay) }
             // The owner's extra: after the charts, and only when the node gave participants.
             if let participants = report.participants { ParticipantsView(section: participants).padding(.top, 8) }

@@ -192,12 +192,12 @@ async fn a_key_a_device_of_the_org_or_another_claim_holds_is_refused() {
     let (alice, code) = with_a_link().await;
     // A key of a device the org already has.
     let laptop = key(0x74);
-    let device = agency_proto::org::Device {
-        id: laptop.public().device_id(),
-        label: "Laptop".into(),
-        public_key: laptop.public(),
-        added_at: agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let device = agency_proto::org::Device::new(
+        laptop.public().device_id(),
+        "Laptop".into(),
+        laptop.public(),
+        agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     orgs::amend(&alice.node, &id("acme"), |body| {
         body.people[0].devices.push(device);
         Ok(())

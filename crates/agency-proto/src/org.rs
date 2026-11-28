@@ -243,16 +243,80 @@ impl Person {
 }
 
 /// A key held by one of a person's clients (a browser, a phone, the CLI). Its private key never leaves
-/// that client.
+/// that client. Made with `Device::new`, so a new field gets its default in one place and not in every place
+/// that builds one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
+#[non_exhaustive]
 pub struct Device {
     /// Unique among the person's devices; envelopes name it as their `signer`.
     pub id: Id,
     pub label: String,
     pub public_key: PublicKey,
     pub added_at: Timestamp,
+    /// Where the device's key is kept, as the device that added it said (a signed field, capability
+    /// `deviceCustody`). Left out for a device added before it existed, which counts as `File`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub custody: Option<Custody>,
+}
+
+/// Where a device's key is kept. A message to an agent is taken only from a key no file holds
+/// (docs/protocol.md, "Devices").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Custody {
+    /// A key the platform's hardware keeps and never gives out (the Secure Enclave of the iPhone and the Mac app).
+    Hardware,
+    /// A non-extractable WebCrypto key of a browser.
+    Browser,
+    /// A key in a file (the CLI device).
+    File,
+}
+
+impl Custody {
+    /// Whether no file holds the key: `Hardware` or `Browser`.
+    pub fn is_held_apart(self) -> bool {
+        matches!(self, Self::Hardware | Self::Browser)
+    }
+
+    /// How hard the key is to take: `Hardware` above `Browser` (whose profile the machine's OS user can read)
+    /// above `File`.
+    pub fn rank(self) -> u8 {
+        match self {
+            Self::File => 0,
+            Self::Browser => 1,
+            Self::Hardware => 2,
+        }
+    }
+}
+
+impl Device {
+    /// A device of a person: its id, its label, its public key, and when it was added.
+    pub fn new(id: Id, label: String, public_key: PublicKey, added_at: Timestamp) -> Self {
+        Self {
+            id,
+            label,
+            public_key,
+            added_at,
+            custody: None,
+        }
+    }
+
+    /// The device with where its key is kept.
+    pub fn with_custody(self, custody: Custody) -> Self {
+        Self {
+            custody: Some(custody),
+            ..self
+        }
+    }
+
+    /// Where its key is kept, a device that says nothing counting as a file.
+    pub fn custody(&self) -> Custody {
+        self.custody.unwrap_or(Custody::File)
+    }
 }
 
 /// A team and the node it runs on. Made with `TeamPlace::new`, so a new field gets its default in one place

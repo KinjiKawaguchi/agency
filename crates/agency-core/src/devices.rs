@@ -15,7 +15,7 @@ use agency_proto::client::{
 };
 use agency_proto::clock::OffsetDateTime;
 use agency_proto::clock::{self, Duration};
-use agency_proto::device::{check_device_change, device_change_key};
+use agency_proto::device::{check_device_change, custody_needs_presence, device_change_key};
 use agency_proto::org::{verify_root_successor, SignedOrg};
 use agency_proto::root_change::RootAnswer;
 use agency_proto::{
@@ -224,7 +224,9 @@ pub async fn accept_device_change(
         ));
     }
     let body = changed_body(node, &current, &signed, node.now())?;
-    if must_hold(node, &current) {
+    // A change the root key would sign without presence is still held when it adds or removes a key kept better than
+    // the one that signed it (key custody, docs/protocol.md "Devices"): only the root's presence may approve that.
+    if must_hold(node, &current) || custody_needs_presence(&current.body, &signed).is_some() {
         let change = Box::new(signed);
         return hold(node, org, RootChange::Device { change });
     }
@@ -439,12 +441,12 @@ fn add_change(
 ) -> Result<Signed<DeviceChange>> {
     let at =
         Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
-    let device = Device {
-        id: public_key.device_id(),
-        label: label.to_owned(),
-        public_key: public_key.clone(),
-        added_at: at.clone(),
-    };
+    let device = Device::new(
+        public_key.device_id(),
+        label.to_owned(),
+        public_key.clone(),
+        at.clone(),
+    );
     let change = DeviceChange {
         org: org.clone(),
         account: node.account(),

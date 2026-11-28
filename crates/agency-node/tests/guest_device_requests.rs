@@ -73,12 +73,12 @@ async fn waiting(running: &Running, email: &str) -> Vec<String> {
 /// A second hosted member, dave, with his own guest record and one device.
 fn add_dave(running: &Running) {
     let laptop = key(0x91);
-    let device = Device {
-        id: laptop.public().device_id(),
-        label: "Laptop".into(),
-        public_key: laptop.public(),
-        added_at: Timestamp::parse(&running.node.now_text()).unwrap(),
-    };
+    let device = Device::new(
+        laptop.public().device_id(),
+        "Laptop".into(),
+        laptop.public(),
+        Timestamp::parse(&running.node.now_text()).unwrap(),
+    );
     orgs::amend(&running.node, &id("acme"), |body| {
         body.people
             .push(Person::hosted(id("dave"), "Dave", vec![device]));
@@ -169,12 +169,12 @@ async fn the_guest_approves_with_its_device_and_the_new_device_then_decides_as_i
     let phone = key(0x82);
     assert_eq!(asked["deviceId"], phone.public().device_id().as_str());
 
-    let device = Device {
-        id: phone.public().device_id(),
-        label: "Phone".into(),
-        public_key: phone.public(),
-        added_at: Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let device = Device::new(
+        phone.public().device_id(),
+        "Phone".into(),
+        phone.public(),
+        Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     let change = DeviceChange {
         org: id("acme"),
         account: id("carol"),

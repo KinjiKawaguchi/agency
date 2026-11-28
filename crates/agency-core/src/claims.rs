@@ -362,13 +362,15 @@ pub async fn confirm(node: &Node, org: &Id, seat: &Id, pairing: &str) -> Result<
     let doc = if is_hosted_already {
         doc
     } else {
-        let device = Device {
-            id: redemption.public_key.device_id(),
-            label: redemption.label.clone(),
-            public_key: redemption.public_key.clone(),
-            added_at: Timestamp::parse(&node.now_text())
+        let device = Device::new(
+            redemption.public_key.device_id(),
+            redemption.label.clone(),
+            redemption.public_key.clone(),
+            Timestamp::parse(&node.now_text())
                 .map_err(|error| Error::internal(error.to_string()))?,
-        };
+        )
+        // A claim link is redeemed in a browser, with a key it does not let out; the root signs the version.
+        .with_custody(agency_proto::Custody::Browser);
         crate::seats::host_seat(node, org, seat, device, &record.email)?
     };
     record.state = ClaimState::Confirmed(redemption);
@@ -457,13 +459,13 @@ async fn hold_confirmation(
         .find(|one| &one.id == seat)
         .map(|one| one.label.clone())
         .ok_or_else(|| Error::new(ErrorKind::Conflict, "that seat is not in the org any more"))?;
-    let device = Device {
-        id: redemption.public_key.device_id(),
-        label: redemption.label,
-        public_key: redemption.public_key,
-        added_at: Timestamp::parse(&node.now_text())
-            .map_err(|error| Error::internal(error.to_string()))?,
-    };
+    let device = Device::new(
+        redemption.public_key.device_id(),
+        redemption.label,
+        redemption.public_key,
+        Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?,
+    )
+    .with_custody(agency_proto::Custody::Browser);
     let change = RootChange::ClaimSeat {
         seat: seat.clone(),
         seat_label,
