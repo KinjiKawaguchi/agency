@@ -101,14 +101,18 @@ pub fn is_conversation_text(text: &str, max: usize) -> bool {
             .all(|c| matches!(c, '\n' | '\t') || !(c.is_control() || is_hidden_char(c)))
 }
 
-/// A participant's `talkWith`, the target a message names: 1 to 120 bytes of ASCII letters, digits, `.`, `_` and
-/// `-`. It is an envelope's target rule without `#`, so that one value fits a path, the signed body and a push
-/// payload; a runtime whose participant's name does not fit gives another (`m-` and a hash of it).
+/// A participant's `talkWith`, the target a message names: 1 to 120 bytes, a letter or a digit first, then letters,
+/// digits, `_` and `-`. It is one segment of a client's URL path, so it holds no `#` (which ends a path) and no `.`
+/// (so that it is never `.` or `..`, which a URL parser resolves, whatever a client encodes); the same value fits the
+/// signed body and a push payload. A runtime whose participant's name does not fit gives another (`m-` and a hash of
+/// it).
 pub fn is_talk_with(raw: &str) -> bool {
+    let mut bytes = raw.bytes();
     (1..=120).contains(&raw.len())
-        && raw
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        && bytes
+            .next()
+            .is_some_and(|first| first.is_ascii_alphanumeric())
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
 }
 
 /// The id of an entry of a conversation (a reply): 1 to 64 characters of `a-z`, `0-9`, and `-`, as an activity
@@ -180,10 +184,23 @@ mod tests {
         assert_eq!(bad.validate(), Err("malformed agent".into()));
         bad.to = "a".repeat(121);
         assert!(bad.validate().is_err());
-        bad.to = "Agency.Talk_2-x".into();
+        bad.to = "Agency_Talk-2".into();
         assert_eq!(bad.validate(), Ok(()));
         bad.to = String::new();
         assert!(bad.validate().is_err());
+    }
+
+    #[test]
+    fn a_talk_with_is_one_path_segment_that_no_url_parser_resolves() {
+        for unsafe_one in [
+            "..", ".", "a.b", "-lead", "_lead", "lead#2", "lead/2", "lead%2F2", "lead?x",
+        ] {
+            assert!(!is_talk_with(unsafe_one), "{unsafe_one}");
+        }
+        for safe in ["lead", "Lead", "m-0a1b2c3d4e5f", "swe_1", "7"] {
+            assert!(is_talk_with(safe), "{safe}");
+        }
+        assert!(is_talk_with(&"a".repeat(120)));
     }
 
     #[test]
