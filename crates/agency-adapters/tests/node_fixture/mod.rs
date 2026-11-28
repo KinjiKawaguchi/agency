@@ -95,6 +95,7 @@ pub fn bare(account: &str) -> Fixture {
         notifier: Arc::new(NoNotifier),
         journal: Arc::new(agency_adapters::memory::NoJournal),
         root_keys: Arc::new(agency_adapters::memory::MemoryRootKeys::default()),
+        sequencer_keys: Arc::new(agency_adapters::memory::MemorySequencerKeys::default()),
     };
     let node = Node::open(ports, key).unwrap();
     Fixture {

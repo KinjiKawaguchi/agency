@@ -3,8 +3,12 @@
 //! what became of it with the agent's replies, for each member, team and agent: the last `MOST_PER_CONVERSATION` entries
 //! and at most `KEPT_DAYS` days. No log line, metric or error carries a message's or a reply's text.
 mod accept;
+mod keep;
+pub mod refusal;
 
 pub use accept::{accept_message, MESSAGES_PER_HOUR};
+pub(crate) use keep::{apply_here, settled};
+pub use keep::{keep_message, Kept, MOST_WAITING_PER_TEAM};
 
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::{EnvelopeId, Id};
@@ -28,6 +32,13 @@ pub struct ConversationRecord {
     /// When this node took it, by its own clock: what the rate counts.
     pub taken_at: String,
     pub entry: RecordEntry,
+}
+
+impl ConversationRecord {
+    /// Whether this is the message `id`.
+    pub fn is_message(&self, id: &EnvelopeId) -> bool {
+        matches!(&self.entry, RecordEntry::Message { id: kept, .. } if kept == id)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -38,6 +38,7 @@ extension RouteTemplates {
         "POST /api/devices/requests",
         "POST /api/orgs/{org}/outcomes/observations",
         "POST /api/orgs/{org}/teams/{team}/envelopes",
+        "POST /api/orgs/{org}/teams/{team}/messages",
         "POST /api/push/subscriptions",
         "POST /api/push/tokens",
     ]

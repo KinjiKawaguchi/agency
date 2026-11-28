@@ -3,7 +3,7 @@
 //! unknown org, a non-member, an unknown or removed device and a wrong signature are all refused like an unknown team);
 //! that the team runs here; its freshness; that the member is the team's owner; that its id was not taken before; the
 //! rate; and that the team's runtime offers that agent now. Only then is the runtime given its words.
-use super::{pruned, ConversationRecord, MessageState, RecordEntry};
+use super::{pruned, refusal, ConversationRecord, MessageState, RecordEntry};
 use crate::config::HostedTeam;
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
@@ -104,9 +104,7 @@ fn checked(
     let message = &signed.body;
     message.validate().map_err(Error::bad_request)?;
     if &message.org != org || &message.team != team {
-        return Err(Error::bad_request(
-            "the message's org and team differ from where it was sent",
-        ));
+        return Err(Error::bad_request(refusal::MISPLACED));
     }
     let doc = node.store().load_org(org);
     let (person, custody) = signer(doc.as_ref(), signed)?;
@@ -119,9 +117,7 @@ fn checked(
         )));
     };
     if !message.is_fresh(node.now()) {
-        return Err(Error::bad_request(
-            "the message expired, or its time is too far ahead",
-        ));
+        return Err(Error::bad_request(refusal::NOT_FRESH));
     }
     check_owner(&hosted, &person.id)?;
     check_custody(&hosted, custody)?;
@@ -166,39 +162,29 @@ fn check_custody(hosted: &HostedTeam, custody: Custody) -> Result<()> {
     let taken = hosted.talk_custody().map_err(|why| {
         Error::new(
             ErrorKind::Forbidden,
-            format!("this team takes no messages now: {why}"),
+            format!("{}: {why}", refusal::TAKES_NONE),
         )
     })?;
     if taken.contains(&custody) {
         return Ok(());
     }
-    Err(Error::new(
-        ErrorKind::Forbidden,
-        "this device cannot write to agents: its key is not kept as this team takes",
-    ))
+    Err(Error::new(ErrorKind::Forbidden, refusal::CUSTODY))
 }
 
 /// What the writer is told of a runtime's refusal: the node's own words, and the runtime's one reason word when it is one
 /// of the protocol's (docs/protocol.md, "agency-runtime/1"); never the runtime's own text.
 fn message_refusal(error: agency_proto::runtime::RuntimeError) -> Error {
-    const REASONS: [&str; 7] = [
-        "signature",
-        "device",
-        "custody",
-        "owner",
-        "definition",
-        "expired",
-        "malformed",
-    ];
     match error.status {
         400 => {
-            let reason = REASONS.into_iter().find(|word| *word == error.message);
+            let reason = refusal::RUNTIME_REASONS
+                .into_iter()
+                .find(|word| *word == error.message);
             Error::bad_request(match reason {
-                Some(word) => format!("the team's runtime refused the message: {word}"),
-                None => "the team's runtime refused the message".to_owned(),
+                Some(word) => format!("{}: {word}", refusal::RUNTIME_REFUSED),
+                None => refusal::RUNTIME_REFUSED.to_owned(),
             })
         }
-        404 => Error::not_found("no agent of this team takes messages at that target"),
+        404 => Error::not_found(refusal::NO_AGENT),
         _ => Error::new(
             ErrorKind::Unavailable,
             "the team's runtime cannot take the message now",
@@ -213,10 +199,7 @@ fn check_owner(hosted: &HostedTeam, person: &Id) -> Result<()> {
     if &hosted.owner == person {
         return Ok(());
     }
-    Err(Error::new(
-        ErrorKind::Forbidden,
-        "only the owner of this team writes to its agents",
-    ))
+    Err(Error::new(ErrorKind::Forbidden, refusal::OWNER_ONLY))
 }
 
 /// At most `MESSAGES_PER_HOUR` messages from one member to one team in the last hour.
@@ -248,9 +231,7 @@ async fn check_agent(node: &Node, hosted: &HostedTeam, to: &str) -> Result<()> {
     if is_offered {
         return Ok(());
     }
-    Err(Error::not_found(
-        "no agent of this team takes messages at that target",
-    ))
+    Err(Error::not_found(refusal::NO_AGENT))
 }
 
 /// What the runtime is given: the message as the device signed it, the org's definition as this node holds it (the
