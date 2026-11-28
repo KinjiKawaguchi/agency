@@ -515,6 +515,10 @@ async fn the_client_fixtures_are_what_the_node_answers() {
     );
     answers.push(("org-in-units", read(&alice, "/api/orgs/acme").await));
     answers.push((
+        "org-members-in-units",
+        read(&alice, "/api/orgs/acme/members").await,
+    ));
+    answers.push((
         "org-chart-in-units",
         read(&alice, "/api/orgs/acme/chart").await,
     ));

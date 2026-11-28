@@ -155,6 +155,20 @@ impl OrgDefinition {
         }
     }
 
+    /// The department a member is shown in: the nearest unit at or above their place that is not a team
+    /// (`group_at_or_above`), which a reader written for departments and teams knows. In a definition with
+    /// departments it is their department.
+    pub fn department_of(&self, person: &Person) -> Option<Id> {
+        self.unit_of(person)
+            .and_then(|unit| self.group_at_or_above(&unit))
+    }
+
+    /// The department a seat is shown in, as `department_of`.
+    pub fn seat_department(&self, seat: &Seat) -> Option<Id> {
+        self.seat_unit(seat)
+            .and_then(|unit| self.group_at_or_above(&unit))
+    }
+
     /// `person` in `unit` (or in none), written in the field of this definition's shape. Every command that
     /// places a member goes through it, so a member added to an org written in units is never given a department.
     pub fn person_in(&self, person: Person, unit: Option<Id>) -> Person {
