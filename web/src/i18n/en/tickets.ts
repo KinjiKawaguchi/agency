@@ -28,14 +28,5 @@ export const tickets = {
     placeholder: 'Set the priority…',
     clear: 'Clear it (take the epic’s)',
     notSent: (reason: string) => `Could not send the priority: ${reason}`,
-    // What the team's node said when it refused, in words of this page.
-    refusals: {
-      harness: 'The team’s harness cannot take priorities yet.',
-      owner: 'Only the owner of the team sets a priority.',
-      newer: 'A newer decision for this ticket was already applied.',
-    },
-    // The decision log's row for a priority.
-    logged: (ticket: string, priority: string) => `Set the priority of ${ticket} to ${priority}.`,
-    loggedClear: (ticket: string) => `Cleared the priority of ${ticket}.`,
   },
 } as const

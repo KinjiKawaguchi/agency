@@ -19,7 +19,7 @@ function Entry({ entry }: { entry: OutboxEntry }) {
   const title = printable(entry.itemTitle)
   // A refusal of a priority that the page has words for is told in them; any other is shown as the node or the browser said it.
   const refusal = isPriorityEntry(entry) ? refusalOf(entry.status, entry.reason) : undefined
-  const failedReason = refusal === undefined ? (entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */) : t.tickets.set.refusals[refusal]
+  const failedReason = refusal === undefined ? (entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */) : text.priorityRefusals[refusal]
   return (
     <li className={`tray-entry is-${entry.phase}`}>
       <span className="tray-title">{title}</span>

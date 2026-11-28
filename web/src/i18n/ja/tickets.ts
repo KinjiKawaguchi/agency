@@ -29,14 +29,5 @@ export const tickets: Messages['tickets'] = {
     placeholder: '優先度を決める…',
     clear: '外す(エピックのものに従う)',
     notSent: (reason) => `優先度を送れませんでした: ${reason}`,
-    // チームのノードが断ったときの言葉(この画面の言葉で)。
-    refusals: {
-      harness: 'このチームのハーネスは、まだ優先度を受け付けません。',
-      owner: '優先度を決められるのは、チームの既定の回答者だけです。',
-      newer: 'このチケットには、より新しい決定がすでに適用されています。',
-    },
-    // 決定の記録の行。
-    logged: (ticket, priority) => `${ticket} の優先度を「${priority}」にしました。`,
-    loggedClear: (ticket) => `${ticket} の優先度を外しました。`,
   },
 }

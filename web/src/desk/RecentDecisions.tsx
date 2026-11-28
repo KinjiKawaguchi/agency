@@ -40,9 +40,9 @@ const NAMED_PRIORITIES = ['highest', 'high', 'medium', 'low', 'deferred'] as con
 /** The log's words for a priority decision: set, or cleared; a priority the page has no name for is told as the node kept it. */
 function priorityLine(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry): string | null {
   if (entry.choice === undefined) return null
-  if (entry.choice === 'none') return t.tickets.set.loggedClear(entry.target)
+  if (entry.choice === 'none') return t.desk.recent.priorityCleared(entry.target)
   const named = NAMED_PRIORITIES.find((one) => one === entry.choice)
-  return t.tickets.set.logged(entry.target, named === undefined ? entry.choice : t.tickets.priorities[named])
+  return t.desk.recent.prioritySet(entry.target, named === undefined ? entry.choice : t.desk.recent.priorityNames[named])
 }
 
 function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: string }) {
