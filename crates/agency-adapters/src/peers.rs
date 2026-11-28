@@ -213,6 +213,15 @@ impl Peers for HttpPeers {
         self.get_signed(node, path, auth).await
     }
 
+    async fn get_conversations(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_proto::conversation::ConversationFeed, PeerError> {
+        self.get_signed(node, path, auth).await
+    }
+
     async fn get_about(&self, node: &str, path: &str, auth: &ReadAuth) -> Result<About, PeerError> {
         self.get_signed(node, path, auth).await
     }

@@ -3,43 +3,14 @@
 mod common;
 
 use agency_adapters::peers::read_headers;
-use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::conversations::{read_runtime, MessageState, RecordEntry};
 use agency_core::outbox::deliver_due;
 use agency_core::read_auth::{sign_for_peer, sign_read};
-use agency_proto::conversation::{ConversationEntry, ConversationEntryKind, ConversationFeed};
-use agency_proto::{AccountKey, EnvelopeId, Id, Timestamp};
-use common::talk::{agent, place_web_at, ready, send, written, Memory, MESSAGES};
-use common::{id, joined, joined_bob, memory_runtime, node, Running};
+use agency_proto::conversation::{ConversationEntryKind, ConversationFeed};
+use agency_proto::{AccountKey, EnvelopeId, Id};
+use common::talk::{delivered, ready, remote, reply, send, written, Memory, MESSAGES};
+use common::{id, joined_bob, Running};
 use reqwest::{Client, StatusCode};
-
-fn entry(alice: &Running, kind: ConversationEntryKind, name: &str) -> ConversationEntry {
-    ConversationEntry {
-        id: name.into(),
-        at: Timestamp::parse(&alice.node.now_text()).unwrap(),
-        kind,
-        member: id("alice"),
-        participant: "lead".into(),
-        message: None,
-        in_reply_to: vec![],
-        text: None,
-    }
-}
-
-fn delivered(alice: &Running, message: &EnvelopeId) -> ConversationEntry {
-    ConversationEntry {
-        message: Some(message.clone()),
-        ..entry(alice, ConversationEntryKind::Delivered, "e-1")
-    }
-}
-
-fn reply(alice: &Running, name: &str, answers: &EnvelopeId) -> ConversationEntry {
-    ConversationEntry {
-        in_reply_to: vec![answers.clone()],
-        text: Some("On it".into()),
-        ..entry(alice, ConversationEntryKind::Reply, name)
-    }
-}
 
 /// A message from alice's phone, taken by her node and handed to the team's runtime.
 async fn handed(alice: &Running, phone: &AccountKey) -> EnvelopeId {
@@ -75,26 +46,6 @@ async fn read(
     }
     let response = request.send().await.unwrap();
     (response.status(), response.text().await.unwrap())
-}
-
-/// Alice's node, and bob's, which runs `web` for her (she owns it), with the agent `lead`; the org's latest version is
-/// on bob's node.
-async fn remote() -> (Running, Running, Memory, AccountKey) {
-    let (alice, _, phone) = ready().await;
-    let (runtime, memory) = memory_runtime();
-    let bob = joined(&alice, node("bob", runtime).await).await;
-    bob.node
-        .update_config(|config| {
-            let command = RuntimeCommand::of(vec!["/nonexistent".into()]);
-            config
-                .teams
-                .push(HostedTeam::new(id("acme"), id("web"), id("alice"), command))
-        })
-        .unwrap();
-    place_web_at(&alice, &bob.url());
-    deliver_due(&alice.node).await.unwrap();
-    memory.lock().unwrap().people = vec![agent("lead")];
-    (alice, bob, memory, phone)
 }
 
 /// Alice's home node's read of her own entries of `web` on bob's node, a second after the last.

@@ -1,8 +1,13 @@
-//! The background reads of the conversations of the teams this node runs: each team on its own cadence
-//! (`conversations::cadence` and `due_wait`), one read of a team at a time, so a runtime that holds its answer for a
-//! reply holds back no other team's. No log line holds a message's or a reply's text.
+//! The background reads of conversations: for each team this node runs, its runtime's (`read_runtime`); for each team
+//! on another node that this node's account wrote to, the account's own entries from the team's node
+//! (`read_team_node`). Each team is read on its own cadence (`conversations::cadence`), one read of a team at a time, so
+//! a runtime that holds its answer for a reply holds back no other team's. A read that brings a reply runs the push
+//! pass at once, so that the member is told within seconds. No log line holds a message's or a reply's text.
 use agency_adapters::logging::Logger;
-use agency_core::conversations::{cadence, due_wait, read_runtime, RuntimeRead};
+use agency_core::conversations::{
+    cadence, due_wait, is_team_node_due, read_runtime, read_team_node, RuntimeRead,
+};
+use agency_core::push::notify_waiting;
 use agency_core::Node;
 use agency_proto::Id;
 use std::collections::HashMap;
@@ -22,21 +27,24 @@ struct TeamReads {
 
 type Reads = Arc<Mutex<HashMap<(Id, Id), TeamReads>>>;
 
+/// What a due read reads.
+#[derive(Clone, Copy, Debug)]
+enum Source {
+    /// The team's runtime, which may hold its answer this many seconds.
+    Runtime(u32),
+    /// The team's node, for this node's account's own entries.
+    TeamNode,
+}
+
 /// Starts the reads; they run until the process ends.
 pub fn start(node: Arc<Node>, logger: Logger) {
     let reads: Reads = Arc::default();
     tokio::spawn(async move {
         loop {
             for (org, team) in teams(&node) {
-                if let Some(wait) = due(&node, &reads, &org, &team) {
-                    tokio::spawn(read(
-                        node.clone(),
-                        logger.clone(),
-                        reads.clone(),
-                        org,
-                        team,
-                        wait,
-                    ));
+                if let Some(source) = due(&node, &reads, &org, &team) {
+                    let (node, logger, reads) = (node.clone(), logger.clone(), reads.clone());
+                    tokio::spawn(read(node, logger, reads, org, team, source));
                 }
             }
             tokio::time::sleep(LOOK_EVERY).await;
@@ -44,17 +52,37 @@ pub fn start(node: Arc<Node>, logger: Logger) {
     });
 }
 
+/// The teams this node runs, and every team of the orgs this node's account is a member of: a team elsewhere is read
+/// only once the account wrote to it (its cadence is `Quiet` until then).
 fn teams(node: &Node) -> Vec<(Id, Id)> {
-    node.config()
+    let account = node.account();
+    let here = node
+        .config()
         .teams
         .iter()
         .filter(|one| node.runs_here(&one.org, &one.team))
         .map(|one| (one.org.clone(), one.team.clone()))
-        .collect()
+        .collect::<Vec<_>>();
+    let elsewhere = node
+        .store()
+        .orgs()
+        .into_iter()
+        .filter(|doc| doc.body.member(&account).is_some())
+        .flat_map(|doc| {
+            let org = doc.body.org.clone();
+            doc.body
+                .teams()
+                .map(|team| (org.clone(), team.id.clone()))
+                .collect::<Vec<_>>()
+        });
+    let mut all: Vec<(Id, Id)> = here.into_iter().chain(elsewhere).collect();
+    all.sort();
+    all.dedup();
+    all
 }
 
-/// How long the runtime may hold its answer, when the team is due; the team is then marked as being read.
-fn due(node: &Node, reads: &Reads, org: &Id, team: &Id) -> Option<u32> {
+/// What the team's due read reads, when it is due; the team is then marked as being read.
+fn due(node: &Node, reads: &Reads, org: &Id, team: &Id) -> Option<Source> {
     let mut all = reads.lock().ok()?;
     let one = all
         .get(&(org.clone(), team.clone()))
@@ -65,7 +93,13 @@ fn due(node: &Node, reads: &Reads, org: &Id, team: &Id) -> Option<u32> {
     }
     let how = cadence(&node.store().conversation(org, team), node.now());
     let since = one.ended.map(|ended| ended.elapsed().as_secs());
-    let wait = due_wait(how, since, one.failures)?;
+    let source = if node.runs_here(org, team) {
+        Source::Runtime(due_wait(how, since, one.failures)?)
+    } else if is_team_node_due(how, since, one.failures) {
+        Source::TeamNode
+    } else {
+        return None;
+    };
     all.insert(
         (org.clone(), team.clone()),
         TeamReads {
@@ -73,18 +107,17 @@ fn due(node: &Node, reads: &Reads, org: &Id, team: &Id) -> Option<u32> {
             ..one
         },
     );
-    Some(wait)
+    Some(source)
 }
 
-async fn read(node: Arc<Node>, logger: Logger, reads: Reads, org: Id, team: Id, wait: u32) {
-    let result = read_runtime(&node, &org, &team, wait).await;
+async fn read(node: Arc<Node>, logger: Logger, reads: Reads, org: Id, team: Id, source: Source) {
+    let result = match source {
+        Source::Runtime(wait) => read_runtime(&node, &org, &team, wait).await,
+        Source::TeamNode => read_team_node(&node, &org, &team).await,
+    };
     let is_ok = result.is_ok();
     match result {
-        Ok(RuntimeRead { dropped, .. }) if dropped > 0 => logger.warn(
-            "conversations",
-            &format!("{org}/{team}: dropped {dropped} entries of the runtime's that this node did not hand over"),
-        ),
-        Ok(_) => {}
+        Ok(read) => noted(&node, &logger, &org, &team, read).await,
         Err(error) => logger.warn("conversations", &format!("{org}/{team}: {}", error.message)),
     }
     if let Ok(mut all) = reads.lock() {
@@ -99,5 +132,21 @@ async fn read(node: Arc<Node>, logger: Logger, reads: Reads, org: Id, team: Id, 
             failures,
         };
         all.insert((org, team), next);
+    }
+}
+
+/// Logs what a read dropped, and runs the push pass when it brought a reply.
+async fn noted(node: &Node, logger: &Logger, org: &Id, team: &Id, read: RuntimeRead) {
+    if read.dropped > 0 {
+        let dropped = read.dropped;
+        logger.warn(
+            "conversations",
+            &format!("{org}/{team}: dropped {dropped} entries that are about no message this node handed over or sent"),
+        );
+    }
+    if read.replies > 0 {
+        if let Err(error) = notify_waiting(node).await {
+            logger.warn("push", &format!("telling of a reply failed: {error}"));
+        }
     }
 }
