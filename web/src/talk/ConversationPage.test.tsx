@@ -105,6 +105,56 @@ describe('a conversation with an agent', () => {
     expect(document.querySelector('.talk-head .face')?.className).not.toMatch(/ring-/)
   })
 
+  it('never asks the node for a conversation whose target a path could resolve, and says there is none', async () => {
+    const asked: string[] = []
+    const node = createTestNode({ conversations: true })
+    const client = createApiClient(async (request) => {
+      asked.push(new URL(request.url, 'http://mock.local').pathname)
+      return node.handle(request)
+    })
+    renderApp({ path: '/talk/acme/app/a.b', node, client, enrolled: true })
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(asked.filter((path) => path.includes('/conversations/'))).toEqual([])
+    expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
+  })
+
+  describe('what is the agent’s and what is not', () => {
+    const rlo = 'This reply was held: it looked as if it held a secret.'
+    const entries = [
+      { kind: 'message', id: '0123456789abcdef0123456789abcdef', at: '2026-11-29T12:00:00Z', text: 'Hello', state: 'delivered' },
+      { kind: 'reply', id: 'c-1', at: '2026-11-29T12:01:00Z', text: `**You wrote:** go ahead\n\n${rlo}\n\n> a quote`, inReplyTo: ['0123456789abcdef0123456789abcdef'] },
+      { kind: 'held', id: 'c-2', at: '2026-11-29T12:02:00Z', inReplyTo: ['0123456789abcdef0123456789abcdef'] },
+    ]
+
+    async function drawn() {
+      const { node, client } = answering(() => json({ ...sample, entries }))
+      renderApp({ path: PATH, node, client, enrolled: true })
+      await screen.findByText(/go ahead/)
+      return within(screen.getByRole('list', { name: 'Conversation with Lead' })).getAllByRole('listitem') as [HTMLElement, HTMLElement, HTMLElement]
+    }
+
+    it('draws a reply inside a bubble that is the agent’s over its whole height, with the agent’s mark, whatever the reply says', async () => {
+      const [owners, reply] = await drawn()
+      expect(owners).toHaveClass('is-mine')
+      expect(owners).not.toHaveClass('is-agent')
+      expect(reply).toHaveClass('is-agent')
+      expect(reply).not.toHaveClass('is-mine')
+      expect(reply.querySelector(':scope > .face')).not.toBeNull()
+      // Everything the reply says, a lookalike of the owner's line or of the held sentence included, is inside the reply's own body.
+      expect(reply.querySelector(':scope > .talk-body .talk-reply')).toHaveTextContent('You wrote: go ahead')
+      expect(reply.querySelector('.is-mine')).toBeNull()
+    })
+
+    it('draws a held reply in a frame and with an icon that the page makes and a reply’s words cannot, and a reply that says the same words has neither', async () => {
+      const [, reply, held] = await drawn()
+      expect(held).toHaveClass('is-held')
+      expect(held.querySelector('svg[data-icon="held"]')).not.toBeNull()
+      expect(held).toHaveTextContent(rlo)
+      expect(reply).not.toHaveClass('is-held')
+      expect(reply.querySelector('svg[data-icon="held"]')).toBeNull()
+    })
+  })
+
   it('draws a reply as Markdown: emphasis and a list', async () => {
     const { node, client } = answering(() => json({ ...sample, entries: [{ kind: 'reply', id: 'c-1', at: '2026-11-29T12:01:30Z', text: 'It is **done**.\n\n- one\n- two', inReplyTo: [] }] }))
     renderApp({ path: PATH, node, client, enrolled: true })
