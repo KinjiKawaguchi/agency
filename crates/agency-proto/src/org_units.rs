@@ -211,5 +211,84 @@ pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), Str
     Ok(())
 }
 
+/// The definition written in units that says what `definition`, written with departments and teams, says: its
+/// departments become units with no team, in their order, then its teams become units with a team, in their
+/// order, each under its department; the department of each person and seat becomes its unit. It has no agents
+/// and names no head, so the org's head stays the root's person. This order is part of the protocol: the version
+/// that moves an org to units is exactly this, and every node works it out the same way (docs/protocol.md, "Org
+/// definition"). A department and a team that share an id can't be one unit each, so such an org is refused,
+/// never renamed.
+pub fn lift(definition: &crate::org::OrgDefinition) -> Result<crate::org::OrgDefinition, String> {
+    if definition.shape.is_some() {
+        return Err("the definition is already written in units".into());
+    }
+    if let Some(team) = definition
+        .teams
+        .iter()
+        .find(|team| definition.departments.iter().any(|one| one.id == team.id))
+    {
+        return Err(format!(
+            "department {0} and team {0} share an id; give the department another id first",
+            team.id
+        ));
+    }
+    let departments = definition.departments.iter().map(|department| {
+        OrgUnit::new(department.id.clone(), department.label.clone())
+            .with_parent(department.parent.clone())
+            .with_head(department.head.clone())
+    });
+    let teams = definition.teams.iter().map(|team| {
+        OrgUnit::new(team.id.clone(), team.label.clone())
+            .with_parent(team.department.clone())
+            .with_team(team.node.clone())
+            .with_plan(team.plan.clone())
+    });
+    let mut lifted = definition.clone();
+    lifted.shape = Some(UNIT_SHAPE);
+    lifted.units = departments.chain(teams).collect();
+    lifted.departments = vec![];
+    lifted.teams = vec![];
+    for person in &mut lifted.people {
+        person.unit = person.department.take();
+    }
+    for seat in &mut lifted.seats {
+        seat.unit = seat.department.take();
+    }
+    Ok(lifted)
+}
+
+/// Whether `next` may follow `now` as far as their shapes go. A definition written in units is followed only by
+/// one written in units, and one written with departments and teams by either: by its own shape, or once, by the
+/// version that moves it to units, which is exactly its lift with the next version, link and time, signed by the
+/// root key.
+pub(crate) fn check_shape_change(
+    now: &crate::org::OrgDefinition,
+    next: &crate::org::OrgDefinition,
+    is_signed_by_root: bool,
+) -> Result<(), String> {
+    match (now.shape, next.shape) {
+        (Some(_), None) => {
+            Err("a definition written in units is followed only by one in units".into())
+        }
+        (None, Some(_)) => {
+            if !is_signed_by_root {
+                return Err("only the root key moves an org to units".into());
+            }
+            let mut expected = lift(now)?;
+            expected.version = next.version;
+            expected.prev = next.prev.clone();
+            expected.at = next.at.clone();
+            if &expected != next {
+                return Err(
+                    "the version that moves an org to units changes nothing else: it is the lift of the one before"
+                        .into(),
+                );
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests;
