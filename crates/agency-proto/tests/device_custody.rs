@@ -127,7 +127,7 @@ fn a_device_that_states_no_custody_counts_as_a_file() {
 }
 
 #[test]
-fn a_key_held_apart_adds_another_at_once() {
+fn a_hardware_key_adds_any_key_at_once() {
     let (phone_key, phone) = device(6, Some(Custody::Hardware));
     let current = org_with(vec![phone.clone()]);
     for custody in [Custody::Hardware, Custody::Browser, Custody::File] {
@@ -156,7 +156,7 @@ fn a_file_device_cannot_take_a_key_held_apart_away_without_the_root() {
 }
 
 #[test]
-fn a_key_held_apart_removes_any_device_at_once() {
+fn a_hardware_key_removes_any_device_at_once() {
     let (phone_key, phone) = device(11, Some(Custody::Hardware));
     let (_, browser) = device(12, Some(Custody::Browser));
     let (_, cli) = device(13, Some(Custody::File));
@@ -185,6 +185,37 @@ fn no_change_makes_a_listed_key_another_custody() {
     assert!(
         !error.is_empty(),
         "the key is listed already, so it cannot be added again under any custody"
+    );
+}
+
+#[test]
+fn a_browser_key_adds_browser_and_file_keys_at_once_and_a_hardware_key_only_with_the_root() {
+    let (browser_key, browser) = device(15, Some(Custody::Browser));
+    let current = org_with(vec![browser.clone()]);
+    let signer = browser.id.as_str().to_owned();
+    let with = |custody| add(device(16, Some(custody)).1, &signer, &browser_key);
+    assert_eq!(
+        custody_needs_presence(&current, &with(Custody::Browser)),
+        None
+    );
+    assert_eq!(custody_needs_presence(&current, &with(Custody::File)), None);
+    assert!(
+        custody_needs_presence(&current, &with(Custody::Hardware)).is_some(),
+        "a browser profile the agents' OS user can read must not vouch for a hardware key"
+    );
+}
+
+#[test]
+fn a_browser_key_cannot_take_the_owners_phone_away_without_the_root() {
+    let (browser_key, browser) = device(17, Some(Custody::Browser));
+    let (_, phone) = device(18, Some(Custody::Hardware));
+    let (_, other) = device(19, Some(Custody::Browser));
+    let current = org_with(vec![browser.clone(), phone.clone(), other.clone()]);
+    let signer = browser.id.as_str().to_owned();
+    assert!(custody_needs_presence(&current, &remove(&phone, &signer, &browser_key)).is_some());
+    assert_eq!(
+        custody_needs_presence(&current, &remove(&other, &signer, &browser_key)),
+        None
     );
 }
 

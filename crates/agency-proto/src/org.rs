@@ -265,6 +265,16 @@ impl Custody {
     pub fn is_held_apart(self) -> bool {
         matches!(self, Self::Hardware | Self::Browser)
     }
+
+    /// How hard the key is to take: `Hardware` above `Browser` (whose profile the machine's OS user can read)
+    /// above `File`.
+    pub fn rank(self) -> u8 {
+        match self {
+            Self::File => 0,
+            Self::Browser => 1,
+            Self::Hardware => 2,
+        }
+    }
 }
 
 impl Device {

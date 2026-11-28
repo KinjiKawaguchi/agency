@@ -111,34 +111,34 @@ fn signer_custody(person: &Person, signer: &Id) -> Option<Custody> {
 }
 
 /// Why a device change must wait for the root's presence, whatever the root key's own setting, or `None` when it need
-/// not (docs/protocol.md, "Devices", key custody). A key held apart from files (`Hardware`, `Browser`) is added, or
-/// removed, without the root's presence only by a change that a key held apart signed: a file (the account key, the
-/// CLI device) can neither add a "hardware" key that is really a file nor take the owner's phone away. A device that
-/// states no custody counts as a file. The owner's first phone is added this way: its add is signed by the account key
-/// and held for the root.
+/// not (docs/protocol.md, "Devices", key custody). A change adds or removes a key held apart from files without the
+/// root's presence only when the key that signed it is kept at least as well as the key it adds or removes: hardware
+/// above browser (whose profile the machine's OS user can read) above file. So a file (the account key, the CLI
+/// device) adds or removes only files on its own, and a browser key can neither add a "hardware" key that is really a
+/// file nor take the owner's phone away. A device that states no custody counts as a file. The owner's first phone is
+/// added this way: its add is signed by the account key and held for the root.
 pub fn custody_needs_presence(
     current: &OrgDefinition,
     signed: &Signed<DeviceChange>,
 ) -> Option<&'static str> {
     let change = &signed.body;
     let person = current.member(&change.account)?;
-    let is_signed_apart =
-        signer_custody(person, &signed.signer).is_some_and(Custody::is_held_apart);
-    if is_signed_apart {
-        return None;
-    }
-    match &change.op {
-        DeviceOp::Add { device } if device.custody().is_held_apart() => {
-            Some("it adds a key held apart from files, and no such key signed it")
-        }
+    let signer = signer_custody(person, &signed.signer).unwrap_or(Custody::File);
+    let target = match &change.op {
+        DeviceOp::Add { device } => device.custody(),
         DeviceOp::Remove { device } => person
             .devices
             .iter()
             .find(|listed| &listed.id == device)
-            .filter(|listed| listed.custody().is_held_apart())
-            .map(|_| "it removes a key held apart from files, and no such key signed it"),
-        DeviceOp::Add { .. } => None,
+            .map_or(Custody::File, Device::custody),
+    };
+    if !target.is_held_apart() || signer.rank() >= target.rank() {
+        return None;
     }
+    Some(match change.op {
+        DeviceOp::Add { .. } => "it adds a key kept better than the key that signed it",
+        DeviceOp::Remove { .. } => "it removes a key kept better than the key that signed it",
+    })
 }
 
 /// The definition with the change applied. A removed device's key is revoked, so it can never sign again.
