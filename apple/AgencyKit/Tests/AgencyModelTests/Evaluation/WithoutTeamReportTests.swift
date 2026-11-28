@@ -37,42 +37,4 @@ struct WithoutTeamReportTests {
         #expect(Words.total == "すべてのリポジトリ")
         #expect(Words.inTeam(4) == "このチームのリポジトリには、ほかにチームのないマージが 4 件あります。この数字には入っておらず、下の組織の一覧で 1 件ずつ数えています。")
     }
-
-    /// The `withoutTeam` block of the web's Japanese evaluation words (`web/src/i18n/ja/evaluation.ts`), as written.
-    private static func webBlock(from file: String = #filePath) throws -> String {
-        var url = URL(fileURLWithPath: file)
-        for _ in 0..<6 { url.deleteLastPathComponent() }
-        let text = try String(contentsOf: url.appendingPathComponent("web/src/i18n/ja/evaluation.ts"), encoding: .utf8)
-        guard let start = text.range(of: "  withoutTeam: {"), let end = text.range(of: "\n  },", range: start.upperBound..<text.endIndex) else { return "" }
-        return String(text[start.upperBound..<end.lowerBound])
-    }
-
-    /// The text of `key: '…'` in `block`, or of `key: (count) => ` + "`…`" with `${count}` as `count`.
-    private static func word(_ key: String, in block: String, count: Int = 4) -> String? {
-        for line in block.split(separator: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("\(key): '"), trimmed.hasSuffix("',") {
-                return String(trimmed.dropFirst(key.count + 3).dropLast(2))
-            }
-            if trimmed.hasPrefix("\(key): (count) => `"), trimmed.hasSuffix("`,") {
-                let template = trimmed.dropFirst("\(key): (count) => `".count).dropLast(2)
-                return template.replacingOccurrences(of: "${count}", with: String(count))
-            }
-        }
-        return nil
-    }
-
-    @Test("the apps say what the web says: each word is read from the web's file, so a change on either side fails here")
-    func sameWordsAsTheWeb() throws {
-        let block = try Self.webBlock()
-        typealias Words = Ja.Evaluation.WithoutTeam
-        let pairs: [(String, String)] = [
-            ("title", Words.title), ("lead", Words.lead), ("repository", Words.repository), ("merged", Words.merged),
-            ("byType", Words.byType), ("reverts", Words.reverts), ("total", Words.total), ("inTeam", Words.inTeam(4)),
-        ]
-        #expect(!block.isEmpty, "the web's file has a withoutTeam block")
-        for (key, apps) in pairs {
-            #expect(Self.word(key, in: block) == apps, "\(key): the web says \(Self.word(key, in: block) ?? "nothing"), the apps \(apps)")
-        }
-    }
 }

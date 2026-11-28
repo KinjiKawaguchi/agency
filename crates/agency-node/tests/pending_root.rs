@@ -593,3 +593,35 @@ async fn a_file_key_the_account_key_adds_is_signed_at_once_where_the_root_key_as
     assert_ne!(result.outcome, DeviceChangeOutcome::Pending, "{result:?}");
     assert!(held_ids(&alice).is_empty());
 }
+
+#[tokio::test]
+async fn a_custody_hold_is_signed_only_where_signing_asks_for_presence() {
+    let (alice, _) = alice().await;
+    let bob = joined_bob(&alice).await;
+    let phone = AccountKey::generate();
+    let signed = bobs_first_device(&bob, &phone, Some(agency_proto::Custody::Hardware));
+    agency_core::devices::submit_device_change(&bob.node, signed)
+        .await
+        .unwrap();
+    let ids = held_ids(&alice);
+    assert_eq!(ids.len(), 1);
+
+    let refused = sign_held(&alice.node, &id("acme"), &ids).await.unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Forbidden, "{}", refused.message);
+    assert!(
+        refused.message.contains("presence check"),
+        "{}",
+        refused.message
+    );
+    assert_eq!(held_ids(&alice), ids, "it still waits, unsigned");
+    assert!(alice.root_keys.prompts().is_empty());
+
+    alice.root_keys.ask_presence(true);
+    let run = sign_held(&alice.node, &id("acme"), &ids).await.unwrap();
+    assert_eq!(run.signed.len(), 1, "{:?}", run.dropped);
+    assert_eq!(
+        alice.root_keys.prompts().len(),
+        1,
+        "signed after the presence prompt"
+    );
+}

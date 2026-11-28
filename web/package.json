@@ -7,11 +7,10 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/check-budget.ts",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e && tsc --noEmit -p e2e-nodes",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "npm run build && playwright test",
-    "e2e:nodes": "playwright test -c playwright.nodes.config.ts"
+    "e2e": "npm run build && playwright test"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

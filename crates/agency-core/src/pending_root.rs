@@ -381,6 +381,7 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
     if held.is_empty() {
         return Ok(SignRun::default());
     }
+    check_custody_presence(node, &current, &held)?;
     let run = run_signatures(node, &current, &held)?;
     for (one, doc) in &run.signed {
         // A claim's sign-in is kept before its version is published, as `host_seat` does; the claim is marked confirmed
@@ -402,6 +403,31 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
         settle(node, one, None)?;
     }
     Ok(run)
+}
+
+/// A change that adds or removes a key kept better than the key that signed it (key custody) is held so that only the
+/// root's presence approves it, so it is signed only where signing asks the platform for presence (a keychain root key,
+/// not the account key and not a key in a file), whatever else this node signs without it (RED-55). Elsewhere it waits,
+/// and the owner is told where it can be signed.
+fn check_custody_presence(
+    node: &Node,
+    current: &SignedOrg,
+    held: &[PendingRootChange],
+) -> Result<()> {
+    let needs_presence = held.iter().any(|one| match &one.change {
+        RootChange::Device { change } => {
+            agency_proto::device::custody_needs_presence(&current.body, change).is_some()
+        }
+        RootChange::Join { .. } | RootChange::ClaimSeat { .. } => false,
+    });
+    if !needs_presence || must_hold(node, current) {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::Forbidden,
+        "a change that adds or removes a key held apart from files is signed only after the platform's presence check, and \
+         this node signs its root versions without one: sign it where the org's root key is in the keychain",
+    ))
 }
 
 fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) -> Result<SignRun> {

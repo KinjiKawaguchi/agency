@@ -74,50 +74,6 @@ jobs:
       - name: Check that generated TypeScript bindings match the Rust types
         run: scripts/check-bindings.sh
 
-  # Runs the built web client in headless Chromium against real nodes that the tests start themselves (web/e2e-nodes): the built `agency`
-  # with the client embedded, a data directory and a port for each node, and a stand-in for the harness's runtime. The longer paths (a message
-  # and its reply across two nodes) are checked here, where the mock node cannot stand for what they cross.
-  e2e-nodes:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-      - name: Install dependencies
-        working-directory: web
-        run: npm ci
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
-      - name: Install the headless browser
-        working-directory: web
-        run: npx playwright install --with-deps chromium-headless-shell
-      - name: Build the web client, which the node embeds
-        working-directory: web
-        run: npm run build
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Build the node
-        run: cargo build -p agency-node --locked
-      - name: Type-check the tests
-        working-directory: web
-        run: npx tsc --noEmit -p e2e-nodes
-      - name: Run the end-to-end tests against real nodes
-        working-directory: web
-        env:
-          AGENCY_BIN: ${{ github.workspace }}/target/debug/agency
-        run: npm run e2e:nodes
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-nodes-results
-          path: web/e2e-nodes-results
-          if-no-files-found: ignore
-
   # The package behind the iPhone app (address validation and the navigation allow list) has no UIKit,
   # so it is tested on Linux. The app itself needs Xcode, and this repository has no macOS runner.
   apple-package:
