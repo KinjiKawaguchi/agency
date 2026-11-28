@@ -26,13 +26,13 @@ function Entry({ entry }: { entry: OutboxEntry }) {
   const title = printable(entry.itemTitle)
   // A refusal that the page has words for is told in them; any other is shown as the node or the browser said it.
   const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason)
-  const failedReason = refusal === undefined ? (entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */) : text.priorityRefusals[refusal]
+  const failedReason = refusal === undefined ? printable(entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */) : text.priorityRefusals[refusal]
   return (
     <li className={`tray-entry is-${entry.phase}`}>
       <span className="tray-title">{title}</span>
-      {entry.kind === 'message' ? <span className="tray-chose">{snippetOf(entry.text)}</span> : entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
+      {entry.kind === 'message' ? <span className="tray-chose">{snippetOf(entry.signed.body.text)}</span> : entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
       <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : text.failed(failedReason)}</span>
-      {entry.phase === 'retrying' && entry.reason !== undefined ? <span className="tray-reason muted">{entry.reason}</span> : null}
+      {entry.phase === 'retrying' && entry.reason !== undefined ? <span className="tray-reason muted">{printable(entry.reason)}</span> : null}
       {entry.phase === 'sending' ? null : (
         <span className="tray-actions">
           <button className="btn small" type="button" aria-label={text.sendAgainFor(title)} onClick={() => outbox.sendAgain(entry.id)}>

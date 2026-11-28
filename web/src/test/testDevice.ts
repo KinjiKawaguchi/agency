@@ -1,4 +1,4 @@
-import type { DecisionAnswer } from '../api/clientApi'
+import type { Custody, DecisionAnswer } from '../api/clientApi'
 import type { ApiClient } from '../api/client'
 import { deviceKeyOf, generateKeyPair, type DeviceKey, type KeyStore } from '../device/deviceKey'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from '../device/envelope'
@@ -16,8 +16,10 @@ export function testKeyStore(): KeyStore {
 }
 
 /** A mock node whose account already has the test device, so what a test does as the owner is accepted. */
-export const createTestNode = (options: NonNullable<Parameters<typeof createMockNode>[0]> = {}): ReturnType<typeof createMockNode> =>
-  createMockNode({ ...options, devices: [{ id: TEST_DEVICE_ID, label: 'Browser', publicKey: TEST_DEVICE.publicKey }, ...(options.devices ?? [])] })
+export const createTestNode = (options: NonNullable<Parameters<typeof createMockNode>[0]> & { deviceCustody?: Custody } = {}): ReturnType<typeof createMockNode> => {
+  const { deviceCustody, ...rest } = options
+  return createMockNode({ ...rest, devices: [{ id: TEST_DEVICE_ID, label: 'Browser', publicKey: TEST_DEVICE.publicKey, ...(deviceCustody === undefined ? {} : { custody: deviceCustody }) }, ...(options.devices ?? [])] })
+}
 
 /** Decides as the test device would, straight at the node, for a test that needs decisions already made. */
 export async function decideAsTestDevice(api: ApiClient, answer: DecisionAnswer, account = 'alice'): Promise<void> {

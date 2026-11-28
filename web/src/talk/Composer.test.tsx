@@ -103,7 +103,8 @@ describe('writing to an agent', () => {
     await user.click(send())
     // In the conversation, where it stands, and in the tray, where it can be sent again or discarded.
     const inThread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
-    expect((await inThread.findByText('Please pause the deploy.')).closest('li')).toHaveTextContent(/Not sent yet/)
+    const mine = await inThread.findByText('Please pause the deploy.')
+    await waitFor(() => expect(mine.closest('li')).toHaveTextContent(/Not sent yet/))
     expect(screen.getByRole('region', { name: 'Sending messages' })).toHaveTextContent(/Not sent yet/)
     expect(node.messages()).toHaveLength(0)
     isDown = false
@@ -140,7 +141,8 @@ describe('writing to an agent', () => {
     await user.type(await field(), 'One more')
     await user.click(send())
     const inThread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
-    expect((await inThread.findByText('One more')).closest('li')).toHaveTextContent(/Not sent yet. Next try/)
+    const mine = await inThread.findByText('One more')
+    await waitFor(() => expect(mine.closest('li')).toHaveTextContent(/Not sent yet. Next try/))
     expect(screen.queryByText(/^Not sent: /)).not.toBeInTheDocument()
     const kept = JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]') as Array<{ nextAt: string }>
     expect(Date.parse(kept[0]?.nextAt ?? '') - Date.now()).toBeGreaterThanOrEqual(4_000)
@@ -171,6 +173,17 @@ describe('writing to an agent', () => {
     await user.click(screen.getByRole('button', { name: /^Discard/ }))
     expect(await field()).toHaveValue('Please look at #12')
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
+  })
+
+  it('shows the reason of a refusal as the node said it, with each character that reorders text as ?, in the conversation and the tray', async () => {
+    const user = userEvent.setup()
+    const rlo = String.fromCharCode(0x202e)
+    const node = createTestNode({ conversations: true, refuseMessagesWith: `only the ${rlo}owner writes` })
+    renderApp({ path: PATH, node, enrolled: true })
+    await user.type(await field(), 'Hello')
+    await user.click(send())
+    expect(await screen.findAllByText(/Not sent: only the \?owner writes/)).not.toHaveLength(0)
+    expect(document.body.textContent ?? '').not.toContain(rlo)
   })
 
   it('puts a discarded message in front of what has been written since', async () => {
@@ -220,12 +233,44 @@ describe('writing to an agent', () => {
     window.localStorage.removeItem(OUTBOX_STORAGE_KEY)
   })
 
+  describe('where this device keeps its key', () => {
+    it('says so up front, before anything is typed, for a device whose key is in a file: a device that said nothing counts as a file', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('This device keeps its key in a file.')
+      expect(screen.getByRole('textbox', { name: 'Message to Lead' })).toHaveValue('')
+    })
+
+    it('says so for a key a browser keeps in its profile', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'browser' }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('This browser keeps its key in its profile.')
+    })
+
+    it('says nothing for a key kept in hardware', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware' }), enrolled: true })
+      await field()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+      expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    })
+
+    it('still lets the owner write: the note warns, it does not stop', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true })
+      renderApp({ path: PATH, node, enrolled: true })
+      await screen.findByRole('note')
+      await user.type(await field(), 'Hello')
+      await user.click(send())
+      await waitFor(() => expect(node.messages()).toHaveLength(1))
+    })
+  })
+
   it('cannot write from a browser whose device the org does not have, and says so', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true })
     renderApp({ path: PATH, node, enrolled: false })
     expect(await screen.findByRole('heading', { level: 1, name: 'Conversation with Lead' })).toBeInTheDocument()
     expect(await screen.findByText(/Add this device to write to an agent/)).toBeInTheDocument()
+    // A key the org does not hold has no custody to warn of: the way to add it is said instead.
+    expect(screen.queryByText(/keeps its key/)).not.toBeInTheDocument()
     await user.type(await field(), 'hello')
     expect(send()).toBeDisabled()
     await user.keyboard('{Control>}{Enter}{/Control}')
