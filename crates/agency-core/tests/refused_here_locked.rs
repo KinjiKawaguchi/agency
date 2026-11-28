@@ -2,18 +2,18 @@
 //! (`conversations::store`). `refused_here` writes a refusal or an expiry from the background outbox, beside
 //! `accept_message` and the runtime's reads: without the lock it could lose their update or give a number twice, which
 //! no test reaches reliably. So its source is read here: it takes the lock before it reads the conversation, and
-//! before it stores it.
+//! before it stores it. And `settled`, which writes under the intake, leaves a team on this node to it.
 
-/// The text of `refused_here`, from its `fn` line to the next function's.
-fn refused_here() -> String {
+/// The text of the function that starts with `signature` in conversations/keep.rs, to the next function's.
+fn function(signature: &str) -> String {
     let source = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/src/conversations/keep.rs"
     ))
     .unwrap();
     let start = source
-        .find("pub(crate) async fn refused_here(")
-        .expect("refused_here is in conversations/keep.rs");
+        .find(signature)
+        .expect("the function is in conversations/keep.rs");
     let rest = &source[start..];
     let end = rest[1..].find("\nfn ").map_or(rest.len(), |at| at + 1);
     let end = rest[1..].find("\npub").map_or(end, |at| end.min(at + 1));
@@ -22,7 +22,7 @@ fn refused_here() -> String {
 
 #[test]
 fn refused_here_takes_the_write_lock_before_it_reads_and_stores() {
-    let body = refused_here();
+    let body = function("pub(crate) async fn refused_here(");
     let lock = body
         .find("node.write_lock().lock().await")
         .expect("refused_here takes the node's write lock");
@@ -40,4 +40,16 @@ fn refused_here_takes_the_write_lock_before_it_reads_and_stores() {
         !body.contains("save_conversation"),
         "a write goes through `store`, which numbers and prunes"
     );
+}
+
+#[test]
+fn settled_leaves_a_team_on_this_node_to_refused_here() {
+    let body = function("pub(crate) fn settled(");
+    let local = body
+        .find("if node.runs_here(&message.org, &message.team) {\n        return Ok(());")
+        .expect("settled returns for a team on this node");
+    let stored = body
+        .find("\n    store(")
+        .expect("settled writes through store");
+    assert!(local < stored, "before it writes:\n{body}");
 }
