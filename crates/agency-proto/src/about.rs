@@ -172,7 +172,7 @@ capabilities! {
     Members "members" "The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`.";
     ClaimLinks "claimLinks" "A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim`.";
     ViewUnchanged "viewUnchanged" "A team's view read with a tag (`ETag`, `If-None-Match`): `304` with no body when it did not change.";
-    OrgUnits "orgUnits" "The org definition written in units (`shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind`, `seats[].unit`), and the version that moves an org to it.";
+    UnitShape "unitShape" "The org definition written in units (`shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind`, `seats[].unit`), and the version that moves an org to it.";
     OrgChart "orgChart" "The org's chart, worked out by the node: `GET /api/orgs/<org>/chart`.";
     Tickets "tickets" "A team's tickets: `GET /api/orgs/<org>/tickets` and the federation read of it.";
     Prioritize "prioritize" "A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op.";
@@ -191,7 +191,7 @@ impl Capability {
             definition.teams().filter_map(|team| team.plan).collect();
         let mut used = BTreeSet::new();
         if definition.is_in_units() {
-            used.insert(Capability::OrgUnits);
+            used.insert(Capability::UnitShape);
         }
         for plan in plans {
             used.insert(Capability::OrgPlan);
@@ -297,33 +297,33 @@ mod tests {
         ("kpis[].kind", Capability::OrgKpis),
         ("kpis[].label", Capability::OrgKpis),
         ("kpis[].unit", Capability::OrgKpis),
-        ("shape", Capability::OrgUnits),
-        ("head", Capability::OrgUnits),
-        ("units", Capability::OrgUnits),
-        ("units[].id", Capability::OrgUnits),
-        ("units[].label", Capability::OrgUnits),
-        ("units[].parent", Capability::OrgUnits),
-        ("units[].head", Capability::OrgUnits),
-        ("units[].team", Capability::OrgUnits),
-        ("units[].team.node", Capability::OrgUnits),
-        ("units[].plan", Capability::OrgUnits),
-        ("units[].plan.aims", Capability::OrgUnits),
-        ("units[].plan.aims[].epic", Capability::OrgUnits),
-        ("units[].plan.aims[].kpi", Capability::OrgUnits),
-        ("units[].plan.allocation", Capability::OrgUnits),
-        ("units[].plan.allocation.debt", Capability::OrgUnits),
-        ("units[].plan.allocation.improvement", Capability::OrgUnits),
-        ("units[].plan.allocation.incident", Capability::OrgUnits),
-        ("units[].plan.allocation.maintenance", Capability::OrgUnits),
-        ("units[].plan.allocation.newFeature", Capability::OrgUnits),
-        ("units[].plan.weeklyBudgetUsd", Capability::OrgUnits),
-        ("agents", Capability::OrgUnits),
-        ("agents[].id", Capability::OrgUnits),
-        ("agents[].label", Capability::OrgUnits),
-        ("agents[].unit", Capability::OrgUnits),
-        ("people[].unit", Capability::OrgUnits),
-        ("people[].kind", Capability::OrgUnits),
-        ("seats[].unit", Capability::OrgUnits),
+        ("shape", Capability::UnitShape),
+        ("head", Capability::UnitShape),
+        ("units", Capability::UnitShape),
+        ("units[].id", Capability::UnitShape),
+        ("units[].label", Capability::UnitShape),
+        ("units[].parent", Capability::UnitShape),
+        ("units[].head", Capability::UnitShape),
+        ("units[].team", Capability::UnitShape),
+        ("units[].team.node", Capability::UnitShape),
+        ("units[].plan", Capability::UnitShape),
+        ("units[].plan.aims", Capability::UnitShape),
+        ("units[].plan.aims[].epic", Capability::UnitShape),
+        ("units[].plan.aims[].kpi", Capability::UnitShape),
+        ("units[].plan.allocation", Capability::UnitShape),
+        ("units[].plan.allocation.debt", Capability::UnitShape),
+        ("units[].plan.allocation.improvement", Capability::UnitShape),
+        ("units[].plan.allocation.incident", Capability::UnitShape),
+        ("units[].plan.allocation.maintenance", Capability::UnitShape),
+        ("units[].plan.allocation.newFeature", Capability::UnitShape),
+        ("units[].plan.weeklyBudgetUsd", Capability::UnitShape),
+        ("agents", Capability::UnitShape),
+        ("agents[].id", Capability::UnitShape),
+        ("agents[].label", Capability::UnitShape),
+        ("agents[].unit", Capability::UnitShape),
+        ("people[].unit", Capability::UnitShape),
+        ("people[].kind", Capability::UnitShape),
+        ("seats[].unit", Capability::UnitShape),
         ("teams[].plan", Capability::OrgPlan),
         ("teams[].plan.aims", Capability::OrgAims),
         ("teams[].plan.aims[].epic", Capability::OrgAims),
