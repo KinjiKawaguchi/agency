@@ -16,6 +16,7 @@ const ALLOWED = [
   'people/identity.ts',
   'people/state.ts',
   'people/viewer.ts',
+  'tickets/useTicketsAccess.ts',
 ]
 
 const SRC = join(process.cwd(), 'src')
