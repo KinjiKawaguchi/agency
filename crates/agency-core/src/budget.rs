@@ -51,7 +51,7 @@ pub fn definition_for_budget(node: &Node, org: &Id, team: &Id) -> Result<OrgDefi
     }
 }
 
-fn state(cap: Option<u32>, spent: f64) -> BudgetState {
+fn state(cap: Option<u64>, spent: f64) -> BudgetState {
     match cap {
         None => BudgetState::Ok,
         Some(c) if spent >= c as f64 => BudgetState::Over,
@@ -69,10 +69,11 @@ pub fn status(
     let cap = place.plan.as_ref().map(|p| p.weekly_budget_usd);
     let team_spent = spends.get(team).and_then(|v| *v).unwrap_or(0.0);
     let planned: Vec<_> = doc.teams().filter(|t| t.plan.is_some()).collect();
+    // In 64 bits: teams' budgets are 32-bit and their sum is not bounded by it.
     let org_cap = (!planned.is_empty()).then(|| {
         planned
             .iter()
-            .map(|t| t.plan.as_ref().unwrap().weekly_budget_usd)
+            .map(|t| u64::from(t.plan.as_ref().unwrap().weekly_budget_usd))
             .sum()
     });
     let team_partial = !matches!(spends.get(team), Some(Some(_)));
@@ -85,7 +86,7 @@ pub fn status(
         .filter_map(|t| spends.get(&t.id).and_then(|v| *v))
         .sum();
     let org_state = state(org_cap, org_spent);
-    let mut team_state = state(cap, team_spent);
+    let mut team_state = state(cap.map(u64::from), team_spent);
     if org_state == BudgetState::Over {
         team_state = BudgetState::Over;
     }
@@ -157,6 +158,28 @@ mod tests {
             .map(|(team, spent)| (id(team), *spent))
             .collect()
     }
+    #[test]
+    fn the_orgs_cap_is_a_sum_that_32_bits_cannot_hold() {
+        // Three teams at the most a 32-bit budget can be: a sum in 32 bits wraps in a release build and panics in a
+        // debug one.
+        let big = org(&[
+            ("app", Some(u32::MAX)),
+            ("ops", Some(u32::MAX)),
+            ("web", Some(u32::MAX)),
+        ]);
+        let report = status(&big, start(), &id("app"), &spends(&[("app", Some(1.0))])).unwrap();
+        assert_eq!(report.org.cap_usd, Some(3 * u64::from(u32::MAX)));
+        assert_eq!(report.team.cap_usd, Some(u32::MAX));
+        assert_eq!(report.org.state, BudgetState::Ok);
+        let cap = 3.0 * f64::from(u32::MAX);
+        let near = spends(&[("app", Some(cap * 0.9))]);
+        let warned = status(&big, start(), &id("app"), &near).unwrap();
+        assert_eq!(warned.org.state, BudgetState::Warning);
+        let past = spends(&[("app", Some(cap + 1.0))]);
+        let over = status(&big, start(), &id("app"), &past).unwrap();
+        assert_eq!(over.org.state, BudgetState::Over);
+    }
+
     #[test]
     fn monday_in_nodes_offset() {
         let n = clock::parse("2026-11-22T15:00:00Z").unwrap();

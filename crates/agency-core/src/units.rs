@@ -1,0 +1,236 @@
+//! An org written in units (agency#674): moving to it, and the commands that exist only there: units that nest,
+//! the org's agents, and the heads. Like everything in the definition, only the root key's node changes them, by
+//! signing the next version (`orgs::amend`). A department and a team are changed by the commands of
+//! `departments`, `teams` and `orgs`, which work on both shapes; the commands here refuse an org that is not in
+//! units, and say how to move it.
+use crate::departments::held_by;
+use crate::error::{Error, ErrorKind, Result};
+use crate::node::Node;
+use crate::orgs::amend;
+use agency_proto::org::SignedOrg;
+use agency_proto::org_units::{lift, Agent, OrgUnit};
+use agency_proto::{Id, OrgDefinition};
+
+/// What to change in a unit. `None` leaves a field as it is; `Some(None)` clears it.
+#[derive(Clone, Debug, Default)]
+pub struct UnitChange {
+    pub label: Option<String>,
+    pub parent: Option<Option<Id>>,
+    pub head: Option<Option<Id>>,
+}
+
+/// What to change in an agent. `None` leaves a field as it is; `Some(None)` takes it out of its unit.
+#[derive(Clone, Debug, Default)]
+pub struct AgentChange {
+    pub label: Option<String>,
+    pub unit: Option<Option<Id>>,
+}
+
+/// Moves the org to units, on the root's node: the one version that is the lift of the current one and changes
+/// nothing else. It is refused, with the reason, when a department and a team share an id, when a node of the org
+/// does not list `orgUnits` yet (naming each), and when the org is in units already.
+pub fn org_shape(node: &Node, org: &Id) -> Result<SignedOrg> {
+    amend(node, org, |body| {
+        if body.is_in_units() {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                format!("org {org} is written in units already"),
+            ));
+        }
+        *body = lift(body).map_err(|reason| Error::new(ErrorKind::Conflict, reason))?;
+        Ok(())
+    })
+}
+
+fn require_units(body: &OrgDefinition) -> Result<()> {
+    if body.is_in_units() {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::Conflict,
+        format!(
+            "org {0} is written with departments and teams: run `agency org-shape --org {0}` to write it in units first",
+            body.org
+        ),
+    ))
+}
+
+fn not_found(what: &str, id: &Id, org: &Id) -> Error {
+    Error::not_found(format!("no {what} {id} in org {org}"))
+}
+
+/// A head is a person of the org (not an account that only hosts teams) or one of its agents.
+fn check_head(body: &OrgDefinition, head: &Id) -> Result<()> {
+    let is_person = body
+        .people
+        .iter()
+        .any(|one| &one.id == head && one.kind.is_none());
+    let is_agent = body.agents().iter().any(|one| &one.id == head);
+    if is_person || is_agent {
+        return Ok(());
+    }
+    Err(not_found("person or agent", head, &body.org))
+}
+
+fn check_unit_links(body: &OrgDefinition, unit: &OrgUnit) -> Result<()> {
+    if let Some(parent) = &unit.parent {
+        if parent == &unit.id || !body.may_hold(parent) {
+            return Err(not_found("unit", parent, &body.org));
+        }
+    }
+    unit.head
+        .as_ref()
+        .map_or(Ok(()), |head| check_head(body, head))
+}
+
+/// Adds a unit that no harness runs (a team is added with `orgs::add_team`, which names where it runs).
+pub fn add(node: &Node, org: &Id, unit: OrgUnit) -> Result<SignedOrg> {
+    amend(node, org, |body| {
+        require_units(body)?;
+        if body.is_unit_id_taken(&unit.id) {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                format!("unit {} already exists", unit.id),
+            ));
+        }
+        check_unit_links(body, &unit)?;
+        body.units_mut().push(unit);
+        Ok(())
+    })
+}
+
+/// Changes a unit's label, parent or head (a team's too: where it runs is `orgs::move_team`). A parent that would
+/// put the unit under itself, or deeper than the definition allows, is refused by the definition's own check.
+pub fn change(node: &Node, org: &Id, id: &Id, change: UnitChange) -> Result<SignedOrg> {
+    amend(node, org, |body| {
+        require_units(body)?;
+        let at = body
+            .units_mut()
+            .iter()
+            .position(|one| &one.id == id)
+            .ok_or_else(|| not_found("unit", id, org))?;
+        let mut unit = body.units_mut()[at].clone();
+        unit.label = change.label.unwrap_or(unit.label);
+        unit.parent = change.parent.unwrap_or(unit.parent);
+        unit.head = change.head.unwrap_or(unit.head);
+        check_unit_links(body, &unit)?;
+        body.units_mut()[at] = unit;
+        Ok(())
+    })
+}
+
+/// Removes a unit that holds nothing: no unit, member, seat, agent or team in it. A team that still runs from this
+/// node's config is taken out of the config first, as for `teams::remove`.
+pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
+    if node.config().hosted(org, id).is_some() {
+        return crate::teams::remove(node, org, id);
+    }
+    amend(node, org, |body| {
+        require_units(body)?;
+        if !body.is_unit_id_taken(id) {
+            return Err(not_found("unit", id, org));
+        }
+        let held = held_by(body, id);
+        if !held.is_empty() {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                format!("unit {id} still holds {}", held.join(", ")),
+            ));
+        }
+        body.units_mut().retain(|one| &one.id != id);
+        Ok(())
+    })
+}
+
+/// A member, seat, external party or agent of this id is there already.
+fn is_party(body: &OrgDefinition, id: &Id) -> bool {
+    body.people.iter().any(|one| &one.id == id)
+        || body.seats.iter().any(|one| &one.id == id)
+        || body.externals.iter().any(|one| &one.id == id)
+        || body.agents().iter().any(|one| &one.id == id)
+}
+
+fn check_agent_unit(body: &OrgDefinition, unit: &Option<Id>) -> Result<()> {
+    match unit {
+        Some(unit) if !body.is_unit_id_taken(unit) => Err(not_found("unit", unit, &body.org)),
+        _ => Ok(()),
+    }
+}
+
+pub fn add_agent(node: &Node, org: &Id, agent: Agent) -> Result<SignedOrg> {
+    amend(node, org, |body| {
+        require_units(body)?;
+        if is_party(body, &agent.id) {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                format!(
+                    "{} is the id of a member, seat, external party or agent already",
+                    agent.id
+                ),
+            ));
+        }
+        check_agent_unit(body, &agent.unit)?;
+        let mut agents = body.agents().to_vec();
+        agents.push(agent);
+        *body = body.clone().with_agents(agents);
+        Ok(())
+    })
+}
+
+pub fn change_agent(node: &Node, org: &Id, id: &Id, change: AgentChange) -> Result<SignedOrg> {
+    amend(node, org, |body| {
+        require_units(body)?;
+        let mut agents = body.agents().to_vec();
+        let agent = agents
+            .iter_mut()
+            .find(|one| &one.id == id)
+            .ok_or_else(|| not_found("agent", id, org))?;
+        agent.label = change.label.unwrap_or_else(|| agent.label.clone());
+        agent.unit = change.unit.unwrap_or_else(|| agent.unit.clone());
+        check_agent_unit(body, &agent.unit)?;
+        *body = body.clone().with_agents(agents);
+        Ok(())
+    })
+}
+
+/// The units and the org that name `agent` as their head.
+fn headed_by(body: &OrgDefinition, agent: &Id) -> Vec<String> {
+    let units = body
+        .units()
+        .filter(|unit| unit.head.as_ref() == Some(agent))
+        .map(|unit| format!("unit {}", unit.id));
+    let org = (body.head() == Some(agent)).then(|| "the org".to_owned());
+    units.chain(org).collect()
+}
+
+/// Removes an agent that heads nothing: set another head (`unit-set --head`, `org-head`) first.
+pub fn remove_agent(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
+    amend(node, org, |body| {
+        require_units(body)?;
+        if !body.agents().iter().any(|one| &one.id == id) {
+            return Err(not_found("agent", id, org));
+        }
+        let headed = headed_by(body, id);
+        if !headed.is_empty() {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                format!("agent {id} heads {}", headed.join(", ")),
+            ));
+        }
+        let agents = body.agents().iter().filter(|one| &one.id != id).cloned();
+        *body = body.clone().with_agents(agents.collect());
+        Ok(())
+    })
+}
+
+/// Names the org's head, or with `None` leaves it to the root's person. A head holds no authority.
+pub fn set_head(node: &Node, org: &Id, head: Option<Id>) -> Result<SignedOrg> {
+    amend(node, org, |body| {
+        require_units(body)?;
+        if let Some(head) = &head {
+            check_head(body, head)?;
+        }
+        *body = body.clone().with_head(head);
+        Ok(())
+    })
+}
