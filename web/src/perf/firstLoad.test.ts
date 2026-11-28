@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, normalize, relative } from 'node:path'
 
 // What the script every page loads holds is what `main.tsx` imports, and what those import, as far as a plain `import` goes (a `import()` is a
