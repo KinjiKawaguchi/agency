@@ -136,6 +136,8 @@ export function readEvaluation(raw: unknown): Evaluation {
       ...present('unattributedMerged', optionalAmount(team.unattributedMerged, 'merged')),
       // Only a team that merged into two or more repositories has them: for one, they are left out, and stay left out here.
       ...(byRepository.length > 0 ? { byRepository } : {}),
+      // When the node read GitHub for the numbers; it serves what it read within the day while it reads again.
+      ...(team.readAt === undefined ? {} : { readAt: text(team.readAt, 'read time') }),
     }
   })
   return { ...header(given), teams }
