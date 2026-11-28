@@ -206,8 +206,9 @@ fn message_refusal(error: agency_proto::runtime::RuntimeError) -> Error {
     }
 }
 
-/// Only the team's owner writes to its agents: not another member, not a guest, not the org's root as such, and not
-/// the head of any unit. Whoever is refused is told the same words, which say nothing of the team or its agents.
+/// Only the team's owner writes to its agents: not another member, not a guest, and not the org's root as such. No
+/// place on the org chart gives a say here. Whoever is refused is told the same words, which say nothing of the team
+/// or its agents.
 fn check_owner(hosted: &HostedTeam, person: &Id) -> Result<()> {
     if &hosted.owner == person {
         return Ok(());
