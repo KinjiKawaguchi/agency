@@ -26,6 +26,16 @@ struct DeviceKeyTests {
         #expect(key.verifies(vectors.p256.commentSignature, over: commentText))
     }
 
+    @Test("a P-256 device signs the prioritize envelope of the vector, and its signature verifies only over that text")
+    func signsThePriority() async throws {
+        let signer = try SoftwareP256Signer(rawPrivateKey: vectors.p256.privateKey)
+        let text = Data("agency/v1/envelope\n\(vectors.prioritizeEnvelope.canonical)".utf8)
+        let signature = try await signer.sign(text, reason: "test")
+        #expect(signer.publicKey.verifies(signature, over: text))
+        #expect(!signer.publicKey.verifies(signature, over: commentText))
+        #expect(!signer.publicKey.verifies(signature, over: Data("agency/v1/device\n\(vectors.prioritizeEnvelope.canonical)".utf8)))
+    }
+
     @Test("the same signature over a changed body fails, and so does a changed signature")
     func tamper() throws {
         let key = try DevicePublicKey(string: vectors.p256.publicKey)
