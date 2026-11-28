@@ -45,6 +45,13 @@ impl TeamRuntime for Scripted {
         self.inner.view(team).await
     }
 
+    async fn talk_setup(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_core::talk_check::TalkSetup, RuntimeError> {
+        self.inner.talk_setup(team).await
+    }
+
     async fn decide(
         &self,
         team: &HostedTeam,

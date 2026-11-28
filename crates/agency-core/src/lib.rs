@@ -64,6 +64,7 @@ pub mod routes;
 pub mod seats;
 pub mod ships;
 pub mod signed_decisions;
+pub mod talk_check;
 pub(crate) mod team_moves;
 pub mod teams;
 pub mod tickets;

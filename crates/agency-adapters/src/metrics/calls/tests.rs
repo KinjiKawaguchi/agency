@@ -283,6 +283,12 @@ impl TeamRuntime for FakeRuntime {
     ) -> Result<Activity, RuntimeError> {
         self.fail().await
     }
+    async fn talk_setup(
+        &self,
+        _: &HostedTeam,
+    ) -> Result<agency_core::talk_check::TalkSetup, RuntimeError> {
+        self.fail().await
+    }
     async fn tickets(&self, _: &HostedTeam) -> Result<Tickets, RuntimeError> {
         self.fail().await
     }
