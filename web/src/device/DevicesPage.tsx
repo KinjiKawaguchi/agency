@@ -102,7 +102,7 @@ function CustodyClaim({ request, deviceKey, list }: { request: DeviceRequest; de
       <p className="device-claim">
         {claim.status === 'claims' ? text.claims(text.where[claim.custody]) : claim.status === 'unknown' ? text.claimsUnknown : text.claimsNothing}
       </p>
-      {via.kind === 'unknown' ? null : <p className="device-claim">{via.kind === 'access' ? text.via.access(via.email) : via.kind === 'oidc' ? text.via.oidc(via.subject) : via.kind === 'local' ? text.via.local : text.via.notRecorded}</p>}
+      <p className="device-claim">{via.kind === 'access' ? text.via.access(via.email) : via.kind === 'oidc' ? text.via.oidc(via.subject) : via.kind === 'local' ? text.via.local : via.kind === 'notRecorded' ? text.via.notRecorded : text.via.unknown}</p>
       {hold === undefined ? null : <p className="device-claim">{text.holdsHere(text.where[hold.signer], text.where[hold.added])}</p>}
     </>
   )

@@ -11,12 +11,17 @@ describe('how a request reached the node', () => {
     expect(viaOf({})).toEqual({ kind: 'notRecorded' })
   })
 
-  it('is unknown for a kind this page has no word for, or one with its address left out, and shows no address', () => {
+  it('is unknown for a kind this page has no word for, and shows no address', () => {
     expect(viaOf({ via: { kind: 'saml', email: 'alice@acme.example' } })).toEqual({ kind: 'unknown' })
-    expect(viaOf({ via: { kind: 'access' } })).toEqual({ kind: 'unknown' })
-    expect(viaOf({ via: { kind: 'oidc', subject: '' } })).toEqual({ kind: 'unknown' })
     expect(viaOf({ via: 'local' })).toEqual({ kind: 'unknown' })
     expect(viaOf({ via: null })).toEqual({ kind: 'unknown' })
+  })
+
+  it('says the kind when the node left its address out, and reads from each kind only the field it has', () => {
+    expect(viaOf({ via: { kind: 'access' } })).toEqual({ kind: 'access' })
+    expect(viaOf({ via: { kind: 'oidc', subject: '' } })).toEqual({ kind: 'oidc' })
+    expect(viaOf({ via: { kind: 'local', email: 'alice@acme.example' } })).toEqual({ kind: 'local' })
+    expect(viaOf({ via: { kind: 'access', subject: 'sub-1' } })).toEqual({ kind: 'access' })
   })
 
   it('prints a hidden or reordering character in what the node names as `?`', () => {

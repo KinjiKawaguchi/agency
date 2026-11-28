@@ -65,7 +65,7 @@ for (const view of VIEWS) {
     const phone = page.getByLabel('Pairing code of Phone').locator('xpath=ancestor::li')
     await expect(phone.getByText('This device says its key is kept in “hardware”. Agency cannot check this.')).toBeVisible()
     await expect(phone.getByText(/Approving it here waits for the root key’s node to sign it/)).toBeVisible()
-    await expect(phone.getByText('How it reached the node was not recorded.')).toBeVisible()
+    await expect(phone.getByText('How this request reached the node was not recorded.')).toBeVisible()
     await expect(page.getByLabel('Pairing code of Tablet').locator('xpath=ancestor::li').getByText('This device says its key is kept in “browser”. Agency cannot check this.')).toBeVisible()
     expect(await pageScrollsSideways(page)).toBe(false)
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(view.theme)

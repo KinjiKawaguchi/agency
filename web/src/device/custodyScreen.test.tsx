@@ -88,10 +88,12 @@ const clientWithVia = (node: ReturnType<typeof createMockNode>, via: unknown) =>
 
 describe('the approver sees how a request reached the node', () => {
   it.each([
-    [{ kind: 'access', email: 'alice@acme.example' }, 'It reached the node through Access, signed in as alice@acme.example.'],
-    [{ kind: 'oidc', subject: 'sub-1' }, 'It reached the node through the identity provider, as sub-1.'],
-    [{ kind: 'local' }, 'It was sent straight to the node from its own machine, with no sign-in. A program running there can do that.'],
-    [undefined, 'How it reached the node was not recorded.'],
+    [{ kind: 'access', email: 'alice@acme.example' }, 'This request reached the node through an Access sign-in (alice@acme.example).'],
+    [{ kind: 'access' }, 'This request reached the node through an Access sign-in.'],
+    [{ kind: 'oidc', subject: 'sub-1' }, 'This request reached the node through an OIDC sign-in (sub-1).'],
+    [{ kind: 'local' }, 'This request reached the node directly from the machine it runs on, with no sign-in.'],
+    [undefined, 'How this request reached the node was not recorded.'],
+    [{ kind: 'saml', subject: 'x' }, 'How this request reached the node is in a form this screen does not know.'],
   ])('says it, as the node wrote it, with the claim and next to the code: %j', async (via, sentence) => {
     const node = nodeWithBrowser('browser')
     await otherDeviceAsks(node, 'Phone', 'hardware')
@@ -101,19 +103,11 @@ describe('the approver sees how a request reached the node', () => {
     expect(card.getByText(/This device says its key is kept in “hardware”/)).toBeInTheDocument()
   })
 
-  it('says nothing of it for a kind it has no word for, and still lets the request be read', async () => {
-    const node = nodeWithBrowser('browser')
-    await otherDeviceAsks(node, 'Phone', 'browser')
-    renderApp({ path: '/devices', node, client: clientWithVia(node, { kind: 'saml', subject: 'x' }), keyStore: testKeyStore() })
-    const card = await requestCard('Phone')
-    expect(card.queryByText(/reached the node|sent straight to the node|was not recorded/)).not.toBeInTheDocument()
-  })
-
   it('says it in Japanese', async () => {
     const node = nodeWithBrowser('browser')
     await otherDeviceAsks(node, 'Phone', 'browser')
     renderApp({ path: '/devices', node, client: clientWithVia(node, { kind: 'local' }), keyStore: testKeyStore(), locale: 'ja' })
-    expect(await screen.findByText('ノードのあるマシンから、サインインなしで直接届きました。そこで動くプログラムなら送れます。')).toBeInTheDocument()
+    expect(await screen.findByText('このリクエストは、ノードのある端末から、サインインなしで直接届きました。')).toBeInTheDocument()
   })
 })
 
