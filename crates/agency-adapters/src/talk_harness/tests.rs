@@ -208,6 +208,20 @@ fn a_directory_above_that_others_can_write_fails_unless_it_is_sticky() {
     let open = above("the harness's package", &package, owner);
     assert_eq!(open.outcome, Outcome::Failed);
     assert!(open.says.contains("shared (777"), "{}", open.says);
+    chmod(&above_it, 0o757);
+    let others = above("the harness's package", &package, owner);
+    assert_eq!(
+        others.outcome,
+        Outcome::Failed,
+        "writable by others only: {}",
+        others.says
+    );
+    chmod(&above_it, 0o1757);
+    assert_eq!(
+        above("the harness's package", &package, owner).outcome,
+        Outcome::Passed,
+        "the same, sticky"
+    );
     chmod(&above_it, 0o1777);
     assert_eq!(
         above("the harness's package", &package, owner).outcome,
@@ -261,4 +275,68 @@ fn a_linked_home_whose_parent_others_can_write_fails_though_its_target_is_closed
         above("the harness's package", &through_the_link, owner).outcome,
         Outcome::Passed
     );
+}
+
+#[test]
+fn a_closed_link_whose_target_has_a_parent_others_can_write_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    chmod(dir.path(), 0o700);
+    let owner = talk_paths::owner_of(dir.path()).unwrap();
+    let shared = dir.path().join("shared");
+    let real_home = shared.join("alice");
+    std::fs::create_dir_all(real_home.join("scrum-harness")).unwrap();
+    chmod(&shared, 0o775);
+    chmod(&real_home, 0o700);
+    let homes = dir.path().join("home");
+    std::fs::create_dir(&homes).unwrap();
+    chmod(&homes, 0o755);
+    std::os::unix::fs::symlink(&real_home, homes.join("alice")).unwrap();
+    let open = above(
+        "the harness's package",
+        &homes.join("alice").join("scrum-harness"),
+        owner,
+    );
+    assert_eq!(open.outcome, Outcome::Failed, "{}", open.says);
+    assert!(open.says.contains("shared (775"), "{}", open.says);
+}
+
+#[test]
+fn the_places_are_each_judged_with_what_is_above_them() {
+    let dir = tempfile::tempdir().unwrap();
+    chmod(dir.path(), 0o700);
+    let owner = talk_paths::owner_of(dir.path()).unwrap();
+    let (data, state, package) = (
+        dir.path().join("node"),
+        dir.path().join("state"),
+        dir.path().join("pkg"),
+    );
+    for one in [&data, &state, &package] {
+        std::fs::create_dir(one).unwrap();
+        chmod(one, 0o700);
+    }
+    let names =
+        |checks: Vec<Check>| -> Vec<String> { checks.into_iter().map(|one| one.what).collect() };
+    let all = names(places(&data, Some(&state), Some(&package), owner));
+    for above_one in [
+        "this node's data directory",
+        "the harness's state directory",
+        "the harness's package",
+    ] {
+        assert!(
+            all.contains(&format!("the directories above {above_one}")),
+            "{above_one}: {all:?}"
+        );
+    }
+    assert!(
+        all.iter()
+            .any(|one| one.starts_with("this node's data directory (")),
+        "{all:?}"
+    );
+    assert!(
+        all.iter()
+            .any(|one| one.starts_with("the harness's package (")),
+        "{all:?}"
+    );
+    let without_state = names(places(&data, None, Some(&package), owner));
+    assert_eq!(without_state.len(), all.len() - 1, "{without_state:?}");
 }

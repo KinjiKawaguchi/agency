@@ -293,6 +293,23 @@ pub fn above(what: &str, path: &Path, owner: u32) -> Check {
     )
 }
 
+/// This node's data directory, the harness's state directory and its package, each with the directories above it: what
+/// `agency talk-check` judges of the places on this machine. A place it does not know (no state directory) is left out.
+pub fn places(data: &Path, state: Option<&Path>, package: Option<&Path>, owner: u32) -> Vec<Check> {
+    let mut checks = vec![
+        data_dir(data, owner),
+        above("this node's data directory", data, owner),
+    ];
+    if let Some(state) = state {
+        checks.push(above("the harness's state directory", state, owner));
+    }
+    if let Some(package) = package {
+        checks.push(self::package(package, owner));
+        checks.push(above("the harness's package", package, owner));
+    }
+    checks
+}
+
 /// This node's data directory: 0700 and `owner`'s.
 pub fn data_dir(dir: &Path, owner: u32) -> Check {
     let path = TalkPath {
