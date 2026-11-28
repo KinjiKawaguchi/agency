@@ -393,3 +393,46 @@ fn super_reply(notice: &Notice) -> (String, String, String, String, Option<Strin
         label.map(str::to_owned),
     )
 }
+
+#[tokio::test]
+async fn two_teams_replies_with_the_same_id_are_each_told() {
+    let (alice, _) = ready().await;
+    // A reply's id is unique only in its team: a second team of the org, whose reply has the same id.
+    let web = agency_proto::org::TeamPlace::new(id("web"), "Web", "https://web.example");
+    agency_core::orgs::add_team(&alice.node, &id("acme"), web).unwrap();
+    keep(
+        &alice,
+        vec![record(
+            "alice",
+            "lead",
+            "2026-11-24T11:05:00Z",
+            reply("y-1"),
+        )],
+    );
+    let message = RecordEntry::Message {
+        id: EnvelopeId::from_bytes([1; 16]),
+        text: "When is the launch?".into(),
+        state: MessageState::Delivered,
+        reason: None,
+    };
+    let records = vec![
+        record("alice", "lead", "2026-11-24T11:00:00Z", message),
+        record("alice", "lead", "2026-11-24T11:06:00Z", reply("y-1")),
+    ];
+    alice
+        .node
+        .store()
+        .save_conversation(&id("acme"), &id("web"), &records)
+        .unwrap();
+    assert_eq!(notify_waiting(&alice.node).await.unwrap().sent, 2);
+    let teams: Vec<String> = sent(&alice)
+        .iter()
+        .map(|(_, notice)| reply_of(notice).1.to_owned())
+        .collect();
+    assert_eq!(teams, ["app", "web"]);
+    assert_eq!(
+        notify_waiting(&alice.node).await.unwrap().sent,
+        0,
+        "each once"
+    );
+}

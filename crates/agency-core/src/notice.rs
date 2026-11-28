@@ -173,14 +173,20 @@ impl Notice {
     }
 
     /// What replaces an earlier notification about the same thing: the request, the device, the decision,
-    /// or the reply.
-    pub fn collapse_id(&self) -> &str {
+    /// or the reply. A reply's id is unique only in its team, so its own is 32 hex digits of the SHA-256 of its
+    /// key (`reply/<org>/<team>/<id>`): two teams' replies with the same id never replace each other, and it fits
+    /// APNs' 64 bytes whatever the ids' lengths.
+    pub fn collapse_id(&self) -> String {
         match &self.kind {
-            NoticeKind::Request { request, .. } => request,
-            NoticeKind::Device { device, .. } => device.as_str(),
-            NoticeKind::Decision { id, .. } => id,
-            NoticeKind::Recovery { org, .. } => org.as_str(),
-            NoticeKind::RootChange { id, .. } | NoticeKind::Reply { id, .. } => id,
+            NoticeKind::Request { request, .. } => request.clone(),
+            NoticeKind::Device { device, .. } => device.to_string(),
+            NoticeKind::Decision { id, .. } | NoticeKind::RootChange { id, .. } => id.clone(),
+            NoticeKind::Recovery { org, .. } => org.to_string(),
+            NoticeKind::Reply { org, team, id, .. } => {
+                agency_proto::digest::sha256_hex(format!("reply/{org}/{team}/{id}").as_bytes())
+                    [..32]
+                    .to_owned()
+            }
         }
     }
 }

@@ -60,3 +60,20 @@ fn a_talk_with_that_is_not_a_plain_identifier_is_left_out_and_the_notice_opens_t
     assert_eq!(apns::payload(&notice, None)["agency"], plain);
     assert_eq!(web_push::payload(&notice)["agency"], plain);
 }
+
+#[test]
+fn two_teams_replies_with_the_same_id_never_replace_each_other() {
+    let app = reply(Some("Lead"));
+    let mut web = reply(Some("Lead"));
+    if let NoticeKind::Reply { team, .. } = &mut web.kind {
+        *team = Id::parse("web").unwrap();
+    }
+    assert_ne!(app.collapse_id(), web.collapse_id());
+    for notice in [&app, &web] {
+        let id = notice.collapse_id();
+        assert!(
+            id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()),
+            "{id}"
+        );
+    }
+}
