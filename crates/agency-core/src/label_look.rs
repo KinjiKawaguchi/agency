@@ -47,10 +47,14 @@ fn latin_lookalike(c: char) -> Option<char> {
 
 /// A label as it reads when the letters that look alike are the same: lowercase, with no white space.
 fn skeleton(text: &str) -> String {
+    // A letter is looked up as it is written, before it is lowercased: an upper-case lookalike (a Greek Η, a Cyrillic
+    // В) is in the table and its lower-case form need not be.
     text.chars()
         .filter(|c| !c.is_whitespace())
-        .flat_map(char::to_lowercase)
-        .map(|c| latin_lookalike(c).unwrap_or(c))
+        .flat_map(|c| match latin_lookalike(c) {
+            Some(letter) => letter.to_lowercase().collect::<Vec<char>>(),
+            None => c.to_lowercase().collect(),
+        })
         .collect()
 }
 
@@ -117,6 +121,10 @@ mod tests {
     fn letters_that_look_alike_read_the_same_and_case_and_spaces_do_not_matter() {
         assert_eq!(skeleton("Аlice  Smith"), skeleton("alice smith"));
         assert_eq!(skeleton("ＡＢＣ"), "abc");
+        // Upper-case lookalikes: a Greek Eta and Nu, a Cyrillic Ve, En, Te and Ka, each for its Latin capital.
+        assert_eq!(skeleton("Ηelen"), skeleton("Helen"));
+        assert_eq!(skeleton("Νina"), skeleton("Nina"));
+        assert_eq!(skeleton("ВНТК"), skeleton("BHTK"));
         assert_ne!(skeleton("alice"), skeleton("alise"));
     }
 
