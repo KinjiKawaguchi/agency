@@ -253,6 +253,8 @@ pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result
     } else {
         MessageState::Refused
     };
+    // The member's copy is also written by `keep_message`, under the same lock; the outbox holds no lock here.
+    let _intake = node.intake();
     let kept = node.store().conversation(&message.org, &message.team);
     let reason = (state == MessageState::Refused).then(|| reason.clone());
     store(
