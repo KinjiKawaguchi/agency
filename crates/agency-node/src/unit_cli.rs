@@ -145,7 +145,7 @@ pub struct OrgHead {
 
 /// Asks whether to sign, unless `yes`. A node's owner signs with a presence check, so what is signed is shown first;
 /// without a terminal to ask on, `--yes` is the way.
-fn confirm(yes: bool) -> Result<()> {
+pub(crate) fn confirm(yes: bool) -> Result<()> {
     if yes {
         return Ok(());
     }
@@ -192,19 +192,24 @@ pub async fn org_shape(node: &Node, args: OrgShape) -> Result<()> {
 /// The most a file of changes may hold: it is read whole, and an org has at most 200 units and 500 agents.
 const MAX_FILE_BYTES: u64 = 1 << 20;
 
-pub fn org_apply(node: &Node, args: OrgApply) -> Result<()> {
-    let size = std::fs::metadata(&args.file)
-        .with_context(|| format!("cannot read {}", args.file.display()))?
+/// The list of changes in `file` (`org-apply`, `unit-apply`), at most 1 MiB.
+pub(crate) fn read_changes(file: &std::path::Path) -> Result<Reorganization> {
+    let size = std::fs::metadata(file)
+        .with_context(|| format!("cannot read {}", file.display()))?
         .len();
     anyhow::ensure!(
         size <= MAX_FILE_BYTES,
         "{} is larger than 1 MiB",
-        args.file.display()
+        file.display()
     );
-    let text = std::fs::read_to_string(&args.file)
-        .with_context(|| format!("cannot read {}", args.file.display()))?;
-    let change: Reorganization = serde_json::from_str(&text)
-        .with_context(|| format!("{} is not a list of changes", args.file.display()))?;
+    let text =
+        std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
+    serde_json::from_str(&text)
+        .with_context(|| format!("{} is not a list of changes", file.display()))
+}
+
+pub fn org_apply(node: &Node, args: OrgApply) -> Result<()> {
+    let change = read_changes(&args.file)?;
     let org = id(&args.org)?;
     let current = node.store().load_org(&org);
     for line in agency_core::change_plan::describe(&change, current.as_ref().map(|doc| &doc.body)) {

@@ -276,6 +276,16 @@ impl<P: Peers> Peers for TimedPeers<P> {
         self.call("peer post_definition", node, send).await
     }
 
+    async fn post_unit_version(
+        &self,
+        node: &str,
+        path: &str,
+        doc: &SignedOrg,
+    ) -> Result<SignedOrg, PeerError> {
+        let send = self.inner.post_unit_version(node, path, doc);
+        self.call("peer post_unit_version", node, send).await
+    }
+
     async fn post_device_change(
         &self,
         node: &str,
