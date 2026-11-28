@@ -34,3 +34,4 @@
 .talk-count.is-over, .talk-problem { color: var(--hold); }
 .talk-item.is-kept { border-style: dashed; }
 .talk-item.is-failed .talk-status { color: var(--hold); }
+.talk-custody { margin: 0; }

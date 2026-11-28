@@ -41,6 +41,8 @@ export const talk = {
     hidden: 'This message holds a character that cannot be sent: a control character or one that hides or reorders text.',
     notSent: (reason: string) => `Not sent: ${reason}`,
     sending: 'Signing…',
+    custodyFile: 'This device keeps its key in a file. A team takes messages only from the devices it trusts, usually one whose key is in hardware, and if it does not take this one, what you send is shown as not delivered.',
+    custodyBrowser: 'This browser keeps its key in its profile. A team takes messages only from the devices it trusts, usually one whose key is in hardware, and if it does not take this one, what you send is shown as not delivered.',
     cannotAdd: 'Add this device to write to an agent. What you wrote is kept.',
     cannotUnsupported: 'This browser cannot make the key that signs messages. Open the page in a current Chrome, Safari, or Firefox, over HTTPS. What you wrote is kept.',
     messageTo: (label: string) => `Message to ${label}`,

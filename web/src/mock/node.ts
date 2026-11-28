@@ -103,7 +103,7 @@ type MockNodeOptions = FeatureOptions & {
   /** The time the feed is cut at: the clock by default, so that the feed goes on as the screen stays open. */
   activityClock?: () => number
   /** Devices the account already has in its org, so a test can decide without going through adding one. */
-  devices?: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey'>>
+  devices?: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'>>
   /** The orgs that list the account's devices, where it is more than the one org (each lists the same devices). */
   deviceOrgs?: readonly string[]
   /** False to leave out the node's own command for approving a device, as the node does for anyone but its owner. */

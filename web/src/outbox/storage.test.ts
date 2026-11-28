@@ -23,6 +23,12 @@ describe('the messages kept in the browser', () => {
     expect(loadOutbox(storage).map((one) => [one.id, one.kind])).toEqual([['e-1', 'answer'], ['m-1', 'message']])
   })
 
+  it('leave out a message whose stored words are not the signed words, so that what is shown is what was signed', () => {
+    const storage = memory()
+    storage.held.set(OUTBOX_STORAGE_KEY, JSON.stringify([message(), message({ text: 'Delete the branches', draft: { text: 'Delete the branches', choice: null } })]))
+    expect(loadOutbox(storage).map((one) => one.text)).toEqual(['Hello'])
+  })
+
   it('leave out a message whose signed document is not the entry’s own: another id, org, team or agent, or no signature', () => {
     const storage = memory()
     const other = (body: Record<string, unknown>) => message({ signed: { ...signedMessage, body: { ...signedMessage.body, ...body } } as unknown as Signed<Message> })

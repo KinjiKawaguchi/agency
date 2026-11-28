@@ -40,7 +40,7 @@ function isMessage(entry: Record<string, unknown>): boolean {
     isText(entry.talkWith) &&
     typeof entry.agentLabel === 'string' &&
     typeof signed === 'object' && signed !== null && signed.signature !== undefined &&
-    signed.body?.id === entry.id && signed.body.org === entry.org && signed.body.team === entry.team && signed.body.to === entry.talkWith /* shown-ok(lookup): compared with the entry's own target, never drawn */
+    signed.body?.id === entry.id && signed.body.text === entry.text && signed.body.org === entry.org && signed.body.team === entry.team && signed.body.to === entry.talkWith /* shown-ok(lookup): compared with the entry's own target, never drawn */
   )
 }
 
