@@ -68,6 +68,15 @@ describe('a notice pushed by the node', () => {
     expect((await pushed(payload({ agency: reply }), [], 'ja-JP')).shown[0]?.options.body).toBe('AI エージェントが返信しました')
   })
 
+  it('shows the notice the node’s own sample of a reply makes: its label when it has one, only the kind when it hides it', async () => {
+    const sample = JSON.parse(readFileSync(join(process.cwd(), '..', 'testdata', 'push-reply.sample.json'), 'utf8')) as { named: { webPush: unknown }; hidden: { webPush: unknown } }
+    expect((await pushed(payload(sample.named.webPush))).shown[0]).toEqual({
+      title: 'Agency',
+      options: { body: 'AI agent \u201cLead\u201d replied', icon: '/icons/icon-192.png', tag: 'reply/acme/app/lead', data: { url: '/talk/acme/app/lead' } },
+    })
+    expect((await pushed(payload(sample.hidden.webPush), [], 'ja-JP')).shown[0]?.options).toMatchObject({ body: 'AI エージェントが返信しました', tag: 'reply/acme/app/lead', data: { url: '/talk/acme/app/lead' } })
+  })
+
   it('shows nothing of a reply’s text, even when a payload carries some, and shortens a long label as any', async () => {
     const reply = { type: 'reply', org: 'acme', team: 'app', talkWith: 'lead' }
     const shown = (await pushed(payload({ agency: reply, detail: 'Lead', text: 'The secret plan', body: 'The secret plan', title: 'The secret plan', reply: 'The secret plan' }))).shown[0]
