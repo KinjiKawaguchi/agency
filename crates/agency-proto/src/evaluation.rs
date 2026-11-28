@@ -543,7 +543,11 @@ fn check_without_team_list(found: &[WithoutTeamRepository]) -> Result<(), String
     if found.iter().any(|one| !is_repository(&one.repo)) {
         return Err("reported a repository without a team that is not written owner/name".into());
     }
-    if found.windows(2).any(|pair| pair[0].repo >= pair[1].repo) {
+    // In order by name, and once: a repository's name ignores case, so `acme/App` and `acme/app` are one.
+    if found
+        .windows(2)
+        .any(|pair| pair[0].repo.to_ascii_lowercase() >= pair[1].repo.to_ascii_lowercase())
+    {
         return Err("reported repositories without a team out of order or twice".into());
     }
     if found
@@ -558,11 +562,13 @@ fn check_without_team_list(found: &[WithoutTeamRepository]) -> Result<(), String
 /// The org's part: well formed, its totals the sums of its repositories, and each repository the one of the
 /// first team that lists it, with no repository of a team left out.
 fn check_org_without_team(answer: &Evaluation) -> Result<(), String> {
-    let mut expected: std::collections::BTreeMap<&String, &WithoutTeamRepository> =
+    // A repository is named as its first team spells it, and two spellings that differ only in case are one
+    // repository, which the teams read once.
+    let mut expected: std::collections::BTreeMap<String, &WithoutTeamRepository> =
         std::collections::BTreeMap::new();
     for team in &answer.teams {
         for one in &team.without_team {
-            expected.entry(&one.repo).or_insert(one);
+            expected.entry(one.repo.to_ascii_lowercase()).or_insert(one);
         }
     }
     let Some(org) = &answer.without_team else {
@@ -671,6 +677,37 @@ mod tests {
         );
         assert!(
             refused(&|r| r.without_team.as_mut().unwrap().reverts += 1).contains("do not add up")
+        );
+        // A repository's name ignores case: two spellings in one list are one repository twice, and in the teams'
+        // lists one repository that the org's part has once, as the first team writes it.
+        assert!(refused(&|r| {
+            let again = WithoutTeamRepository {
+                repo: "ACME/app".into(),
+                ..r.teams[0].without_team[0].clone()
+            };
+            r.teams[0].without_team.insert(1, again);
+        })
+        .contains("out of order or twice"));
+        // Order is by the name as it reads without regard to case: `acme/Zoo` is after `acme/app`.
+        assert!(refused(&|r| {
+            let list = &mut r.teams[0].without_team;
+            list[0].repo = "acme/Zoo".into();
+            list[1].repo = "acme/app".into();
+        })
+        .contains("out of order or twice"));
+        let mut report = sample();
+        report.teams[1].without_team = vec![WithoutTeamRepository {
+            repo: "ACME/APP".into(),
+            merged: MergedCounts {
+                fix: 7,
+                ..MergedCounts::default()
+            },
+            reverts: 0,
+        }];
+        assert_eq!(
+            report.check(&acme, 14),
+            Ok(()),
+            "the same repository, spelled another way, is not counted again"
         );
         // A second team that lists a repository the first lists differently does not change the org's part,
         // which is the first team's.

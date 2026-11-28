@@ -230,12 +230,16 @@ pub async fn org_evaluation(node: &Node, org: &Id, days: Option<u32>) -> Result<
 /// The org's pull requests without a team, each once: for every repository the teams list, the list of the first
 /// team (in the order of `teams`, the definition's) that lists it. Two teams that share a repository read the
 /// same pull requests, so the second list would count them again; their periods can differ by their nodes' time
-/// zones, and the count then follows the first team's period. `None` when no team lists any.
+/// zones, and the count then follows the first team's period. A repository's name ignores case: two teams that
+/// spell it differently read the same pull requests, so they are one repository, named as the first team spells
+/// it. `None` when no team lists any.
 fn org_without_team(teams: &[TeamEvaluation]) -> Option<OrgWithoutTeam> {
-    let mut by_repository: BTreeMap<&String, &WithoutTeamRepository> = BTreeMap::new();
+    let mut by_repository: BTreeMap<String, &WithoutTeamRepository> = BTreeMap::new();
     for team in teams {
         for one in &team.without_team {
-            by_repository.entry(&one.repo).or_insert(one);
+            by_repository
+                .entry(one.repo.to_ascii_lowercase())
+                .or_insert(one);
         }
     }
     if by_repository.is_empty() {
@@ -349,6 +353,25 @@ mod tests {
         let org = org_without_team(&[second, first]).unwrap();
         assert_eq!(fixes(&org, "acme/app"), 5);
         assert_eq!(org.merged.fix, 10);
+    }
+
+    #[test]
+    fn two_spellings_of_a_repository_are_one_and_named_as_the_first_team_writes_it() {
+        let first = team("app", &[("acme/App", 2)]);
+        let second = team("web", &[("acme/app", 5), ("acme/zoo", 1)]);
+        let org = org_without_team(&[first, second]).unwrap();
+        let names: Vec<&str> = org
+            .by_repository
+            .iter()
+            .map(|one| one.repo.as_str())
+            .collect();
+        assert_eq!(
+            names,
+            ["acme/App", "acme/zoo"],
+            "one row for the two spellings, as the first writes it"
+        );
+        assert_eq!(fixes(&org, "acme/App"), 2, "the first team's, counted once");
+        assert_eq!(org.merged.fix, 3, "not 2 + 5 + 1");
     }
 
     #[test]
