@@ -225,55 +225,35 @@ async fn a_member_who_does_not_own_the_team_is_offered_none_of_its_agents_and_re
     );
 }
 
-/// `teamLabel` comes from the org's definition, which the root signs and every node checks: a label that could reorder
-/// or hide how it reads is refused there, so it never reaches the answer (the answer makes it printable all the same).
+/// A new version of the definition is refused a team label that could reorder or hide how it reads, but a version signed
+/// before that check, still the newest, can hold one: `teamLabel` is made printable in both answers.
 #[tokio::test]
-async fn a_team_label_that_could_reorder_how_it_reads_never_gets_into_the_definition() {
+async fn a_team_label_kept_from_an_older_version_is_read_printable() {
     let (alice, _, _) = ready().await;
     let ops = agency_proto::org::TeamPlace::new(id("ops"), "Ops\u{202e}spo", alice.url());
-    let refused = agency_core::orgs::add_team(&alice.node, &id("acme"), ops).unwrap_err();
-    assert_eq!(
-        refused.kind,
-        agency_core::ErrorKind::BadRequest,
-        "{}",
-        refused.message
-    );
-}
-
-#[tokio::test]
-async fn a_team_here_that_another_member_owns_offers_its_owner_s_agents_to_nobody_else() {
-    let (alice, _, _) = ready().await;
-    let _bob = common::joined_bob(&alice).await;
-    let ops = agency_proto::org::TeamPlace::new(id("ops"), "Ops", alice.url());
-    agency_core::orgs::add_team(&alice.node, &id("acme"), ops).unwrap();
-    alice
-        .node
-        .update_config(|config| {
-            let command = agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]);
-            config.teams.push(agency_core::config::HostedTeam::new(
-                id("acme"),
-                id("ops"),
-                id("bob"),
-                command,
-            ))
-        })
-        .unwrap();
-    let (_, list) = read(&alice, "/api/conversations").await;
     assert!(
-        list["agents"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|agent| agent["team"] != "ops"),
+        agency_core::orgs::add_team(&alice.node, &id("acme"), ops).is_err(),
+        "a new version is refused it"
+    );
+    let mut kept = alice.node.store().load_org(&id("acme")).unwrap();
+    for place in kept.body.teams_mut() {
+        if place.id.as_str() == "app" {
+            place.label = "App\u{202e}ppa".into();
+        }
+    }
+    alice.replace_kept_version(&kept);
+    let (_, list) = read(&alice, "/api/conversations").await;
+    let shown = list["agents"][0]["teamLabel"].as_str().unwrap();
+    assert!(
+        !shown.contains('\u{202e}') && shown.starts_with("App"),
         "{list}"
     );
-    assert!(list["agents"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|agent| agent["team"] == "app"));
-    let (status, _) = read(&alice, "/api/orgs/acme/teams/ops/conversations/lead").await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (_, conversation) = read(&alice, "/api/orgs/acme/teams/app/conversations/lead").await;
+    let shown = conversation["teamLabel"].as_str().unwrap();
+    assert!(
+        !shown.contains('\u{202e}') && shown.starts_with("App"),
+        "{conversation}"
+    );
 }
 
 #[tokio::test]
@@ -331,4 +311,90 @@ async fn the_agent_with_the_newest_conversation_comes_first_and_those_with_none_
         .filter_map(|agent| agent["talkWith"].as_str())
         .collect();
     assert_eq!(order, ["swe-1", "lead", "designer"], "{list}");
+}
+
+#[tokio::test]
+async fn a_team_here_that_another_member_owns_offers_its_owner_s_agents_to_nobody_else() {
+    let (alice, _, _) = ready().await;
+    let _bob = common::joined_bob(&alice).await;
+    let ops = agency_proto::org::TeamPlace::new(id("ops"), "Ops", alice.url());
+    agency_core::orgs::add_team(&alice.node, &id("acme"), ops).unwrap();
+    alice
+        .node
+        .update_config(|config| {
+            let command = agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]);
+            config.teams.push(agency_core::config::HostedTeam::new(
+                id("acme"),
+                id("ops"),
+                id("bob"),
+                command,
+            ))
+        })
+        .unwrap();
+    let (_, list) = read(&alice, "/api/conversations").await;
+    assert!(
+        list["agents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|agent| agent["team"] != "ops"),
+        "{list}"
+    );
+    assert!(list["agents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|agent| agent["team"] == "app"));
+    let (status, _) = read(&alice, "/api/orgs/acme/teams/ops/conversations/lead").await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn each_state_of_a_message_is_read_as_it_is_kept_and_only_a_refused_one_has_a_reason() {
+    use agency_core::conversations::MessageState;
+    let (alice, _, _) = ready().await;
+    let record = |n: u8, state: MessageState, reason: Option<&str>| ConversationRecord {
+        member: id("alice"),
+        participant: "lead".into(),
+        at: alice.node.now_text(),
+        taken_at: alice.node.now_text(),
+        entry: RecordEntry::Message {
+            id: agency_proto::EnvelopeId::from_bytes([n; 16]),
+            text: format!("message {n}"),
+            state,
+            reason: reason.map(str::to_owned),
+        },
+        seq: 0,
+    };
+    let records = vec![
+        record(1, MessageState::Queued, None),
+        record(2, MessageState::Delivered, None),
+        record(3, MessageState::Expired, None),
+        record(
+            4,
+            MessageState::Refused,
+            Some("only the owner of this team writes to its agents"),
+        ),
+    ];
+    store(&alice.node, &id("acme"), &id("app"), records).unwrap();
+    let (_, conversation) = read(&alice, "/api/orgs/acme/teams/app/conversations/lead").await;
+    let read: Vec<(&str, Option<&str>)> = conversation["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| (entry["state"].as_str().unwrap(), entry["reason"].as_str()))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("queued", None),
+            ("delivered", None),
+            ("expired", None),
+            (
+                "refused",
+                Some("only the owner of this team writes to its agents")
+            ),
+        ],
+        "{conversation}"
+    );
 }
