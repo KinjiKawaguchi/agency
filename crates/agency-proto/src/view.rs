@@ -331,6 +331,20 @@ pub struct FederatedView {
         deserialize_with = "known_custodies"
     )]
     pub takes_custody: Vec<crate::org::Custody>,
+    /// The team's participants that are agents of the org (`agents[]` of a definition in units): the runtime name and
+    /// the org agent's id, ordered by name. Left out when there is none. The reader's home node keeps only the entries
+    /// its own copy of the definition lists as agents.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agent_parties: Vec<AgentParty>,
+}
+
+/// A participant of a team that is an agent of the org: its runtime name (a view's person `id`) and the org agent's id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AgentParty {
+    pub name: String,
+    pub id: Id,
 }
 
 /// The custodies a list names that this release knows: a newer node may name one more, which is left out (it is no
@@ -378,6 +392,15 @@ impl FederatedView {
         names(
             "an answersFor name",
             self.answers_for.iter().map(|one| &one.name),
+        )
+    }
+
+    /// `agentParties`: at most `limits::PEOPLE` entries, each name within the limits.
+    pub fn check_agent_parties(&self) -> Result<(), String> {
+        at_most("agentParties", &self.agent_parties, limits::PEOPLE)?;
+        names(
+            "an agentParties name",
+            self.agent_parties.iter().map(|one| &one.name),
         )
     }
 
