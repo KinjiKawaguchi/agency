@@ -24,6 +24,7 @@ const PROPERTIES = [
   'text-align', 'text-decoration-line', 'text-transform', 'text-overflow', 'white-space', 'overflow-wrap', 'word-break', 'vertical-align',
   'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'order', 'align-items', 'align-self', 'align-content', 'justify-content', 'justify-items', 'gap', 'row-gap', 'column-gap',
   'overflow-x', 'overflow-y', 'list-style-type', 'list-style-position', 'content',
+  'fill', 'stroke', 'stroke-width',
 ] as const
 
 const styleText = (computed: CSSStyleDeclaration): string =>
