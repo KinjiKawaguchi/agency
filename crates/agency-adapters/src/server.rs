@@ -456,6 +456,37 @@ async fn post_message(
     respond(&fed, &method, &uri, result)
 }
 
+/// A member's own conversation entries of a team on this node, for their home node: a signed read whose signature covers
+/// the path with its `after` and `limit`.
+async fn get_conversations(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path((org, team)): Path<(String, String)>,
+    Query(query): Query<HashMap<String, String>>,
+    headers: HeaderMap,
+) -> Response {
+    let result = (|| {
+        let (org, team) = (parse_id(&org)?, parse_id(&team)?);
+        let received = uri
+            .path_and_query()
+            .map_or_else(|| uri.path(), |one| one.as_str());
+        let asked = agency_core::conversations::FeedAsked {
+            after: query.get("after").map(String::as_str),
+            limit: query.get("limit").map(String::as_str),
+            received,
+        };
+        agency_core::conversations::member_feed(
+            &fed.node,
+            &org,
+            &team,
+            &asked,
+            &read_auth(&headers),
+        )
+    })();
+    respond(&fed, &method, &uri, result)
+}
+
 /// The federation routes, logging hidden refusals to the node's standard error.
 pub fn router(node: Arc<Node>) -> Router {
     router_with_log(node, RefusalLog::to_stderr())
@@ -483,6 +514,10 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
         .route("/fed/v1/teams/{org}/{team}/tickets", get(get_tickets))
         .route("/fed/v1/teams/{org}/{team}/envelopes", post(post_envelope))
         .route("/fed/v1/teams/{org}/{team}/messages", post(post_message))
+        .route(
+            "/fed/v1/teams/{org}/{team}/conversations",
+            get(get_conversations),
+        )
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(Arc::new(Fed { node, refusals }))
 }
