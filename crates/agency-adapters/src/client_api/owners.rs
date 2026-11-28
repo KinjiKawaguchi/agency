@@ -1,0 +1,131 @@
+//! The routes only the node's owner reaches: those declared `owner_only`, whose data is the owner's alone (the org's
+//! numbers, its history, its members, its tickets, the node's own measurements). The guard refuses anyone else on
+//! them with the route's own words, a read too. It is one rule for every such route, read off the declarations, so a
+//! new owner route needs its declaration and nothing else.
+use axum::http::Method;
+
+/// Whether `path` fits `pattern`, the path of a declared route: a `{…}` stands for one non-empty segment.
+fn fits(pattern: &str, path: &str) -> bool {
+    let (wanted, given): (Vec<&str>, Vec<&str>) =
+        (pattern.split('/').collect(), path.split('/').collect());
+    wanted.len() == given.len()
+        && wanted.iter().zip(&given).all(|(want, part)| {
+            let is_any = want.starts_with('{') && want.ends_with('}');
+            if is_any {
+                !part.is_empty()
+            } else {
+                want == part
+            }
+        })
+}
+
+/// The words a request is refused with when it is not the owner's: those of the owner-only route it asks for, or none
+/// when it asks for no such route. HEAD goes with GET.
+pub(super) fn refusal_for(method: &Method, path: &str) -> Option<&'static str> {
+    let method = if method == Method::HEAD {
+        "GET"
+    } else {
+        method.as_str()
+    };
+    super::declared()
+        .filter(|route| route.method == method && fits(route.path, path))
+        .find_map(|route| route.owner_refusal())
+}
+
+/// The refusal for a request that is not the owner's, or none: the decision the guard applies.
+pub(super) fn refused(is_owner: bool, method: &Method, path: &str) -> Option<&'static str> {
+    if is_owner {
+        return None;
+    }
+    refusal_for(method, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_owner_route_is_found_by_a_path_of_its_shape_and_nothing_else_is() {
+        let words = |method: Method, path: &str| refusal_for(&method, path);
+        assert_eq!(
+            words(Method::GET, "/api/orgs/acme/history"),
+            Some("only the node's owner may read the org's history")
+        );
+        assert_eq!(
+            words(Method::HEAD, "/api/orgs/acme/tickets"),
+            Some("only the node's owner may read the org's tickets")
+        );
+        assert!(words(Method::POST, "/api/orgs/acme/outcomes/observations").is_some());
+        assert!(words(Method::GET, "/api/metrics").is_some());
+        assert!(words(Method::GET, "/api/orgs/acme/members").is_some());
+        for (method, path) in [
+            (Method::GET, "/api/orgs/acme"),
+            (Method::GET, "/api/orgs/acme/history/extra"),
+            (Method::GET, "/api/orgs//history"),
+            (Method::DELETE, "/api/orgs/acme/history"),
+            (Method::GET, "/metrics"),
+            (Method::GET, "/api/me"),
+        ] {
+            assert_eq!(words(method.clone(), path), None, "{method} {path}");
+        }
+    }
+
+    #[test]
+    fn the_owner_is_never_refused_and_anyone_else_is_on_an_owner_route_only() {
+        assert_eq!(refused(true, &Method::GET, "/api/orgs/acme/history"), None);
+        assert!(refused(false, &Method::GET, "/api/orgs/acme/history").is_some());
+        assert_eq!(refused(false, &Method::GET, "/api/orgs/acme"), None);
+    }
+
+    #[test]
+    fn no_owner_route_is_also_a_guests_or_a_claimants() {
+        let mixed: Vec<String> = super::super::declared()
+            .filter(|route| {
+                route.owner_refusal().is_some()
+                    && (route.is_for_guests() || route.is_for_claimants())
+            })
+            .map(|route| route.template())
+            .collect();
+        assert!(mixed.is_empty(), "{mixed:?}");
+    }
+
+    #[test]
+    fn the_owner_routes_are_these_and_each_says_why_in_its_own_words() {
+        let mut routes: Vec<_> = super::super::declared()
+            .filter_map(|route| route.owner_refusal().map(|words| (route.template(), words)))
+            .collect();
+        routes.sort();
+        let numbers = "only the node's owner may read or enter the org's numbers";
+        assert_eq!(
+            routes,
+            [
+                (
+                    "GET /api/metrics".to_owned(),
+                    "only the node's owner may read its measurements"
+                ),
+                (
+                    "GET /api/orgs/{org}/history".to_owned(),
+                    "only the node's owner may read the org's history"
+                ),
+                (
+                    "GET /api/orgs/{org}/members".to_owned(),
+                    "only the node's owner may read the org's members"
+                ),
+                ("GET /api/orgs/{org}/outcomes".to_owned(), numbers),
+                (
+                    "GET /api/orgs/{org}/outcomes/observations".to_owned(),
+                    numbers
+                ),
+                ("GET /api/orgs/{org}/outcomes/readings".to_owned(), numbers),
+                (
+                    "GET /api/orgs/{org}/tickets".to_owned(),
+                    "only the node's owner may read the org's tickets"
+                ),
+                (
+                    "POST /api/orgs/{org}/outcomes/observations".to_owned(),
+                    numbers
+                ),
+            ]
+        );
+    }
+}

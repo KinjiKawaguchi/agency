@@ -1,6 +1,8 @@
 //! Who a request is let in as (docs/protocol.md, "Who is let in"): the direct local request, the owner's
 //! sign-in, a guest, or a claimant, and what each may write. `guard` runs before every route behind it.
-use super::{claimants, guests, header_text, refuse, Admitted, ClientApi, Shared, TOKEN_HEADER};
+use super::{
+    claimants, guests, header_text, owners, refuse, Admitted, ClientApi, Shared, TOKEN_HEADER,
+};
 use crate::access::Identity;
 use agency_core::clients_seen;
 use agency_core::guests::Caller;
@@ -187,6 +189,11 @@ pub(super) async fn guard(
         {
             return refuse(status, message);
         }
+    }
+    // A route only the owner reaches refuses anyone else here, with its own words: one rule for every such route.
+    let is_owner = is_owner_request(&api, &admitted);
+    if let Some(words) = owners::refused(is_owner, request.method(), request.uri().path()) {
+        return refuse(StatusCode::FORBIDDEN, words);
     }
     note_client(&api, request.headers());
     request.extensions_mut().insert(admitted);

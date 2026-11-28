@@ -61,7 +61,9 @@ describe('reading the org chart the node answers', () => {
   it('keeps the shape the node says, whichever it is, and leaves it out when the node says none', () => {
     expect(readOrgChart({ ...copy(), shape: 2 }).shape).toBe(2)
     expect(readOrgChart({ ...copy(), shape: 1 }).shape).toBe(1)
-    expect(readOrgChart(copy())).not.toHaveProperty('shape')
+    // Whatever the sample says of it, the answer of a node that says none leaves it out.
+    const { shape: _said, ...unsaid } = copy()
+    expect(readOrgChart(unsaid)).not.toHaveProperty('shape')
   })
 
   it('refuses a shape that is not a whole number from 1: it is said or it is left out', () => {
