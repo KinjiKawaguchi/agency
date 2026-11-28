@@ -75,9 +75,7 @@ async fn a_guest_whose_notice_cannot_be_kept_does_not_hold_the_next_guest() {
     }
     // What is learned of carol's token after a send can no longer be written: the file is put in place
     // through a temporary file of this name, and a directory stands there.
-    let blocked = alice
-        .data_dir()
-        .join(format!("push-tokens.tmp-{}", std::process::id()));
+    let blocked = agency_adapters::files::temp_path(&alice.data_dir().join("push-tokens.json"));
     std::fs::create_dir_all(&blocked).unwrap();
 
     assert!(
