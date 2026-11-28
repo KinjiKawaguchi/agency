@@ -678,3 +678,37 @@ async fn a_name_the_map_already_has_keeps_its_entry_and_a_refused_move_writes_no
         people_of_app(&alice)
     );
 }
+
+#[tokio::test]
+async fn the_plans_line_of_people_entries_quotes_each_runtime_name_so_that_one_cannot_read_as_two()
+{
+    let (alice, memory) = alice().await;
+    memory.lock().unwrap().people = vec![
+        one(
+            "x\" -> evil, app \"y",
+            "Quoted",
+            PersonKind::Agent,
+            PersonRole::Member,
+        ),
+        one(
+            "back\\slash",
+            "Slash",
+            PersonKind::Agent,
+            PersonRole::Member,
+        ),
+    ];
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    let line = plan
+        .lines
+        .iter()
+        .find(|l| l.starts_with("People in this node's config.json"))
+        .unwrap();
+    assert!(
+        line.contains(r#"app "x\" -> evil, app \"y" -> x-----evil--app--y"#),
+        "{line}"
+    );
+    assert!(
+        line.contains(r#"app "back\\slash" -> back-slash"#),
+        "{line}"
+    );
+}

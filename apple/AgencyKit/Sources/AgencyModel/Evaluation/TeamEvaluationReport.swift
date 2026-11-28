@@ -19,6 +19,8 @@ public struct TeamEvaluationReport: Equatable, Sendable, Identifiable {
     public let charts: [EvaluationChart]
     /// What each participant did, when the node gave it: none otherwise, and nothing is drawn for none.
     public let participants: ParticipantsSection?
+    /// How many merged in the team's repositories with no team, said under its numbers; `nil` when it lists none.
+    public let withoutTeamNote: String?
     public var id: String { team }
     public var title: String { Ja.Evaluation.team(label) }
 
@@ -30,6 +32,7 @@ public struct TeamEvaluationReport: Equatable, Sendable, Identifiable {
         tiles = Self.tiles(numbers.summary, days: days)
         charts = Self.charts(numbers, days: days)
         participants = ParticipantsSection(numbers: numbers)
+        withoutTeamNote = WithoutTeamReport.note(numbers.withoutTeam)
     }
 
     // MARK: Tiles

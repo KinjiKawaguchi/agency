@@ -12,6 +12,10 @@ import '../i18n/areas/evaluation'
 
 const TREND_DAYS = 7
 
+/** How many pull requests without a team merged in the team's repositories, reverts included; 0 when the node lists none. */
+const withoutTeamCount = (numbers: TeamNumbers): number =>
+  (numbers.withoutTeam ?? [] /* stand-in-ok(optional): the node leaves the list out for a team that names no board field */).reduce((sum, repository) => sum + allMerged(repository), 0)
+
 interface Props {
   label: string
   numbers: TeamNumbers
@@ -41,6 +45,7 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
       <h2 className="sub-head">{text.team(label)}</h2>
       {numbers.readAt === undefined ? null : <p className="muted ev-readat">{text.readAt(fmt.relative(numbers.readAt, t.time.justNow))}</p>}
       <SummaryTiles summary={numbers.summary} days={days} />
+      {withoutTeamCount(numbers) === 0 ? null : <p className="muted ev-without-team">{text.withoutTeam.inTeam(withoutTeamCount(numbers))}</p>}
 
       <div className="card">
         <p className="card-head">

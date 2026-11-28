@@ -1,6 +1,6 @@
 //! A node's shared state: its configuration, its account key, and the ports its use cases use.
 use crate::config::{HostedTeam, NodeConfig};
-use crate::error::Result;
+use crate::error::{Error, ErrorKind, Result};
 use crate::ports::{
     Clock, DeliverySource, FundingSource, Journal, Notifier, OutboxBell, Peers, Random, RootKeys,
     Store, TeamRuntime, WriteLock,
@@ -319,15 +319,24 @@ impl Node {
             .unwrap_or_else(|poisoned| poisoned.into_inner().clone())
     }
 
-    /// Edits the configuration and saves it.
+    /// Edits the configuration and saves it. The edit is made to the file as it is now, under the lock of the
+    /// configuration, and not to this node's copy in memory: a change that another process made to the file (a command
+    /// of the CLI, while this node serves) is kept, and this node takes it up with its own.
     pub fn update_config(&self, edit: impl FnOnce(&mut NodeConfig)) -> Result<()> {
-        let mut guard = self
+        // A command of the CLI waits for another one; the node that serves never stalls on a holder that is alive.
+        let Some(_file) = self.ports.store.lock_config(!self.is_serving())? else {
+            return Err(Error::new(
+                ErrorKind::Unavailable,
+                "the configuration is being changed by a command on this node; try again in a moment",
+            ));
+        };
+        let mut fresh = self.ports.store.load_config()?;
+        edit(&mut fresh);
+        self.ports.store.save_config(&fresh)?;
+        *self
             .config
             .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        edit(&mut guard);
-        self.ports.store.save_config(&guard)?;
-        drop(guard);
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = fresh;
         self.remember_own_origin()
     }
 

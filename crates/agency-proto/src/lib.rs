@@ -10,6 +10,7 @@ pub mod client;
 pub mod client_version;
 pub mod clock;
 pub mod conversation;
+pub mod conversation_answers;
 pub mod device;
 pub mod digest;
 pub mod directory;

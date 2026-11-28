@@ -1,5 +1,7 @@
+import { Children, isValidElement, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { printable } from '../shared/printable'
 import './markdown.css'
 
 /** The document title is an h2, so the body's own headings start at h3 and never repeat it. */
@@ -12,9 +14,60 @@ const DEMOTED: Components = {
   h6: ({ node: _node, ...props }) => <h6 {...props} />,
 }
 
+/** The text a node of the rendered Markdown holds, without its marks. */
+function textOf(node: ReactNode): string {
+  return Children.toArray(node)
+    .map((child) => (typeof child === 'string' || typeof child === 'number' ? String(child) : isValidElement<{ children?: ReactNode }>(child) ? textOf(child.props.children) : ''))
+    .join('')
+}
+
 /**
- * Renders a proposal body. Raw HTML in the source is never interpreted (react-markdown escapes it
- * and no HTML plugin is installed), and unsafe link schemes such as `javascript:` are dropped.
+ * A link in text an agent wrote is shown as its words and, when they differ, its full address as plain text, never as a link. The words of a link
+ * are the agent's to choose, so they can say one place while the address goes to another (a page made to look like the sign-in); shown in full,
+ * the address is read before it is used, and copied on purpose. An address with an unsafe scheme is dropped by the renderer and only the words stay.
+ */
+function Address({ href, children }: { href: string | undefined; children?: ReactNode }) {
+  // The parser has percent-encoded every character of an address that is not plain ASCII, so a character that hides or reorders text cannot be in it.
+  const address = href ?? '' /* stand-in-ok(optional): a link the renderer left with no address (an unsafe scheme) shows only its words */
+  const isShown = address !== '' && textOf(children).trim() !== address
+  return (
+    <span className="md-link">
+      <bdi>{children}</bdi>
+      {isShown ? <Shown address={address} /> : null}
+    </span>
+  )
+}
+
+/**
+ * The address, after the words. The words are the agent's and can hold a character that reverses the text after it (a right-to-left override with
+ * no end), so they are isolated in a `bdi` and cannot reach the address; the address is read left to right in an isolate of its own.
+ */
+function Shown({ address }: { address: string }) {
+  return (
+    <>
+      {' '}
+      <bdi className="md-address" dir="ltr">
+        ({address})
+      </bdi>
+    </>
+  )
+}
+
+/** An image is never fetched from an address an agent chose: it is shown as its description and its full address, like a link. */
+function ImageAddress({ src, alt }: { src: string | undefined; alt: string | undefined }) {
+  const address = src ?? '' /* stand-in-ok(optional): an image with no address shows only its description */
+  return (
+    <span className="md-link">
+      <bdi>{printable(alt ?? '' /* stand-in-ok(optional): an image with no description shows only its address */)}</bdi>
+      {address === '' ? null : <Shown address={address} />}
+    </span>
+  )
+}
+
+/**
+ * Renders a body that an agent wrote (a proposal's document, an agent's reply). Raw HTML in the source is never interpreted (react-markdown escapes
+ * it and no HTML plugin is installed), unsafe link schemes such as `javascript:` are dropped, and a link or an image is shown with its full address as
+ * text, not as something to click or load.
  */
 export function Markdown({ source }: { source: string }) {
   return (
@@ -23,7 +76,8 @@ export function Markdown({ source }: { source: string }) {
         remarkPlugins={[remarkGfm]}
         components={{
           ...DEMOTED,
-          a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+          a: ({ node: _node, href, children }) => <Address href={href}>{children}</Address>,
+          img: ({ node: _node, src, alt }) => <ImageAddress src={typeof src === 'string' ? src : undefined} alt={alt} />,
           table: ({ node: _node, ...props }) => (
             <div className="md-table">
               <table {...props} />
