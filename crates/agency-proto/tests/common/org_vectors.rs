@@ -229,12 +229,12 @@ pub fn org_with_seats(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
 pub fn org_with_hosted_member(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     let mut body = OrgDefinition::successor_of(org, AT.into());
     let browser = AccountKey::from_seed([0x61; 32]).public();
-    let device = Device {
-        id: browser.device_id(),
-        label: "Carol's laptop".into(),
-        public_key: browser,
-        added_at: Timestamp::parse(AT).unwrap(),
-    };
+    let device = Device::new(
+        browser.device_id(),
+        "Carol's laptop".into(),
+        browser,
+        Timestamp::parse(AT).unwrap(),
+    );
     body.people
         .push(Person::hosted(id("carol"), "Carol", vec![device]));
     let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
