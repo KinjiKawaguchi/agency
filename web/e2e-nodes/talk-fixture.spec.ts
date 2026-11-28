@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { startTalkingNode, type TestNode } from './harness'
 
 // What the conversation runs stand on (#833): a real node whose team has an agent that takes messages, with the stand-in runtime answering
@@ -29,3 +31,10 @@ test('a device is added and what waits for the root key is signed, both at a ter
   await page.reload()
   await expect(page.getByText(/This device is added\./)).toBeVisible()
 })
+
+test('the org’s root key is kept in the node’s own configuration directory, which goes with the run', () => {
+  const keys = join(String(node.env.XDG_CONFIG_HOME), 'agency', 'root-keys')
+  expect(existsSync(keys) && readdirSync(keys, { recursive: true }).length).toBeGreaterThan(0)
+  expect(String(node.env.HOME)).not.toBe(process.env.HOME)
+})
+
