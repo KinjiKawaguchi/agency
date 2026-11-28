@@ -142,7 +142,7 @@ fn refuse_new_hidden_labels(node: &Node, body: &OrgDefinition) -> Result<()> {
     Ok(())
 }
 
-/// The ids of the people, seats, and external parties of `body`, with what each names.
+/// The ids of the people, seats, external parties and agents of `body`, with what each names.
 fn identities(body: &OrgDefinition) -> Vec<(&'static str, &Id)> {
     let people = body.people.iter().map(|one| ("a member", &one.id));
     let seats = body.seats.iter().map(|one| ("a seat", &one.id));
@@ -150,7 +150,8 @@ fn identities(body: &OrgDefinition) -> Vec<(&'static str, &Id)> {
         .externals
         .iter()
         .map(|one| ("an external party", &one.id));
-    people.chain(seats).chain(externals).collect()
+    let agents = body.agents().iter().map(|one| ("an agent", &one.id));
+    people.chain(seats).chain(externals).chain(agents).collect()
 }
 
 /// Refuses a version that gives a member, a seat, or an external party a name a team runtime reserves
