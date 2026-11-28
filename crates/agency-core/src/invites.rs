@@ -134,8 +134,8 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
         return Ok(RootAnswer::Signed(Box::new(doc)));
     }
     open_invite(node, org, &request.code).ok_or_else(no_invite)?;
-    let _guard = node.write_lock().lock().await;
     let _versions = crate::orgs::hold_versions(node, org)?;
+    let _guard = node.write_lock().lock().await;
     let record = open_invite(node, org, &request.code).ok_or_else(no_invite)?;
     let current = load(node, org)?;
     if current

@@ -367,8 +367,8 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
             "one prompt signs at most {MOST_PER_PROMPT} changes, each named"
         )));
     }
-    let _guard = node.write_lock().lock().await;
     let _versions = crate::orgs::hold_versions(node, org)?;
+    let _guard = node.write_lock().lock().await;
     let held: Vec<PendingRootChange> = waiting(node)?
         .into_iter()
         .filter(|one| &one.org == org && ids.contains(&one.id))

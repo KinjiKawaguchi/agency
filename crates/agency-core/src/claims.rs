@@ -327,6 +327,8 @@ fn plain(code: &str) -> String {
 /// again and keeps the person's address), and only once the root has signed is the claim confirmed. Confirming a
 /// claim that is already confirmed answers as the first time did.
 pub async fn confirm(node: &Node, org: &Id, seat: &Id, pairing: &str) -> Result<SignedOrg> {
+    // The versions first and the write lock after, as every writer of a version takes them.
+    let versions = crate::orgs::hold_versions(node, org)?;
     let _guard = node.write_lock().lock().await;
     let Some((digest, mut record)) = claim_of(node, org, seat, |state| {
         matches!(state, ClaimState::Redeemed(_))
@@ -371,7 +373,7 @@ pub async fn confirm(node: &Node, org: &Id, seat: &Id, pairing: &str) -> Result<
         )
         // A claim link is redeemed in a browser, with a key it does not let out; the root signs the version.
         .with_custody(agency_proto::Custody::Browser);
-        crate::seats::host_seat(node, org, seat, device, &record.email)?
+        crate::seats::host_seat_held(node, org, &versions, seat, device, &record.email)?
     };
     record.state = ClaimState::Confirmed(redemption);
     node.store().save_claim(&digest, &record)?;

@@ -6,7 +6,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::guests::{self, Guest};
 use crate::invites::take_seat;
 use crate::node::Node;
-use crate::orgs::{amend, amend_with};
+use crate::orgs::amend;
 use agency_proto::org::{Device, SignedOrg};
 use agency_proto::seat::{External, Seat};
 use agency_proto::{Id, OrgDefinition, Person};
@@ -184,6 +184,19 @@ pub fn host_seat(
     device: Device,
     email: &str,
 ) -> Result<SignedOrg> {
+    let versions = crate::orgs::hold_versions(node, org)?;
+    host_seat_held(node, org, &versions, seat, device, email)
+}
+
+/// `host_seat`, for a writer that holds the lock of `org`'s versions already (`claims::confirm`).
+pub(crate) fn host_seat_held(
+    node: &Node,
+    org: &Id,
+    versions: &crate::orgs::VersionsHeld,
+    seat: &Id,
+    device: Device,
+    email: &str,
+) -> Result<SignedOrg> {
     let email = check_email(email)?;
     check_email_is_free(node, &email, org, seat)?;
     if device.id != device.public_key.device_id() {
@@ -191,9 +204,10 @@ pub fn host_seat(
             "a device's id is d- and the pairing code of its key",
         ));
     }
-    amend_with(
+    crate::orgs::amend_with_held(
         node,
         org,
+        versions,
         |body| host_in(body, org, seat, device),
         |_| guests::keep(node, &Guest::new(&email, org.clone(), seat.clone())),
     )
