@@ -284,6 +284,16 @@ impl Peers for HttpPeers {
         Ok(())
     }
 
+    async fn post_message(
+        &self,
+        node: &str,
+        path: &str,
+        message: &Signed<agency_proto::Message>,
+    ) -> Result<(), PeerError> {
+        let _: serde_json::Value = self.post(node, path, message).await?;
+        Ok(())
+    }
+
     async fn post_definition(
         &self,
         node: &str,

@@ -513,6 +513,13 @@ pub trait Peers: Send + Sync {
         path: &str,
         doc: &SignedOrg,
     ) -> Result<(), PeerError>;
+    /// Sends a member's message to an agent to the team's node.
+    async fn post_message(
+        &self,
+        node: &str,
+        path: &str,
+        message: &Signed<agency_proto::Message>,
+    ) -> Result<(), PeerError>;
     /// Sends a device change to the root's node, which answers with the version it wrote, or holds it.
     async fn post_device_change(
         &self,

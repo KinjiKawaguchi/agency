@@ -112,6 +112,14 @@ impl Peers for FakePeers {
     async fn post_definition(&self, _: &str, _: &str, _: &SignedOrg) -> Result<(), PeerError> {
         self.unit().await
     }
+    async fn post_message(
+        &self,
+        _: &str,
+        _: &str,
+        _: &Signed<agency_proto::Message>,
+    ) -> Result<(), PeerError> {
+        self.unit().await
+    }
     async fn post_device_change(
         &self,
         _: &str,

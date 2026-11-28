@@ -34,6 +34,7 @@ pub(super) const ROUTES: &[Route] = &[
     Route::post("/api/orgs/{org}/teams/{team}/envelopes")
         .for_guests()
         .reported(),
+    Route::post("/api/orgs/{org}/teams/{team}/messages").reported(),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
@@ -46,6 +47,7 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
         .route(ROUTES[5].path, get(get_effort))
         .route(ROUTES[6].path, get(get_activity))
         .route(ROUTES[7].path, post(post_envelope))
+        .route(ROUTES[8].path, post(post_message))
 }
 
 async fn get_org(State(api): Shared, Path(org): Path<String>) -> Response {
@@ -171,6 +173,41 @@ async fn post_envelope(
             json_response(StatusCode::ACCEPTED, &result)
         }
         Ok(result) => json_response(StatusCode::OK, &result),
+        Err(error) if error.kind == ErrorKind::Unavailable => {
+            let mut response = refuse(StatusCode::SERVICE_UNAVAILABLE, &error.message);
+            response.headers_mut().insert(
+                header::RETRY_AFTER,
+                HeaderValue::from_static(KEEP_RETRY_AFTER_SECONDS),
+            );
+            response
+        }
+        Err(error) => refuse(status_of(error.kind), &error.message),
+    }
+}
+
+/// A message to an agent, signed by one of the account's devices: checked and kept, and answered at once (202), as a
+/// decision is. Owner only: a guest never reaches it.
+async fn post_message(
+    State(api): Shared,
+    Path((org, team)): Path<(String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let result = (|| {
+        let (org, team) = (parse_id(&org)?, parse_id(&team)?);
+        let input: agency_proto::conversation_answers::SignedMessageInput =
+            json_body(&bytes, "signed message")?;
+        agency_core::conversations::keep_message(&api.node, &org, &team, input.message)
+    })();
+    use agency_proto::conversation_answers::{MessageOutcome, MessageResult};
+    match result {
+        Ok(outcome) => {
+            let status = if outcome == MessageOutcome::Queued {
+                StatusCode::ACCEPTED
+            } else {
+                StatusCode::OK
+            };
+            json_response(status, &MessageResult { outcome })
+        }
         Err(error) if error.kind == ErrorKind::Unavailable => {
             let mut response = refuse(StatusCode::SERVICE_UNAVAILABLE, &error.message);
             response.headers_mut().insert(

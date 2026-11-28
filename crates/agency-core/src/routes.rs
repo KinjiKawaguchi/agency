@@ -37,6 +37,11 @@ pub fn envelopes(org: &Id, team: &Id) -> String {
     format!("/fed/v1/teams/{org}/{team}/envelopes")
 }
 
+/// Where a member's message to an agent goes on the team's node.
+pub fn messages(org: &Id, team: &Id) -> String {
+    format!("/fed/v1/teams/{org}/{team}/messages")
+}
+
 /// The query is part of the signed path, so a signature for one range cannot read another.
 pub fn evaluation(org: &Id, team: &Id, days: u32) -> String {
     format!("/fed/v1/teams/{org}/{team}/evaluation?days={days}")
