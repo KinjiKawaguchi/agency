@@ -17,6 +17,7 @@ use agency_proto::{
 pub mod device_vectors;
 pub mod org_vectors;
 pub mod read_vectors;
+pub mod unit_key_vectors;
 
 pub fn id(raw: &str) -> Id {
     Id::parse(raw).unwrap()

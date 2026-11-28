@@ -1,0 +1,311 @@
+//! A unit's own key (agency#684): a version signed by the key of a unit's delegation, and marked by the org's
+//! sequencer key, changes only what is below that unit; the delegations follow their own rules; and a finished
+//! recovery clears them. Each test breaks one rule of `unit_keys` and expects the version refused.
+mod common;
+
+use agency_proto::keys::AccountKey;
+use agency_proto::org::{verify_successor, OrgDefinition, PendingRoot, SignedOrg, Succession};
+use agency_proto::org_units::{Agent, OrgUnit};
+use agency_proto::signed::{Kind, Signed};
+use agency_proto::unit_keys::{mark, Delegation};
+use common::unit_key_vectors::{add_web, delegated, recovery, sequencer, unit_key, unit_signed};
+use common::*;
+
+/// A change to a version, named for the test's message.
+type Edit = Box<dyn Fn(&mut OrgDefinition)>;
+
+fn root() -> AccountKey {
+    AccountKey::from_seed([1; 32])
+}
+
+fn base() -> SignedOrg {
+    delegated(&root(), &genesis(&root()))
+}
+
+fn refused(next: &SignedOrg) -> String {
+    verify_successor(&base(), next).unwrap_err()
+}
+
+#[test]
+fn the_key_of_a_delegated_unit_adds_a_unit_below_it_marked_by_the_sequencer() {
+    let next = unit_signed(&base(), add_web);
+    assert_eq!(
+        verify_successor(&base(), &next),
+        Ok(Succession::Unit { unit: id("dev") })
+    );
+}
+
+#[test]
+fn a_version_unmarked_or_marked_by_another_key_is_refused() {
+    let signed = unit_signed(&base(), add_web);
+    let unmarked = SignedOrg {
+        sequence: None,
+        ..signed.clone()
+    };
+    assert!(refused(&unmarked).contains("marked"));
+    let by_another = mark(
+        SignedOrg {
+            sequence: None,
+            ..signed
+        },
+        &AccountKey::from_seed([0x41; 32]),
+    );
+    assert!(refused(&by_another).contains("marked"));
+}
+
+#[test]
+fn a_version_signed_by_another_key_or_another_account_is_refused() {
+    let mut body = OrgDefinition::successor_of(&base(), AT.into());
+    add_web(&mut body);
+    let other_key = Signed::sign_unit(
+        body.clone(),
+        id("dev"),
+        id("alice"),
+        &AccountKey::from_seed([0x42; 32]),
+    )
+    .unwrap();
+    assert!(refused(&mark(other_key, &sequencer())).contains("not signed by the key"));
+    let other_account = Signed::sign_unit(body.clone(), id("dev"), id("bob"), &unit_key()).unwrap();
+    assert!(refused(&mark(other_account, &sequencer())).contains("not signed by the key"));
+    let other_unit = Signed::sign_unit(body, id("app"), id("alice"), &unit_key()).unwrap();
+    assert!(refused(&mark(other_unit, &sequencer())).contains("not delegated"));
+}
+
+#[test]
+fn a_document_naming_a_unit_or_carrying_a_mark_is_no_root_version() {
+    let mut body = OrgDefinition::successor_of(&base(), AT.into());
+    body.label = "Acme Inc".into();
+    let by_root = Signed::sign(Kind::Org, body, id("alice"), &root()).unwrap();
+    assert_eq!(verify_successor(&base(), &by_root), Ok(Succession::Root));
+    let marked = mark(by_root.clone(), &sequencer());
+    assert!(
+        verify_successor(&base(), &marked).is_err(),
+        "a root version with a mark"
+    );
+    let named = SignedOrg {
+        unit: Some(id("dev")),
+        ..by_root
+    };
+    assert!(
+        verify_successor(&base(), &named).is_err(),
+        "a root signature under a unit's name"
+    );
+}
+
+#[test]
+fn a_change_outside_the_units_subtree_is_refused() {
+    let changes: [(&str, Edit); 8] = [
+        (
+            "a person moved out",
+            Box::new(|body| {
+                let owner = body
+                    .people
+                    .iter()
+                    .position(|one| one.id == id("owner"))
+                    .unwrap();
+                body.people[owner] = body.person_in(body.people[owner].clone(), None);
+            }),
+        ),
+        (
+            "an agent moved out",
+            Box::new(|body| {
+                let agents = body
+                    .agents()
+                    .iter()
+                    .cloned()
+                    .map(|agent| Agent::new(agent.id, agent.label, None))
+                    .collect();
+                *body = body.clone().with_agents(agents);
+            }),
+        ),
+        (
+            "the org's label",
+            Box::new(|body| body.label = "Acme Inc".into()),
+        ),
+        (
+            "a unit at the top",
+            Box::new(|body| body.units_mut().push(OrgUnit::new(id("ops"), "Ops"))),
+        ),
+        (
+            "the unit itself",
+            Box::new(|body| body.units_mut()[0].label = "Development".into()),
+        ),
+        (
+            "a team's node",
+            Box::new(|body| {
+                let ios = body
+                    .units_mut()
+                    .iter_mut()
+                    .find(|one| one.id == id("ios"))
+                    .unwrap();
+                *ios = ios.clone().with_team("https://elsewhere.example");
+            }),
+        ),
+        (
+            "a team removed",
+            Box::new(|body| body.units_mut().retain(|one| one.id != id("ios"))),
+        ),
+        (
+            "the delegation's quota",
+            Box::new(|body| body.root.delegations[0].units = 50),
+        ),
+    ];
+    for (what, change) in changes {
+        let next = unit_signed(&base(), |body| change(body));
+        assert!(
+            refused(&next).contains("changes only what is below"),
+            "{what}: {}",
+            refused(&next)
+        );
+    }
+}
+
+#[test]
+fn a_team_unit_moves_within_the_subtree_and_not_out_of_it() {
+    let within = unit_signed(&base(), |body| {
+        add_web(body);
+        let ios = body
+            .units_mut()
+            .iter_mut()
+            .find(|one| one.id == id("ios"))
+            .unwrap();
+        ios.parent = Some(id("web"));
+    });
+    assert_eq!(
+        verify_successor(&base(), &within),
+        Ok(Succession::Unit { unit: id("dev") })
+    );
+    let out = unit_signed(&base(), |body| {
+        let ios = body
+            .units_mut()
+            .iter_mut()
+            .find(|one| one.id == id("ios"))
+            .unwrap();
+        ios.parent = None;
+    });
+    assert!(refused(&out).contains("changes only what is below"));
+}
+
+#[test]
+fn a_unit_below_is_headed_from_within_the_subtree_and_the_quotas_hold() {
+    let outsider = unit_signed(&base(), |body| {
+        add_web(body);
+        body.units_mut().last_mut().unwrap().head = Some(id("host"));
+    });
+    assert!(refused(&outsider).contains("headed by someone outside"));
+    let over = unit_signed(&base(), |body| {
+        for n in 0..4 {
+            body.units_mut()
+                .push(OrgUnit::new(id(&format!("u{n}")), "U").with_parent(Some(id("dev"))));
+        }
+    });
+    assert!(refused(&over).contains("quotas"), "{}", refused(&over));
+    let agents = unit_signed(&base(), |body| {
+        let mut all = body.agents().to_vec();
+        for n in 0..5 {
+            all.push(Agent::new(id(&format!("a{n}")), "A", Some(id("dev"))));
+        }
+        *body = body.clone().with_agents(all);
+    });
+    assert!(refused(&agents).contains("quotas"), "{}", refused(&agents));
+}
+
+#[test]
+fn no_unit_signed_version_is_taken_while_a_recovery_waits() {
+    let mut body = OrgDefinition::successor_of(&base(), AT.into());
+    body.root.pending = Some(PendingRoot {
+        public_key: Some(AccountKey::from_seed([0x43; 32]).public()),
+        recovery: None,
+        sequencer: None,
+    });
+    let start = Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap();
+    assert_eq!(
+        verify_successor(&base(), &start),
+        Ok(Succession::RecoveryStart)
+    );
+    let next = unit_signed(&start, add_web);
+    let error = verify_successor(&start, &next).unwrap_err();
+    assert!(error.contains("while a recovery waits"), "{error}");
+}
+
+#[test]
+fn a_finished_recovery_clears_the_delegations_and_moves_the_sequencer_key() {
+    let new_sequencer = AccountKey::from_seed([0x44; 32]).public();
+    let mut body = OrgDefinition::successor_of(&base(), AT.into());
+    body.root.pending = Some(PendingRoot {
+        public_key: None,
+        recovery: None,
+        sequencer: Some(new_sequencer.clone()),
+    });
+    let start = Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap();
+    let finish = |edit: &dyn Fn(&mut OrgDefinition)| {
+        let mut body = OrgDefinition::successor_of(&start, AT.into());
+        body.root.pending = None;
+        body.root.sequencer = Some(new_sequencer.clone());
+        body.root.delegations = vec![];
+        edit(&mut body);
+        Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap()
+    };
+    assert_eq!(
+        verify_successor(&start, &finish(&|_| {})),
+        Ok(Succession::RecoveryFinish)
+    );
+    let keeping = finish(&|body| body.root.delegations = base().body.root.delegations.clone());
+    assert!(
+        verify_successor(&start, &keeping).is_err(),
+        "a finish that keeps a delegation"
+    );
+}
+
+#[test]
+fn the_delegations_keep_their_own_rules() {
+    let with = |edit: &dyn Fn(&mut OrgDefinition)| {
+        let mut body = base().body.clone();
+        edit(&mut body);
+        body.validate()
+    };
+    assert_eq!(with(&|_| {}), Ok(()));
+    let delegation = |unit: &str, seed: u8| Delegation {
+        unit: id(unit),
+        account: id("alice"),
+        public_key: AccountKey::from_seed([seed; 32]).public(),
+        units: 5,
+        agents: 5,
+    };
+    let refusals: [(&str, Edit, &str); 6] = [
+        (
+            "no sequencer",
+            Box::new(|body| body.root.sequencer = None),
+            "sequencer",
+        ),
+        (
+            "a unit the org lacks",
+            Box::new(move |body| body.root.delegations.push(delegation("ops", 0x45))),
+            "no unit",
+        ),
+        (
+            "nested",
+            Box::new(move |body| body.root.delegations.push(delegation("app", 0x46))),
+            "inside",
+        ),
+        (
+            "a node account",
+            Box::new(|body| body.root.delegations[0].account = id("host")),
+            "no person",
+        ),
+        (
+            "the root's key",
+            Box::new(|body| body.root.delegations[0].public_key = body.root.public_key.clone()),
+            "already",
+        ),
+        (
+            "above the org's limits",
+            Box::new(|body| body.root.delegations[0].units = 10_000),
+            "limits",
+        ),
+    ];
+    for (what, edit, words) in refusals {
+        let error = with(&|body| edit(body)).unwrap_err();
+        assert!(error.contains(words), "{what}: {error}");
+    }
+}

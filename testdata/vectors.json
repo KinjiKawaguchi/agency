@@ -298,6 +298,44 @@
       "text": "GET\n/fed/v1/teams/acme/app/view\n2026-11-24T12:00:00.123Z\nalice"
     }
   },
+  "unitKeys": {
+    "delegated": {
+      "canonical": "{\"agents\":[{\"id\":\"lead\",\"label\":\"Lead\",\"unit\":\"dev\"}],\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[],\"head\":\"lead\",\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\",\"unit\":\"dev\"},{\"account\":\"host\",\"id\":\"host\",\"kind\":\"node\",\"label\":\"Host\",\"publicKey\":\"Zr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzo=\",\"role\":\"member\"}],\"prev\":\"bad73e43d6802ad31373265f99dc92b497a3d6888b20f57ffe85d20cd824d6c9\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"delegations\":[{\"account\":\"alice\",\"agents\":5,\"publicKey\":\"XiEsCYDks5/AlyETSqAhCTdO39JgwNPQPLUByNZUV6k=\",\"unit\":\"dev\",\"units\":5}],\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"recovery\":\"F8t5+ytBIPKx7GXkGY1uCLKOgT/rAeSkAIObheGAgM4=\",\"sequencer\":\"SAdaWX5yGhVuLgeZ3lzAxTJNxufq8c3UYlCGjsUyFd0=\"},\"seats\":[{\"id\":\"designer\",\"label\":\"Designer\",\"unit\":\"app\"}],\"shape\":2,\"teams\":[],\"units\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"},{\"head\":\"lead\",\"id\":\"app\",\"label\":\"app\",\"parent\":\"dev\",\"team\":{\"node\":\"https://alice.example\"}},{\"id\":\"ios\",\"label\":\"iOS\",\"parent\":\"app\",\"plan\":{\"allocation\":{\"debt\":15,\"improvement\":20,\"incident\":5,\"maintenance\":20,\"newFeature\":40},\"weeklyBudgetUsd\":200},\"team\":{\"node\":\"https://host.example\"}}],\"version\":4}",
+      "digest": "a32d830f896adc8174cdf11afe63b1e6982b48ebb1e8835119db75fefe5eaa4b",
+      "sequence": null,
+      "signature": "Btb2w7OxK6iIcwZ/GWrkwXwf+2OoTFD/YTudCB7D7ql0VUZuxuY3nesb+c51cqfcggIf4thXfFTSQd3kDEr+DA==",
+      "signer": "alice",
+      "unit": null
+    },
+    "recoveryMovesTheSequencer": {
+      "canonical": "{\"agents\":[{\"id\":\"lead\",\"label\":\"Lead\",\"unit\":\"dev\"}],\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[],\"head\":\"lead\",\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\",\"unit\":\"dev\"},{\"account\":\"host\",\"id\":\"host\",\"kind\":\"node\",\"label\":\"Host\",\"publicKey\":\"Zr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzo=\",\"role\":\"member\"}],\"prev\":\"a32d830f896adc8174cdf11afe63b1e6982b48ebb1e8835119db75fefe5eaa4b\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"delegations\":[{\"account\":\"alice\",\"agents\":5,\"publicKey\":\"XiEsCYDks5/AlyETSqAhCTdO39JgwNPQPLUByNZUV6k=\",\"unit\":\"dev\",\"units\":5}],\"pending\":{\"sequencer\":\"6yzxO/euOl9hQWih+wknLTl3HsS4UjcngV5GbK+O4WM=\"},\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"recovery\":\"F8t5+ytBIPKx7GXkGY1uCLKOgT/rAeSkAIObheGAgM4=\",\"sequencer\":\"SAdaWX5yGhVuLgeZ3lzAxTJNxufq8c3UYlCGjsUyFd0=\"},\"seats\":[{\"id\":\"designer\",\"label\":\"Designer\",\"unit\":\"app\"}],\"shape\":2,\"teams\":[],\"units\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"},{\"head\":\"lead\",\"id\":\"app\",\"label\":\"app\",\"parent\":\"dev\",\"team\":{\"node\":\"https://alice.example\"}},{\"id\":\"ios\",\"label\":\"iOS\",\"parent\":\"app\",\"plan\":{\"allocation\":{\"debt\":15,\"improvement\":20,\"incident\":5,\"maintenance\":20,\"newFeature\":40},\"weeklyBudgetUsd\":200},\"team\":{\"node\":\"https://host.example\"}}],\"version\":5}",
+      "digest": "488a4f9aae4f7db8e334848c0b924256e645ec5cb400a6467ad1faf0061da752",
+      "sequence": null,
+      "signature": "2s5HmZB5I9545REEqS8haPahnDOft0R7Z/uRB55RbKWJvz0kbInNNg4YfrXsTA0Wc/BVtuiDHw0wJxF0nc6GAA==",
+      "signer": "alice",
+      "unit": null
+    },
+    "sequencerPublicKey": "SAdaWX5yGhVuLgeZ3lzAxTJNxufq8c3UYlCGjsUyFd0=",
+    "unitPublicKey": "XiEsCYDks5/AlyETSqAhCTdO39JgwNPQPLUByNZUV6k=",
+    "unitSigned": {
+      "canonical": "{\"agents\":[{\"id\":\"lead\",\"label\":\"Lead\",\"unit\":\"dev\"}],\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[],\"head\":\"lead\",\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\",\"unit\":\"dev\"},{\"account\":\"host\",\"id\":\"host\",\"kind\":\"node\",\"label\":\"Host\",\"publicKey\":\"Zr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzo=\",\"role\":\"member\"}],\"prev\":\"a32d830f896adc8174cdf11afe63b1e6982b48ebb1e8835119db75fefe5eaa4b\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"delegations\":[{\"account\":\"alice\",\"agents\":5,\"publicKey\":\"XiEsCYDks5/AlyETSqAhCTdO39JgwNPQPLUByNZUV6k=\",\"unit\":\"dev\",\"units\":5}],\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"recovery\":\"F8t5+ytBIPKx7GXkGY1uCLKOgT/rAeSkAIObheGAgM4=\",\"sequencer\":\"SAdaWX5yGhVuLgeZ3lzAxTJNxufq8c3UYlCGjsUyFd0=\"},\"seats\":[{\"id\":\"designer\",\"label\":\"Designer\",\"unit\":\"app\"}],\"shape\":2,\"teams\":[],\"units\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"},{\"head\":\"lead\",\"id\":\"app\",\"label\":\"app\",\"parent\":\"dev\",\"team\":{\"node\":\"https://alice.example\"}},{\"id\":\"ios\",\"label\":\"iOS\",\"parent\":\"app\",\"plan\":{\"allocation\":{\"debt\":15,\"improvement\":20,\"incident\":5,\"maintenance\":20,\"newFeature\":40},\"weeklyBudgetUsd\":200},\"team\":{\"node\":\"https://host.example\"}},{\"head\":\"lead\",\"id\":\"web\",\"label\":\"Web\",\"parent\":\"dev\"}],\"version\":5}",
+      "digest": "c4a53573178d20de5bba008dba2ff3bbd3c2f23617feecfcbdaeadd1a1ec73b4",
+      "sequence": {
+        "signature": "68FBtVWluR0KxLtrc48pwLZICYG7ZRXUQA5uPQjJzbnjNQ5WBoqH8e3vvAOS+ZuMatFMht56yJ+/lP7OYalkCA=="
+      },
+      "signature": "qpDSB7/ztjGtCWhMY96dwXI1TMzoHrM2O0l1n6oNtm3EXGMV5UKjTeV0i8LXzCcD8Q+Oki/fwcyUyE2uIDy3Aw==",
+      "signer": "alice",
+      "unit": "dev"
+    },
+    "unmarkedRefused": {
+      "canonical": "{\"agents\":[{\"id\":\"lead\",\"label\":\"Lead\",\"unit\":\"dev\"}],\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[],\"head\":\"lead\",\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\",\"unit\":\"dev\"},{\"account\":\"host\",\"id\":\"host\",\"kind\":\"node\",\"label\":\"Host\",\"publicKey\":\"Zr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzo=\",\"role\":\"member\"}],\"prev\":\"a32d830f896adc8174cdf11afe63b1e6982b48ebb1e8835119db75fefe5eaa4b\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"delegations\":[{\"account\":\"alice\",\"agents\":5,\"publicKey\":\"XiEsCYDks5/AlyETSqAhCTdO39JgwNPQPLUByNZUV6k=\",\"unit\":\"dev\",\"units\":5}],\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"recovery\":\"F8t5+ytBIPKx7GXkGY1uCLKOgT/rAeSkAIObheGAgM4=\",\"sequencer\":\"SAdaWX5yGhVuLgeZ3lzAxTJNxufq8c3UYlCGjsUyFd0=\"},\"seats\":[{\"id\":\"designer\",\"label\":\"Designer\",\"unit\":\"app\"}],\"shape\":2,\"teams\":[],\"units\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"},{\"head\":\"lead\",\"id\":\"app\",\"label\":\"app\",\"parent\":\"dev\",\"team\":{\"node\":\"https://alice.example\"}},{\"id\":\"ios\",\"label\":\"iOS\",\"parent\":\"app\",\"plan\":{\"allocation\":{\"debt\":15,\"improvement\":20,\"incident\":5,\"maintenance\":20,\"newFeature\":40},\"weeklyBudgetUsd\":200},\"team\":{\"node\":\"https://host.example\"}},{\"head\":\"lead\",\"id\":\"web\",\"label\":\"Web\",\"parent\":\"dev\"}],\"version\":5}",
+      "digest": "884df3e7a24e5a590759f3066287222997e8777a87a5e150b01a7b41da170168",
+      "sequence": null,
+      "signature": "qpDSB7/ztjGtCWhMY96dwXI1TMzoHrM2O0l1n6oNtm3EXGMV5UKjTeV0i8LXzCcD8Q+Oki/fwcyUyE2uIDy3Aw==",
+      "signer": "alice",
+      "unit": "dev"
+    }
+  },
   "viewTag": {
     "answer": {
       "view": {

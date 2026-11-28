@@ -1,0 +1,270 @@
+//! A unit's own key (agency#684): the root delegates a unit to its head's key, and that key signs the versions that
+//! change only what is below the unit, without the root each time. The root's node marks each such version's place
+//! in the chain with the org's sequencer key, so the chain still has one writer per version number. The delegations
+//! and the sequencer key are under `root`: only the root key sets them, and a finished recovery clears the
+//! delegations and moves the sequencer key.
+use crate::canonical::canonical_of;
+use crate::ids::Id;
+use crate::keys::{AccountKey, PublicKey};
+use crate::org::{OrgDefinition, SignedOrg, Succession};
+use crate::org_units::{MAX_AGENTS, MAX_UNITS};
+use crate::signed::{Kind, Sequence};
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use ts_rs::TS;
+
+/// A unit whose head may sign the changes below it, with how much the subtree may hold.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct Delegation {
+    pub unit: Id,
+    /// The account of the person who holds the key: a member of the org, never an agent or a node account.
+    pub account: Id,
+    pub public_key: PublicKey,
+    /// The most units below `unit` a version this key signs may have.
+    pub units: u32,
+    /// The most agents in the subtree (in `unit` or below) a version this key signs may have.
+    pub agents: u32,
+}
+
+/// The unit and every unit below it, in `definition`.
+fn subtree(definition: &OrgDefinition, unit: &Id) -> HashSet<Id> {
+    let mut found: HashSet<Id> = HashSet::from([unit.clone()]);
+    loop {
+        let more: Vec<Id> = definition
+            .units()
+            .filter(|one| !found.contains(&one.id))
+            .filter(|one| {
+                one.parent
+                    .as_ref()
+                    .is_some_and(|parent| found.contains(parent))
+            })
+            .map(|one| one.id)
+            .collect();
+        if more.is_empty() {
+            return found;
+        }
+        found.extend(more);
+    }
+}
+
+/// The rules of the delegations in a definition, which every version keeps: only in a definition written in units,
+/// with a sequencer key; one per unit the org has; held by a person who is a member; each key used by nothing else
+/// of the definition; no delegation inside another's subtree; quotas within the org's limits.
+pub(crate) fn validate(definition: &OrgDefinition) -> Result<(), String> {
+    let delegations = &definition.root.delegations;
+    if delegations.is_empty() {
+        return Ok(());
+    }
+    if !definition.is_in_units() {
+        return Err("only a definition written in units delegates a unit".into());
+    }
+    if definition.root.sequencer.is_none() {
+        return Err("a delegation needs the org's sequencer key".into());
+    }
+    let mut units = HashSet::new();
+    let mut keys = other_keys(definition);
+    for delegation in delegations {
+        if !units.insert(&delegation.unit)
+            || definition.units().all(|one| one.id != delegation.unit)
+        {
+            return Err(format!(
+                "unit {} is delegated twice or is no unit of the org",
+                delegation.unit
+            ));
+        }
+        let is_a_person = definition
+            .member(&delegation.account)
+            .is_some_and(|person| !person.is_node());
+        if !is_a_person {
+            return Err(format!(
+                "{} holds the key of unit {} and is no person of the org",
+                delegation.account, delegation.unit
+            ));
+        }
+        if !keys.insert(delegation.public_key.clone()) {
+            return Err(format!(
+                "the key of unit {} is a key the definition has already",
+                delegation.unit
+            ));
+        }
+        if delegation.units as usize > MAX_UNITS || delegation.agents as usize > MAX_AGENTS {
+            return Err(format!(
+                "the quotas of unit {} are above the org's limits",
+                delegation.unit
+            ));
+        }
+    }
+    for delegation in delegations {
+        let inner = subtree(definition, &delegation.unit);
+        let nested = delegations
+            .iter()
+            .find(|other| other.unit != delegation.unit && inner.contains(&other.unit));
+        if let Some(other) = nested {
+            return Err(format!(
+                "unit {} is delegated inside unit {}'s delegated subtree",
+                other.unit, delegation.unit
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Every key of the definition but the delegations': a delegation's key is none of them.
+fn other_keys(definition: &OrgDefinition) -> HashSet<PublicKey> {
+    let root = &definition.root;
+    let pending = root.pending.iter().flat_map(|one| {
+        [&one.public_key, &one.recovery, &one.sequencer]
+            .into_iter()
+            .flatten()
+    });
+    let people = definition.people.iter().flat_map(|person| {
+        person
+            .public_key
+            .iter()
+            .chain(person.devices.iter().map(|device| &device.public_key))
+    });
+    std::iter::once(&root.public_key)
+        .chain(root.recovery.iter())
+        .chain(root.sequencer.iter())
+        .chain(pending)
+        .chain(people)
+        .chain(definition.revoked.iter())
+        .cloned()
+        .collect()
+}
+
+/// The text the sequencer key signs to mark `doc`: the org, the version, and the version's digest without its mark.
+pub fn sequence_text(doc: &SignedOrg) -> Vec<u8> {
+    let marked = serde_json::json!({
+        "org": doc.body.org,
+        "version": doc.body.version,
+        "digest": doc.digest_without_sequence(),
+    });
+    Kind::OrgSequence.message(&canonical_of(&marked).unwrap_or_default())
+}
+
+/// `doc` marked with `sequencer`, the org's sequencer key.
+pub fn mark(doc: SignedOrg, sequencer: &AccountKey) -> SignedOrg {
+    let signature = sequencer.sign(&sequence_text(&doc));
+    SignedOrg {
+        sequence: Some(Sequence { signature }),
+        ..doc
+    }
+}
+
+/// Whether `next`, which names a unit, may follow `current`: no recovery waits; the delegation of that unit in
+/// `current` names `next`'s signer and its key signed `next`; the sequencer key of `current` marked it; and it changes
+/// only what is below the unit, within the quotas.
+pub(crate) fn succession(current: &SignedOrg, next: &SignedOrg) -> Result<Succession, String> {
+    let now = &current.body;
+    let unit = next.unit.clone().ok_or("no unit")?;
+    if now.root.pending.is_some() {
+        return Err("no version signed by a unit's key is taken while a recovery waits".into());
+    }
+    let delegation = now
+        .root
+        .delegations
+        .iter()
+        .find(|one| one.unit == unit)
+        .ok_or_else(|| format!("unit {unit} is not delegated"))?;
+    if next.signer != delegation.account || !next.verify_unit(&delegation.public_key) {
+        return Err(format!("not signed by the key of unit {unit}"));
+    }
+    let is_marked = match (&now.root.sequencer, &next.sequence) {
+        (Some(sequencer), Some(mark)) => sequencer.verify(&sequence_text(next), &mark.signature),
+        _ => false,
+    };
+    if !is_marked {
+        return Err("a version signed by a unit's key is marked by the org's sequencer key".into());
+    }
+    check_subtree_change(now, &next.body, &unit, delegation)?;
+    Ok(Succession::Unit { unit })
+}
+
+/// What a version signed by `unit`'s key leaves as it was: `definition` with the parts that key may change cleared.
+fn residual(definition: &OrgDefinition, unit: &Id) -> OrgDefinition {
+    let inside = subtree(definition, unit);
+    let is_below = |id: &Id| id != unit && inside.contains(id);
+    let mut kept = definition.clone();
+    kept.version = 0;
+    kept.prev = None;
+    kept.at = String::new();
+    // Units below that are not teams may change in any way; a team unit below may only move within the subtree.
+    kept.units_mut()
+        .retain(|one| !(is_below(&one.id) && one.team.is_none()));
+    // Its parent is written as the unit itself, which no unit outside the subtree has, so a team unit moved out (to
+    // the top, or under a unit outside) differs here and is refused.
+    for one in kept.units_mut().iter_mut().filter(|one| is_below(&one.id)) {
+        one.parent = Some(unit.clone());
+    }
+    let agents: Vec<_> = kept
+        .agents()
+        .iter()
+        .filter(|agent| !agent.unit.as_ref().is_some_and(|at| inside.contains(at)))
+        .cloned()
+        .collect();
+    kept = kept.with_agents(agents);
+    let people: Vec<_> = kept
+        .people
+        .iter()
+        .cloned()
+        .map(|person| match kept.unit_of(&person) {
+            // Written as in the unit itself, which a person outside the subtree is not, so one moved out differs.
+            Some(at) if inside.contains(&at) => kept.person_in(person, Some(unit.clone())),
+            _ => person,
+        })
+        .collect();
+    kept.people = people;
+    kept
+}
+
+/// The allowlist of a unit's key (agency#684): everything but the allowed parts below `unit` is as it was, the new
+/// heads below are of the subtree, and the subtree keeps within the delegation's quotas.
+fn check_subtree_change(
+    now: &OrgDefinition,
+    next: &OrgDefinition,
+    unit: &Id,
+    delegation: &Delegation,
+) -> Result<(), String> {
+    if residual(now, unit) != residual(next, unit) {
+        return Err(format!(
+            "a version signed by the key of unit {unit} changes only what is below that unit"
+        ));
+    }
+    let inside = subtree(next, unit);
+    let is_of_the_subtree = |id: &Id| {
+        next.people.iter().any(|person| {
+            &person.id == id && next.unit_of(person).is_some_and(|at| inside.contains(&at))
+        }) || next.agents().iter().any(|agent| {
+            &agent.id == id && agent.unit.as_ref().is_some_and(|at| inside.contains(at))
+        })
+    };
+    let below: Vec<_> = next
+        .units()
+        .filter(|one| &one.id != unit && inside.contains(&one.id))
+        .collect();
+    // A team unit's head is frozen with it; a unit that is not a team is headed from within the subtree.
+    if let Some(one) = below.iter().filter(|one| one.team.is_none()).find(|one| {
+        one.head
+            .as_ref()
+            .is_some_and(|head| !is_of_the_subtree(head))
+    }) {
+        return Err(format!(
+            "unit {} is headed by someone outside unit {unit}",
+            one.id
+        ));
+    }
+    let agents = next
+        .agents()
+        .iter()
+        .filter(|agent| agent.unit.as_ref().is_some_and(|at| inside.contains(at)))
+        .count();
+    if below.len() > delegation.units as usize || agents > delegation.agents as usize {
+        return Err(format!(
+            "unit {unit}'s subtree would hold more than its key's quotas"
+        ));
+    }
+    Ok(())
+}

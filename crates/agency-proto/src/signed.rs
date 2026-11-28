@@ -16,6 +16,11 @@ pub enum Kind {
     /// A read bound to the node it is made for (`read_text_for`): a new signed-text version of `Read`.
     ReadFor,
     Device,
+    /// A version of an org definition signed by a unit's key (agency#684): its kind line names the unit, so a
+    /// signature for one unit's subtree is no signature for another's (`Signed::sign_unit`).
+    OrgUnit,
+    /// The root's node's mark of a unit-signed version's place in the chain (`SignedOrg::sequence_text`).
+    OrgSequence,
 }
 
 impl Kind {
@@ -27,6 +32,8 @@ impl Kind {
             Self::Read => "agency/v1/read\n",
             Self::ReadFor => "agency/v2/read\n",
             Self::Device => "agency/v1/device\n",
+            Self::OrgUnit => "agency/v1/org-unit\n",
+            Self::OrgSequence => "agency/v1/org-sequence\n",
         }
     }
 
@@ -35,7 +42,10 @@ impl Kind {
     }
 }
 
-/// `signer` is an account id, or a device id for envelopes and device changes signed by a device.
+/// `signer` is an account id, or a device id for envelopes and device changes signed by a device. `unit` and
+/// `sequence` are set only on a version of an org definition signed by a unit's key (agency#684): the unit whose
+/// delegation signed it, and the root's node's mark of its place in the chain. Both are left out otherwise, so every
+/// other signed document keeps its bytes, and `verify` refuses a document that carries either.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export)]
@@ -43,6 +53,27 @@ pub struct Signed<T> {
     pub body: T,
     pub signer: Id,
     pub signature: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub unit: Option<Id>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sequence: Option<Sequence>,
+}
+
+/// The root's node's mark of a unit-signed version: a signature by the org's sequencer key over
+/// `SignedOrg::sequence_text`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct Sequence {
+    pub signature: String,
+}
+
+/// The text a unit's key signs for `body`: the kind line, the unit's id on a line of its own, and the body's canonical
+/// JSON.
+fn unit_text(unit: &Id, canonical_body: &str) -> Vec<u8> {
+    Kind::OrgUnit.message(&format!("{unit}\n{canonical_body}"))
 }
 
 impl<T: Serialize + DeserializeOwned> Signed<T> {
@@ -52,7 +83,31 @@ impl<T: Serialize + DeserializeOwned> Signed<T> {
             body,
             signer,
             signature,
+            unit: None,
+            sequence: None,
         })
+    }
+
+    /// Signs `body` with the key of `unit`'s delegation, as `signer` (the delegation's account). It has no mark yet.
+    pub fn sign_unit(body: T, unit: Id, signer: Id, key: &AccountKey) -> serde_json::Result<Self> {
+        let signature = key.sign(&unit_text(&unit, &canonical_of(&body)?));
+        Ok(Self {
+            body,
+            signer,
+            signature,
+            unit: Some(unit),
+            sequence: None,
+        })
+    }
+
+    /// Whether this document is signed by a unit's key, `key`, for the unit it names.
+    pub fn verify_unit(&self, key: &PublicKey) -> bool {
+        let Some(unit) = &self.unit else {
+            return false;
+        };
+        canonical_of(&self.body)
+            .map(|text| key.verify(&unit_text(unit, &text), &self.signature))
+            .unwrap_or(false)
     }
 
     /// Signs with a key held elsewhere: `sign` gets the signed text and answers the signature (base64),
@@ -68,17 +123,24 @@ impl<T: Serialize + DeserializeOwned> Signed<T> {
             body,
             signer,
             signature,
+            unit: None,
+            sequence: None,
         }))
     }
 
-    /// Whether the signature over the body's canonical JSON matches this public key.
+    /// Whether the signature over the body's canonical JSON matches this public key. A document that names a unit or
+    /// carries a mark is no document of that kind: it is checked by `verify_unit` alone.
     pub fn verify(&self, kind: Kind, key: &PublicKey) -> bool {
+        if self.unit.is_some() || self.sequence.is_some() {
+            return false;
+        }
         canonical_of(&self.body)
             .map(|text| key.verify(&kind.message(&text), &self.signature))
             .unwrap_or(false)
     }
 
-    /// Fingerprint of the whole signed document (hex SHA-256 of its canonical JSON, 64 characters). Links org definition versions.
+    /// Fingerprint of the whole signed document (hex SHA-256 of its canonical JSON, 64 characters). Links org
+    /// definition versions; it covers `unit` and the mark when a version carries them.
     pub fn digest(&self) -> String {
         let text = serde_json::to_value(self)
             .map(|value| canonical(&value))
@@ -87,6 +149,16 @@ impl<T: Serialize + DeserializeOwned> Signed<T> {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect()
+    }
+
+    /// The digest of this document without its mark: what the mark signs.
+    pub fn digest_without_sequence(&self) -> String
+    where
+        T: Clone,
+    {
+        let mut unmarked = self.clone();
+        unmarked.sequence = None;
+        unmarked.digest()
     }
 }
 

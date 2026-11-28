@@ -8,6 +8,7 @@ mod common;
 use common::device_vectors::*;
 use common::org_vectors::*;
 use common::read_vectors::*;
+use common::unit_key_vectors::unit_keys_vectors;
 use common::*;
 
 #[test]
@@ -75,6 +76,7 @@ fn vectors_match_testdata() {
         "richOrgMovedToUnits": rich_org_moved_to_units(&key, &org),
         "orgShapeChangesRefused": refused_shape_changes(&key, &org),
         "orgMovedToUnitsWithAgents": moved_with_agents_vector(&key, &org),
+        "unitKeys": unit_keys_vectors(&key, &org),
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {

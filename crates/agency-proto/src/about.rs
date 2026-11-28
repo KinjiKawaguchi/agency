@@ -176,6 +176,7 @@ capabilities! {
     OrgChart "orgChart" "The org's chart, worked out by the node: `GET /api/orgs/<org>/chart`.";
     Tickets "tickets" "A team's tickets: `GET /api/orgs/<org>/tickets` and the federation read of it.";
     Prioritize "prioritize" "A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op.";
+    UnitKeys "unitKeys" "A unit's own key (`root.delegations`) and the org's sequencer key (`root.sequencer`): a version signed by a unit's key for the changes below its unit, and marked by the root's node.";
 }
 
 impl Capability {
@@ -203,6 +204,9 @@ impl Capability {
             used.insert(Capability::OrgKpis);
         }
         let root = &definition.root;
+        if root.sequencer.is_some() || !root.delegations.is_empty() {
+            used.insert(Capability::UnitKeys);
+        }
         if root.recovery.is_some() || root.pending.is_some() {
             used.insert(Capability::OrgRecovery);
         }
@@ -297,6 +301,14 @@ mod tests {
         ("kpis[].kind", Capability::OrgKpis),
         ("kpis[].label", Capability::OrgKpis),
         ("kpis[].unit", Capability::OrgKpis),
+        ("root.sequencer", Capability::UnitKeys),
+        ("root.pending.sequencer", Capability::UnitKeys),
+        ("root.delegations", Capability::UnitKeys),
+        ("root.delegations[].unit", Capability::UnitKeys),
+        ("root.delegations[].account", Capability::UnitKeys),
+        ("root.delegations[].publicKey", Capability::UnitKeys),
+        ("root.delegations[].units", Capability::UnitKeys),
+        ("root.delegations[].agents", Capability::UnitKeys),
         ("shape", Capability::UnitShape),
         ("head", Capability::UnitShape),
         ("units", Capability::UnitShape),
