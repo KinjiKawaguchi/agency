@@ -6,6 +6,11 @@ pub fn definition(org: &Id) -> String {
     format!("/fed/v1/orgs/{org}/definition")
 }
 
+/// Where the node of a delegation's account sends a version its unit's key signed, for the root's node to mark.
+pub fn unit_versions(org: &Id) -> String {
+    format!("/fed/v1/orgs/{org}/unit-versions")
+}
+
 /// The versions of an org's definition after `after`. The query is part of the signed path.
 pub fn versions(org: &Id, after: u64) -> String {
     format!("/fed/v1/orgs/{org}/versions?after={after}")

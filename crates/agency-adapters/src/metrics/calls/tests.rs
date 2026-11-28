@@ -120,6 +120,14 @@ impl Peers for FakePeers {
     ) -> Result<(), PeerError> {
         self.unit().await
     }
+    async fn post_unit_version(
+        &self,
+        _: &str,
+        _: &str,
+        _: &SignedOrg,
+    ) -> Result<SignedOrg, PeerError> {
+        self.fail().await
+    }
     async fn post_device_change(
         &self,
         _: &str,

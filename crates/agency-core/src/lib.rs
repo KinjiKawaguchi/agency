@@ -67,6 +67,7 @@ pub mod signed_decisions;
 pub(crate) mod team_moves;
 pub mod teams;
 pub mod tickets;
+pub mod unit_changes;
 pub mod unit_delegations;
 mod unit_readers;
 pub mod unit_versions;

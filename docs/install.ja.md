@@ -659,6 +659,8 @@ unit の形になったあとは次のコマンドを使います。
   - `unit-key-set --org acme --unit dev --account bob --public-key <鍵> --units 20 --agents 20` で、`dev` を bob の鍵に委任します。2 つの数は、その鍵が署名する版で `dev` の下に置ける unit の数と、`dev` の中に置ける AI エージェントの数の上限です。`unit-key-remove` は、版を作って委任を外します。
   - `unit-key-suspend --org acme --unit dev` は、なくしたかもしれない鍵のために、その鍵が署名したものにルートのノードが印を付けないようにします。すぐに効き、版は作りません。`unit-key-resume` で元に戻します。
   - 委任が名指しするメンバーや unit を消すと、委任を外すまで断られます。
+  - メンバー自身のノードで `unit-key-create --org acme --unit dev` を実行すると、鍵を作り、その公開鍵を表示します。これをルートのノードの `unit-key-set` に渡します。鍵は組織のルートキーと同じように保管され、プラットフォームが求める場合はあなたの操作を求めます。
+  - その後 `unit-apply --org acme --unit dev --file changes.json` で、`dev` の下の変更の一覧をその鍵で署名し、ルートのノードに送ります。ファイルの形式は `org-apply` と同じです。ルートのノードは印を付けて送り出し、その側では組織のルートキーも確認も使いません。ルートのノードに新しい版があれば、あなたのノードはそれを取り込み、変更を 1 回だけ署名し直します。古いリリースのルートのノードは、受け付けないと答えます。
 - `dept-add`、`dept-set`、`dept-remove`、`team-add`、`team-dept`、`team-set`、`team-move`、`team-plan`、`team-remove` は、どちらの形でもそのまま使えます。unit の形では、チームを別のチームの下に置けます（`team-dept --dept <チームの id>`）。
 - `org-apply --org acme --file changes.json` は、あとの組織替えのために、変更の一覧を 1 つの版として適用します。全部か、何もしないかのどちらかで、組織が断る変更が 1 つでもあれば何も書きません。ファイルは JSON で、書かなかった項目はそのままになり、`null` で空にできます（新しい unit と AI エージェントには `label` が要ります。ハーネスが動かす unit は、label、parent、head を変えられ、動く場所は `team-move` で変えます）。
 
