@@ -6,7 +6,7 @@ import Testing
 @Suite("What the screen of all the work draws")
 struct TicketsScreenTests {
     private func content(_ answer: OrgTicketsAnswer = Fixture.decode(OrgTicketsAnswer.self, "tickets")) -> TicketsScreenContent {
-        TicketsScreenContent(OrgTickets(id: "acme", label: "Acme", answer: answer))
+        TicketsScreenContent(OrgTickets(id: "acme", label: "Acme", answer: answer, readAt: Date(timeIntervalSince1970: 0)))
     }
 
     @Test("the node's own answer: the epic under High with how far it is, its children with where their priority comes from, and the tickets in no epic")
@@ -70,5 +70,17 @@ struct TicketsScreenTests {
         #expect(OrganizationPage.shown(.tickets, isTicketsAvailable: false) == .orgChart)
         #expect(OrganizationPage.shown(.tickets, isTicketsAvailable: true) == .tickets)
         #expect(OrganizationPage.shown(.people, isTicketsAvailable: false) == .people)
+    }
+
+    @Test("an org read now has no notice; one read before says when and why it was not read again; one never read says why, and is not empty")
+    func notices() {
+        let answer = Fixture.decode(OrgTicketsAnswer.self, "tickets")
+        let readAt = Date(timeIntervalSince1970: 1_795_000_000)
+        #expect(content(answer).notice == nil)
+        let stale = TicketsScreenContent(OrgTickets(id: "acme", label: "Acme", answer: answer, readAt: readAt, failure: "down"))
+        #expect(stale.notice == Ja.Tickets.stale(readAt: JaFormat.dateTime(readAt), reason: "down"))
+        #expect(stale.epicSections.map(\.title) == ["高"], "its earlier rows are drawn")
+        let never = TicketsScreenContent(OrgTickets(id: "lab", label: "Lab", answer: nil, readAt: nil, failure: "down"))
+        #expect(never.notice == Ja.Tickets.unreadable("down") && !never.isEmpty && never.epicSections.isEmpty)
     }
 }

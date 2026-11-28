@@ -22,6 +22,8 @@ extension Ja {
         public static let pullRequests = "開いているプルリクエスト"
         public static let teamsMissing = "次のチームのチケットはここにありません:"
         public static func missing(team: String, reason: String) -> String { "\(team): \(reason)" }
+        public static func stale(readAt: String, reason: String) -> String { "\(readAt) に読んだ内容です。読み直せませんでした: \(reason)" }
+        public static func unreadable(_ reason: String) -> String { "この組織のチケットを読み込めませんでした: \(reason)" }
 
         public static func group(_ group: TicketGroup) -> String {
             switch group {

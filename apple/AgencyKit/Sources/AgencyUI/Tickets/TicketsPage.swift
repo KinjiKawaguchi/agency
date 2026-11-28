@@ -55,6 +55,9 @@ private struct OrgTicketsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             if let label { Text(label).font(.title3.bold()).wrapping() }
+            if let notice = content.notice {
+                Text(notice).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+            }
             if !content.missing.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Ja.Tickets.teamsMissing).font(.subheadline)
