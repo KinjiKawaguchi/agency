@@ -78,7 +78,7 @@ async fn a_device_change_from_a_member_waits_without_a_prompt_and_one_press_sign
         "{prompts:?}"
     );
     assert_eq!(
-        waiting[0].named(),
+        waiting[0].named(&alice.node.store().load_org(&id("acme")).unwrap().body),
         format!(
             "add device Laptop for bob (pairing code {})",
             key.public().pairing_code()
@@ -453,4 +453,43 @@ async fn a_new_kpi_label_that_could_reorder_a_line_is_refused() {
         agency_core::kpis::add(&alice.node, &id("acme"), kpi("Revenue\u{202E}x")).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::BadRequest, "{refused:?}");
     agency_core::kpis::add(&alice.node, &id("acme"), kpi("Revenue")).unwrap();
+}
+
+#[tokio::test]
+async fn a_held_removal_names_the_key_it_removes_since_two_devices_can_share_a_label() {
+    let (alice, _) = alice().await;
+    let bob = joined_bob(&alice).await;
+    alice.root_keys.ask_presence(true);
+    let laptop = held_device_for_bob(&alice, &bob, "Laptop").await;
+    sign_held(&alice.node, &id("acme"), &held_ids(&alice))
+        .await
+        .unwrap();
+    refresh(&bob.node).await.unwrap();
+
+    let removal = agency_proto::DeviceChange {
+        org: id("acme"),
+        account: id("bob"),
+        op: agency_proto::DeviceOp::Remove {
+            device: laptop.public().device_id(),
+        },
+        at: agency_proto::Timestamp::parse(common::T0).unwrap(),
+    };
+    let signer = laptop.public().device_id();
+    let signed =
+        agency_proto::Signed::sign(agency_proto::Kind::Device, removal, signer, &laptop).unwrap();
+    let result = agency_core::devices::submit_device_change(&bob.node, signed)
+        .await
+        .unwrap();
+    assert_eq!(result.outcome, DeviceChangeOutcome::Pending, "{result:?}");
+
+    let waiting = pending_root::waiting(&alice.node).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().body;
+    assert_eq!(
+        waiting[0].named(&current),
+        format!(
+            "remove device {} of bob (pairing code {})",
+            laptop.public().device_id(),
+            laptop.public().pairing_code()
+        )
+    );
 }

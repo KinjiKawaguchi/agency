@@ -9,7 +9,7 @@ use crate::unseen;
 use agency_proto::clock::{self, Duration};
 use agency_proto::device::{DeviceChange, DeviceOp};
 use agency_proto::invite::{code_from_bytes, JoinRequest};
-use agency_proto::org::{Device, SignedOrg};
+use agency_proto::org::{Device, OrgDefinition, SignedOrg};
 use agency_proto::root_change::{
     waiting_message, PendingRootAnswer, RootAnswer, RootChangeKind, RootChangeRef,
     PENDING_ROOT_DAYS,
@@ -71,20 +71,24 @@ impl PendingRootChange {
         printable(&self.raw_what())
     }
 
-    /// How the presence prompt and the terminal name it: `what`, and, for a device it adds, the device's pairing
-    /// code. A label is the requester's word, so the owner compares the code with what the device itself shows:
-    /// "approve this key", not "approve something called iPhone".
-    pub fn named(&self) -> String {
-        match &self.change {
+    /// How the presence prompt and the terminal name it: `what`, and, for a device it adds or removes, the device's
+    /// pairing code. An added device's label is the requester's word, and two devices can share a label, so the owner
+    /// compares the code with what the device itself shows: "approve this key", not "approve something called iPhone".
+    /// A removed device's key is looked up in `current`, the org's definition now; one it no longer lists is named
+    /// without a code.
+    pub fn named(&self, current: &OrgDefinition) -> String {
+        let code = match &self.change {
             RootChange::Device { change } => match &change.body.op {
-                DeviceOp::Add { device } => format!(
-                    "{} (pairing code {})",
-                    self.what(),
-                    device.public_key.pairing_code()
-                ),
-                DeviceOp::Remove { .. } => self.what(),
+                DeviceOp::Add { device } => Some(device.public_key.pairing_code()),
+                DeviceOp::Remove { device } => current
+                    .device(&change.body.account, device)
+                    .map(|(_, listed)| listed.public_key.pairing_code()),
             },
-            RootChange::Join { .. } | RootChange::ClaimSeat { .. } => self.what(),
+            RootChange::Join { .. } | RootChange::ClaimSeat { .. } => None,
+        };
+        match code {
+            Some(code) => format!("{} (pairing code {code})", self.what()),
+            None => self.what(),
         }
     }
 
@@ -322,8 +326,9 @@ pub struct SignRun {
 
 /// The words of the presence prompt for `held`: how many, the org, and every one of them (at most
 /// `MOST_PER_PROMPT`), so that one press never approves something the prompt did not name.
-pub fn purpose_of(org: &Id, held: &[PendingRootChange]) -> String {
-    let named: Vec<String> = held.iter().map(PendingRootChange::named).collect();
+pub fn purpose_of(current: &OrgDefinition, held: &[PendingRootChange]) -> String {
+    let org = &current.org;
+    let named: Vec<String> = held.iter().map(|one| one.named(current)).collect();
     format!(
         "Sign {} change{} for {org}: {}",
         held.len(),
@@ -408,7 +413,7 @@ fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) 
         work(&account)
     } else {
         node.root_keys()
-            .with_signer(org, &key, &purpose_of(org, held), &mut work)
+            .with_signer(org, &key, &purpose_of(&current.body, held), &mut work)
     };
     answer.map_err(|why| {
         Error::new(

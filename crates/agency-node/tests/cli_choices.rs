@@ -1,5 +1,5 @@
 //! The CLI's choices that decide what a node does: `init --no-local-clients`, the state directory a team on this
-//! node needs, and `join`'s confirmation. Each is run through the `agency` binary, as the owner types it.
+//! node needs, and the confirmations of `join` and `device-add`, which take no answer from a pipe. Each is run through the `agency` binary, as the owner types it.
 mod common;
 
 use agency_adapters::files::DataDir;
@@ -170,6 +170,7 @@ async fn join_asks_before_it_joins_unless_told_yes() {
         assert!(!is_member(&dir), "{name} did not join");
     }
 
+    // A "y" from a pipe is no answer: any process of this OS user could type it for the person.
     let dave = root.path().join("dave");
     assert!(init(&dave, "dave", &[]).status.success());
     let output = agency_async(
@@ -178,8 +179,13 @@ async fn join_asks_before_it_joins_unless_told_yes() {
         Some("y\n".into()),
     )
     .await;
-    assert!(output.status.success(), "{}", text(&output.stderr));
-    assert!(is_member(&dave), "y joins");
+    assert!(!output.status.success(), "a piped y does not join");
+    assert!(
+        text(&output.stdout).contains("taken only when it is typed at a terminal"),
+        "it says why: {}",
+        text(&output.stdout)
+    );
+    assert!(!is_member(&dave), "dave did not join");
 
     let erin = root.path().join("erin");
     assert!(init(&erin, "erin", &[]).status.success());
@@ -192,4 +198,45 @@ async fn join_asks_before_it_joins_unless_told_yes() {
         text(&output.stdout)
     );
     assert!(is_member(&erin), "--yes joins without an answer");
+}
+
+#[test]
+fn device_add_takes_no_answer_from_a_pipe() {
+    let root = TempDir::new().unwrap();
+    let dir = root.path().join("alice");
+    assert!(init(&dir, "alice", &[]).status.success());
+    let org = agency(&dir, &["org-create", "--org", "acme", "--label", "Acme"], None);
+    assert!(org.status.success(), "{}", text(&org.stderr));
+    let requested = || {
+        let opened =
+            agency_node::open(DataDir::new(dir.clone()), agency_node::Overrides::default())
+                .unwrap();
+        agency_core::devices::pending_requests(&opened.node)
+            .unwrap()
+            .len()
+    };
+    {
+        let opened =
+            agency_node::open(DataDir::new(dir.clone()), agency_node::Overrides::default())
+                .unwrap();
+        let input = agency_proto::client::DeviceRequestInput {
+            label: "Phone".into(),
+            public_key: agency_proto::AccountKey::generate().public(),
+        };
+        agency_core::devices::request_device(&opened.node, input).unwrap();
+    }
+    assert_eq!(requested(), 1);
+
+    let output = agency(&dir, &["device-add"], Some("y\n"));
+    assert!(
+        text(&output.stdout).contains("taken only when it is typed at a terminal"),
+        "it says why: {}",
+        text(&output.stdout)
+    );
+    assert!(
+        !text(&output.stdout).contains("added"),
+        "{}",
+        text(&output.stdout)
+    );
+    assert_eq!(requested(), 1, "the request still waits: nothing was added");
 }

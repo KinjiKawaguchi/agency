@@ -18,6 +18,7 @@ mod metrics_cli;
 mod org_cli;
 mod outcome_cli;
 mod peer_cli;
+mod prompt;
 mod recovery_cli;
 mod root_sign_cli;
 mod seat_cli;
