@@ -36,6 +36,7 @@ export function PriorityPicker({ scope, ticket }: { scope: TicketScope; ticket: 
       const label = t.tickets.priorities[choice]
       const signed = await sign(priorityAnswer(scope, target, choice, ticket.title, label))
       outbox.enqueue({
+        kind: 'priority',
         id: signed.envelope.body.id,
         org: scope.org,
         team: scope.team,

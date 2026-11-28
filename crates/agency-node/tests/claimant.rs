@@ -213,12 +213,12 @@ async fn the_owner_and_a_guest_are_never_claimants_and_a_stranger_is_nobody() {
     );
     claims::seat_invite(&alice.node, &id("acme"), id("gus"), "dan@example.com").unwrap();
     let laptop = AccountKey::from_seed([0x81; 32]);
-    let device = agency_proto::org::Device {
-        id: laptop.public().device_id(),
-        label: "Laptop".into(),
-        public_key: laptop.public(),
-        added_at: agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let device = agency_proto::org::Device::new(
+        laptop.public().device_id(),
+        "Laptop".into(),
+        laptop.public(),
+        agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     agency_core::orgs::amend(&alice.node, &id("acme"), |body| {
         body.people.push(agency_proto::org::Person::hosted(
             id("dan"),

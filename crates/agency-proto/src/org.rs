@@ -227,16 +227,30 @@ impl Person {
 }
 
 /// A key held by one of a person's clients (a browser, a phone, the CLI). Its private key never leaves
-/// that client.
+/// that client. Made with `Device::new`, so a new field gets its default in one place and not in every place
+/// that builds one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
+#[non_exhaustive]
 pub struct Device {
     /// Unique among the person's devices; envelopes name it as their `signer`.
     pub id: Id,
     pub label: String,
     pub public_key: PublicKey,
     pub added_at: Timestamp,
+}
+
+impl Device {
+    /// A device of a person: its id, its label, its public key, and when it was added.
+    pub fn new(id: Id, label: String, public_key: PublicKey, added_at: Timestamp) -> Self {
+        Self {
+            id,
+            label,
+            public_key,
+            added_at,
+        }
+    }
 }
 
 /// A team and the node it runs on. Made with `TeamPlace::new`, so a new field gets its default in one place

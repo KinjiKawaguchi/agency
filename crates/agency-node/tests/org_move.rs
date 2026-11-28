@@ -29,6 +29,7 @@ fn one(raw: &str, label: &str, kind: PersonKind, role: PersonRole) -> PersonStat
         waiting_on: None,
         status: "idle".into(),
         holding: vec![],
+        talk_with: None,
     }
 }
 

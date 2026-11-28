@@ -278,12 +278,12 @@ fn root_sign_takes_no_answer_from_a_pipe_and_lists_the_key_it_would_sign() {
         org: id("acme"),
         account: id("alice"),
         op: DeviceOp::Add {
-            device: Box::new(Device {
-                id: phone.public().device_id(),
-                label: "Phone".into(),
-                public_key: phone.public(),
-                added_at: Timestamp::parse(&now).unwrap(),
-            }),
+            device: Box::new(Device::new(
+                phone.public().device_id(),
+                "Phone".into(),
+                phone.public(),
+                Timestamp::parse(&now).unwrap(),
+            )),
         },
         at: Timestamp::parse(&now).unwrap(),
     };

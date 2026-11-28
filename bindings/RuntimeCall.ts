@@ -2,10 +2,11 @@
 import type { Id } from "./Id.js";
 import type { PriorityChoice } from "./PriorityChoice.js";
 import type { RuntimeDecision } from "./RuntimeDecision.js";
+import type { RuntimeMessage } from "./RuntimeMessage.js";
 import type { Timestamp } from "./Timestamp.js";
 
 /**
  * The operation and its input. `describe`, `view`, and `decide` are required; `tokenUsage`, `activity`,
  * `participantMetrics`, `tickets`, and `prioritize` are optional, and the node calls one only when `Describe::ops` lists it.
  */
-export type RuntimeCall = { "op": "describe" } | { "op": "view" } | { "op": "decide", decision: RuntimeDecision, } | { "op": "tokenUsage", days: number, } | { "op": "activity", since: Timestamp, limit: number, } | { "op": "participantMetrics", days: number, utcOffsetMinutes?: number, } | { "op": "tickets" } | { "op": "prioritize", target: string, priority: PriorityChoice, by: Id, byParticipant?: string, };
+export type RuntimeCall = { "op": "describe" } | { "op": "view" } | { "op": "decide", decision: RuntimeDecision, } | { "op": "tokenUsage", days: number, } | { "op": "activity", since: Timestamp, limit: number, } | { "op": "participantMetrics", days: number, utcOffsetMinutes?: number, } | { "op": "tickets" } | { "op": "prioritize", target: string, priority: PriorityChoice, by: Id, byParticipant?: string, } | { "op": "message" } & RuntimeMessage | { "op": "conversation", after?: string, limit: number, waitSeconds?: number, };

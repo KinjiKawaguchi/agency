@@ -171,10 +171,22 @@ pub struct MemoryRuntimeState {
     /// What `tickets` answers, given as the asked team's; `None` answers 404, as a runtime that does not
     /// report tickets.
     pub tickets: Option<Result<agency_proto::tickets::Tickets, RuntimeError>>,
+    /// The messages it was handed, in order. It takes every one; `takes_no_messages` makes it answer 404 to both ops.
+    pub messages: Vec<agency_proto::conversation::RuntimeMessage>,
+    pub takes_no_messages: bool,
+    /// What `conversation` answers, as the asked team's: every entry after the cursor, which is an entry's index.
+    pub conversation: Vec<agency_proto::conversation::ConversationEntry>,
 }
 
 #[derive(Clone, Default)]
 pub struct MemoryRuntime(pub Arc<Mutex<MemoryRuntimeState>>);
+
+fn no_messages() -> RuntimeError {
+    RuntimeError {
+        status: 404,
+        message: "the team runtime takes no messages".into(),
+    }
+}
 
 fn poisoned() -> RuntimeError {
     RuntimeError {
@@ -264,6 +276,50 @@ impl TeamRuntime for MemoryRuntime {
             .prioritized
             .push((target.to_owned(), priority, by.clone()));
         Ok(())
+    }
+
+    async fn message(
+        &self,
+        _team: &HostedTeam,
+        message: agency_proto::conversation::RuntimeMessage,
+    ) -> Result<(), RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        if state.takes_no_messages {
+            return Err(no_messages());
+        }
+        state.messages.push(message);
+        Ok(())
+    }
+
+    async fn conversation(
+        &self,
+        team: &HostedTeam,
+        after: Option<String>,
+        limit: u32,
+        _wait_seconds: u32,
+    ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
+        let state = self.0.lock().map_err(|_| poisoned())?;
+        if state.takes_no_messages {
+            return Err(no_messages());
+        }
+        let start = after
+            .and_then(|cursor| cursor.parse::<usize>().ok())
+            .unwrap_or(0);
+        let entries: Vec<_> = state
+            .conversation
+            .iter()
+            .skip(start)
+            .take(limit as usize)
+            .cloned()
+            .collect();
+        let next = start + entries.len();
+        Ok(agency_proto::conversation::ConversationFeed {
+            org: team.org.clone(),
+            team: team.team.clone(),
+            truncated: next < state.conversation.len(),
+            entries,
+            cursor: next.to_string(),
+        })
     }
 
     async fn decide(

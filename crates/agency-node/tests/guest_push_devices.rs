@@ -79,12 +79,12 @@ async fn a_guests_registration_stays_while_its_member_has_the_device_and_goes_wi
     let added_at = Timestamp::parse(&alice.node.now_text()).unwrap();
     orgs::amend(&alice.node, &id("acme"), |body| {
         if let Some(carol) = body.people.iter_mut().find(|one| one.id == id("carol")) {
-            carol.devices = vec![Device {
-                id: phone.public().device_id(),
-                label: "Phone".into(),
-                public_key: phone.public(),
+            carol.devices = vec![Device::new(
+                phone.public().device_id(),
+                "Phone".into(),
+                phone.public(),
                 added_at,
-            }];
+            )];
         }
         Ok(())
     })

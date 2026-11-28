@@ -18,12 +18,12 @@ use std::collections::BTreeMap;
 async fn a_read_signed_as_a_hosted_member_is_refused_like_a_strangers() {
     let (alice, _) = alice().await;
     let browser = AccountKey::from_seed([0x71; 32]);
-    let device = Device {
-        id: browser.public().device_id(),
-        label: "Laptop".into(),
-        public_key: browser.public(),
-        added_at: Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let device = Device::new(
+        browser.public().device_id(),
+        "Laptop".into(),
+        browser.public(),
+        Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     orgs::amend(&alice.node, &id("acme"), |body| {
         body.people
             .push(Person::hosted(id("carol"), "Carol", vec![device]));
@@ -44,12 +44,12 @@ async fn a_read_signed_as_a_hosted_member_is_refused_like_a_strangers() {
 
 fn laptop(seed: u8, at: &str) -> Device {
     let key = AccountKey::from_seed([seed; 32]).public();
-    Device {
-        id: key.device_id(),
-        label: "Laptop".into(),
-        public_key: key,
-        added_at: Timestamp::parse(at).unwrap(),
-    }
+    Device::new(
+        key.device_id(),
+        "Laptop".into(),
+        key,
+        Timestamp::parse(at).unwrap(),
+    )
 }
 
 #[tokio::test]
