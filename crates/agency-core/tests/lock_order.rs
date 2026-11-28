@@ -2,18 +2,22 @@
 //! (`orgs::hold_versions`): the node that serves tries the versions lock for a while, and must not hold the write
 //! lock meanwhile, or a decision waits behind a join that waits on a command. Read from the sources, so a writer that
 //! takes them in the other order fails here even where no other test reaches it.
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// The sources whose functions take both locks.
-const WRITERS: [&str; 7] = [
-    "src/claims.rs",
-    "src/devices.rs",
-    "src/invites.rs",
-    "src/orgs/lifecycle.rs",
-    "src/orgs/receive.rs",
-    "src/pending_root.rs",
-    "src/seats.rs",
-];
+/// Every Rust source under `dir`, so that a file that takes both locks is checked without being listed.
+fn sources(dir: &Path) -> Vec<PathBuf> {
+    let mut found = vec![];
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.extend(sources(&path));
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            found.push(path);
+        }
+    }
+    found.sort();
+    found
+}
 
 /// Each function of `source` with its text: from one `fn` line to the next.
 fn functions(source: &str) -> Vec<(String, String)> {
@@ -48,10 +52,10 @@ fn both_locks(text: &str) -> Option<(usize, usize)> {
 
 #[test]
 fn the_versions_lock_comes_before_the_write_lock() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut checked = 0;
-    for file in WRITERS {
-        let source = std::fs::read_to_string(root.join(file)).unwrap();
+    for file in sources(&root) {
+        let source = std::fs::read_to_string(&file).unwrap();
         for (name, text) in functions(&source) {
             let Some((versions, write)) = both_locks(&text) else {
                 continue;
@@ -59,7 +63,8 @@ fn the_versions_lock_comes_before_the_write_lock() {
             checked += 1;
             assert!(
                 versions < write,
-                "{file}: `{name}` takes the write lock before the versions lock"
+                "{}: `{name}` takes the write lock before the versions lock",
+                file.display()
             );
         }
     }
