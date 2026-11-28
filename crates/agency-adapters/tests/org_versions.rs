@@ -110,3 +110,47 @@ fn the_lock_of_an_orgs_versions_waits_for_the_one_who_holds_it() {
         .expect("and goes on once it is let go");
     other.join().unwrap();
 }
+
+#[test]
+fn two_threads_of_one_process_never_both_keep_a_version_of_one_number() {
+    for round in 0..300 {
+        let dir = tempfile::tempdir().unwrap();
+        let data = std::sync::Arc::new(DataDir::new(dir.path().to_path_buf()));
+        let v1 = first();
+        data.save_org(&v1).unwrap();
+        let docs = [with_department(&v1, "ops"), with_department(&v1, "sales")];
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let writers: Vec<_> = docs
+            .iter()
+            .cloned()
+            .map(|doc| {
+                let (data, barrier) = (data.clone(), barrier.clone());
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    let saved = data.save_org(&doc);
+                    (doc, saved)
+                })
+            })
+            .collect();
+        let results: Vec<_> = writers.into_iter().map(|one| one.join().unwrap()).collect();
+        let kept = data
+            .load_org_version(&id("acme"), 2)
+            .expect("one version 2 is kept");
+        let taken: Vec<&SignedOrg> = results
+            .iter()
+            .filter(|(_, saved)| saved.is_ok())
+            .map(|(doc, _)| doc)
+            .collect();
+        assert_eq!(
+            taken,
+            [&kept],
+            "round {round}: exactly one is taken, and it is the kept one"
+        );
+        let refused = results.iter().find_map(|(_, saved)| saved.as_ref().err());
+        assert_eq!(
+            refused.map(|error| error.kind),
+            Some(ErrorKind::Conflict),
+            "round {round}: and the other is told so"
+        );
+    }
+}

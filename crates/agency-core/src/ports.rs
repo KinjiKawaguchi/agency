@@ -133,7 +133,10 @@ pub trait OrgStore {
     fn save_org(&self, doc: &SignedOrg) -> Result<()>;
     /// Holds the writing of `org`'s versions, for this process and every other one on this data directory, until
     /// the guard is dropped: a writer takes it before it reads the current version and keeps it until the next
-    /// is saved, so commands run at the same time wait for each other instead of one being refused.
+    /// is saved, so commands run at the same time wait for each other instead of one being refused. It blocks the
+    /// thread while another holder has it, so a caller in an async task holds it only for as long as it must, and
+    /// never takes it twice (a function under it does not call `amend`). On a file system that keeps no file locks
+    /// it is given without one, and `save_org` alone keeps a version once.
     fn lock_versions(&self, org: &Id) -> Result<Box<dyn Send>>;
     fn orgs(&self) -> Vec<SignedOrg>;
     /// One version of an org's definition, from the history this node kept.

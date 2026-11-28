@@ -33,7 +33,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-fn io_error(path: &Path, error: impl std::fmt::Display) -> Error {
+pub(crate) fn io_error(path: &Path, error: impl std::fmt::Display) -> Error {
     Error::internal(format!("{}: {error}", path.display()))
 }
 
@@ -41,47 +41,24 @@ pub fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
 }
 
+/// The name next to `path` that a write of `path` by this thread goes through: this process's id and this thread's.
+/// A write is made within one thread with no wait in it, so two writers at once (two processes, two threads) never
+/// share a name, and only a whole file is put in place.
+pub fn temp_path(path: &Path) -> PathBuf {
+    let thread = format!("{:?}", std::thread::current().id());
+    let thread: String = thread.chars().filter(char::is_ascii_digit).collect();
+    path.with_extension(format!("tmp-{}-{thread}", std::process::id()))
+}
+
 pub fn write_json<T: Serialize + ?Sized>(path: &Path, value: &T) -> Result<()> {
     let dir = path
         .parent()
         .ok_or_else(|| io_error(path, "no parent directory"))?;
     fs::create_dir_all(dir).map_err(|error| io_error(dir, error))?;
-    let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
+    let tmp = temp_path(path);
     let text = serde_json::to_string_pretty(value).map_err(|error| io_error(path, error))? + "\n";
     fs::write(&tmp, text).map_err(|error| io_error(&tmp, error))?;
     fs::rename(&tmp, path).map_err(|error| io_error(path, error))
-}
-
-/// Writes the version `doc` at `path` only when no version is there, in one step (a hard link of a written file, which
-/// fails when the name is taken), so that of two writers of one version number exactly one is kept. The same
-/// version written again is taken as it is; another one is refused and the file left as it was.
-fn keep_version_once(path: &Path, doc: &SignedOrg) -> Result<()> {
-    let dir = path
-        .parent()
-        .ok_or_else(|| io_error(path, "no parent directory"))?;
-    fs::create_dir_all(dir).map_err(|error| io_error(dir, error))?;
-    let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
-    let text = serde_json::to_string_pretty(doc).map_err(|error| io_error(path, error))? + "\n";
-    fs::write(&tmp, text).map_err(|error| io_error(&tmp, error))?;
-    let linked = fs::hard_link(&tmp, path);
-    let _ = fs::remove_file(&tmp);
-    match linked {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            let kept: Option<SignedOrg> = read_json(path);
-            if kept.is_some_and(|kept| kept.digest() == doc.digest()) {
-                return Ok(());
-            }
-            Err(Error::new(
-                agency_core::ErrorKind::Conflict,
-                format!(
-                    "version {} of org {} was written by another command at the same time, so nothing of this one was kept: run it again",
-                    doc.body.version, doc.body.org
-                ),
-            ))
-        }
-        Err(error) => Err(io_error(path, error)),
-    }
 }
 
 /// Reads every `.json` file in a directory, in name order, skipping files that do not parse.
@@ -315,23 +292,12 @@ impl OrgStore for DataDir {
             self.raise_format(agency_core::data_format::UNITS)?;
         }
         let history = self.org_version_path(&doc.body.org, doc.body.version);
-        keep_version_once(&history, doc)?;
+        crate::org_versions::keep_version_once(&history, doc)?;
         write_json(&self.org_path(&doc.body.org), doc)
     }
 
     fn lock_versions(&self, org: &Id) -> Result<Box<dyn Send>> {
-        let dir = self.dir("orgs");
-        fs::create_dir_all(&dir).map_err(|error| io_error(&dir, error))?;
-        let path = dir.join(format!("{org}.lock"));
-        let file = fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&path)
-            .map_err(|error| io_error(&path, error))?;
-        // Held by the open file: released when it is closed, also when the process ends.
-        file.lock().map_err(|error| io_error(&path, error))?;
-        Ok(Box::new(file))
+        crate::org_versions::lock(&self.dir("orgs"), org)
     }
 
     fn orgs(&self) -> Vec<SignedOrg> {
