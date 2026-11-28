@@ -13,6 +13,7 @@ private final class FakeTicketsSource: TicketsSource, @unchecked Sendable {
     private let lock = NSLock()
     private var _me: Result<Me, Error> = .success(try! JSONDecoder().decode(Me.self, from: Data(FakeTicketsSource.twoOrgs.utf8)))
     private var _capabilities: [String] = ["tickets"]
+    private var _aboutError: Error?
     private var _answers: [String: Result<OrgTicketsAnswer, Error>] = [:]
     private var _delays: [String: Duration] = [:]
     private var _asked: [String] = []
@@ -20,11 +21,17 @@ private final class FakeTicketsSource: TicketsSource, @unchecked Sendable {
     var asked: [String] { lock.withLock { _asked } }
     func set(me: Result<Me, Error>) { lock.withLock { _me = me } }
     func set(capabilities: [String]) { lock.withLock { _capabilities = capabilities } }
+    func set(aboutError: Error?) { lock.withLock { _aboutError = aboutError } }
     func set(_ org: String, _ answer: Result<OrgTicketsAnswer, Error>) { lock.withLock { _answers[org] = answer } }
     func delay(_ org: String, _ delay: Duration) { lock.withLock { _delays[org] = delay } }
 
     func me() async throws -> Me { try lock.withLock { try _me.get() } }
-    func about() async throws -> About { lock.withLock { About(capabilities: _capabilities) } }
+    func about() async throws -> About {
+        try lock.withLock {
+            if let error = _aboutError { throw error }
+            return About(capabilities: _capabilities)
+        }
+    }
     func orgTickets(org: String) async throws -> OrgTicketsAnswer {
         let delay = lock.withLock { _delays[org] }
         if let delay { try await Task.sleep(for: delay) }
@@ -83,6 +90,7 @@ struct TicketsStoreTests {
         let store = store()
         await store.refresh()
         #expect(!store.isAvailable && store.orgs.isEmpty && store.loading == .loaded)
+        #expect(store.hasAnswered, "the node answered: it has no tickets to give")
         #expect(source.asked.isEmpty)
     }
 
@@ -114,6 +122,7 @@ struct TicketsStoreTests {
         #expect(store.orgs.map(\.id) == ["acme", "lab"])
         let lab = try #require(store.orgs.last)
         #expect(lab.isUnreadable && lab.failure == DeskStore.reason(down) && lab.readAt == nil && !lab.isEmpty)
+        #expect(!lab.isStale, "an org never read has no earlier rows to be stale")
     }
 
     @Test("when an org read before fails, its earlier rows stay, with when they were read and why they were not read again: never empty or gone")
@@ -190,5 +199,48 @@ struct TicketsStoreTests {
         let org = try #require(store.orgs.first)
         #expect(org.openEpics.map(\.group) == [.priority(.high)])
         #expect(org.withoutEpic.map(\.group) == [.priority(.highest)])
+    }
+
+    @Test("a failing org keeps its own earlier rows, never another org's: a row is never drawn under another org's name")
+    func ownEarlierRows() async throws {
+        let store = store()
+        await store.refresh()
+        source.set("lab", .failure(down))
+        await store.refresh()
+        let lab = try #require(store.orgs.last)
+        #expect(lab.id == "lab" && lab.isStale)
+        #expect(lab.answer?.org == "lab" && lab.answer == FakeTicketsSource.sample("lab"))
+        #expect(store.orgs.first?.answer?.org == "acme")
+    }
+
+    @Test("the orgs are in the account's order, which need not be alphabetical")
+    func accountOrder() async {
+        let reversed = """
+        {"account":{"fingerprint":"x","id":"alice","label":"A"},"funding":[],"orgs":[
+        {"id":"lab","isRoot":false,"label":"Lab","teams":[]},
+        {"id":"acme","isRoot":true,"label":"Acme","teams":[]}]}
+        """
+        source.set(me: .success(try! JSONDecoder().decode(Me.self, from: Data(reversed.utf8))))
+        source.delay("lab", .milliseconds(200))
+        let store = store()
+        await store.refresh()
+        #expect(store.orgs.map(\.id) == ["lab", "acme"] && store.orgs.map(\.label) == ["Lab", "Acme"])
+        #expect(store.orgs.map { $0.answer?.org } == ["lab", "acme"], "each org's own answer")
+    }
+
+    @Test("a cancelled read of the account or of the node's capabilities says nothing: the loading state is what it was")
+    func cancelledBeforeTheOrgs() async {
+        let store = store()
+        await store.refresh()
+        source.set(me: .failure(CancellationError()))
+        await store.refresh()
+        #expect(store.loading == .loaded && store.orgs.count == 2)
+        source.set(me: .success(try! JSONDecoder().decode(Me.self, from: Data(FakeTicketsSource.twoOrgs.utf8))))
+        source.set(aboutError: CancellationError())
+        await store.refresh()
+        #expect(store.loading == .loaded && store.orgs.count == 2)
+        let fresh = self.store()
+        await fresh.refresh()
+        #expect(fresh.loading == .idle && !fresh.hasAnswered, "a first read that was cancelled leaves the store as it was")
     }
 }
