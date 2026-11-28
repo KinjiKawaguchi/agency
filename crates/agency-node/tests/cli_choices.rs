@@ -226,6 +226,7 @@ fn device_add_takes_no_answer_from_a_pipe() {
         let input = agency_proto::client::DeviceRequestInput {
             label: "Phone".into(),
             public_key: agency_proto::AccountKey::generate().public(),
+            custody: None,
         };
         agency_core::devices::request_device(&opened.node, input).unwrap();
     }

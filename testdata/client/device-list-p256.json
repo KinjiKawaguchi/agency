@@ -35,7 +35,10 @@
       "label": "Tablet",
       "pairingCode": "a9b6-d080-f431",
       "publicKey": "p256:BEKtlx0DfRqyvt/OPxf5fbrRIF6nzHWgT/WC3cpWoL84H9ul5SQtUc52DyfAPhI3nYNy2cHJz5uqsdVYsRfHuQE=",
-      "requestedAt": "2026-11-24T12:00:00Z"
+      "requestedAt": "2026-11-24T12:00:00Z",
+      "via": {
+        "kind": "local"
+      }
     }
   ]
 }
