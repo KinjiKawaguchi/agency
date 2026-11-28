@@ -10,6 +10,8 @@ export const talk: Messages['talk'] = {
   missing: (org: string, team: string) => `${org} / ${team}`,
   list: 'AI エージェント',
   open: (label: string) => `${label}との会話を開く`,
+  talkTo: '話しかける',
+  talkToNamed: (label: string) => `${label}に話しかける`,
   awaitingReply: '返信待ち',
   last: (kind: 'message' | 'reply', when: string) => (kind === 'message' ? `${when}に送信` : `${when}に返信`),
   noConversation: 'まだ何も書かれていません',
