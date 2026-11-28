@@ -63,6 +63,12 @@ export const desk = {
     discardFor: (title: string) => `Discard: ${title}`,
     discardNote: 'Discarding gives the request back to the pile with what you wrote.',
     more: (count: number) => `+${count} more`,
+    // What the team's node said when it refused a priority, in words of this page.
+    priorityRefusals: {
+      harness: 'The team’s harness cannot take priorities yet.',
+      owner: 'Only the owner of the team sets a priority.',
+      newer: 'A newer decision for this ticket was already applied.',
+    },
   },
   recent: {
     head: 'Recently decided',
@@ -74,6 +80,10 @@ export const desk = {
     underMinute: 'in under a minute',
     lastError: (reason: string) => `Last error: ${reason}`,
     refusedDetail: (reason: string) => `The team’s node refused it: ${reason}`,
+    // A decision that sets a ticket's priority: it answers no request, so the log says what was set.
+    priorityNames: { highest: 'Highest', high: 'High', medium: 'Medium', low: 'Low', deferred: 'Deferred' },
+    prioritySet: (ticket: string, priority: string) => `Set the priority of ${ticket} to ${priority}.`,
+    priorityCleared: (ticket: string) => `Cleared the priority of ${ticket}.`,
     unavailable: (reason: string) => `Recent decisions could not be loaded: ${reason}`,
   },
   paper: {

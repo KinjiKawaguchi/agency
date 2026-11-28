@@ -6,6 +6,7 @@ import { SignInExpiredError } from '../api/session'
 import type { Messages } from '../i18n/en'
 import { useTeams } from '../api/queries'
 import { requestKey, teamKey } from '../api/teams'
+import { isPriorityEntry } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { failureText } from '../api/failure'
 import { useI18n } from '../i18n'
@@ -57,7 +58,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
   useEffect(() => saveDrafts(drafts), [drafts])
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
-  useEffect(() => outbox.onDiscard((entry) => setDrafts((now) => withDraft(now, entry.itemKey, entry.draft))), [outbox])
+  useEffect(() => outbox.onDiscard((entry) => (isPriorityEntry(entry) ? undefined : setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)))), [outbox])
 
   /** Opens the document; where the paper sits below the pile, brings it into view so the tap visibly does something. */
   const pick = useCallback(

@@ -164,11 +164,16 @@ struct Replacement {
 
 /// The seat `id` as the last version this node keeps that still had it held it, walking back from the version
 /// before the one that took it (and so removed it).
-fn seat_as_it_was(node: &Node, org: &OrgDefinition, id: &Id) -> Option<Seat> {
+/// The seat comes with the unit it was in, read in the shape of the version that had it, which may be written with
+/// departments when the org is now written in units.
+fn seat_as_it_was(node: &Node, org: &OrgDefinition, id: &Id) -> Option<(Seat, Option<Id>)> {
     (1..=org.version)
         .rev()
         .filter_map(|version| node.store().load_org_version(&org.org, version))
-        .find_map(|doc| doc.body.seats.into_iter().find(|seat| &seat.id == id))
+        .find_map(|doc| {
+            let seat = doc.body.seats.iter().find(|seat| &seat.id == id)?;
+            Some((seat.clone(), doc.body.seat_unit(seat)))
+        })
 }
 
 /// The seats that stand in `person`'s place: one of their id, with their label, department and what to ask about,
@@ -189,13 +194,11 @@ fn seats_for(
             )));
         }
     }
-    let of_the_member = |id: &Id| Seat {
-        id: id.clone(),
-        label: person.label.clone(),
-        department: person.department.clone(),
-        unit: None,
-        ask_about: person.ask_about.clone(),
-        relays: answered_by.to_vec(),
+    let of_the_member = |id: &Id| {
+        let seat = Seat::new(id.clone(), person.label.clone())
+            .with_ask_about(person.ask_about.clone())
+            .with_relays(answered_by.to_vec());
+        org.seat_in(seat, org.unit_of(person))
     };
     let mut replacement = Replacement {
         seats: vec![of_the_member(&person.id)],
@@ -203,14 +206,12 @@ fn seats_for(
     };
     for id in &person.formerly {
         match seat_as_it_was(node, org, id) {
-            Some(was) => replacement.seats.push(Seat {
-                // A department the org no longer has cannot be named by a seat.
-                department: was
-                    .department
-                    .filter(|one| org.groups().any(|department| &department.id == one)),
-                relays: answered_by.to_vec(),
-                ..was
-            }),
+            Some((was, unit)) => {
+                // A unit the org no longer has cannot be named by a seat.
+                let unit = unit.filter(|one| org.may_hold(one));
+                let seat = org.seat_in(was, unit).with_relays(answered_by.to_vec());
+                replacement.seats.push(seat);
+            }
             None => {
                 replacement.seats.push(of_the_member(id));
                 replacement.from_the_member.push(id.clone());
