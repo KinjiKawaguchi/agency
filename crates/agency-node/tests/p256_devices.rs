@@ -47,6 +47,8 @@ fn signed_comment(key: &SigningKey, device: &PublicKey, target: &str) -> Signed<
         body,
         signer: device.device_id(),
         signature: STANDARD.encode(signature.to_bytes()),
+        unit: None,
+        sequence: None,
     }
 }
 

@@ -25,6 +25,16 @@ pub struct Root {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub pending: Option<PendingRoot>,
+    /// The key that marks a unit-signed version's place in the chain (`unit_keys`). Only the root key sets it, and a
+    /// recovery moves it. Left out when the org has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sequencer: Option<PublicKey>,
+    /// The units whose heads may sign the changes below them (`unit_keys`). Only the root key sets them, and a
+    /// finished recovery clears them. Left out when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<crate::unit_keys::Delegation>>", optional)]
+    pub delegations: Vec<crate::unit_keys::Delegation>,
 }
 
 impl Root {
@@ -35,6 +45,8 @@ impl Root {
             public_key,
             recovery: None,
             pending: None,
+            sequencer: None,
+            delegations: vec![],
         }
     }
 
@@ -58,6 +70,10 @@ pub struct PendingRoot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub recovery: Option<PublicKey>,
+    /// A new sequencer key, which the finished recovery sets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sequencer: Option<PublicKey>,
 }
 
 /// How long, by its own clock, a node holds a started recovery before it takes the version that
@@ -640,14 +656,24 @@ impl OrgDefinition {
         Some((person, found))
     }
 
-    /// Account, root, and recovery keys: these must never be device keys.
+    /// Account, root, recovery and sequencer keys: these must never be device keys.
     fn node_keys(&self) -> HashSet<&PublicKey> {
         let accounts = self.people.iter().filter_map(|p| p.public_key.as_ref());
         let pending = self.root.pending.iter();
-        let roots = [Some(&self.root.public_key), self.root.recovery.as_ref()]
-            .into_iter()
-            .chain(pending.flat_map(|one| [one.public_key.as_ref(), one.recovery.as_ref()]))
-            .flatten();
+        let roots = [
+            Some(&self.root.public_key),
+            self.root.recovery.as_ref(),
+            self.root.sequencer.as_ref(),
+        ]
+        .into_iter()
+        .chain(pending.flat_map(|one| {
+            [
+                one.public_key.as_ref(),
+                one.recovery.as_ref(),
+                one.sequencer.as_ref(),
+            ]
+        }))
+        .flatten();
         accounts.chain(roots).collect()
     }
 
@@ -754,6 +780,7 @@ impl OrgDefinition {
         }
         crate::outcome::validate(self)?;
         crate::seat::validate(self)?;
+        crate::unit_keys::validate(self)?;
         self.validate_devices()
     }
 
@@ -882,7 +909,7 @@ pub fn verify_genesis(doc: &SignedOrg) -> Result<(), String> {
 }
 
 /// Who may sign the next version, and what it then may change.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Succession {
     /// Signed by the root key: anything but the recovery key (which it may only add while there is
     /// none), and never a pending recovery, so it cancels one that waits.
@@ -892,6 +919,9 @@ pub enum Succession {
     /// Signed by the recovery key, finishing a recovery: it only applies `root.pending`. A node takes it
     /// only after holding the start for `RECOVERY_WAIT_SECONDS` by its own clock.
     RecoveryFinish,
+    /// Signed by the key of `unit`'s delegation and marked by the sequencer key: it changes only what is below
+    /// that unit (`unit_keys`).
+    Unit { unit: Id },
 }
 
 /// Whether `next` is the next version of `now`: one version higher, linked to its fingerprint, signed
@@ -924,6 +954,11 @@ pub fn verify_root_successor(current: &SignedOrg, next: &SignedOrg) -> Result<()
 }
 
 fn succession(current: &SignedOrg, next: &SignedOrg) -> Result<Succession, String> {
+    // A version that names a unit is a unit's key's, and only its rule takes it; every other version is checked
+    // with `verify`, which refuses a document that names a unit or carries a mark.
+    if next.unit.is_some() {
+        return crate::unit_keys::succession(current, next);
+    }
     let (now, body) = (&current.body.root, &next.body.root);
     let is_signed_by = |key: &PublicKey| next.signer == now.account && next.verify(Kind::Org, key);
     if is_signed_by(&now.public_key) {
@@ -945,18 +980,26 @@ fn succession(current: &SignedOrg, next: &SignedOrg) -> Result<Succession, Strin
                 .pending
                 .as_ref()
                 .ok_or("a recovery start names no change")?;
-            if pending.public_key.is_none() && pending.recovery.is_none() {
+            if pending.public_key.is_none()
+                && pending.recovery.is_none()
+                && pending.sequencer.is_none()
+            {
                 return Err("a recovery start names no change".into());
             }
             expected.root.pending = Some(pending.clone());
             Succession::RecoveryStart
         }
         Some(pending) => {
+            // A finished recovery sets the sequencer key its start named, and none when it named none, and clears
+            // every delegation: the root that handed them out, and the node that held the old sequencer key, are
+            // the ones being replaced.
             expected.root = Root {
                 account: now.account.clone(),
                 public_key: pending.public_key.clone().unwrap_or(now.public_key.clone()),
                 recovery: pending.recovery.clone().or(now.recovery.clone()),
                 pending: None,
+                sequencer: pending.sequencer.clone(),
+                delegations: vec![],
             };
             Succession::RecoveryFinish
         }

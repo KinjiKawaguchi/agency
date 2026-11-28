@@ -101,6 +101,7 @@ pub async fn start(
             Recovering::RecoveryKey(key) => Some(key),
             Recovering::RootKey => None,
         },
+        sequencer: None,
     });
     let taken = match sign_with_recovery(&current, body, words_key) {
         Ok(doc) => take_and_send(node, &doc).await.map(|()| doc),
@@ -140,6 +141,8 @@ pub async fn finish(node: &Node, org: &Id, words_key: &AccountKey) -> Result<Sig
         public_key: pending.public_key.unwrap_or(root.public_key.clone()),
         recovery: pending.recovery.or(root.recovery.clone()),
         pending: None,
+        sequencer: None,
+        delegations: vec![],
     };
     let doc = sign_with_recovery(&current, body, words_key)?;
     take_and_send(node, &doc).await?;
