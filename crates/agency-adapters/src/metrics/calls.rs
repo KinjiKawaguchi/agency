@@ -400,6 +400,14 @@ impl TeamRuntime for TimedRuntime {
         self.call("runtime tickets", self.inner.tickets(team)).await
     }
 
+    async fn talk_setup(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_core::talk_check::TalkSetup, RuntimeError> {
+        self.call("runtime talkSettings", self.inner.talk_setup(team))
+            .await
+    }
+
     async fn prioritize(
         &self,
         team: &HostedTeam,
