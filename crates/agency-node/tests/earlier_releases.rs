@@ -427,6 +427,29 @@ async fn today_s_node_reads_what_each_earlier_release_wrote() {
     }
 }
 
+/// Every org an earlier release kept can move to units: its current version lifts (no department and team share
+/// an id) and the lift is a valid definition, within the limits of units. The move itself is signed by the root
+/// key, which a snapshot does not keep, so its rule is pinned by the vectors of `agency-proto` instead.
+#[test]
+fn every_org_an_earlier_release_kept_can_move_to_units() {
+    for (tag, node, path) in snapshots() {
+        let data = agency_adapters::files::DataDir::new(path.clone());
+        for doc in OrgStore::orgs(&data) {
+            let org = &doc.body.org;
+            let lifted = agency_proto::org_units::lift(&doc.body)
+                .unwrap_or_else(|error| panic!("{tag}/{node}: {org} does not lift: {error}"));
+            lifted.validate().unwrap_or_else(|error| {
+                panic!("{tag}/{node}: the lift of {org} is not valid: {error}")
+            });
+            assert_eq!(
+                lifted.teams().collect::<Vec<_>>(),
+                doc.body.teams().collect::<Vec<_>>(),
+                "{tag}/{node}: {org}'s teams read the same"
+            );
+        }
+    }
+}
+
 /// The snapshot of the first release, copied, so that a test can break one thing in it.
 fn damaged(node: &str, damage: impl FnOnce(&Path)) -> Result<usize, String> {
     damaged_in("v0.3.0", node, damage)

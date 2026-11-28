@@ -3,9 +3,15 @@
 //! in docs/compatibility.md.
 use crate::error::{Error, ErrorKind, Result};
 
-/// The layout of the data directory this release writes. A directory without a `format` file has this
-/// number too, since every earlier release wrote the same layout.
-pub const CURRENT: u32 = 1;
+/// The newest layout of the data directory this release reads.
+pub const CURRENT: u32 = UNITS;
+/// The layout a new data directory gets, and the one a directory without a `format` file has, since every
+/// release before units wrote it.
+pub const FIRST: u32 = 1;
+/// The layout of a directory that holds a version of an org written in units (agency#674). A directory is
+/// raised to it when it first keeps one, so a release that cannot read units stops at start ("written by a
+/// newer release") instead of not finding the org; until then it stays readable by those releases.
+pub const UNITS: u32 = 2;
 
 /// Refuses data of a layout newer than this release reads. A number below the first (0) is read as the first.
 /// The message holds no path and no value from the directory.
