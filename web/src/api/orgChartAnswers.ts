@@ -71,7 +71,8 @@ function onlyOnce(ids: readonly string[], what: string): Set<string> {
 
 /**
  * Whether the node says this org is written in units (`shape` 2), which is when its chart of people and AI agents is the one to draw: an org in units is the one
- * whose definition has the AI agents and the heads the chart shows. A node that says no shape has not said so, and the screens draw the chart of departments and teams.
+ * whose definition has the AI agents and the heads the chart shows. A node that says no shape has not said so, and one that says a shape this client does not know
+ * (a later release's) has not said so in words it reads: for both, the screens draw the chart of departments and teams.
  */
 export const isInUnits = (chart: Pick<OrgChart, 'shape'>): boolean => chart.shape === 2
 
@@ -81,7 +82,8 @@ export function readOrgChart(raw: unknown): OrgChart {
   if (!Array.isArray(given.members)) throw new MalformedAnswer('members')
   if (typeof given.version !== 'number' || !Number.isInteger(given.version) || given.version < 1) throw new MalformedAnswer('version')
   const shape = given.shape
-  if (shape !== undefined && shape !== 1 && shape !== 2) throw new MalformedAnswer('shape')
+  // A shape is a whole number from 1: one this client does not know (3 and later) is read and is not in units; anything that is not a shape at all is a failure.
+  if (shape !== undefined && (typeof shape !== 'number' || !Number.isInteger(shape) || shape < 1)) throw new MalformedAnswer('shape')
   const units = given.units.map(unitOf)
   const members = given.members.map(memberOf)
   const head = optionalText(given.head, 'org head')
