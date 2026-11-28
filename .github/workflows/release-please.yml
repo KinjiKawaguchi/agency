@@ -16,14 +16,14 @@ concurrency:
 
 jobs:
   release-please:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       prs: ${{ steps.release.outputs.prs }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -34,7 +34,7 @@ jobs:
   cargo-lock:
     needs: release-please
     if: needs.release-please.outputs.prs != ''
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     steps:
       # The release pull requests are one for the node and one for the Apple apps; the lock file is the node's.
       - name: Find the node's release pull request
@@ -45,7 +45,7 @@ jobs:
           branch="$(printf '%s' "$PULL_REQUESTS" | jq -r '[.[] | select(.headBranchName | endswith("--components--agency"))][0].headBranchName // empty')"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
       - if: steps.node.outputs.branch != ''
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.node.outputs.branch }}
       - if: steps.node.outputs.branch != ''
