@@ -30,7 +30,7 @@ struct TicketsScreenTests {
         let screen = content()
         let loose = try #require(screen.looseSections.last?.lines.first)
         #expect(loose.facts == ["次", "チーム App", "担当なし", "1 ポイント"])
-        let bare = TicketLine(team: "app", ticket: Ticket(ref: "app#1", title: "t", status: .backlog))
+        let bare = TicketLine(org: "acme", team: "app", ticket: Ticket(ref: "app#1", title: "t", status: .backlog))
         #expect(bare.facts == ["バックログ", "担当なし"] && bare.priority == "優先度なし" && bare.pullRequests.isEmpty)
     }
 

@@ -105,9 +105,11 @@ final class NativeSession {
         let cache = SnapshotCache(source: client)
         self.cache = cache
         let cached = CachedSource(cache: cache, client: client)
+        // The one signer of decisions: the desk's, and the screen of all the work's picks of a priority (which, with no key, only reads).
+        let deviceSigner: (any DeskSigner)? = signer.map { DeviceDecisionSigner(poster: client, signer: $0, sent: sent) }
         desk = DeskStore(
             source: cached,
-            signer: signer.map { DeviceDecisionSigner(poster: client, signer: $0, sent: sent) as any DeskSigner } ?? NoKeySigner(),
+            signer: deviceSigner ?? NoKeySigner(),
             outbox: outbox,
             storage: DraftDefaultsStorage(host: homeNode.host),
             afterSend: { await cache.invalidate() },
@@ -122,7 +124,7 @@ final class NativeSession {
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
-        tickets = TicketsStore(source: client)
+        tickets = TicketsStore(source: client, signer: deviceSigner, outbox: outbox)
         let pairing = pairing
         let ownKey = signer?.publicKey.string ?? ""
         let news = NewsStore(source: CachedNewsSource(cache: cache, client: client)) {

@@ -12,10 +12,13 @@ public struct PendingDecision: Codable, Equatable, Identifiable, Sendable, KeptI
         public let reason: String
         /// A refusal that will not change by sending again: only the owner can act on it (discard it and decide again).
         public let isFinal: Bool
+        /// The HTTP status the node refused it with, when it did: the words of some decisions are chosen by it.
+        public let status: Int?
 
-        public init(reason: String, isFinal: Bool) {
+        public init(reason: String, isFinal: Bool, status: Int? = nil) {
             self.reason = reason
             self.isFinal = isFinal
+            self.status = status
         }
     }
 
@@ -93,6 +96,10 @@ public struct PendingDecision: Codable, Equatable, Identifiable, Sendable, KeptI
 
     public mutating func recordFailure(reason: String, isFinal: Bool, retryAt: Date?) {
         failed(Failure(reason: reason, isFinal: isFinal), retryAt: retryAt)
+    }
+
+    public mutating func recordFailure(reason: String, isFinal: Bool, status: Int?, retryAt: Date?) {
+        failed(Failure(reason: reason, isFinal: isFinal, status: status), retryAt: retryAt)
     }
 
     /// For tests and renderings: an entry as it is after a failure.

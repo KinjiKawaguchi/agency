@@ -1,4 +1,5 @@
 @testable import AgencyAPI
+import AgencyProtocol
 @testable import AgencyModel
 import Foundation
 import Testing
@@ -97,6 +98,25 @@ extension DeskStoreTests {
         store.discardDecision(id)
         #expect(store.items.map(\.id).contains(first) && store.waitingCount == 2)
         #expect(store.draft(for: first) == DeskDraft(text: "hm", optionKey: nil), "what was typed is back in the draft")
+    }
+
+    @Test("a priority that the node refused and the owner lets go of gives the desk no draft back: it is no request of the pile")
+    func discardedPriorityLeavesNoDraft() throws {
+        let store = makeStore()
+        let envelope = DecisionEnvelope(
+            id: String(repeating: "b", count: 32), kind: .prioritize, org: "acme", team: "app", target: "app#12", text: "", choice: "low",
+            account: "alice", at: "2026-11-24T12:00:00Z"
+        )
+        var entry = PendingDecision(
+            itemID: PendingDecision.priorityItemID(org: "acme", team: "app", target: "app#12"),
+            signed: SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: "t", choiceLabel: "低"),
+            isComment: false, createdAt: Date(timeIntervalSince1970: 0)
+        )
+        entry.failedForTest(PendingDecision.Failure(reason: "refused", isFinal: true, status: 403))
+        try store.outbox.keep(entry)
+        store.discardDecision(entry.id)
+        #expect(store.outbox.entries.isEmpty)
+        #expect(store.draft(for: entry.itemID) == DeskDraft(), "nothing is kept under the priority's key")
     }
 
     private func log(_ state: String, target: String = "r-1") -> DecisionLog {
