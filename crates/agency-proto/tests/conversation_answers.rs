@@ -117,3 +117,31 @@ fn a_list_with_every_team_read_says_so_with_an_empty_unavailable() {
         "an empty list is said, never left out"
     );
 }
+
+#[test]
+fn a_view_answer_keeps_the_custodies_it_knows_and_says_them_only_with_may_message() {
+    use agency_proto::view::FederatedView;
+    use agency_proto::Custody;
+    let text = include_str!("../../../testdata/teamview.sample.json");
+    let mut answer =
+        serde_json::json!({ "view": serde_json::from_str::<serde_json::Value>(text).unwrap() });
+    answer["mayMessage"] = true.into();
+    answer["takesCustody"] = serde_json::json!(["hardware", "quantum", "browser"]);
+    let read: FederatedView = serde_json::from_value(answer.clone()).unwrap();
+    assert_eq!(
+        read.takes_custody,
+        [Custody::Hardware, Custody::Browser],
+        "a custody of a newer release is left out"
+    );
+    read.check_talk().unwrap();
+    answer["mayMessage"] = false.into();
+    let read: FederatedView = serde_json::from_value(answer.clone()).unwrap();
+    assert!(
+        read.check_talk().is_err(),
+        "takesCustody without mayMessage"
+    );
+    answer["mayMessage"] = true.into();
+    answer["takesCustody"] = serde_json::json!(["hardware", "hardware"]);
+    let read: FederatedView = serde_json::from_value(answer).unwrap();
+    assert!(read.check_talk().is_err(), "a custody twice");
+}
