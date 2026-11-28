@@ -88,4 +88,24 @@ struct EvaluationWireTests {
         #expect(throws: DecodingError.self) { try decode(#"{"org":"acme","days":14,"generatedAt":"2026-11-24T12:00:00Z","teams":[],"unavailable":[]}"#) }
         #expect(throws: DecodingError.self) { try decode(#"{"org":"acme","days":14,"from":"2026-11-11","until":"2026-11-24","generatedAt":"2026-11-24T12:00:00Z","teams":[]}"#) }
     }
+
+    @Test("the pull requests without a team: each team's by repository, and the org's each once, with its totals")
+    func withoutTeam() throws {
+        let evaluation = try JSONDecoder().decode(Evaluation.self, from: sample())
+        let org = try #require(evaluation.withoutTeam)
+        #expect(org.merged == MergedCounts(fix: 1, docs: 1, chore: 1) && org.reverts == 1)
+        #expect(org.byRepository.map(\.repo) == ["acme/app", "acme/web"])
+        #expect(org.byRepository[1] == WithoutTeamRepository(repo: "acme/web", merged: MergedCounts(docs: 1), reverts: 1))
+        #expect(evaluation.teams.first { $0.team == "app" }?.withoutTeam?.map(\.repo) == ["acme/app", "acme/web"])
+        #expect(evaluation.teams.first { $0.team == "docs" }?.withoutTeam == nil, "a team that names no board field has none")
+    }
+
+    @Test("an answer without them is read as none, never as zero, and a negative count refuses the answer")
+    func withoutTeamLeftOut() throws {
+        let team = #"{"team":"app","from":"2026-11-11","until":"2026-11-24","summary":{"merged":{},"mainRedSeconds":0,"longestRedSeconds":0,"reverts":0},"byDay":[]}"#
+        let read = try decode(answer(team: team))
+        #expect(read.withoutTeam == nil && read.teams[0].withoutTeam == nil)
+        let negative = team.replacingOccurrences(of: #""byDay":[]"#, with: #""byDay":[],"withoutTeam":[{"repo":"acme/app","merged":{},"reverts":-1}]"#)
+        #expect(throws: (any Error).self) { try decode(answer(team: negative)) }
+    }
 }
