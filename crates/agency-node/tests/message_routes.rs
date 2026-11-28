@@ -242,7 +242,11 @@ fn place_web_at(alice: &Running, node: &str) {
     };
     let mut abouts = alice.node.store().peer_abouts(&id("acme"));
     abouts.insert(node.to_owned(), read);
-    alice.node.store().save_peer_abouts(&id("acme"), &abouts).unwrap();
+    alice
+        .node
+        .store()
+        .save_peer_abouts(&id("acme"), &abouts)
+        .unwrap();
     let web = agency_proto::org::TeamPlace::new(id("web"), "Web", node);
     agency_core::orgs::add_team(&alice.node, &id("acme"), web).unwrap();
 }
@@ -433,7 +437,13 @@ async fn a_member_copy_without_its_parcel_goes_out_again_once_and_is_kept_once()
         StatusCode::ACCEPTED
     );
     let waiting = alice.node.store().pending_parcels();
-    assert_eq!(waiting.iter().filter(|parcel| parcel.id == signed.body.id.as_str()).count(), 1);
+    assert_eq!(
+        waiting
+            .iter()
+            .filter(|parcel| parcel.id == signed.body.id.as_str())
+            .count(),
+        1
+    );
     assert_eq!(own_copy(&alice).len(), 1);
 }
 
