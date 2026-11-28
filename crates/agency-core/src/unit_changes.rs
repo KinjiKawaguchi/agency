@@ -25,6 +25,12 @@ pub fn create_key(node: &Node, org: &Id, unit: &Id) -> Result<PublicKey> {
         .map_err(|reason| Error::new(ErrorKind::Conflict, reason))
 }
 
+/// Whether this node's key store asks the owner for presence before a unit's key signs (a keychain). A store that
+/// does not (files) signs whenever a process of the owner's OS user asks.
+pub fn keys_need_presence(node: &Node) -> bool {
+    node.root_keys().needs_presence()
+}
+
 /// Applies `change` below `unit` of `org` as one version signed by the unit's key, has the root's node mark it, and
 /// keeps the marked version. When the root's node is further on, this node takes the versions in between and signs
 /// the change again on the newest, once.
@@ -67,7 +73,12 @@ fn signed(
     reorganize::apply(&mut body, change)?;
     let text = Signed::unit_signing_text(&body, unit)
         .map_err(|error| Error::internal(error.to_string()))?;
-    let purpose = format!("sign a change below unit {unit} of org {org}");
+    // The prompt names the change, removals always, as a root's prompt does: one press signs exactly this. It is
+    // made again for a change signed again on a newer version.
+    let purpose = format!(
+        "with the key of unit {unit}, {}",
+        crate::change_words::describe(Some(&current.body), &body)
+    );
     let signature = node
         .root_keys()
         .sign(org, &delegation.public_key, &text, &purpose)

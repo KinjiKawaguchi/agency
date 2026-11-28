@@ -31,7 +31,21 @@ pub struct UnitApply {
     yes: bool,
 }
 
+/// The setting that lets a unit's key be kept where signing asks for no presence, on a system other than Linux.
+const IN_FILES_SETTING: &str = "AGENCY_UNIT_KEYS_IN_FILES";
+
 pub fn unit_key_create(node: &Node, args: UnitKeyCreate) -> Result<()> {
+    if !unit_changes::keys_need_presence(node) {
+        let is_allowed = cfg!(target_os = "linux")
+            || std::env::var_os(IN_FILES_SETTING).is_some_and(|value| value == "1");
+        anyhow::ensure!(
+            is_allowed,
+            "this node keeps keys in files, where a unit's key signs without asking you, whenever any program of your OS user asks; keep root keys in the keychain (`rootKeys: keychain`), or set {IN_FILES_SETTING}=1 to keep the unit's key in a file all the same"
+        );
+        println!(
+            "This node keeps keys in files: the unit's key will sign without asking you, whenever a program of your OS user asks."
+        );
+    }
     let key = unit_changes::create_key(node, &id(&args.org)?, &id(&args.unit)?)?;
     println!(
         "Made a key for unit {} of org {}. Give the root this public key, for `agency unit-key-set --org {} --unit {} --account {} --public-key <key> --units <n> --agents <n>`:",

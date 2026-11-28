@@ -83,11 +83,11 @@ async fn the_holders_node_signs_a_change_below_its_unit_and_keeps_it_marked() {
     assert_eq!(current(&alice), marked, "and on the root's");
     assert_eq!(alice.sequencer_keys.signed(), 1);
     let prompts = bob.root_keys.prompts();
+    assert_eq!(prompts.len(), 1, "{prompts:?}");
     assert!(
-        prompts
-            .iter()
-            .any(|one| one.contains("below unit dev of org acme")),
-        "the owner is asked, and told what for: {prompts:?}"
+        prompts[0].starts_with("with the key of unit dev, acme: ")
+            && prompts[0].contains("add department web"),
+        "the owner is told which change one press signs: {prompts:?}"
     );
 }
 
@@ -96,6 +96,7 @@ async fn a_root_further_on_is_caught_up_with_and_the_change_signed_again() {
     let (alice, bob, _) = delegated().await;
     let ops = OrgUnit::new(id("ops"), "Ops").with_parent(Some(id("top")));
     units::add(&alice.node, &acme(), ops).unwrap();
+    bob.root_keys.ask_presence(true);
     let marked = unit_changes::apply(&bob.node, &acme(), &id("dev"), &add("web"))
         .await
         .unwrap();
@@ -105,6 +106,16 @@ async fn a_root_further_on_is_caught_up_with_and_the_change_signed_again() {
         "on the root's newest version"
     );
     assert_eq!(alice.sequencer_keys.signed(), 1);
+    let prompts = bob.root_keys.prompts();
+    assert_eq!(
+        prompts.len(),
+        2,
+        "asked again for the change signed again: {prompts:?}"
+    );
+    assert!(
+        prompts.iter().all(|one| one.contains("add department web")),
+        "{prompts:?}"
+    );
 }
 
 #[tokio::test]
@@ -173,4 +184,32 @@ async fn a_delegation_to_another_account_is_not_signed_here_even_with_its_key() 
         .unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Forbidden, "{refused}");
     assert!(refused.to_string().contains("alice's"), "{refused}");
+}
+
+#[tokio::test]
+async fn a_removal_is_always_named_in_the_prompt() {
+    let (_alice, bob, _) = delegated().await;
+    unit_changes::apply(&bob.node, &acme(), &id("dev"), &add("web"))
+        .await
+        .unwrap();
+    let many: Reorganization = serde_json::from_value(json!({
+        "units": [
+            { "id": "u1", "label": "U1", "parent": "dev" },
+            { "id": "u2", "label": "U2", "parent": "dev" },
+            { "id": "u3", "label": "U3", "parent": "dev" },
+        ],
+        "remove": { "units": ["web"], "agents": [] },
+    }))
+    .unwrap();
+    bob.root_keys.ask_presence(true);
+    unit_changes::apply(&bob.node, &acme(), &id("dev"), &many)
+        .await
+        .unwrap();
+    let prompts = bob.root_keys.prompts();
+    assert!(
+        prompts
+            .iter()
+            .any(|one| one.contains("remove department web")),
+        "{prompts:?}"
+    );
 }
