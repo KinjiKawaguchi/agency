@@ -46,7 +46,7 @@ struct TicketsScreenGuardTests {
     func wired() throws {
         let session = try String(contentsOf: Self.root().appendingPathComponent("Shared/Native/NativeSession.swift"), encoding: .utf8)
         let shell = try String(contentsOf: Self.root().appendingPathComponent("Shared/Shell/ShellScreen.swift"), encoding: .utf8)
-        #expect(Self.code(session).contains("tickets = TicketsStore(source:"))
+        #expect(Self.code(session).contains("tickets = TicketsStore(source: client"), "the store reads the home node's client")
         #expect(Self.code(shell).contains("tickets: session.tickets"))
     }
 
