@@ -9,6 +9,7 @@ import { readActivity } from './activityAnswers'
 import { readBudget } from './budgetAnswers'
 import { readMembers } from './membersAnswers'
 import { readHistory } from './historyAnswers'
+import type { ConversationAnswer, ConversationListAnswer } from './conversationAnswers'
 import { readTickets, type OrgTicketsAnswer } from './ticketsAnswers'
 import { readOrgChart } from './orgChartAnswers'
 import type { Activity } from './activityApi'
@@ -100,6 +101,10 @@ export interface ApiClient {
   orgChart: (org: string) => Promise<OrgChart>
   /** Every epic of the org with all its children, and every ticket in no epic, as each team's runtime gave them, with the teams that have none and why. The owner's alone (403 for anyone else, 404 for an org that is not theirs). */
   orgTickets: (org: string) => Promise<OrgTicketsAnswer>
+  /** The agents the account may talk to, newest conversation first, and the teams the node could not read. The team's owner's alone (403 for anyone else). */
+  conversations: () => Promise<ConversationListAnswer>
+  /** One conversation with an agent, `talkWith` being the target the list gave, oldest entry first. The team's owner's alone (403 for anyone else, 404 for an agent the team does not offer). */
+  conversation: (org: string, team: string, talkWith: string) => Promise<ConversationAnswer>
   outcomes: (org: string, days: number) => Promise<Outcomes>
   /** How each aim's KPI stands around the day its epic shipped: owner only, as `outcomes`. */
   readings: (org: string) => Promise<Readings>
@@ -297,6 +302,15 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     orgMembers: (org) => get<unknown>(at('GET /api/orgs/{org}/members', { org })).then(checked(readMembers)),
     orgChart: (org) => get<unknown>(at('GET /api/orgs/{org}/chart', { org })).then(checked(readOrgChart)),
     orgTickets: (org) => get<unknown>(at('GET /api/orgs/{org}/tickets', { org })).then(checked(readTickets)),
+    // The readers of conversations are fetched with the Talk page's code, not with the script every page loads: nothing reads an answer before the page is asked for.
+    conversations: async () => {
+      const raw = await get<unknown>(at('GET /api/conversations'))
+      return checked((await import('./conversationAnswers')).readConversationList)(raw)
+    },
+    conversation: async (org, team, talkWith) => {
+      const raw = await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/conversations/{target}', { org, team, target: talkWith }))
+      return checked((await import('./conversationAnswers')).readConversation)(raw)
+    },
     orgHistory: (org, { after, limit }) => get<unknown>(at('GET /api/orgs/{org}/history', { org }, { after, limit })).then(checked(readHistory)),
     outcomes: (org, days) => get<unknown>(at('GET /api/orgs/{org}/outcomes', { org }, { days })).then(checked(readOutcomes)),
     readings: (org) => get<unknown>(at('GET /api/orgs/{org}/outcomes/readings', { org })).then(checked(readReadings)),
