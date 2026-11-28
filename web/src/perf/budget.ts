@@ -33,21 +33,23 @@ export interface Budget {
 
 /** The files a built script imports statically, as `./name.js`: `import{a}from"./x.js"`, `import"./x.js"` and `export*from"./x.js"`, and not `import("./x.js")`. */
 export function staticImports(source: string): string[] {
+  // stand-in-ok(index): a group of the pattern that always matched, read from the built script; no value of the node
   return [...new Set([...source.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([^"'/]+\.js)["']/g)].map((found) => found[1] ?? ''))]
 }
 
 /** What loading `asset` takes: its own size and that of every lazy file it needs, directly or through another, and nothing the script every page loads already has. */
 export function loadOf(asset: Asset, byFile: ReadonlyMap<string, Asset>): { gzip: number; files: string[] } {
-  const seen = new Set<string>()
+  const seen = new Map<string, Asset>()
   const visit = (file: string): void => {
     const one = byFile.get(file)
     if (one === undefined) throw new Error(`${file} is imported and is not in the build`)
     if (one.isInitial || seen.has(file)) return
-    seen.add(file)
+    seen.set(file, one)
+    // stand-in-ok(index): no file to follow when a script imports none; read from the built script, no value of the node
     for (const next of one.imports ?? []) visit(next)
   }
   visit(asset.file)
-  return { gzip: [...seen].reduce((total, file) => total + (byFile.get(file)?.gzip ?? 0), 0), files: [...seen] }
+  return { gzip: [...seen.values()].reduce((total, one) => total + one.gzip, 0), files: [...seen.keys()] }
 }
 
 /** `Markdown-BvnFk_b2.js` is `Markdown`: the hash Vite adds is dropped. */
