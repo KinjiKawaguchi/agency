@@ -26,9 +26,11 @@ export function UnitArea({ org, focused, area, chart, labels, reportsTo, folded,
   const { t } = useI18n()
   const { unit } = area
   if (unit === undefined) return null
-  const isFolded = folded.has(area.id)
+  // The unit the chart is rooted at is always open and cannot be folded: a root with nothing under it would be a chart of nothing.
+  const isRoot = unit.id === focused
+  const isFolded = folded.has(area.id) && !isRoot
   const head = chart.headOf(area)
-  const canFold = chart.foldable.includes(area.id)
+  const canFold = chart.foldable.includes(area.id) && !isRoot
   const runtimeLead = unit.runtimeLead
   const runtimeName = runtimeLead === undefined ? undefined : (runtimeLead.party === undefined ? undefined : labels.get(runtimeLead.party)) ?? runtimeLead.name
   return (
@@ -41,7 +43,7 @@ export function UnitArea({ org, focused, area, chart, labels, reportsTo, folded,
               <span className="pc-chevron" aria-hidden="true" />
             </button>
           ) : null}
-          {unit.id === focused ? (
+          {isRoot ? (
             <span className="pc-label" aria-current="page">{unit.label}</span>
           ) : (
             <Link className="pc-label pc-focus" to="/org" search={searchFor(org, { unit: unit.id })}>{unit.label}</Link>
@@ -51,7 +53,7 @@ export function UnitArea({ org, focused, area, chart, labels, reportsTo, folded,
         <span className="pc-sub">{t.chart.holds(unit.holds.people, unit.holds.agents)}</span>
         {unit.waiting === undefined ? null : <span className="pc-waiting">{t.chart.waiting(unit.waiting)}</span>}
         {runtimeName === undefined ? null : <span className="pc-runtime">{t.chart.runtimeLead(runtimeName)}</span>}
-        {unit.id === focused && unit.team !== undefined ? <TeamPages org={org} team={unit.id} /> : null}
+        {isRoot && unit.team !== undefined ? <TeamPages org={org} team={unit.id} /> : null}
       </div>
       {isFolded ? null : (
         <div className="pc-body">

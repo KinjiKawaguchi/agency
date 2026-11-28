@@ -347,3 +347,17 @@ test('the chart of departments and teams: every org, an org, a department, a tea
   await expect(page.locator('.orgchart.all')).toBeVisible()
   expect(await pageScrollsSideways(page)).toBe(false)
 })
+
+test('a unit’s fold button is big enough to press: 24px at a desktop’s width, 44px on a phone', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  for (const [width, least] of [[1280, 24], [375, 44]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/org')
+    await expect(page.locator('.pc-toggle').first()).toBeVisible()
+    for (const toggle of await page.locator('.pc-toggle').all()) {
+      const box = (await toggle.boundingBox())!
+      expect(box.width, `${width}px wide`).toBeGreaterThanOrEqual(least)
+      expect(box.height, `${width}px wide`).toBeGreaterThanOrEqual(least)
+    }
+  }
+})

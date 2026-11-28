@@ -283,6 +283,28 @@ describe('the chart of people and agents is one view, rooted at what a click foc
     expect(screen.queryByRole('navigation', { name: 'Where you are in the chart' })).not.toBeInTheDocument()
   })
 
+  it('draws a focused unit open whatever was folded: the root of the chart is never folded, and has no button to fold it', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    await user.click(within(header(await area('Development'))).getByRole('button', { name: 'Fold Development' }))
+    expect(within(await area('Development')).queryByRole('region', { name: 'App' })).not.toBeInTheDocument()
+    await user.click(within(header(await area('Development'))).getByRole('link', { name: 'Development' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Development' })).toBeInTheDocument()
+    expect(within(await area('Development')).getByRole('region', { name: 'App' })).toBeInTheDocument()
+    expect(within(header(await area('Development'))).queryByRole('button', { name: /Fold Development|Unfold Development/ })).not.toBeInTheDocument()
+    // What was folded stays folded where it is not the root: the unit under it is still there to fold.
+    expect(within(header(within(await area('Development')).getByRole('region', { name: 'App' }))).getByRole('button', { name: 'Fold App' })).toBeInTheDocument()
+  })
+
+  it('ends a line on the card inside a focused root, even when the root was folded', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    await user.click(within(header(await area('Development'))).getByRole('button', { name: 'Fold Development' }))
+    await user.click(within(header(await area('Development'))).getByRole('link', { name: 'Development' }))
+    await area('Development')
+    await waitFor(() => expect(document.querySelectorAll('.pc-lines path').length).toBeGreaterThan(0))
+  })
+
   it('says the pages of a team only on the team that is focused, not on a department or on the org', async () => {
     renderApp({ path: '/org?org=acme&unit=dev', node: createTestNode({ chart: 'sample' }), enrolled: true })
     await area('Development')

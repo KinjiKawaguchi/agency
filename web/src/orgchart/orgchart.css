@@ -69,7 +69,10 @@
 .pc-toggle {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-width: 24px;
+  min-height: 24px;
   padding: 2px 0;
   border: 0;
   background: none;
@@ -306,6 +309,7 @@
   }
 
   .pc-toggle {
+    min-width: 44px;
     min-height: 44px;
   }
 }

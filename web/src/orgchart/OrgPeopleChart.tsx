@@ -40,7 +40,48 @@ interface BodyProps {
   focus?: string | undefined
 }
 
-/** One org's chart as areas: the org, and its units nested in it, with the cards of its people and AI agents and the lines "reports to" over them. */
+interface TopProps {
+  answer: OrgChart
+  areas: ChartAreas
+  labels: ReadonlyMap<string, string>
+  reportsTo: ReadonlyMap<string, string>
+  folded: ReadonlySet<string>
+  onToggle: (unit: string) => void
+}
+
+/** The org as the root of its chart: its own box, its own cards (the org's head, then the people in no unit), and its units as areas. */
+function OrgTop({ answer, areas: chart, labels, reportsTo, folded, onToggle }: TopProps) {
+  const { t } = useI18n()
+  const isEmpty = chart.root.cards.length === 0 && chart.root.children.length === 0
+  return (
+    <div className="pc-org">
+      <div className="pc-head pc-orghead">
+        <span className="pc-kind">{t.org.kinds.organization}</span>
+        <span className="pc-label">{answer.label}</span>
+      </div>
+      {isEmpty ? (
+        <p className="empty">{t.chart.empty}</p>
+      ) : (
+        <div className="pc-body">
+          {chart.root.cards.length === 0 ? null : (
+            <ul className="pc-cards">
+              {chart.root.cards.map((card) => (
+                <PersonCard key={card.key} card={card} reportsTo={reportsTo.get(card.member.id)} />
+              ))}
+            </ul>
+          )}
+          <div className="pc-areas">
+            {chart.root.children.map((area) => (
+              <UnitArea key={area.id} org={answer.org} area={area} chart={chart} labels={labels} reportsTo={reportsTo} folded={folded} onToggle={onToggle} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** One org's chart as areas, rooted at the org or at a unit of it, with the lines "reports to" over them. */
 export function OrgPeopleBody({ answer, areas: chart, folding, label, focus }: BodyProps) {
   const { t } = useI18n()
   // The lines are drawn from where the chart's boxes are, so they need the chart itself once it is on the page: a ref would not say so.
@@ -48,48 +89,24 @@ export function OrgPeopleBody({ answer, areas: chart, folding, label, focus }: B
   const labels = useMemo(() => new Map(answer.members.map((member) => [member.id, member.label])), [answer])
   const reportsTo = useMemo(() => new Map(answer.members.flatMap((member) => (member.reportsTo === undefined ? [] : [[member.id, labels.get(member.reportsTo) ?? member.reportsTo] as const]))), [answer, labels])
   const { folded, toggle } = folding
-  // A line ends on a card, or on the header of the outermost folded unit that hides it.
+  const rooted = focus === undefined ? undefined : areaOfUnit(chart, focus)
+  // A line ends on a card, or on the header of the outermost folded unit that hides it; the unit the chart is rooted at is never folded.
   const anchorOf = useCallback(
     (cardKey: string): string => {
       let hidingUnit: string | undefined
-      for (let at: string | undefined = chart.areaOfCard.get(cardKey); at !== undefined && at !== ''; at = chart.parentOfArea.get(at)) if (folded.has(at)) hidingUnit = at
+      for (let at: string | undefined = chart.areaOfCard.get(cardKey); at !== undefined && at !== ''; at = chart.parentOfArea.get(at)) if (folded.has(at) && at !== rooted?.id) hidingUnit = at
       return hidingUnit === undefined ? `card:${cardKey}` : `head:${hidingUnit}`
     },
-    [chart, folded],
+    [chart, folded, rooted],
   )
-  const rooted = focus === undefined ? undefined : areaOfUnit(chart, focus)
-  const isEmpty = chart.root.cards.length === 0 && chart.root.children.length === 0
   return (
     <div ref={setRoot} className="pc" role="group" aria-label={label ?? t.org.chartLabel}>
-      {rooted !== undefined ? (
+      {rooted === undefined ? (
+        <OrgTop answer={answer} areas={chart} labels={labels} reportsTo={reportsTo} folded={folded} onToggle={toggle} />
+      ) : (
         <div className="pc-org">
           <UnitArea org={answer.org} focused={focus} area={rooted} chart={chart} labels={labels} reportsTo={reportsTo} folded={folded} onToggle={toggle} />
         </div>
-      ) : (
-      <div className="pc-org">
-        <div className="pc-head pc-orghead">
-          <span className="pc-kind">{t.org.kinds.organization}</span>
-          <span className="pc-label">{answer.label}</span>
-        </div>
-        {isEmpty ? (
-          <p className="empty">{t.chart.empty}</p>
-        ) : (
-          <div className="pc-body">
-            {chart.root.cards.length === 0 ? null : (
-              <ul className="pc-cards">
-                {chart.root.cards.map((card) => (
-                  <PersonCard key={card.key} card={card} reportsTo={reportsTo.get(card.member.id)} />
-                ))}
-              </ul>
-            )}
-            <div className="pc-areas">
-              {chart.root.children.map((area) => (
-                <UnitArea key={area.id} org={answer.org} area={area} chart={chart} labels={labels} reportsTo={reportsTo} folded={folded} onToggle={toggle} />
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
       )}
       <ReportLines root={root} links={chart.links} anchorOf={anchorOf} />
     </div>
