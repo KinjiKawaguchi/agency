@@ -30,6 +30,8 @@ export const evaluation = {
   unavailable: 'This node does not report evaluation numbers yet.',
   couldNotAnswer: (reason: string) => `A team could not report its numbers right now: ${reason}`,
   noData: 'None in this period',
+  teamReading: 'The numbers are being read from GitHub. This page asks again by itself.',
+  readAt: (when: string) => `Numbers read ${when}`,
   teamUnavailable: (reason: string) => `This team could not report its numbers: ${reason}`,
   units: { minute: 'm', hour: 'h', day: 'd' },
   types: { feat: 'New feature', fix: 'Fix', refactor: 'Refactor', docs: 'Docs', test: 'Test', chore: 'Chore', other: 'Other', revert: 'Revert' },

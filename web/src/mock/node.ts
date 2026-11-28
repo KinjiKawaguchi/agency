@@ -1,5 +1,6 @@
 // An in-memory stand-in for a home node's Client API. The same implementation serves the dev server
 // (through `vite/mock-node-plugin.ts`) and the component tests (through an injected `fetch`).
+import { STILL_READING } from '../api/stillReading.ts'
 import { sampleReadings } from '../api/outcomesSamples'
 import { createMockOutcomes } from './outcomes'
 import { metricsAnswer, type MetricsVariant } from './metrics'
@@ -91,6 +92,8 @@ type MockNodeOptions = FeatureOptions & {
   evaluationFailsWith?: number
   /** A team the evaluation routes leave out, naming it in `unavailable` with a reason, as the node does for a team that cannot answer. */
   evaluationUnavailableTeam?: string
+  /** With `evaluationUnavailableTeam`: the number of answers that list it as still being read from GitHub, as a node does while it reads for the first time; it answers with the team after them. */
+  evaluationStillReading?: number
   /** Serves the activity feed (the live screen). Off by default, as the real node does not serve it yet and answers 404. */
   activity?: boolean
   /** Makes only the activity calls fail with this status. */
@@ -190,6 +193,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   let received: readonly DecisionAnswer[] = []
   let isSignInExpired = false
   let writeToken = MOCK_TOKEN
+  let readsOfEvaluation = 0
   let accepted: readonly Signed<Envelope>[] = []
   let pushTokenEntries: ReadonlyArray<PushToken> = []
   let log: readonly DecisionEntry[] = options.earlierDecisions === false || options.guest !== undefined ? [] : earlierDecisions(now)
@@ -321,11 +325,12 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     const days = Number(url.searchParams.get('days') ?? 14)
     if (!Number.isInteger(days) || days < 1 || days > 90) return failure(400, 'days must be between 1 and 90.')
     const all = known.teams.map((team) => team.id)
-    const left = options.evaluationUnavailableTeam
+    const stillReading = options.evaluationUnavailableTeam !== undefined && options.evaluationStillReading !== undefined && route === 'evaluation' && readsOfEvaluation++ < options.evaluationStillReading
+    const left = options.evaluationUnavailableTeam === undefined || (options.evaluationStillReading !== undefined && !stillReading) ? undefined : options.evaluationUnavailableTeam
     const teams = all.filter((team) => team !== left)
     if (route === 'effort' && options.effort === false) return failure(404, 'No such route.')
     const report = route === 'effort' ? effortReport(org, teams, days, now) : evaluationReport(org, teams, days, now, options.participants === true)
-    return json(left !== undefined && all.includes(left) ? { ...report, unavailable: [{ team: left, reason: 'Its node did not answer.' }] } : report)
+    return json(left !== undefined && all.includes(left) ? { ...report, unavailable: [{ team: left, reason: stillReading ? STILL_READING : 'Its node did not answer.' }] } : report)
   }
 
   /** The owner's measurements of the node itself: 1 to 30 days, and nothing for anyone else. */
