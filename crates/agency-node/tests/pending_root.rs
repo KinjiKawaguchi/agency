@@ -593,3 +593,117 @@ async fn a_file_key_the_account_key_adds_is_signed_at_once_where_the_root_key_as
     assert_ne!(result.outcome, DeviceChangeOutcome::Pending, "{result:?}");
     assert!(held_ids(&alice).is_empty());
 }
+
+#[tokio::test]
+async fn a_custody_hold_is_signed_only_where_signing_asks_for_presence() {
+    let (alice, _) = alice().await;
+    let bob = joined_bob(&alice).await;
+    let phone = AccountKey::generate();
+    let signed = bobs_first_device(&bob, &phone, Some(agency_proto::Custody::Hardware));
+    agency_core::devices::submit_device_change(&bob.node, signed)
+        .await
+        .unwrap();
+    let ids = held_ids(&alice);
+    assert_eq!(ids.len(), 1);
+
+    let run = sign_held(&alice.node, &id("acme"), &ids).await.unwrap();
+    assert!(run.signed.is_empty());
+    assert!(
+        matches!(&run.waiting[..], [(_, why)] if why.contains("presence check")),
+        "{:?}",
+        run.waiting
+    );
+    assert_eq!(held_ids(&alice), ids, "it still waits, unsigned");
+    assert!(alice.root_keys.prompts().is_empty());
+
+    alice.root_keys.ask_presence(true);
+    let run = sign_held(&alice.node, &id("acme"), &ids).await.unwrap();
+    assert_eq!(run.signed.len(), 1, "{:?}", run.dropped);
+    assert_eq!(
+        alice.root_keys.prompts().len(),
+        1,
+        "signed after the presence prompt"
+    );
+}
+
+#[tokio::test]
+async fn removing_a_hardware_key_with_a_file_key_waits_where_signing_asks_no_presence() {
+    let (alice, _) = alice().await;
+    let bob = joined_bob(&alice).await;
+    let phone = AccountKey::generate();
+    agency_core::devices::submit_device_change(
+        &bob.node,
+        bobs_first_device(&bob, &phone, Some(agency_proto::Custody::Hardware)),
+    )
+    .await
+    .unwrap();
+    alice.root_keys.ask_presence(true);
+    sign_held(&alice.node, &id("acme"), &held_ids(&alice))
+        .await
+        .unwrap();
+    alice.root_keys.ask_presence(false);
+    refresh(&bob.node).await.unwrap();
+
+    // bob's CLI key (a file), added by the phone, then used to take the phone away.
+    let cli = AccountKey::generate();
+    let now = agency_proto::Timestamp::parse(common::T0).unwrap();
+    let file_device = agency_proto::Device::new(
+        cli.public().device_id(),
+        "CLI".into(),
+        cli.public(),
+        now.clone(),
+    )
+    .with_custody(agency_proto::Custody::File);
+    let add = agency_proto::DeviceChange {
+        org: id("acme"),
+        account: id("bob"),
+        op: agency_proto::DeviceOp::Add {
+            device: Box::new(file_device),
+        },
+        at: now.clone(),
+    };
+    let signed = agency_proto::Signed::sign(
+        agency_proto::Kind::Device,
+        add,
+        phone.public().device_id(),
+        &phone,
+    )
+    .unwrap();
+    agency_core::devices::submit_device_change(&bob.node, signed)
+        .await
+        .unwrap();
+    refresh(&bob.node).await.unwrap();
+    let removal = agency_proto::DeviceChange {
+        org: id("acme"),
+        account: id("bob"),
+        op: agency_proto::DeviceOp::Remove {
+            device: phone.public().device_id(),
+        },
+        at: now,
+    };
+    let signed = agency_proto::Signed::sign(
+        agency_proto::Kind::Device,
+        removal,
+        cli.public().device_id(),
+        &cli,
+    )
+    .unwrap();
+    let result = agency_core::devices::submit_device_change(&bob.node, signed)
+        .await
+        .unwrap();
+    assert_eq!(result.outcome, DeviceChangeOutcome::Pending, "{result:?}");
+    let ids = held_ids(&alice);
+    let run = sign_held(&alice.node, &id("acme"), &ids).await.unwrap();
+    assert!(
+        run.signed.is_empty() && run.waiting.len() == 1,
+        "{:?}",
+        run.waiting
+    );
+    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    assert!(
+        doc.body
+            .device(&id("bob"), &phone.public().device_id())
+            .is_some(),
+        "the phone is still listed"
+    );
+}

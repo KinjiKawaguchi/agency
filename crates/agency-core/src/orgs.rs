@@ -381,12 +381,20 @@ pub fn rotate_root(node: &Node, org: &Id) -> Result<SignedOrg> {
     Ok(doc)
 }
 
+/// The lock of `org`'s versions, held while it lives: what `hold_versions` gives, and what a writer that holds it
+/// already hands to `amend_with_held` instead of taking it again.
+pub(crate) struct VersionsHeld(#[allow(dead_code)] Box<dyn Send>);
+
 /// The lock of `org`'s versions, held by a writer of a version from reading the current one to saving the next. A
-/// command of the CLI waits for another one; the node that serves never waits, since a command may hold the lock
-/// across the owner's presence prompt: it answers 503 at once, and the asker tries again.
-pub(crate) fn hold_versions(node: &Node, org: &Id) -> Result<Box<dyn Send>> {
+/// command of the CLI waits for another one; the node that serves only tries for about two seconds, since a command
+/// may hold the lock across the owner's presence prompt: it then answers 503, and the asker tries again.
+///
+/// A writer that also takes the node's write lock takes this one first: the try then never holds the write lock, so a
+/// decision is not kept waiting behind a join that waits on a command.
+pub(crate) fn hold_versions(node: &Node, org: &Id) -> Result<VersionsHeld> {
     node.store()
         .lock_versions(org, !node.is_serving())?
+        .map(VersionsHeld)
         .ok_or_else(|| {
             Error::new(
                 ErrorKind::Unavailable,
@@ -416,7 +424,18 @@ pub(crate) fn amend_with(
     before_publish: impl FnOnce(&SignedOrg) -> Result<()>,
 ) -> Result<SignedOrg> {
     // From reading the current version to saving the next: two root commands at once wait for each other.
-    let _versions = crate::orgs::hold_versions(node, org)?;
+    let versions = crate::orgs::hold_versions(node, org)?;
+    amend_with_held(node, org, &versions, edit, before_publish)
+}
+
+/// `amend_with`, for a writer that holds the lock of `org`'s versions already (and the node's write lock after it).
+pub(crate) fn amend_with_held(
+    node: &Node,
+    org: &Id,
+    _versions: &VersionsHeld,
+    edit: impl FnOnce(&mut OrgDefinition) -> Result<()>,
+    before_publish: impl FnOnce(&SignedOrg) -> Result<()>,
+) -> Result<SignedOrg> {
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
@@ -626,11 +645,11 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
     if !is_taken(node, &doc) {
         refuse_unsigned(node, node.store().load_org(&doc.body.org).as_ref(), &doc)?;
     }
-    let _guard = node.write_lock().lock().await;
     let org = doc.body.org.clone();
     // A version from another node is a writer of a version too: it waits for no command, and a sender whose
     // version is refused with 503 sends it again.
     let _versions = hold_versions(node, &org)?;
+    let _guard = node.write_lock().lock().await;
     let Some(current) = node.store().load_org(&org) else {
         return receive_first(node, doc);
     };
