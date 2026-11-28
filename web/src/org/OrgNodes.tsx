@@ -6,7 +6,7 @@ import type { Team } from '../api/teams'
 import type { AgentNode, DepartmentNode, Mine, OrgNode, PersonNode, TeamNode } from './tree'
 
 /** The requests that are the viewer's, in the overview's words: the same number in every chart. */
-function Waiting({ count }: { count: Mine }) {
+export function Waiting({ count }: { count: Mine }) {
   const { t } = useI18n()
   if (count === 'loading') return <Skeleton kind="short" />
   if (count === 'unknown') return <span className="oc-wait oc-unread">{t.org.someUnread}</span>
