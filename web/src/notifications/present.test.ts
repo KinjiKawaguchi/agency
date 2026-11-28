@@ -182,6 +182,13 @@ describe('an agent’s reply, as a notice', () => {
     expect(notices(events('p-1', 'p-2'))).toEqual([{ tone: 'info', target: { to: '/talk' }, message: '2 AI agents replied', plain: 'An AI agent replied' }])
   })
 
+  it('counts the agents that replied, not their replies: one agent that replied twice is named and its conversation is opened', () => {
+    expect(notices(events('p-2', 'p-3'))).toEqual([
+      { tone: 'info', target: { to: '/talk', conversation: { org: 'acme', team: 'app', talkWith: 'swe-1' } }, tag: 'reply/acme/app/swe-1', message: 'AI agent “SWE 1” replied', plain: 'An AI agent replied' },
+    ])
+    expect(notices(events('p-1', 'p-2', 'p-3'))).toEqual([{ tone: 'info', target: { to: '/talk' }, message: '2 AI agents replied', plain: 'An AI agent replied' }])
+  })
+
   it('tells nothing of a reply in the conversation that is open, and tells the others', () => {
     expect(notices(events('p-1'), { org: 'acme', team: 'app', talkWith: 'lead' })).toEqual([])
     expect(notices(events('p-1', 'p-2'), { org: 'acme', team: 'app', talkWith: 'lead' })).toMatchObject([{ message: 'AI agent “SWE 1” replied', tag: 'reply/acme/app/swe-1' }])

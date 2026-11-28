@@ -91,11 +91,12 @@ export function noticesFor(events: readonly NoticeEvent[], lookups: Lookups, t: 
     const isOnScreen = onConversation !== undefined && conversation !== undefined && onConversation.org === org && onConversation.team === team && onConversation.talkWith === conversation.talkWith
     return isOnScreen ? [] : [{ org, team, item, conversation }]
   })
-  if (replies.length > 0) {
-    const first = replies[0]
-    const one = replies.length === 1 && first?.conversation !== undefined ? first.conversation : undefined
+  // Told by the agents that replied, not by the replies: one agent that replied twice is one agent. A reply whose conversation is not known stands for itself.
+  const agents = new Map(replies.map(({ org, team, item, conversation }) => [conversation === undefined ? `${org}/${team}/${item}` : `${conversation.org}/${conversation.team}/${conversation.talkWith}`, conversation]))
+  if (agents.size > 0) {
+    const one = agents.size === 1 ? [...agents.values()][0] : undefined
     const place = one === undefined ? undefined : { org: one.org, team: one.team, talkWith: one.talkWith }
-    found.push({ tone: 'info', target: place === undefined ? { to: '/talk' } : { to: '/talk', conversation: place }, ...(place === undefined ? {} : { tag: `reply/${place.org}/${place.team}/${place.talkWith}` }), message: text.reply(replies.length, one?.label ?? '' /* stand-in-ok(optional): the label is named only for one reply of a conversation that was read; for any other the message names none */), plain: text.hidden.reply })
+    found.push({ tone: 'info', target: place === undefined ? { to: '/talk' } : { to: '/talk', conversation: place }, ...(place === undefined ? {} : { tag: `reply/${place.org}/${place.team}/${place.talkWith}` }), message: text.reply(agents.size, one?.label ?? '' /* stand-in-ok(optional): the label is named only for one agent of a conversation that was read; for any other the message names none */), plain: text.hidden.reply })
   }
 
   const decided = events.filter((event) => event.kind === 'decision').map((event) => ({ id: event.key.slice('decision:'.length, event.key.lastIndexOf(':')), state: event.key.slice(event.key.lastIndexOf(':') + 1) }))

@@ -1,9 +1,9 @@
 import conversationSample from '../../../testdata/conversation.client.sample.json' with { type: 'json' }
 import listSample from '../../../testdata/conversation-list.sample.json' with { type: 'json' }
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { createApiClient } from '../api/client'
 import { CONVERSATIONS_KEY } from '../api/queries'
-import { refreshQueries, renderApp } from '../test/render'
+import { currentQueryClient, refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
 // An agent's reply, told in the page: the conversations that await a reply, and the one on screen, are read; the first read of each is its baseline.
@@ -37,6 +37,32 @@ describe('an agent’s reply, said in the page', () => {
     expect(await screen.findByText('AI agent “SWE 1” replied')).toBeInTheDocument()
     expect(screen.getAllByText('AI agent “SWE 1” replied')).toHaveLength(1)
     expect(screen.queryByText(/Yes, on it/)).not.toBeInTheDocument()
+  })
+
+  it('tells a reply the list learns of first: the node stops saying the conversation awaits as soon as the reply is kept', async () => {
+    const { answers, node } = nodeWith([])
+    const reads: string[] = []
+    const client = createApiClient((request) => {
+      const path = new URL(request.url, 'http://mock.local').pathname
+      if (path.endsWith('/conversations/swe-1')) reads.push(path)
+      return node.handle(request)
+    })
+    renderApp({ path: '/overview', node, client, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    // The reply is kept and the list is read alone, and says nothing awaits: the conversation is read once more for it.
+    answers.conversations = [conversation(['c-0100'])]
+    answers.list = { agents: [{ ...agent, isAwaitingReply: false }], unavailable: [] }
+    await act(async () => {
+      await currentQueryClient().refetchQueries({ queryKey: CONVERSATIONS_KEY, exact: true })
+    })
+    expect(await screen.findByText('AI agent “SWE 1” replied')).toBeInTheDocument()
+    // It was told once, and the conversation is let go after that read: it is not read on and on, and the reply is not told again.
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const readsWhenTold = reads.length
+    await new Promise((resolve) => setTimeout(resolve, 3_500))
+    expect(reads.length).toBe(readsWhenTold)
+    expect(screen.getAllByText('AI agent “SWE 1” replied')).toHaveLength(1)
   })
 
   it('tells nothing of the replies that are there when the conversation is first read: they are its baseline', async () => {

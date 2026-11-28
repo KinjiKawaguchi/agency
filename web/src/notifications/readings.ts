@@ -49,11 +49,23 @@ export function conversationOnScreen(pathname: string): WantedConversation | und
 
 const sameConversation = (a: WantedConversation, b: WantedConversation): boolean => a.org === b.org && a.team === b.team && a.talkWith === b.talkWith
 
-/** The conversations to read for what is new: those awaiting a reply (the list says which), and the one on screen, each once. */
-export function conversationsToRead(list: ConversationListAnswer | undefined, onScreen: WantedConversation | undefined): WantedConversation[] {
-  // stand-in-ok(optional): a list not read yet names no conversation to read
-  const awaiting = (list?.agents ?? []).filter((agent) => agent.isAwaitingReply).map(({ org, team, talkWith }): WantedConversation => ({ org, team, talkWith }))
-  return [...awaiting, ...(onScreen === undefined ? [] : [onScreen])].filter((one, index, all) => all.findIndex((other) => sameConversation(one, other)) === index)
+/** The conversations a list says await a reply. */
+const awaitingOf = (list: ConversationListAnswer | undefined): WantedConversation[] =>
+  // stand-in-ok(optional): a list not read yet names no conversation
+  (list?.agents ?? []).filter((agent) => agent.isAwaitingReply).map(({ org, team, talkWith }): WantedConversation => ({ org, team, talkWith }))
+
+/**
+ * The conversations the list named as awaiting a reply before and does not now. The node stops saying a conversation awaits as soon as the reply is
+ * kept, which can be before the page has read that reply in the conversation: each of these is read once more, or that reply is never told.
+ */
+export function conversationsEnded(before: ConversationListAnswer | undefined, now: ConversationListAnswer | undefined): WantedConversation[] {
+  const still = awaitingOf(now)
+  return awaitingOf(before).filter((one) => !still.some((other) => sameConversation(one, other)))
+}
+
+/** The conversations to read for what is new: those awaiting a reply (the list says which), those that stopped awaiting and are read once more, and the one on screen, each once. */
+export function conversationsToRead(list: ConversationListAnswer | undefined, onScreen: WantedConversation | undefined, ended: readonly WantedConversation[] = []): WantedConversation[] {
+  return [...awaitingOf(list), ...ended, ...(onScreen === undefined ? [] : [onScreen])].filter((one, index, all) => all.findIndex((other) => sameConversation(one, other)) === index)
 }
 
 /** What the engine reads of a conversation: the ids of the replies in it, or that it could not be read (no answer yet). */

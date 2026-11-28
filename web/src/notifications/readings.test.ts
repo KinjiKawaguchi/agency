@@ -3,7 +3,7 @@ import { sampleTeamView } from '../api/teamview'
 import { teamOf } from '../test/views'
 import { advance, START, type Own } from './engine'
 import type { ConversationAnswer, ConversationListAnswer } from '../api/conversationAnswers'
-import { conversationOnScreen, conversationReadingOf, conversationsToRead, decisionStatesOf, deviceKeysOf, teamReadingOf, teamReadings, unreadTeam } from './readings'
+import { conversationOnScreen, conversationReadingOf, conversationsEnded, conversationsToRead, decisionStatesOf, deviceKeysOf, teamReadingOf, teamReadings, unreadTeam } from './readings'
 
 const own: Own = { deviceKey: 'own', canApprove: true, sentDecisionIds: [] }
 
@@ -69,6 +69,18 @@ describe('the conversations with agents that are read for what is new', () => {
     ])
     expect(conversationsToRead(list, { org: 'acme', team: 'app', talkWith: 'swe-1' })).toHaveLength(2)
     expect(conversationsToRead(undefined, undefined)).toEqual([])
+  })
+
+  it('reads once more a conversation the list stopped naming as awaiting, until it is let go', () => {
+    const now: ConversationListAnswer = { agents: [agent('lead', false), agent('swe-1', false), agent('swe-1', true, 'web')], unavailable: [] }
+    expect(conversationsEnded(list, now)).toEqual([{ org: 'acme', team: 'app', talkWith: 'swe-1' }])
+    expect(conversationsEnded(undefined, now)).toEqual([])
+    expect(conversationsEnded(list, undefined)).toHaveLength(2)
+    expect(conversationsEnded(list, list)).toEqual([])
+    expect(conversationsToRead(now, undefined, [{ org: 'acme', team: 'app', talkWith: 'swe-1' }])).toEqual([
+      { org: 'acme', team: 'web', talkWith: 'swe-1' },
+      { org: 'acme', team: 'app', talkWith: 'swe-1' },
+    ])
   })
 
   it('names the one on screen by the page address, and no other page has one', () => {
