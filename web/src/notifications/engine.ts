@@ -3,11 +3,11 @@
 // next one. The first good read of a source is its baseline and makes no event; a read that failed makes none and
 // leaves the last answer where it was, so the next good read is not all new.
 
-export type EventKind = 'request' | 'participant' | 'blocked' | 'device' | 'decision'
+export type EventKind = 'request' | 'participant' | 'blocked' | 'device' | 'decision' | 'reply'
 
 export interface NoticeEvent {
   kind: EventKind
-  /** Stable, so that the same event is never shown twice: `request:org/team/id`, `participant:org/team/id`, `blocked:org/team/ref`, `device:public key`, `decision:id:state`. */
+  /** Stable, so that the same event is never shown twice: `request:org/team/id`, `participant:org/team/id`, `blocked:org/team/ref`, `device:public key`, `decision:id:state`, `reply:org/team/reply id`. */
   key: string
 }
 
@@ -30,8 +30,24 @@ export interface TeamReading {
   blocked: ReadonlyArray<{ ref: string; reason: string }>
 }
 
+/** What the engine reads of one conversation with an agent: the ids of the agent's replies in it. */
+export interface ConversationReading {
+  org: string
+  team: string
+  /** The target the node names the agent by: the conversation's key with the org and the team. */
+  talkWith: string
+  /** False when it could not be read: the rest is ignored. */
+  ok: boolean
+  replies: readonly string[]
+}
+
 export interface Reading {
   teams: readonly TeamReading[]
+  /**
+   * The conversations this client reads: those awaiting a reply, and the one on screen. A reply it has read is not read again as new, so the
+   * one on screen is here too. Left out by a client that has none (the iPhone app's cases do not carry it yet).
+   */
+  conversations?: readonly ConversationReading[]
   /** The public keys of the devices that wait to be added; `null` when the list could not be read. */
   devices: readonly string[] | null
   /** The decision log, by id and state kind; `null` when it could not be read. */
@@ -49,11 +65,13 @@ export interface EngineState {
   teams: ReadonlyMap<string, TeamKept>
   devices: ReadonlySet<string> | undefined
   decisions: ReadonlyMap<string, string> | undefined
+  /** The replies read of each conversation (`org/team/talkWith`). A conversation not in it has not been read well yet. */
+  replies: ReadonlyMap<string, ReadonlySet<string>>
 }
 
-export const START: EngineState = { teams: new Map(), devices: undefined, decisions: undefined }
+export const START: EngineState = { teams: new Map(), devices: undefined, decisions: undefined, replies: new Map() }
 
-const KINDS: readonly EventKind[] = ['request', 'participant', 'blocked', 'device', 'decision']
+const KINDS: readonly EventKind[] = ['request', 'participant', 'blocked', 'device', 'decision', 'reply']
 
 /** Order by Unicode code point, not by UTF-16 unit, so that every client orders the same way. */
 function compareCodePoints(a: string, b: string): number {
@@ -93,6 +111,12 @@ function decisionEvents(before: ReadonlyMap<string, string>, log: NonNullable<Re
   })
 }
 
+/** A reply is news when the conversation was read before and the reply was not in it: the first good read of a conversation is its baseline. */
+function replyEvents(before: ReadonlySet<string> | undefined, reading: ConversationReading): NoticeEvent[] {
+  if (before === undefined) return []
+  return fresh(reading.replies, before).map((id): NoticeEvent => ({ kind: 'reply', key: `reply:${reading.org}/${reading.team}/${id}` }))
+}
+
 /** The next state, and the events this reading makes, ordered by kind and then by key. */
 export function advance(state: EngineState, reading: Reading, own: Own): { state: EngineState; events: NoticeEvent[] } {
   const teams = new Map(state.teams)
@@ -115,6 +139,14 @@ export function advance(state: EngineState, reading: Reading, own: Own): { state
     if (state.decisions !== undefined) events.push(...decisionEvents(state.decisions, reading.decisions, own))
     decisions = new Map(reading.decisions.map(({ id, state: kind }) => [id, kind]))
   }
+  const replies = new Map(state.replies)
+  // stand-in-ok(optional): a client that reads no conversations leaves the list out of its reading, and nothing is read of them
+  for (const conversation of reading.conversations ?? []) {
+    if (!conversation.ok) continue
+    const where = `${conversation.org}/${conversation.team}/${conversation.talkWith}`
+    events.push(...replyEvents(state.replies.get(where), conversation))
+    replies.set(where, new Set(conversation.replies))
+  }
   const ordered = events.toSorted((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || compareCodePoints(a.key, b.key))
-  return { state: { teams, devices, decisions }, events: ordered }
+  return { state: { teams, devices, decisions, replies }, events: ordered }
 }

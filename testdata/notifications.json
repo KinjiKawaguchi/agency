@@ -2083,5 +2083,424 @@
         }
       ]
     }
+  ],
+  "replyDescription": "Cases for the kind `reply` (a conversation with an agent). A reading carries `conversations`, the ones a client reads (those awaiting a reply, and the one on screen), each with the ids of the agent's replies. The first good read of a conversation is its baseline and makes no event; a read that failed (ok false) makes none and leaves the last answer where it was. The web client reads them; the iPhone app reads `cases` only, until its own reply notice lands, and then these cases move into `cases`.",
+  "replyCases": [
+    {
+      "name": "the first read of a conversation is its baseline: the replies in it are not new",
+      "own": {
+        "deviceKey": "own-key",
+        "canApprove": true,
+        "sentDecisionIds": []
+      },
+      "steps": [
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1",
+                  "p-2"
+                ]
+              }
+            ]
+          },
+          "expected": []
+        },
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1",
+                  "p-2"
+                ]
+              }
+            ]
+          },
+          "expected": []
+        }
+      ]
+    },
+    {
+      "name": "a reply that was not there before is new, once, and read again it is not",
+      "own": {
+        "deviceKey": "own-key",
+        "canApprove": true,
+        "sentDecisionIds": []
+      },
+      "steps": [
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1"
+                ]
+              }
+            ]
+          },
+          "expected": []
+        },
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1",
+                  "p-2"
+                ]
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "reply",
+              "key": "reply:acme/app/p-2"
+            }
+          ]
+        },
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1",
+                  "p-2"
+                ]
+              }
+            ]
+          },
+          "expected": []
+        }
+      ]
+    },
+    {
+      "name": "two new replies are two events, ordered by key",
+      "own": {
+        "deviceKey": "own-key",
+        "canApprove": true,
+        "sentDecisionIds": []
+      },
+      "steps": [
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": []
+              }
+            ]
+          },
+          "expected": []
+        },
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-3",
+                  "p-2"
+                ]
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "reply",
+              "key": "reply:acme/app/p-2"
+            },
+            {
+              "kind": "reply",
+              "key": "reply:acme/app/p-3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a read that failed makes none and keeps the last answer: the next good read is not all new",
+      "own": {
+        "deviceKey": "own-key",
+        "canApprove": true,
+        "sentDecisionIds": []
+      },
+      "steps": [
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1"
+                ]
+              }
+            ]
+          },
+          "expected": []
+        },
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": false,
+                "replies": []
+              }
+            ]
+          },
+          "expected": []
+        },
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1",
+                  "p-2"
+                ]
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "reply",
+              "key": "reply:acme/app/p-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "each conversation has its own baseline: one first seen later announces nothing of its old replies",
+      "own": {
+        "deviceKey": "own-key",
+        "canApprove": true,
+        "sentDecisionIds": []
+      },
+      "steps": [
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1"
+                ]
+              }
+            ]
+          },
+          "expected": []
+        },
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1"
+                ]
+              },
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "builder",
+                "ok": true,
+                "replies": [
+                  "q-1",
+                  "q-2"
+                ]
+              }
+            ]
+          },
+          "expected": []
+        },
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1"
+                ]
+              },
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "builder",
+                "ok": true,
+                "replies": [
+                  "q-1",
+                  "q-2",
+                  "q-3"
+                ]
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "reply",
+              "key": "reply:acme/app/q-3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the same agent in two teams is two conversations",
+      "own": {
+        "deviceKey": "own-key",
+        "canApprove": true,
+        "sentDecisionIds": []
+      },
+      "steps": [
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1"
+                ]
+              },
+              {
+                "org": "acme",
+                "team": "site",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "s-1"
+                ]
+              }
+            ]
+          },
+          "expected": []
+        },
+        {
+          "reading": {
+            "teams": [],
+            "devices": null,
+            "decisions": null,
+            "conversations": [
+              {
+                "org": "acme",
+                "team": "app",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "p-1"
+                ]
+              },
+              {
+                "org": "acme",
+                "team": "site",
+                "talkWith": "lead",
+                "ok": true,
+                "replies": [
+                  "s-1",
+                  "s-2"
+                ]
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "reply",
+              "key": "reply:acme/site/s-2"
+            }
+          ]
+        }
+      ]
+    }
   ]
 }
