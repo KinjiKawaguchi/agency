@@ -3,7 +3,7 @@ import type { Id } from "./Id.js";
 import type { PublicKey } from "./PublicKey.js";
 
 /**
- * A unit whose head may sign the changes below it, with how much the subtree may hold.
+ * A unit whose changes below it a member signs with a key of their own, with how much the subtree may hold.
  */
 export type Delegation = { unit: Id, 
 /**

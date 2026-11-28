@@ -46,7 +46,7 @@ impl FileRootKeys {
             .join(format!("{}.key", key.fingerprint())))
     }
 
-    fn read(&self, org: &Id, key: &PublicKey) -> Result<AccountKey, String> {
+    pub(crate) fn read(&self, org: &Id, key: &PublicKey) -> Result<AccountKey, String> {
         let path = self.path(org, key)?;
         let text = fs::read_to_string(&path).map_err(|_| {
             format!(

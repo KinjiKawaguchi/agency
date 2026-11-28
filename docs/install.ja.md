@@ -654,6 +654,11 @@ unit の形になったあとは次のコマンドを使います。
 - `agent-add --org acme --agent app-lead --label "App lead" [--unit app]`、`agent-set`、`agent-remove` で、組織の AI エージェントを変えます。AI エージェントは鍵もアカウントも端末も持たず、署名も回答もしません。unit や組織の責任者になっている AI エージェントは、別の責任者を決めるまで消せません。
 - `org-head --org acme --head alice` で組織の長を決めます。`--none` なら、ルートの人に任せます。
 - 責任者は、組織の人か AI エージェントです。何も決める権限はなく、組織図で誰が誰に報告するかを示すだけです。
+- 委任を使うと、組織のメンバーは、unit の下の変更を、毎回組織のルートキーを使わずに自分の鍵で署名できます（agency#684）。
+  - `sequencer-key-set --org acme` は、ルートのノードに組織のシーケンサ鍵を作り、版に書きます。ノードは、unit の鍵が署名した版ごとに、この鍵で印を付けます。人の操作も組織のルートキーも要りません。鍵は専用のファイル（`~/.config/agency/sequencer-keys/`、ファイルの所有者だけが読めます）に置き、データディレクトリ、書き出し、バックアップには入れません。これが既定なのは Linux だけです。macOS では、所有者と同じ権限で動くどのプログラムでもファイルを読めてしまうため、`AGENCY_SEQUENCER_KEYS_IN_FILES=1` を設定しない限り断ります。
+  - `unit-key-set --org acme --unit dev --account bob --public-key <鍵> --units 20 --agents 20` で、`dev` を bob の鍵に委任します。2 つの数は、その鍵が署名する版で `dev` の下に置ける unit の数と、`dev` の中に置ける AI エージェントの数の上限です。`unit-key-remove` は、版を作って委任を外します。
+  - `unit-key-suspend --org acme --unit dev` は、なくしたかもしれない鍵のために、その鍵が署名したものにルートのノードが印を付けないようにします。すぐに効き、版は作りません。`unit-key-resume` で元に戻します。
+  - 委任が名指しするメンバーや unit を消すと、委任を外すまで断られます。
 - `dept-add`、`dept-set`、`dept-remove`、`team-add`、`team-dept`、`team-set`、`team-move`、`team-plan`、`team-remove` は、どちらの形でもそのまま使えます。unit の形では、チームを別のチームの下に置けます（`team-dept --dept <チームの id>`）。
 - `org-apply --org acme --file changes.json` は、あとの組織替えのために、変更の一覧を 1 つの版として適用します。全部か、何もしないかのどちらかで、組織が断る変更が 1 つでもあれば何も書きません。ファイルは JSON で、書かなかった項目はそのままになり、`null` で空にできます（新しい unit と AI エージェントには `label` が要ります。ハーネスが動かす unit は、label、parent、head を変えられ、動く場所は `team-move` で変えます）。
 

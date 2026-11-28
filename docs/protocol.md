@@ -145,6 +145,14 @@ The root delegates a unit to a person, whose key then signs the changes below th
   Everything else is as it was, compared with the allowed parts left out: seats and external parties too, even in the subtree. So a field added later is fixed for a unit's key unless this list names it. The subtree keeps within the delegation's quotas.
 - **When it is refused**: while a recovery waits (`root.pending`); when it is unmarked or marked by another key; when it is signed by another key or another account than the delegation's; and when it changes anything else.
 - **A finished recovery** clears every delegation and sets exactly the sequencer key its start named, or none when it named none: the old one stayed on the root's node that the recovery replaces. A sequencer key, and the one a started recovery names, are Ed25519 and no other key of the definition (no root, recovery, account, device, revoked or delegation key), and a delegation's key is Ed25519 too.
+- **The route**: the node of the delegation's account sends a unit-signed, unmarked version to the root's node, `POST /fed/v1/orgs/<org>/unit-versions`, and is answered with it marked; the root's node keeps it and sends it out as it sends its own. A version no delegation of the current version signed is answered as for an unknown org (404). The others are refused with their reason:
+  - 400 when it is signed more than 5 minutes from the root's node's time, is larger than 512 KiB, or changes what the key may not;
+  - 403 while the root's node suspends that key (`agency unit-key-suspend`, kept on that node only);
+  - 409 when it is not the next version;
+  - 429 past 30 versions an hour or 200 a day of one key, or 600 a day of all of an org's keys, counted under the lock from the root's node's own index of the marks it made, by when it made each (never by the signer's `at`); and past 120 requests an hour of one key, taken or not;
+  - 503 while a command holds the org's versions.
+- The mark is made last, once every check has passed, so the root's node never marks a version it refuses. A root change held for the owner is no reason to refuse one: `sign_held` applies it to the current version under the same lock.
+- **Readers**: a node with a copy takes a unit-signed version as any next version, and checks the unit's signature and the mark before it takes any lock. A first copy is always one the root key signed, so the definition read with an invite code answers the newest version the root key signed, which the joiner checks against the link's fingerprint, and the joiner takes the versions after it once it is a member. The history names a unit-signed version's key and unit.
 - The vectors `unitKeys` pin a delegated version, a unit-signed and marked version, the same version unmarked (refused), a recovery start that names a new sequencer key, and the finish that clears the delegations and sets it.
 
 ## The directory for agents
