@@ -40,6 +40,7 @@ fn facts() -> DeliveryFacts {
             finished_at: at("2026-11-24T11:00:00Z"),
             verdict: Verdict::Failed,
         }],
+        age: None,
     }
 }
 
@@ -639,4 +640,121 @@ async fn a_repository_that_is_not_written_owner_name_stops_the_node_and_names_th
         };
         assert!(error.contains(wanted), "{error}");
     }
+}
+
+#[tokio::test]
+async fn a_team_whose_numbers_are_still_being_read_says_so_to_the_asking_node_and_has_them_next_time(
+) {
+    let (runtime, memory) = common::memory_runtime();
+    let alice = common::alice_on(
+        common::node_reading_through_the_cache("alice", runtime).await,
+        &memory,
+    );
+    configure(&alice);
+    {
+        let mut state = alice.delivery.0.lock().unwrap();
+        state.facts = Some(Ok(facts()));
+        // GitHub takes longer than the 5 seconds another node is given (and than the 8 it waits itself).
+        state.delay = std::time::Duration::from_secs(6);
+    }
+    let bob = joined_bob(&alice).await;
+
+    let began = std::time::Instant::now();
+    let (status, answer) = client_evaluation(&bob, "?days=7").await;
+    assert_eq!(status, 200, "{answer}");
+    assert!(
+        began.elapsed() < std::time::Duration::from_secs(8),
+        "it did not wait for GitHub: {:?}",
+        began.elapsed()
+    );
+    let early: Evaluation = serde_json::from_value(answer).unwrap();
+    assert!(early.teams.is_empty());
+    let reason = &early.unavailable[0].reason;
+    assert!(
+        reason.contains("still being read") && !reason.contains("did not answer"),
+        "the team is not one that did not answer: {reason}"
+    );
+    assert_eq!(early.check(&id("acme"), 7), Ok(()));
+
+    // The read went on: the next question finds it, said to be as old as it is.
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    bob.clock.advance(clock::Duration::seconds(1));
+    let (status, answer) = client_evaluation(&bob, "?days=7").await;
+    assert_eq!(status, 200, "{answer}");
+    let later: Evaluation = serde_json::from_value(answer).unwrap();
+    assert!(later.unavailable.is_empty(), "{:?}", later.unavailable);
+    assert_eq!(later.teams[0].summary.merged.feat, 1);
+    assert!(
+        later.teams[0].read_at.is_some(),
+        "and says when it was read"
+    );
+    assert_eq!(later.check(&id("acme"), 7), Ok(()));
+    assert_eq!(
+        alice.delivery.0.lock().unwrap().asked.len(),
+        1,
+        "GitHub was read once for both questions"
+    );
+}
+
+#[tokio::test]
+async fn the_teams_of_an_org_are_read_together_and_not_one_after_the_other() {
+    use agency_core::orgs;
+    use agency_proto::org::TeamPlace;
+    let (runtime, memory) = memory_runtime();
+    let alice = common::alice_on(
+        common::node_reading_through_the_cache("alice", runtime).await,
+        &memory,
+    );
+    // Three teams on three repositories, so that no read is shared: GitHub takes 1.5 seconds for each.
+    for name in ["web", "apple"] {
+        orgs::add_team(
+            &alice.node,
+            &id("acme"),
+            TeamPlace::new(id(name), name, alice.url()),
+        )
+        .unwrap();
+    }
+    alice
+        .node
+        .update_config(|config| {
+            for (index, name) in ["app", "web", "apple"].into_iter().enumerate() {
+                let repo = format!("acme/{name}");
+                let team = match config.teams.iter().position(|one| one.team == id(name)) {
+                    Some(at) => config.teams.remove(at),
+                    None => agency_core::config::HostedTeam::new(
+                        id("acme"),
+                        id(name),
+                        id("alice"),
+                        agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]),
+                    ),
+                };
+                config.teams.insert(index, team.with_delivery(vec![repo]));
+            }
+        })
+        .unwrap();
+    {
+        let mut state = alice.delivery.0.lock().unwrap();
+        state.facts = Some(Ok(facts()));
+        state.delay = std::time::Duration::from_millis(1500);
+    }
+    let began = std::time::Instant::now();
+    let (status, answer) = client_evaluation(&alice, "?days=7").await;
+    assert_eq!(status, 200, "{answer}");
+    let evaluation: Evaluation = serde_json::from_value(answer).unwrap();
+    assert_eq!(evaluation.teams.len(), 3, "{:?}", evaluation.unavailable);
+    let order: Vec<String> = evaluation
+        .teams
+        .iter()
+        .map(|team| team.team.to_string())
+        .collect();
+    assert_eq!(
+        order,
+        ["app", "web", "apple"],
+        "in the order of the definition"
+    );
+    assert!(
+        began.elapsed() < std::time::Duration::from_millis(3200),
+        "three reads of 1.5 seconds together, not one after the other: {:?}",
+        began.elapsed()
+    );
 }

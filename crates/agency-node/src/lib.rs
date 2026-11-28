@@ -41,7 +41,12 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 /// How long what GitHub said is kept, so that reading a screen does not spend GitHub's rate limit.
-const DELIVERY_KEPT: std::time::Duration = std::time::Duration::from_secs(600);
+/// How long what was read from GitHub is served as it is, and how long after that it is still served while a
+/// read replaces it. A screen can show numbers that old, since the answer says when they were read (`readAt`);
+/// what writes from them must not: the KPI connectors write a day only when it ended before the read
+/// (`DeliveryFacts::age`), and leave the rest for a pass that reads again.
+const DELIVERY_FRESH: std::time::Duration = std::time::Duration::from_secs(600);
+const DELIVERY_STALE: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
 
 /// Ports to use instead of the real ones (tests).
 #[derive(Default)]
@@ -239,7 +244,8 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         delivery: overrides.delivery.unwrap_or_else(|| {
             Arc::new(CachedDelivery::new(
                 GithubDelivery::new(Arc::new(TimedGh::new(GhCli::default(), recorder.clone()))),
-                DELIVERY_KEPT,
+                DELIVERY_FRESH,
+                DELIVERY_STALE,
             ))
         }),
         notifier,
