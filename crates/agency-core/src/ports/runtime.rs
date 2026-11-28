@@ -1,0 +1,107 @@
+//! A team runtime (agency-runtime/1): what a team on this node answers for its view, its decisions, its numbers, its tickets and its conversations.
+use crate::config::HostedTeam;
+use crate::error::Result;
+use agency_proto::activity::Activity;
+use agency_proto::participant_metrics::ParticipantMetrics;
+use agency_proto::prioritize::PriorityChoice;
+use agency_proto::runtime::RuntimeError;
+use agency_proto::tickets::Tickets;
+use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
+use async_trait::async_trait;
+
+/// The runtimes of the teams this node hosts (agency-runtime/1).
+///
+/// The decorator that times these calls (`TimedRuntime` in `agency-adapters`) must forward every method,
+/// those with a default body too, or the node would run the default instead of the adapter.
+#[async_trait]
+pub trait TeamRuntime: Send + Sync {
+    async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
+    async fn decide(
+        &self,
+        team: &HostedTeam,
+        decision: RuntimeDecision,
+    ) -> Result<(), RuntimeError>;
+    /// The team's token usage over the last `days` days. A runtime that does not report usage
+    /// answers 404.
+    async fn token_usage(&self, team: &HostedTeam, days: u32) -> Result<TokenUsage, RuntimeError>;
+    /// The team's participants over the last `days` days, with the days cut at `utc_offset_minutes` (minutes
+    /// east of UTC). A runtime that does not report them answers 404, which is what a runtime that does not
+    /// implement this answers.
+    async fn participant_metrics(
+        &self,
+        _team: &HostedTeam,
+        _days: u32,
+        _utc_offset_minutes: i32,
+    ) -> Result<ParticipantMetrics, RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime does not report participant metrics".into(),
+        })
+    }
+
+    /// At most `limit` events of the team's activity after `since`, oldest first. A runtime that does not
+    /// report activity answers 404.
+    async fn activity(
+        &self,
+        team: &HostedTeam,
+        since: &Timestamp,
+        limit: u32,
+    ) -> Result<Activity, RuntimeError>;
+
+    /// The team's tickets: the epics it answers for with every child, and its tickets in no epic, checked
+    /// and printable. A runtime that does not report them answers 404, which is what a runtime that does not
+    /// implement this answers.
+    async fn tickets(&self, _team: &HostedTeam) -> Result<Tickets, RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime does not report tickets".into(),
+        })
+    }
+
+    /// Sets the board's Priority of the ticket `target` names to `priority`, or clears it, as `by` (the org
+    /// member who decided; `by_participant` is their name in the team's runtime). A runtime that cannot take a
+    /// priority answers 404, which is what a runtime that does not implement this answers.
+    async fn prioritize(
+        &self,
+        _team: &HostedTeam,
+        _target: &str,
+        _priority: PriorityChoice,
+        _by: &Id,
+        _by_participant: Option<&str>,
+    ) -> Result<(), RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime does not take priorities".into(),
+        })
+    }
+
+    /// Hands a message the node has checked to the team's runtime, which stores it and puts it into the agent's
+    /// session before it expires (`{}` never means it was read). A runtime that takes no messages (it does not list
+    /// both `message` and `conversation`) answers 404, which is what a runtime that does not implement this answers.
+    async fn message(
+        &self,
+        _team: &HostedTeam,
+        _message: agency_proto::conversation::RuntimeMessage,
+    ) -> Result<(), RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime takes no messages".into(),
+        })
+    }
+
+    /// What became of the messages, and the agents' replies, after the cursor `after`, checked
+    /// (`ConversationFeed::check`): at most `limit` entries, the runtime holding its answer up to `wait_seconds`
+    /// for one. A runtime that takes no messages answers 404.
+    async fn conversation(
+        &self,
+        _team: &HostedTeam,
+        _after: Option<String>,
+        _limit: u32,
+        _wait_seconds: u32,
+    ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime takes no messages".into(),
+        })
+    }
+}
