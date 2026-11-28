@@ -11,7 +11,7 @@ mod runtime_read;
 mod team_node_read;
 
 pub use accept::{accept_message, MESSAGES_PER_HOUR};
-pub(crate) use keep::{apply_here, settled};
+pub(crate) use keep::{apply_here, refused_here, settled};
 pub use keep::{keep_message, Kept, MOST_WAITING_PER_TEAM};
 
 pub use feed::{feed_of, member_feed, FeedAsked};
@@ -107,7 +107,7 @@ pub struct ConversationMarks {
 /// Stores a team's records: each new or changed one (`seq` 0) is given the next number of the order, then what is past
 /// the limits is dropped. Every write of a team's conversations goes through here, and the caller holds the lock that
 /// guards that team's file from the read before to this write, so that no update is lost and no number is given twice:
-/// on the team's node, the write lock (`accept_message`, `read_runtime`); on the member's home node, for a team on
+/// on the team's node, the write lock (`accept_message`, `read_runtime`, and `refused_here` for what the team refused); on the member's home node, for a team on
 /// another node, the intake (`keep_message`, and the outbox's `settled`). A node either runs a team or not, so one file
 /// is written under one of them only.
 pub fn store(

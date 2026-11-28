@@ -28,6 +28,11 @@ pub fn agent(name: &str) -> PersonStatus {
 /// Alice's node, which runs acme/app, with her phone listed as a hardware key (held for the root and signed) and an
 /// agent `lead` her runtime offers.
 pub async fn ready() -> (Running, Memory, AccountKey) {
+    ready_with(agency_proto::Custody::Hardware).await
+}
+
+/// As `ready`, with her device's key kept as `custody` says.
+pub async fn ready_with(custody: agency_proto::Custody) -> (Running, Memory, AccountKey) {
     let (alice, memory) = alice().await;
     let phone = AccountKey::generate();
     let now = agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap();
@@ -37,7 +42,7 @@ pub async fn ready() -> (Running, Memory, AccountKey) {
         phone.public(),
         now.clone(),
     )
-    .with_custody(agency_proto::Custody::Hardware);
+    .with_custody(custody);
     let change = agency_proto::DeviceChange {
         org: id("acme"),
         account: id("alice"),
