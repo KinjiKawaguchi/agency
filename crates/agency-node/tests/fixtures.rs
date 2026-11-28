@@ -501,6 +501,14 @@ async fn the_client_fixtures_are_what_the_node_answers() {
         .teams()
         .next()
         .unwrap();
+    // An account that only hosts teams: put_org_in_units marks a member whose id ends in `-node` as one.
+    let host = AccountKey::from_seed([0x21; 32]).public();
+    agency_core::orgs::amend(&alice.node, &id("acme"), |body| {
+        let host = agency_proto::Person::new(id("host-node"), "Host", id("host-node"), host);
+        body.people.push(host);
+        Ok(())
+    })
+    .unwrap();
     common::put_org_in_units(
         &alice,
         json!([

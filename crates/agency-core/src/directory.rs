@@ -58,7 +58,9 @@ pub fn directory(node: &Node, org: &Id) -> Result<Directory> {
         .iter()
         .filter(|hosted| &hosted.org == org && body.team(&hosted.team).is_some())
         .collect();
-    let members = body.people.iter().map(|person| DirectoryMember {
+    // An account that only hosts teams is no one to ask.
+    let people = body.people.iter().filter(|person| !person.is_node());
+    let members = people.map(|person| DirectoryMember {
         id: person.id.clone(),
         label: person.label.clone(),
         department: body.department_of(person),
