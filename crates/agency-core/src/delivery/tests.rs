@@ -264,6 +264,7 @@ fn the_answer_passes_the_check_of_the_protocol() {
         generated_at: Timestamp::parse("2026-11-24T12:00:00Z").unwrap(),
         teams: vec![team],
         unavailable: vec![],
+        without_team: None,
     };
     assert_eq!(report.check(&Id::parse("acme").unwrap(), 3), Ok(()));
 }

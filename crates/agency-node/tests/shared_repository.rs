@@ -297,3 +297,91 @@ async fn the_participants_of_a_team_count_only_the_pull_requests_of_that_team() 
         3
     );
 }
+
+fn without_team_of(
+    team: &agency_proto::evaluation::TeamEvaluation,
+) -> Vec<(String, u32, u32, u32)> {
+    team.without_team
+        .iter()
+        .map(|one| {
+            (
+                one.repo.clone(),
+                one.merged.fix,
+                one.merged.chore,
+                one.reverts,
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn the_pull_requests_without_a_team_are_in_no_team_and_once_in_the_org() {
+    let (alice, _) = alice_with(Some(("Team", "Keel")), Some(("Team", "Web"))).await;
+    let answer = evaluation(&alice).await;
+    assert_eq!(answer.check(&id("acme"), 14), Ok(()), "{answer:?}");
+    // The six pull requests: three are Keel's, one is Web's, one closes an issue with no `Team` option, and one
+    // closes no issue. Both teams list the two that have no team, because both read the repository.
+    let team = |name: &str| {
+        answer
+            .teams
+            .iter()
+            .find(|one| one.team == id(name))
+            .unwrap()
+    };
+    assert_eq!(
+        without_team_of(team("app")),
+        [("acme/app".to_owned(), 1, 1, 0)],
+        "a fix with no issue and a chore whose issue has no team"
+    );
+    assert_eq!(
+        without_team_of(team("web")),
+        without_team_of(team("app")),
+        "the same pull requests, read by the other team"
+    );
+    let org = answer.without_team.as_ref().expect("the org says them");
+    assert_eq!(org.by_repository.len(), 1);
+    assert_eq!(
+        (
+            org.merged.fix,
+            org.merged.chore,
+            org.merged.total(),
+            org.reverts
+        ),
+        (1, 1, 2, 0),
+        "each once, not once for each team that reads the repository"
+    );
+    // Every pull request is counted once: the teams' and these.
+    let teams: u32 = ["app", "web"]
+        .iter()
+        .map(|name| merged_of(&answer, name))
+        .sum();
+    assert_eq!(teams + org.merged.total() + org.reverts, 6);
+    assert!(
+        team("app").summary.merged.fix == 1 && team("app").summary.merged.chore == 0,
+        "the team's own summary leaves them out"
+    );
+}
+
+#[tokio::test]
+async fn teams_that_name_no_team_field_have_no_pull_requests_without_a_team() {
+    let (alice, _) = alice_with(None, None).await;
+    let answer = evaluation(&alice).await;
+    assert!(answer.teams.iter().all(|team| team.without_team.is_empty()));
+    assert_eq!(
+        answer.without_team, None,
+        "every pull request counts for them"
+    );
+    assert_eq!(answer.check(&id("acme"), 14), Ok(()));
+}
+
+#[tokio::test]
+async fn a_team_that_names_a_field_and_the_one_that_names_none_do_not_count_a_pull_request_twice() {
+    let (alice, _) = alice_with(Some(("Team", "Keel")), None).await;
+    let answer = evaluation(&alice).await;
+    // web names no field and counts all six; app counts its three and lists the two without a team. The org
+    // part follows the teams that list a repository, which is app's: it does not cover web's six.
+    assert_eq!(merged_of(&answer, "web"), 6);
+    let org = answer.without_team.as_ref().expect("app lists two");
+    assert_eq!(org.merged.total(), 2);
+    assert_eq!(answer.check(&id("acme"), 14), Ok(()));
+}

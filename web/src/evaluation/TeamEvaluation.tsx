@@ -39,6 +39,7 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
   return (
     <section className="ev-team">
       <h2 className="sub-head">{text.team(label)}</h2>
+      {numbers.readAt === undefined ? null : <p className="muted ev-readat">{text.readAt(fmt.relative(numbers.readAt, t.time.justNow))}</p>}
       <SummaryTiles summary={numbers.summary} days={days} />
 
       <div className="card">
