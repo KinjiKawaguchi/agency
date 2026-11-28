@@ -382,8 +382,8 @@ pub fn rotate_root(node: &Node, org: &Id) -> Result<SignedOrg> {
 }
 
 /// The lock of `org`'s versions, held by a writer of a version from reading the current one to saving the next. A
-/// command of the CLI waits for another one; the node that serves never waits, since a command may hold the lock
-/// across the owner's presence prompt: it answers 503 at once, and the asker tries again.
+/// command of the CLI waits for another one; the node that serves only tries for about two seconds, since a command
+/// may hold the lock across the owner's presence prompt: it then answers 503, and the asker tries again.
 pub(crate) fn hold_versions(node: &Node, org: &Id) -> Result<Box<dyn Send>> {
     node.store()
         .lock_versions(org, !node.is_serving())?

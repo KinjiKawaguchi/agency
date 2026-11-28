@@ -140,8 +140,8 @@ pub trait OrgStore {
     /// Holds the writing of `org`'s versions, for this process and every other one on this data directory, until
     /// the guard is dropped: a writer takes it before it reads the current version and keeps it until the next
     /// is saved. With `wait` it blocks the thread until the holder lets go (a command of the CLI, which then waits
-    /// for another one); without, it answers `None` at once while another holds it (the node that serves, which
-    /// never blocks a request on a command that may wait at a presence prompt). A function under it never takes it
+    /// for another one); without, it tries for about two seconds and answers `None` while another still holds it
+    /// (the node that serves, which never blocks a request for long on a command that may wait at a presence prompt). A function under it never takes it
     /// again (it does not call `amend`). On a file system that keeps no file locks it is given without one, and
     /// `save_org` alone keeps a version once.
     fn lock_versions(&self, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>>;

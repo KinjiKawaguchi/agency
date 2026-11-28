@@ -1,6 +1,7 @@
-//! The node that serves never waits on the lock of an org's versions (agency#794, RED-38): a command of the CLI may
-//! hold it across the owner's presence prompt, so a join, a device change or a version from another node is
-//! answered 503 at once, and every other request goes on. A joiner that gave up waiting while the root added it
+//! The node that serves never waits long on the lock of an org's versions (agency#794): a command of the CLI may hold
+//! it across the owner's presence prompt, so a join, a device change or a version from another node is answered 503
+//! after a try of about two seconds, and every other request goes on. A holder that lets go during the try is waited
+//! out. A joiner that gave up waiting while the root added it
 //! asks again and is answered with the version that added it.
 mod common;
 
@@ -8,7 +9,7 @@ use agency_adapters::files::DataDir;
 use agency_core::invites::{accept_join, invite, join, Joined};
 use agency_core::ports::OrgStore;
 use agency_proto::invite::{Invite, JoinRequest};
-use agency_proto::org::Role;
+use agency_proto::org::{Role, TeamPlace};
 use agency_proto::root_change::RootAnswer;
 use agency_proto::signed::{Kind, Signed};
 use agency_proto::Id;
@@ -29,7 +30,7 @@ fn held_by_a_command(alice: &Running) -> Box<dyn Send> {
 
 // More than one thread, so that a node that blocked a thread on the lock still lets the timeout below fire.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_join_while_a_command_holds_the_versions_is_refused_at_once_and_reads_go_on() {
+async fn a_join_while_a_command_holds_the_versions_is_refused_after_a_short_try_and_reads_go_on() {
     let (alice, _) = alice().await;
     let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
     let bob = node("bob", memory_runtime().0).await;
@@ -44,9 +45,10 @@ async fn a_join_while_a_command_holds_the_versions_is_refused_at_once_and_reads_
     .await
     .expect("the join is answered while the command holds the lock");
     assert!(refused.is_err(), "{refused:?}");
+    // The node tries for about two seconds, and answers then: never after the command.
     assert!(
-        started.elapsed() < Duration::from_secs(2),
-        "answered at once, not after the command: {:?}",
+        started.elapsed() < Duration::from_secs(4),
+        "answered after the try, not after the command: {:?}",
         started.elapsed()
     );
 
@@ -89,6 +91,27 @@ async fn a_version_another_node_sends_while_a_command_holds_the_versions_is_answ
         "{refused:?}"
     );
     drop(held);
+}
+
+// A holder that lets go in a moment (another request, or a child process forked while the lock was held, which keeps
+// it until it starts its program) is waited out: the node that serves tries for a while, not once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_holder_that_lets_go_during_the_try_does_not_refuse_the_change() {
+    let (alice, _) = alice().await;
+    let held = held_by_a_command(&alice);
+    let letting_go = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        drop(held);
+    });
+    let node = alice.node.clone();
+    let place = TeamPlace::new(id("web"), "web", alice.url());
+    let added = tokio::spawn(async move { agency_core::orgs::add_team(&node, &acme(), place) });
+    let added = tokio::time::timeout(Duration::from_secs(5), added)
+        .await
+        .expect("answered within the try")
+        .unwrap();
+    assert!(added.is_ok(), "{added:?}");
+    letting_go.join().unwrap();
 }
 
 #[tokio::test]
