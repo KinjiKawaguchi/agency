@@ -9,6 +9,7 @@ import { EffortSection } from './EffortSection'
 import { PERIODS } from './periods'
 import { TeamEvaluation } from './TeamEvaluation'
 import './evaluation.css'
+import '../i18n/areas/evaluation'
 
 const DEFAULT_DAYS = 14
 

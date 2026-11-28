@@ -4,6 +4,8 @@ import { formatDuration } from '../evaluation/duration'
 import { printable } from '../shared/printable'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import type { TaggedEvent } from './stream'
+import '../i18n/areas/evaluation'
+import '../i18n/areas/live'
 
 const SHOWN = 60
 

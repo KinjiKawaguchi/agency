@@ -8,6 +8,7 @@ import { ParticipantsSection } from './ParticipantsSection'
 import { SummaryTiles } from './SummaryTiles'
 import { HOUR_SECONDS } from './time'
 import { TrendChart } from './TrendChart'
+import '../i18n/areas/evaluation'
 
 const TREND_DAYS = 7
 

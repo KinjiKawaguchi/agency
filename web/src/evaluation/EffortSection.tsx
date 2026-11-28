@@ -6,6 +6,7 @@ import { aboutQuery, effortQuery, orgDefinitionQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { planOf } from './effort'
 import { TeamEffortView, type PlanState } from './TeamEffortView'
+import '../i18n/areas/evaluation'
 
 interface Props {
   org: string
