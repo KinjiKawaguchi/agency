@@ -1,0 +1,31 @@
+import { expect, test } from '@playwright/test'
+import { startTalkingNode, type TestNode } from './harness'
+
+// What the conversation runs stand on (#833): a real node whose team has an agent that takes messages, with the stand-in runtime answering
+// `message` and `conversation`, and a team that takes messages from a browser's key. The run of a message and its reply is talk.spec.ts.
+let node: TestNode
+
+test.beforeAll(async () => {
+  node = await startTalkingNode({ account: 'alice', label: 'Alice' }, { talkWith: 'lead', label: 'Lead', reply: { text: 'On it.', afterSeconds: 1 } })
+})
+
+test.afterAll(async () => {
+  await node.stop()
+})
+
+test('the team offers its agent to talk to, and takes messages from a browser’s key', async ({ request }) => {
+  const view = (await (await request.get(`${node.url}/api/orgs/acme/teams/app/view`)).json()) as { view: { people: Array<{ label: string; talkWith?: string }> } }
+  expect(view.view.people).toEqual([expect.objectContaining({ label: 'Lead', talkWith: 'lead' })])
+  const status = node.agency('status')
+  expect(status).not.toMatch(/talk/i)
+})
+
+test('a device is added and what waits for the root key is signed, both at a terminal', async ({ page }) => {
+  await page.goto(`${node.url}/devices`)
+  await page.getByRole('button', { name: 'Add this device' }).click()
+  const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
+  expect(await node.approveDevice()).toContain(code)
+  await node.signHeld()
+  await page.reload()
+  await expect(page.getByText(/This device is added\./)).toBeVisible()
+})
