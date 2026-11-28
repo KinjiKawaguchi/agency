@@ -507,10 +507,9 @@ fn an_org_in_units_is_shown_to_an_app_as_departments_and_teams_with_no_team_as_a
         (Some(id("dev")), None, None),
         "in a team: the department it is in"
     );
-    assert_eq!(
-        place("dave"),
-        (Some(id("dev")), None, None),
-        "in a team under a team, and no `kind`"
+    assert!(
+        shown.people.iter().all(|person| person.id != id("dave")),
+        "an account that only hosts teams is no person to show"
     );
     assert_eq!(place("alice"), (Some(id("product")), None, None));
     assert_eq!(
