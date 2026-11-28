@@ -124,7 +124,9 @@ fn started_recovery(node: &Node, doc: &SignedOrg) -> Option<StartedRecovery> {
 
 /// The current definition of an org the account belongs to.
 pub fn org_definition(node: &Node, org: &Id) -> Result<OrgDefinition> {
-    membership(node, org).map(|(doc, _)| doc.body)
+    // An org written in units is shown to a client as the departments and teams it was before, which every client
+    // decodes (the chart route is where a client reads the units).
+    membership(node, org).map(|(doc, _)| doc.body.to_departments_and_teams())
 }
 
 fn timestamp(raw: Option<&str>) -> Option<Timestamp> {
