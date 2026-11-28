@@ -10,16 +10,13 @@ use common::guests::{call, with_guest, CAROL};
 use common::{id, Running};
 use reqwest::Method;
 use serde_json::Value;
-use std::process::Command;
 
 const OWNER: &str = "alice@example.com";
 const ROUTE: &str = "/api/orgs/acme/history";
 
 /// What `agency audit --org acme --json` prints at the node's data directory, one entry for each line.
 fn printed_by_the_command(alice: &Running, extra: &[&str]) -> Vec<Value> {
-    let output = Command::new(env!("CARGO_BIN_EXE_agency"))
-        .arg("--dir")
-        .arg(alice.data_dir())
+    let output = common::agency_in(&alice.data_dir())
         .args(["audit", "--org", "acme", "--json"])
         .args(extra)
         .output()
