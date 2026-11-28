@@ -383,7 +383,7 @@ async fn an_agent_may_not_be_given_a_label_that_is_a_members_and_a_rename_is_che
         units::add_agent(
             node,
             &acme(),
-            Agent::new(id("planner"), &member_label.to_uppercase(), None),
+            Agent::new(id("planner"), member_label.to_uppercase(), None),
         ),
         ErrorKind::Conflict,
     );
