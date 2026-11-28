@@ -1,3 +1,4 @@
+import type { ConversationAnswer } from '../api/conversationAnswers'
 import type { DecisionLog, DeviceList } from '../api/clientApi'
 import type { Team } from '../api/teams'
 import type { Messages } from '../i18n/en'
@@ -8,10 +9,12 @@ export interface Lookups {
   teams: readonly Team[]
   devices: DeviceList | undefined
   decisions: DecisionLog | undefined
+  /** The conversations the client reads: the label and the target of the agent a reply came from are found here. */
+  conversations?: readonly ConversationAnswer[]
 }
 
 /** Where a notice leads: the page that shows what it is about (and, for one request, that request on the desk). */
-export type NoticeTarget = { to: '/desk'; item?: string } | { to: '/people' } | { to: '/devices' }
+export type NoticeTarget = { to: '/desk'; item?: string } | { to: '/people' } | { to: '/devices' } | { to: '/talk'; conversation?: { org: string; team: string; talkWith: string } }
 
 export interface Notice {
   message: string
@@ -46,7 +49,7 @@ const keysOf = (events: readonly NoticeEvent[], kind: NoticeEvent['kind'], prefi
  * each state of a decision), the first of a kind named, the others counted. A refused decision is an error. The
  * devices screen lists devices by itself, so it asks for none.
  */
-export function noticesFor(events: readonly NoticeEvent[], lookups: Lookups, t: Messages, { onDevices }: { onDevices: boolean }): Notice[] {
+export function noticesFor(events: readonly NoticeEvent[], lookups: Lookups, t: Messages, { onDevices, onConversation }: { onDevices: boolean; onConversation?: { org: string; team: string; talkWith: string } | undefined }): Notice[] {
   const text = t.notices
   const found: Notice[] = []
 
@@ -78,6 +81,21 @@ export function noticesFor(events: readonly NoticeEvent[], lookups: Lookups, t: 
   if (devices.length > 0) {
     const label = lookups.devices?.requests.find((one) => one.publicKey === devices[0])?.label
     found.push({ tone: 'info', target: { to: '/devices' }, ...(devices.length === 1 ? { tag: 'device' } : {}), message: text.device(devices.length, label ?? text.aDevice), plain: devices.length === 1 ? text.hidden.device : text.device(devices.length, '') })
+  }
+
+  // A reply in the conversation that is open is already on the screen: it is not told again. Any other is told by the agent's label, and a tap opens
+  // its conversation. The reply's text is never in a notice.
+  const replies = keysOf(events, 'reply', 'reply:').flatMap((key) => {
+    const { org, team, item } = placeOf(key)
+    const conversation = lookups.conversations?.find((one) => one.org === org && one.team === team && one.entries.some((entry) => entry.kind === 'reply' && entry.id === item))
+    const isOnScreen = onConversation !== undefined && conversation !== undefined && onConversation.org === org && onConversation.team === team && onConversation.talkWith === conversation.talkWith
+    return isOnScreen ? [] : [{ org, team, item, conversation }]
+  })
+  if (replies.length > 0) {
+    const first = replies[0]
+    const one = replies.length === 1 && first?.conversation !== undefined ? first.conversation : undefined
+    const place = one === undefined ? undefined : { org: one.org, team: one.team, talkWith: one.talkWith }
+    found.push({ tone: 'info', target: place === undefined ? { to: '/talk' } : { to: '/talk', conversation: place }, ...(place === undefined ? {} : { tag: `reply/${place.org}/${place.team}/${place.talkWith}` }), message: text.reply(replies.length, one?.label ?? '' /* stand-in-ok(optional): the label is named only for one reply of a conversation that was read; for any other the message names none */), plain: text.hidden.reply })
   }
 
   const decided = events.filter((event) => event.kind === 'decision').map((event) => ({ id: event.key.slice('decision:'.length, event.key.lastIndexOf(':')), state: event.key.slice(event.key.lastIndexOf(':') + 1) }))

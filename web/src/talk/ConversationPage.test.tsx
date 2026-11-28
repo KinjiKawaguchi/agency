@@ -6,7 +6,8 @@ import { createTestNode } from '../test/testDevice'
 
 const PATH = '/talk/acme/app/lead'
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-const isConversation = (request: Request) => new URL(request.url, 'http://mock.local').pathname.includes('/conversations/')
+// The conversation of the page; the notices read the others that await a reply (the list's `swe-1`), which these tests do not count.
+const isConversation = (request: Request) => new URL(request.url, 'http://mock.local').pathname.endsWith('/conversations/lead')
 
 /** A node that answers the conversation read with what `answer` says, and everything else as the mock node does. */
 function answering(answer: (request: Request) => Response | Promise<Response>) {

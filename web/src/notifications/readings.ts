@@ -1,7 +1,8 @@
+import type { ConversationAnswer, ConversationListAnswer } from '../api/conversationAnswers'
 import type { DecisionLog, DeviceList } from '../api/clientApi'
 import type { Team } from '../api/teams'
 import type { TeamState } from '../api/queries'
-import type { Reading, TeamReading } from './engine'
+import type { ConversationReading, Reading, TeamReading } from './engine'
 
 /** What the engine reads of a team the node answered for. */
 export const teamReadingOf = ({ view, mine, waitingOnViewer }: Team): TeamReading => ({
@@ -26,3 +27,39 @@ export const deviceKeysOf = (list: DeviceList | undefined): string[] | null => (
 
 /** The decision log by id and state. */
 export const decisionStatesOf = (log: DecisionLog | undefined): Reading['decisions'] => (log === undefined ? null : log.entries.map((entry) => ({ id: entry.id, state: entry.state.kind })))
+
+/** A conversation with an agent, by the org, the team and the target the node names the agent by. */
+export interface WantedConversation {
+  org: string
+  team: string
+  talkWith: string
+}
+
+/** The conversation a page address names (`/talk/<org>/<team>/<talkWith>`), the one on screen; nothing for any other page. */
+export function conversationOnScreen(pathname: string): WantedConversation | undefined {
+  const found = /^\/talk\/([^/]+)\/([^/]+)\/([^/]+)$/.exec(pathname)
+  if (found === null) return undefined
+  try {
+    // stand-in-ok(index): a group of a pattern that matched, which has all three
+    return { org: decodeURIComponent(found[1] ?? ''), team: decodeURIComponent(found[2] ?? ''), talkWith: decodeURIComponent(found[3] ?? '') }
+  } catch {
+    return undefined
+  }
+}
+
+const sameConversation = (a: WantedConversation, b: WantedConversation): boolean => a.org === b.org && a.team === b.team && a.talkWith === b.talkWith
+
+/** The conversations to read for what is new: those awaiting a reply (the list says which), and the one on screen, each once. */
+export function conversationsToRead(list: ConversationListAnswer | undefined, onScreen: WantedConversation | undefined): WantedConversation[] {
+  // stand-in-ok(optional): a list not read yet names no conversation to read
+  const awaiting = (list?.agents ?? []).filter((agent) => agent.isAwaitingReply).map(({ org, team, talkWith }): WantedConversation => ({ org, team, talkWith }))
+  return [...awaiting, ...(onScreen === undefined ? [] : [onScreen])].filter((one, index, all) => all.findIndex((other) => sameConversation(one, other)) === index)
+}
+
+/** What the engine reads of a conversation: the ids of the replies in it, or that it could not be read (no answer yet). */
+export const conversationReadingOf = (wanted: WantedConversation, answer: ConversationAnswer | undefined): ConversationReading => ({
+  ...wanted,
+  ok: answer !== undefined,
+  // stand-in-ok(optional): a conversation not read has no replies, and `ok` says it was not read, so that nothing is made of it
+  replies: (answer?.entries ?? []).flatMap((entry) => (entry.kind === 'reply' ? [entry.id] : [])),
+})
