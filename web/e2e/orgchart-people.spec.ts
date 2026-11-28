@@ -280,3 +280,84 @@ for (const [name, chart] of [['says shape 1', 'shape1'], ['says no shape', 'noSh
     await expect(page.locator('.pc-all')).toHaveCount(0)
   })
 }
+
+// The chart is one recursive view: a click on any node focuses it in the same chart, the address names the focus, and the way back up is a breadcrumb.
+
+const WAY = 'nav[aria-label="Where you are in the chart"]'
+
+test('the chart of people: every org, an org, a unit, a team, and back up by the breadcrumb, always the same chart', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', moreOrgs: true })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/org')
+  await expect(page.locator('.pc-orgarea')).toHaveCount(3)
+  await page.getByRole('link', { name: 'Open the chart of Acme' }).click()
+  await expect(page).toHaveURL(/\/org\?org=acme$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Acme organization' })).toBeVisible()
+  await expect(page.locator(`${WAY} li`)).toHaveText(['All organizations', 'Acme'])
+  // A unit under the org: the same chart rooted at it, with its units below it and the lines and the fold of the chart.
+  await page.getByRole('region', { name: 'Development', exact: true }).locator(':scope > .pc-head').getByRole('link', { name: 'Development' }).click()
+  await expect(page).toHaveURL(/unit=dev$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Development' })).toBeVisible()
+  await expect(page.locator(`${WAY} li`)).toHaveText(['All organizations', 'Acme', 'Product', 'Development'])
+  await expect(page.getByRole('region', { name: 'Product', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'App', exact: true })).toBeVisible()
+  await expect(page.locator('.pc-lines path').first()).toBeAttached()
+  // A team: its people and AI agents are the cards in it, and its pages are links on its heading.
+  await page.getByRole('region', { name: 'App', exact: true }).locator(':scope > .pc-head').getByRole('link', { name: 'App' }).click()
+  await expect(page).toHaveURL(/unit=app$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'App' })).toBeVisible()
+  await expect(page.locator('.pc-card').filter({ hasText: 'App lead' })).toBeVisible()
+  await expect(page.locator('nav[aria-label="Pages of this team"] a')).toHaveText(['Participants and work', 'Decisions', 'Evaluation'])
+  await expect(page.getByRole('link', { name: 'Decisions' }).and(page.locator('nav[aria-label="Pages of this team"] a'))).toHaveAttribute('href', '/desk?team=acme%2Fapp')
+  // Back up by the breadcrumb, a step at a time.
+  await page.locator(WAY).getByRole('link', { name: 'Development' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Development' })).toBeVisible()
+  await page.locator(WAY).getByRole('link', { name: 'Acme' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Acme organization' })).toBeVisible()
+  await page.locator(WAY).getByRole('link', { name: 'All organizations' }).click()
+  await expect(page.locator('.pc-orgarea')).toHaveCount(3)
+  // The address is the focus: it is the same chart after a reload.
+  await page.goto('/org?org=acme&unit=app')
+  await expect(page.getByRole('heading', { level: 1, name: 'App' })).toBeVisible()
+  expect(await pageScrollsSideways(page)).toBe(false)
+})
+
+test('the chart of departments and teams: every org, an org, a department, a team, and back up, the same way', async ({ page, request }) => {
+  await resetNode(request, { moreOrgs: true })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/org')
+  await expect(page.locator('.orgchart.all')).toBeVisible()
+  await page.getByRole('link', { name: /^Organization\s*Acme/ }).click()
+  await expect(page).toHaveURL(/\/org\?org=acme$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Acme organization' })).toBeVisible()
+  await page.getByRole('link', { name: /^Department\s*Engineering/ }).click()
+  await expect(page).toHaveURL(/unit=engineering$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Engineering' })).toBeVisible()
+  await expect(page.locator(`${WAY} li`)).toHaveText(['All organizations', 'Acme', 'Engineering'])
+  await page.getByRole('link', { name: /^Team\s*App/ }).click()
+  await expect(page).toHaveURL(/team=app$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'App' })).toBeVisible()
+  await expect(page.locator(`${WAY} li`)).toHaveText(['All organizations', 'Acme', 'Engineering', 'App'])
+  await expect(page.locator('.oc-node.agent').first()).toBeVisible()
+  await expect(page.locator('nav[aria-label="Pages of this team"] a')).toHaveText(['Participants and work', 'Decisions', 'Evaluation'])
+  await page.locator(WAY).getByRole('link', { name: 'Engineering' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Engineering' })).toBeVisible()
+  await page.locator(WAY).getByRole('link', { name: 'Acme' }).click()
+  await page.locator(WAY).getByRole('link', { name: 'All organizations' }).click()
+  await expect(page.locator('.orgchart.all')).toBeVisible()
+  expect(await pageScrollsSideways(page)).toBe(false)
+})
+
+test('a unit’s fold button is big enough to press: 24px at a desktop’s width, 44px on a phone', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  for (const [width, least] of [[1280, 24], [375, 44]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/org')
+    await expect(page.locator('.pc-toggle').first()).toBeVisible()
+    for (const toggle of await page.locator('.pc-toggle').all()) {
+      const box = (await toggle.boundingBox())!
+      expect(box.width, `${width}px wide`).toBeGreaterThanOrEqual(least)
+      expect(box.height, `${width}px wide`).toBeGreaterThanOrEqual(least)
+    }
+  }
+})

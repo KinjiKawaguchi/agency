@@ -59,11 +59,22 @@ export type Mine = number | 'loading' | 'unknown'
 
 export type UnitChild = DepartmentNode | TeamNode | PersonNode | OrgNode
 
+/** A step of the way from the org down to the focus. */
+export interface PathStep {
+  kind: 'department' | 'team'
+  id: string
+  label: string
+}
+
 export interface OrgTree {
-  /** The department the chart is focused on, or `undefined` for the whole organization. */
-  focus: DepartmentNode | undefined
-  /** What hangs directly under the top box. */
+  /** The department or the team the chart is focused on, or `undefined` for the whole organization. */
+  focus: DepartmentNode | TeamNode | undefined
+  /** What hangs directly under the top box: a department's departments, teams and people; a team's agents are the team's own, drawn under its box. */
   children: UnitChild[]
+  /** The way from the org down to the focus: the departments above it, then it; none when the chart is not focused. */
+  path: readonly PathStep[]
+  /** A focus was asked for that the org does not have. */
+  isMissing: boolean
 }
 
 /** The `org/team` keys of the teams that are still being read. */
@@ -126,12 +137,43 @@ function findDepartment(children: readonly UnitChild[], id: string): DepartmentN
   return undefined
 }
 
-/** The chart of an organization, optionally focused on one department and everything below it. */
-export function buildOrgTree(definition: OrgDefinition, teams: readonly Team[], viewerAccount: string, focusId?: string, loading: Loading = new Set()): OrgTree {
+function findTeam(children: readonly UnitChild[], id: string): TeamNode | undefined {
+  for (const child of children) {
+    if (child.kind === 'team' && child.team.id === id) return child
+    if (child.kind === 'department') {
+      const inside = findTeam(child.children, id)
+      if (inside !== undefined) return inside
+    }
+  }
+  return undefined
+}
+
+/** The departments from the top down to this one (this one last), by the parent each names; a loop in the definition ends the way. */
+function departmentsTo(definition: OrgDefinition, id: string | undefined): PathStep[] {
+  const way: PathStep[] = []
+  const seen = new Set<string>()
+  for (let at = definition.departments.find((one) => one.id === id); at !== undefined && !seen.has(at.id); at = definition.departments.find((one) => one.id === at?.parent)) {
+    seen.add(at.id)
+    way.unshift({ kind: 'department', id: at.id, label: at.label })
+  }
+  return way
+}
+
+/** The chart of an organization, optionally focused on one department or one team, and everything below it. */
+export function buildOrgTree(definition: OrgDefinition, teams: readonly Team[], viewerAccount: string, focus: { unit?: string | undefined; team?: string | undefined } = {}, loading: Loading = new Set()): OrgTree {
   const whole = childrenOf(null, definition, teams, viewerAccount, loading)
-  const focus = focusId === undefined ? undefined : findDepartment(whole, focusId)
-  const children = focus === undefined ? whole : focus.children
-  return { focus, children }
+  if (focus.team !== undefined) {
+    const team = findTeam(whole, focus.team)
+    if (team === undefined) return { focus: undefined, children: whole, path: [], isMissing: true }
+    const place = definition.teams.find((one) => one.id === team.team.id)
+    return { focus: team, children: [], path: [...departmentsTo(definition, place?.department ?? undefined), { kind: 'team', id: team.team.id, label: team.team.label }], isMissing: false }
+  }
+  if (focus.unit !== undefined) {
+    const department = findDepartment(whole, focus.unit)
+    if (department === undefined) return { focus: undefined, children: whole, path: [], isMissing: true }
+    return { focus: department, children: department.children, path: departmentsTo(definition, department.department.id), isMissing: false }
+  }
+  return { focus: undefined, children: whole, path: [], isMissing: false }
 }
 
 export interface OrgInput {
