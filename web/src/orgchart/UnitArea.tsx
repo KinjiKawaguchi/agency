@@ -60,7 +60,7 @@ export function UnitArea({ org, focused, area, chart, labels, reportsTo, folded,
           {area.cards.length === 0 ? null : (
             <ul className="pc-cards">
               {area.cards.map((card) => (
-                <PersonCard key={card.key} card={card} reportsTo={reportsTo.get(card.member.id)} />
+                <PersonCard key={card.key} org={org} card={card} reportsTo={reportsTo.get(card.member.id)} />
               ))}
             </ul>
           )}

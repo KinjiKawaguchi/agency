@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { Team } from '../api/teams'
 import type { PersonStatus } from '../api/teamview'
 import { useI18n } from '../i18n'
+import { TalkToParticipant } from '../talk/TalkTo'
 import { Face } from './Face'
 import { presenceOf } from './state'
 import '../i18n/areas/people'
@@ -29,7 +30,7 @@ function Holding({ refs }: { refs: readonly string[] }) {
   )
 }
 
-/** One person on a team: their face, what they are doing, and what they hold. */
+/** One person on a team: their face, what they are doing, what they hold, and for an agent the node lists, "Talk to". */
 export function PersonCard({ person, team }: { person: PersonStatus; team: Team }) {
   const { t, fmt } = useI18n()
   const presence = presenceOf(person, team.waitingOnViewer)
@@ -59,6 +60,7 @@ export function PersonCard({ person, team }: { person: PersonStatus; team: Team 
             {t.people.openDecisions}
           </Link>
         ) : null}
+        <TalkToParticipant org={team.view.org} team={team.view.team} talkWith={person.talkWith} className="mate-go" />
       </div>
     </article>
   )

@@ -35,9 +35,12 @@ async fn ready() -> (Running, Memory, AccountKey) {
     add_kept(&alice, &phone, Some(agency_proto::Custody::Hardware)).await;
     let held = agency_core::pending_root::waiting(&alice.node).unwrap();
     let ids: Vec<String> = held.into_iter().map(|one| one.id).collect();
+    // A custody hold is signed only where signing asks for presence (RED-55).
+    alice.root_keys.ask_presence(true);
     agency_core::pending_root::sign_held(&alice.node, &id("acme"), &ids)
         .await
         .unwrap();
+    alice.root_keys.ask_presence(false);
     let mut state = memory.lock().unwrap();
     state.people = vec![
         agent("lead", "agent", Some("lead")),
@@ -461,9 +464,12 @@ async fn a_key_in_a_file_or_of_no_stated_custody_never_writes_by_default() {
         let key = AccountKey::generate();
         add_kept(&alice, &key, custody).await;
         for held in agency_core::pending_root::waiting(&alice.node).unwrap() {
+            // A custody hold is signed only where signing asks for presence (RED-55).
+            alice.root_keys.ask_presence(true);
             agency_core::pending_root::sign_held(&alice.node, &id("acme"), &[held.id])
                 .await
                 .unwrap();
+            alice.root_keys.ask_presence(false);
         }
         assert_eq!(
             send(&alice, by_phone(&alice, &key, "lead")).await,
@@ -481,9 +487,12 @@ async fn a_team_may_take_browser_keys_when_its_owner_says_so() {
     let browser = AccountKey::generate();
     add_kept(&alice, &browser, Some(agency_proto::Custody::Browser)).await;
     for held in agency_core::pending_root::waiting(&alice.node).unwrap() {
+        // A custody hold is signed only where signing asks for presence (RED-55).
+        alice.root_keys.ask_presence(true);
         agency_core::pending_root::sign_held(&alice.node, &id("acme"), &[held.id])
             .await
             .unwrap();
+        alice.root_keys.ask_presence(false);
     }
     alice
         .node

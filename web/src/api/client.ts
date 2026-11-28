@@ -10,6 +10,7 @@ import { readBudget } from './budgetAnswers'
 import { readMembers } from './membersAnswers'
 import { readHistory } from './historyAnswers'
 import type { ConversationAnswer, ConversationListAnswer } from './conversationAnswers'
+import { isTalkTarget } from './talkTarget'
 import { readTickets, type OrgTicketsAnswer } from './ticketsAnswers'
 import { readOrgChart } from './orgChartAnswers'
 import type { Activity } from './activityApi'
@@ -285,7 +286,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
   /** A DELETE has the write token and no body. */
   const remove = (target: Target<`DELETE ${string}`>): Promise<unknown> => submit<unknown>('DELETE', target, undefined)
 
-  return {
+  return failingAsCalls({
     onSession: (listener) => {
       listeners.add(listener)
       return () => void listeners.delete(listener)
@@ -308,6 +309,8 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
       return checked((await import('./conversationAnswers')).readConversationList)(raw)
     },
     conversation: async (org, team, talkWith) => {
+      // A target a path could resolve (`..`) is never made into a request: the node has no such conversation.
+      if (!isTalkTarget(talkWith)) throw new ApiError('No such conversation.', 404)
       const raw = await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/conversations/{target}', { org, team, target: talkWith }))
       return checked((await import('./conversationAnswers')).readConversation)(raw)
     },
@@ -337,5 +340,23 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     redeemClaim: (input) => post<ClaimState>(at('POST /api/claim'), input),
     claimState: () => get<ClaimState>(at('GET /api/claim')),
     reportTelemetry: (samples) => post<unknown>(at(TELEMETRY_ROUTE), { client: 'web', samples: [...samples] } satisfies TelemetryReport, true).then(readReport),
-  }
+  })
+}
+
+/**
+ * The client with each call that throws before it asks (a route `at` refuses, such as one with a `..` from a node's answer) failing as a
+ * call fails, with a rejected promise, so that a caller that waits for it or catches it sees the failure, never an exception thrown at it.
+ */
+function failingAsCalls(calls: ApiClient): ApiClient {
+  const wrapped = Object.entries(calls).map(([name, call]) => [
+    name,
+    (...args: unknown[]): unknown => {
+      try {
+        return (call as (...given: unknown[]) => unknown)(...args)
+      } catch (error) {
+        return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+      }
+    },
+  ])
+  return Object.fromEntries(wrapped) as ApiClient
 }

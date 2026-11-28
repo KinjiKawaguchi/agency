@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createApiClient } from './client'
-import { at } from './routes'
+import templates from '../../../testdata/route-templates.json' with { type: 'json' }
+import { at, UnsafeSegment } from './routes'
 
 describe('the target of a route template', () => {
   it('builds the path from the template, each value as one path segment, and keeps the template for what is reported', () => {
@@ -26,6 +27,47 @@ describe('the target of a route template', () => {
     expect(() => at('GET /api/orgs/{org}', { org: 'acme', team: 'app' })).toThrow('takes {org}')
     expect(() => at('GET /api/me', { org: 'acme' })).toThrow('takes {}')
     expect(() => at('GET /api/orgs/{org}', { team: 'acme' })).toThrow('takes {org}')
+  })
+})
+
+describe('a value that would not stay one path segment', () => {
+  it.each([
+    ['empty', ''],
+    ['a dot', '.'],
+    ['two dots', '..'],
+  ])('refuses %s, whichever part it is', (_kind, value) => {
+    expect(() => at('GET /api/orgs/{org}/teams/{team}/view', { org: value, team: 'app' })).toThrow(UnsafeSegment)
+    expect(() => at('GET /api/orgs/{org}/teams/{team}/view', { org: 'acme', team: value })).toThrow(UnsafeSegment)
+  })
+
+  it('keeps a value that only has dots in it: it stays one segment', () => {
+    expect(at('GET /api/orgs/{org}', { org: '...' }).path).toBe('/api/orgs/...')
+    expect(at('GET /api/orgs/{org}', { org: '.a' }).path).toBe('/api/orgs/.a')
+    expect(at('GET /api/orgs/{org}', { org: 'a..b' }).path).toBe('/api/orgs/a..b')
+    expect(at('GET /api/orgs/{org}', { org: 0 }).path).toBe('/api/orgs/0')
+  })
+
+  it('is refused for every route of the node that has a part', () => {
+    const withParts = templates.routes.filter((route) => route.includes('{'))
+    expect(withParts.length).toBeGreaterThan(10)
+    for (const route of withParts) {
+      const names = [...route.matchAll(/\{([a-z]+)\}/g)].map((found) => String(found[1]))
+      const values = Object.fromEntries(names.map((name) => [name, '..']))
+      expect(() => at(route as `GET /api/${string}`, values), route).toThrow(UnsafeSegment)
+    }
+  })
+
+  it('makes no request when a name from a node’s answer is one, and the call fails', async () => {
+    const seen: string[] = []
+    const api = createApiClient((request) => {
+      seen.push(request.url)
+      return Promise.resolve(new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }))
+    })
+    const answered = { org: 'acme', team: '..' }
+    await expect(api.teamSnapshot(answered.org, answered.team)).rejects.toThrow(UnsafeSegment)
+    await expect(api.orgTickets('..')).rejects.toThrow(UnsafeSegment)
+    await expect(api.conversation('acme', '.', 'lead')).rejects.toThrow(UnsafeSegment)
+    expect(seen).toEqual([])
   })
 })
 

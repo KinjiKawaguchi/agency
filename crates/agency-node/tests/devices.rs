@@ -582,9 +582,12 @@ async fn with_a_hardware_phone() -> (Running, AccountKey) {
         .into_iter()
         .map(|one| one.id)
         .collect();
+    // A custody hold is signed only where signing asks for presence (RED-55).
+    alice.root_keys.ask_presence(true);
     agency_core::pending_root::sign_held(&alice.node, &id("acme"), &held)
         .await
         .unwrap();
+    alice.root_keys.ask_presence(false);
     (alice, phone)
 }
 
