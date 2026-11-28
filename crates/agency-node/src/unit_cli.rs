@@ -14,7 +14,7 @@ use std::io::{IsTerminal, Write};
 /// Moves an org written with departments and teams to units, as one version (on the root key's node): the move,
 /// an agent for each agent the runtime of each team on this node reports, and each team's lead as its unit's
 /// head. It prints what it would sign and asks first. It is refused, with the reason, when a department and a
-/// team share an id or a node of the org does not list `orgUnits` yet
+/// team share an id or a node of the org does not list `unitShape` yet
 #[derive(Args)]
 pub struct OrgShape {
     #[arg(long)]

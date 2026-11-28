@@ -415,7 +415,7 @@ pub async fn plan_move(node: &Node, org: &Id) -> Result<MovePlan> {
 }
 
 /// Signs the move of `org` to units with what `plan_move` found, as one version: the lift of the version before,
-/// with the agents and the heads. Whatever the org refuses (an id, a label, a node that does not list `orgUnits`)
+/// with the agents and the heads. Whatever the org refuses (an id, a label, a node that does not list `unitShape`)
 /// writes nothing.
 pub fn move_to_units(node: &Node, org: &Id, change: &Reorganization) -> Result<SignedOrg> {
     amend(node, org, |body| {
