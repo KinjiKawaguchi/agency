@@ -5,7 +5,6 @@
 mod accept;
 mod feed;
 mod keep;
-mod read_back;
 pub mod refusal;
 mod replies;
 mod runtime_read;
@@ -14,7 +13,6 @@ mod team_node_read;
 pub use accept::{accept_message, MESSAGES_PER_HOUR};
 pub(crate) use keep::{apply_here, settled};
 pub use keep::{keep_message, Kept, MOST_WAITING_PER_TEAM};
-pub use read_back::{agent_label, replies_for, ReplyRead};
 
 pub use feed::{feed_of, member_feed, FeedAsked};
 pub use replies::{agent_label, replies_for, ReplyRead};

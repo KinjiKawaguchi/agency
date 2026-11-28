@@ -323,3 +323,73 @@ async fn the_replies_there_before_a_nodes_first_pass_are_never_told() {
         "nor the one after it"
     );
 }
+
+#[tokio::test]
+async fn each_agent_is_named_by_its_own_label_when_two_of_a_team_reply() {
+    let (alice, memory) = ready().await;
+    memory.lock().unwrap().people = vec![agent("lead", "Lead"), agent("swe-1", "SWE 1")];
+    let message_to = |participant: &str, n: u8| {
+        record(
+            "alice",
+            participant,
+            "2026-11-24T11:00:00Z",
+            RecordEntry::Message {
+                id: EnvelopeId::from_bytes([n; 16]),
+                text: "When is the launch?".into(),
+                state: MessageState::Delivered,
+                reason: None,
+            },
+        )
+    };
+    let reply_of = |participant: &str, id: &str, at: &str, n: u8| {
+        record(
+            "alice",
+            participant,
+            at,
+            RecordEntry::Reply {
+                id: id.into(),
+                text: SECRET.into(),
+                in_reply_to: vec![EnvelopeId::from_bytes([n; 16])],
+            },
+        )
+    };
+    let records = vec![
+        message_to("lead", 1),
+        message_to("swe-1", 2),
+        reply_of("lead", "y-1", "2026-11-24T11:05:00Z", 1),
+        reply_of("swe-1", "y-2", "2026-11-24T11:06:00Z", 2),
+        reply_of("lead", "y-3", "2026-11-24T11:07:00Z", 1),
+    ];
+    alice
+        .node
+        .store()
+        .save_conversation(&id("acme"), &id("app"), &records)
+        .unwrap();
+    assert_eq!(notify_waiting(&alice.node).await.unwrap().sent, 3);
+    let named: Vec<(String, Option<String>)> = sent(&alice)
+        .iter()
+        .map(|(_, notice)| {
+            let (_, _, talk_with, _, label) = super_reply(notice);
+            (talk_with, label)
+        })
+        .collect();
+    assert_eq!(
+        named,
+        vec![
+            ("lead".to_owned(), Some("Lead".to_owned())),
+            ("swe-1".to_owned(), Some("SWE 1".to_owned())),
+            ("lead".to_owned(), Some("Lead".to_owned())),
+        ]
+    );
+}
+
+fn super_reply(notice: &Notice) -> (String, String, String, String, Option<String>) {
+    let (org, team, talk_with, id, label) = reply_of(notice);
+    (
+        org.into(),
+        team.into(),
+        talk_with.into(),
+        id.into(),
+        label.map(str::to_owned),
+    )
+}
