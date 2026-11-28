@@ -1,0 +1,259 @@
+//! The Client API's reads of the account's conversations (docs/protocol.md, "Messages to agents"): the agents it may
+//! talk to, and one conversation. The home node works them out from what it keeps, and a screen draws them. A team's
+//! words come from its runtime and its node, so every label passes through `printable` (RED-67); a message's words are
+//! this node's own records of what its member signed, never the team node's (RED-73).
+use super::{ConversationRecord, MessageState, RecordEntry};
+use crate::error::{Error, ErrorKind, Result};
+use crate::node::Node;
+use crate::views::{self, Replica};
+use agency_proto::conversation_answers::{
+    Conversation, ConversationItem, ConversationList, LastEntry, LastEntryKind, TalkableAgent,
+    UnreadTeam,
+};
+use agency_proto::org::{printable, TeamPlace};
+use agency_proto::view::PersonStatus;
+use agency_proto::{clock, Custody, Id, Timestamp};
+
+/// What a team gives the account's reads.
+enum TeamRead {
+    /// The account does not own the team: it is no place to write.
+    NotOwned,
+    /// Its agents could not be read now (the runtime failed, or the team's node was not read yet).
+    Unread,
+    Read {
+        people: Vec<PersonStatus>,
+        takes: Vec<Custody>,
+    },
+}
+
+async fn team_read(node: &Node, org: &Id, me: &Id, place: &TeamPlace) -> TeamRead {
+    if let Some(hosted) = node.hosted(org, &place.id) {
+        if &hosted.owner != me {
+            return TeamRead::NotOwned;
+        }
+        let takes = hosted.talk_custody().unwrap_or_default();
+        return match views::runtime_view(node, &hosted).await {
+            Ok(view) => TeamRead::Read {
+                people: view.people,
+                takes,
+            },
+            Err(_) => TeamRead::Unread,
+        };
+    }
+    match node.store().load_replica(org, &place.id) {
+        Some(Replica {
+            view: Some(view),
+            may_message: true,
+            takes_custody,
+            ..
+        }) => TeamRead::Read {
+            people: view.people,
+            takes: takes_custody,
+        },
+        Some(Replica { view: Some(_), .. }) => TeamRead::NotOwned,
+        _ => TeamRead::Unread,
+    }
+}
+
+/// The agents the account may talk to in every team it owns, newest conversation first, and the teams it could not read.
+pub async fn conversation_list(node: &Node) -> Result<ConversationList> {
+    let account = node.account();
+    let (mut agents, mut unavailable) = (vec![], vec![]);
+    for doc in node.store().orgs() {
+        let Some(me) = doc.body.member(&account).map(|person| person.id.clone()) else {
+            continue;
+        };
+        let org = doc.body.org.clone();
+        for place in doc.body.teams() {
+            match team_read(node, &org, &me, &place).await {
+                TeamRead::NotOwned => {}
+                TeamRead::Unread => unavailable.push(UnreadTeam {
+                    org: org.clone(),
+                    team: place.id.clone(),
+                }),
+                TeamRead::Read { people, takes } => {
+                    let records = node.store().conversation(&org, &place.id);
+                    agents.extend(agents_of(&org, &place, &me, &people, &takes, &records));
+                }
+            }
+        }
+    }
+    agents.sort_by_key(|agent| {
+        std::cmp::Reverse(
+            agent
+                .last
+                .as_ref()
+                .and_then(|last| clock::parse(last.at.as_str())),
+        )
+    });
+    Ok(ConversationList {
+        agents,
+        unavailable,
+    })
+}
+
+fn agents_of(
+    org: &Id,
+    place: &TeamPlace,
+    me: &Id,
+    people: &[PersonStatus],
+    takes: &[Custody],
+    records: &[ConversationRecord],
+) -> Vec<TalkableAgent> {
+    people
+        .iter()
+        .filter_map(|person| {
+            let talk_with = person.talk_target()?.to_owned();
+            let theirs = of_conversation(records, me, &talk_with);
+            Some(TalkableAgent {
+                org: org.clone(),
+                team: place.id.clone(),
+                team_label: printable(&place.label),
+                label: printable(&person.label),
+                state: Some(person.state),
+                org_agent: None,
+                last: last_entry(&theirs),
+                is_awaiting_reply: is_awaiting_reply(&theirs),
+                takes_custody: takes.to_vec(),
+                talk_with,
+            })
+        })
+        .collect()
+}
+
+/// The records of one conversation, in the order they were kept (the order they were written and came).
+fn of_conversation<'a>(
+    records: &'a [ConversationRecord],
+    me: &Id,
+    talk_with: &str,
+) -> Vec<&'a ConversationRecord> {
+    records
+        .iter()
+        .filter(|record| &record.member == me && record.participant == talk_with)
+        .collect()
+}
+
+fn last_entry(records: &[&ConversationRecord]) -> Option<LastEntry> {
+    let last = records.last()?;
+    let kind = match last.entry {
+        RecordEntry::Message { .. } => LastEntryKind::Message,
+        RecordEntry::Reply { .. } | RecordEntry::Held { .. } => LastEntryKind::Reply,
+    };
+    Some(LastEntry {
+        at: Timestamp::parse(&last.at).ok()?,
+        kind,
+    })
+}
+
+/// A message that waits or was delivered, with no reply kept after it.
+fn is_awaiting_reply(records: &[&ConversationRecord]) -> bool {
+    let waits = |record: &&&ConversationRecord| {
+        matches!(
+            record.entry,
+            RecordEntry::Message {
+                state: MessageState::Queued | MessageState::Delivered,
+                ..
+            }
+        )
+    };
+    let is_reply = |record: &&&ConversationRecord| {
+        matches!(
+            record.entry,
+            RecordEntry::Reply { .. } | RecordEntry::Held { .. }
+        )
+    };
+    let last_message = records.iter().rposition(|record| waits(&record));
+    let last_reply = records.iter().rposition(|record| is_reply(&record));
+    last_message.is_some_and(|message| last_reply.is_none_or(|reply| reply < message))
+}
+
+/// One conversation of the account, oldest entry first. Owner only (403 otherwise); an agent the team does not offer and
+/// that the account never wrote to is not found.
+pub async fn conversation(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    talk_with: &str,
+) -> Result<Conversation> {
+    let unknown = || Error::not_found("no such conversation");
+    let doc = crate::orgs::load(node, org).map_err(|_| unknown())?;
+    let me = doc
+        .body
+        .member(&node.account())
+        .map(|person| person.id.clone())
+        .ok_or_else(unknown)?;
+    let place = doc.body.team(team).ok_or_else(unknown)?;
+    let people = match team_read(node, org, &me, &place).await {
+        TeamRead::NotOwned => {
+            return Err(Error::new(
+                ErrorKind::Forbidden,
+                "only the owner of this team writes to its agents",
+            ))
+        }
+        TeamRead::Unread => vec![],
+        TeamRead::Read { people, .. } => people,
+    };
+    let agent = people
+        .iter()
+        .find(|person| person.talk_target() == Some(talk_with));
+    let records = node.store().conversation(org, team);
+    let theirs = of_conversation(&records, &me, talk_with);
+    if agent.is_none() && theirs.is_empty() {
+        return Err(unknown());
+    }
+    let read_at = node.store().conversation_marks(org, team).read_at;
+    Ok(Conversation {
+        org: org.clone(),
+        team: team.clone(),
+        team_label: printable(&place.label),
+        talk_with: talk_with.to_owned(),
+        label: printable(agent.map_or(talk_with, |person| person.label.as_str())),
+        state: agent.map(|person| person.state),
+        read_at: read_at.and_then(|at| Timestamp::parse(&at).ok()),
+        is_awaiting_reply: is_awaiting_reply(&theirs),
+        entries: theirs.iter().filter_map(|record| item_of(record)).collect(),
+    })
+}
+
+fn item_of(record: &ConversationRecord) -> Option<ConversationItem> {
+    let at = Timestamp::parse(&record.at).ok()?;
+    Some(match &record.entry {
+        RecordEntry::Message {
+            id,
+            text,
+            state,
+            reason,
+        } => ConversationItem::Message {
+            id: id.clone(),
+            at,
+            text: text.clone(),
+            state: wire_state(*state),
+            reason: reason.clone(),
+        },
+        RecordEntry::Reply {
+            id,
+            text,
+            in_reply_to,
+        } => ConversationItem::Reply {
+            id: id.clone(),
+            at,
+            text: text.clone(),
+            in_reply_to: in_reply_to.clone(),
+        },
+        RecordEntry::Held { id, in_reply_to } => ConversationItem::Held {
+            id: id.clone(),
+            at,
+            in_reply_to: in_reply_to.clone(),
+        },
+    })
+}
+
+fn wire_state(state: MessageState) -> agency_proto::conversation_answers::MessageState {
+    use agency_proto::conversation_answers::MessageState as Wire;
+    match state {
+        MessageState::Queued => Wire::Queued,
+        MessageState::Delivered => Wire::Delivered,
+        MessageState::Expired => Wire::Expired,
+        MessageState::Refused => Wire::Refused,
+    }
+}

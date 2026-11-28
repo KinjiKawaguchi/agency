@@ -35,6 +35,7 @@ mod admission;
 mod chart;
 mod claimants;
 mod claims;
+mod conversations;
 mod devices;
 mod guests;
 mod history;
@@ -142,7 +143,7 @@ fn json_body<T: serde::de::DeserializeOwned>(bytes: &Bytes, what: &str) -> Resul
 const ROUTES: &[Route] = &[Route::get(HANDOFF_PATH), Route::get(CALLBACK_PATH)];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 14] = [
+const PARTS: [&[Route]; 15] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -157,6 +158,7 @@ const PARTS: [&[Route]; 14] = [
     telemetry::ROUTES,
     claims::ROUTES,
     tickets::ROUTES,
+    conversations::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -211,6 +213,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(telemetry::routes())
         .merge(claims::routes())
         .merge(tickets::routes())
+        .merge(conversations::routes())
         .fallback(pages::page)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(middleware::from_fn_with_state(api.clone(), guard))
