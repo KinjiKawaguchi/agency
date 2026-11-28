@@ -21,6 +21,7 @@ describe('reading the org chart the node answers', () => {
     refuse((chart) => (chart.units = 'none' as never), 'units that are no list')
     refuse((chart) => (chart.members = 'none' as never), 'members that are no list')
     refuse((chart) => delete chart.version, 'no version')
+    refuse((chart) => (chart.shape = 3), 'a shape that is neither 1 nor 2')
     refuse((chart) => (chart.units = [...chart.units].reverse()), 'a unit before its parent')
     refuse((chart) => chart.units.push({ ...chart.units[0] }), 'a unit twice')
     refuse((chart) => (chart.units[1]!.head = 'nobody'), 'a unit head who is no member')
@@ -37,6 +38,12 @@ describe('reading the org chart the node answers', () => {
     refuse((chart) => (chart.units[1]!.waiting = 1.5), 'a waiting that is not a whole number')
     refuse((chart) => (chart.units[1]!.runtimeLead = { party: 'carol' }), 'a runtime lead with no name')
     refuse((chart) => (chart.units[1]!.team = {}), 'a team with no node')
+  })
+
+  it('keeps a shape the node does not say left out, which a screen reads as the older chart', () => {
+    const chart = copy()
+    delete chart.shape
+    expect(readOrgChart(chart)).not.toHaveProperty('shape')
   })
 
   it('keeps what the node leaves out left out: a waiting that is not there is not 0', () => {

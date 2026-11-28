@@ -122,6 +122,32 @@
     "digest": "ecbe90dfc8da169fc20c9999d8da81649485c0299eb18f3d5a41fc913230ada8",
     "signature": "VchRhXy7n9bkqb0E3WvCRNKyNlrPGxZahqSv8BuxM0H68aopEbM1LGaMPHPFgbdPCJHKEu0Jmwk4UU7lJviYAQ=="
   },
+  "orgShapeChangesRefused": {
+    "backToDepartments": {
+      "before": {
+        "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\",\"unit\":\"dev\"}],\"prev\":\"4fc964ae7a88afca590badef4f367bae2c002aed7b42cc0986c70f434140a3d4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"shape\":2,\"teams\":[],\"units\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"},{\"id\":\"app\",\"label\":\"app\",\"parent\":\"dev\",\"team\":{\"node\":\"https://alice.example\"}}],\"version\":2}",
+        "digest": "ecbe90dfc8da169fc20c9999d8da81649485c0299eb18f3d5a41fc913230ada8",
+        "signature": "VchRhXy7n9bkqb0E3WvCRNKyNlrPGxZahqSv8BuxM0H68aopEbM1LGaMPHPFgbdPCJHKEu0Jmwk4UU7lJviYAQ=="
+      },
+      "refused": {
+        "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"ecbe90dfc8da169fc20c9999d8da81649485c0299eb18f3d5a41fc913230ada8\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":3}",
+        "digest": "cfe6d28de3eac587f11441fc3a0a93a09b0d749664bd0a00d8f48bdd2233578b",
+        "signature": "Gwba9re/07qtUVvBXfRorDLHpfVQ1v3/S06X5Q1QzoU1+J+F3Pk9Fv8fexltWLMo0V28XByLdWVNuvdfQEs3Dw=="
+      }
+    },
+    "moveThatChangesMore": {
+      "before": {
+        "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":1}",
+        "digest": "4fc964ae7a88afca590badef4f367bae2c002aed7b42cc0986c70f434140a3d4",
+        "signature": "H/brmJtPumtrLHcvjdB26ERB+v3wceMYcSGQ8QEGLqdlAlZ+68nJuZPWMe/a3/prmxFt6xJMeMapmbG9vOe3DA=="
+      },
+      "refused": {
+        "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[],\"label\":\"Acme Inc\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\",\"unit\":\"dev\"}],\"prev\":\"4fc964ae7a88afca590badef4f367bae2c002aed7b42cc0986c70f434140a3d4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"shape\":2,\"teams\":[],\"units\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"},{\"id\":\"app\",\"label\":\"app\",\"parent\":\"dev\",\"team\":{\"node\":\"https://alice.example\"}}],\"version\":2}",
+        "digest": "ff3ddf78121e18cd76babd9e0ead46f54d3b4da78ee25d338e7cd3a505a738fd",
+        "signature": "NWjiKPfPlI7HwA3ospJH2esbzWE+muB8AYAL9csF6xfqn5J8BLmzmEoEK+uoCWbvFQMXWCO3O10K/JRPC17LCg=="
+      }
+    }
+  },
   "orgWithClaimedSeat": {
     "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"},{\"account\":\"dan\",\"askAbout\":[\"invoices\",\"budget approval\"],\"department\":\"dev\",\"formerly\":[\"carol\"],\"id\":\"dan\",\"label\":\"Dan\",\"publicKey\":\"ypOsFwUYcHHWe4PH/w7+gQjo7EUwV113JoeTM9vavnw=\",\"role\":\"member\"}],\"prev\":\"4fc964ae7a88afca590badef4f367bae2c002aed7b42cc0986c70f434140a3d4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":2}",
     "digest": "39b98d86fa43849f6be6c53439d6c2ae188db2178f09feb530a2bbea48912452",
