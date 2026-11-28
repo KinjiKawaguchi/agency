@@ -10,8 +10,10 @@ use agency_core::ports::TeamRuntime;
 use agency_core::views::check_view;
 use agency_proto::activity::{Activity, MAX_LIMIT};
 use agency_proto::clock;
+use agency_proto::envelope::EnvelopeKind;
 use agency_proto::metrics::SeriesKind;
 use agency_proto::participant_metrics::ParticipantMetrics;
+use agency_proto::prioritize::{PriorityChoice, PRIORITIZE_OP};
 use agency_proto::runtime::{
     Decided, Describe, RuntimeError, ACTIVITY_OP, PARTICIPANT_METRICS_OP, TICKETS_OP,
     TOKEN_USAGE_OP,
@@ -486,6 +488,13 @@ impl TeamRuntime for CommandRuntime {
         team: &HostedTeam,
         decision: RuntimeDecision,
     ) -> Result<(), RuntimeError> {
+        if decision.kind == EnvelopeKind::Prioritize {
+            // A priority has an op of its own; a harness reads `decide` only for answers and judgments.
+            return Err(RuntimeError {
+                status: 400,
+                message: "a priority is not a decision of `decide`".into(),
+            });
+        }
         let started = Instant::now();
         let result = async {
             self.inner.ensure_described(team).await?;
@@ -585,6 +594,48 @@ impl TeamRuntime for CommandRuntime {
             Some(answer) => Ok(answer),
             None => self.inner.read_activity(team, since, limit).await,
         }
+    }
+
+    /// Called only if the runtime listed `prioritize` in `describe`; otherwise 404 without running the command.
+    /// The team's kept tickets are dropped and read again, whatever the answer, as `decide` does for views.
+    async fn prioritize(
+        &self,
+        team: &HostedTeam,
+        target: &str,
+        priority: PriorityChoice,
+        by: &Id,
+        by_participant: Option<&str>,
+    ) -> Result<(), RuntimeError> {
+        let started = Instant::now();
+        let result = async {
+            if !self
+                .inner
+                .ensure_described(team)
+                .await?
+                .supports(PRIORITIZE_OP)
+            {
+                return Err(RuntimeError {
+                    status: 404,
+                    message: "the team runtime does not take priorities".into(),
+                });
+            }
+            let call_with = RuntimeCall::Prioritize {
+                target: target.to_owned(),
+                priority,
+                by: by.clone(),
+                by_participant: by_participant.map(str::to_owned),
+            };
+            let _: Decided = call(&team.runtime, &request(team, call_with)).await?;
+            Ok(())
+        }
+        .await;
+        self.inner
+            .tickets
+            .invalidate_and_refresh(team, tickets_run(&self.inner, team));
+        self.inner.observe(team, &result);
+        self.inner
+            .record_call("runtime prioritize", started, &result);
+        result
     }
 
     /// Called only if the runtime listed `tickets` in `describe`; otherwise 404. Served from memory and

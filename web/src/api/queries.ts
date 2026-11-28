@@ -98,6 +98,9 @@ export const membersQuery = (api: ApiClient, org: string) => queryOptions({ quer
 /** An org's chart of people and agents, as the node works it out. */
 export const orgChartQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['org-chart', org], queryFn: () => api.orgChart(org), staleTime: 2 * POLL_MS })
 
+/** The owner's tickets of an org: every team's epics and tickets. The node keeps each team's answer for a minute, so a read more often asks nothing new. */
+export const ticketsQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['tickets', org], queryFn: () => api.orgTickets(org), staleTime: 60_000 })
+
 /** How many entries of an org's history one read asks for: the node's own default, so a page is what the node gives when asked for none. */
 export const HISTORY_PAGE = 200
 
