@@ -115,7 +115,8 @@ describe('a conversation with an agent', () => {
     })
     renderApp({ path: '/talk/acme/app/a.b', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(asked.filter((path) => path.includes('/conversations/'))).toEqual([])
+    // Only the one of this page: the notices read the other conversations that await a reply (the list's `swe-1`).
+    expect(asked.filter((path) => path.endsWith('/conversations/a.b'))).toEqual([])
     expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
   })
 
