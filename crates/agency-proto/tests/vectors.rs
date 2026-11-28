@@ -70,6 +70,7 @@ fn vectors_match_testdata() {
         "orgWithSeats": org_with_seats(&key, &org),
         "orgWithClaimedSeat": org_with_a_claimed_seat(&key, &org),
         "orgWithHostedMember": org_with_hosted_member(&key, &org),
+        "orgWithDeviceCustody": org_with_device_custody(&key, &org),
         "rootRotation": root_rotation(&key, &org),
         "rootRecovery": root_recovery(&key, &org),
         "orgWithOutcomes": org_with_outcomes(&key, &org),

@@ -87,9 +87,19 @@ impl PendingRootChange {
             RootChange::Join { request } => Some(request.body.public_key.pairing_code()),
             RootChange::ClaimSeat { device, .. } => Some(device.public_key.pairing_code()),
         };
-        match code {
-            Some(code) => format!("{} (pairing code {code})", self.what()),
-            None => self.what(),
+        let custody = match &self.change {
+            RootChange::Device { change } => match &change.body.op {
+                DeviceOp::Add { device } => device.custody.map(custody_word),
+                DeviceOp::Remove { .. } => None,
+            },
+            RootChange::Join { .. } | RootChange::ClaimSeat { .. } => None,
+        };
+        match (custody, code) {
+            (Some(custody), Some(code)) => {
+                format!("{} ({custody} key, pairing code {code})", self.what())
+            }
+            (None, Some(code)) => format!("{} (pairing code {code})", self.what()),
+            (_, None) => self.what(),
         }
     }
 
@@ -323,6 +333,15 @@ pub struct SignRun {
     /// Each held change that could not be signed any more, and why (the member left, the device was
     /// revoked, the joiner is in by now).
     pub dropped: Vec<(PendingRootChange, String)>,
+}
+
+/// How a prompt names where a key it adds is kept.
+fn custody_word(custody: agency_proto::Custody) -> &'static str {
+    match custody {
+        agency_proto::Custody::Hardware => "hardware",
+        agency_proto::Custody::Browser => "browser",
+        agency_proto::Custody::File => "file",
+    }
 }
 
 /// The words of the presence prompt for `held`: how many, the org, and every one of them (at most

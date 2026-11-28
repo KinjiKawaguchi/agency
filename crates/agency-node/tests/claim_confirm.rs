@@ -91,6 +91,11 @@ async fn confirming_with_the_right_pairing_code_makes_the_member_the_guest_and_t
     assert_eq!(carol.devices.len(), 1);
     assert_eq!(carol.devices[0].public_key, phone().public());
     assert_eq!(carol.devices[0].label, "Firefox on Windows");
+    assert_eq!(
+        carol.devices[0].custody,
+        Some(agency_proto::Custody::Browser),
+        "a claim link is redeemed in a browser, and the root writes its key's custody so"
+    );
     assert!(doc.body.seats.iter().all(|one| one.id != id("carol")));
     assert_eq!(
         guests::admit(&alice.node, CAROL).expect("the guest").member,
