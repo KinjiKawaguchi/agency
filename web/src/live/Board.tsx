@@ -3,6 +3,8 @@ import type { PersonStatus, WorkItem } from '../api/teamview'
 import { useI18n } from '../i18n'
 import { Face } from '../people/Face'
 import { presenceOf } from '../people/state'
+import '../i18n/areas/people'
+import '../i18n/areas/live'
 
 /** How many of the work items an agent holds are shown: those in progress (up to this many), or else the one next in line. */
 const ITEMS_SHOWN = 2

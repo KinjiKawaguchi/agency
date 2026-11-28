@@ -114,8 +114,14 @@ fn a_definition_in_units_round_trips_and_is_valid_in_its_shape() {
 }
 
 #[test]
-fn this_release_does_not_take_a_definition_in_units_yet() {
-    assert!(acme().validate().unwrap_err().contains("does not take yet"));
+fn a_definition_in_units_is_taken_by_this_release_and_named_by_its_capability() {
+    assert_eq!(acme().validate(), Ok(()));
+    let used = crate::about::Capability::used_by(&acme());
+    assert!(
+        used.contains(&crate::about::Capability::OrgUnits),
+        "{used:?}"
+    );
+    assert!(crate::about::Capability::ALL.contains(&crate::about::Capability::OrgUnits));
 }
 
 #[test]

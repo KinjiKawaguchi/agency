@@ -8,6 +8,8 @@ import { formatDuration } from '../evaluation/duration'
 import { Skeleton } from '../shared/Skeleton'
 import type { TaggedEvent } from './stream'
 import { binsOf, countsOf, medianOf } from './merges'
+import '../i18n/areas/evaluation'
+import '../i18n/areas/live'
 
 /** How long a tile stays lit after a merge. */
 const LANDED_MS = 2_600

@@ -2,6 +2,7 @@ import type { EvaluationSummary } from '../api/evaluationApi'
 import { useI18n } from '../i18n'
 import { formatDuration } from './duration'
 import { allMerged } from './series'
+import '../i18n/areas/evaluation'
 
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (

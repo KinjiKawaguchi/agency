@@ -4,6 +4,8 @@ import { Face } from '../people/Face'
 import { Skeleton } from '../shared/Skeleton'
 import type { Team } from '../api/teams'
 import type { AgentNode, DepartmentNode, Mine, OrgNode, PersonNode, TeamNode } from './tree'
+import '../i18n/areas/overview'
+import '../i18n/areas/org'
 
 /** The requests that are the viewer's, in the overview's words: the same number in every chart. */
 export function Waiting({ count }: { count: Mine }) {

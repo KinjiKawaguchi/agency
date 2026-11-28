@@ -4,6 +4,7 @@ import { useI18n } from '../i18n'
 import { Face } from './Face'
 import { personOf } from './viewer'
 import { blockedWork, inProgress } from './work'
+import '../i18n/areas/people'
 
 function EtaText({ item }: { item: WorkItem }) {
   const { t, fmt } = useI18n()

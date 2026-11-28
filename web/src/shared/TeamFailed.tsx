@@ -4,6 +4,7 @@ import { POLL_MS, TEAM_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import { useI18n } from '../i18n'
 import { useSecondsUntil } from './useCountdown'
+import '../i18n/areas/overview'
 
 interface Props {
   org: string

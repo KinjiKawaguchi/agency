@@ -1,0 +1,13 @@
+// Every area, for a test that renders a part of the app without the page that loads its words.
+import './core'
+import './overview'
+import './people'
+import './org'
+import './chart'
+import './costs'
+import './members'
+import './history'
+import './outcomes'
+import './metrics'
+import './evaluation'
+import './live'
