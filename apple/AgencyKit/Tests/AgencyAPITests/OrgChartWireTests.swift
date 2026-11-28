@@ -36,6 +36,19 @@ struct OrgChartWireTests {
         #expect(try decode(#"{"org":"a","label":"A","version":1,"units":[],"members":[]}"#).head == nil)
     }
 
+    @Test("the shape of the org is 2, 1 or missing as the node says it, and a form the app cannot read is no shape rather than a failure")
+    func shape() throws {
+        let head = #"{"org":"a","label":"A","version":1,"units":[],"members":[]"#
+        #expect(try decode(head + #","shape":2}"#).isInUnits)
+        #expect(try decode(head + #","shape":1}"#).shape?.number == 1)
+        #expect(try !decode(head + #","shape":1}"#).isInUnits)
+        #expect(try decode(head + "}").shape == nil)
+        #expect(try !decode(head + "}").isInUnits)
+        #expect(try !decode(head + #","shape":"two"}"#).isInUnits)
+        #expect(try !decode(head + #","shape":null}"#).isInUnits)
+        #expect(try JSONDecoder().decode(OrgChartAnswer.self, from: Fixtures.sample("orgchart")).shape == nil, "the node's sample says no shape yet")
+    }
+
     @Test("a member's kind the app does not know is read as unknown, and never as a person or an agent")
     func unknownKind() throws {
         let chart = try decode(#"{"org":"a","label":"A","version":1,"units":[],"members":[{"id":"x","label":"X","kind":"robot","heads":[]}]}"#)
