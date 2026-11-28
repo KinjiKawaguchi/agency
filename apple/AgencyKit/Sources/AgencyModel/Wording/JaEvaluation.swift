@@ -36,7 +36,7 @@ extension Ja {
         /// The pull requests without a team (`docs/glossary.md`, チームのないプルリクエスト), in the web's words (`web/src/i18n/ja/evaluation.ts`).
         public enum WithoutTeam {
             public static let title = "チームのないプルリクエスト"
-            public static let lead = "複数のチームが共有するリポジトリにマージされ、閉じたイシューに Team の値がないもの、またはイシューを閉じていないものです。どのチームの数字にも入らず、ここで 1 件ずつ数えます。イシューを作るときに Team の欄を設定してください。"
+            public static let lead = "複数のチームが共有するリポジトリにマージされ、閉じたイシューにチームの欄の値がないもの、またはイシューを閉じていないものです。どのチームの数字にも入らず、ここで 1 件ずつ数えます。イシューを作るときにチームの欄を設定してください。"
             public static let repository = "リポジトリ"
             public static let merged = "マージ"
             public static let byType = "種類別"
