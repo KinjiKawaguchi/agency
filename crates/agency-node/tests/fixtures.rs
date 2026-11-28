@@ -433,6 +433,7 @@ async fn evaluation_answer(alice: &Running) -> Value {
             run("a1", "2026-11-23T15:00:00Z", Verdict::Failed),
             run("a2", "2026-11-23T16:00:00Z", Verdict::Passed),
         ],
+        age: None,
     };
     alice.delivery.0.lock().unwrap().facts = Some(Ok(facts));
     alice

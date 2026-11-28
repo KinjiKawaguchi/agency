@@ -585,7 +585,7 @@ JSON を 1 つ出力します。`source` が使う資金源、`env` がセッシ
 
   ノードに必要なログインは、そのホスト名のものです。ノードを動かすアカウントで `gh auth login --hostname git.example.com` を実行します。下の助言も同じです。ホスト名を書かないチームと `github.com` のチームは、これまでどおりに読みます。下の表の「the GitHub host the team names」で始まる理由は、そのホスト名を出しません。理由は、そのチームを読むすべての人に届くからです。
 - `delivery.repos` には、`owner/name` の形のリポジトリを最大 50 件まで、同じものを 2 度（大文字小文字は区別しません）書かずに並べます。そうでないと、ノードは起動時に止まり、`teams[n].delivery.repos` を挙げて知らせます。2 つ以上のリポジトリで働くチームには、リポジトリごとの数も表示されます（`byRepository`。[protocol.md](protocol.md#evaluation) を参照）。
-- ノードは、そのマシンの `gh` のログインで、読み取りだけを行って GitHub を読みます。使うのは `gh api` の読み取りだけです（マージされた PR、その PR が閉じる Issue と、そのラベルとボードの単一選択のフィールド（「Work type」と、チームを表すフィールド）、その Issue がボードで In Progress に動いた時刻の GraphQL クエリ、デフォルトブランチのワークフロー実行の読み取り）。トークンは保持せず、設定にも書きません。`gh` が入っていて、launchd の LaunchAgent か systemd のユニットの `PATH`（「launchd で動かす」を参照）にあり、ノードを動かすアカウントでログインしている（`gh auth login`）必要があります。`GH_HOST` など `gh` の環境変数は、`gh` のとおりに働きます。
+- ノードは、そのマシンの `gh` のログインで、読み取りだけを行って GitHub を読みます。使うのは `gh api` の読み取りだけです（マージされた PR、その PR が閉じる Issue と、そのラベルとボードの単一選択のフィールド（「Work type」と、チームを表すフィールド）、その Issue がボードで In Progress に動いた時刻の GraphQL クエリ、デフォルトブランチのワークフロー実行の読み取り）。トークンは保持せず、設定にも書きません。読んだものはリポジトリごとにメモリに保ちます（ディスクには書きません）。10 分より新しい数字はそのまま返し、それより古い数字は 1 日まで、すぐ返しながらノードが読み直します。返す数字には、読んだ時刻（`readAt`）が付くので、読み終えたものを画面が待つことはありません。ノードを起動した直後の、忙しいリポジトリの最初の読み取りには数十秒かかります。そのとき画面は、長くても 20 秒後に、各チームを「GitHub から数字をまだ読んでいます。少し待ってからもう一度お試しください」という理由で数字なしとして示し、読み取りは続くので、次に見るときには数字があります。`gh` が入っていて、launchd の LaunchAgent か systemd のユニットの `PATH`（「launchd で動かす」を参照）にあり、ノードを動かすアカウントでログインしている（`gh auth login`）必要があります。`GH_HOST` など `gh` の環境変数は、`gh` のとおりに働きます。
 - 読み取りしかできないログインを使うほうが安全です。`gh auth login --with-token` に、リポジトリの Pull request、Issue、Actions、メタデータへの読み取り権限と、プロジェクト（Issue が In Progress に動いた時刻のため）への読み取り権限をもつ、きめ細かいトークンを渡します。
 - 1 つのリポジトリに複数のチーム（たとえば 1 つの組織のノードのチーム、Web のチーム、Apple のチーム）がマージするときは、どのチームもリポジトリ全体の数を表示してしまいます。Issue がどのチームのものかを表す単一選択のフィールド（たとえば `Team`。選択肢はチームごと）をボードに作り、Issue に設定して、各チームの `delivery` に、そのフィールドの名前とチーム自身の選択肢を書きます。
 
@@ -605,6 +605,7 @@ JSON を 1 つ出力します。`source` が使う資金源、`env` がセッシ
 | no repositories are configured for this team | チームが動いているノードで、チームに `delivery` を足します。 |
 | the GitHub CLI (gh) is not installed on the team's node | 入れて、LaunchAgent やユニットの `PATH` にそのディレクトリを入れます。 |
 | the GitHub CLI (gh) on the team's node is not logged in | そのノードを動かすアカウントで `gh auth login` を実行します。 |
+| the numbers are still being read from GitHub; ask again in a moment | 異常ではありません。忙しいリポジトリの最初の読み取りには数十秒かかり、画面が待つのをやめたあとも続きます。1 分ほどしてからもう一度見ます。 |
 | GitHub's rate limit is used up for now | 待ちます。ノードは 10 分後にもう一度尋ねます。 |
 | GitHub did not answer in time, or did not answer the request | そのマシンのネットワークと、ログインがリポジトリを読めることを確かめます。 |
 | the GitHub CLI (gh) on the team's node is not logged in to the GitHub host the team names | そのノードを動かすアカウントで `gh auth login --hostname <ホスト名>` を実行します。 |

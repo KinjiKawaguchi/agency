@@ -77,6 +77,7 @@ fn facts() -> DeliveryFacts {
             run("abc", "2026-11-23T10:00:00Z", Verdict::Failed),
             run("def", "2026-11-23T12:00:00Z", Verdict::Passed),
         ],
+        age: None,
     }
 }
 

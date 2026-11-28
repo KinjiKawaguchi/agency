@@ -529,7 +529,25 @@ pub trait DeliverySource: Send + Sync {
         site: &DeliverySite,
         since: OffsetDateTime,
     ) -> Result<DeliveryFacts, DeliveryError>;
+
+    /// `facts`, waiting at most `wait` for a read that has to be made: a source that keeps what it read answers
+    /// from that, as old as it is (`DeliveryFacts::read_at`), and goes on reading in the background; when nothing
+    /// is kept it fails with [`STILL_BEING_READ`] after `wait`, and the read goes on for the next question. A
+    /// source that keeps nothing waits for the read, as `facts` does.
+    async fn facts_within(
+        &self,
+        site: &DeliverySite,
+        since: OffsetDateTime,
+        wait: std::time::Duration,
+    ) -> Result<DeliveryFacts, DeliveryError> {
+        let _ = wait;
+        self.facts(site, since).await
+    }
 }
+
+/// Why a read of GitHub that is still under way failed: nothing is wrong, the numbers are not there yet.
+pub const STILL_BEING_READ: &str =
+    "the numbers are still being read from GitHub; ask again in a moment";
 
 /// Reads how much of a funding source has been used.
 pub trait FundingSource: Send + Sync {
