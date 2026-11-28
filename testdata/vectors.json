@@ -86,6 +86,21 @@
     "signature": "0Lwjsbg7e72EdiyH88rOIACT81XWZeiNs9Ggg2VZghXOZn06VOtiqTeHe0Jcf6ZFZmLt7CpVe3F0W9sCmznUDg==",
     "signer": "alice"
   },
+  "deviceChangeBrowser": {
+    "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":{\"addedAt\":\"2026-11-24T12:00:00Z\",\"custody\":\"browser\",\"id\":\"d-71857d1d2d3d\",\"label\":\"Tablet\",\"publicKey\":\"VV9GnCIYjpABW92FuIlnjUWfhr349700lxsQubOFhgk=\"},\"op\":\"add\",\"org\":\"acme\"}",
+    "signature": "EyFm1lWcsHm20c7qgnJmoZ+tuCJIB/E5yyRHcL6m8dwzjAX+OTnAK9Xv3fsgaptP9oPebSwfO9BTuaadvBJ6DQ==",
+    "signer": "laptop"
+  },
+  "deviceChangeFile": {
+    "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":{\"addedAt\":\"2026-11-24T12:00:00Z\",\"custody\":\"file\",\"id\":\"d-71857d1d2d3d\",\"label\":\"Tablet\",\"publicKey\":\"VV9GnCIYjpABW92FuIlnjUWfhr349700lxsQubOFhgk=\"},\"op\":\"add\",\"org\":\"acme\"}",
+    "signature": "4bd+sEZD38JPEJ6CSSrBCKJVld12cLX5q2gnF1rW+FHzl5tMOoBtV4JouBaO++h5YSTB83PGar58rdd6DGPdAw==",
+    "signer": "laptop"
+  },
+  "deviceChangeHardware": {
+    "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":{\"addedAt\":\"2026-11-24T12:00:00Z\",\"custody\":\"hardware\",\"id\":\"d-71857d1d2d3d\",\"label\":\"Tablet\",\"publicKey\":\"VV9GnCIYjpABW92FuIlnjUWfhr349700lxsQubOFhgk=\"},\"op\":\"add\",\"org\":\"acme\"}",
+    "signature": "D/cbHe3p5+hWurcr5QpLmKstlILetQsm4/0P+jmQtMsFpJUdCWf5oJhelHEid1QK5wItMinkaehap5T5gcKgCA==",
+    "signer": "laptop"
+  },
   "deviceChangeP256": {
     "add": {
       "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":{\"addedAt\":\"2026-11-24T12:00:00Z\",\"id\":\"tablet\",\"label\":\"Tablet\",\"publicKey\":\"p256:BEKtlx0DfRqyvt/OPxf5fbrRIF6nzHWgT/WC3cpWoL84H9ul5SQtUc52DyfAPhI3nYNy2cHJz5uqsdVYsRfHuQE=\"},\"op\":\"add\",\"org\":\"acme\"}",

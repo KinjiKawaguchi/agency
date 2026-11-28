@@ -175,6 +175,24 @@ pub trait ClaimStore {
     fn remove_claim_for_seat(&self, org: &Id, seat: &Id) -> Result<()>;
 }
 
+/// The messages to agents a team's node took, and its teams' conversations (`conversations`).
+pub trait ConversationStore {
+    /// Whether a message with this id was taken. An id is kept for a message's replay window only
+    /// (`message::REPLAY_WINDOW_SECONDS`): a copy after it is refused as expired before this is asked.
+    fn is_message_taken(&self, id: &EnvelopeId) -> bool;
+    fn record_message_taken(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// Lets an id go again: a message reserved for the runtime that it could not take now is tried anew.
+    fn forget_message_taken(&self, id: &EnvelopeId) -> Result<()>;
+    /// A team's conversations, oldest first.
+    fn conversation(&self, org: &Id, team: &Id) -> Vec<crate::conversations::ConversationRecord>;
+    fn save_conversation(
+        &self,
+        org: &Id,
+        team: &Id,
+        records: &[crate::conversations::ConversationRecord],
+    ) -> Result<()>;
+}
+
 /// The envelopes already applied, for replay protection.
 pub trait AppliedLog {
     fn is_applied(&self, id: &EnvelopeId) -> bool;
@@ -338,6 +356,7 @@ pub trait Store:
     + InviteStore
     + ClaimStore
     + AppliedLog
+    + ConversationStore
     + OutboxStore
     + ReplicaStore
     + DecisionLogStore
@@ -362,6 +381,7 @@ impl<
             + InviteStore
             + ClaimStore
             + AppliedLog
+            + ConversationStore
             + OutboxStore
             + ReplicaStore
             + DecisionLogStore

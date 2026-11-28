@@ -98,6 +98,16 @@ export const membersQuery = (api: ApiClient, org: string) => queryOptions({ quer
 /** An org's chart of people and agents, as the node works it out. */
 export const orgChartQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['org-chart', org], queryFn: () => api.orgChart(org), staleTime: 2 * POLL_MS })
 
+/** What every read of the owner's conversations with agents is keyed under. */
+export const CONVERSATIONS_KEY = ['conversations'] as const
+
+/** The agents the account may talk to. */
+export const conversationsQuery = (api: ApiClient) => queryOptions({ queryKey: CONVERSATIONS_KEY, queryFn: () => api.conversations(), staleTime: 5_000 })
+
+/** One conversation. Read again soon after a change and less often when quiet, while its page is open (`refetchInterval` is the page's). */
+export const conversationQuery = (api: ApiClient, org: string, team: string, talkWith: string) =>
+  queryOptions({ queryKey: [...CONVERSATIONS_KEY, org, team, talkWith], queryFn: () => api.conversation(org, team, talkWith), staleTime: 2_000 })
+
 /** What every read of the owner's tickets is keyed under, so that a decision that changes one makes them all read again. */
 export const TICKETS_KEY = ['tickets'] as const
 

@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { printable } from '../shared/printable'
+import { printable, printableText } from '../shared/printable'
 import './markdown.css'
 
 /** The document title is an h2, so the body's own headings start at h3 and never repeat it. */
@@ -12,6 +12,24 @@ const DEMOTED: Components = {
   h4: ({ node: _node, ...props }) => <h6 {...props} />,
   h5: ({ node: _node, ...props }) => <h6 {...props} />,
   h6: ({ node: _node, ...props }) => <h6 {...props} />,
+}
+
+interface Tree {
+  value?: string
+  children?: Tree[]
+}
+
+/**
+ * Says every character that hides or reorders text, in the text of any node (a heading, a list item, a link's words, a code block), as `?`: line breaks
+ * and tabs stay, so a code block still shows what was written and nothing in it is dropped. An address is not text of the tree and stays as the parser
+ * encoded it, which is more faithful than a `?`. (A remark plugin changes the tree it is given, which is the pipeline's own and made for this call.)
+ */
+function remarkPrintable() {
+  const visit = (node: Tree): void => {
+    if (typeof node.value === 'string') node.value = printableText(node.value)
+    node.children?.forEach(visit)
+  }
+  return visit
 }
 
 /** The text a node of the rendered Markdown holds, without its marks. */
@@ -67,13 +85,13 @@ function ImageAddress({ src, alt }: { src: string | undefined; alt: string | und
 /**
  * Renders a body that an agent wrote (a proposal's document, an agent's reply). Raw HTML in the source is never interpreted (react-markdown escapes
  * it and no HTML plugin is installed), unsafe link schemes such as `javascript:` are dropped, and a link or an image is shown with its full address as
- * text, not as something to click or load.
+ * text, not as something to click or load, and a character that hides or reorders text is shown as `?` wherever the text is (`remarkPrintable`).
  */
 export function Markdown({ source }: { source: string }) {
   return (
     <div className="md">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkPrintable]}
         components={{
           ...DEMOTED,
           a: ({ node: _node, href, children }) => <Address href={href}>{children}</Address>,

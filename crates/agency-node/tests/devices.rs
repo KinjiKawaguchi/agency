@@ -486,3 +486,243 @@ async fn a_version_from_the_roots_node_is_kept_only_if_the_root_signed_it() {
     assert_eq!(after.body.version, before.body.version);
     assert_eq!(after.body.label, "Acme");
 }
+
+#[tokio::test]
+async fn a_device_says_where_it_keeps_its_key_and_the_approver_sees_it() {
+    let (alice, _) = alice().await;
+    let phone = AccountKey::generate();
+    let (status, request) = send(
+        &alice,
+        "/api/devices/requests",
+        &json!({ "label": "iPhone", "publicKey": phone.public().encoded(), "custody": "hardware" }),
+    )
+    .await;
+    assert_eq!(status, 200, "{request}");
+    assert_eq!(request["custody"], "hardware");
+    assert_eq!(
+        request["via"],
+        json!({ "kind": "local" }),
+        "a direct request on the node's machine says so"
+    );
+    let listed = devices(&alice).await;
+    assert_eq!(listed["requests"][0]["custody"], "hardware", "{listed}");
+    let waiting = agency_core::devices::pending_requests(&alice.node).unwrap();
+    assert_eq!(waiting[0].custody, Some(agency_proto::Custody::Hardware));
+
+    let (status, refused) = send(
+        &alice,
+        "/api/devices/requests",
+        &json!({ "label": "x", "publicKey": AccountKey::generate().public().encoded(), "custody": "vault" }),
+    )
+    .await;
+    assert_eq!(
+        status, 400,
+        "a custody the protocol does not name is refused: {refused}"
+    );
+}
+
+#[tokio::test]
+async fn the_account_key_adding_a_hardware_key_is_held_for_the_root_and_a_file_key_is_not() {
+    let (alice, _) = alice().await;
+    let phone = AccountKey::generate();
+    let added = agency_core::devices::add_device_kept(
+        &alice.node,
+        "iPhone",
+        &phone.public(),
+        Some(agency_proto::Custody::Hardware),
+        None,
+    )
+    .await;
+    assert!(
+        matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Pending),
+        "the first phone is held for the root, though alice's root key asks no presence: {added:?}"
+    );
+    let listed = devices(&alice).await;
+    assert_eq!(listed["orgs"][0]["devices"], json!([]), "not added yet");
+
+    let cli = AccountKey::generate();
+    let added = agency_core::devices::add_device_kept(
+        &alice.node,
+        "CLI",
+        &cli.public(),
+        Some(agency_proto::Custody::File),
+        None,
+    )
+    .await;
+    assert!(
+        matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Applied),
+        "{added:?}"
+    );
+    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let (_, kept) = doc
+        .body
+        .device(&id("alice"), &cli.public().device_id())
+        .unwrap();
+    assert_eq!(
+        kept.custody,
+        Some(agency_proto::Custody::File),
+        "the custody is signed into the change"
+    );
+}
+
+/// Alice's org with her phone listed as a hardware key: its add is held for the root and signed.
+async fn with_a_hardware_phone() -> (Running, AccountKey) {
+    let (alice, _) = alice().await;
+    let phone = AccountKey::generate();
+    agency_core::devices::add_device_kept(
+        &alice.node,
+        "iPhone",
+        &phone.public(),
+        Some(agency_proto::Custody::Hardware),
+        None,
+    )
+    .await;
+    let held: Vec<String> = agency_core::pending_root::waiting(&alice.node)
+        .unwrap()
+        .into_iter()
+        .map(|one| one.id)
+        .collect();
+    agency_core::pending_root::sign_held(&alice.node, &id("acme"), &held)
+        .await
+        .unwrap();
+    (alice, phone)
+}
+
+fn approved(
+    phone: &AccountKey,
+    new: &AccountKey,
+    custody: agency_proto::Custody,
+) -> agency_proto::Signed<DeviceChange> {
+    let device = Device::new(
+        new.public().device_id(),
+        "Tablet".into(),
+        new.public(),
+        Timestamp::parse(T0).unwrap(),
+    )
+    .with_custody(custody);
+    let change = DeviceChange {
+        org: id("acme"),
+        account: id("alice"),
+        op: agency_proto::DeviceOp::Add {
+            device: Box::new(device),
+        },
+        at: Timestamp::parse(T0).unwrap(),
+    };
+    Signed::sign(Kind::Device, change, phone.public().device_id(), phone).unwrap()
+}
+
+#[tokio::test]
+async fn an_approver_may_lower_the_custody_a_device_asked_with_but_never_raise_it() {
+    let (alice, phone) = with_a_hardware_phone().await;
+    let tablet = AccountKey::generate();
+    let (status, _) = send(
+        &alice,
+        "/api/devices/requests",
+        &json!({ "label": "Tablet", "publicKey": tablet.public().encoded(), "custody": "browser" }),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let raised = agency_core::devices::submit_device_change(
+        &alice.node,
+        approved(&phone, &tablet, agency_proto::Custody::Hardware),
+    )
+    .await;
+    assert_eq!(
+        raised.unwrap_err().kind,
+        agency_core::ErrorKind::BadRequest,
+        "asked as browser, signed as hardware"
+    );
+    let lowered = agency_core::devices::submit_device_change(
+        &alice.node,
+        approved(&phone, &tablet, agency_proto::Custody::File),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        lowered.outcome,
+        DeviceChangeOutcome::Applied,
+        "a lower custody is signed as written"
+    );
+    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let (_, kept) = doc
+        .body
+        .device(&id("alice"), &tablet.public().device_id())
+        .unwrap();
+    assert_eq!(kept.custody, Some(agency_proto::Custody::File));
+}
+
+#[tokio::test]
+async fn a_requested_device_is_added_with_the_custody_it_asked_with() {
+    let (alice, _) = alice().await;
+    let cli = AccountKey::generate();
+    let (status, _) = send(
+        &alice,
+        "/api/devices/requests",
+        &json!({ "label": "CLI", "publicKey": cli.public().encoded(), "custody": "file" }),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let request = agency_core::devices::pending_requests(&alice.node)
+        .unwrap()
+        .remove(0);
+    let added = agency_core::devices::add_requested_device(&alice.node, &request, None).await;
+    assert!(
+        matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Applied),
+        "{added:?}"
+    );
+    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let (_, kept) = doc
+        .body
+        .device(&id("alice"), &cli.public().device_id())
+        .unwrap();
+    assert_eq!(
+        kept.custody,
+        Some(agency_proto::Custody::File),
+        "the request's custody is signed into the add"
+    );
+}
+
+#[tokio::test]
+async fn a_request_that_states_no_custody_is_a_file_key_and_no_approver_raises_it() {
+    let (alice, phone) = with_a_hardware_phone().await;
+    let tablet = AccountKey::generate();
+    let (status, _) = send(
+        &alice,
+        "/api/devices/requests",
+        &json!({ "label": "Tablet", "publicKey": tablet.public().encoded() }),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let raised = agency_core::devices::submit_device_change(
+        &alice.node,
+        approved(&phone, &tablet, agency_proto::Custody::Hardware),
+    )
+    .await;
+    assert_eq!(
+        raised.unwrap_err().kind,
+        agency_core::ErrorKind::BadRequest,
+        "asked as nothing (a file), signed as hardware"
+    );
+}
+
+#[test]
+fn the_node_terminals_own_request_says_it_came_from_the_nodes_machine() {
+    let root = tempfile::tempdir().unwrap();
+    let data = agency_adapters::files::DataDir::new(root.path().join("node"));
+    data.create_key().unwrap();
+    let account = agency_core::config::Account {
+        id: id("alice"),
+        label: "ALICE".into(),
+    };
+    let config =
+        agency_core::config::NodeConfig::new("http://127.0.0.1:1", "127.0.0.1:1", account, "scrum");
+    agency_core::ports::ConfigStore::save_config(&data, &config).unwrap();
+    let opened = agency_node::open(data, agency_node::Overrides::default()).unwrap();
+    let input = agency_proto::client::DeviceRequestInput {
+        label: "CLI".into(),
+        public_key: AccountKey::generate().public(),
+        custody: Some(agency_proto::Custody::File),
+    };
+    let request = agency_core::devices::request_device(&opened.node, input).unwrap();
+    assert_eq!(request.via, Some(agency_proto::client::RequestVia::Local));
+}
