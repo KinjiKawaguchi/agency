@@ -69,7 +69,10 @@
 .pc-toggle {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-width: 24px;
+  min-height: 24px;
   padding: 2px 0;
   border: 0;
   background: none;
@@ -306,6 +309,66 @@
   }
 
   .pc-toggle {
+    min-width: 44px;
     min-height: 44px;
   }
+}
+
+/* ── The way back up, and the focus ── */
+.pc-crumbs {
+  margin: -8px 0 14px;
+  font-size: 13.5px;
+}
+
+.pc-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pc-crumbs li + li::before {
+  content: '›';
+  margin-right: 6px;
+  color: var(--ink-3);
+}
+
+.pc-crumbs a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pc-crumbs [aria-current='page'] {
+  font-weight: 650;
+}
+
+.pc-teampages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.pc-teampages a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pc-titleline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pc-focus {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.pc-focus:hover {
+  text-decoration-color: currentcolor;
 }

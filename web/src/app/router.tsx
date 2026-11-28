@@ -100,13 +100,14 @@ const nonEmpty = (value: unknown): string | undefined => (typeof value === 'stri
 const orgRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/org',
-  validateSearch: (search: Record<string, unknown>): { org?: string; unit?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { org?: string; unit?: string; team?: string } => ({
     ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
     ...(nonEmpty(search.unit) === undefined ? {} : { unit: nonEmpty(search.unit) }),
+    ...(nonEmpty(search.team) === undefined ? {} : { team: nonEmpty(search.team) }),
   }),
   component: function OrgRoute() {
-    const { org, unit } = orgRoute.useSearch()
-    return <OrgChartPage org={org} unit={unit} />
+    const { org, unit, team } = orgRoute.useSearch()
+    return <OrgChartPage org={org} unit={unit} team={team} />
   },
 })
 const costsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/costs', component: CostsPage })

@@ -54,9 +54,10 @@ test('org chart: departments, teams, agents, and focusing on one department', as
   await expect(chart.getByRole('link', { name: /Backend/ })).toContainText('Waiting for your answer')
   await engineering.click()
   await expect(page).toHaveURL(/unit=engineering/)
-  await expect(page.getByRole('link', { name: 'Back to the whole organization' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Engineering' })).toBeVisible()
   await expect(chart.getByText('Design', { exact: true })).toHaveCount(0)
-  await page.getByRole('link', { name: 'Back to the whole organization' }).click()
+  // The way back up is the breadcrumb: the org is the step above the department.
+  await page.getByRole('navigation', { name: 'Where you are in the chart' }).getByRole('link', { name: 'Acme' }).click()
   await expect(chart.getByRole('link', { name: /Design/ }).first()).toBeVisible()
 })
 
