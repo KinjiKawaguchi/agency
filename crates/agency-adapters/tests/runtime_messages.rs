@@ -155,3 +155,49 @@ async fn a_feed_that_does_not_check_out_is_refused_whole_and_says_no_word_of_it(
         .unwrap_err();
     assert_eq!(error.status, 503);
 }
+
+fn feed_of(entries: usize) -> String {
+    let entries: Vec<String> = (0..entries)
+        .map(|n| format!(r#"{{"id":"c-{n}","at":"2026-11-29T12:00:04Z","kind":"delivered","member":"owner","participant":"lead","message":"a0b1c2d3e4f5061728394a5b6c7d8e9f"}}"#))
+        .collect();
+    format!(
+        r#"{{"result":{{"org":"acme","team":"app","cursor":"c1","truncated":false,"entries":[{}]}}}}"#,
+        entries.join(",")
+    )
+}
+
+#[tokio::test]
+async fn a_feed_is_checked_against_the_limit_the_call_was_made_with() {
+    let fake = taking_messages();
+    fake.answer("conversation", &feed_of(2), 0);
+    let error = CommandRuntime::default()
+        .conversation(&fake.team("app"), None, 1, 0)
+        .await
+        .unwrap_err();
+    assert_eq!(error.status, 503, "two entries for a limit of one");
+    fake.answer("conversation", &feed_of(501), 0);
+    let error = CommandRuntime::default()
+        .conversation(&fake.team("app"), None, 10_000, 0)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.status, 503,
+        "a limit above 500 is asked, and checked, as 500"
+    );
+    fake.answer("conversation", &feed_of(1), 0);
+    let feed = CommandRuntime::default()
+        .conversation(&fake.team("app"), None, 0, 0)
+        .await
+        .unwrap();
+    assert_eq!(
+        feed.entries.len(),
+        1,
+        "a limit of 0 is asked, and checked, as 1"
+    );
+    fake.answer("conversation", &feed_of(500), 0);
+    let feed = CommandRuntime::default()
+        .conversation(&fake.team("app"), None, 10_000, 0)
+        .await
+        .unwrap();
+    assert_eq!(feed.entries.len(), 500);
+}
