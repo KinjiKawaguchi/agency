@@ -10,14 +10,12 @@ use agency_proto::Role;
 use common::{alice, id};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Output, Stdio};
 use tempfile::TempDir;
 
 /// Runs `agency --dir <dir> <args>`, with `stdin` as what is typed (none when it is `None`).
 fn agency(dir: &Path, args: &[&str], stdin: Option<&str>) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_agency"))
-        .arg("--dir")
-        .arg(dir)
+    let mut child = common::agency_in(dir)
         .args(args)
         .stdin(if stdin.is_some() {
             Stdio::piped()
@@ -104,6 +102,14 @@ fn a_team_on_this_node_needs_a_state_directory_and_nothing_changes_without_one()
         None,
     );
     assert!(created.status.success(), "{}", text(&created.stderr));
+    let keys = root.path().join("node-config/agency/root-keys/acme");
+    let kept = std::fs::read_dir(&keys).map_or(0, |found| found.count());
+    assert_eq!(
+        kept,
+        1,
+        "the root key is in the test's own directory ({})",
+        keys.display()
+    );
 
     let args = [
         "team-add", "--org", "acme", "--team", "app", "--label", "App",
