@@ -170,6 +170,13 @@ fn only_an_agent_with_a_well_formed_talk_with_is_offered() {
         None
     );
     assert_eq!(agent(None, PersonKind::Agent).talk_target(), None);
+    for path_breaking in ["..", ".", "lead.2", "-lead"] {
+        assert_eq!(
+            agent(Some(path_breaking), PersonKind::Agent).talk_target(),
+            None,
+            "{path_breaking} would be resolved or cut in a client's URL path"
+        );
+    }
     let wire = serde_json::to_value(agent(Some("lead"), PersonKind::Agent)).unwrap();
     assert_eq!(wire["talkWith"], "lead");
     assert!(serde_json::to_value(agent(None, PersonKind::Agent))
