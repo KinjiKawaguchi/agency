@@ -8,7 +8,8 @@ use crate::node::Node;
 pub use crate::notice::{Notice, NoticeKind};
 use crate::push_devices::check_device;
 use crate::push_events::{
-    decision_candidates, device_candidates, recovery_candidates, root_change_candidates,
+    decision_candidates, device_candidates, recovery_candidates, reply_candidates,
+    root_change_candidates,
 };
 use crate::push_retries::{failure_of, retry_failed, Destination, Retry};
 use crate::views::{mine, runtime_view, Reader, Replica};
@@ -30,6 +31,9 @@ pub const NOTIFIED_KEPT: usize = 1000;
 /// a node that only notified requests: the device requests and refusals it finds the first time are
 /// recorded and not sent, so an upgrade does not announce the past.
 pub(crate) const KINDS_MARKER: &str = "baseline/device-decision";
+/// Marks a notified list that has seen agents' replies. A list without it is from a node that did not tell of
+/// replies: the replies it finds the first time are recorded and not sent, so an upgrade does not announce the past.
+pub(crate) const REPLY_MARKER: &str = "baseline/reply";
 
 /// The least time between two pushes that only wake the iPhones to read the desk. iOS throttles background
 /// pushes, and a few an hour is what Apple advises; a change inside the window goes at its end.
@@ -551,7 +555,8 @@ pub(crate) fn is_hiding_titles(node: &Node) -> bool {
 /// The kind a notified key belongs to, which decides how many of them are kept.
 fn kind_of_key(key: &str) -> u8 {
     match key {
-        KINDS_MARKER => 3,
+        KINDS_MARKER | REPLY_MARKER => 3,
+        _ if key.starts_with("reply/") => 4,
         _ if key.starts_with("device/") => 1,
         _ if key.starts_with("decision/") => 2,
         _ => 0,
@@ -561,7 +566,7 @@ fn kind_of_key(key: &str) -> u8 {
 /// The newest `NOTIFIED_KEPT` keys of each kind, in order, and the marker, so a burst of one kind never
 /// pushes out the keys of another (a request still waiting would be announced again).
 fn trimmed(keys: Vec<String>) -> Vec<String> {
-    let mut seen = [0usize; 4];
+    let mut seen = [0usize; 5];
     let mut kept: Vec<String> = keys
         .into_iter()
         .rev()
@@ -649,10 +654,13 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     let mut others = device_candidates(node, is_hidden);
     others.extend(root_change_candidates(node, is_hidden));
     others.extend(decision_candidates(node, is_hidden));
+    let replies = reply_candidates(node, is_hidden).await;
     let Some(mut notified) = node.store().notified() else {
         let mut keys: Vec<String> = requests.into_iter().map(|one| one.key).collect();
         keys.extend(others.into_iter().map(|one| one.key));
+        keys.extend(replies.into_iter().map(|one| one.key));
         keys.push(KINDS_MARKER.to_owned());
+        keys.push(REPLY_MARKER.to_owned());
         node.store().save_desk_refresh(&DeskRefresh {
             waiting,
             at: clock::format(node.now()),
@@ -673,6 +681,12 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
         notified.push(KINDS_MARKER.to_owned());
     } else {
         candidates.extend(others);
+    }
+    if notified.iter().any(|key| key == REPLY_MARKER) {
+        candidates.extend(replies);
+    } else {
+        notified.extend(replies.into_iter().map(|one| one.key));
+        notified.push(REPLY_MARKER.to_owned());
     }
     let fresh: Vec<Candidate> = candidates
         .iter()
@@ -715,6 +729,22 @@ mod tests {
         assert_eq!(
             decisions[0], "decision/5",
             "the oldest of the kind go first"
+        );
+    }
+
+    #[test]
+    fn a_burst_of_replies_does_not_push_out_a_waiting_requests_key() {
+        let mut keys = vec!["acme/app/r-1".to_owned(), REPLY_MARKER.to_owned()];
+        keys.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("reply/acme/app/y-{n}")));
+        let kept = trimmed(keys);
+        assert!(
+            kept.contains(&"acme/app/r-1".to_owned()),
+            "a request still waiting"
+        );
+        assert!(kept.contains(&REPLY_MARKER.to_owned()), "the marker");
+        assert_eq!(
+            kept.iter().filter(|key| key.starts_with("reply/")).count(),
+            NOTIFIED_KEPT
         );
     }
 }
