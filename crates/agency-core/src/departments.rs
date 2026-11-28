@@ -3,7 +3,7 @@
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::amend;
-use agency_proto::org::{Department, SignedOrg, TeamPlan};
+use agency_proto::org::{Department, SignedOrg, TeamPlan, MAX_WEEKLY_BUDGET_USD};
 use agency_proto::{Id, OrgDefinition};
 
 /// What to change in a department. `None` leaves a field as it is; `Some(None)` clears it.
@@ -134,7 +134,8 @@ pub fn place_team(node: &Node, org: &Id, team: &Id, department: Option<Id>) -> R
 }
 
 /// Sets what the org intends for a team (its plan), or with `None` clears it (the aims with it). The
-/// allocation must add up to 100. Setting a plan keeps the aims the team's plan already has: they are
+/// allocation must add up to 100, and the weekly budget is at most `MAX_WEEKLY_BUDGET_USD` (a plan already signed
+/// with more stays valid; only a new one is held to it). Setting a plan keeps the aims the team's plan already has: they are
 /// changed with `kpis::aim` and `kpis::unaim`, not here.
 pub fn plan_team(node: &Node, org: &Id, team: &Id, plan: Option<TeamPlan>) -> Result<SignedOrg> {
     if let Some(plan) = &plan {
@@ -142,6 +143,12 @@ pub fn plan_team(node: &Node, org: &Id, team: &Id, plan: Option<TeamPlan>) -> Re
         if total != 100 {
             return Err(Error::bad_request(format!(
                 "the allocation adds up to {total}, not 100"
+            )));
+        }
+        if plan.weekly_budget_usd > MAX_WEEKLY_BUDGET_USD {
+            return Err(Error::bad_request(format!(
+                "the weekly budget is {} USD; the most a plan states is {MAX_WEEKLY_BUDGET_USD}",
+                plan.weekly_budget_usd
             )));
         }
     }
