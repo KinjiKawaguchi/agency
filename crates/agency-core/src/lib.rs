@@ -56,6 +56,7 @@ pub mod push_retries;
 pub mod read_auth;
 pub mod readings;
 pub mod recovery;
+pub mod reorganize;
 pub mod routes;
 pub mod seats;
 pub mod ships;

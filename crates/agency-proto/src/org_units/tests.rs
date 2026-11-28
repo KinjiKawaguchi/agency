@@ -111,10 +111,10 @@ fn a_definition_in_units_is_taken_by_this_release_and_named_by_its_capability() 
     assert_eq!(acme().validate(), Ok(()));
     let used = crate::about::Capability::used_by(&acme());
     assert!(
-        used.contains(&crate::about::Capability::OrgUnits),
+        used.contains(&crate::about::Capability::UnitShape),
         "{used:?}"
     );
-    assert!(crate::about::Capability::ALL.contains(&crate::about::Capability::OrgUnits));
+    assert!(crate::about::Capability::ALL.contains(&crate::about::Capability::UnitShape));
 }
 
 #[test]
