@@ -83,4 +83,37 @@ struct TicketsScreenTests {
         let never = TicketsScreenContent(OrgTickets(id: "lab", label: "Lab", answer: nil, readAt: nil, failure: "down"))
         #expect(never.notice == Ja.Tickets.unreadable("down") && !never.isEmpty && never.epicSections.isEmpty)
     }
+
+    @Test("two teams whose harnesses use the same reference keep their own rows: a row is the team's and the reference")
+    func sameRefTwoTeams() {
+        let ticket = Ticket(ref: "x#1", title: "t", status: .next)
+        let team = { (id: String) in TeamTickets(org: "acme", team: id, generatedAt: "2026-11-24T12:00:00Z", epics: [], withoutEpic: [ticket]) }
+        let answer = OrgTicketsAnswer(org: "acme", generatedAt: "2026-11-24T12:00:00Z", teams: [team("app"), team("site")], unavailable: [])
+        let lines = content(answer).looseSections.flatMap(\.lines)
+        #expect(lines.map(\.id) == ["app/x#1", "site/x#1"])
+        #expect(Set(lines.map(\.id)).count == 2, "SwiftUI draws one row per id")
+    }
+
+    @Test("the apps say what the web says: the words are read from the web's Japanese dictionary")
+    func sameWordsAsTheWeb() throws {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { url.deleteLastPathComponent() }
+        let web = try String(contentsOf: url.appendingPathComponent("web/src/i18n/ja/tickets.ts"), encoding: .utf8)
+        func word(_ key: String) -> String? {
+            guard let range = web.range(of: #"\b"# + key + #": '([^']*)'"#, options: .regularExpression) else { return nil }
+            let found = String(web[range])
+            return String(found.dropFirst(key.count + 3).dropLast())
+        }
+        let pairs: [(String, String)] = [
+            ("title", Ja.Tickets.title), ("lead", Ja.Tickets.lead), ("empty", Ja.Tickets.empty), ("epics", Ja.Tickets.epics),
+            ("withoutEpic", Ja.Tickets.withoutEpic), ("notHandedOut", Ja.Tickets.notHandedOut), ("noChildren", Ja.Tickets.noChildren),
+            ("unheld", Ja.Tickets.unheld), ("pullRequests", Ja.Tickets.pullRequests), ("teamsMissing", Ja.Tickets.teamsMissing),
+            ("highest", Ja.Tickets.priority(.highest)), ("high", Ja.Tickets.priority(.high)), ("medium", Ja.Tickets.priority(.medium)),
+            ("low", Ja.Tickets.priority(.low)), ("deferred", Ja.Tickets.priority(.deferred)), ("none", Ja.Tickets.group(.none)),
+            ("backlog", Ja.Tickets.status(.backlog)), ("inProgress", Ja.Tickets.status(.inProgress)), ("done", Ja.Tickets.status(.done)),
+        ]
+        for (key, apps) in pairs {
+            #expect(word(key) == apps, "\(key): the web says \(word(key) ?? "nothing"), the apps \(apps)")
+        }
+    }
 }

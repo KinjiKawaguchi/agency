@@ -9,7 +9,6 @@ use agency_proto::org::printable;
 use agency_proto::{AccountKey, Id, PublicKey};
 use anyhow::{bail, Result};
 use clap::Args;
-use std::io::Write;
 
 /// Adds a device that asked through the web client, after you compare its pairing code. With --cli,
 /// adds this terminal's own device, which `decide` signs with. The account key adds only your first
@@ -48,13 +47,6 @@ impl CliDevice {
             key: &self.key,
         }
     }
-}
-
-fn ask(question: &str) -> bool {
-    print!("{question} [y/N] ");
-    let _ = std::io::stdout().flush();
-    let mut answer = String::new();
-    std::io::stdin().read_line(&mut answer).is_ok() && answer.trim().eq_ignore_ascii_case("y")
 }
 
 fn describe(label: &str, outcome: DeviceChangeOutcome, message: Option<String>) -> String {
@@ -146,7 +138,7 @@ async fn add_requested_device(node: &Node, data: &DataDir) -> Result<()> {
             agency_proto::org::printable(&request.label),
             request.pairing_code
         );
-        if ask(&question) {
+        if crate::prompt::confirm(&question) {
             add_and_report(node, &request.label, &request.public_key, signer.as_ref()).await;
         }
     }
