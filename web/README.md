@@ -54,6 +54,14 @@ Colors are tokens in `src/theme/tokens.css`, each a `light-dark()` pair. The the
 
 Files are grouped by feature: `api/`, `desk/`, `people/`, `markdown/`, `i18n/`, `theme/`, `mock/`, `app/`.
 
+## Weight (`budget.json`, `src/perf/budget.ts`)
+
+`npm run build` weighs what the browser downloads (gzip) and fails when it is over `budget.json`. The budget holds what a person waits for, which is what one page loads, so a feature that adds a screen does not move it:
+
+- `initialJsGzip` and `initialCssGzip`: what every page loads before anything is drawn. Strict: a change that makes it heavier says so here, in the same pull request.
+- `loadGzip` and `loadDefaultGzip`: what loading one lazy chunk takes, which is the chunk and the lazy chunks it imports (`npm run build` prints the number in its last column), by the chunk's name; `loadDefaultGzip` for one that is not named. A new screen is held to its own limit and never to the weight of the other screens. Name a chunk only when its weight is meant to be more (`Markdown`).
+- `totalJsGzip`: a ceiling on all the script, with room on purpose, so that no feature has to move it. It is looked at when a release is made (`docs/releasing.md`); the build notes when the script is past 90% of it.
+
 ## End-to-end tests
 
 `e2e/` runs the built client (`vite preview` with the mock node) in headless Chromium with Playwright. It covers the decision flow, the other screens, language and theme, and takes a screenshot of every screen in light and dark at desktop and phone width into `e2e-screenshots/`. CI runs it on every pull request and keeps the screenshots as the `web-screenshots` artifact.
