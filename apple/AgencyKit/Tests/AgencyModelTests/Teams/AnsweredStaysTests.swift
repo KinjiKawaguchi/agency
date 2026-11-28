@@ -34,6 +34,7 @@ private final class EmptyAccountSource: OverviewSource, OrgChartSource, Evaluati
     func orgPlans(org: String) async throws -> OrgPlans { throw NodeError.http(status: 404, message: nil) }
     func about() async throws -> About { throw NodeError.http(status: 404, message: nil) }
     func budget(org: String, team: String) async throws -> BudgetStatus { throw NodeError.http(status: 404, message: nil) }
+    func orgChart(org: String) async throws -> OrgChartAnswer { throw NodeError.http(status: 404, message: nil) }
 }
 
 /// What a screen reads of a store: whether it has answered, and what it is doing.
