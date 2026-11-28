@@ -23,7 +23,10 @@
       "label": "iPhone",
       "pairingCode": "506e-f187-9d74",
       "publicKey": "Q6cucUQBdi32a2jCbfvfJoKq7J8kdOykYT5CSg+6/Tw=",
-      "requestedAt": "2026-11-24T12:00:00Z"
+      "requestedAt": "2026-11-24T12:00:00Z",
+      "via": {
+        "kind": "local"
+      }
     }
   ]
 }

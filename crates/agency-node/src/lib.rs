@@ -209,6 +209,17 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         .check(&config.url)
         .map_err(anyhow::Error::msg)?;
     let logger = Logger::open(data_dir.join("logs"), config.logging.clone(), clock.clone());
+    // A team's talk setting that is wrong turns messages off for that team only; the node starts and says why.
+    for problem in config
+        .teams
+        .iter()
+        .filter_map(agency_core::config::HostedTeam::talk_problem)
+    {
+        logger.warn(
+            "talk",
+            &format!("messages to its agents are off: {problem}"),
+        );
+    }
     let recorder = Recorder::new(data_dir.join("metrics"), clock.clone());
     let notifier = match overrides.notifier {
         Some(notifier) => notifier,
