@@ -2,15 +2,14 @@
 //! other records about its machine and its org's numbers: the history names each key that signed and every
 //! change to the people of the org, which a member Access lets in has no need to read. It answers what
 //! `agency audit --json` prints, from the same function (`agency_core::audit::org_history`).
-use super::{is_owner_request, refuse, respond, Admitted, ClientApi, Route, Shared};
+use super::{refuse, respond, ClientApi, Route, Shared};
 use agency_core::audit::{org_history_page, HistoryQuery};
 use agency_core::Error;
 use agency_proto::clock;
 use agency_proto::history::{OrgHistory, DEFAULT_LIMIT, MOST_LIMIT};
 use agency_proto::Id;
-use axum::extract::{Extension, Path, Query, Request, State};
+use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
@@ -20,28 +19,12 @@ use std::sync::Arc;
 const HISTORY: &str = "/api/orgs/{org}/history";
 
 /// The routes below.
-pub(super) const ROUTES: &[Route] = &[Route::get(HISTORY).reported()];
+pub(super) const ROUTES: &[Route] = &[Route::get(HISTORY)
+    .reported()
+    .owner_only("only the node's owner may read the org's history")];
 
-/// Lets the owner through and refuses everyone else.
-async fn require_owner(
-    State(api): Shared,
-    Extension(admitted): Extension<Admitted>,
-    request: Request,
-    next: Next,
-) -> Response {
-    if !is_owner_request(&api, &admitted) {
-        return refuse(
-            StatusCode::FORBIDDEN,
-            "only the node's owner may read the org's history",
-        );
-    }
-    next.run(request).await
-}
-
-pub(super) fn routes(api: Arc<ClientApi>) -> Router<Arc<ClientApi>> {
-    Router::new()
-        .route(HISTORY, get(get_history))
-        .route_layer(middleware::from_fn_with_state(api, require_owner))
+pub(super) fn routes() -> Router<Arc<ClientApi>> {
+    Router::new().route(HISTORY, get(get_history))
 }
 
 /// The versions of the org this node keeps, oldest first: those signed at or after `since` (RFC 3339), above
