@@ -4,7 +4,7 @@
 // optional field the node leaves out stays left out. A screen can then rely on every type being there.
 import { EFFORT_TYPES, PULL_REQUEST_TYPES } from './evaluationApi'
 import type { TokenCounts } from './clientApi'
-import type { DayEffort, DayEvaluation, Effort, EffortType, Evaluation, EvaluationSummary, MergedCounts, NewFeatureSummary, ParticipantEvaluation, RepositoryEvaluation, TeamEffort, TeamEvaluation, TeamUnavailable } from './evaluationApi'
+import type { DayEffort, DayEvaluation, Effort, EffortType, Evaluation, EvaluationSummary, MergedCounts, NewFeatureSummary, OrgWithoutTeam, ParticipantEvaluation, RepositoryEvaluation, TeamEffort, TeamEvaluation, TeamUnavailable, WithoutTeamRepository } from './evaluationApi'
 
 /** The answer is not what the route promises. The client turns it into a 503, "could not answer", shown in place. */
 export class MalformedAnswer extends Error {
@@ -120,12 +120,24 @@ function repository(raw: unknown): RepositoryEvaluation {
   return { repo: text(given.repo, 'repository'), summary: summary(given.summary) }
 }
 
+/** The pull requests of one repository that count for no team: counts like a summary's, and the reverts apart. */
+function withoutTeamRepository(raw: unknown): WithoutTeamRepository {
+  const given = asObject(raw)
+  return { repo: text(given.repo, 'repository'), merged: counts(given.merged, 'merged'), reverts: amount(given.reverts, 'reverts') }
+}
+
+function orgWithoutTeam(raw: unknown): OrgWithoutTeam {
+  const given = asObject(raw)
+  return { merged: counts(given.merged, 'merged'), reverts: amount(given.reverts, 'reverts'), byRepository: asList(given.byRepository).map(withoutTeamRepository) }
+}
+
 export function readEvaluation(raw: unknown): Evaluation {
   const given = asObject(raw)
   const teams: TeamEvaluation[] = asList(given.teams).map((one) => {
     const team = asObject(one)
     const participants = asList(team.participants).map(participant)
     const byRepository = asList(team.byRepository).map(repository)
+    const withoutTeam = asList(team.withoutTeam).map(withoutTeamRepository)
     return {
       team: text(team.team, 'team'),
       ...periodOf(team),
@@ -136,9 +148,13 @@ export function readEvaluation(raw: unknown): Evaluation {
       ...present('unattributedMerged', optionalAmount(team.unattributedMerged, 'merged')),
       // Only a team that merged into two or more repositories has them: for one, they are left out, and stay left out here.
       ...(byRepository.length > 0 ? { byRepository } : {}),
+      // Only a team that shares its repositories has them, and only when some pull request has no team: otherwise left out.
+      ...(withoutTeam.length > 0 ? { withoutTeam } : {}),
     }
   })
-  return { ...header(given), teams }
+  // The org's part, each pull request once: left out when no team has one, and it stays left out here.
+  const withoutTeam = given.withoutTeam === undefined ? {} : { withoutTeam: orgWithoutTeam(given.withoutTeam) }
+  return { ...header(given), teams, ...withoutTeam }
 }
 
 function tokens(raw: unknown): TokenCounts {

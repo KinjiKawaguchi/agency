@@ -645,6 +645,48 @@ mod tests {
     }
 
     #[test]
+    fn pull_requests_without_a_team_are_checked_by_team_and_in_the_orgs_part() {
+        let acme = acme();
+        assert_eq!(sample().check(&acme, 14), Ok(()), "the sample has them");
+        let refused = |edit: &dyn Fn(&mut Evaluation)| {
+            let mut report = sample();
+            edit(&mut report);
+            report.check(&acme, 14).unwrap_err()
+        };
+        assert!(refused(&|r| r.teams[0].without_team[0].repo = "app".into()).contains("owner/name"));
+        assert!(refused(&|r| r.teams[0].without_team.reverse()).contains("out of order"));
+        assert!(refused(&|r| {
+            r.teams[0].without_team[0].merged = MergedCounts::default();
+        })
+        .contains("has none"));
+        // The org's part: left out while a team lists some, not the first team's list, or adding up wrong.
+        assert!(refused(&|r| r.without_team = None).contains("left out"));
+        assert!(
+            refused(&|r| r.without_team.as_mut().unwrap().by_repository[0].merged.fix += 1)
+                .contains("not the first team's")
+        );
+        assert!(
+            refused(&|r| r.without_team.as_mut().unwrap().merged.chore += 1)
+                .contains("do not add up")
+        );
+        assert!(
+            refused(&|r| r.without_team.as_mut().unwrap().reverts += 1).contains("do not add up")
+        );
+        // A second team that lists a repository the first lists differently does not change the org's part,
+        // which is the first team's.
+        let mut report = sample();
+        report.teams[1].without_team = vec![WithoutTeamRepository {
+            repo: "acme/app".into(),
+            merged: MergedCounts {
+                fix: 9,
+                ..MergedCounts::default()
+            },
+            reverts: 0,
+        }];
+        assert_eq!(report.check(&acme, 14), Ok(()));
+    }
+
+    #[test]
     fn more_new_features_than_pull_requests_merged_is_refused() {
         let acme = acme();
         let mut report = sample();

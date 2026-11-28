@@ -5,6 +5,7 @@ import type { EvaluationSummary } from "./EvaluationSummary.js";
 import type { Id } from "./Id.js";
 import type { ParticipantEvaluation } from "./ParticipantEvaluation.js";
 import type { RepositoryEvaluation } from "./RepositoryEvaluation.js";
+import type { WithoutTeamRepository } from "./WithoutTeamRepository.js";
 
 export type TeamEvaluation = { team: Id, 
 /**
@@ -31,4 +32,12 @@ unattributedMerged?: number,
  * The summary of each repository that had a merged pull request or a CI run in the period, by name; left
  * out unless at least two had, since one would repeat the team's summary.
  */
-byRepository?: Array<RepositoryEvaluation>, };
+byRepository?: Array<RepositoryEvaluation>, 
+/**
+ * For a team that shares its repositories with others (its `delivery` names the board's team field), the
+ * pull requests merged in the period that count for no team, by repository name, in order: they are in
+ * no team's `summary`. With a team's own `merged` and `reverts` they add up, for each type, to every pull
+ * request merged in those repositories. Left out when the team names no team field or none is without a
+ * team.
+ */
+withoutTeam?: Array<WithoutTeamRepository>, };
