@@ -333,6 +333,8 @@ pub struct SignRun {
     /// Each held change that could not be signed any more, and why (the member left, the device was
     /// revoked, the joiner is in by now).
     pub dropped: Vec<(PendingRootChange, String)>,
+    /// Each held change this node may not sign, and why: it stays held, for a node that may (`cannot_sign_here`).
+    pub waiting: Vec<(PendingRootChange, &'static str)>,
 }
 
 /// How a prompt names where a key it adds is kept.
@@ -381,7 +383,21 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
     if held.is_empty() {
         return Ok(SignRun::default());
     }
-    let run = run_signatures(node, &current, &held)?;
+    let (held, waiting): (Vec<PendingRootChange>, Vec<PendingRootChange>) = held
+        .into_iter()
+        .partition(|one| cannot_sign_here(node, &current, one).is_none());
+    let waiting: Vec<(PendingRootChange, &'static str)> = waiting
+        .into_iter()
+        .filter_map(|one| cannot_sign_here(node, &current, &one).map(|why| (one, why)))
+        .collect();
+    if held.is_empty() {
+        return Ok(SignRun {
+            waiting,
+            ..SignRun::default()
+        });
+    }
+    let mut run = run_signatures(node, &current, &held)?;
+    run.waiting = waiting;
     for (one, doc) in &run.signed {
         // A claim's sign-in is kept before its version is published, as `host_seat` does; the claim is marked confirmed
         // only once the version is out, so a failure in between leaves what `claims::confirm` recognises and marks.
@@ -402,6 +418,27 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
         settle(node, one, None)?;
     }
     Ok(run)
+}
+
+/// Why this node may not sign a held change, or `None` when it may. A change that adds or removes a key kept better than
+/// the key that signed it (key custody) is held so that only the root's presence approves it, so it is signed only where
+/// signing asks the platform for presence (a keychain root key, not the account key and not a key in a file), whatever
+/// else this node signs without it (RED-55). Elsewhere it waits, and the owner is told where it can be signed.
+pub fn cannot_sign_here(
+    node: &Node,
+    current: &SignedOrg,
+    one: &PendingRootChange,
+) -> Option<&'static str> {
+    let needs_presence = match &one.change {
+        RootChange::Device { change } => {
+            agency_proto::device::custody_needs_presence(&current.body, change).is_some()
+        }
+        RootChange::Join { .. } | RootChange::ClaimSeat { .. } => false,
+    };
+    (needs_presence && !must_hold(node, current)).then_some(
+        "it adds or removes a key held apart from files, which is signed only after the platform's presence check, and this \
+         node signs its root versions without one: sign it where the org's root key is in the keychain",
+    )
 }
 
 fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) -> Result<SignRun> {
