@@ -18,6 +18,12 @@ pub struct Replica {
     /// reported them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answers_for: Vec<AnswersFor>,
+    /// This node's account owns the team on that node, and may write to its agents, as the team's node reported it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub may_message: bool,
+    /// With `may_message`: the key custodies the team's node takes messages from; empty while it takes none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub takes_custody: Vec<agency_proto::Custody>,
     /// How many reads in a row have failed; 0 once one succeeds. The next read waits as the outbox does
     /// (`outbox::BACKOFF_SECONDS`), counted from `tried_at`.
     #[serde(default, skip_serializing_if = "is_zero")]

@@ -1,0 +1,84 @@
+//! A team's node tells its owner's home node, in the view's answer, that the owner may write to its agents and which key
+//! custodies it takes messages from (`talk.custody`), so that a client says before anyone writes whether a device can
+//! (RED-77). A wrong setting takes none, and a reader who is not the owner is told neither.
+mod common;
+
+use agency_adapters::peers::read_headers;
+use agency_core::config::{HostedTeam, RuntimeCommand};
+use agency_core::outbox::deliver_due;
+use agency_core::read_auth::sign_read;
+use agency_core::views::refresh;
+use agency_proto::view::FederatedView;
+use agency_proto::Custody;
+use common::{alice, id, joined, joined_bob, memory_runtime, node, Running};
+use reqwest::Client;
+
+/// Alice's node, and bob's, which runs `web` for her with `custody` as its `talk.custody` (none: the default).
+async fn web_on_bob(custody: Option<Vec<Custody>>) -> (Running, Running) {
+    let (alice, _) = alice().await;
+    let (runtime, _) = memory_runtime();
+    let bob = joined(&alice, node("bob", runtime).await).await;
+    bob.node
+        .update_config(|config| {
+            let command = RuntimeCommand::of(vec!["/nonexistent".into()]);
+            let team = HostedTeam::new(id("acme"), id("web"), id("alice"), command);
+            config.teams.push(match custody {
+                Some(custody) => team.with_talk_custody(custody),
+                None => team,
+            })
+        })
+        .unwrap();
+    let web = agency_proto::org::TeamPlace::new(id("web"), "Web", bob.url());
+    agency_core::orgs::add_team(&alice.node, &id("acme"), web).unwrap();
+    deliver_due(&alice.node).await.unwrap();
+    (alice, bob)
+}
+
+async fn kept(alice: &Running) -> agency_core::views::Replica {
+    refresh(&alice.node).await.unwrap();
+    alice
+        .node
+        .store()
+        .load_replica(&id("acme"), &id("web"))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn the_owners_home_node_learns_that_the_team_takes_hardware_keys_only_by_default() {
+    let (alice, _bob) = web_on_bob(None).await;
+    let replica = kept(&alice).await;
+    assert!(replica.error.is_none(), "{replica:?}");
+    assert!(replica.may_message);
+    assert_eq!(replica.takes_custody, [Custody::Hardware]);
+}
+
+#[tokio::test]
+async fn a_team_that_takes_browsers_too_says_so_and_a_wrong_setting_takes_none() {
+    let (alice, _bob) = web_on_bob(Some(vec![Custody::Hardware, Custody::Browser])).await;
+    assert_eq!(
+        kept(&alice).await.takes_custody,
+        [Custody::Hardware, Custody::Browser]
+    );
+    let (alice, _bob) = web_on_bob(Some(vec![Custody::File])).await;
+    let replica = kept(&alice).await;
+    assert!(
+        replica.may_message,
+        "the owner still may, and is told the team takes no key now"
+    );
+    assert!(replica.takes_custody.is_empty());
+}
+
+#[tokio::test]
+async fn a_reader_who_is_not_the_owner_is_told_neither() {
+    let (alice, _) = alice().await;
+    let bob = joined_bob(&alice).await;
+    let path = "/fed/v1/teams/acme/app/view";
+    let auth = sign_read(bob.node.key(), &id("bob"), "GET", path, bob.node.now());
+    let mut request = Client::new().get(format!("{}{path}", alice.url()));
+    for (name, value) in read_headers(&auth) {
+        request = request.header(name, value);
+    }
+    let answer: FederatedView = request.send().await.unwrap().json().await.unwrap();
+    assert!(!answer.may_message);
+    assert!(answer.takes_custody.is_empty());
+}
