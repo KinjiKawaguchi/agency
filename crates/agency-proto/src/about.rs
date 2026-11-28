@@ -173,6 +173,7 @@ capabilities! {
     ClaimLinks "claimLinks" "A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim`.";
     ViewUnchanged "viewUnchanged" "A team's view read with a tag (`ETag`, `If-None-Match`): `304` with no body when it did not change.";
     OrgUnits "orgUnits" "The org definition written in units (`shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind`, `seats[].unit`), and the version that moves an org to it.";
+    Tickets "tickets" "A team's tickets: `GET /api/orgs/<org>/tickets` and the federation read of it.";
 }
 
 impl Capability {

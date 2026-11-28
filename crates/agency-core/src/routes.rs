@@ -52,6 +52,11 @@ pub fn activity(org: &Id, team: &Id, since: &Timestamp, limit: u32) -> String {
     format!("/fed/v1/teams/{org}/{team}/activity?since={since}&limit={limit}")
 }
 
+/// A team's tickets: no query, so the signature covers the whole path.
+pub fn tickets(org: &Id, team: &Id) -> String {
+    format!("/fed/v1/teams/{org}/{team}/tickets")
+}
+
 /// The query is part of the signed path, so a signature for one range cannot read another.
 pub fn usage(org: &Id, team: &Id, days: u32) -> String {
     format!("/fed/v1/teams/{org}/{team}/usage?days={days}")
