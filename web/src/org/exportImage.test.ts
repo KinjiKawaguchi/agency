@@ -26,6 +26,13 @@ describe('buildChartSvg', () => {
     expect(svg).toContain('xmlns="http://www.w3.org/1999/xhtml"')
   })
 
+  it('leaves out a control marked as not in the image, and keeps what is around it', () => {
+    const { svg } = buildChartSvg(chartOf('<li><span>App lead</span><a href="/talk/acme/app/lead" data-not-in-image="">Talk to</a></li>', 100, 50), { background: '#fff', pseudoStyle: none })
+    expect(svg).toContain('App lead')
+    expect(svg).not.toContain('Talk to')
+    expect(svg).not.toContain('/talk/')
+  })
+
   it('writes the computed style of every element inline and drops the classes, which the image has no sheet for', () => {
     const { svg } = buildChartSvg(chartOf('<p style="font-weight: 700">Acme</p>', 100, 50), { background: '#fff', pseudoStyle: none })
     expect(svg).toMatch(/style="[^"]*color:\s*(red|rgb\(255, 0, 0\))/)

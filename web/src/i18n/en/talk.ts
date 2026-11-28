@@ -8,6 +8,8 @@ export const talk = {
   missing: (org: string, team: string) => `${org} / ${team}`,
   list: 'Agents',
   open: (label: string) => `Open the conversation with ${label}`,
+  talkTo: 'Talk to',
+  talkToNamed: (label: string) => `Talk to ${label}`,
   awaitingReply: 'Waiting for a reply',
   last: (kind: 'message' | 'reply', when: string) => (kind === 'message' ? `You wrote ${when}` : `It replied ${when}`),
   noConversation: 'Nothing written yet',
