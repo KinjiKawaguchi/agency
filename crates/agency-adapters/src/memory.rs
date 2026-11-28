@@ -145,6 +145,9 @@ pub struct MemoryRuntimeState {
     pub activity: Option<Vec<ActivityEvent>>,
     /// What `activity` was asked for: `since` and `limit`.
     pub activity_asked: Vec<(Timestamp, u32)>,
+    /// What `tickets` answers, given as the asked team's; `None` answers 404, as a runtime that does not
+    /// report tickets.
+    pub tickets: Option<Result<agency_proto::tickets::Tickets, RuntimeError>>,
 }
 
 #[derive(Clone, Default)]
@@ -228,6 +231,12 @@ impl TeamRuntime for MemoryRuntime {
         let waiting = match decision.kind {
             EnvelopeKind::Answer => &state.requests,
             EnvelopeKind::Judge => &state.pending,
+            EnvelopeKind::Prioritize => {
+                return Err(RuntimeError {
+                    status: 400,
+                    message: "a priority is not a decision of `decide`".into(),
+                })
+            }
         };
         if !waiting.iter().any(|(id, _)| id == &decision.target) {
             return Err(RuntimeError {
@@ -266,6 +275,22 @@ impl TeamRuntime for MemoryRuntime {
         metrics.ok_or_else(|| RuntimeError {
             status: 404,
             message: "the memory runtime does not report participant metrics".into(),
+        })
+    }
+
+    async fn tickets(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_proto::tickets::Tickets, RuntimeError> {
+        let state = self.0.lock().map_err(|_| poisoned())?;
+        let answer = state.tickets.clone().ok_or_else(|| RuntimeError {
+            status: 404,
+            message: "the memory runtime does not report tickets".into(),
+        })?;
+        answer.map(|tickets| agency_proto::tickets::Tickets {
+            org: team.org.clone(),
+            team: team.team.clone(),
+            ..tickets
         })
     }
 

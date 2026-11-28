@@ -14,6 +14,8 @@ interface Props {
   resetKey: string
   /** What the downloaded files are called, without the extension. */
   fileName: string
+  /** Buttons of the chart's own, beside the zoom and the download. */
+  extra?: ReactNode
   children: ReactNode
 }
 
@@ -22,7 +24,7 @@ interface Props {
  * with buttons to fit it to the width exactly, zoom in and out, and download the whole chart as an image,
  * not only the part in view. On a phone the chart is a list and is never scaled.
  */
-export function OrgChartViewer({ resetKey, fileName, children }: Props) {
+export function OrgChartViewer({ resetKey, fileName, extra, children }: Props) {
   const { t } = useI18n()
   const toast = useToast()
   const frame = useRef<HTMLDivElement>(null)
@@ -95,6 +97,7 @@ export function OrgChartViewer({ resetKey, fileName, children }: Props) {
           <button type="button" className="btn small oc-percent" aria-label={t.org.view.actualSize} onClick={() => zoomTo({ kind: 'zoom', scale: 1 })}>{Math.round(scale * 100)}%</button>
           <button type="button" className="btn small" aria-label={t.org.view.zoomIn} disabled={scale >= MAX_ZOOM} onClick={() => zoomTo({ kind: 'zoom', scale: steppedScale(scale, 'in') })}>+</button>
         </div>
+        {extra}
         <div className="oc-download" role="group" aria-label={t.org.view.download}>
           <span className="muted">{t.org.view.download}</span>
           <button type="button" className="btn small" disabled={isBusy} title={t.org.view.pngHint} onClick={() => void save('png')}>PNG</button>
