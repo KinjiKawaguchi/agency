@@ -29,9 +29,40 @@ pub struct HostedTeam {
     /// Where the team's delivery numbers come from. Without it, the team has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivery: Option<DeliveryConfig>,
+    /// Messages from the team's owner to its agents. Without it, only a device whose key the hardware keeps writes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talk: Option<TalkSettings>,
 }
 
+/// How a team's node takes messages to its agents (docs/protocol.md, "Messages to agents").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TalkSettings {
+    /// The key custodies a writing device may have. `["hardware"]` while agents run as the node's OS user, since a
+    /// browser on that machine keeps its keys in a profile the same OS user can read; an owner may add `"browser"`.
+    pub custody: Vec<agency_proto::Custody>,
+}
+
+/// The custodies a device may have to write to a team's agents when the team says nothing: the hardware only.
+pub const DEFAULT_TALK_CUSTODY: [agency_proto::Custody; 1] = [agency_proto::Custody::Hardware];
+
 impl HostedTeam {
+    /// The custodies a device may have to write to this team's agents.
+    pub fn talk_custody(&self) -> Vec<agency_proto::Custody> {
+        self.talk.as_ref().map_or_else(
+            || DEFAULT_TALK_CUSTODY.to_vec(),
+            |talk| talk.custody.clone(),
+        )
+    }
+
+    /// The same team, taking messages from devices of these custodies.
+    pub fn with_talk_custody(self, custody: Vec<agency_proto::Custody>) -> Self {
+        Self {
+            talk: Some(TalkSettings { custody }),
+            ..self
+        }
+    }
+
     /// A team of `org` owned by `owner`, run by `runtime`, with no other addressees.
     pub fn new(org: Id, team: Id, owner: Id, runtime: RuntimeCommand) -> Self {
         Self {
@@ -41,6 +72,7 @@ impl HostedTeam {
             people: BTreeMap::new(),
             runtime,
             delivery: None,
+            talk: None,
         }
     }
 

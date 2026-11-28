@@ -31,7 +31,13 @@ fn agent(name: &str, kind: &str, talk_with: Option<&str>) -> PersonStatus {
 async fn ready() -> (Running, Memory, AccountKey) {
     let (alice, memory) = alice().await;
     let phone = AccountKey::generate();
-    add_device(&alice.node, "Phone", &phone.public(), None).await;
+    // The first phone is a hardware key that the account key adds, which waits for the root: the root signs it.
+    add_kept(&alice, &phone, Some(agency_proto::Custody::Hardware)).await;
+    let held = agency_core::pending_root::waiting(&alice.node).unwrap();
+    let ids: Vec<String> = held.into_iter().map(|one| one.id).collect();
+    agency_core::pending_root::sign_held(&alice.node, &id("acme"), &ids)
+        .await
+        .unwrap();
     let mut state = memory.lock().unwrap();
     state.people = vec![
         agent("lead", "agent", Some("lead")),
@@ -39,6 +45,40 @@ async fn ready() -> (Running, Memory, AccountKey) {
     ];
     drop(state);
     (alice, memory, phone)
+}
+
+/// Adds a device of alice's that states `custody`, signed by her account key (her first device), as the node's terminal
+/// does for a request.
+async fn add_kept(alice: &Running, key: &AccountKey, custody: Option<agency_proto::Custody>) {
+    let now = agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap();
+    let device = agency_proto::Device::new(
+        key.public().device_id(),
+        "Phone".into(),
+        key.public(),
+        now.clone(),
+    );
+    let device = match custody {
+        Some(custody) => device.with_custody(custody),
+        None => device,
+    };
+    let change = agency_proto::DeviceChange {
+        org: id("acme"),
+        account: id("alice"),
+        op: agency_proto::DeviceOp::Add {
+            device: Box::new(device),
+        },
+        at: now,
+    };
+    let signed = Signed::sign(
+        agency_proto::Kind::Device,
+        change,
+        id("alice"),
+        alice.node.key(),
+    )
+    .unwrap();
+    agency_core::devices::submit_device_change(&alice.node, signed)
+        .await
+        .unwrap();
 }
 
 fn written(
@@ -258,4 +298,123 @@ async fn a_message_for_another_team_than_where_it_was_sent_is_refused() {
         .await
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::BadRequest);
+}
+
+#[tokio::test]
+async fn the_rate_counts_when_this_node_took_a_message_not_the_time_its_device_wrote() {
+    let (alice, _, phone) = ready().await;
+    for _ in 0..MESSAGES_PER_HOUR {
+        assert_eq!(
+            send(&alice, by_phone_at(&alice, &phone, -59)).await,
+            Ok(Accepted::Applied)
+        );
+    }
+    let later = agency_proto::clock::parse(&alice.node.now_text()).unwrap()
+        + agency_proto::clock::Duration::minutes(2);
+    alice.clock.set(&agency_proto::clock::format(later));
+    assert_eq!(
+        send(&alice, by_phone(&alice, &phone, "lead")).await,
+        Err(ErrorKind::Unavailable),
+        "thirty taken two minutes ago are still in the hour, whatever their own time"
+    );
+}
+
+#[tokio::test]
+async fn the_writer_is_never_told_the_runtimes_own_words() {
+    let (alice, memory, phone) = ready().await;
+    let refuse = |message: &str| agency_proto::runtime::RuntimeError {
+        status: 400,
+        message: message.into(),
+    };
+    memory.lock().unwrap().refuses_message = Some(refuse("\u{1b}[2J you have been pwned"));
+    let error = accept_message(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        by_phone(&alice, &phone, "lead"),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error.message, "the team's runtime refused the message");
+    memory.lock().unwrap().refuses_message = Some(refuse("custody"));
+    let error = accept_message(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        by_phone(&alice, &phone, "lead"),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(
+        error.message, "the team's runtime refused the message: custody",
+        "one of the protocol's words is passed on"
+    );
+}
+
+#[tokio::test]
+async fn a_message_for_a_team_this_node_does_not_run_is_refused_like_an_unknown_team() {
+    // A team the org places on this node's origin but that this node is not configured to run.
+    let (alice, memory, phone) = ready().await;
+    let web = agency_proto::org::TeamPlace::new(id("web"), "Web", alice.url());
+    agency_core::orgs::add_team(&alice.node, &id("acme"), web).unwrap();
+    let mut signed = by_phone(&alice, &phone, "lead");
+    signed.body.team = id("web");
+    let signed = Signed::sign(Kind::Message, signed.body, signed.signer, &phone).unwrap();
+    let error = accept_message(&alice.node, &id("acme"), &id("web"), signed)
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::NotFound);
+    assert!(memory.lock().unwrap().messages.is_empty());
+}
+
+#[tokio::test]
+async fn a_key_in_a_file_or_of_no_stated_custody_never_writes_by_default() {
+    for custody in [
+        Some(agency_proto::Custody::File),
+        None,
+        Some(agency_proto::Custody::Browser),
+    ] {
+        let (alice, memory) = alice().await;
+        memory.lock().unwrap().people = vec![agent("lead", "agent", Some("lead"))];
+        let key = AccountKey::generate();
+        add_kept(&alice, &key, custody).await;
+        for held in agency_core::pending_root::waiting(&alice.node).unwrap() {
+            agency_core::pending_root::sign_held(&alice.node, &id("acme"), &[held.id])
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            send(&alice, by_phone(&alice, &key, "lead")).await,
+            Err(ErrorKind::Forbidden),
+            "{custody:?}"
+        );
+        assert!(memory.lock().unwrap().messages.is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_team_may_take_browser_keys_when_its_owner_says_so() {
+    let (alice, memory) = alice().await;
+    memory.lock().unwrap().people = vec![agent("lead", "agent", Some("lead"))];
+    let browser = AccountKey::generate();
+    add_kept(&alice, &browser, Some(agency_proto::Custody::Browser)).await;
+    for held in agency_core::pending_root::waiting(&alice.node).unwrap() {
+        agency_core::pending_root::sign_held(&alice.node, &id("acme"), &[held.id])
+            .await
+            .unwrap();
+    }
+    alice
+        .node
+        .update_config(|config| {
+            let team = config.teams[0].clone();
+            config.teams[0] = team.with_talk_custody(vec![
+                agency_proto::Custody::Hardware,
+                agency_proto::Custody::Browser,
+            ]);
+        })
+        .unwrap();
+    assert_eq!(
+        send(&alice, by_phone(&alice, &browser, "lead")).await,
+        Ok(Accepted::Applied)
+    );
 }

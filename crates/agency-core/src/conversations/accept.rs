@@ -5,7 +5,7 @@
 //! rate; and that the team's runtime offers that agent now. Only then is the runtime given its words.
 use super::{pruned, ConversationRecord, MessageState, RecordEntry};
 use crate::config::HostedTeam;
-use crate::decisions::{runtime_refusal, Accepted};
+use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::unseen;
@@ -14,20 +14,55 @@ use agency_proto::clock::Duration;
 use agency_proto::conversation::RuntimeMessage;
 use agency_proto::org::{printable, Person, SignedOrg};
 use agency_proto::view::PersonKind;
-use agency_proto::{Id, Kind, Message, Signed, Timestamp};
+use agency_proto::{Custody, Id, Kind, Message, Signed, Timestamp};
 
 /// The most messages the team's node takes from one member for one team in an hour: it bounds what a runaway or a
 /// stolen client can make an agent spend. One beyond is answered as "cannot act now", and the outbox tries it again
 /// until the message expires.
 pub const MESSAGES_PER_HOUR: usize = 30;
 
-/// Checks a member's message for an agent of a team on this node and hands it to the team's runtime.
+/// Checks a member's message for an agent of a team on this node and hands it to the team's runtime. The runtime call
+/// (up to 20 seconds) is made without the node's write lock: what the call needs is read under it, and what it took is
+/// written under it again. Two copies that arrive at once may both reach the runtime, which takes an id once.
 pub async fn accept_message(
     node: &Node,
     org: &Id,
     team: &Id,
     signed: Signed<Message>,
 ) -> Result<Accepted> {
+    let (hosted, doc, person) = checked(node, org, team, &signed)?;
+    let message = &signed.body;
+    {
+        let _guard = node.write_lock().lock().await;
+        if node.store().is_message_taken(&message.id) {
+            return Ok(Accepted::Duplicate);
+        }
+        check_rate(node, &node.store().conversation(org, team), &person.id)?;
+    }
+    check_agent(node, &hosted, &message.to).await?;
+    let handed = handed(&hosted, &doc, &person, signed.clone())?;
+    node.runtime()
+        .message(&hosted, handed)
+        .await
+        .map_err(message_refusal)?;
+    let _guard = node.write_lock().lock().await;
+    if node.store().is_message_taken(&message.id) {
+        return Ok(Accepted::Duplicate);
+    }
+    node.store()
+        .record_message_taken(&message.id, &node.now_text())?;
+    keep(node, org, team, &person.id, message)?;
+    Ok(Accepted::Applied)
+}
+
+/// Everything that needs no runtime and no lock: shape, where it was sent, who signed it, that the team runs here, its
+/// freshness (before its id is asked), that the writer owns the team, and the custody of the key that signed it.
+fn checked(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    signed: &Signed<Message>,
+) -> Result<(HostedTeam, SignedOrg, Person)> {
     let message = &signed.body;
     message.validate().map_err(Error::bad_request)?;
     if &message.org != org || &message.team != team {
@@ -36,7 +71,8 @@ pub async fn accept_message(
         ));
     }
     let doc = node.store().load_org(org);
-    let person = signer(doc.as_ref(), &signed)?.clone();
+    let (person, custody) = signer(doc.as_ref(), signed)?;
+    let person = person.clone();
     let doc = doc.ok_or_else(|| Error::internal("the org's definition is gone"))?;
     let Some(hosted) = node.hosted(org, team) else {
         return Err(unseen::refused_member(format!(
@@ -50,33 +86,26 @@ pub async fn accept_message(
         ));
     }
     check_owner(&hosted, &person.id)?;
-    let _guard = node.write_lock().lock().await;
-    if node.store().is_message_taken(&message.id) {
-        return Ok(Accepted::Duplicate);
-    }
-    let kept = node.store().conversation(org, team);
-    check_rate(node, &kept, &person.id)?;
-    check_agent(node, &hosted, &message.to).await?;
-    let handed = handed(&hosted, &doc, &person, signed.clone())?;
-    node.runtime()
-        .message(&hosted, handed)
-        .await
-        .map_err(runtime_refusal)?;
-    node.store()
-        .record_message_taken(&message.id, &node.now_text())?;
-    keep(node, org, team, kept, &person.id, message)?;
-    Ok(Accepted::Applied)
+    check_custody(&hosted, custody)?;
+    Ok((hosted, doc, person))
 }
 
-/// The member who wrote it: a device listed under the member whose account the message names, whose key the signature
-/// matches. A removed device is no longer listed, and its key is revoked so it can never be listed again. Every failure is refused alike, after one signature check, as for an envelope.
-fn signer<'a>(doc: Option<&'a SignedOrg>, signed: &Signed<Message>) -> Result<&'a Person> {
+/// The member who wrote it, and where the signing device keeps its key: a device listed under the member whose account
+/// the message names, whose key the signature matches. A removed device is no longer listed, and its key is revoked so
+/// it can never be listed again. Every failure is refused alike, after one signature check, as for an envelope.
+fn signer<'a>(
+    doc: Option<&'a SignedOrg>,
+    signed: &Signed<Message>,
+) -> Result<(&'a Person, Custody)> {
     let message = &signed.body;
     let definition = doc.map(|doc| &doc.body);
-    let found = definition
-        .and_then(|definition| definition.device(&message.account, &signed.signer))
-        .map(|(person, device)| (person, &device.public_key));
-    let is_valid = unseen::check(signed, Kind::Message, found.map(|(_, key)| key));
+    let found =
+        definition.and_then(|definition| definition.device(&message.account, &signed.signer));
+    let is_valid = unseen::check(
+        signed,
+        Kind::Message,
+        found.map(|(_, device)| &device.public_key),
+    );
     let (account, device) = (&message.account, &signed.signer);
     match (definition, found) {
         (None, _) => Err(unseen::refused(format!(
@@ -89,7 +118,47 @@ fn signer<'a>(doc: Option<&'a SignedOrg>, signed: &Signed<Message>) -> Result<&'
         (Some(_), Some(_)) if !is_valid => Err(unseen::refused(format!(
             "a message from {account} whose signature does not match device {device}"
         ))),
-        (Some(_), Some((person, _))) => Ok(person),
+        (Some(_), Some((person, listed))) => Ok((person, listed.custody())),
+    }
+}
+
+/// Only a device whose key is kept as the team takes (`talk.custody`, the hardware only by default) writes to its
+/// agents: no key a file holds, whoever's it is. The owner is told why, so they write from a device that may.
+fn check_custody(hosted: &HostedTeam, custody: Custody) -> Result<()> {
+    if hosted.talk_custody().contains(&custody) {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::Forbidden,
+        "this device cannot write to agents: its key is not kept as this team takes",
+    ))
+}
+
+/// What the writer is told of a runtime's refusal: the node's own words, and the runtime's one reason word when it is one
+/// of the protocol's (docs/protocol.md, "agency-runtime/1"); never the runtime's own text.
+fn message_refusal(error: agency_proto::runtime::RuntimeError) -> Error {
+    const REASONS: [&str; 7] = [
+        "signature",
+        "device",
+        "custody",
+        "owner",
+        "definition",
+        "expired",
+        "malformed",
+    ];
+    match error.status {
+        400 => {
+            let reason = REASONS.into_iter().find(|word| *word == error.message);
+            Error::bad_request(match reason {
+                Some(word) => format!("the team's runtime refused the message: {word}"),
+                None => "the team's runtime refused the message".to_owned(),
+            })
+        }
+        404 => Error::not_found("no agent of this team takes messages at that target"),
+        _ => Error::new(
+            ErrorKind::Unavailable,
+            "the team's runtime cannot take the message now",
+        ),
     }
 }
 
@@ -112,7 +181,8 @@ fn check_rate(node: &Node, kept: &[ConversationRecord], member: &Id) -> Result<(
         .iter()
         .filter(|record| &record.member == member)
         .filter(|record| matches!(record.entry, RecordEntry::Message { .. }))
-        .filter(|record| agency_proto::clock::parse(&record.at).is_some_and(|at| at > since))
+        // When this node took it, never the message's own `at`, which the writing device chooses.
+        .filter(|record| agency_proto::clock::parse(&record.taken_at).is_some_and(|at| at > since))
         .count();
     if recent < MESSAGES_PER_HOUR {
         return Ok(());
@@ -163,18 +233,13 @@ fn handed(
 }
 
 /// Keeps the message as `queued` in its conversation, and drops what is past the limits.
-fn keep(
-    node: &Node,
-    org: &Id,
-    team: &Id,
-    kept: Vec<ConversationRecord>,
-    member: &Id,
-    message: &Message,
-) -> Result<()> {
+fn keep(node: &Node, org: &Id, team: &Id, member: &Id, message: &Message) -> Result<()> {
+    let kept = node.store().conversation(org, team);
     let record = ConversationRecord {
         member: member.clone(),
         participant: message.to.clone(),
         at: message.at.clone(),
+        taken_at: node.now_text(),
         entry: RecordEntry::Message {
             id: message.id.clone(),
             text: message.text.clone(),

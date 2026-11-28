@@ -23,7 +23,10 @@ pub struct ConversationRecord {
     pub member: Id,
     /// The agent: its `talkWith`.
     pub participant: String,
+    /// The time the entry carries: a message's own `at`, as its device wrote it.
     pub at: String,
+    /// When this node took it, by its own clock: what the rate counts.
+    pub taken_at: String,
     pub entry: RecordEntry,
 }
 
@@ -102,6 +105,7 @@ mod tests {
             member: Id::parse(member).unwrap(),
             participant: participant.into(),
             at: at.into(),
+            taken_at: at.into(),
             entry: RecordEntry::Message {
                 id: EnvelopeId::from_bytes([n; 16]),
                 text: "hi".into(),

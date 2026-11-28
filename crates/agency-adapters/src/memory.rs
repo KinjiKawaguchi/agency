@@ -174,6 +174,8 @@ pub struct MemoryRuntimeState {
     /// The messages it was handed, in order. It takes every one; `takes_no_messages` makes it answer 404 to both ops.
     pub messages: Vec<agency_proto::conversation::RuntimeMessage>,
     pub takes_no_messages: bool,
+    /// What `message` answers instead of taking it, when set: a runtime's own refusal.
+    pub refuses_message: Option<RuntimeError>,
     /// What `conversation` answers, as the asked team's: every entry after the cursor, which is an entry's index.
     pub conversation: Vec<agency_proto::conversation::ConversationEntry>,
 }
@@ -286,6 +288,9 @@ impl TeamRuntime for MemoryRuntime {
         let mut state = self.0.lock().map_err(|_| poisoned())?;
         if state.takes_no_messages {
             return Err(no_messages());
+        }
+        if let Some(refusal) = state.refuses_message.clone() {
+            return Err(refusal);
         }
         state.messages.push(message);
         Ok(())
