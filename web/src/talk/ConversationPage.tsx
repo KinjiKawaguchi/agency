@@ -8,6 +8,7 @@ import { conversationQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import type { Messages } from '../i18n/en'
 import { Face } from '../people/Face'
+import { printable } from '../shared/printable'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { isMessageIn, type KeptMessage } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
@@ -95,11 +96,11 @@ function KeptEntry({ entry }: { entry: KeptMessage }) {
   const { t, fmt } = useI18n()
   const untilRetry = entry.nextAt === undefined ? 0 : Date.parse(entry.nextAt) - Date.now()
   const retry = entry.nextAt === undefined || untilRetry <= 0 ? null : fmt.relative(entry.nextAt, t.time.justNow)
-  const state = entry.phase === 'sending' ? t.talk.keptState.sending : entry.phase === 'retrying' ? t.talk.keptState.retrying(retry) : t.talk.keptState.failed(entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)
+  const state = entry.phase === 'sending' ? t.talk.keptState.sending : entry.phase === 'retrying' ? t.talk.keptState.retrying(retry) : t.talk.keptState.failed(printable(entry.reason ?? '') /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)
   return (
     <li className={`talk-item is-mine is-kept is-${entry.phase}`}>
       <span className="talk-who">{t.talk.youWrote}</span>
-      <p className="talk-text">{entry.text}</p>
+      <p className="talk-text">{entry.signed.body.text}</p>
       <span className="talk-meta">
         <time className="muted talk-time" dateTime={entry.createdAt}>{fmt.dateTime(entry.createdAt)}</time>
         <span className="talk-status">{state}</span>

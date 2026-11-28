@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { SignInExpiredError } from '../api/session'
-import { CannotSignError, useSigningState } from '../device/useDecide'
+import { CannotSignError, useDeviceCustody, useSigningState } from '../device/useDecide'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageText'
 import { useSignMessage } from '../device/useSignMessage'
 import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from '../desk/drafts'
@@ -37,6 +37,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const toast = useToast()
   const sign = useSignMessage()
   const signing = useSigningState(org)
+  const custody = useDeviceCustody(org)
   const key = draftKey(org, team, talkWith)
   const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
   const [isSigning, setIsSigning] = useState(false)
@@ -48,9 +49,11 @@ export function Composer({ org, team, talkWith, label }: Props) {
     () =>
       outbox.onDiscard((entry) => {
         if (!isMessageIn(entry, org, team, talkWith)) return
+        // What comes back is what was signed, not a copy of it.
+        const signedText = entry.signed.body.text
         setDrafts((now) => {
           const current = draftOf(now, key).text
-          return withDraft(now, key, { text: current.trim() === '' ? entry.text : `${entry.text}\n\n${current}` })
+          return withDraft(now, key, { text: current.trim() === '' ? signedText : `${signedText}\n\n${current}` })
         })
       }),
     [outbox, org, team, talkWith, key],
@@ -74,8 +77,8 @@ export function Composer({ org, team, talkWith, label }: Props) {
         team,
         itemKey: messageKey(org, team, signed.body.id),
         itemTitle: words.messageTo(label),
-        text: trimmed,
-        draft: { text: trimmed, choice: null },
+        text: signed.body.text,
+        draft: { text: signed.body.text, choice: null },
         signed,
         talkWith,
         agentLabel: label,
@@ -103,6 +106,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
 
   return (
     <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
+      {custody === 'file' || custody === 'browser' ? <p className="muted talk-custody" role="note">{custody === 'file' ? words.custodyFile : words.custodyBrowser}</p> : null}
       {signing === 'unsupported' ? <p className="muted talk-cannot">{words.cannotUnsupported}</p> : null}
       {signing === 'not-added' ? (
         <p className="muted talk-cannot">
