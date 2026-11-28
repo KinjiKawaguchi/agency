@@ -3,6 +3,7 @@ import { ApiError } from '../api/client'
 import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
 import { evaluationQuery, meQuery } from '../api/queries'
+import { isStillReading } from '../api/stillReading'
 import { useI18n } from '../i18n'
 import { NodeSpeedSection } from '../metrics/NodeSpeedSection'
 import { EffortSection } from './EffortSection'
@@ -86,7 +87,11 @@ function OrgEvaluation({ org, days, teamLabels }: { org: string; days: number; t
       {(report.unavailable ?? [] /* stand-in-ok(optional): the node leaves the list out when every team answered, in an answer that has come */).map((one) => (
         <section key={one.team} className="ev-team">
           <h2 className="sub-head">{t.evaluation.team(teamLabels.get(one.team) ?? one.team)}</h2>
-          <p className="empty">{t.evaluation.teamUnavailable(one.reason)}</p>
+          {isStillReading(one.reason) ? (
+            <p className="muted" role="status">{t.evaluation.teamReading}</p>
+          ) : (
+            <p className="empty">{t.evaluation.teamUnavailable(one.reason)}</p>
+          )}
         </section>
       ))}
       <p className="muted ev-source">{t.evaluation.source(`/api/orgs/${encodeURIComponent(org)}/evaluation?days=${days}`)}</p>

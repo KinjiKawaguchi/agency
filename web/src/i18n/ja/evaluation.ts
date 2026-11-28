@@ -30,6 +30,8 @@ export const evaluation: Messages['evaluation'] = {
   unavailable: 'このノードはまだ評価の数字を返しません。',
   couldNotAnswer: (reason) => `チームが今は数字を返せませんでした: ${reason}`,
   noData: 'この期間はありません',
+  teamReading: 'GitHub から数字を読み込んでいます。この画面は自動でもう一度確認します。',
+  readAt: (when) => `${when}の数字`,
   teamUnavailable: (reason) => `このチームは数字を返せませんでした: ${reason}`,
   units: { minute: '分', hour: '時間', day: '日' },
   types: { feat: '新機能', fix: '修正', refactor: 'リファクタリング', docs: 'ドキュメント', test: 'テスト', chore: '雑務', other: 'その他', revert: 'リバート' },

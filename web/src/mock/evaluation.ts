@@ -115,7 +115,9 @@ export function teamEvaluation(team: string, days: number, now: Date): TeamEvalu
   const dates = Array.from({ length: days }, (_, index) => new Date(now.getTime() - (days - 1 - index) * DAY_MS).toISOString().slice(0, 10))
   // A day with nothing in it is left out, as the node may do.
   const byDay = dates.map((date) => dayFor(team, date)).filter((day) => totalMerged(day.merged) + day.reverts > 0 || day.mainRedSeconds > 0 || day.costUsd > 0)
-  return { team, from: dates[0] ?? '', until: dates.at(-1) ?? '', summary: summaryOf(byDay), byDay }
+  // The node says when it read GitHub for a team's numbers; the mock does for the `app` team (twelve minutes ago) and leaves it out for the others, so that a screen draws both.
+  const readAt = team === 'app' ? { readAt: new Date(now.getTime() - 12 * 60_000).toISOString() } : {}
+  return { team, from: dates[0] ?? '', until: dates.at(-1) ?? '', summary: summaryOf(byDay), byDay, ...readAt }
 }
 
 /** What the team's owner reads besides the team's numbers: how each participant spent the period, and what it cost. */
