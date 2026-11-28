@@ -24,10 +24,10 @@ The words you write become instructions to an agent that runs as a program on th
 |---|---|---|
 | `hardware` | The iPhone app and the Mac app (the Secure Enclave keeps the key and never gives it out) | Yes |
 | `browser` | A browser (a key the browser cannot export, in a profile the machine's operating-system account can read) | No |
-| `file` | The CLI on the node's terminal | Never |
+| `file` | The CLI at the node's terminal | Never |
 
 - **A browser shows a warning before you type.** The page that opens a conversation says, above the field, what the team takes (for example "This team takes messages only from a key kept in hardware") and where this device's key is kept. You can still write; a message the team does not take is shown as **Not delivered** with the reason, and never disappears silently.
-- **A device added before custody existed counts as `file`.** Add the phone again (the **Devices** screen), so that it says it keeps its key in hardware. When the root key asks for your presence, the addition waits for you to run `agency root-sign`: compare the pairing code on the phone with the one in the prompt before you approve.
+- **A device added before custody existed counts as `file`.** Add the phone again (the **Devices** screen), so that it says it keeps its key in hardware. The addition is always held for the org's root key. It then waits for `agency root-sign`, run on the node whose org root key is in the keychain (it asks for your presence there; anywhere else it shows "Waits, not signed here"). Compare the pairing code on the phone with the one it prints before you approve.
 - **To let browsers write too**, add `browser` to the team's `talk.custody` (see below). Do that only on a machine where the agents do not run under the same operating-system account as your browser; otherwise the agents can read the same profile. `file` is never accepted.
 
 ## Writing a message
@@ -62,9 +62,9 @@ The reply is the agent's last message of the turn that your message started. It 
 
 A reply that looks as if it holds a secret (a key or a token) is **held**: the conversation says so and shows no text.
 
-A reply sends a notice like the app's other notices: **"<agent> replied"**, in the page while it is open and by push when the app is closed, set up as in [Notifications with the app closed](install.md#notifications-with-the-app-closed-check-and-turn-off). The push has no text from the reply and, on a node that hides titles, does not name the agent. Opening it opens the conversation, which reads the reply from your node.
+A reply sends a notice like the app's other notices: **AI agent “<label>” replied**, in the page while it is open and by push when the app is closed, set up as in [Notifications with the app closed](install.md#notifications-with-the-app-closed-check-and-turn-off). The push has no text from the reply and, on a node that hides titles, says only **An AI agent replied**. Opening it opens the conversation, which reads the reply from your node.
 
-What the agent may do with a message is bounded in the words it is given: it acts on it as on your words at its terminal, except that it decides nothing, changes none of its own permissions, rules or configuration, does nothing irreversible or outside the org without asking back first, passes it on to others only as its own words, and holds no secret in its reply, since the reply leaves the machine.
+What the agent may do with a message is bounded in the words it is given: it treats it as it would your words typed at its own terminal, except that it decides nothing, changes none of its own permissions, rules or configuration, does nothing irreversible or outside the org without asking back first, passes it on to others only as its own words, and holds no secret in its reply, since the reply leaves the machine.
 
 ## What is kept
 
