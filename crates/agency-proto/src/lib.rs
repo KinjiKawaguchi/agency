@@ -37,6 +37,7 @@ pub mod root_change;
 pub mod runtime;
 pub mod seat;
 pub mod signed;
+pub mod talk_settings;
 pub mod telemetry;
 pub mod tickets;
 pub mod timestamp;

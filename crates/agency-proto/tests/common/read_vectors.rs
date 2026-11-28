@@ -29,6 +29,7 @@ pub fn sample_answer() -> FederatedView {
         answers_for: vec![],
         may_message: false,
         takes_custody: vec![],
+        agent_parties: vec![],
     }
 }
 

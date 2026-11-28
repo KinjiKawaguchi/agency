@@ -48,6 +48,12 @@ pub trait TeamRuntime: Send + Sync {
         limit: u32,
     ) -> Result<Activity, RuntimeError>;
 
+    /// What the runtime says of messages to its agents, for `agency talk-check`: whether `describe` lists `message`
+    /// and `conversation`, and its `talkSettings` report when it lists that op.
+    async fn talk_setup(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<crate::talk_check::TalkSetup, RuntimeError>;
     /// The team's tickets: the epics it answers for with every child, and its tickets in no epic, checked
     /// and printable. A runtime that does not report them answers 404, which is what a runtime that does not
     /// implement this answers.

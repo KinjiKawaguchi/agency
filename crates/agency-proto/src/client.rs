@@ -551,7 +551,7 @@ pub enum PushEnvironment {
 }
 
 /// What a push notification is about: a request that waits for the owner, a device that asks to be
-/// added, or a decision of the owner's that the team's node refused.
+/// added, a decision of the owner's that the team's node refused, or an agent's reply to the owner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -565,6 +565,8 @@ pub enum PushEvent {
     /// A change someone asked the root to sign waits for the owner's `agency root-sign`. A token that asks
     /// for `device` gets it too: a device to approve is the usual case.
     Root,
+    /// An agent replied to the owner in a conversation. The notice names the agent, never the reply's text.
+    Reply,
 }
 
 /// What a token gets when it names no kinds (what a token got before kinds existed).

@@ -21,7 +21,7 @@ describe('reading the org chart the node answers', () => {
     refuse((chart) => (chart.units = 'none' as never), 'units that are no list')
     refuse((chart) => (chart.members = 'none' as never), 'members that are no list')
     refuse((chart) => delete chart.version, 'no version')
-    refuse((chart) => (chart.shape = 3), 'a shape that is neither 1 nor 2')
+    for (const shape of [0, -1, 1.5, '2', null, true]) refuse((chart) => (chart.shape = shape as never), `a shape that is no whole number from 1: ${JSON.stringify(shape)}`)
     refuse((chart) => (chart.units = [...chart.units].reverse()), 'a unit before its parent')
     refuse((chart) => chart.units.push({ ...chart.units[0] }), 'a unit twice')
     refuse((chart) => (chart.units[1]!.head = 'nobody'), 'a unit head who is no member')
@@ -68,13 +68,15 @@ describe('reading the org chart the node answers', () => {
   it('keeps the shape the node says, whichever it is, and leaves it out when the node says none', () => {
     expect(readOrgChart({ ...copy(), shape: 2 }).shape).toBe(2)
     expect(readOrgChart({ ...copy(), shape: 1 }).shape).toBe(1)
+    // A shape of a later release is read, as it was said, and is not the one to draw as units.
+    expect(readOrgChart({ ...copy(), shape: 3 }).shape).toBe(3)
     // Whatever the sample says of it, the answer of a node that says none leaves it out.
     const { shape: _said, ...unsaid } = copy()
     expect(readOrgChart(unsaid)).not.toHaveProperty('shape')
   })
 
-  it('says only a shape of 2 is in units: the other shape the node says, and none, are not', () => {
+  it('says only a shape of 2 is in units: any other shape the node says, and none, are not', () => {
     expect(isInUnits({ shape: 2 })).toBe(true)
-    for (const shape of [1, undefined]) expect(isInUnits({ shape })).toBe(false)
+    for (const shape of [1, 3, 4, undefined]) expect(isInUnits({ shape })).toBe(false)
   })
 })

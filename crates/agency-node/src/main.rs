@@ -25,6 +25,7 @@ mod seat_cli;
 mod seen_cli;
 mod serve_cli;
 mod status_cli;
+mod talk_check_cli;
 mod team_cli;
 mod unit_cli;
 mod unit_holder_cli;
@@ -119,6 +120,7 @@ enum Command {
     Sync,
     /// Shows this node: its account, orgs, hosted teams, and outbox
     Status,
+    TalkCheck(talk_check_cli::TalkCheck),
     /// Tells the program that launches agent sessions which funding source to run on (reads no key)
     Funding {
         #[command(subcommand)]
@@ -245,6 +247,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::DeviceAdd(args) => device_cli::device_add(&node, &cli_data, args).await?,
         Command::Sync => status_cli::sync(&node).await?,
         Command::Status => status_cli::status(&node, &cli_data).await,
+        Command::TalkCheck(args) => talk_check_cli::talk_check(&node, &cli_data, args).await?,
         Command::Export(args) => agency_node::export::run(&node, args)?,
         Command::Serve => serve_cli::serve(opened).await?,
     }

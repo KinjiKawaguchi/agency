@@ -96,9 +96,11 @@ mod tests {
             .collect();
         routes.sort();
         let numbers = "only the node's owner may read or enter the org's numbers";
+        let talks = "only the node's owner talks to agents";
         assert_eq!(
             routes,
             [
+                ("GET /api/conversations".to_owned(), talks),
                 (
                     "GET /api/metrics".to_owned(),
                     "only the node's owner may read its measurements"
@@ -117,6 +119,10 @@ mod tests {
                     numbers
                 ),
                 ("GET /api/orgs/{org}/outcomes/readings".to_owned(), numbers),
+                (
+                    "GET /api/orgs/{org}/teams/{team}/conversations/{target}".to_owned(),
+                    talks
+                ),
                 (
                     "GET /api/orgs/{org}/tickets".to_owned(),
                     "only the node's owner may read the org's tickets"

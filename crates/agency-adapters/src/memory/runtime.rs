@@ -47,6 +47,8 @@ pub struct MemoryRuntimeState {
     /// What `tickets` answers, given as the asked team's; `None` answers 404, as a runtime that does not
     /// report tickets.
     pub tickets: Option<Result<agency_proto::tickets::Tickets, RuntimeError>>,
+    /// What `talkSettings` answers; `None` when the runtime does not list that op.
+    pub talk_settings: Option<agency_proto::talk_settings::TalkSettingsReport>,
     /// The messages it was handed, in order. It takes every one; `takes_no_messages` makes it answer 404 to both ops.
     pub messages: Vec<agency_proto::conversation::RuntimeMessage>,
     pub takes_no_messages: bool,
@@ -262,6 +264,17 @@ impl TeamRuntime for MemoryRuntime {
         metrics.ok_or_else(|| RuntimeError {
             status: 404,
             message: "the memory runtime does not report participant metrics".into(),
+        })
+    }
+
+    async fn talk_setup(
+        &self,
+        _team: &HostedTeam,
+    ) -> Result<agency_core::talk_check::TalkSetup, RuntimeError> {
+        let state = self.0.lock().map_err(|_| poisoned())?;
+        Ok(agency_core::talk_check::TalkSetup {
+            takes_messages: !state.takes_no_messages,
+            report: state.talk_settings.clone(),
         })
     }
 

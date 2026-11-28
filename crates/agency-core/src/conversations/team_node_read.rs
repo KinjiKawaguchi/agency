@@ -74,6 +74,7 @@ pub async fn read_team_node(node: &Node, org: &Id, team: &Id) -> Result<RuntimeR
         store(node, org, team, merged.records)?;
         let marks = ConversationMarks {
             team_node_cursor: Some(feed.cursor.clone()),
+            read_at: Some(node.now_text()),
             ..node.store().conversation_marks(org, team)
         };
         node.store().save_conversation_marks(org, team, &marks)?;

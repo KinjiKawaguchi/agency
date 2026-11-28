@@ -1,0 +1,63 @@
+{
+  "description": "An agent's reply as the node sends it (docs/protocol.md, \"Push notifications\"): `named` with the agent's label, `hidden` with titles hidden or the label unknown. Never the reply's text. Written by crates/agency-adapters/tests/reply_push_sample.rs.",
+  "hidden": {
+    "apns": {
+      "agency": {
+        "org": "acme",
+        "talkWith": "lead",
+        "team": "app",
+        "type": "reply"
+      },
+      "aps": {
+        "alert": {
+          "loc-key": "PUSH_AGENT_REPLIED_HIDDEN"
+        },
+        "badge": 2,
+        "mutable-content": 1,
+        "sound": "default",
+        "thread-id": "reply/acme/app/lead"
+      }
+    },
+    "webPush": {
+      "agency": {
+        "org": "acme",
+        "talkWith": "lead",
+        "team": "app",
+        "type": "reply"
+      },
+      "badge": 2
+    }
+  },
+  "named": {
+    "apns": {
+      "agency": {
+        "org": "acme",
+        "talkWith": "lead",
+        "team": "app",
+        "type": "reply"
+      },
+      "aps": {
+        "alert": {
+          "loc-args": [
+            "Lead"
+          ],
+          "loc-key": "PUSH_AGENT_REPLIED"
+        },
+        "badge": 2,
+        "mutable-content": 1,
+        "sound": "default",
+        "thread-id": "reply/acme/app/lead"
+      }
+    },
+    "webPush": {
+      "agency": {
+        "org": "acme",
+        "talkWith": "lead",
+        "team": "app",
+        "type": "reply"
+      },
+      "badge": 2,
+      "detail": "Lead"
+    }
+  }
+}

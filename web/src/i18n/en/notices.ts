@@ -12,6 +12,8 @@ export const notices = {
     if (state === 'queued') return count === 1 ? `A decision${named} is saved, not delivered: its node cannot be reached yet.` : `${count} decisions are saved, not delivered.`
     return count === 1 ? `A decision${named} was ${state}.` : `${count} decisions were ${state}.`
   },
+  // An agent's reply, worded as the push is (`PUSH_AGENT_REPLIED`): the page, the browser's notice and the phone say one event one way. Never the reply's text.
+  reply: (count: number, label: string) => (count === 1 ? `AI agent “${label}” replied` : `${count} AI agents replied`),
   more: (count: number) => `${count} more things are new.`,
   // What a notice says outside the page when no title, label, or name may leave it: the iPhone's words for a push whose titles are hidden.
   hidden: {
@@ -20,6 +22,7 @@ export const notices = {
     blocked: 'Work is blocked',
     device: 'A device is waiting to be added',
     decisionRefused: 'A decision was refused',
+    reply: 'An AI agent replied',
   },
   devicesMark: (count: number) => `${count} waiting to be approved`,
   destinations: {

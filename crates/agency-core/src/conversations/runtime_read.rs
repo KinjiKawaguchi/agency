@@ -321,6 +321,7 @@ pub async fn read_runtime(
         let marks = node.store().conversation_marks(org, team);
         let marks = super::ConversationMarks {
             runtime_cursor: Some(feed.cursor),
+            read_at: Some(node.now_text()),
             ..marks
         };
         node.store().save_conversation_marks(org, team, &marks)?;
