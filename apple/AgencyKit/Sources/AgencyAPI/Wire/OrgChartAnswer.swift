@@ -14,7 +14,7 @@ public struct OrgChartAnswer: Decodable, Equatable, Sendable {
     public let units: [ChartUnit]
     /// Every person and agent drawn.
     public let members: [ChartMember]
-    /// How the org is written: `2` when in units. `nil` when the node does not say, as a node of today does not.
+    /// How the org is written: `2` when in units. `nil` when the node does not say (an older node), which is read as 1.
     public let shape: ChartShape?
 
     public init(org: String, label: String, version: Int, head: String? = nil, units: [ChartUnit], members: [ChartMember], shape: Int? = nil) {

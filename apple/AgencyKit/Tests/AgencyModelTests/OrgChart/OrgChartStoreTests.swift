@@ -273,7 +273,7 @@ struct TeamBoxTextTests {
 @MainActor
 @Suite("The org chart: people and agents in units")
 struct PeopleChartStoreTests {
-    private let chart = try! OrgChartSample.inUnits()
+    private let chart = try! OrgChartSample.answer()
     private let oneOrg = try! JSONDecoder().decode(Me.self, from: Data(#"""
     {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[{"id":"acme","label":"Acme","isRoot":true,"teams":[]}]}
     """#.utf8))
@@ -329,7 +329,7 @@ struct PeopleChartStoreTests {
         #expect(facesOfTeams(store).contains { $0 > 0 }, "a team of the definition shows its agents")
     }
 
-    @Test("a node that does not say the shape of the org, as the nodes of today do not, is drawn from the definition")
+    @Test("a node that does not say the shape of the org, as an older node does not, is drawn from the definition")
     func shapeMissing() async {
         let source = FakeChart(me: .success(withTeams))
         source.set(about: .success(About(capabilities: ["orgChart"])))

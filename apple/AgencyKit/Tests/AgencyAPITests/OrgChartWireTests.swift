@@ -46,7 +46,7 @@ struct OrgChartWireTests {
         #expect(try !decode(head + "}").isInUnits)
         #expect(try !decode(head + #","shape":"two"}"#).isInUnits)
         #expect(try !decode(head + #","shape":null}"#).isInUnits)
-        #expect(try JSONDecoder().decode(OrgChartAnswer.self, from: Fixtures.sample("orgchart")).shape == nil, "the node's sample says no shape yet")
+        #expect(try JSONDecoder().decode(OrgChartAnswer.self, from: Fixtures.sample("orgchart")).isInUnits, "the node's sample is an org in units")
     }
 
     @Test("a member's kind the app does not know is read as unknown, and never as a person or an agent")
