@@ -44,6 +44,13 @@ async fn the_owner_is_offered_the_agents_of_a_team_here_with_what_the_team_takes
     assert_eq!(agents[0]["isAwaitingReply"], false);
     assert!(agents[0].get("last").is_none(), "no conversation yet");
     assert_eq!(list["unavailable"], serde_json::json!([]));
+    let (status, conversation) = read(&alice, "/api/orgs/acme/teams/app/conversations/lead").await;
+    assert_eq!(status, StatusCode::OK, "{conversation}");
+    let label = conversation["label"].as_str().unwrap();
+    assert!(
+        !label.contains('\u{202e}') && label.starts_with("Lead"),
+        "RED-67: {conversation}"
+    );
 }
 
 #[tokio::test]
