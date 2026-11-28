@@ -101,6 +101,28 @@ struct ChartDrawingTests {
         #expect(Set(onlyWeb.lines.map(\.id)).contains("head:web>head:web") == false)
     }
 
+    @Test("a line ends on the header of the outermost folded unit that hides it, however the units were folded: the inner one first leaves no line to its own header")
+    func outermostFold() {
+        let drawing = ChartDrawing(chart, folded: ["dev", "app"])
+        #expect(area("app", in: drawing) == nil, "the header of a unit inside a folded one is not drawn")
+        #expect(Set(drawing.lines.map(\.id)) == ["head:dev>card:product/alice", "card:studio/bob>card:product/alice", "card:/erin>card:/alice"])
+        #expect(!drawing.lines.contains { $0.from == "head:app" || $0.to == "head:app" })
+    }
+
+    @Test("a manager who heads no area above the reporter is reached where they sit: a line from one unit to a member of a sibling unit")
+    func managerInASiblingUnit() {
+        let units = [
+            ChartUnit(id: "x", label: "X", holds: ChartHolds(people: 1, agents: 0)),
+            ChartUnit(id: "y", label: "Y", holds: ChartHolds(people: 1, agents: 0)),
+        ]
+        let members = [
+            ChartMember(id: "member-x", label: "Xena", kind: .person, unit: "x", reportsTo: "member-y"),
+            ChartMember(id: "member-y", label: "Yan", kind: .person, unit: "y"),
+        ]
+        let drawing = ChartDrawing(OrgChartAnswer(org: "o", label: "O", version: 1, units: units, members: members), folded: [])
+        #expect(drawing.lines.map(\.id) == ["card:x/member-x>card:y/member-y"])
+    }
+
     @Test("a unit has something to fold when a node or an area is in it, and the chart says whether every one is folded")
     func foldable() {
         let drawing = ChartDrawing(chart, folded: [])
