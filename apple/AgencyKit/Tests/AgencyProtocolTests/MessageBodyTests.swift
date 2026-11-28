@@ -89,6 +89,25 @@ struct MessageBodyTests {
         #expect(MessageBody.trimmed("  hello  ") == "hello")
     }
 
+    @Test("two texts that are canonically equivalent but differ in their scalars are two messages: a signature is over the bytes")
+    func scalarsNotCanonicalEquivalence() {
+        let composed = "caf\u{E9}", decomposed = "cafe\u{301}"
+        #expect(composed == decomposed, "Swift's String == takes them as equal")
+        #expect(!MessageBody.isIdentical(composed, decomposed) && MessageBody.isIdentical(composed, "caf\u{E9}"))
+        #expect(make(text: composed) != make(text: decomposed) && make(text: composed) == make(text: "caf\u{E9}"))
+        #expect(make(text: composed).id == make(text: decomposed).id)
+        // Every other field counts too.
+        #expect(make(inReplyTo: "r-1") != make(inReplyTo: nil) && make(inReplyTo: "r-1") != make(inReplyTo: "r-2") && make(to: "lead") != make(to: "swe-1"))
+    }
+
+    @Test("a body is kept and read back as it was, scalar for scalar, and a reply or none stays so")
+    func codable() throws {
+        for original in [make(text: "cafe\u{301}"), make(inReplyTo: "r-7f3a")] {
+            let read = try JSONDecoder().decode(MessageBody.self, from: JSONEncoder().encode(original))
+            #expect(read == original && MessageBody.isIdentical(read.text, original.text) && read.inReplyTo == original.inReplyTo)
+        }
+    }
+
     @Test("a target a path could resolve, or that does not fit the rule, is refused", arguments: ["..", ".", "a.b", "a/b", "-a", "_a", "", "a b", String(repeating: "a", count: 121)])
     func target(value: String) {
         #expect(throws: MessageError.malformedTarget) { try make(to: value).validate() }

@@ -19,7 +19,7 @@ public enum MessageError: Error, Equatable, Sendable {
 /// (`POST /api/orgs/<org>/teams/<team>/messages`). It is no decision and no envelope: its own kind line keeps a signature for one from passing
 /// for the other. The words are trimmed once, before they are signed, and checked as the node and the harness check them, so that nothing
 /// that is signed is refused later (`testdata/conversation-text.json` is the shared set of texts both sides take and refuse).
-public struct MessageBody: Equatable, Sendable {
+public struct MessageBody: Codable, Equatable, Sendable {
     public static let maxTextLength = 4000
 
     public let id: String
@@ -42,6 +42,18 @@ public struct MessageBody: Equatable, Sendable {
         self.inReplyTo = inReplyTo
         self.account = account
         self.at = at
+    }
+
+    /// Two bodies are the same only when every field is, and the words by their Unicode scalars: Swift's `String ==` takes canonically equivalent strings
+    /// (a composed and a decomposed é) as equal, but a signature is over the bytes, so a text that differs in them is another message.
+    public static func == (left: MessageBody, right: MessageBody) -> Bool {
+        left.id == right.id && left.org == right.org && left.team == right.team && left.to == right.to
+            && isIdentical(left.text, right.text) && left.inReplyTo == right.inReplyTo && left.account == right.account && left.at == right.at
+    }
+
+    /// Whether two texts are the same scalar for scalar: what the signature covers, and never `String ==`, which treats canonically equivalent texts as equal.
+    public static func isIdentical(_ left: String, _ right: String) -> Bool {
+        left.unicodeScalars.elementsEqual(right.unicodeScalars)
     }
 
     /// The body that is signed and sent: exactly its fields, and none for an absent reply.
@@ -67,7 +79,7 @@ public struct MessageBody: Equatable, Sendable {
         if let inReplyTo, !Self.isReplyID(inReplyTo) { throw MessageError.malformedReply }
         guard Timestamp.date(from: at) != nil else { throw MessageError.malformedTime }
         if let problem = Self.problem(in: text) { throw problem }
-        guard text == Self.trimmed(text) else { throw MessageError.notTrimmed }
+        guard Self.isIdentical(text, Self.trimmed(text)) else { throw MessageError.notTrimmed }
     }
 
     /// What is wrong with a text as a message's words, or nothing. A control character other than a line feed and a tab, and a character
