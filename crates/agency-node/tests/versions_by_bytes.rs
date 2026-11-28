@@ -8,8 +8,8 @@ use agency_core::invites::{invite, join};
 use agency_core::orgs::{self, MAX_VERSION_BYTES, VERSIONS_ANSWER_BYTES};
 use agency_core::read_auth::sign_read;
 use agency_core::{routes, ErrorKind};
-use agency_proto::canonical::canonical_of;
 use agency_proto::org::{Person, Role, Versions};
+use agency_proto::wire::encoded_len;
 use agency_proto::{AccountKey, Id};
 use common::{alice, id, memory_runtime, node, Running};
 
@@ -48,11 +48,7 @@ async fn versions_after(alice: &Running, bob: &Running, after: u64) -> Versions 
 }
 
 fn bytes(versions: &Versions) -> usize {
-    versions
-        .versions
-        .iter()
-        .map(|doc| canonical_of(doc).unwrap().len())
-        .sum()
+    versions.versions.iter().map(encoded_len).sum()
 }
 
 #[tokio::test]
@@ -113,7 +109,7 @@ async fn a_version_of_a_mebibyte_is_pushed_to_a_member_and_taken() {
         .store()
         .load_org_version(&acme(), pushed)
         .unwrap();
-    let size = canonical_of(&doc).unwrap().len();
+    let size = encoded_len(&doc);
     assert!(size > 900 * 1024, "about a mebibyte: {size}");
 
     let response = reqwest::Client::new()

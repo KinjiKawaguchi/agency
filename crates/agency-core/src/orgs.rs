@@ -199,13 +199,13 @@ pub(crate) fn sign_by(node: &Node, body: OrgDefinition, sign: &RootSigner) -> Re
     })
 }
 
-/// The most bytes a version's encoded definition has when this node signs it. Another node reads at most 2 MiB of an
+/// The most bytes a version's definition has, as it travels (`wire::encoded_len`), when this node signs it. Another node reads at most 2 MiB of an
 /// answer, and the versions route answers at least one version, so a larger one could never be read from here. It is
 /// a check on what is written, not part of `validate`: a node takes a version of any size that `validate` takes.
 pub const MAX_VERSION_BYTES: usize = 1536 * 1024;
 
 fn refuse_too_large(body: &OrgDefinition) -> Result<()> {
-    let size = agency_proto::canonical::canonical_of(body).map_or(0, |text| text.len());
+    let size = agency_proto::wire::encoded_len(body);
     if size > MAX_VERSION_BYTES {
         return Err(Error::bad_request(format!(
             "the definition would be {size} bytes, and a version is at most {MAX_VERSION_BYTES}, so other nodes can read it"
@@ -761,7 +761,7 @@ pub fn read_versions(
                 "this node does not have every version of {org} after {after}"
             ))
         })?;
-        let size = agency_proto::canonical::canonical_of(&doc).map_or(0, |encoded| encoded.len());
+        let size = agency_proto::wire::encoded_len(&doc);
         if !versions.is_empty() && bytes + size > VERSIONS_ANSWER_BYTES {
             break;
         }
