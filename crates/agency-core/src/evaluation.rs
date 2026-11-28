@@ -7,7 +7,7 @@ use crate::delivery::{attribute, evaluate, of_team, without_team, Input, Period}
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::ports::{DeliveryError, PeerError};
-use crate::read_auth::{sign_team_read, verify_read_once, ReadAuth};
+use crate::read_auth::{sign_team_read, verify_team_read_once, ReadAuth};
 use crate::routes;
 use crate::unseen;
 use crate::usage::check_days;
@@ -301,7 +301,7 @@ pub async fn hosted_evaluation(
 ) -> Result<Evaluation> {
     let hosted = node.hosted(org, team);
     let doc = node.store().load_org(org);
-    let reader = verify_read_once(
+    let reader = verify_team_read_once(
         node,
         doc.as_ref().map(|doc| &doc.body),
         hosted.is_some(),

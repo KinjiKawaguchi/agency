@@ -5,7 +5,7 @@ use crate::config::HostedTeam;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::ports::PeerError;
-use crate::read_auth::{sign_team_read, verify_read_once, ReadAuth};
+use crate::read_auth::{sign_team_read, verify_team_read_once, ReadAuth};
 use crate::routes;
 use crate::unseen;
 use agency_proto::org::TeamPlace;
@@ -89,7 +89,7 @@ pub async fn hosted_usage(
 ) -> Result<TokenUsage> {
     let hosted = node.hosted(org, team);
     let doc = node.store().load_org(org);
-    let reader = verify_read_once(
+    let reader = verify_team_read_once(
         node,
         doc.as_ref().map(|doc| &doc.body),
         hosted.is_some(),
