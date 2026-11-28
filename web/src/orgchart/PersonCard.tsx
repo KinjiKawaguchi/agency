@@ -25,7 +25,7 @@ export function PersonCard({ org, card, reportsTo }: Props) {
       {card.headsCount > 1 ? <span className="pc-also">{t.chart.alsoHeads(card.headsCount)}</span> : null}
       {card.sitsIn === undefined ? null : <span className="pc-note">{t.chart.sitsIn(card.sitsIn.label)}</span>}
       {reportsTo === undefined || card.isCopy ? null : <span className="pc-note pc-reports">{t.chart.reportsTo(reportsTo)}</span>}
-      {member.kind === 'agent' ? <TalkToOrgAgent org={org} member={member.id} className="pc-talk" /> : null}
+      <TalkToOrgAgent org={org} member={member.id} className="pc-talk" />
     </li>
   )
 }

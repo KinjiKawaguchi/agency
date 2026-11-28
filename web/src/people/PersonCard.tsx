@@ -60,7 +60,7 @@ export function PersonCard({ person, team }: { person: PersonStatus; team: Team 
             {t.people.openDecisions}
           </Link>
         ) : null}
-        {person.kind === 'agent' ? <TalkToParticipant org={team.view.org} team={team.view.team} talkWith={person.talkWith} className="mate-go" /> : null}
+        <TalkToParticipant org={team.view.org} team={team.view.team} talkWith={person.talkWith} className="mate-go" />
       </div>
     </article>
   )
