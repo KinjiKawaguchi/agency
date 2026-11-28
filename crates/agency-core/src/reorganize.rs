@@ -5,6 +5,7 @@
 use crate::config::HostedTeam;
 use crate::departments::held_by;
 use crate::error::{Error, ErrorKind, Result};
+use crate::label_look::{self, quoted};
 use crate::node::Node;
 use crate::orgs::amend;
 use crate::units::{
@@ -245,7 +246,19 @@ pub fn reorganize(node: &Node, org: &Id, change: &Reorganization) -> Result<Sign
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovePlan {
     pub change: Reorganization,
+    /// What the team's `people` entries in this node's `config.json` become, once the version is signed.
+    pub people: Vec<NamedAgent>,
     pub lines: Vec<String>,
+}
+
+/// An entry of a hosted team's `people` map to write: the runtime's name for an agent, and the id the org gives it.
+/// The chart tells the runtime's lead from the unit's head by it, so a lead that became the head is not marked as
+/// one the team's harness disagrees with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedAgent {
+    pub team: Id,
+    pub runtime_name: String,
+    pub agent: Id,
 }
 
 /// An id for an agent a runtime names `raw`: the runtime's own name when it is an id, else its lowercase letters
@@ -337,16 +350,20 @@ fn head_of(
 pub async fn plan_move(node: &Node, org: &Id) -> Result<MovePlan> {
     let current = crate::orgs::load(node, org)?;
     let lifted = lift(&current.body).map_err(|reason| Error::new(ErrorKind::Conflict, reason))?;
-    let mut change = Reorganization::default();
-    let mut lines = vec![format!(
-        "Org {org} moves to units: {} unit(s), version {}.",
-        lifted.units().count(),
-        current.body.version + 1
-    )];
+    let mut plan = MovePlan {
+        change: Reorganization::default(),
+        people: vec![],
+        lines: vec![format!(
+            "Org {org} moves to units: {} unit(s), version {}.",
+            lifted.units().count(),
+            current.body.version + 1
+        )],
+    };
+    let mut counts = Counts::default();
     let mut taken: Vec<Id> = vec![];
     for team in lifted.teams() {
         let Some(hosted) = node.hosted(org, &team.id) else {
-            lines.push(format!(
+            plan.lines.push(format!(
                 "Team {} runs on {}: its agents and lead are not read here, so this version has none for it.",
                 team.id,
                 printable(&team.node)
@@ -356,7 +373,7 @@ pub async fn plan_move(node: &Node, org: &Id) -> Result<MovePlan> {
         let view = match runtime_view(node, &hosted).await {
             Ok(view) => view,
             Err(error) => {
-                lines.push(format!(
+                plan.lines.push(format!(
                     "Team {}: its runtime did not answer ({}), so this version has no agents or lead for it.",
                     team.id,
                     printable(&error.message)
@@ -364,60 +381,175 @@ pub async fn plan_move(node: &Node, org: &Id) -> Result<MovePlan> {
                 continue;
             }
         };
-        let mut named: Vec<(String, Id)> = vec![];
-        for person in view.people.iter().filter(|p| p.kind == PersonKind::Agent) {
-            let is_taken = |id: &Id| {
-                is_party(&lifted, id)
-                    || taken.contains(id)
-                    || named.iter().any(|(_, one)| one == id)
-            };
-            match agent_entry(&lifted, &hosted, &team.id, person, is_taken) {
-                Ok(entry) => {
-                    lines.push(format!(
-                        "  Agent {}: runtime name \"{}\", team {}, label \"{}\"",
-                        entry.id,
-                        printable(&person.id),
-                        team.id,
-                        entry.label.clone().unwrap_or_default()
-                    ));
-                    named.push((person.id.clone(), entry.id.clone()));
-                    change.agents.push(entry);
+        let named = plan_agents(
+            &lifted,
+            &hosted,
+            &team.id,
+            &view,
+            &taken,
+            &mut plan,
+            &mut counts,
+        );
+        taken.extend(named.iter().map(|(_, id)| id.clone()));
+        plan_head(&lifted, &hosted, &team.id, &view, &named, &mut plan);
+    }
+    if let Some(line) = people_line(&plan.people) {
+        plan.lines.push(line);
+    }
+    let heads = plan.change.units.len();
+    plan.lines.push(format!(
+        "Summary: {} unit(s), {} agent(s) added, {heads} head(s) set, {} left out, {} warning(s).",
+        lifted.units().count(),
+        plan.change.agents.len(),
+        counts.left_out,
+        counts.warnings
+    ));
+    Ok(plan)
+}
+
+/// What the plan left out and what it warned of, for its last line.
+#[derive(Default)]
+struct Counts {
+    left_out: usize,
+    warnings: usize,
+}
+
+/// The agents of one team's view as plan entries and lines (each agent with its runtime name, team and label side by
+/// side, quoted, and a warning under one whose label may pass for another's); the names that were kept, by runtime
+/// name.
+fn plan_agents(
+    lifted: &OrgDefinition,
+    hosted: &HostedTeam,
+    team: &Id,
+    view: &TeamView,
+    taken: &[Id],
+    plan: &mut MovePlan,
+    counts: &mut Counts,
+) -> Vec<(String, Id)> {
+    let mut named: Vec<(String, Id)> = vec![];
+    for person in view.people.iter().filter(|p| p.kind == PersonKind::Agent) {
+        let is_taken = |id: &Id| {
+            is_party(lifted, id) || taken.contains(id) || named.iter().any(|(_, one)| one == id)
+        };
+        match agent_entry(lifted, hosted, team, person, is_taken) {
+            Ok(entry) => {
+                let label = entry.label.clone().unwrap_or_default();
+                plan.lines.push(format!(
+                    "  Agent {}: runtime name {}, team {team}, label {}",
+                    entry.id,
+                    quoted(&printable(&person.id)),
+                    quoted(&label)
+                ));
+                for warning in label_look::warnings(lifted, &label) {
+                    counts.warnings += 1;
+                    plan.lines
+                        .push(format!("  Warning: agent {}: {warning}.", entry.id));
                 }
-                Err(why) => lines.push(format!(
-                    "  Left out: the agent \"{}\" of team {} (label \"{}\"): {why}.",
-                    printable(&person.id),
-                    team.id,
-                    printable(&person.label)
-                )),
+                if !hosted.people.contains_key(&person.id) {
+                    plan.people.push(NamedAgent {
+                        team: team.clone(),
+                        runtime_name: person.id.clone(),
+                        agent: entry.id.clone(),
+                    });
+                }
+                named.push((person.id.clone(), entry.id.clone()));
+                plan.change.agents.push(entry);
+            }
+            Err(why) => {
+                counts.left_out += 1;
+                plan.lines.push(format!(
+                    "  Left out: the agent {} of team {team} (label {}): {why}.",
+                    quoted(&printable(&person.id)),
+                    quoted(&printable(&person.label))
+                ));
             }
         }
-        taken.extend(named.iter().map(|(_, id)| id.clone()));
-        let head = head_of(&lifted, &hosted, &view, &named);
-        if let Some(head) = &head {
-            change.units.push(UnitEntry {
-                id: team.id.clone(),
-                label: None,
-                parent: None,
-                head: Some(Some(head.clone())),
-            });
-        }
-        lines.push(format!(
-            "Team {}: {} agent(s); head {}.",
-            team.id,
-            named.len(),
-            head.map_or(
-                "none (its runtime names no lead the org knows)".to_owned(),
-                |id| id.to_string()
-            )
-        ));
     }
-    Ok(MovePlan { change, lines })
+    named
+}
+
+/// The head of a team's unit as a plan entry and its line.
+fn plan_head(
+    lifted: &OrgDefinition,
+    hosted: &HostedTeam,
+    team: &Id,
+    view: &TeamView,
+    named: &[(String, Id)],
+    plan: &mut MovePlan,
+) {
+    let head = head_of(lifted, hosted, view, named);
+    if let Some(head) = &head {
+        plan.change.units.push(UnitEntry {
+            id: team.clone(),
+            label: None,
+            parent: None,
+            head: Some(Some(head.clone())),
+        });
+    }
+    plan.lines.push(format!(
+        "Team {team}: {} agent(s); head {}.",
+        named.len(),
+        head.map_or(
+            "none (its runtime names no lead the org knows)".to_owned(),
+            |id| id.to_string()
+        )
+    ));
+}
+
+/// What the plan says about the `people` entries it will write, one line, or none when there are none.
+fn people_line(people: &[NamedAgent]) -> Option<String> {
+    if people.is_empty() {
+        return None;
+    }
+    let named: Vec<String> = people
+        .iter()
+        .map(|one| {
+            format!(
+                "{} {} -> {}",
+                one.team,
+                quoted(&printable(&one.runtime_name)),
+                one.agent
+            )
+        })
+        .collect();
+    Some(format!(
+        "People in this node's config.json, written once the version is signed (so a lead that became its unit's head is not marked as a disagreement): {}.",
+        named.join(", ")
+    ))
 }
 
 /// Signs the move of `org` to units with what `plan_move` found, as one version: the lift of the version before,
 /// with the agents and the heads. Whatever the org refuses (an id, a label, a node that does not list `unitShape`)
 /// writes nothing.
 pub fn move_to_units(node: &Node, org: &Id, change: &Reorganization) -> Result<SignedOrg> {
+    move_signed(node, org, change)
+}
+
+/// `move_to_units` for a plan: the version, and then, only once it is signed, the `people` entries of the plan in
+/// this node's `config.json`, where the map has none for that name yet. A move the org refuses writes neither. A
+/// running node reads its configuration at start, so it is restarted for the entries to count.
+pub fn move_and_name_agents(node: &Node, org: &Id, plan: &MovePlan) -> Result<SignedOrg> {
+    let doc = move_signed(node, org, &plan.change)?;
+    if !plan.people.is_empty() {
+        node.update_config(|config| {
+            for one in &plan.people {
+                let hosted = config
+                    .teams
+                    .iter_mut()
+                    .find(|hosted| &hosted.org == org && hosted.team == one.team);
+                if let Some(hosted) = hosted {
+                    hosted
+                        .people
+                        .entry(one.runtime_name.clone())
+                        .or_insert_with(|| one.agent.clone());
+                }
+            }
+        })?;
+    }
+    Ok(doc)
+}
+
+fn move_signed(node: &Node, org: &Id, change: &Reorganization) -> Result<SignedOrg> {
     amend(node, org, |body| {
         if body.is_in_units() {
             return Err(Error::new(

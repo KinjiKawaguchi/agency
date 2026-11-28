@@ -9,6 +9,7 @@ pub mod claim;
 pub mod client;
 pub mod client_version;
 pub mod clock;
+pub mod conversation;
 pub mod device;
 pub mod digest;
 pub mod directory;
@@ -40,6 +41,7 @@ pub mod tickets;
 pub mod timestamp;
 pub mod usage;
 pub mod view;
+pub mod wire;
 
 pub use device::{DeviceChange, DeviceOp};
 pub use envelope::{Envelope, EnvelopeKind, Payload};

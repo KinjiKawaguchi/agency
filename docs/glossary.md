@@ -93,6 +93,16 @@ Wire and type names (`people`, `Person`, `PersonStatus`, `answerWith`, ...) are 
 - **Priority** (優先度). The order in which work is handed out, set on an epic or a ticket: highest (最優先), high (高), medium (中), low (低), or deferred (後回し *(proposed)*). The leads hand out work in this order, and a harness that orders its work reads the same value; work with no effective priority, or deferred, is not handed out. On the wire `priority` is a ticket's own value.
 - **Effective priority** (実効優先度 *(proposed)*). What a ticket's work is ordered by: its own priority, else its epic's (`effectivePriority`). The team's runtime works it out, since its dispatch orders work by the same rule; the node and the screens show it and never work it out.
 
+## Conversations with agents
+
+A member writes to one agent of a team from a client, and the agent's reply comes back to that member. Agency carries the words both ways and does nothing else with them: it routes nothing to other agents and sums nothing up, and no agent has a role of its own for this.
+
+- **Conversation** (会話 *(proposed)*). What one member and one agent of one team have written to each other through Agency, oldest first: the member's messages and the agent's replies. It belongs to the team, like its requests, so the team's node is its one writer; the member's home node keeps a replica of it. A member has one conversation with each agent of each team, and an agent that two teams' runtimes list has two, one in each team. It is not a request's `thread` (the earlier messages of one request) and never in the decision log.
+- **Message** (メッセージ). What a member writes to an agent in a conversation, signed by one of the member's devices (the signed kind `message`). It is not a request (the agent asked nothing), not a decision (it decides nothing, answers no request, and sets nothing), and not a comment (which is sent on a request). It is also not the activity feed's `message` event, which is one participant writing to another inside the team (a wire name that stays); a screen that shows both says 「AI エージェント間のメッセージ」 for those.
+- **Reply** (返信 *(proposed)*). What the agent writes back in a conversation, to the messages it answers. It is the team's runtime's text, passed on by the team's node, and is signed by nobody: it grants nothing, decides nothing, and a client shows it as text.
+- **Talk to** (話しかける *(proposed)*). The action on a screen that opens a conversation. An agent one can talk to is one whose team's runtime offers it (`talkWith`, the target a message names, which a client never builds from a name). The menu name is EN "Talk", JA 「会話」.
+- **Kept message** (送信中のメッセージ, the name of the list). A message signed on a client that the home node has not taken yet, kept on the device and sent again with the same id, as a kept decision is. It has the same states and words as a kept decision (`sending`, `retrying`, `failed`; **Send again**, **Discard**), and the tray lists it as "Sending messages" (「送信中のメッセージ」). Once the node has taken it, the conversation says where it is: `queued` (the node holds it and the agent's session does not have it yet), `delivered` (the agent's session has it), `expired` (it did not reach the session within an hour of being written, and is never delivered after), or `refused`. *Delivered* is the node's leg to the agent's session, never the client's leg to its node.
+
 ## How data moves
 
 - **Replica** (写し). A copy of a team's view, or of an org definition, that a node keeps of what another node writes. It is never edited, and says when it was read.
@@ -145,7 +155,7 @@ What a node measures of itself, kept on the node and read only by its owner (`/a
 
 ## Menu and screen names (Japanese)
 
-The English names stay as they are. The Japanese ones say what a screen is for: Decisions (あなた宛てのリクエスト), Overview (チームの状況), Participants and work (メンバーの作業状況), Org chart (組織図), Organization (組織), Results (成果), Costs (コスト), Evaluation (評価), Live (ライブ), Outcomes (KPI), Devices (端末), Members (組織のメンバー), History (組織の変更履歴).
+The English names stay as they are. The Japanese ones say what a screen is for: Decisions (あなた宛てのリクエスト), Overview (チームの状況), Participants and work (メンバーの作業状況), Org chart (組織図), Organization (組織), Results (成果), Costs (コスト), Evaluation (評価), Live (ライブ), Outcomes (KPI), Devices (端末), Members (組織のメンバー), History (組織の変更履歴), Talk (会話), whose page lists the agents you can talk to (話しかけられる AI エージェント).
 
 ## Do not use
 
@@ -177,8 +187,9 @@ The English names stay as they are. The Japanese ones say what a screen is for: 
 | 通知の送り先 | 通知の送信先 | |
 | 計画; 週の予算; 予算の状況; 応答時間の予算 | プラン; 週次予算; 予算状況; 応答時間の上限 | |
 | main が赤 | main の CI の失敗 | |
+| chat, DM, secretary, assistant (for an agent one talks to); チャット, 秘書 | conversation (会話), message (メッセージ), agent (AI エージェント) | Any agent is talked to the same way, and none has a role of its own for it; Agency carries the words and does not stand in between. |
 | 全体の状況; 成果の指標; 参加者と仕事 | チームの状況; KPI; メンバーの作業状況 | The menu names (see above). 決めること, 履歴 and 費用 as menu names are あなた宛てのリクエスト, 組織の変更履歴 and コスト; they are plain words, so the check leaves them to review. |
 
 "Host" is also fine as the verb of a node that runs a team's runtime (a *hosted team*), and in the `Host` header.
 
-`scripts/check-words.sh` fails the build on the words above that a machine can tell apart from a good use (the Japanese ones in `web/src/i18n/ja/` and `docs/*.ja.md`, and the English ones in `web/src/i18n/en/`). The others (人 for a participant, 稟議書 for anything but the document itself, 長 and 動き and 費用, and a menu name used as a plain word) are left to review. Three phrases are let through because they are not about a node or a machine of ours: ホスト名 (the public host name), セルフホスト (Cloudflare's self-hosted application type), and Apple のサーバー (Apple's own servers).
+`scripts/check-words.sh` fails the build on the words above that a machine can tell apart from a good use (the Japanese ones in `web/src/i18n/ja/` and `docs/*.ja.md`, and the English ones in `web/src/i18n/en/`). The others (人 for a participant, 稟議書 for anything but the document itself, 長 and 動き and 費用, a menu name used as a plain word, and DM and assistant for an agent one talks to) are left to review. Three phrases are let through because they are not about a node or a machine of ours: ホスト名 (the public host name), セルフホスト (Cloudflare's self-hosted application type), and Apple のサーバー (Apple's own servers).

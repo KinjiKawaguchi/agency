@@ -29,6 +29,7 @@ fn one(raw: &str, label: &str, kind: PersonKind, role: PersonRole) -> PersonStat
         waiting_on: None,
         status: "idle".into(),
         holding: vec![],
+        talk_with: None,
     }
 }
 
@@ -415,4 +416,265 @@ async fn a_list_that_gives_an_agent_a_members_label_is_refused_whole() {
         error.message
     );
     assert_eq!(current(&alice).digest(), before, "nothing was written");
+}
+
+#[tokio::test]
+async fn a_quote_or_a_backslash_in_a_name_or_a_label_cannot_end_its_column_in_the_plan() {
+    let (alice, memory) = alice().await;
+    memory.lock().unwrap().people = vec![
+        one(
+            "x\", team evil, label \"y",
+            "L\", team evil",
+            PersonKind::Agent,
+            PersonRole::Member,
+        ),
+        one("a\\b", "Back\\slash", PersonKind::Agent, PersonRole::Member),
+    ];
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    let line = plan
+        .lines
+        .iter()
+        .find(|l| l.starts_with("  Agent x-"))
+        .unwrap();
+    assert!(
+        line.contains(
+            r#"runtime name "x\", team evil, label \"y", team app, label "L\", team evil""#
+        ),
+        "{line}"
+    );
+    let other = plan
+        .lines
+        .iter()
+        .find(|l| l.starts_with("  Agent a-b"))
+        .unwrap();
+    assert!(
+        other.contains(r#"runtime name "a\\b", team app, label "Back\\slash""#),
+        "{other}"
+    );
+    let kept = {
+        memory.lock().unwrap().people = vec![one(
+            "alice",
+            "Lee\"x",
+            PersonKind::Agent,
+            PersonRole::Member,
+        )];
+        let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+        plan.lines
+            .into_iter()
+            .find(|l| l.starts_with("  Agent"))
+            .unwrap_or_default()
+    };
+    assert!(kept.contains(r#"label "Lee\"x""#), "{kept}");
+}
+
+#[tokio::test]
+async fn a_label_that_reads_as_a_members_gives_a_warning_and_the_agent_is_still_planned() {
+    let (alice, memory) = alice().await;
+    let member = current(&alice).body.people[0].label.clone();
+    // The first letter of the member's label is a Cyrillic one that looks the same.
+    let cyrillic = |label: &str| -> String {
+        let mut chars = label.chars();
+        let first = chars.next().unwrap();
+        let swapped = match first.to_ascii_lowercase() {
+            'a' => 'а',
+            'c' => 'с',
+            'e' => 'е',
+            'o' => 'о',
+            'p' => 'р',
+            _ => panic!("the test needs a member label that starts with a letter that has a lookalike: {label}"),
+        };
+        format!("{swapped}{}", chars.as_str())
+    };
+    memory.lock().unwrap().people = vec![
+        one(
+            "a1",
+            &cyrillic(&member),
+            PersonKind::Agent,
+            PersonRole::Member,
+        ),
+        one(
+            "a2",
+            &format!("Owner ({member})"),
+            PersonKind::Agent,
+            PersonRole::Member,
+        ),
+        one("a3", "Plаnner", PersonKind::Agent, PersonRole::Member),
+        one("a4", "Plain Agent", PersonKind::Agent, PersonRole::Member),
+    ];
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    let ids: Vec<String> = plan
+        .change
+        .agents
+        .iter()
+        .map(|a| a.id.to_string())
+        .collect();
+    assert_eq!(ids, ["a1", "a2", "a3", "a4"], "a warning is not a refusal");
+    let warning = |id: &str| -> Vec<&String> {
+        plan.lines
+            .iter()
+            .filter(|l| l.starts_with(&format!("  Warning: agent {id}:")))
+            .collect()
+    };
+    assert!(
+        warning("a1")[0].contains("looks like the label of member alice"),
+        "{:?}",
+        warning("a1")
+    );
+    assert!(
+        warning("a2")[0].contains("holds the label of member alice"),
+        "{:?}",
+        warning("a2")
+    );
+    assert!(
+        warning("a3")[0].contains("mixes Latin letters"),
+        "{:?}",
+        warning("a3")
+    );
+    assert!(warning("a4").is_empty(), "a plain label has none");
+    let last = plan.lines.last().unwrap();
+    assert!(last.contains("0 left out, 4 warning(s)"), "{last}");
+}
+
+#[tokio::test]
+async fn the_plan_ends_with_a_line_that_counts_what_it_does() {
+    let (alice, memory) = alice().await;
+    with_three_agents(&memory);
+    memory.lock().unwrap().people.push(one(
+        "!!!",
+        "Nameless",
+        PersonKind::Agent,
+        PersonRole::Member,
+    ));
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    assert_eq!(
+        plan.lines.last().unwrap(),
+        "Summary: 1 unit(s), 3 agent(s) added, 1 head(s) set, 1 left out, 0 warning(s)."
+    );
+}
+
+#[tokio::test]
+async fn a_file_of_changes_is_shown_with_its_labels_escaped_a_warning_and_a_count() {
+    let (alice, _) = alice().await;
+    reorganize::move_to_units(&alice.node, &acme(), &Reorganization::default()).unwrap();
+    let body = current(&alice).body;
+    let member = body.people[0].label.clone();
+    let file = change(&format!(
+        r#"{{ "units": [ {{"id": "studio", "label": "St\"udio"}} ],
+              "agents": [ {{"id": "planner", "label": "Owner ({member})", "unit": "studio"}} ],
+              "head": "alice", "remove": {{ "units": [], "agents": ["old"] }} }}"#
+    ));
+    let lines = agency_core::change_plan::describe(&file, Some(&body));
+    assert!(
+        lines
+            .iter()
+            .any(|l| l == r#"Unit studio: add or change, label "St\"udio""#),
+        "{lines:?}"
+    );
+    assert!(
+        lines.iter().any(|l| l
+            .starts_with("  Warning: agent planner: its label holds the label of member alice")),
+        "{lines:?}"
+    );
+    assert_eq!(
+        lines.last().unwrap(),
+        "Summary: 1 unit(s) and 1 agent(s) added or changed, the org's head set, 1 removed, 1 warning(s)."
+    );
+}
+
+#[tokio::test]
+async fn a_member_label_too_short_to_mean_anything_is_not_looked_for_inside_another() {
+    let (alice, memory) = alice().await;
+    orgs::amend(&alice.node, &acme(), |body| {
+        body.seats
+            .push(agency_proto::seat::Seat::new(id("jo"), "Jo"));
+        Ok(())
+    })
+    .unwrap();
+    memory.lock().unwrap().people = vec![one(
+        "a1",
+        "Jolene the planner",
+        PersonKind::Agent,
+        PersonRole::Member,
+    )];
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    assert_eq!(plan.change.agents.len(), 1);
+    assert!(
+        !plan.lines.iter().any(|l| l.contains("Warning")),
+        "{:?}",
+        plan.lines
+    );
+}
+
+fn people_of_app(alice: &Running) -> std::collections::BTreeMap<String, agency_proto::Id> {
+    alice.node.config().teams[0].people.clone()
+}
+
+#[tokio::test]
+async fn after_the_move_no_team_shows_its_runtimes_lead_as_another_than_its_head() {
+    let (alice, memory) = alice().await;
+    with_three_agents(&memory);
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    assert!(
+        plan.lines
+            .iter()
+            .any(|l| l.starts_with("People in this node's config.json")),
+        "the plan says it writes them: {:?}",
+        plan.lines
+    );
+    // The move alone leaves the disagreement the chart marks: the lead is the head, but the node cannot tell.
+    reorganize::move_to_units(&alice.node, &acme(), &plan.change).unwrap();
+    let chart = org_chart(&alice.node, &acme()).await.unwrap();
+    let app = chart.units.iter().find(|u| u.id == id("app")).unwrap();
+    assert_eq!(app.head, Some(id("planner")));
+    assert!(app.runtime_lead.is_some(), "without the map entry: {app:?}");
+
+    // With the entries, the same lead is the head and nothing is marked.
+    let (alice, memory) = common::alice().await;
+    with_three_agents(&memory);
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    reorganize::move_and_name_agents(&alice.node, &acme(), &plan).unwrap();
+    let chart = org_chart(&alice.node, &acme()).await.unwrap();
+    for unit in &chart.units {
+        assert!(unit.runtime_lead.is_none(), "{unit:?}");
+    }
+    let people = people_of_app(&alice);
+    assert_eq!(people.get("planner"), Some(&id("planner")));
+    assert_eq!(
+        people.get("Review Bot"),
+        Some(&id("review-bot")),
+        "by the runtime's own name"
+    );
+    assert!(!people.contains_key("pat"), "a human is no agent");
+}
+
+#[tokio::test]
+async fn a_name_the_map_already_has_keeps_its_entry_and_a_refused_move_writes_none() {
+    let (alice, memory) = alice().await;
+    with_three_agents(&memory);
+    alice
+        .node
+        .update_config(|config| {
+            config.teams[0].people.insert("coder".into(), id("ghost"));
+        })
+        .unwrap();
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    assert!(plan.people.iter().all(|one| one.runtime_name != "coder"));
+    reorganize::move_and_name_agents(&alice.node, &acme(), &plan).unwrap();
+    assert_eq!(
+        people_of_app(&alice).get("coder"),
+        Some(&id("ghost")),
+        "kept as it was"
+    );
+
+    // A second move is refused, and writes no entry.
+    alice
+        .node
+        .update_config(|config| config.teams[0].people.clear())
+        .unwrap();
+    assert!(reorganize::move_and_name_agents(&alice.node, &acme(), &plan).is_err());
+    assert!(
+        people_of_app(&alice).is_empty(),
+        "{:?}",
+        people_of_app(&alice)
+    );
 }

@@ -385,6 +385,29 @@ impl TeamRuntime for TimedRuntime {
         )
         .await
     }
+
+    async fn message(
+        &self,
+        team: &HostedTeam,
+        message: agency_proto::conversation::RuntimeMessage,
+    ) -> Result<(), RuntimeError> {
+        self.call("runtime message", self.inner.message(team, message))
+            .await
+    }
+
+    async fn conversation(
+        &self,
+        team: &HostedTeam,
+        after: Option<String>,
+        limit: u32,
+        wait_seconds: u32,
+    ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
+        self.call(
+            "runtime conversation",
+            self.inner.conversation(team, after, limit, wait_seconds),
+        )
+        .await
+    }
 }
 
 // ── Push services ──
