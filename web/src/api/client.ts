@@ -9,6 +9,7 @@ import { readActivity } from './activityAnswers'
 import { readBudget } from './budgetAnswers'
 import { readMembers } from './membersAnswers'
 import { readHistory } from './historyAnswers'
+import { readTickets, type OrgTicketsAnswer } from './ticketsAnswers'
 import { readOrgChart } from './orgChartAnswers'
 import type { Activity } from './activityApi'
 import type { Effort, Evaluation } from './evaluationApi'
@@ -97,6 +98,8 @@ export interface ApiClient {
   orgHistory: (org: string, page: { after?: number; limit?: number }) => Promise<OrgHistory>
   /** Who is on the org's chart and who reports to whom, as the node works it out: its units (areas that nest, with what they hold and what waits in them) and its people and agents. 403 or 404 where the node does not give it to this viewer. */
   orgChart: (org: string) => Promise<OrgChart>
+  /** Every epic of the org with all its children, and every ticket in no epic, as each team's runtime gave them, with the teams that have none and why. The owner's alone (403 for anyone else, 404 for an org that is not theirs). */
+  orgTickets: (org: string) => Promise<OrgTicketsAnswer>
   outcomes: (org: string, days: number) => Promise<Outcomes>
   /** How each aim's KPI stands around the day its epic shipped: owner only, as `outcomes`. */
   readings: (org: string) => Promise<Readings>
@@ -293,6 +296,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     activity: (org, team, since, signal) => get<unknown>(at('GET /api/orgs/{org}/teams/{team}/activity', { org, team }, { since }), signal).then(checked(readActivity)),
     orgMembers: (org) => get<unknown>(at('GET /api/orgs/{org}/members', { org })).then(checked(readMembers)),
     orgChart: (org) => get<unknown>(at('GET /api/orgs/{org}/chart', { org })).then(checked(readOrgChart)),
+    orgTickets: (org) => get<unknown>(at('GET /api/orgs/{org}/tickets', { org })).then(checked(readTickets)),
     orgHistory: (org, { after, limit }) => get<unknown>(at('GET /api/orgs/{org}/history', { org }, { after, limit })).then(checked(readHistory)),
     outcomes: (org, days) => get<unknown>(at('GET /api/orgs/{org}/outcomes', { org }, { days })).then(checked(readOutcomes)),
     readings: (org) => get<unknown>(at('GET /api/orgs/{org}/outcomes/readings', { org })).then(checked(readReadings)),
