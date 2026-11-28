@@ -15,8 +15,17 @@ public protocol KeptItem: Equatable, Identifiable, Sendable where ID == String {
     func isDue(at now: Date) -> Bool
     /// A try that did not take: one more attempt, why, and when to try again (`nil` for a refusal that is final).
     mutating func recordFailure(reason: String, isFinal: Bool, retryAt: Date?)
+    /// The same, with the HTTP status the node refused with when it answered: an item may say a refusal in words chosen by it. An item that
+    /// does not need it keeps the form above.
+    mutating func recordFailure(reason: String, isFinal: Bool, status: Int?, retryAt: Date?)
     /// "Send again": whatever stopped it is forgotten, and it is due now.
     mutating func readyToSendAgain()
+}
+
+extension KeptItem {
+    public mutating func recordFailure(reason: String, isFinal: Bool, status: Int?, retryAt: Date?) {
+        recordFailure(reason: reason, isFinal: isFinal, retryAt: retryAt)
+    }
 }
 
 /// Where the kept items live between launches. A write that fails throws: an item that cannot be kept is not accepted.
@@ -193,8 +202,8 @@ open class KeptOutbox<Item: KeptItem> {
                 took(entry.id)
                 return true
             case .signInEnded: needsSignIn = true
-            case .retry(let reason): failed(entry.id, reason: reason, isFinal: false)
-            case .final(let reason): failed(entry.id, reason: reason, isFinal: true)
+            case .retry(let reason): failed(entry.id, reason: reason, isFinal: false, status: nil)
+            case .final(let reason): failed(entry.id, reason: reason, isFinal: true, status: Self.status(of: error))
             }
             return false
         }
@@ -206,9 +215,15 @@ open class KeptOutbox<Item: KeptItem> {
         persist()
     }
 
-    private func failed(_ id: String, reason: String, isFinal: Bool) {
+    /// The HTTP status the node answered with, when it answered.
+    private static func status(of error: Error) -> Int? {
+        if case NodeError.http(let status, _) = error { return status }
+        return nil
+    }
+
+    private func failed(_ id: String, reason: String, isFinal: Bool, status: Int?) {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
-        entries[index].recordFailure(reason: reason, isFinal: isFinal, retryAt: now().addingTimeInterval(SendFailure.delay(afterAttempts: entries[index].attempts + 1)))
+        entries[index].recordFailure(reason: reason, isFinal: isFinal, status: status, retryAt: now().addingTimeInterval(SendFailure.delay(afterAttempts: entries[index].attempts + 1)))
         persist()
     }
 

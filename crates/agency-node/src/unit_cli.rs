@@ -169,6 +169,7 @@ pub async fn org_shape(node: &Node, args: OrgShape) -> Result<()> {
     let plan = if args.plain {
         reorganize::MovePlan {
             change: Reorganization::default(),
+            people: vec![],
             lines: vec![format!(
                 "Org {org} moves to units with no agent and no head."
             )],
@@ -180,8 +181,11 @@ pub async fn org_shape(node: &Node, args: OrgShape) -> Result<()> {
         println!("{line}");
     }
     confirm(args.yes)?;
-    let doc = reorganize::move_to_units(node, &org, &plan.change)?;
+    let doc = reorganize::move_and_name_agents(node, &org, &plan)?;
     report(format!("Org {} is written in units now", args.org), &doc);
+    if !plan.people.is_empty() {
+        println!("The people of the teams are named in config.json: restart the node so that it counts them.");
+    }
     Ok(())
 }
 
