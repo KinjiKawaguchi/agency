@@ -542,4 +542,15 @@ struct EvaluationStoreTests {
         await store.choose(org: "zed")
         #expect(store.withoutTeam == nil)
     }
+
+    @Test("another org whose read fails never shows the first org's pull requests without a team")
+    func withoutTeamNotCarriedToAnotherOrg() async {
+        let source = FakeEvaluation(me: .success(twoOrgs))
+        let store = EvaluationStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.withoutTeam != nil)
+        source.set(.failure(NodeError.http(status: 503, message: "down")), for: "zed")
+        await store.choose(org: "zed")
+        #expect(store.withoutTeam == nil, "acme's rows are not zed's")
+    }
 }
