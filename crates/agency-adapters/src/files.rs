@@ -52,6 +52,38 @@ pub fn write_json<T: Serialize + ?Sized>(path: &Path, value: &T) -> Result<()> {
     fs::rename(&tmp, path).map_err(|error| io_error(path, error))
 }
 
+/// Writes the version `doc` at `path` only when no version is there, in one step (a hard link of a written file, which
+/// fails when the name is taken), so that of two writers of one version number exactly one is kept. The same
+/// version written again is taken as it is; another one is refused and the file left as it was.
+fn keep_version_once(path: &Path, doc: &SignedOrg) -> Result<()> {
+    let dir = path
+        .parent()
+        .ok_or_else(|| io_error(path, "no parent directory"))?;
+    fs::create_dir_all(dir).map_err(|error| io_error(dir, error))?;
+    let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
+    let text = serde_json::to_string_pretty(doc).map_err(|error| io_error(path, error))? + "\n";
+    fs::write(&tmp, text).map_err(|error| io_error(&tmp, error))?;
+    let linked = fs::hard_link(&tmp, path);
+    let _ = fs::remove_file(&tmp);
+    match linked {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let kept: Option<SignedOrg> = read_json(path);
+            if kept.is_some_and(|kept| kept.digest() == doc.digest()) {
+                return Ok(());
+            }
+            Err(Error::new(
+                agency_core::ErrorKind::Conflict,
+                format!(
+                    "version {} of org {} was written by another command at the same time, so nothing of this one was kept: run it again",
+                    doc.body.version, doc.body.org
+                ),
+            ))
+        }
+        Err(error) => Err(io_error(path, error)),
+    }
+}
+
 /// Reads every `.json` file in a directory, in name order, skipping files that do not parse.
 pub fn read_all<T: DeserializeOwned>(dir: &Path) -> Vec<T> {
     let Ok(entries) = fs::read_dir(dir) else {
@@ -283,8 +315,23 @@ impl OrgStore for DataDir {
             self.raise_format(agency_core::data_format::UNITS)?;
         }
         let history = self.org_version_path(&doc.body.org, doc.body.version);
-        write_json(&history, doc)?;
+        keep_version_once(&history, doc)?;
         write_json(&self.org_path(&doc.body.org), doc)
+    }
+
+    fn lock_versions(&self, org: &Id) -> Result<Box<dyn Send>> {
+        let dir = self.dir("orgs");
+        fs::create_dir_all(&dir).map_err(|error| io_error(&dir, error))?;
+        let path = dir.join(format!("{org}.lock"));
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&path)
+            .map_err(|error| io_error(&path, error))?;
+        // Held by the open file: released when it is closed, also when the process ends.
+        file.lock().map_err(|error| io_error(&path, error))?;
+        Ok(Box::new(file))
     }
 
     fn orgs(&self) -> Vec<SignedOrg> {

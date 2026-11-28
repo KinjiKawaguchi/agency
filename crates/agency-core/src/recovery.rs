@@ -77,6 +77,7 @@ pub async fn start(
     words_key: &AccountKey,
     what: Recovering,
 ) -> Result<SignedOrg> {
+    let _versions = node.store().lock_versions(org)?;
     let current = load(node, org)?;
     if current.body.root.pending.is_some() {
         return Err(Error::new(
@@ -112,6 +113,7 @@ pub async fn start(
 
 /// Finishes the recovery of `org` that waits, once this node has held its start for the wait.
 pub async fn finish(node: &Node, org: &Id, words_key: &AccountKey) -> Result<SignedOrg> {
+    let _versions = node.store().lock_versions(org)?;
     let current = load(node, org)?;
     let Some(pending) = current.body.root.pending.clone() else {
         return Err(Error::new(
@@ -147,12 +149,14 @@ pub async fn finish(node: &Node, org: &Id, words_key: &AccountKey) -> Result<Sig
 /// Cancels the recovery of `org` that waits, by signing the next version with the root key: a version the
 /// root signs never carries a waiting recovery. It changes nothing else.
 pub fn cancel(node: &Node, org: &Id) -> Result<SignedOrg> {
-    let current = load(node, org)?;
-    if current.body.root.pending.is_none() {
-        return Err(Error::new(
-            ErrorKind::Conflict,
-            format!("no recovery of org {org} waits"),
-        ));
-    }
-    amend(node, org, |_| Ok(()))
+    // Checked on the version `amend` read under the lock of the org's versions, which it takes itself.
+    amend(node, org, |body| {
+        if body.root.pending.is_none() {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                format!("no recovery of org {org} waits"),
+            ));
+        }
+        Ok(())
+    })
 }

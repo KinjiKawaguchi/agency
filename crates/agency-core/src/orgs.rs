@@ -323,6 +323,7 @@ pub fn create(node: &Node, org: Id, label: String) -> Result<SignedOrg> {
 /// forgotten once the version naming the new one is published. Other nodes check it as any next
 /// version (`verify_successor`: signed by the root of the version they have).
 pub fn rotate_root(node: &Node, org: &Id) -> Result<SignedOrg> {
+    let _versions = node.store().lock_versions(org)?;
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
@@ -381,6 +382,8 @@ pub(crate) fn amend_with(
     edit: impl FnOnce(&mut OrgDefinition) -> Result<()>,
     before_publish: impl FnOnce(&SignedOrg) -> Result<()>,
 ) -> Result<SignedOrg> {
+    // From reading the current version to saving the next: two root commands at once wait for each other.
+    let _versions = node.store().lock_versions(org)?;
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
