@@ -44,6 +44,11 @@ export interface NodeSpec {
 export class TestNode {
   readonly dir: string
   readonly stateDir: string
+  /**
+   * The environment of every command this node runs: its own home and configuration directory inside the run's temp root, so that the root keys
+   * `agency org-create` writes (`$XDG_CONFIG_HOME/agency/root-keys`) and anything the node reads from a home stay there and go with `stop`.
+   */
+  readonly env: NodeJS.ProcessEnv
   readonly url: string
   private serving: ChildProcess | undefined
   private output = ''
@@ -55,6 +60,7 @@ export class TestNode {
   ) {
     this.dir = join(root, 'node')
     this.stateDir = join(root, 'runtime')
+    this.env = { ...process.env, HOME: join(root, 'home'), XDG_CONFIG_HOME: join(root, 'config') }
     this.url = `http://127.0.0.1:${port}`
   }
 
@@ -62,14 +68,14 @@ export class TestNode {
   static create(spec: NodeSpec, port: number): TestNode {
     const root = mkdtempSync(join(tmpdir(), `agency-e2e-${spec.account}-`))
     const node = new TestNode(spec, port, root)
-    mkdirSync(node.stateDir, { recursive: true })
+    for (const made of [node.stateDir, node.env.HOME, node.env.XDG_CONFIG_HOME]) mkdirSync(String(made), { recursive: true })
     node.agency('init', '--account', spec.account, '--label', spec.label, '--url', node.url, '--listen', `127.0.0.1:${port}`, '--scrum', join(here, 'fake-scrum.mjs'))
     return node
   }
 
   /** Runs one of the node's commands on this node's data directory and gives what it printed. A command that fails throws, with its output. */
   agency(command: string, ...args: string[]): string {
-    const done = spawnSync(agencyBinary(), [command, '--dir', this.dir, ...args], { encoding: 'utf8' })
+    const done = spawnSync(agencyBinary(), [command, '--dir', this.dir, ...args], { encoding: 'utf8', env: this.env })
     const text = `${done.stdout}${done.stderr}`
     if (done.status !== 0) throw new Error(`agency ${command} failed (${done.status}): ${text}`)
     return text
@@ -98,7 +104,7 @@ export class TestNode {
 
   /** Starts `agency serve` and waits until the Client API answers. */
   async serve(): Promise<void> {
-    const child = spawn(agencyBinary(), ['serve', '--dir', this.dir], { stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(agencyBinary(), ['serve', '--dir', this.dir], { stdio: ['ignore', 'pipe', 'pipe'], env: this.env })
     child.stdout.on('data', (chunk) => (this.output += String(chunk)))
     child.stderr.on('data', (chunk) => (this.output += String(chunk)))
     this.serving = child
@@ -145,7 +151,7 @@ export class TestNode {
   /** Runs one of the node's commands under a pseudo-terminal, typing `y` at each `[y/N]` it asks. */
   private async atTerminal(command: string, ...args: string[]): Promise<string> {
     const line = [agencyBinary(), command, '--dir', this.dir, ...args].join(' ')
-    const run = spawn('script', ['-qec', line, '/dev/null'], { stdio: ['pipe', 'pipe', 'pipe'] })
+    const run = spawn('script', ['-qec', line, '/dev/null'], { stdio: ['pipe', 'pipe', 'pipe'], env: this.env })
     let text = ''
     let answered = 0
     run.stdout.on('data', (chunk) => {
