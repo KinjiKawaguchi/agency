@@ -31,6 +31,11 @@ fn agent(name: &str) -> PersonStatus {
 /// Alice's node, which runs acme/app, with her phone listed as a hardware key (held for the root and signed) and an
 /// agent `lead` her runtime offers.
 async fn ready() -> (Running, Memory, AccountKey) {
+    ready_with(agency_proto::Custody::Hardware).await
+}
+
+/// As `ready`, with her device's key kept as `custody` says.
+async fn ready_with(custody: agency_proto::Custody) -> (Running, Memory, AccountKey) {
     let (alice, memory) = alice().await;
     let phone = AccountKey::generate();
     let now = agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap();
@@ -40,7 +45,7 @@ async fn ready() -> (Running, Memory, AccountKey) {
         phone.public(),
         now.clone(),
     )
-    .with_custody(agency_proto::Custody::Hardware);
+    .with_custody(custody);
     let change = agency_proto::DeviceChange {
         org: id("acme"),
         account: id("alice"),
@@ -484,5 +489,84 @@ async fn at_most_thirty_messages_wait_for_one_team() {
             .0,
         StatusCode::ACCEPTED,
         "another team's are not held"
+    );
+}
+
+/// The conversation of acme/app as this node keeps it: for a team that runs here, the team's own record.
+fn here(alice: &Running) -> Vec<agency_core::conversations::ConversationRecord> {
+    alice.node.store().conversation(&id("acme"), &id("app"))
+}
+
+#[tokio::test]
+async fn a_message_a_team_on_this_node_refuses_is_kept_as_refused_with_why() {
+    // A browser's key, which acme/app does not take (the hardware only, by default).
+    let (alice, memory, browser) = ready_with(agency_proto::Custody::Browser).await;
+    let signed = written(&alice, &browser, "app", "Where are we?");
+    assert_eq!(
+        send(&alice, MESSAGES, &signed).await.0,
+        StatusCode::ACCEPTED
+    );
+    deliver_due(&alice.node).await.unwrap();
+    assert!(
+        memory.lock().unwrap().messages.is_empty(),
+        "the runtime is never handed it"
+    );
+    let kept = here(&alice);
+    assert!(
+        matches!(&kept[..], [record] if record.member == id("alice") && record.participant == "lead"
+            && matches!(&record.entry, RecordEntry::Message { id, text, state: MessageState::Refused, reason: Some(reason) }
+                if id == &signed.body.id && text == "Where are we?" && reason == agency_core::conversations::refusal::CUSTODY)),
+        "{kept:?}"
+    );
+    let (status, answer) = send(&alice, MESSAGES, &signed).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+    assert!(
+        answer
+            .to_string()
+            .contains(agency_core::conversations::refusal::CUSTODY),
+        "{answer}"
+    );
+}
+
+#[tokio::test]
+async fn a_message_for_a_team_on_this_node_that_waited_past_its_hour_is_kept_as_expired() {
+    let (alice, memory, phone) = ready().await;
+    let signed = written(&alice, &phone, "app", "Stop the release");
+    assert_eq!(
+        send(&alice, MESSAGES, &signed).await.0,
+        StatusCode::ACCEPTED
+    );
+    let later = agency_proto::clock::parse(&alice.node.now_text()).unwrap()
+        + agency_proto::clock::Duration::minutes(61);
+    alice.clock.set(&agency_proto::clock::format(later));
+    deliver_due(&alice.node).await.unwrap();
+    assert!(memory.lock().unwrap().messages.is_empty());
+    let kept = here(&alice);
+    assert!(
+        matches!(&kept[..], [record] if matches!(&record.entry,
+            RecordEntry::Message { state: MessageState::Expired, reason: None, .. })),
+        "{kept:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_runtimes_refusal_on_this_node_is_kept_once_in_the_runtimes_place() {
+    let (alice, memory, phone) = ready().await;
+    memory.lock().unwrap().refuses_message = Some(agency_proto::runtime::RuntimeError {
+        status: 404,
+        message: "gone".into(),
+    });
+    let signed = written(&alice, &phone, "app", "Where are we?");
+    assert_eq!(
+        send(&alice, MESSAGES, &signed).await.0,
+        StatusCode::ACCEPTED
+    );
+    deliver_due(&alice.node).await.unwrap();
+    let kept = here(&alice);
+    assert!(
+        matches!(&kept[..], [record] if matches!(&record.entry,
+            RecordEntry::Message { state: MessageState::Refused, reason: Some(reason), .. }
+                if reason == "no agent of this team takes messages at that target")),
+        "one record, the team's own: {kept:?}"
     );
 }

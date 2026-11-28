@@ -194,15 +194,21 @@ fn already_kept(
     }
 }
 
-/// For a team on another node: the member's own copy of what they signed, `queued` until the team's node says more.
-fn keep_own_copy(node: &Node, org: &Id, team: &Id, message: &Message) -> Result<()> {
+/// The member's record of a message they signed, in `state`.
+fn record_of(
+    node: &Node,
+    org: &Id,
+    message: &Message,
+    state: MessageState,
+    reason: Option<String>,
+) -> Result<ConversationRecord> {
     let doc = crate::orgs::load(node, org)?;
     let member = doc
         .body
         .member(&message.account)
         .map(|person| person.id.clone())
         .ok_or_else(|| Error::internal("the account is no member of the org"))?;
-    let record = ConversationRecord {
+    Ok(ConversationRecord {
         member,
         participant: message.to.clone(),
         at: message.at.clone(),
@@ -210,10 +216,15 @@ fn keep_own_copy(node: &Node, org: &Id, team: &Id, message: &Message) -> Result<
         entry: RecordEntry::Message {
             id: message.id.clone(),
             text: message.text.clone(),
-            state: MessageState::Queued,
-            reason: None,
+            state,
+            reason,
         },
-    };
+    })
+}
+
+/// For a team on another node: the member's own copy of what they signed, `queued` until the team's node says more.
+fn keep_own_copy(node: &Node, org: &Id, team: &Id, message: &Message) -> Result<()> {
+    let record = record_of(node, org, message, MessageState::Queued, None)?;
     let kept = node.store().conversation(org, team);
     let records = pruned([kept, vec![record]].concat(), node.now());
     node.store()
@@ -240,24 +251,33 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome
     }
 }
 
-/// After the outbox settled a message for a team on another node: a refusal or an expiry is said on the member's own
-/// copy. A delivery changes nothing here: the team's node says what became of it next.
+/// After the outbox settled a message as refused or expired, the member sees it so in the conversation. For a team on
+/// another node it is said on the member's own copy. For a team on this node the team refused it before keeping
+/// anything, so the record is written now (RED-77), unless the conversation already holds that message. A delivery
+/// changes nothing here: the team's node says what became of it next.
 pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result<()> {
     let (ParcelBody::Message(signed), Outcome::Refused(reason)) = (&parcel.body, outcome) else {
         return Ok(());
     };
     let message = &signed.body;
-    if node.runs_here(&message.org, &message.team) {
-        return Ok(());
-    }
     let state = if message.is_expired(node.now()) {
         MessageState::Expired
     } else {
         MessageState::Refused
     };
-    let records: Vec<ConversationRecord> = node
-        .store()
-        .conversation(&message.org, &message.team)
+    let kept = node.store().conversation(&message.org, &message.team);
+    if node.runs_here(&message.org, &message.team) {
+        if kept.iter().any(|record| record.is_message(&message.id)) {
+            return Ok(());
+        }
+        let said = (state == MessageState::Refused).then(|| reason.clone());
+        let record = record_of(node, &message.org, message, state, said)?;
+        let records = pruned([kept, vec![record]].concat(), node.now());
+        return node
+            .store()
+            .save_conversation(&message.org, &message.team, &records);
+    }
+    let records: Vec<ConversationRecord> = kept
         .into_iter()
         .map(|record| match record.entry {
             RecordEntry::Message { id, text, .. } if id == message.id => ConversationRecord {
