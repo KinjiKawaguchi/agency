@@ -34,6 +34,7 @@
     "members",
     "claimLinks",
     "viewUnchanged",
-    "tickets"
+    "tickets",
+    "prioritize"
   ]
 }
