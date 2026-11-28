@@ -5,7 +5,7 @@ import Foundation
 /// to whom, what a unit holds and what waits in it are the node's, never added up here.
 public struct OrgChartAnswer: Decodable, Equatable, Sendable {
     public let org: String
-    public let label: String
+    @Shown public private(set) var label: String
     /// The version of the org definition the chart is worked out from.
     public let version: Int
     /// The org's head (a `ChartMember.id`); `nil` when the org has none.
@@ -28,7 +28,7 @@ public struct OrgChartAnswer: Decodable, Equatable, Sendable {
 /// An area of the chart: a unit of the org, a team when a harness runs it.
 public struct ChartUnit: Decodable, Equatable, Sendable, Identifiable {
     public let id: String
-    public let label: String
+    @Shown public private(set) var label: String
     /// The unit it sits in; `nil` for a unit at the top.
     public let parent: String?
     /// The person or agent that heads it (a `ChartMember.id`); `nil` when the unit names none.
@@ -80,7 +80,7 @@ public struct ChartHolds: Decodable, Equatable, Sendable {
 /// Who a team's runtime says leads it, when the definition names someone else (or no one). The definition wins; this is for marking the difference.
 public struct ChartRuntimeLead: Decodable, Equatable, Sendable {
     /// The lead as the runtime names them.
-    public let name: String
+    @Shown public private(set) var name: String
     /// Their id in the org, when the org knows them by that name.
     public let party: String?
 
@@ -99,7 +99,7 @@ public struct ChartMember: Decodable, Equatable, Sendable, Identifiable {
     }
 
     public let id: String
-    public let label: String
+    @Shown public private(set) var label: String
     public let kind: Kind
     /// The unit it sits in; `nil` for one the org put in no unit, drawn at the top.
     public let unit: String?

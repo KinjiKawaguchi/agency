@@ -13,7 +13,7 @@ public struct ChartNodeText: Equatable, Sendable {
     ///   - isTeam: the area the node is drawn in is a team's.
     public init(_ node: ChartNode, isTeam: Bool) {
         switch node.member.kind {
-        case .person: caption = Ja.OrgChart.member
+        case .person: caption = Ja.OrgChart.People.orgMember
         case .agent: caption = Ja.OrgChart.People.agent
         case .unknown: caption = nil
         }

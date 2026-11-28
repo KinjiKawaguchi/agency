@@ -55,6 +55,15 @@ struct OrgChartWireTests {
         #expect(!About(capabilities: ["budget"]).has(.orgChart))
     }
 
+    @Test("the names the node gives are shown without the characters that reorder them: the org, a unit, a member and the runtime's lead")
+    func shownNames() throws {
+        let bad = "Eve\u{202E}cba"
+        let json = #"{"org":"a","label":"\#(bad)","version":1,"units":[{"id":"u","label":"\#(bad)","holds":{"people":0,"agents":0},"runtimeLead":{"name":"\#(bad)"}}],"members":[{"id":"m","label":"\#(bad)","kind":"person","heads":[]}]}"#
+        let chart = try decode(json)
+        let shown = "Eve?cba"
+        #expect(chart.label == shown && chart.units[0].label == shown && chart.members[0].label == shown && chart.units[0].runtimeLead?.name == shown)
+    }
+
     @Test("the client asks the chart of the org, with the org's id quoted into the path")
     func route() async throws {
         let sample = String(decoding: try Fixtures.sample("orgchart"), as: UTF8.self)

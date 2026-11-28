@@ -41,9 +41,9 @@ struct ChartDrawingTests {
     func marks() throws {
         let drawing = ChartDrawing(chart, folded: [])
         let inDev = try #require(area("dev", in: drawing)?.nodes.first)
-        #expect(ChartNodeText(inDev, isTeam: false).marks == ["部長", "2 か所を兼務"])
+        #expect(ChartNodeText(inDev, isTeam: false).marks == ["部長", "2 つを兼務"])
         let inWeb = try #require(area("web", in: drawing)?.nodes.first)
-        #expect(ChartNodeText(inWeb, isTeam: true).marks == ["リーダー", "2 か所を兼務"])
+        #expect(ChartNodeText(inWeb, isTeam: true).marks == ["リーダー", "2 つを兼務"])
         let alice = try #require(area("product", in: drawing)?.nodes.first)
         #expect(ChartNodeText(alice, isTeam: false).marks == ["組織の長", "部長"])
         let carol = try #require(area("web", in: drawing)?.nodes.last)
@@ -84,13 +84,13 @@ struct ChartDrawingTests {
     func areaText() throws {
         let drawing = ChartDrawing(chart, folded: [])
         let dev = ChartAreaText(try #require(area("dev", in: drawing)))
-        #expect(dev.holds == "メンバー 1 人・AI エージェント 2 体" && dev.waiting == "待っているリクエスト 7 件" && !dev.isTeam)
+        #expect(dev.holds == "組織のメンバー 1 人、AI エージェント 2 体" && dev.waiting == "待っているリクエスト 7 件" && !dev.isTeam)
         let studio = ChartAreaText(try #require(area("studio", in: drawing)))
         #expect(studio.waiting == nil, "a unit the node gives no number for does not say 0")
         let web = ChartAreaText(try #require(area("web", in: drawing)))
-        #expect(web.isTeam && web.runtimeLead == "このチームのランタイムは、リーダーを Carol としています")
+        #expect(web.isTeam && web.runtimeLead == "チームのランタイムは、Carol をリーダーとしています")
         #expect(dev.runtimeLead == nil)
-        #expect(web.summary == "Web、チーム、メンバー 1 人・AI エージェント 0 体、待っているリクエスト 2 件、このチームのランタイムは、リーダーを Carol としています")
+        #expect(web.summary == "Web、チーム、組織のメンバー 1 人、AI エージェント 0 体、待っているリクエスト 2 件、チームのランタイムは、Carol をリーダーとしています")
     }
 
     @Test("a unit whose parent the answer does not hold is drawn at the top, a member of such a unit too, and a loop of parents is not drawn for ever")
