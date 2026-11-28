@@ -11,7 +11,9 @@ use agency_proto::conversation_answers::{
     UnreadTeam,
 };
 use agency_proto::org::{printable, TeamPlace};
+use agency_proto::view::AgentParty;
 use agency_proto::view::PersonStatus;
+use agency_proto::OrgDefinition;
 use agency_proto::{clock, Custody, Id, Timestamp};
 
 /// What a team gives the account's reads.
@@ -20,23 +22,35 @@ enum TeamRead {
     NotOwned,
     /// Its agents could not be read now (the runtime failed, or the team's node was not read yet).
     Unread,
-    Read {
-        people: Vec<PersonStatus>,
-        takes: Vec<Custody>,
-    },
+    Read(TeamAgents),
 }
 
-async fn team_read(node: &Node, org: &Id, me: &Id, place: &TeamPlace) -> TeamRead {
+/// What a team the account owns gives: its participants, the custodies it takes messages from, and which participants
+/// are agents of the org (as this node's definition lists them).
+struct TeamAgents {
+    people: Vec<PersonStatus>,
+    takes: Vec<Custody>,
+    parties: Vec<AgentParty>,
+}
+
+async fn team_read(
+    node: &Node,
+    definition: &OrgDefinition,
+    me: &Id,
+    place: &TeamPlace,
+) -> TeamRead {
+    let org = &definition.org;
     if let Some(hosted) = node.hosted(org, &place.id) {
         if &hosted.owner != me {
             return TeamRead::NotOwned;
         }
         let takes = hosted.talk_custody().unwrap_or_default();
         return match views::runtime_view(node, &hosted).await {
-            Ok(view) => TeamRead::Read {
+            Ok(view) => TeamRead::Read(TeamAgents {
                 people: view.people,
                 takes,
-            },
+                parties: views::agent_parties(definition, &hosted),
+            }),
             Err(_) => TeamRead::Unread,
         };
     }
@@ -45,11 +59,13 @@ async fn team_read(node: &Node, org: &Id, me: &Id, place: &TeamPlace) -> TeamRea
             view: Some(view),
             may_message: true,
             takes_custody,
+            agent_parties,
             ..
-        }) => TeamRead::Read {
+        }) => TeamRead::Read(TeamAgents {
             people: view.people,
             takes: takes_custody,
-        },
+            parties: views::known_parties(definition, &place.id, &agent_parties),
+        }),
         Some(Replica { view: Some(_), .. }) => TeamRead::NotOwned,
         _ => TeamRead::Unread,
     }
@@ -65,19 +81,20 @@ pub async fn conversation_list(node: &Node) -> Result<ConversationList> {
         };
         let org = doc.body.org.clone();
         for place in doc.body.teams() {
-            match team_read(node, &org, &me, &place).await {
+            match team_read(node, &doc.body, &me, &place).await {
                 TeamRead::NotOwned => {}
                 TeamRead::Unread => unavailable.push(UnreadTeam {
                     org: org.clone(),
                     team: place.id.clone(),
                 }),
-                TeamRead::Read { people, takes } => {
+                TeamRead::Read(team) => {
                     let records = node.store().conversation(&org, &place.id);
-                    agents.extend(agents_of(&org, &place, &me, &people, &takes, &records));
+                    agents.extend(agents_of(&org, &place, &me, &team, &records));
                 }
             }
         }
     }
+    let mut agents = without_shared_org_agents(agents);
     agents.sort_by_key(|agent| {
         std::cmp::Reverse(
             agent
@@ -96,11 +113,10 @@ fn agents_of(
     org: &Id,
     place: &TeamPlace,
     me: &Id,
-    people: &[PersonStatus],
-    takes: &[Custody],
+    team: &TeamAgents,
     records: &[ConversationRecord],
 ) -> Vec<TalkableAgent> {
-    people
+    team.people
         .iter()
         .filter_map(|person| {
             let talk_with = person.talk_target()?.to_owned();
@@ -111,12 +127,49 @@ fn agents_of(
                 team_label: printable(&place.label),
                 label: printable(&person.label),
                 state: Some(person.state),
-                org_agent: None,
+                org_agent: team
+                    .parties
+                    .iter()
+                    .find(|party| party.name == person.id)
+                    .map(|party| party.id.clone()),
                 last: last_entry(&theirs),
                 is_awaiting_reply: is_awaiting_reply(&theirs),
-                takes_custody: takes.to_vec(),
+                takes_custody: team.takes.clone(),
                 talk_with,
             })
+        })
+        .collect()
+}
+
+/// The agents with no `orgAgent` where two of them name the same agent of an org: a card on the chart then links to
+/// neither, rather than to one picked from the claims (RED-80).
+fn without_shared_org_agents(agents: Vec<TalkableAgent>) -> Vec<TalkableAgent> {
+    let claims = |org: &Id, named: &Id| {
+        agents
+            .iter()
+            .filter(|agent| &agent.org == org && agent.org_agent.as_ref() == Some(named))
+            .count()
+    };
+    let shared: Vec<(Id, Id)> = agents
+        .iter()
+        .filter_map(|agent| Some((agent.org.clone(), agent.org_agent.clone()?)))
+        .filter(|(org, named)| claims(org, named) > 1)
+        .collect();
+    agents
+        .into_iter()
+        .map(|agent| {
+            let is_shared = agent
+                .org_agent
+                .as_ref()
+                .is_some_and(|named| shared.contains(&(agent.org.clone(), named.clone())));
+            if is_shared {
+                TalkableAgent {
+                    org_agent: None,
+                    ..agent
+                }
+            } else {
+                agent
+            }
         })
         .collect()
 }
@@ -183,7 +236,7 @@ pub async fn conversation(
         .map(|person| person.id.clone())
         .ok_or_else(unknown)?;
     let place = doc.body.team(team).ok_or_else(unknown)?;
-    let people = match team_read(node, org, &me, &place).await {
+    let people = match team_read(node, &doc.body, &me, &place).await {
         TeamRead::NotOwned => {
             return Err(Error::new(
                 ErrorKind::Forbidden,
@@ -191,7 +244,7 @@ pub async fn conversation(
             ))
         }
         TeamRead::Unread => vec![],
-        TeamRead::Read { people, .. } => people,
+        TeamRead::Read(team) => team.people,
     };
     let agent = people
         .iter()
@@ -255,5 +308,47 @@ fn wire_state(state: MessageState) -> agency_proto::conversation_answers::Messag
         MessageState::Delivered => Wire::Delivered,
         MessageState::Expired => Wire::Expired,
         MessageState::Refused => Wire::Refused,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn agent(org: &str, talk_with: &str, org_agent: &str) -> TalkableAgent {
+        TalkableAgent {
+            org: Id::parse(org).unwrap(),
+            team: Id::parse("app").unwrap(),
+            team_label: "App".into(),
+            talk_with: talk_with.into(),
+            label: talk_with.into(),
+            state: None,
+            org_agent: Some(Id::parse(org_agent).unwrap()),
+            last: None,
+            is_awaiting_reply: false,
+            takes_custody: vec![],
+        }
+    }
+
+    fn named(agents: &[TalkableAgent]) -> Vec<Option<&str>> {
+        agents
+            .iter()
+            .map(|one| one.org_agent.as_ref().map(Id::as_str))
+            .collect()
+    }
+
+    #[test]
+    fn one_org_agent_named_twice_in_an_org_links_to_neither_and_the_same_id_in_two_orgs_is_two_agents(
+    ) {
+        let one_org = without_shared_org_agents(vec![
+            agent("acme", "lead", "lead"),
+            agent("acme", "swe-1", "lead"),
+        ]);
+        assert_eq!(named(&one_org), [None, None]);
+        let two_orgs = without_shared_org_agents(vec![
+            agent("acme", "lead", "lead"),
+            agent("globex", "lead", "lead"),
+        ]);
+        assert_eq!(named(&two_orgs), [Some("lead"), Some("lead")]);
     }
 }
