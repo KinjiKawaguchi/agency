@@ -9,10 +9,10 @@ use agency_core::members::remove_member_to_seat;
 use agency_core::org_members::org_members;
 use agency_core::seats::{self, SeatChange};
 use agency_core::{departments, orgs, Error, ErrorKind};
-use agency_proto::org::{Department, Role, SignedOrg};
-use agency_proto::org_units::lift;
+use agency_proto::org::{Department, Device, Role, SignedOrg};
+use agency_proto::org_units::{lift, Agent};
 use agency_proto::seat::Seat;
-use agency_proto::Id;
+use agency_proto::{AccountKey, Id, Timestamp};
 use common::{alice, id, memory_runtime, node, Running};
 
 fn acme() -> Id {
@@ -30,6 +30,12 @@ fn current(alice: &Running) -> SignedOrg {
 /// Alice's org with the department `ops`, moved to units by the version the root signs: its lift.
 async fn moved() -> Running {
     let (alice, _) = alice().await;
+    move_with_ops(&alice);
+    alice
+}
+
+/// Adds the department `ops` to acme on `alice` and moves the org to units.
+fn move_with_ops(alice: &Running) {
     let department = Department {
         id: id("ops"),
         label: "Operations".into(),
@@ -42,8 +48,7 @@ async fn moved() -> Running {
         Ok(())
     })
     .unwrap();
-    assert!(current(&alice).body.is_in_units());
-    alice
+    assert!(current(alice).body.is_in_units());
 }
 
 /// bob, joined through `link`.
@@ -197,4 +202,81 @@ async fn the_directory_and_the_members_say_the_unit() {
         .unwrap();
     assert_eq!(bob.department, ops());
     assert_eq!(members.seats[0].department, ops());
+}
+
+#[tokio::test]
+async fn a_seat_claimed_as_a_hosted_member_keeps_its_unit() {
+    let (alice, _) = common::access::behind_access_with_runtime(None).await;
+    move_with_ops(&alice);
+    let carol = Seat::new(id("carol"), "Carol (finance)");
+    seats::add_seat_in(&alice.node, &acme(), carol, ops()).unwrap();
+    let key = AccountKey::from_seed([0x81; 32]);
+    let laptop = Device {
+        id: key.public().device_id(),
+        label: "Laptop".into(),
+        public_key: key.public(),
+        added_at: Timestamp::parse(&alice.node.now_text()).unwrap(),
+    };
+    let doc = seats::host_seat(
+        &alice.node,
+        &acme(),
+        &id("carol"),
+        laptop,
+        common::guests::CAROL,
+    )
+    .unwrap();
+    let carol = doc.body.member(&id("carol")).unwrap();
+    assert!(carol.is_hosted());
+    assert_eq!(doc.body.unit_of(carol), ops());
+    let written = serde_json::to_value(carol).unwrap();
+    assert!(written["department"].is_null(), "{written}");
+}
+
+#[tokio::test]
+async fn a_unit_an_agent_is_in_is_not_removed_and_the_refusal_names_the_agent() {
+    let alice = moved().await;
+    orgs::amend(&alice.node, &acme(), |body| {
+        let agents = vec![Agent::new(id("planner"), "Planner", ops())];
+        *body = body.clone().with_agents(agents);
+        Ok(())
+    })
+    .unwrap();
+    let refused = departments::remove(&alice.node, &acme(), &id("ops")).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Conflict, "{refused:?}");
+    assert!(
+        refused.message.contains("agent planner"),
+        "{}",
+        refused.message
+    );
+}
+
+#[tokio::test]
+async fn a_seat_whose_unit_is_gone_comes_back_in_no_unit() {
+    let alice = moved().await;
+    let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
+    joined_through(&alice, &link).await;
+    seats::add_seat_in(
+        &alice.node,
+        &acme(),
+        Seat::new(id("dan"), "Dan (ops)"),
+        ops(),
+    )
+    .unwrap();
+    seats::merge_seat(&alice.node, &acme(), &id("dan"), &id("bob")).unwrap();
+    departments::remove(&alice.node, &acme(), &id("ops")).unwrap();
+
+    let doc = remove_member_to_seat(&alice.node, &acme(), &id("bob"), &[])
+        .unwrap()
+        .doc;
+    let dan = doc
+        .body
+        .seats
+        .iter()
+        .find(|one| one.id == id("dan"))
+        .unwrap();
+    assert_eq!(
+        doc.body.seat_unit(dan),
+        None,
+        "the unit is gone from the org"
+    );
 }
