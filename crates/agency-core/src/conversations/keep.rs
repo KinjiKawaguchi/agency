@@ -2,7 +2,9 @@
 //! in its outbox, and answers at once (docs/protocol.md, "Messages to agents"). A background task hands it to the team's
 //! runtime (a team on this node) or to the team's node. For a team on another node, the home node keeps its own copy of
 //! what its member signed, so that the member's record is never the team node's word (RED-73).
-use super::{accept_message, pruned, refusal, ConversationRecord, MessageState, RecordEntry};
+use super::{
+    accept_message, refusal, store, with_state, ConversationRecord, MessageState, RecordEntry,
+};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::outbox::{Outcome, Parcel, ParcelBody};
@@ -44,9 +46,7 @@ pub fn keep_message(node: &Node, org: &Id, team: &Id, signed: Signed<Message>) -
             let others = kept
                 .into_iter()
                 .filter(|record| !record.is_message(&signed.body.id));
-            let _ = node
-                .store()
-                .save_conversation(org, team, &others.collect::<Vec<_>>());
+            let _ = store(node, org, team, others.collect());
         }
         return Err(could_not_keep());
     }
@@ -213,12 +213,10 @@ fn keep_own_copy(node: &Node, org: &Id, team: &Id, message: &Message) -> Result<
             state: MessageState::Queued,
             reason: None,
         },
+        seq: 0,
     };
     let kept = node.store().conversation(org, team);
-    let records = pruned([kept, vec![record]].concat(), node.now());
-    node.store()
-        .save_conversation(org, team, &records)
-        .map_err(|_| could_not_keep())
+    store(node, org, team, [kept, vec![record]].concat()).map_err(|_| could_not_keep())
 }
 
 fn could_not_keep() -> Error {
@@ -255,23 +253,14 @@ pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result
     } else {
         MessageState::Refused
     };
-    let records: Vec<ConversationRecord> = node
-        .store()
-        .conversation(&message.org, &message.team)
-        .into_iter()
-        .map(|record| match record.entry {
-            RecordEntry::Message { id, text, .. } if id == message.id => ConversationRecord {
-                entry: RecordEntry::Message {
-                    id,
-                    text,
-                    state,
-                    reason: (state == MessageState::Refused).then(|| reason.clone()),
-                },
-                ..record
-            },
-            _ => record,
-        })
-        .collect();
-    node.store()
-        .save_conversation(&message.org, &message.team, &records)
+    // The member's copy is also written by `keep_message`, under the same lock; the outbox holds no lock here.
+    let _intake = node.intake();
+    let kept = node.store().conversation(&message.org, &message.team);
+    let reason = (state == MessageState::Refused).then(|| reason.clone());
+    store(
+        node,
+        &message.org,
+        &message.team,
+        with_state(kept, &message.id, state, reason),
+    )
 }

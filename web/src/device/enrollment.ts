@@ -1,4 +1,4 @@
-import type { DeviceList, DeviceRequest } from '../api/clientApi'
+import type { Custody, DeviceList, DeviceRequest } from '../api/clientApi'
 
 export type Enrollment = { status: 'enrolled'; deviceId: string } | { status: 'pending'; request: DeviceRequest } | { status: 'none' }
 
@@ -15,6 +15,15 @@ export function enrollmentOf(publicKey: string, list: DeviceList): Enrollment {
 /** The device id this key has in `org`, when it was added there: only then does the org accept its signatures. */
 export const deviceIdIn = (list: DeviceList, publicKey: string, org: string): string | undefined =>
   list.orgs.find((one) => one.org === org)?.devices.find((one) => one.publicKey === publicKey)?.id
+
+/**
+ * Where this key is kept, as the device that added it said, in `org`: `file` for a device that said nothing (one added before custody existed, or by a client that does not say
+ * it yet). Nothing for a key the org does not hold.
+ */
+export const custodyIn = (list: DeviceList, publicKey: string, org: string): Custody | undefined => {
+  const device = list.orgs.find((one) => one.org === org)?.devices.find((one) => one.publicKey === publicKey)
+  return device === undefined ? undefined : (device.custody ?? 'file')
+}
 
 /** The orgs that do not yet hold this key: the new device is added to each of them. */
 export const orgsLacking = (list: DeviceList, publicKey: string): string[] =>

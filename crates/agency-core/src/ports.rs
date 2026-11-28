@@ -233,6 +233,14 @@ pub trait ConversationStore {
         team: &Id,
         records: &[crate::conversations::ConversationRecord],
     ) -> Result<()>;
+    /// What is kept of a team's conversations beside its entries; the default when nothing is.
+    fn conversation_marks(&self, org: &Id, team: &Id) -> crate::conversations::ConversationMarks;
+    fn save_conversation_marks(
+        &self,
+        org: &Id,
+        team: &Id,
+        marks: &crate::conversations::ConversationMarks,
+    ) -> Result<()>;
 }
 
 /// The envelopes already applied, for replay protection.

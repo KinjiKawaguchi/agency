@@ -3,7 +3,7 @@
 //! unknown org, a non-member, an unknown or removed device and a wrong signature are all refused like an unknown team);
 //! that the team runs here; its freshness; that the member is the team's owner; that its id was not taken before; the
 //! rate; and that the team's runtime offers that agent now. Only then is the runtime given its words.
-use super::{pruned, refusal, ConversationRecord, MessageState, RecordEntry};
+use super::{refusal, store, with_state, ConversationRecord, MessageState, RecordEntry};
 use crate::config::HostedTeam;
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
@@ -70,27 +70,20 @@ fn settle_refusal(
 ) -> Result<()> {
     let is_final = matches!(error.kind, ErrorKind::BadRequest | ErrorKind::NotFound);
     let kept = node.store().conversation(org, team);
-    let is_this = |record: &ConversationRecord| matches!(&record.entry, RecordEntry::Message { id, .. } if id == &message.id);
-    let records: Vec<ConversationRecord> = if is_final {
-        kept.into_iter()
-            .map(|record| match record.entry {
-                RecordEntry::Message { id, text, .. } if id == message.id => ConversationRecord {
-                    entry: RecordEntry::Message {
-                        id,
-                        text,
-                        state: MessageState::Refused,
-                        reason: Some(error.message.clone()),
-                    },
-                    ..record
-                },
-                _ => record,
-            })
-            .collect()
+    let records = if is_final {
+        with_state(
+            kept,
+            &message.id,
+            MessageState::Refused,
+            Some(error.message.clone()),
+        )
     } else {
         node.store().forget_message_taken(&message.id)?;
-        kept.into_iter().filter(|record| !is_this(record)).collect()
+        kept.into_iter()
+            .filter(|record| !record.is_message(&message.id))
+            .collect()
     };
-    node.store().save_conversation(org, team, &records)
+    store(node, org, team, records)
 }
 
 /// Everything that needs no runtime and no lock: shape, where it was sent, who signed it, that the team runs here, its
@@ -272,7 +265,7 @@ fn keep(node: &Node, org: &Id, team: &Id, member: &Id, message: &Message) -> Res
             state: MessageState::Queued,
             reason: None,
         },
+        seq: 0,
     };
-    let records = pruned([kept, vec![record]].concat(), node.now());
-    node.store().save_conversation(org, team, &records)
+    store(node, org, team, [kept, vec![record]].concat())
 }

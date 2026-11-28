@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { useApi } from '../api/context'
-import type { DecisionAnswer, DecisionResult, Envelope, Signed } from '../api/clientApi'
+import type { Custody, DecisionAnswer, DecisionResult, Envelope, Signed } from '../api/clientApi'
 import { devicesQuery, meQuery } from '../api/queries'
 import { rememberSent } from '../notifications/sent'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from './envelope'
-import { deviceIdIn } from './enrollment'
+import { custodyIn, deviceIdIn } from './enrollment'
 import { useDeviceKey, useSettledDeviceKey } from './useDeviceKey'
 
 /** How long a list of devices is trusted before a decision asks the node again. */
@@ -73,3 +73,12 @@ export function useSigningState(org: string): SigningState {
   return deviceIdIn(devices.data, key.key.publicKey, org) === undefined ? 'not-added' : 'ready'
 }
 
+
+/** Where this device's key is kept in `org`, as the org lists it; nothing while that is being read, and for a key the org does not hold. */
+export function useDeviceCustody(org: string): Custody | undefined {
+  const api = useApi()
+  const key = useDeviceKey()
+  const devices = useQuery(devicesQuery(api))
+  if (key.status !== 'ready' || devices.data === undefined) return undefined
+  return custodyIn(devices.data, key.key.publicKey, org)
+}
