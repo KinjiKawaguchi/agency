@@ -3,6 +3,7 @@
 //! what became of it with the agent's replies, for each member, team and agent: the last `MOST_PER_CONVERSATION` entries
 //! and at most `KEPT_DAYS` days. No log line, metric or error carries a message's or a reply's text.
 mod accept;
+mod client_reads;
 mod feed;
 mod keep;
 pub mod refusal;
@@ -14,6 +15,7 @@ pub use accept::{accept_message, MESSAGES_PER_HOUR};
 pub(crate) use keep::{apply_here, refused_here, settled};
 pub use keep::{keep_message, Kept, MOST_WAITING_PER_TEAM};
 
+pub use client_reads::{conversation, conversation_list};
 pub use feed::{feed_of, member_feed, FeedAsked};
 pub use replies::{agent_label, replies_for, tell_of_replies, ReplyRead};
 pub use runtime_read::{
@@ -102,6 +104,10 @@ pub struct ConversationMarks {
     /// For a team on another node: the cursor its node gave last in the member's own feed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub team_node_cursor: Option<String>,
+    /// When this node last read the team's conversations (from its runtime, or from its node): a client says "being
+    /// read" until there is one, never "no messages".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_at: Option<String>,
 }
 
 /// Stores a team's records: each new or changed one (`seq` 0) is given the next number of the order, then what is past
