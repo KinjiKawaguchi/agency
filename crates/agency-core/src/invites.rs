@@ -128,9 +128,14 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
             "no such invite, or it expired or was used",
         )
     };
+    // A joiner that gave up waiting while the root still added it asks again: it is answered with the version
+    // that added it, not refused for an invite it used itself.
+    if let Some(doc) = already_joined(node, org, request) {
+        return Ok(RootAnswer::Signed(Box::new(doc)));
+    }
     open_invite(node, org, &request.code).ok_or_else(no_invite)?;
     let _guard = node.write_lock().lock().await;
-    let _versions = node.store().lock_versions(org)?;
+    let _versions = crate::orgs::hold_versions(node, org)?;
     let record = open_invite(node, org, &request.code).ok_or_else(no_invite)?;
     let current = load(node, org)?;
     if current
@@ -172,6 +177,30 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
     use_invite()?;
     publish(node, &doc)?;
     Ok(RootAnswer::Signed(Box::new(doc)))
+}
+
+/// The version that added the joiner of `request`, when this invite was used by its account and the org has that
+/// account with that key: the answer it did not wait for. The request is signed by the key it names, so only the
+/// joiner can ask for it.
+fn already_joined(node: &Node, org: &Id, request: &JoinRequest) -> Option<SignedOrg> {
+    let record = node.store().load_invite(&code_digest(&request.code))?;
+    if &record.org != org || record.used_by.as_ref() != Some(&request.account) {
+        return None;
+    }
+    let has_joiner = |doc: &SignedOrg| {
+        doc.body.people.iter().any(|one| {
+            one.account == request.account && one.public_key.as_ref() == Some(&request.public_key)
+        })
+    };
+    let current = node.store().load_org(org).filter(has_joiner)?;
+    let mut added = current;
+    while added.body.version > 1 {
+        match node.store().load_org_version(org, added.body.version - 1) {
+            Some(before) if has_joiner(&before) => added = before,
+            _ => break,
+        }
+    }
+    Some(added)
 }
 
 /// The next version with the joiner added, as the invite says; refused when the account is a member by now.

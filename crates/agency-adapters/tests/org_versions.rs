@@ -92,11 +92,19 @@ fn the_lock_of_an_orgs_versions_waits_for_the_one_who_holds_it() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().to_path_buf();
     let held = DataDir::new(path.clone())
-        .lock_versions(&id("acme"))
-        .unwrap();
+        .lock_versions(&id("acme"), true)
+        .unwrap()
+        .expect("the first writer takes it");
+    assert!(
+        DataDir::new(path.clone())
+            .lock_versions(&id("acme"), false)
+            .unwrap()
+            .is_none(),
+        "a writer that does not wait is told at once that it is held"
+    );
     let (sender, waited) = std::sync::mpsc::channel();
     let other = std::thread::spawn(move || {
-        let _second = DataDir::new(path).lock_versions(&id("acme")).unwrap();
+        let _second = DataDir::new(path).lock_versions(&id("acme"), true).unwrap();
         sender.send(()).unwrap();
     });
     let early = waited.recv_timeout(std::time::Duration::from_millis(300));
@@ -153,4 +161,23 @@ fn two_threads_of_one_process_never_both_keep_a_version_of_one_number() {
             "round {round}: and the other is told so"
         );
     }
+}
+
+#[test]
+fn a_temp_file_left_by_a_write_that_stopped_is_replaced_and_the_version_kept_is_this_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = DataDir::new(dir.path().to_path_buf());
+    let v1 = first();
+    data.save_org(&v1).unwrap();
+    let ops = with_department(&v1, "ops");
+    let history = dir
+        .path()
+        .join("orgs")
+        .join("acme.history")
+        .join(format!("{:06}.json", 2));
+    let left = agency_adapters::files::temp_path(&history);
+    std::fs::write(&left, "half a version").unwrap();
+    data.save_org(&ops).unwrap();
+    assert_eq!(data.load_org_version(&id("acme"), 2), Some(ops));
+    assert!(!left.exists(), "nothing is left behind");
 }

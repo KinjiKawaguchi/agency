@@ -65,6 +65,8 @@ fn sign_with_recovery(
 
 /// Takes a version the recovery key signed as any node would (so the wait is counted here too), and sends it
 /// to the nodes of the org's teams.
+/// The version is kept as one from another node is: `orgs::receive` holds the lock of the org's versions and takes it
+/// only as the next of the current one, so a version written meanwhile makes this one stale and refused, never lost.
 async fn take_and_send(node: &Node, doc: &SignedOrg) -> Result<()> {
     orgs::receive(node, doc.clone()).await?;
     orgs::publish(node, doc)
@@ -77,7 +79,6 @@ pub async fn start(
     words_key: &AccountKey,
     what: Recovering,
 ) -> Result<SignedOrg> {
-    let _versions = node.store().lock_versions(org)?;
     let current = load(node, org)?;
     if current.body.root.pending.is_some() {
         return Err(Error::new(
@@ -113,7 +114,6 @@ pub async fn start(
 
 /// Finishes the recovery of `org` that waits, once this node has held its start for the wait.
 pub async fn finish(node: &Node, org: &Id, words_key: &AccountKey) -> Result<SignedOrg> {
-    let _versions = node.store().lock_versions(org)?;
     let current = load(node, org)?;
     let Some(pending) = current.body.root.pending.clone() else {
         return Err(Error::new(

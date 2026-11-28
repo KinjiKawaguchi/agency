@@ -215,7 +215,7 @@ pub async fn accept_device_change(
     // change a key of the org signed waits for. The org is read again under the lock.
     signed_device_change(node, org, &signed)?;
     let _guard = node.write_lock().lock().await;
-    let _versions = node.store().lock_versions(org)?;
+    let _versions = crate::orgs::hold_versions(node, org)?;
     let current = signed_device_change(node, org, &signed)?;
     if !is_root(node, &current) {
         return Err(Error::new(

@@ -74,11 +74,22 @@ fn respond<T: Serialize>(
     }
     match result {
         Ok(body) => Json(body).into_response(),
-        Err(error) => (
-            status_of(error.kind),
-            Json(json!({ "error": error.message })),
-        )
-            .into_response(),
+        Err(error) => {
+            let is_busy = error.kind == ErrorKind::Unavailable;
+            let mut response = (
+                status_of(error.kind),
+                Json(json!({ "error": error.message })),
+            )
+                .into_response();
+            // A node that cannot take it now (a command holds the org's versions): the asker tries again soon.
+            if is_busy {
+                response.headers_mut().insert(
+                    axum::http::header::RETRY_AFTER,
+                    axum::http::HeaderValue::from_static("2"),
+                );
+            }
+            response
+        }
     }
 }
 

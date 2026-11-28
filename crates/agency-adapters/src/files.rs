@@ -296,8 +296,8 @@ impl OrgStore for DataDir {
         write_json(&self.org_path(&doc.body.org), doc)
     }
 
-    fn lock_versions(&self, org: &Id) -> Result<Box<dyn Send>> {
-        crate::org_versions::lock(&self.dir("orgs"), org)
+    fn lock_versions(&self, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>> {
+        crate::org_versions::lock(&self.dir("orgs"), org, wait)
     }
 
     fn orgs(&self) -> Vec<SignedOrg> {
