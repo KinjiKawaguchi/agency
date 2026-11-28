@@ -4,7 +4,7 @@ export const chart = {
   empty: 'Nobody is on this chart yet.',
   holds: (people: number, agents: number) => `${people} ${people === 1 ? 'person' : 'people'}, ${agents} ${agents === 1 ? 'agent' : 'agents'}`,
   waiting: (count: number) => (count === 1 ? '1 request waiting' : `${count} requests waiting`),
-  head: (name: string) => `Head: ${name}`,
+  head: (role: string, name: string) => `${role}: ${name}`,
   noHead: 'No head',
   roles: { organization: 'Head of the organization', department: 'Department head', team: 'Team lead' },
   reportsTo: (name: string) => `Reports to ${name}`,

@@ -29,11 +29,13 @@ describe('the org chart of people and agents', () => {
   it('draws the units as areas that nest, each with its head, what it holds and what waits in it', async () => {
     renderApp({ path: '/org', node: chartNode(), enrolled: true })
     const product = await area('Product')
-    expect(within(header(product)).getByText('Head: Alice')).toBeInTheDocument()
+    expect(within(header(product)).getByText('Department head: Alice')).toBeInTheDocument()
     expect(within(header(product)).getByText('3 people, 2 agents')).toBeInTheDocument()
     const dev = within(product).getByRole('region', { name: 'Development' })
-    expect(within(header(dev)).getByText('Head: Development lead')).toBeInTheDocument()
+    expect(within(header(dev)).getByText('Department head: Development lead')).toBeInTheDocument()
     expect(within(header(dev)).getByText('7 requests waiting')).toBeInTheDocument()
+    // The head is named by where it is drawn: a department's head, a team's lead.
+    expect(within(header(within(dev).getByRole('region', { name: 'Web' }))).getByText('Team lead: Development lead')).toBeInTheDocument()
     // A unit is inside the unit it names as its parent, and a team inside a team.
     expect(within(within(dev).getByRole('region', { name: 'App' })).getByRole('region', { name: 'App for iPhone' })).toBeInTheDocument()
     expect(within(product).getByRole('region', { name: 'Studio' })).toBeInTheDocument()
@@ -176,7 +178,8 @@ describe('the org chart of people and agents', () => {
     expect(screen.getAllByText('組織の長').length).toBe(1)
     expect(screen.getAllByText('2 つを兼務').length).toBe(4)
     expect(within(web).getByText('報告先: Development lead')).toBeInTheDocument()
-    expect(within(header(await area('Product'))).getByText('責任者: Alice')).toBeInTheDocument()
+    expect(within(header(await area('Product'))).getByText('部長: Alice')).toBeInTheDocument()
+    expect(within(header(web)).getByText('リーダー: Development lead')).toBeInTheDocument()
     expect(within(header(await area('Product'))).getByText('組織のメンバー 3 人、AI エージェント 2 体')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Development を畳む' })).toBeInTheDocument()
   })

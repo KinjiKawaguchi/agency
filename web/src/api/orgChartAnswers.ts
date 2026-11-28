@@ -87,7 +87,7 @@ export function readOrgChart(raw: unknown): OrgChart {
   }
   for (const member of members) {
     if (member.unit !== undefined && !unitIds.has(member.unit)) throw new MalformedAnswer('member unit')
-    if (member.reportsTo !== undefined && !memberIds.has(member.reportsTo)) throw new MalformedAnswer('reports to')
+    if (member.reportsTo !== undefined && (!memberIds.has(member.reportsTo) || member.reportsTo === member.id)) throw new MalformedAnswer('reports to')
     if (member.heads.some((unit) => !unitIds.has(unit))) throw new MalformedAnswer('member heads')
   }
   if (head !== undefined && !memberIds.has(head)) throw new MalformedAnswer('org head')

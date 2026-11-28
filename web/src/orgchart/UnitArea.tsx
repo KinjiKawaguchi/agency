@@ -34,7 +34,7 @@ export function UnitArea({ area, chart, labels, reportsTo, folded, onToggle }: P
         ) : (
           <span className="pc-label">{unit.label}</span>
         )}
-        <span className="pc-sub">{head === undefined ? t.chart.noHead : t.chart.head(head.label)}</span>
+        <span className="pc-sub">{head === undefined ? t.chart.noHead : t.chart.head(t.chart.roles[unit.team === undefined ? 'department' : 'team'], head.label)}</span>
         <span className="pc-sub">{t.chart.holds(unit.holds.people, unit.holds.agents)}</span>
         {unit.waiting === undefined ? null : <span className="pc-waiting">{t.chart.waiting(unit.waiting)}</span>}
         {runtimeName === undefined ? null : <span className="pc-runtime">{t.chart.runtimeLead(runtimeName)}</span>}

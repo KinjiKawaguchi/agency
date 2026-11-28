@@ -5,7 +5,7 @@ export const chart: Messages['chart'] = {
   empty: 'この図には、まだだれもいません。',
   holds: (people, agents) => `組織のメンバー ${people} 人、AI エージェント ${agents} 体`,
   waiting: (count) => `${count} 件のリクエストが待っています`,
-  head: (name) => `責任者: ${name}`,
+  head: (role, name) => `${role}: ${name}`,
   noHead: '責任者はいません',
   roles: { organization: '組織の長', department: '部長', team: 'リーダー' },
   reportsTo: (name) => `報告先: ${name}`,

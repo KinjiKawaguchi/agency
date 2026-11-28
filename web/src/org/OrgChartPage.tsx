@@ -117,7 +117,7 @@ function PeopleChart(props: OneOrgProps) {
   return (
     <>
       <OrgHeading me={props.me} org={props.org} onChoose={props.onChoose} />
-      <OrgPeopleChart chart={chart.data} fileName={`org-chart-${props.org.id}`} />
+      <OrgPeopleChart key={chart.data.org} chart={chart.data} fileName={`org-chart-${props.org.id}`} />
     </>
   )
 }
