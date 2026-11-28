@@ -10,6 +10,7 @@ pub mod apns;
 pub mod attempts;
 pub mod budget;
 pub mod client_api;
+mod conversation_files;
 mod data_format;
 pub mod files;
 pub mod funding;

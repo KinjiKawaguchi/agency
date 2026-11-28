@@ -1,0 +1,261 @@
+//! The team's node takes a member's message for one of its agents only after its own checks, each pinned here by a
+//! test that fails when its line goes: the signer is a device of the member the message names, that member is the
+//! team's owner, the message is fresh (and its time is checked before its id), its id was not taken, the rate, and the
+//! agent is offered by the team's runtime now. Only then is the runtime handed the message.
+mod common;
+
+use agency_core::conversations::{accept_message, MessageState, RecordEntry, MESSAGES_PER_HOUR};
+use agency_core::decisions::Accepted;
+use agency_core::devices::add_device;
+use agency_core::ErrorKind;
+use agency_proto::view::PersonStatus;
+use agency_proto::{AccountKey, EnvelopeId, Kind, Message, Signed};
+use common::{alice, id, joined_bob, Running};
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex};
+
+type Memory = Arc<Mutex<agency_adapters::memory::MemoryRuntimeState>>;
+
+static NEXT: AtomicU8 = AtomicU8::new(1);
+
+fn agent(name: &str, kind: &str, talk_with: Option<&str>) -> PersonStatus {
+    let mut person: PersonStatus = serde_json::from_value(serde_json::json!({
+        "id": name, "label": name, "kind": kind, "role": "member", "state": "idle", "status": "", "holding": []
+    }))
+    .unwrap();
+    person.talk_with = talk_with.map(str::to_owned);
+    person
+}
+
+/// Alice's node with her team acme/app, her phone listed, and an agent `lead` her runtime offers.
+async fn ready() -> (Running, Memory, AccountKey) {
+    let (alice, memory) = alice().await;
+    let phone = AccountKey::generate();
+    add_device(&alice.node, "Phone", &phone.public(), None).await;
+    let mut state = memory.lock().unwrap();
+    state.people = vec![
+        agent("lead", "agent", Some("lead")),
+        agent("carol", "human", Some("carol")),
+    ];
+    drop(state);
+    (alice, memory, phone)
+}
+
+fn written(
+    running: &Running,
+    key: &AccountKey,
+    signer: &str,
+    account: &str,
+    to: &str,
+) -> Signed<Message> {
+    let body = Message {
+        id: EnvelopeId::from_bytes([NEXT.fetch_add(1, Ordering::Relaxed); 16]),
+        org: id("acme"),
+        team: id("app"),
+        to: to.into(),
+        text: "Where are we on the sign-in page?".into(),
+        in_reply_to: None,
+        account: id(account),
+        at: running.node.now_text(),
+    };
+    Signed::sign(Kind::Message, body, id(signer), key).unwrap()
+}
+
+fn by_phone(alice: &Running, phone: &AccountKey, to: &str) -> Signed<Message> {
+    written(
+        alice,
+        phone,
+        phone.public().device_id().as_str(),
+        "alice",
+        to,
+    )
+}
+
+async fn send(alice: &Running, signed: Signed<Message>) -> Result<Accepted, ErrorKind> {
+    accept_message(&alice.node, &id("acme"), &id("app"), signed)
+        .await
+        .map_err(|error| error.kind)
+}
+
+#[tokio::test]
+async fn the_owners_message_is_handed_to_the_runtime_and_kept_as_queued() {
+    let (alice, memory, phone) = ready().await;
+    let signed = by_phone(&alice, &phone, "lead");
+    assert_eq!(send(&alice, signed.clone()).await, Ok(Accepted::Applied));
+
+    let handed = memory.lock().unwrap().messages.clone();
+    assert_eq!(handed.len(), 1);
+    assert_eq!(
+        handed[0].signed, signed,
+        "the message as the device signed it"
+    );
+    assert_eq!(handed[0].definition.body.org, id("acme"));
+    assert_eq!(
+        (handed[0].by.as_str(), handed[0].by_participant.as_str()),
+        ("alice", "owner")
+    );
+    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    assert!(matches!(&kept[..], [record] if record.participant == "lead"
+        && matches!(record.entry, RecordEntry::Message { state: MessageState::Queued, .. })));
+}
+
+#[tokio::test]
+async fn a_copy_is_handed_over_once() {
+    let (alice, memory, phone) = ready().await;
+    let signed = by_phone(&alice, &phone, "lead");
+    assert_eq!(send(&alice, signed.clone()).await, Ok(Accepted::Applied));
+    assert_eq!(send(&alice, signed).await, Ok(Accepted::Duplicate));
+    assert_eq!(memory.lock().unwrap().messages.len(), 1);
+}
+
+#[tokio::test]
+async fn only_the_teams_owner_writes_to_its_agents() {
+    let (alice, memory, phone) = ready().await;
+    alice
+        .node
+        .update_config(|config| config.teams[0].owner = id("bob"))
+        .unwrap();
+    assert_eq!(
+        send(&alice, by_phone(&alice, &phone, "lead")).await,
+        Err(ErrorKind::Forbidden)
+    );
+    assert!(memory.lock().unwrap().messages.is_empty());
+}
+
+#[tokio::test]
+async fn another_members_device_cannot_sign_with_the_owners_account() {
+    let (alice, memory, _) = ready().await;
+    let bob = joined_bob(&alice).await;
+    let bobs = AccountKey::generate();
+    add_device(&bob.node, "Bob's phone", &bobs.public(), None).await;
+    let forged = written(
+        &alice,
+        &bobs,
+        bobs.public().device_id().as_str(),
+        "alice",
+        "lead",
+    );
+    assert_eq!(
+        send(&alice, forged).await,
+        Err(ErrorKind::NotFound),
+        "refused like an unknown team"
+    );
+    let as_bob = written(
+        &alice,
+        &bobs,
+        bobs.public().device_id().as_str(),
+        "bob",
+        "lead",
+    );
+    assert_eq!(
+        send(&alice, as_bob).await,
+        Err(ErrorKind::Forbidden),
+        "bob is no owner of app"
+    );
+    assert!(memory.lock().unwrap().messages.is_empty());
+}
+
+#[tokio::test]
+async fn a_key_that_is_not_a_listed_device_is_refused_like_an_unknown_team() {
+    let (alice, memory, phone) = ready().await;
+    let stranger = AccountKey::generate();
+    let by_stranger = written(
+        &alice,
+        &stranger,
+        phone.public().device_id().as_str(),
+        "alice",
+        "lead",
+    );
+    assert_eq!(send(&alice, by_stranger).await, Err(ErrorKind::NotFound));
+    let account_key = alice.node.key();
+    let by_account = written(&alice, account_key, "alice", "alice", "lead");
+    assert_eq!(
+        send(&alice, by_account).await,
+        Err(ErrorKind::NotFound),
+        "an account key never signs a message"
+    );
+    assert!(memory.lock().unwrap().messages.is_empty());
+}
+
+#[tokio::test]
+async fn a_message_older_than_an_hour_is_refused_as_expired_even_when_its_id_was_taken() {
+    let (alice, memory, phone) = ready().await;
+    let signed = by_phone(&alice, &phone, "lead");
+    assert_eq!(send(&alice, signed.clone()).await, Ok(Accepted::Applied));
+    let later = agency_proto::clock::parse(&alice.node.now_text()).unwrap()
+        + agency_proto::clock::Duration::minutes(61);
+    alice.clock.set(&agency_proto::clock::format(later));
+    assert_eq!(
+        send(&alice, signed).await,
+        Err(ErrorKind::BadRequest),
+        "expired, never answered as received"
+    );
+    assert_eq!(
+        send(&alice, by_phone_at(&alice, &phone, -61)).await,
+        Err(ErrorKind::BadRequest)
+    );
+    assert_eq!(memory.lock().unwrap().messages.len(), 1);
+}
+
+fn by_phone_at(alice: &Running, phone: &AccountKey, minutes: i64) -> Signed<Message> {
+    let mut signed = by_phone(alice, phone, "lead");
+    let at = agency_proto::clock::parse(&alice.node.now_text()).unwrap()
+        + agency_proto::clock::Duration::minutes(minutes);
+    signed.body.at = agency_proto::clock::format(at);
+    Signed::sign(Kind::Message, signed.body, signed.signer, phone).unwrap()
+}
+
+#[tokio::test]
+async fn at_most_thirty_messages_an_hour_from_one_member_to_one_team() {
+    let (alice, memory, phone) = ready().await;
+    for _ in 0..MESSAGES_PER_HOUR {
+        assert_eq!(
+            send(&alice, by_phone(&alice, &phone, "lead")).await,
+            Ok(Accepted::Applied)
+        );
+    }
+    assert_eq!(
+        send(&alice, by_phone(&alice, &phone, "lead")).await,
+        Err(ErrorKind::Unavailable)
+    );
+    assert_eq!(memory.lock().unwrap().messages.len(), MESSAGES_PER_HOUR);
+}
+
+#[tokio::test]
+async fn only_an_agent_the_runtime_offers_is_written_to() {
+    let (alice, memory, phone) = ready().await;
+    assert_eq!(
+        send(&alice, by_phone(&alice, &phone, "swe-9")).await,
+        Err(ErrorKind::NotFound)
+    );
+    assert_eq!(
+        send(&alice, by_phone(&alice, &phone, "carol")).await,
+        Err(ErrorKind::NotFound),
+        "a human is never written to here"
+    );
+    assert!(memory.lock().unwrap().messages.is_empty());
+}
+
+#[tokio::test]
+async fn the_runtimes_refusal_is_passed_on_and_the_id_is_not_taken() {
+    let (alice, memory, phone) = ready().await;
+    memory.lock().unwrap().takes_no_messages = true;
+    let signed = by_phone(&alice, &phone, "lead");
+    assert_eq!(send(&alice, signed.clone()).await, Err(ErrorKind::NotFound));
+    assert!(!alice.node.store().is_message_taken(&signed.body.id));
+    assert!(alice
+        .node
+        .store()
+        .conversation(&id("acme"), &id("app"))
+        .is_empty());
+}
+
+#[tokio::test]
+async fn a_message_for_another_team_than_where_it_was_sent_is_refused() {
+    let (alice, _, phone) = ready().await;
+    let signed = by_phone(&alice, &phone, "lead");
+    let error = accept_message(&alice.node, &id("acme"), &id("web"), signed)
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::BadRequest);
+}
