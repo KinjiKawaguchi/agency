@@ -2,6 +2,7 @@
 import type { Custody } from "./Custody.js";
 import type { Id } from "./Id.js";
 import type { PublicKey } from "./PublicKey.js";
+import type { RequestVia } from "./RequestVia.js";
 import type { Timestamp } from "./Timestamp.js";
 
 export type DeviceRequest = { label: string, publicKey: PublicKey, 
@@ -12,4 +13,9 @@ deviceId: Id, pairingCode: string, requestedAt: Timestamp,
 /**
  * Where the asking device says it keeps its key, as it asked; the approver sees it before it signs.
  */
-custody?: Custody, };
+custody?: Custody, 
+/**
+ * How the request reached the node, as the node admitted it: never from anything the request says. Left out for a
+ * request kept before the node recorded it.
+ */
+via?: RequestVia, };

@@ -11,7 +11,7 @@ use crate::routes;
 use crate::unseen;
 use agency_proto::client::{
     DeviceChangeOutcome, DeviceChangeResult, DeviceList, DeviceRequest, DeviceRequestInput,
-    GuestRef, OrgDevices,
+    GuestRef, OrgDevices, RequestVia,
 };
 use agency_proto::clock::OffsetDateTime;
 use agency_proto::clock::{self, Duration};
@@ -42,6 +42,9 @@ pub struct DeviceRequestRecord {
     /// Where the asking device says it keeps its key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custody: Option<agency_proto::Custody>,
+    /// How the request reached this node, as it admitted the caller.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<RequestVia>,
 }
 
 /// The orgs this node's account belongs to.
@@ -110,6 +113,7 @@ fn to_request(record: DeviceRequestRecord) -> Result<DeviceRequest> {
         public_key: record.public_key,
         requested_at,
         custody: record.custody,
+        via: record.via,
     })
 }
 
@@ -119,7 +123,13 @@ fn is_label(label: &str) -> bool {
 
 /// Records a device that asks to be added, and answers with its pairing code.
 pub fn request_device(node: &Node, input: DeviceRequestInput) -> Result<DeviceRequest> {
-    request_device_as(node, &crate::guests::Caller::Owner, input)
+    // The node's own terminal asks directly on its machine.
+    request_device_as(
+        node,
+        &crate::guests::Caller::Owner,
+        input,
+        Some(RequestVia::Local),
+    )
 }
 
 /// `request_device` for the account the caller acts as: the node's own, or the hosted member a guest is.
@@ -128,6 +138,7 @@ pub fn request_device_as(
     node: &Node,
     caller: &crate::guests::Caller,
     input: DeviceRequestInput,
+    via: Option<RequestVia>,
 ) -> Result<DeviceRequest> {
     let scope = caller.guest_of();
     let label = input.label.trim().to_owned();
@@ -143,6 +154,7 @@ pub fn request_device_as(
         requested_at: node.now_text(),
         guest: scope.clone(),
         custody: input.custody,
+        via,
     };
     let elsewhere = node
         .store()
@@ -320,6 +332,32 @@ async fn relay(
     }
 }
 
+/// An approver may sign a lower custody than the device asked to be added with, never a higher one: the request is the
+/// device's own word of where it keeps its key, and an approver cannot know better (RED-72). An add of a key that no
+/// open request names (the CLI adding itself, a device added at the terminal) is not compared.
+fn check_not_raised(
+    node: &Node,
+    caller: &crate::guests::Caller,
+    signed: &Signed<DeviceChange>,
+) -> Result<()> {
+    let DeviceOp::Add { device } = &signed.body.op else {
+        return Ok(());
+    };
+    let asked = open_requests(node, &caller.guest_of())
+        .into_iter()
+        .find(|record| record.public_key == device.public_key);
+    let Some(asked) = asked else {
+        return Ok(());
+    };
+    let asked = asked.custody.unwrap_or(agency_proto::Custody::File);
+    if device.custody().rank() <= asked.rank() {
+        return Ok(());
+    }
+    Err(Error::bad_request(
+        "the device asked to be added with a key kept less well than this change says; an approver may not raise it",
+    ))
+}
+
 /// Takes a change to one of this node's account's devices, signed by the person, and has the org's root
 /// node write it. Checked here first, so a change the root would refuse never enters the outbox.
 pub async fn submit_device_change(
@@ -349,6 +387,7 @@ pub async fn submit_device_change_as(
         .filter(|doc| doc.body.member(&caller.account(node)).is_some())
         .ok_or_else(|| Error::not_found("not found"))?;
     check_device_change(&current.body, &signed, node.now()).map_err(Error::bad_request)?;
+    check_not_raised(node, caller, &signed)?;
     if is_root(node, &current) {
         return Ok(match accept_device_change(node, &org, signed).await? {
             RootAnswer::Signed(_) => DeviceChangeResult {
@@ -446,6 +485,23 @@ pub async fn add_device_kept(
         results.push((org, outcome));
     }
     results
+}
+
+/// Adds a device that asked to be added (`request`), as it asked: its label, its key and the custody it stated, which
+/// the signer may not raise and the root holds when the signer ranks below it.
+pub async fn add_requested_device(
+    node: &Node,
+    request: &DeviceRequest,
+    cli: Option<&DeviceSigner<'_>>,
+) -> Vec<(Id, Added)> {
+    add_device_kept(
+        node,
+        &request.label,
+        &request.public_key,
+        request.custody,
+        cli,
+    )
+    .await
 }
 
 fn add_change(

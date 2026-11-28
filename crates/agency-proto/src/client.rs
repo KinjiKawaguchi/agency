@@ -457,6 +457,26 @@ pub struct DeviceRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub custody: Option<crate::org::Custody>,
+    /// How the request reached the node, as the node admitted it: never from anything the request says. Left out for a
+    /// request kept before the node recorded it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub via: Option<RequestVia>,
+}
+
+/// How a device request reached its home node. A direct local request (no sign-in, on the node's machine) is the one a
+/// process of the node's OS user can make, so a screen says it plainly. A kind a client does not know is shown as
+/// unknown.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[ts(export)]
+pub enum RequestVia {
+    /// Through Cloudflare Access, signed in with this email (lowercased).
+    Access { email: String },
+    /// Through the configured OIDC provider, as this subject.
+    Oidc { subject: String },
+    /// A direct local request on the node's machine.
+    Local,
 }
 
 /// The account's devices in each org it belongs to, and the devices waiting to be added.
