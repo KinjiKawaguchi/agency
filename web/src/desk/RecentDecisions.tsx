@@ -35,6 +35,16 @@ function StateDetail({ state }: { state: DecisionState }) {
   )
 }
 
+const NAMED_PRIORITIES = ['highest', 'high', 'medium', 'low', 'deferred'] as const
+
+/** The log's words for a priority decision: set, or cleared; a priority the page has no name for is told as the node kept it. */
+function priorityLine(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry): string | null {
+  if (entry.choice === undefined) return null
+  if (entry.choice === 'none') return t.tickets.set.loggedClear(entry.target)
+  const named = NAMED_PRIORITIES.find((one) => one === entry.choice)
+  return t.tickets.set.logged(entry.target, named === undefined ? entry.choice : t.tickets.priorities[named])
+}
+
 function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: string }) {
   const { t, fmt } = useI18n()
   const kind: StateKind = entry.state.kind
@@ -45,9 +55,15 @@ function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: str
         <span className={`decided-tag tag-${kind}`}>{t.desk.recent.states[kind]}</span>
       </div>
       <p className="decided-answer">
-        {entry.choice === undefined ? null : <b>{t.desk.recent.chose(entry.choiceLabel ?? entry.choice)}</b>}
-        {entry.choice !== undefined && entry.text !== '' ? ' ' : null}
-        {entry.text}
+        {entry.kind === 'prioritize' ? (
+          <b>{priorityLine(t, entry)}</b>
+        ) : (
+          <>
+            {entry.choice === undefined ? null : <b>{t.desk.recent.chose(entry.choiceLabel ?? entry.choice)}</b>}
+            {entry.choice !== undefined && entry.text !== '' ? ' ' : null}
+            {entry.text}
+          </>
+        )}
       </p>
       <StateDetail state={entry.state} />
       <p className="decided-meta">

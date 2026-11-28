@@ -23,4 +23,20 @@ export const tickets: Messages['tickets'] = {
   teamsMissing: '次のチームのチケットはここにありません:',
   missing: (team, reason) => `${team}: ${reason}`,
   source: (path) => `AI エージェントが読むのと同じ答えです: GET ${path}`,
+  // チケットの優先度を決める: チームの既定の回答者の決定。この端末が署名し、ほかの決定と同じように送る。
+  set: {
+    label: (title) => `${title} の優先度`,
+    placeholder: '優先度を決める…',
+    clear: '外す(エピックのものに従う)',
+    notSent: (reason) => `優先度を送れませんでした: ${reason}`,
+    // チームのノードが断ったときの言葉(この画面の言葉で)。
+    refusals: {
+      harness: 'このチームのハーネスは、まだ優先度を受け付けません。',
+      owner: '優先度を決められるのは、チームの既定の回答者だけです。',
+      newer: 'このチケットには、より新しい決定がすでに適用されています。',
+    },
+    // 決定の記録の行。
+    logged: (ticket, priority) => `${ticket} の優先度を「${priority}」にしました。`,
+    loggedClear: (ticket) => `${ticket} の優先度を外しました。`,
+  },
 }

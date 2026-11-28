@@ -22,4 +22,20 @@ export const tickets = {
   teamsMissing: 'These teams’ tickets are not here:',
   missing: (team: string, reason: string) => `${team}: ${reason}`,
   source: (path: string) => `The same answer an agent reads: GET ${path}.`,
+  // Setting a ticket's priority: the owner's decision, signed by this device and sent like any decision.
+  set: {
+    label: (title: string) => `Priority of ${title}`,
+    placeholder: 'Set the priority…',
+    clear: 'Clear it (take the epic’s)',
+    notSent: (reason: string) => `Could not send the priority: ${reason}`,
+    // What the team's node said when it refused, in words of this page.
+    refusals: {
+      harness: 'The team’s harness cannot take priorities yet.',
+      owner: 'Only the owner of the team sets a priority.',
+      newer: 'A newer decision for this ticket was already applied.',
+    },
+    // The decision log's row for a priority.
+    logged: (ticket: string, priority: string) => `Set the priority of ${ticket} to ${priority}.`,
+    loggedClear: (ticket: string) => `Cleared the priority of ${ticket}.`,
+  },
 } as const
