@@ -75,6 +75,21 @@ pub trait ConfigStore {
 /// The sequencer keys of the orgs this node is root of (agency#684): the key that marks a unit-signed version's place
 /// in the chain. It is used unattended, so it never asks for presence and is kept apart from the root keys (never in
 /// the root key's store or item): a mark proves a version's place, never its content.
+/// A mark the root's node made (agency#684): which version, for which unit, and when this node made it.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnitMark {
+    pub version: u64,
+    pub unit: Id,
+    pub at: String,
+}
+
+impl UnitMark {
+    pub fn new(version: u64, unit: Id, at: String) -> Self {
+        Self { version, unit, at }
+    }
+}
+
 pub trait SequencerKeys: Send + Sync {
     /// Makes a new sequencer key for `org`, keeps it, and answers its public key.
     fn create(&self, org: &Id) -> std::result::Result<PublicKey, String>;
@@ -165,6 +180,11 @@ pub trait OrgStore {
     /// The units of `org` whose keys this node, the org's root, marks no version of for now (`agency unit-key
     /// suspend`): this node's own choice, kept apart from the definition, until the root removes the delegation.
     fn suspended_unit_keys(&self, org: &Id) -> Vec<Id>;
+    /// The marks this node, the org's root, made of versions a unit's key signed, in the last day or so: what the rates
+    /// of the mark path count. Empty when there is none, or when the index cannot be read.
+    fn unit_marks(&self, org: &Id) -> Vec<UnitMark>;
+    /// Adds `mark` to the index of `org`'s marks, and drops the ones made before `since`.
+    fn add_unit_mark(&self, org: &Id, mark: &UnitMark, since: &str) -> Result<()>;
     /// Suspends the key of `unit` of `org` here, or lets it be marked again.
     fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()>;
     fn orgs(&self) -> Vec<SignedOrg>;

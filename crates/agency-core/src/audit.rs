@@ -36,7 +36,8 @@ fn unit_signer_of(before: &SignedOrg, doc: &SignedOrg, unit: &Id) -> Option<Stri
         .find(|one| &one.unit == unit)?;
     is_taken.then(|| {
         format!(
-            "key {} of unit {unit}, marked by the root's node",
+            "{}, with key {} of unit {unit}, marked by the root's node",
+            delegation.account,
             delegation.public_key.fingerprint()
         )
     })

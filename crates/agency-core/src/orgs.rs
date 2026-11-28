@@ -613,24 +613,7 @@ pub fn read_definition(
     }
     let doc =
         doc.ok_or_else(|| unseen::refused("an invite code for an org this node does not have"))?;
-    Ok(last_by_root(node, doc))
-}
-
-/// For an invite: the newest version the root key signed, which the joiner checks against the link's fingerprint
-/// before it says anything. A version a unit's key signed proves nothing about the root key, and the joiner takes
-/// the versions after it once it is a member (agency#684).
-fn last_by_root(node: &Node, latest: SignedOrg) -> SignedOrg {
-    let org = latest.body.org.clone();
-    let mut version = latest.body.version;
-    let mut doc = latest.clone();
-    while doc.unit.is_some() && version > 1 {
-        version -= 1;
-        match node.store().load_org_version(&org, version) {
-            Some(before) => doc = before,
-            None => return latest,
-        }
-    }
-    doc
+    Ok(crate::unit_readers::last_by_root(node, doc))
 }
 
 /// Accepts a definition sent by another node: with a copy, only its next version; without one, only a
@@ -736,28 +719,16 @@ fn refuse_unsigned(node: &Node, current: Option<&SignedOrg>, doc: &SignedOrg) ->
         .as_ref()
         .filter(|_| doc.signer == root.account);
     let is_by_recovery = || recovery.is_some_and(|key| doc.verify(Kind::Org, key));
-    if !unseen::check(doc, Kind::Org, key) && !is_by_recovery() && !is_by_unit_key(current, doc) {
+    if !unseen::check(doc, Kind::Org, key)
+        && !is_by_recovery()
+        && !crate::unit_readers::is_by_unit_key(current, doc)
+    {
         return Err(unseen::refused(format!(
             "a definition of {org} signed as {}, not with the root key of this node's copy",
             doc.signer
         )));
     }
     Ok(())
-}
-
-/// Whether a unit's key of `current` signed `doc`: only that, before the lock; the mark and what the key may change
-/// are checked with the rest of the version.
-fn is_by_unit_key(current: &SignedOrg, doc: &SignedOrg) -> bool {
-    let Some(unit) = &doc.unit else {
-        return false;
-    };
-    current
-        .body
-        .root
-        .delegations
-        .iter()
-        .find(|one| &one.unit == unit)
-        .is_some_and(|one| doc.signer == one.account && doc.verify_unit(&one.public_key))
 }
 
 fn refuse_untrusted_first(node: &Node, doc: &SignedOrg) -> Result<()> {

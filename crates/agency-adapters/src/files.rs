@@ -316,6 +316,31 @@ impl OrgStore for DataDir {
         all.get(org).cloned().unwrap_or_default()
     }
 
+    fn unit_marks(&self, org: &Id) -> Vec<agency_core::ports::UnitMark> {
+        read_json(&self.dir("orgs").join(format!("{org}.unit-marks.json"))).unwrap_or_default()
+    }
+
+    fn add_unit_mark(
+        &self,
+        org: &Id,
+        mark: &agency_core::ports::UnitMark,
+        since: &str,
+    ) -> Result<()> {
+        let since = agency_proto::clock::parse(since);
+        let is_recent = |one: &agency_core::ports::UnitMark| {
+            agency_proto::clock::parse(&one.at)
+                .zip(since)
+                .is_none_or(|(at, since)| at >= since)
+        };
+        let mut marks: Vec<agency_core::ports::UnitMark> =
+            self.unit_marks(org).into_iter().filter(is_recent).collect();
+        marks.push(mark.clone());
+        write_json(
+            &self.dir("orgs").join(format!("{org}.unit-marks.json")),
+            &marks,
+        )
+    }
+
     fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()> {
         let path = self.0.join("suspended-unit-keys.json");
         let mut all: std::collections::BTreeMap<Id, Vec<Id>> = read_json(&path).unwrap_or_default();

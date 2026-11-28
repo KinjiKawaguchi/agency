@@ -4,11 +4,12 @@
 //! joiner checks the root key on the last version it signed, and the history names the unit's key.
 mod common;
 
+use agency_core::ports::UnitMark;
 use agency_core::{
     audit, invites, members, orgs, unit_delegations, unit_versions, units, ErrorKind,
 };
 use agency_proto::org::{OrgDefinition, SignedOrg};
-use agency_proto::org_units::OrgUnit;
+use agency_proto::org_units::{Agent, OrgUnit};
 use agency_proto::unit_keys::Delegation;
 use agency_proto::{AccountKey, Id, Signed};
 use common::{body, id, joined_bob, node, post, put_org_in_units, Running};
@@ -159,6 +160,22 @@ async fn a_stale_suspended_or_old_version_is_refused_with_its_reason() {
     ));
     let (status, answer) = send(&alice, &fresh).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "stale: {answer}");
+    let ahead = signed_by(&alice, &unit_key(), |body| {
+        add_web(body);
+        body.at = agency_proto::clock::format(
+            alice.node.now() + agency_proto::clock::Duration::minutes(10),
+        );
+    });
+    let (status, answer) = send(&alice, &ahead).await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "signed ahead of this node's time: {answer}"
+    );
+    assert!(
+        answer.to_string().contains("from this node's time"),
+        "{answer}"
+    );
 
     unit_delegations::suspend(&alice.node, &acme(), &id("dev"), true).unwrap();
     let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
@@ -187,7 +204,14 @@ async fn a_change_outside_the_subtree_is_refused_and_nothing_is_kept() {
     let renaming = signed_by(&alice, &unit_key(), |body| body.label = "Not Acme".into());
     let (status, answer) = send(&alice, &renaming).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    assert!(answer.get("sequence").is_none(), "{answer}");
     assert_eq!(current(&alice), before);
+    assert_eq!(
+        alice.sequencer_keys.signed(),
+        0,
+        "a version that is refused is never marked"
+    );
+    assert!(alice.node.store().unit_marks(&acme()).is_empty());
 }
 
 #[tokio::test]
@@ -234,7 +258,7 @@ async fn a_members_node_takes_the_marked_version_and_the_history_names_the_key()
         last.signed_by.as_deref(),
         Some(
             format!(
-                "key {} of unit dev, marked by the root's node",
+                "bob, with key {} of unit dev, marked by the root's node",
                 unit_key().public().fingerprint()
             )
             .as_str()
@@ -337,4 +361,134 @@ async fn the_history_reads_a_unit_signed_version_with_the_whole_rule() {
         "marked by a key that is not the org's sequencer key"
     );
     assert_eq!(last.signature, Some(audit::SignatureCheck::Invalid));
+}
+
+/// Marks this node made before, at `ago` seconds each, as the index keeps them.
+fn marked_before(alice: &Running, unit: &str, count: usize, ago: impl Fn(usize) -> i64) {
+    let since =
+        agency_proto::clock::format(alice.node.now() - agency_proto::clock::Duration::days(2));
+    for n in 0..count {
+        let at = agency_proto::clock::format(
+            alice.node.now() - agency_proto::clock::Duration::seconds(ago(n)),
+        );
+        let mark = UnitMark::new(n as u64, id(unit), at);
+        alice
+            .node
+            .store()
+            .add_unit_mark(&acme(), &mark, &since)
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_unit_key_signs_at_most_its_daily_rate_and_an_org_at_most_its_own() {
+    let (alice, _bob) = delegated().await;
+    // Spread over the day, each more than an hour ago, so only the daily rate is reached.
+    marked_before(&alice, "dev", unit_versions::MARKS_PER_DAY, |n| {
+        2 * 60 * 60 + n as i64 * 60
+    });
+    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_eq!(
+        status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "a key's day: {answer}"
+    );
+
+    let (alice, _bob) = delegated().await;
+    marked_before(&alice, "other", unit_versions::ORG_MARKS_PER_DAY, |n| {
+        2 * 60 * 60 + n as i64 * 30
+    });
+    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_eq!(
+        status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "the org's day: {answer}"
+    );
+
+    let (alice, _bob) = delegated().await;
+    marked_before(&alice, "dev", unit_versions::MARKS_PER_DAY, |n| {
+        25 * 60 * 60 + n as i64
+    });
+    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "marks older than a day count for nothing: {answer}"
+    );
+}
+
+#[tokio::test]
+async fn a_key_asks_the_mark_path_at_most_its_requests_an_hour() {
+    let (alice, _bob) = delegated().await;
+    let stale = signed_by(&alice, &unit_key(), add_web);
+    alice.clock.advance(agency_proto::clock::Duration::hours(1));
+    for n in 0..unit_versions::REQUESTS_PER_HOUR {
+        assert_eq!(send(&alice, &stale).await.0, StatusCode::BAD_REQUEST, "{n}");
+    }
+    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{answer}");
+}
+
+#[tokio::test]
+async fn a_hidden_character_or_a_reserved_name_is_refused_and_nothing_is_marked() {
+    let (alice, _bob) = delegated().await;
+    let before = current(&alice);
+    let hidden = signed_by(&alice, &unit_key(), |body| {
+        body.units_mut()
+            .push(OrgUnit::new(id("web"), "Web\u{202E}gnp").with_parent(Some(id("dev"))));
+    });
+    let (status, answer) = send(&alice, &hidden).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    let reserved = signed_by(&alice, &unit_key(), |body| {
+        let mut agents = body.agents().to_vec();
+        agents.push(Agent::new(id("owner"), "Owner", Some(id("dev"))));
+        *body = body.clone().with_agents(agents);
+    });
+    let (status, answer) = send(&alice, &reserved).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    assert!(answer.to_string().contains("reserves"), "{answer}");
+    assert_eq!(current(&alice), before);
+    assert_eq!(alice.sequencer_keys.signed(), 0);
+}
+
+#[tokio::test]
+async fn a_node_takes_no_unit_signed_version_before_its_lock_without_the_mark() {
+    let (alice, bob) = delegated().await;
+    copy_to(&alice, &bob).await;
+    let unmarked = signed_by(&bob, &unit_key(), add_web);
+    let refused = orgs::receive(&bob.node, unmarked.clone())
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::NotFound, "{refused}");
+    let other = AccountKey::from_seed([0x56; 32]);
+    let badly = agency_proto::unit_keys::mark(unmarked, &other);
+    let refused = orgs::receive(&bob.node, badly).await.unwrap_err();
+    assert_eq!(
+        refused.kind,
+        ErrorKind::NotFound,
+        "marked by another key: {refused}"
+    );
+}
+
+#[tokio::test]
+async fn the_history_says_what_the_root_set_and_removed_of_the_unit_keys() {
+    let (alice, _bob) = delegated().await;
+    unit_delegations::remove_delegation(&alice.node, &acme(), &id("dev")).unwrap();
+    let history = audit::org_history(&alice.node, &acme(), None).unwrap();
+    let words: Vec<&String> = history
+        .iter()
+        .rev()
+        .take(3)
+        .flat_map(|one| &one.changes)
+        .collect();
+    for said in [
+        "set the sequencer key",
+        "set the key of unit dev for bob (units 4, agents 4)",
+        "remove the key of unit dev",
+    ] {
+        assert!(
+            words.iter().any(|one| one.as_str() == said),
+            "{said}: {words:?}"
+        );
+    }
 }

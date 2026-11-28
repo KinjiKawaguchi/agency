@@ -149,9 +149,10 @@ The root delegates a unit to a person, whose key then signs the changes below th
   - 400 when it is signed more than 5 minutes from the root's node's time, is larger than 512 KiB, or changes what the key may not;
   - 403 while the root's node suspends that key (`agency unit-key-suspend`, kept on that node only);
   - 409 when it is not the next version;
-  - 429 past 30 versions an hour or 200 a day of one key, or 600 a day of all of an org's keys, counted from the versions the node keeps by their `at`;
+  - 429 past 30 versions an hour or 200 a day of one key, or 600 a day of all of an org's keys, counted under the lock from the root's node's own index of the marks it made, by when it made each (never by the signer's `at`); and past 120 requests an hour of one key, taken or not;
   - 503 while a command holds the org's versions.
-- **Readers**: a node with a copy takes a unit-signed version as any next version. A first copy is always one the root key signed, so the definition read with an invite code answers the newest version the root key signed, which the joiner checks against the link's fingerprint, and the joiner takes the versions after it once it is a member. The history names a unit-signed version's key and unit.
+- The mark is made last, once every check has passed, so the root's node never marks a version it refuses. A root change held for the owner is no reason to refuse one: `sign_held` applies it to the current version under the same lock.
+- **Readers**: a node with a copy takes a unit-signed version as any next version, and checks the unit's signature and the mark before it takes any lock. A first copy is always one the root key signed, so the definition read with an invite code answers the newest version the root key signed, which the joiner checks against the link's fingerprint, and the joiner takes the versions after it once it is a member. The history names a unit-signed version's key and unit.
 - The vectors `unitKeys` pin a delegated version, a unit-signed and marked version, the same version unmarked (refused), a recovery start that names a new sequencer key, and the finish that clears the delegations and sets it.
 
 ## The directory for agents

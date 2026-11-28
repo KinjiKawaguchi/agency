@@ -7,10 +7,11 @@ use crate::node::Node;
 use crate::orgs::{
     hold_versions, is_root, load, publish, refuse_new_hidden_labels, refuse_new_reserved_ids,
 };
+use crate::ports::UnitMark;
 use crate::unseen;
 use agency_proto::org::{verify_successor, SignedOrg};
 use agency_proto::signed::Sequence;
-use agency_proto::unit_keys::sequence_text;
+use agency_proto::unit_keys::{check_unmarked, sequence_text};
 use agency_proto::{clock, Id};
 
 /// How far a unit-signed version's `at` may be from this node's clock, either way: a change signed and then left is
@@ -23,15 +24,42 @@ pub const MAX_MARKED_BYTES: usize = 512 * 1024;
 pub const MARKS_PER_HOUR: usize = 30;
 pub const MARKS_PER_DAY: usize = 200;
 pub const ORG_MARKS_PER_DAY: usize = 600;
+/// The most requests a delegation's key makes of this route in an hour, taken or not: enough to sign again after a
+/// version the root moved, few enough that a key, even a stolen one, cannot keep the root's node busy.
+pub const REQUESTS_PER_HOUR: usize = 120;
 
 /// Marks `doc`, a version of `org` that a unit's key signed, and keeps and sends it. Refused without a word of the org
 /// (404) unless the signature is the delegation's; refused with the reason for a stale, suspended, oversized or
-/// too-frequent version; 503 while a command holds the org's versions; and with the rule's words when the version
-/// changes what that key may not.
+/// too-frequent version; 503 while a command holds the org's versions; 409 when the version is not the next one; and
+/// with the rule's words when it changes what that key may not.
+///
+/// The mark is made last, once every check has passed, so no version this node refuses is ever marked.
 pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<SignedOrg> {
     check_signed(node, org, &doc)?;
     let _versions = hold_versions(node, org)?;
     let current = load(node, org)?;
+    check_next(org, &current, &doc)?;
+    let unit = check_unmarked(&current, &doc).map_err(Error::bad_request)?;
+    // Under the lock, so that two requests at once cannot both pass the last mark a rate allows.
+    check_rates(node, org, &unit)?;
+    doc.body.validate().map_err(Error::bad_request)?;
+    refuse_new_hidden_labels(node, &doc.body)?;
+    refuse_new_reserved_ids(node, &doc.body)?;
+    // A unit's key changes no team's node and no field outside `unitShape`, so this refuses nothing today; it keeps a
+    // field added later from reaching a node that does not list it.
+    check_before_signing(node, &current.body, &doc.body)?;
+    let marked = mark_with_sequencer(node, org, &current, doc)?;
+    verify_successor(&current, &marked).map_err(Error::bad_request)?;
+    publish(node, &marked)?;
+    let at = node.now_text();
+    let kept = UnitMark::new(marked.body.version, unit, at);
+    node.store().add_unit_mark(org, &kept, &day_ago(node))?;
+    Ok(marked)
+}
+
+/// Under the lock: `doc` is the next version. A root change held for the owner is no reason to wait: `sign_held`
+/// applies it to the current version under the same lock, so it never conflicts with a marked one.
+fn check_next(org: &Id, current: &SignedOrg, doc: &SignedOrg) -> Result<()> {
     if doc.body.version != current.body.version + 1
         || doc.body.prev.as_deref() != Some(current.digest().as_str())
     {
@@ -43,6 +71,15 @@ pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<SignedOrg> {
             ),
         ));
     }
+    Ok(())
+}
+
+fn mark_with_sequencer(
+    node: &Node,
+    org: &Id,
+    current: &SignedOrg,
+    doc: SignedOrg,
+) -> Result<SignedOrg> {
     let sequencer = current
         .body
         .root
@@ -54,21 +91,15 @@ pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<SignedOrg> {
         .sequencer_keys()
         .sign(org, &sequencer, &sequence_text(&doc))
         .map_err(Error::internal)?;
-    let marked = SignedOrg {
+    Ok(SignedOrg {
         sequence: Some(Sequence { signature }),
         ..doc
-    };
-    verify_successor(&current, &marked).map_err(Error::bad_request)?;
-    refuse_new_hidden_labels(node, &marked.body)?;
-    refuse_new_reserved_ids(node, &marked.body)?;
-    check_before_signing(node, &current.body, &marked.body)?;
-    publish(node, &marked)?;
-    Ok(marked)
+    })
 }
 
 /// What is checked before the lock: that this node is the org's root and the version is signed by the key of a
-/// delegation of the current version (anything else is refused as an unknown org is), and that it is fresh, not
-/// suspended, within the size and within the rates.
+/// delegation of the current version (anything else is refused as an unknown org is); then that the key is within its
+/// requests, and the version fresh, not suspended and within the size.
 fn check_signed(node: &Node, org: &Id, doc: &SignedOrg) -> Result<()> {
     let refused =
         || unseen::refused("a version for a unit's key that no delegation of this org signed");
@@ -87,6 +118,9 @@ fn check_signed(node: &Node, org: &Id, doc: &SignedOrg) -> Result<()> {
         && doc.verify_unit(&delegation.public_key);
     if !is_signed || !is_root(node, &current) {
         return Err(refused());
+    }
+    if !node.take_unit_request(org, unit, REQUESTS_PER_HOUR) {
+        return Err(too_many(unit));
     }
     let is_fresh = clock::parse(&doc.body.at)
         .is_some_and(|at| (node.now() - at).whole_seconds().abs() <= MARK_FRESH_SECONDS);
@@ -109,38 +143,42 @@ fn check_signed(node: &Node, org: &Id, doc: &SignedOrg) -> Result<()> {
             "a version a unit's key signs is at most {MAX_MARKED_BYTES} bytes"
         )));
     }
-    check_rates(node, org, unit)
+    Ok(())
 }
 
-/// The rates, counted from the versions this node keeps: a restart forgets nothing and nothing new is stored. A
-/// version's age is read from its own `at`, which its signer chose; since a version is marked only within
-/// `MARK_FRESH_SECONDS` of this node's time, a signer who moves `at` gains at most that much of each window.
+fn day_ago(node: &Node) -> String {
+    clock::format(node.now() - clock::Duration::days(1))
+}
+
+/// The rates, counted from this node's index of the marks it made (`UnitMark`), by when this node marked each: the
+/// signer's own `at` counts for nothing here, and nothing is read but a small file.
 fn check_rates(node: &Node, org: &Id, unit: &Id) -> Result<()> {
     let now = node.now();
     let (mut hour, mut day, mut org_day) = (0, 0, 0);
-    let mut version = load(node, org)?.body.version;
-    while version > 0 {
-        let Some(doc) = node.store().load_org_version(org, version) else {
-            break;
+    for one in node.store().unit_marks(org) {
+        let Some(age) = clock::parse(&one.at).map(|at| (now - at).whole_seconds()) else {
+            continue;
         };
-        let age = clock::parse(&doc.body.at).map_or(i64::MAX, |at| (now - at).whole_seconds());
         if age > 24 * 60 * 60 {
-            break;
+            continue;
         }
-        if doc.sequence.is_some() {
-            org_day += 1;
-            if doc.unit.as_ref() == Some(unit) {
-                day += 1;
-                hour += usize::from(age <= 60 * 60);
-            }
+        org_day += 1;
+        if &one.unit == unit {
+            day += 1;
+            hour += usize::from(age <= 60 * 60);
         }
-        version -= 1;
     }
     if hour >= MARKS_PER_HOUR || day >= MARKS_PER_DAY || org_day >= ORG_MARKS_PER_DAY {
-        return Err(Error::new(
-            ErrorKind::TooMany,
-            format!("the key of unit {unit} has signed as many versions as it may for now: try again later"),
-        ));
+        return Err(too_many(unit));
     }
     Ok(())
+}
+
+fn too_many(unit: &Id) -> Error {
+    Error::new(
+        ErrorKind::TooMany,
+        format!(
+            "the key of unit {unit} has signed as many versions as it may for now: try again later"
+        ),
+    )
 }

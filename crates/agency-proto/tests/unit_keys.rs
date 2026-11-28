@@ -395,3 +395,62 @@ fn the_delegations_keep_their_own_rules() {
         assert!(error.contains(words), "{what}: {error}");
     }
 }
+
+/// The root's node checks a unit-signed version for the capabilities it uses (`check_before_signing`), which can
+/// refuse nothing while no change a unit's key may make uses a capability the version before did not: every one of
+/// them is `unitShape`. A field the allowlist lets through later with a capability of its own fails this, and is then
+/// to be checked at the mark.
+#[test]
+fn no_change_a_units_key_may_make_uses_a_capability_the_version_before_did_not() {
+    use agency_proto::about::Capability;
+    let before = Capability::used_by(&base().body);
+    let changes: [(&str, Edit); 5] = [
+        ("a unit added and headed by an agent", Box::new(add_web)),
+        (
+            "a unit relabelled and given a person as head",
+            Box::new(|body| {
+                add_web(body);
+                let web = body.units_mut().last_mut().unwrap();
+                web.label = "Web app".into();
+                web.head = None;
+            }),
+        ),
+        (
+            "a team unit moved within the subtree",
+            Box::new(|body| {
+                add_web(body);
+                let ios = body
+                    .units_mut()
+                    .iter_mut()
+                    .find(|one| one.id == id("ios"))
+                    .unwrap();
+                ios.parent = Some(id("web"));
+            }),
+        ),
+        (
+            "an agent added and one relabelled",
+            Box::new(|body| {
+                let mut all = body.agents().to_vec();
+                all[0].label = "Lead agent".into();
+                all.push(Agent::new(id("helper"), "Helper", Some(id("dev"))));
+                *body = body.clone().with_agents(all);
+            }),
+        ),
+        (
+            "a unit below removed again",
+            Box::new(|body| {
+                add_web(body);
+                body.units_mut().retain(|one| one.id != id("web"));
+            }),
+        ),
+    ];
+    for (name, edit) in changes {
+        let next = unit_signed(&base(), edit);
+        assert_eq!(
+            verify_successor(&base(), &next),
+            Ok(Succession::Unit { unit: id("dev") }),
+            "{name}: a change the key may make"
+        );
+        assert_eq!(Capability::used_by(&next.body), before, "{name}");
+    }
+}

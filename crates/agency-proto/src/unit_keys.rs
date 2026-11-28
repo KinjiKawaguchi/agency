@@ -198,6 +198,25 @@ pub fn mark(doc: SignedOrg, sequencer: &AccountKey) -> SignedOrg {
 /// `current` names `next`'s signer and its key signed `next`; the sequencer key of `current` marked it; and it changes
 /// only what is below the unit, within the quotas.
 pub(crate) fn succession(current: &SignedOrg, next: &SignedOrg) -> Result<Succession, String> {
+    let unit = check_unmarked(current, next)?;
+    if !is_marked(&current.body, next) {
+        return Err("a version signed by a unit's key is marked by the org's sequencer key".into());
+    }
+    Ok(Succession::Unit { unit })
+}
+
+/// Whether the sequencer key of `current` marked `next`.
+pub fn is_marked(current: &OrgDefinition, next: &SignedOrg) -> bool {
+    match (&current.root.sequencer, &next.sequence) {
+        (Some(sequencer), Some(mark)) => sequencer.verify(&sequence_text(next), &mark.signature),
+        _ => false,
+    }
+}
+
+/// Every rule a version signed by a unit's key meets after `current`, but the mark (and the checks of any next
+/// version: its number, `prev`, the shape and `validate`): what the root's node checks before it marks one, so that
+/// it marks only a version it takes. Answers the unit.
+pub fn check_unmarked(current: &SignedOrg, next: &SignedOrg) -> Result<Id, String> {
     let now = &current.body;
     let unit = next.unit.clone().ok_or("no unit")?;
     if now.root.pending.is_some() {
@@ -215,15 +234,8 @@ pub(crate) fn succession(current: &SignedOrg, next: &SignedOrg) -> Result<Succes
     if next.signer != delegation.account || !next.verify_unit(&delegation.public_key) {
         return Err(format!("not signed by the key of unit {unit}"));
     }
-    let is_marked = match (&now.root.sequencer, &next.sequence) {
-        (Some(sequencer), Some(mark)) => sequencer.verify(&sequence_text(next), &mark.signature),
-        _ => false,
-    };
-    if !is_marked {
-        return Err("a version signed by a unit's key is marked by the org's sequencer key".into());
-    }
     check_subtree_change(now, &next.body, &unit, delegation)?;
-    Ok(Succession::Unit { unit })
+    Ok(unit)
 }
 
 /// What a version signed by `unit`'s key leaves as it was: `definition` with the parts that key may change cleared.

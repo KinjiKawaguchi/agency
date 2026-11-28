@@ -47,6 +47,9 @@ pub struct Node {
     /// team's view: a replica waiting for such a node is read at the next pass (`views`). Kept in memory only, and
     /// never written to a replica, so it cannot overwrite what a read saved.
     answers: Mutex<HashMap<String, OffsetDateTime>>,
+    /// When each delegation's key asked the mark path, in the last hour (agency#684): counted in memory only, since a
+    /// restart losing them costs the key no more than another hour's requests.
+    unit_requests: Mutex<HashMap<(Id, Id), Vec<OffsetDateTime>>>,
     /// Whether this node answers requests (`agency serve`): it then never waits on the lock of an org's versions,
     /// which a command of the CLI may hold across a presence prompt (see `orgs::hold_versions`).
     is_serving: AtomicBool,
@@ -94,6 +97,7 @@ impl Node {
             is_unreadable_said: AtomicBool::new(false),
             is_own_origins_unreadable_said: AtomicBool::new(false),
             answers: Mutex::default(),
+            unit_requests: Mutex::default(),
             is_serving: AtomicBool::new(false),
         };
         node.remember_own_origin()?;
@@ -327,6 +331,23 @@ impl Node {
     /// Edits the configuration and saves it. The edit is made to the file as it is now, under the lock of the
     /// configuration, and not to this node's copy in memory: a change that another process made to the file (a command
     /// of the CLI, while this node serves) is kept, and this node takes it up with its own.
+    /// Counts a request of the mark path by the key of `unit` of `org`: false when it asked `limit` times in the last
+    /// hour already.
+    pub(crate) fn take_unit_request(&self, org: &Id, unit: &Id, limit: usize) -> bool {
+        let now = self.now();
+        let mut all = self
+            .unit_requests
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let asked = all.entry((org.clone(), unit.clone())).or_default();
+        asked.retain(|at| (now - *at).whole_seconds() < 60 * 60);
+        if asked.len() >= limit {
+            return false;
+        }
+        asked.push(now);
+        true
+    }
+
     pub fn update_config(&self, edit: impl FnOnce(&mut NodeConfig)) -> Result<()> {
         // A command of the CLI waits for another one; the node that serves never stalls on a holder that is alive.
         let Some(_file) = self.ports.store.lock_config(!self.is_serving())? else {

@@ -68,6 +68,7 @@ pub(crate) mod team_moves;
 pub mod teams;
 pub mod tickets;
 pub mod unit_delegations;
+mod unit_readers;
 pub mod unit_versions;
 pub mod units;
 pub mod unseen;
