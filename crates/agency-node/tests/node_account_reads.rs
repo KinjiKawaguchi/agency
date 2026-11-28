@@ -197,19 +197,37 @@ async fn a_node_that_is_an_account_only_hosting_teams_does_not_read_the_teams_on
 
 #[test]
 fn every_team_read_route_is_decided_for_a_node_account() {
-    // The routes of the federation router that read what a team holds, from its source.
+    // The routes of the federation router that read what a team holds, from its source. The path is matched wherever
+    // it stands, since rustfmt puts a long route's path on a line of its own, and every occurrence of the prefix is
+    // accounted for, so that a route written some other way is not skipped.
+    const PREFIX: &str = "\"/fed/v1/teams/";
     let source = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../agency-adapters/src/server.rs"),
     )
     .unwrap();
-    let mut found: Vec<&str> = source
-        .lines()
-        .filter_map(|line| {
-            let line = line.trim();
-            let rest = line.strip_prefix(".route(\"/fed/v1/teams/{org}/{team}/")?;
-            let (name, after) = rest.split_once('"')?;
-            after.contains("get(").then_some(name)
-        })
+    let mut routes = vec![];
+    for (at, _) in source.match_indices(PREFIX) {
+        let literal = &source[at + 1..];
+        let path = &literal[..literal.find('"').expect("a path literal ends")];
+        let name = path
+            .strip_prefix("/fed/v1/teams/{org}/{team}/")
+            .unwrap_or_else(|| {
+                panic!("{path} is a teams route of a shape this test does not read")
+            });
+        // The registration after the path, up to the next route: is it read with GET?
+        let after = &literal[path.len()..];
+        let registration = &after[..after.find(".route(").unwrap_or(after.len())];
+        routes.push((name, registration.contains("get(")));
+    }
+    assert_eq!(
+        routes.len(),
+        source.matches(PREFIX).count(),
+        "every path of a team's route in server.rs is read"
+    );
+    let mut found: Vec<&str> = routes
+        .iter()
+        .filter(|(_, is_get)| *is_get)
+        .map(|(name, _)| *name)
         .collect();
     found.sort_unstable();
     let mut decided: Vec<&str> = REFUSED_TO_A_NODE_ACCOUNT
