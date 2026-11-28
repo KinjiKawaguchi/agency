@@ -3,6 +3,7 @@ import { useI18n } from '../i18n'
 import { groupName } from './groupName'
 import { groupsOf, type Bound, type Row } from './latency'
 import { useBoundText } from './useBound'
+import '../i18n/areas/metrics'
 
 function Cells({ row }: { row: Row }) {
   const { t, fmt } = useI18n()

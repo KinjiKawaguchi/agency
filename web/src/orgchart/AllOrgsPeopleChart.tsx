@@ -7,6 +7,8 @@ import { Waiting } from '../org/OrgNodes'
 import type { Mine } from '../org/tree'
 import { FoldButtons, OrgPeopleBody, usePeopleChart } from './OrgPeopleChart'
 import './orgchart.css'
+import '../i18n/areas/org'
+import '../i18n/areas/chart'
 
 /** What the node answered of one org's chart: it is being read, it could not be, or it is here. */
 export type OrgChartResult = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; chart: OrgChart; mine: Mine }

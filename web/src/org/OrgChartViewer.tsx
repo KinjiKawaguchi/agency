@@ -3,6 +3,7 @@ import { useI18n } from '../i18n'
 import { useToast } from '../shared/Toasts'
 import { buildChartSvg, download, pageBackground, svgToBlob, svgToPng } from './exportImage'
 import { MAX_ZOOM, MIN_ZOOM, scaleOf, steppedScale, type ZoomMode } from './zoom'
+import '../i18n/areas/org'
 
 const PHONE = '(max-width: 720px)'
 

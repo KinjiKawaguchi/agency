@@ -7,6 +7,7 @@ import { Loading, Skeleton } from '../shared/Skeleton'
 import { OrgMembersView } from './OrgMembersView'
 import { useMembersAccess } from './useMembersAccess'
 import './members.css'
+import '../i18n/areas/members'
 
 interface PageProps {
   /** The org to show; the first the owner can read when absent or unknown. */

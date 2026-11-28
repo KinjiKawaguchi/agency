@@ -9,6 +9,7 @@ import { failureText } from '../api/failure'
 import { useI18n } from '../i18n'
 import { Legend, StackedColumns } from './StackedColumns'
 import { columnsFor, seriesFor, totalsOf } from './usage'
+import '../i18n/areas/costs'
 
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (

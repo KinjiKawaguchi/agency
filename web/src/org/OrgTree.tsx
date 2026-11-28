@@ -1,6 +1,7 @@
 import { useI18n } from '../i18n'
 import { AgentCard, DepartmentCard, OrgCard, PersonCard, TeamCard } from './OrgNodes'
 import type { OrgNode, OrgTree as Tree, TeamNode, UnitChild } from './tree'
+import '../i18n/areas/org'
 
 /** The agents of a team in one row under it, the lead first. */
 function Agents({ node }: { node: TeamNode }) {

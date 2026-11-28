@@ -606,14 +606,8 @@ impl OrgDefinition {
     }
 
     /// Checks the definition: label lengths, duplicate ids, keys, and that its units, heads, people and teams refer
-    /// to each other correctly. A definition written in units (shape 2) is not taken by this release yet: its move
-    /// from departments and teams comes with the rules that check it (agency#678).
+    /// to each other correctly, in whichever shape it is written.
     pub fn validate(&self) -> Result<(), String> {
-        if self.shape == Some(crate::org_units::UNIT_SHAPE) {
-            return Err(
-                "the definition is written in units, which this release does not take yet".into(),
-            );
-        }
         self.validate_any_shape()
     }
 
@@ -766,6 +760,11 @@ impl OrgDefinition {
 /// Version 1: signed by the root key and well formed.
 pub fn verify_genesis(doc: &SignedOrg) -> Result<(), String> {
     let body = &doc.body;
+    // An org starts with departments and teams, and moves to units by a version the root signs once every node
+    // of the org reads units (`orgUnits`): a version 1 in units would reach nodes that were never checked.
+    if body.is_in_units() {
+        return Err("an org starts with departments and teams, and moves to units later".into());
+    }
     if body.version != 1
         || doc.signer != body.root.account
         || !doc.verify(Kind::Org, &body.root.public_key)
@@ -802,6 +801,7 @@ pub fn verify_successor(current: &SignedOrg, next: &SignedOrg) -> Result<Success
         ));
     }
     let succession = succession(current, next)?;
+    crate::org_units::check_shape_change(now, body)?;
     body.validate()?;
     Ok(succession)
 }

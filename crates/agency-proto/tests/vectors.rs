@@ -35,6 +35,7 @@ fn vectors_match_testdata() {
     let comment = comment_envelope();
     let signed_comment =
         Signed::sign(Kind::Envelope, comment.clone(), id("laptop"), &device_key).unwrap();
+    let (moved_to_units, in_units) = org_units_vectors(&key, &org);
     let prioritize = prioritize_envelope();
     let signed_prioritize = Signed::sign(
         Kind::Envelope,
@@ -69,6 +70,9 @@ fn vectors_match_testdata() {
         "deviceChangeP256": device_change_p256(),
         "signedRead": signed_read(&key),
         "viewTag": view_tag_vector(),
+        "orgMovedToUnits": moved_to_units,
+        "orgInUnits": in_units,
+        "richOrgMovedToUnits": rich_org_moved_to_units(&key, &org),
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {

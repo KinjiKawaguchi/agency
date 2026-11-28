@@ -1,6 +1,7 @@
 import type { TeamEffort, TeamPlan } from '../api/evaluationApi'
 import { useI18n } from '../i18n'
 import { EFFORT_COLORS, EFFORT_TYPES, pointsFromPlan, sharesOf, shownShare, WORK_TYPES } from './effort'
+import '../i18n/areas/evaluation'
 
 /**
  * One row for each work type: its share of the period's cost as a bar on a 0 to 100% track, and the
