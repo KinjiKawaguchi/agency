@@ -213,3 +213,47 @@ async fn a_removal_is_always_named_in_the_prompt() {
         "{prompts:?}"
     );
 }
+
+#[tokio::test]
+async fn a_root_that_answers_409_twice_is_given_up_on_after_one_signature_again() {
+    let (alice, bob, _) = delegated().await;
+    // bob's copy of the newest version differs from alice's: every version bob signs follows a version alice does
+    // not have, and alice has nothing newer to give.
+    let mut diverged = current(&bob);
+    diverged.body.label = "Acme as bob has it".into();
+    bob.replace_kept_version(&diverged);
+    let signed_before = bob.root_keys.signed();
+    let refused = unit_changes::apply(&bob.node, &acme(), &id("dev"), &add("web"))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Conflict, "{refused}");
+    assert!(
+        refused.to_string().contains("sign the change again"),
+        "the root's words: {refused}"
+    );
+    assert_eq!(
+        bob.root_keys.signed() - signed_before,
+        2,
+        "signed, and signed again once"
+    );
+    assert_eq!(alice.sequencer_keys.signed(), 0);
+}
+
+#[tokio::test]
+async fn a_root_that_does_not_take_the_version_is_said_in_words_that_cover_an_older_release() {
+    let (alice, bob, _) = delegated().await;
+    unit_delegations::remove_delegation(&alice.node, &acme(), &id("dev")).unwrap();
+    let refused = unit_changes::apply(&bob.node, &acme(), &id("dev"), &add("web"))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::NotFound, "{refused}");
+    let said = refused.to_string();
+    assert!(
+        said.contains("holds no delegation this key signs for"),
+        "{said}"
+    );
+    assert!(
+        said.contains("its release marks no version a unit's key signs (update it)"),
+        "{said}"
+    );
+}
