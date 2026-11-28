@@ -309,3 +309,10 @@ fn the_way_back_and_the_live_rounds_are_steps_by_hand_never_passed() {
         assert!(steps.iter().any(|one| one.what == what), "{what}");
     }
 }
+
+#[test]
+fn an_empty_custody_is_said_to_be_the_way_back() {
+    let off = custody(&team().with_talk_custody(vec![]));
+    assert_eq!(off.outcome, Outcome::Failed);
+    assert!(off.says.contains("the way back"), "{}", off.says);
+}

@@ -111,6 +111,10 @@ pub fn custody(hosted: &HostedTeam) -> Check {
             "left out: only a device whose key the hardware keeps writes",
         );
     };
+    if talk.custody.is_empty() {
+        let says = "is empty, which is the way back: messages to this team are off until it lists hardware";
+        return Check::new(what, Outcome::Failed, says);
+    }
     if let Err(why) = hosted.talk_custody() {
         return Check::new(
             what,

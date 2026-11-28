@@ -353,8 +353,6 @@ impl Inner {
         result
     }
 
-    /// One run of the team's `tickets` op, if the runtime lists it (404 without running the command
-    /// otherwise): checked as the team's own answer and made printable before it is kept.
     /// Whether `describe` lists the message ops, and the runtime's `talkSettings` when it lists that op: never cached,
     /// since `agency talk-check` asks it once, as it is now.
     async fn run_talk_setup(&self, team: &HostedTeam) -> Result<TalkSetup, RuntimeError> {
@@ -375,6 +373,8 @@ impl Inner {
         result
     }
 
+    /// One run of the team's `tickets` op, if the runtime lists it (404 without running the command
+    /// otherwise): checked as the team's own answer and made printable before it is kept.
     async fn run_tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError> {
         let run = async {
             if !self.ensure_described(team).await?.supports(TICKETS_OP) {
@@ -661,12 +661,13 @@ impl TeamRuntime for CommandRuntime {
         result
     }
 
-    /// Called only if the runtime listed `tickets` in `describe`; otherwise 404. Served from memory and
-    /// refreshed in the background (see `Swr`); an answer of another team or beyond the limits is refused.
+    /// Asked at each call, for `agency talk-check`: a `talkSettings` answer only when `describe` lists the op.
     async fn talk_setup(&self, team: &HostedTeam) -> Result<TalkSetup, RuntimeError> {
         self.inner.run_talk_setup(team).await
     }
 
+    /// Called only if the runtime listed `tickets` in `describe`; otherwise 404. Served from memory and
+    /// refreshed in the background (see `Swr`); an answer of another team or beyond the limits is refused.
     async fn tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError> {
         self.inner
             .tickets

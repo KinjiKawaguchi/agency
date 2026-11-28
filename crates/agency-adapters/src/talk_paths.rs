@@ -22,6 +22,11 @@ const MOST_CONFIG_BYTES: u64 = 1 << 20;
 /// Where the hosted team's configuration puts the harness's files: the paths, or why they cannot be known here.
 pub fn expected(hosted: &HostedTeam, home: Option<&Path>) -> Result<Vec<TalkPath>, String> {
     let env = &hosted.runtime.env;
+    // The runtime runs with the team's own HOME when its environment sets one, and the node's otherwise.
+    let home = env
+        .get("HOME")
+        .map(PathBuf::from)
+        .or_else(|| home.map(Path::to_path_buf));
     let state = match env.get("SCRUM_STATE_DIR") {
         Some(dir) => absolute("SCRUM_STATE_DIR", dir)?,
         None => home
@@ -186,12 +191,12 @@ pub fn check(path: &TalkPath, owner: u32) -> Check {
         format!(" (links to {})", real.display())
     });
     match judged(path.kind, &metadata, owner) {
-        Ok(wanted) => says(Outcome::Passed, format!("{wanted:o}, this user's{via}")),
+        Ok(mode) => says(Outcome::Passed, format!("{mode:o}, this user's{via}")),
         Err(why) => says(Outcome::Failed, format!("{why}{via}")),
     }
 }
 
-/// Whether `metadata` is of `kind`, belongs to `owner` and has exactly its mode: the mode when it does.
+/// Whether `metadata` is of `kind`, belongs to `owner` and is closed to the group and to others: its mode when it is.
 fn judged(kind: TalkPathKind, metadata: &std::fs::Metadata, owner: u32) -> Result<u32, String> {
     let file = metadata.file_type();
     let (is_kind, wanted) = match kind {
@@ -208,11 +213,12 @@ fn judged(kind: TalkPathKind, metadata: &std::fs::Metadata, owner: u32) -> Resul
             metadata.uid()
         ));
     }
+    // Closed to the group and to others: the owner's own bits may be fewer (0500, 0400), never more for anyone else.
     let mode = metadata.permissions().mode() & 0o777;
-    if mode != wanted {
+    if mode & 0o077 != 0 {
         return Err(format!("is {mode:o}: chmod {wanted:o} it"));
     }
-    Ok(wanted)
+    Ok(mode)
 }
 
 /// The uid that owns `dir`, this node's data directory.

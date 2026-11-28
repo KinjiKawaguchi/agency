@@ -206,3 +206,68 @@ fn runtime_talk_is_read_as_the_harness_reads_it() {
     assert_eq!(read_config(&config).unwrap(), None);
     assert!(read_config(&dir.path().join("nowhere.json")).is_err());
 }
+
+#[test]
+fn only_the_kind_wrong_fails_and_a_mode_stricter_than_the_owners_passes() {
+    let dir = tempfile::tempdir().unwrap();
+    let owner = owner_of(dir.path()).unwrap();
+    let a_dir = dir.path().join("config.json");
+    std::fs::create_dir(&a_dir).unwrap();
+    chmod(&a_dir, 0o600);
+    let not_a_file = check(&at(&a_dir, "config", TalkPathKind::File), owner);
+    assert_eq!(
+        not_a_file.outcome,
+        Outcome::Failed,
+        "a directory where the file is, at the file's mode"
+    );
+    chmod(&a_dir, 0o700);
+    let a_file = dir.path().join("talk");
+    std::fs::write(&a_file, "").unwrap();
+    chmod(&a_file, 0o700);
+    let not_a_dir = check(&at(&a_file, "talk", TalkPathKind::Dir), owner);
+    assert_eq!(
+        not_a_dir.outcome,
+        Outcome::Failed,
+        "a file where the directory is"
+    );
+
+    let strict = dir.path().join("state");
+    std::fs::create_dir(&strict).unwrap();
+    chmod(&strict, 0o670);
+    let group = check(&at(&strict, "state", TalkPathKind::Dir), owner);
+    assert_eq!(
+        group.outcome,
+        Outcome::Failed,
+        "open to the group, though below 0700"
+    );
+    chmod(&strict, 0o500);
+    assert_eq!(
+        check(&at(&strict, "state", TalkPathKind::Dir), owner).outcome,
+        Outcome::Passed
+    );
+    chmod(&strict, 0o700);
+    let file = strict.join("config.json");
+    std::fs::write(&file, "{}").unwrap();
+    chmod(&file, 0o400);
+    assert_eq!(
+        check(&at(&file, "config", TalkPathKind::File), owner).outcome,
+        Outcome::Passed
+    );
+    chmod(&file, 0o604);
+    let readable = check(&at(&file, "config", TalkPathKind::File), owner);
+    assert_eq!(readable.outcome, Outcome::Failed, "readable by others");
+}
+
+#[test]
+fn the_default_state_directory_is_under_the_teams_own_home_when_it_sets_one() {
+    let team = hosted(
+        "/usr/bin/scrum",
+        &[
+            ("HOME", "/home/team"),
+            ("SCRUM_RUNTIME_SOCKET", "/run/team.sock"),
+        ],
+    );
+    let paths = expected(&team, Some(Path::new("/home/node"))).unwrap();
+    let state = paths.iter().find(|one| one.what == "state").unwrap();
+    assert_eq!(state.path, "/home/team/.claude/scrum");
+}
