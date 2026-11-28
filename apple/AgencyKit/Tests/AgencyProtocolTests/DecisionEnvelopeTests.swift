@@ -21,6 +21,40 @@ struct DecisionEnvelopeTests {
         try make(kind: .judge, target: "acme-app#12").validate()
     }
 
+    @Test("a priority is one of the six words, with no text", arguments: ["highest", "high", "medium", "low", "deferred", "none"])
+    func priority(word: String) throws {
+        try make(kind: .prioritize, target: "app#12", text: "", choice: word).validate()
+    }
+
+    @Test("a priority with another word, no choice, or any text is refused as malformed", arguments: [
+        ("urgent", ""), ("High", ""), ("", ""), ("high", "a comment"), ("high", " "),
+    ])
+    func malformedPriority(word: String, text: String) {
+        #expect(throws: EnvelopeError.malformedPriority) { try make(kind: .prioritize, target: "app#12", text: text, choice: word).validate() }
+    }
+
+    @Test("a priority with no choice is refused as malformed, whatever the text")
+    func priorityWithoutChoice() {
+        #expect(throws: EnvelopeError.malformedPriority) { try make(kind: .prioritize, target: "app#12", text: "", choice: nil).validate() }
+        #expect(throws: EnvelopeError.malformedPriority) { try make(kind: .prioritize, target: "app#12", text: "high", choice: nil).validate() }
+    }
+
+    @Test("a priority names its ticket by the target rule, and the same words are no priority on an answer")
+    func priorityTarget() throws {
+        #expect(throws: EnvelopeError.malformedTarget) { try make(kind: .prioritize, target: "owner/repo#12", text: "", choice: "low").validate() }
+        #expect(throws: EnvelopeError.malformedTime) { try make(kind: .prioritize, target: "app#12", text: "", choice: "low", at: "yesterday").validate() }
+        // `none` and `high` are ordinary choices of an answer; only a `prioritize` reads them as priorities.
+        try make(kind: .answer, choice: "none").validate()
+        #expect(throws: EnvelopeError.empty) { try make(kind: .answer, text: "", choice: nil).validate() }
+    }
+
+    @Test("the kind is written prioritize in the signed body")
+    func priorityJSON() throws {
+        let body = try CanonicalJSON.encode(make(kind: .prioritize, target: "app#12", text: "", choice: "low").json)
+        #expect(body.contains("\"kind\":\"prioritize\""))
+        #expect(body.contains("\"payload\":{\"choice\":\"low\",\"text\":\"\"}"))
+    }
+
     @Test("a comment is an answer with text and no choice")
     func commentJSON() throws {
         let comment = make(text: "もう少し待ってください", choice: nil)
