@@ -28,7 +28,7 @@ function textOf(node: ReactNode): string {
  */
 function Address({ href, children }: { href: string | undefined; children?: ReactNode }) {
   // The parser has percent-encoded every character of an address that is not plain ASCII, so a character that hides or reorders text cannot be in it.
-  const address = href ?? ''
+  const address = href ?? '' /* stand-in-ok(optional): a link the renderer left with no address (an unsafe scheme) shows only its words */
   const isShown = address !== '' && textOf(children).trim() !== address
   return (
     <span className="md-link">
@@ -55,10 +55,10 @@ function Shown({ address }: { address: string }) {
 
 /** An image is never fetched from an address an agent chose: it is shown as its description and its full address, like a link. */
 function ImageAddress({ src, alt }: { src: string | undefined; alt: string | undefined }) {
-  const address = src ?? ''
+  const address = src ?? '' /* stand-in-ok(optional): an image with no address shows only its description */
   return (
     <span className="md-link">
-      <bdi>{printable(alt ?? '')}</bdi>
+      <bdi>{printable(alt ?? '' /* stand-in-ok(optional): an image with no description shows only its address */)}</bdi>
       {address === '' ? null : <Shown address={address} />}
     </span>
   )
