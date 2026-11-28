@@ -71,6 +71,23 @@ impl PendingRootChange {
         printable(&self.raw_what())
     }
 
+    /// How the presence prompt and the terminal name it: `what`, and, for a device it adds, the device's pairing
+    /// code. A label is the requester's word, so the owner compares the code with what the device itself shows:
+    /// "approve this key", not "approve something called iPhone".
+    pub fn named(&self) -> String {
+        match &self.change {
+            RootChange::Device { change } => match &change.body.op {
+                DeviceOp::Add { device } => format!(
+                    "{} (pairing code {})",
+                    self.what(),
+                    device.public_key.pairing_code()
+                ),
+                DeviceOp::Remove { .. } => self.what(),
+            },
+            RootChange::Join { .. } | RootChange::ClaimSeat { .. } => self.what(),
+        }
+    }
+
     fn raw_what(&self) -> String {
         match &self.change {
             RootChange::Join { request } => {
@@ -306,7 +323,7 @@ pub struct SignRun {
 /// The words of the presence prompt for `held`: how many, the org, and every one of them (at most
 /// `MOST_PER_PROMPT`), so that one press never approves something the prompt did not name.
 pub fn purpose_of(org: &Id, held: &[PendingRootChange]) -> String {
-    let named: Vec<String> = held.iter().map(PendingRootChange::what).collect();
+    let named: Vec<String> = held.iter().map(PendingRootChange::named).collect();
     format!(
         "Sign {} change{} for {org}: {}",
         held.len(),

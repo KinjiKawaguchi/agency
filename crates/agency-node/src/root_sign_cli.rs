@@ -6,7 +6,7 @@ use agency_core::Node;
 use agency_proto::Id;
 use anyhow::Result;
 use clap::Args;
-use std::io::{BufRead, Write};
+use std::io::{BufRead, IsTerminal, Write};
 
 /// Lists the changes held for the root key's owner and signs them, at most three per presence prompt and
 /// each named in it; with `--refuse`, drops one unsigned
@@ -31,12 +31,27 @@ fn by_org(held: Vec<PendingRootChange>) -> Vec<(Id, Vec<PendingRootChange>)> {
     groups
 }
 
+/// Asks at the terminal. An answer is taken only when it is typed there: from a pipe or a file, any process of
+/// this OS user could answer for the owner (`echo y | agency root-sign`), so nothing is signed and the command says
+/// why.
 fn confirm(question: &str) -> bool {
     print!("{question} [y/N] ");
     let _ = std::io::stdout().flush();
+    let is_terminal = std::io::stdin().is_terminal();
     let mut answer = String::new();
-    std::io::stdin().lock().read_line(&mut answer).is_ok()
-        && answer.trim().eq_ignore_ascii_case("y")
+    let is_read = is_terminal && std::io::stdin().lock().read_line(&mut answer).is_ok();
+    if !is_terminal {
+        println!();
+        println!(
+            "  Not signed: agency root-sign takes its answer only when it is typed at a terminal."
+        );
+    }
+    is_yes(is_terminal, is_read.then_some(answer.as_str()))
+}
+
+/// Whether the answer approves: typed at a terminal, and `y`.
+fn is_yes(is_terminal: bool, answer: Option<&str>) -> bool {
+    is_terminal && answer.is_some_and(|line| line.trim().eq_ignore_ascii_case("y"))
 }
 
 pub async fn root_sign(node: &Node, args: RootSign) -> Result<()> {
@@ -62,7 +77,7 @@ pub async fn root_sign(node: &Node, args: RootSign) -> Result<()> {
     for (org, list) in by_org(held) {
         println!("Org {org}:");
         for one in &list {
-            println!("  {}  {}  (asked {})", one.id, one.what(), one.received_at);
+            println!("  {}  {}  (asked {})", one.id, one.named(), one.received_at);
         }
         for group in list.chunks(MOST_PER_PROMPT) {
             if !confirm(&format!("{}?", purpose_of(&org, group))) {
@@ -80,4 +95,24 @@ pub async fn root_sign(node: &Node, args: RootSign) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_yes;
+
+    #[test]
+    fn only_a_y_typed_at_a_terminal_approves() {
+        assert!(is_yes(true, Some("y\n")));
+        assert!(is_yes(true, Some(" Y ")));
+        assert!(!is_yes(true, Some("n\n")));
+        assert!(!is_yes(true, Some("")));
+        assert!(!is_yes(true, None));
+    }
+
+    #[test]
+    fn a_y_from_a_pipe_approves_nothing() {
+        assert!(!is_yes(false, Some("y\n")));
+        assert!(!is_yes(false, None));
+    }
 }

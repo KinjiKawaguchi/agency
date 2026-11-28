@@ -72,6 +72,18 @@ async fn a_device_change_from_a_member_waits_without_a_prompt_and_one_press_sign
         prompts[0].contains("add device Laptop for bob"),
         "{prompts:?}"
     );
+    // The label is the requester's word; the prompt names the key, by the pairing code the device itself shows.
+    assert!(
+        prompts[0].contains(&format!("(pairing code {})", key.public().pairing_code())),
+        "{prompts:?}"
+    );
+    assert_eq!(
+        waiting[0].named(),
+        format!(
+            "add device Laptop for bob (pairing code {})",
+            key.public().pairing_code()
+        )
+    );
 
     refresh(&bob.node).await.unwrap();
     let copy = bob.node.store().load_org(&id("acme")).unwrap();
