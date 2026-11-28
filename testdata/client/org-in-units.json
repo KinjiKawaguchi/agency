@@ -90,7 +90,7 @@
       "role": "member"
     }
   ],
-  "prev": "c7c13ab0ca7b57d6677ac8a9fd89ac53ffc0cad1a302c1728ef90e5b02028251",
+  "prev": "a02555121798b3b230d78b35922badc1d200dcad303d75f2868f524f80841e01",
   "revoked": [],
   "root": {
     "account": "alice",
@@ -117,5 +117,5 @@
       "node": "http://127.0.0.1:7701"
     }
   ],
-  "version": 9
+  "version": 10
 }

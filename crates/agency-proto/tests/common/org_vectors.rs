@@ -323,6 +323,23 @@ pub fn org_moved_to_units(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
     signed
 }
 
+/// The move with the agents and the heads it may carry: an agent in the team `app`, which heads it and the org.
+pub fn org_moved_with_agents(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
+    use agency_proto::org_units::Agent;
+    let mut body = agency_proto::org_units::lift(&org.body).unwrap();
+    body.version = org.body.version + 1;
+    body.prev = Some(org.digest());
+    body.at = AT.into();
+    body.units_mut()[1].head = Some(id("lead"));
+    body = body
+        .with_agents(vec![Agent::new(id("lead"), "Lead", Some(id("app")))])
+        .with_head(Some(id("lead")));
+    body.validate().unwrap();
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(org, &signed).is_ok());
+    signed
+}
+
 /// The version after the move, using every part of a definition in units: a team under a team with a plan, an
 /// agent that heads the team and the org, a seat in a unit, and an account that only hosts teams.
 pub fn org_in_units(root: &AccountKey, moved: &SignedOrg) -> SignedOrg {
@@ -407,6 +424,13 @@ pub fn rich_org_moved_to_units(root: &AccountKey, org: &SignedOrg) -> serde_json
     let rich = rich_org(root, org);
     let moved = org_moved_to_units(root, &rich);
     serde_json::json!({ "before": { "canonical": canonical_of(&rich.body).unwrap(), "signature": rich.signature, "digest": rich.digest() },
+                        "moved": { "canonical": canonical_of(&moved.body).unwrap(), "signature": moved.signature, "digest": moved.digest() } })
+}
+
+/// The move that carries an agent and the heads: `before` and `moved`, each with its signature, as for the others.
+pub fn moved_with_agents_vector(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
+    let moved = org_moved_with_agents(root, org);
+    serde_json::json!({ "before": { "canonical": canonical_of(&org.body).unwrap(), "signature": org.signature, "digest": org.digest() },
                         "moved": { "canonical": canonical_of(&moved.body).unwrap(), "signature": moved.signature, "digest": moved.digest() } })
 }
 

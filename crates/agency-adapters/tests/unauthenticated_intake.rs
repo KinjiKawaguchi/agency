@@ -381,6 +381,8 @@ async fn a_definition_checked_against_a_root_that_changed_while_it_waited_is_ref
         &carol,
         async move { receive(&queued.node, next).await },
         |fixture| {
+            // Another root's org in this one's place. Its files go first: a store keeps one version of each number.
+            std::fs::remove_dir_all(fixture._dir.path().join("node/orgs")).unwrap();
             fixture
                 .node
                 .store()

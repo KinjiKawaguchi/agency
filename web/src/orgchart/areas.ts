@@ -49,6 +49,12 @@ export interface ChartAreas {
 const ORG = ''
 const NONE: readonly Card[] = []
 
+/** The area of a unit by its id, or nothing. */
+export function areaOfUnit(areas: ChartAreas, unit: string): Area | undefined {
+  const find = (area: Area): Area | undefined => (area.unit?.id === unit ? area : area.children.map(find).find((found) => found !== undefined))
+  return find(areas.root)
+}
+
 export function buildAreas(chart: OrgChart): ChartAreas {
   const members = new Map(chart.members.map((member) => [member.id, member]))
   const units = new Map(chart.units.map((unit) => [unit.id, unit]))
