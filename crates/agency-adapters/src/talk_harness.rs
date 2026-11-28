@@ -237,7 +237,7 @@ impl Walk {
     }
 }
 
-/// The directories above `path`, up to `/`: each is `owner`'s or root's, and none is writable by its group or others
+/// The directories above `path`, up to `/`, both as it is given and as it resolves: each is `owner`'s or root's, and none is writable by its group or others
 /// unless it has the sticky bit (`/tmp` at 1777), since whoever can write a directory can put another `path` in place.
 pub fn above(what: &str, path: &Path, owner: u32) -> Check {
     let what = format!("the directories above {what}");
@@ -251,9 +251,13 @@ pub fn above(what: &str, path: &Path, owner: u32) -> Check {
             )
         }
     };
-    let open: Vec<String> = real
-        .ancestors()
-        .skip(1)
+    // The directories above the path as it is given, and above the place it resolves to: whoever can write the parent
+    // of a link on the way (a home directory that is a link) can replace the link, whatever the target's parents are.
+    let given = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut judged: HashSet<PathBuf> = HashSet::new();
+    let parents = given.ancestors().skip(1).chain(real.ancestors().skip(1));
+    let open: Vec<String> = parents
+        .filter(|parent| judged.insert(parent.to_path_buf()))
         .filter_map(|parent| {
             let metadata = std::fs::metadata(parent).ok()?;
             let mode = metadata.permissions().mode();

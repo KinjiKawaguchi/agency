@@ -227,3 +227,38 @@ fn a_directory_above_that_others_can_write_fails_unless_it_is_sticky() {
             .contains("cannot be resolved")
     );
 }
+
+#[test]
+fn a_linked_home_whose_parent_others_can_write_fails_though_its_target_is_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    chmod(dir.path(), 0o700);
+    let owner = talk_paths::owner_of(dir.path()).unwrap();
+    let real_home = dir.path().join("disk").join("alice");
+    std::fs::create_dir_all(real_home.join("scrum-harness")).unwrap();
+    chmod(&dir.path().join("disk"), 0o755);
+    chmod(&real_home, 0o700);
+    let homes = dir.path().join("home");
+    std::fs::create_dir(&homes).unwrap();
+    chmod(&homes, 0o775);
+    std::os::unix::fs::symlink(&real_home, homes.join("alice")).unwrap();
+    let through_the_link = homes.join("alice").join("scrum-harness");
+    let open = above("the harness's package", &through_the_link, owner);
+    assert_eq!(open.outcome, Outcome::Failed, "{}", open.says);
+    assert!(open.says.contains("home (775"), "{}", open.says);
+    let resolved = above(
+        "the harness's package",
+        &real_home.join("scrum-harness"),
+        owner,
+    );
+    assert_eq!(
+        resolved.outcome,
+        Outcome::Passed,
+        "the target's own parents are closed: {}",
+        resolved.says
+    );
+    chmod(&homes, 0o755);
+    assert_eq!(
+        above("the harness's package", &through_the_link, owner).outcome,
+        Outcome::Passed
+    );
+}
