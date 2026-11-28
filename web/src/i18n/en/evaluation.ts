@@ -37,6 +37,8 @@ export const evaluation = {
     features: 'New features merged',
     merged: 'Pull requests merged',
     perDay: (value: string) => `${value} a day`,
+    featurePrLead: 'New features: lead time, pull request',
+    featureIssueLead: 'New features: lead time, issue',
     prLead: 'Lead time, pull request',
     issueLead: 'Lead time, issue',
     leadNote: (p90: string) => `Median. 9 in 10 take under ${p90}.`,

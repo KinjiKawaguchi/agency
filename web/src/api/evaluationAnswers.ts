@@ -150,6 +150,8 @@ export function readEvaluation(raw: unknown): Evaluation {
       ...(byRepository.length > 0 ? { byRepository } : {}),
       // Only a team that shares its repositories has them, and only when some pull request has no team: otherwise left out.
       ...(withoutTeam.length > 0 ? { withoutTeam } : {}),
+      // When the node read GitHub for the numbers; it serves what it read within the day while it reads again.
+      ...(team.readAt === undefined ? {} : { readAt: text(team.readAt, 'read time') }),
     }
   })
   // The org's part, each pull request once: left out when no team has one, and it stays left out here.

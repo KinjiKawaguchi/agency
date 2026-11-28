@@ -289,5 +289,6 @@ pub fn evaluate(team: Id, input: &Input) -> TeamEvaluation {
         unattributed_merged: 0,
         by_repository,
         without_team: vec![],
+        read_at: None,
     }
 }

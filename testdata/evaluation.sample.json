@@ -91,6 +91,7 @@
           "reverts": 1
         }
       ],
+      "readAt": "2026-11-24T11:55:00Z",
       "byRepository": [
         {
           "repo": "acme/app",

@@ -134,7 +134,16 @@ pub async fn node_with(
     runtime: Arc<dyn TeamRuntime>,
     certs: Option<Arc<dyn CertSource>>,
 ) -> Running {
-    node_from(account, runtime, certs, None).await
+    node_from(account, runtime, certs, None, false).await
+}
+
+/// A node that reads GitHub through the cache the real node has (what was read is served while it is read
+/// again; a read that takes too long is left going), with `delivery` as the source behind it.
+pub async fn node_reading_through_the_cache(
+    account: &str,
+    runtime: Arc<dyn TeamRuntime>,
+) -> Running {
+    node_from(account, runtime, None, None, true).await
 }
 
 /// A node that is the same on every run: its account key comes from `seed`, its random values count
@@ -146,7 +155,7 @@ pub async fn seeded_node(
     seed: u8,
     port: u16,
 ) -> Running {
-    node_from(account, runtime, None, Some((seed, port))).await
+    node_from(account, runtime, None, Some((seed, port)), false).await
 }
 
 async fn node_from(
@@ -154,6 +163,7 @@ async fn node_from(
     runtime: Arc<dyn TeamRuntime>,
     certs: Option<Arc<dyn CertSource>>,
     fixed: Option<(u8, u16)>,
+    through_the_cache: bool,
 ) -> Running {
     let dir = TempDir::new().unwrap();
     let listener = match fixed {
@@ -191,7 +201,15 @@ async fn node_from(
             .map(|_| Arc::new(CountingRandom::default()) as Arc<dyn agency_core::ports::Random>),
         certs,
         notifier: Some(Arc::new(notifier.clone())),
-        delivery: Some(Arc::new(delivery.clone())),
+        delivery: Some(if through_the_cache {
+            Arc::new(agency_adapters::github::CachedDelivery::new(
+                delivery.clone(),
+                std::time::Duration::from_secs(600),
+                std::time::Duration::from_secs(86_400),
+            ))
+        } else {
+            Arc::new(delivery.clone())
+        }),
         launch: Some(Launch {
             executable: "/opt/agency/bin/agency".into(),
             data_dir: "/var/lib/agency".into(),

@@ -205,6 +205,13 @@ pub struct TeamEvaluation {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<RepositoryEvaluation>>", optional)]
     pub by_repository: Vec<RepositoryEvaluation>,
+    /// When the node read GitHub for these numbers (the oldest read, when the team's repositories were read at
+    /// different times). A node serves what it read within the day while it reads again, so the numbers are as
+    /// old as this says; a screen shows how old. Left out when the node does not say. It is never after the
+    /// answer's `generatedAt`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub read_at: Option<Timestamp>,
     /// For a team that shares its repositories with others (its `delivery` names the board's team field), the
     /// pull requests merged in the period that count for no team, by repository name, in order: they are in
     /// no team's `summary`. With a team's own `merged` and `reverts` they add up, for each type, to every pull
@@ -618,6 +625,14 @@ impl Evaluation {
             check_new_feature(&team.summary)?;
             check_participants(team, days)?;
             check_by_repository(team)?;
+            let made = crate::clock::parse(self.generated_at.as_str());
+            let read = team
+                .read_at
+                .as_ref()
+                .and_then(|at| crate::clock::parse(at.as_str()));
+            if team.read_at.is_some() && (read.is_none() || made.is_none() || read > made) {
+                return Err("reported numbers read after the answer was made".into());
+            }
             check_without_team_list(&team.without_team)?;
         }
         check_org_without_team(self)?;

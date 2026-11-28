@@ -136,6 +136,11 @@ public actor NodeClient {
         try await get("/api/orgs/\(Self.segment(org))")
     }
 
+    /// The org's chart of people and agents in units, as the node works it out. A node without the capability `orgChart` answers 404.
+    public func orgChart(org: String) async throws -> OrgChartAnswer {
+        try await get("/api/orgs/\(Self.segment(org))/chart")
+    }
+
     /// The org's definition: its departments, members and the teams placed in them.
     public func orgDefinition(org: String) async throws -> OrgDefinition {
         try await get("/api/orgs/\(Self.segment(org))")
