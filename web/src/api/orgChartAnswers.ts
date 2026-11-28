@@ -69,6 +69,12 @@ function onlyOnce(ids: readonly string[], what: string): Set<string> {
   return seen
 }
 
+/**
+ * Whether the node says this org is written in units (`shape` 2), which is when its chart of people and AI agents is the one to draw: an org in units is the one
+ * whose definition has the AI agents and the heads the chart shows. A node that says no shape has not said so, and the screens draw the chart of departments and teams.
+ */
+export const isInUnits = (chart: Pick<OrgChart, 'shape'>): boolean => chart.shape === 2
+
 export function readOrgChart(raw: unknown): OrgChart {
   const given = asObject(raw)
   if (!Array.isArray(given.units)) throw new MalformedAnswer('units')
