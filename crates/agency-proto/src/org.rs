@@ -218,6 +218,12 @@ impl Person {
     pub fn is_hosted(&self) -> bool {
         self.hosted_by.is_some()
     }
+
+    /// Whether this member is an account that only hosts teams (`kind: node`), and no one on the org's chart: it
+    /// is not listed as a person, heads nothing, and is never a request's addressee.
+    pub fn is_node(&self) -> bool {
+        self.kind == Some(MemberKind::Node)
+    }
 }
 
 /// A key held by one of a person's clients (a browser, a phone, the CLI). Its private key never leaves
@@ -269,11 +275,33 @@ impl TeamPlace {
         Self { department, ..self }
     }
 
+    /// The same team with this label.
+    pub fn with_label(self, label: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            ..self
+        }
+    }
+
+    /// The same team on the node at this origin.
+    pub fn with_node(self, node: impl Into<String>) -> Self {
+        Self {
+            node: node.into(),
+            ..self
+        }
+    }
+
     /// The same team with this plan (or none).
     pub fn with_plan(self, plan: Option<TeamPlan>) -> Self {
         Self { plan, ..self }
     }
 }
+
+/// The most one team's weekly budget may be when a plan is written, in whole US dollars. Only a plan written now is
+/// held to it (the root's node refuses to sign one above it): `validate` takes every version, old and new, and a
+/// version already signed with more must stay valid for every node, so no bound is part of it. The org's cap
+/// (`OrgBudget`) is a sum in 64 bits, which no number of teams at `u32::MAX` can overflow.
+pub const MAX_WEEKLY_BUDGET_USD: u32 = 1_000_000;
 
 /// What an org intends for a team: the share of its effort for each kind of work, and how much it
 /// means to spend a week.

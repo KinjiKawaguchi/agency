@@ -422,20 +422,19 @@ pub(crate) fn amend_with(
 pub fn add_team(node: &Node, org: &Id, team: TeamPlace) -> Result<SignedOrg> {
     amend(node, org, |body| {
         if let Some(department) = &team.department {
-            if body.group(department).is_none() {
+            if !body.may_hold(department) {
                 return Err(Error::not_found(format!(
                     "no department {department} in org {org}"
                 )));
             }
         }
-        if body.team(&team.id).is_some() {
+        if body.team(&team.id).is_some() || body.is_unit_id_taken(&team.id) {
             return Err(Error::new(
                 ErrorKind::Conflict,
                 format!("team {} already exists", team.id),
             ));
         }
-        body.teams_mut().push(team);
-        Ok(())
+        body.put_team(team).map_err(Error::bad_request)
     })
 }
 
@@ -445,9 +444,7 @@ pub fn add_team(node: &Node, org: &Id, team: TeamPlace) -> Result<SignedOrg> {
 pub fn move_team(node: &Node, org: &Id, team: &Id, origin: String) -> Result<SignedOrg> {
     amend(node, org, |body| {
         let place = body
-            .teams_mut()
-            .iter_mut()
-            .find(|place| &place.id == team)
+            .team(team)
             .ok_or_else(|| Error::not_found(format!("team {team} is not in org {org}")))?;
         if place.node == origin {
             return Err(Error::new(
@@ -455,8 +452,8 @@ pub fn move_team(node: &Node, org: &Id, team: &Id, origin: String) -> Result<Sig
                 format!("team {team} is already at {origin}"),
             ));
         }
-        place.node = origin;
-        Ok(())
+        body.put_team(place.with_node(origin))
+            .map_err(Error::bad_request)
     })
 }
 
@@ -515,6 +512,7 @@ pub fn unknown_addressees(node: &Node) -> Vec<UnknownAddressee> {
                 .people
                 .iter()
                 .any(|one| &one.id == id || one.formerly.contains(id))
+                || body.agents().iter().any(|one| &one.id == id)
                 || body.seats.iter().any(|one| &one.id == id)
                 || body.externals.iter().any(|one| &one.id == id);
             if !is_known {
@@ -528,6 +526,55 @@ pub fn unknown_addressees(node: &Node) -> Vec<UnknownAddressee> {
         }
     }
     found
+}
+
+/// The entries of the hosted teams' `people` maps that name an agent of the org or an account that only hosts teams.
+/// Neither signs a decision, so a request addressed to the name goes to the team's owner (`views::answerers`),
+/// which `agency status` says.
+pub fn addressees_that_sign_nothing(node: &Node) -> Vec<UnknownAddressee> {
+    let config = node.config();
+    let mut found = vec![];
+    for hosted in &config.teams {
+        let Some(doc) = node.store().load_org(&hosted.org) else {
+            continue;
+        };
+        for (name, id) in &hosted.people {
+            if doc.body.signs_no_decision(id) {
+                found.push(UnknownAddressee {
+                    org: hosted.org.clone(),
+                    team: hosted.team.clone(),
+                    name: name.clone(),
+                    id: id.clone(),
+                });
+            }
+        }
+    }
+    found
+}
+
+/// The teams this node hosts whose owner is an account that only hosts teams: the requests that go to the owner are
+/// then answered by no one, which `agency status` says.
+pub fn teams_owned_by_node_accounts(node: &Node) -> Vec<(Id, Id, Id)> {
+    let config = node.config();
+    config
+        .teams
+        .iter()
+        .filter(|hosted| {
+            node.store().load_org(&hosted.org).is_some_and(|doc| {
+                doc.body
+                    .people
+                    .iter()
+                    .any(|one| one.id == hosted.owner && one.is_node())
+            })
+        })
+        .map(|hosted| {
+            (
+                hosted.org.clone(),
+                hosted.team.clone(),
+                hosted.owner.clone(),
+            )
+        })
+        .collect()
 }
 
 /// The org definition for a member's signed read, or for anyone with an open invite code.

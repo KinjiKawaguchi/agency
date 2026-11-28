@@ -65,13 +65,29 @@ pub struct OrgParty {
     pub answered_by: Vec<Id>,
 }
 
+/// An account of the org that only hosts teams (`kind: node`): no person, so not among `members`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct OrgNodeAccount {
+    pub id: Id,
+    pub label: String,
+    pub account: Id,
+}
+
 /// `GET /api/orgs/<org>/members`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, optional_fields)]
 pub struct OrgMembers {
     pub org: Id,
+    /// The people of the org. An account that only hosts teams is in `nodes` instead.
     pub members: Vec<OrgMember>,
+    /// The accounts of the org that only host teams, in a definition written in units. Left out when there are
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<OrgNodeAccount>>", optional)]
+    pub nodes: Vec<OrgNodeAccount>,
     /// The seats no one has taken yet.
     pub seats: Vec<OrgParty>,
     pub externals: Vec<OrgParty>,
