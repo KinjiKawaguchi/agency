@@ -102,20 +102,42 @@ function Entry({ entry, conversation }: { entry: ShownItem; conversation: Conver
       </li>
     )
   }
+  if (entry.kind === 'held') {
+    // A reply held back is drawn by the page, never by the agent's words: a frame and an icon that a reply's text cannot make, whatever it says.
+    return (
+      <li className="talk-item is-agent is-held">
+        <HeldIcon />
+        <div className="talk-body">
+          <span className="talk-who">{t.talk.replyFrom(conversation.label)}</span>
+          <p className="talk-held">{t.talk.held}</p>
+          <span className="talk-meta">{when}</span>
+        </div>
+      </li>
+    )
+  }
   return (
     <li className="talk-item is-agent">
-      <span className="talk-who">{t.talk.replyFrom(conversation.label)}</span>
-      {entry.kind === 'held' ? (
-        <p className="talk-held">{t.talk.held}</p>
-      ) : (
+      <Face label={conversation.label} kind="agent" size="sm" />
+      <div className="talk-body">
+        <span className="talk-who">{t.talk.replyFrom(conversation.label)}</span>
         <div className="talk-text talk-reply">
           <Suspense fallback={<p className="muted">{t.app.loading}</p>}>
             <Markdown source={entry.text} />
           </Suspense>
         </div>
-      )}
-      <span className="talk-meta">{when}</span>
+        <span className="talk-meta">{when}</span>
+      </div>
     </li>
+  )
+}
+
+/** The mark of a held reply: a lock, drawn by the page. */
+function HeldIcon() {
+  return (
+    <svg className="talk-held-icon" data-icon="held" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <rect x="4" y="9" width="12" height="8" rx="2" fill="currentColor" />
+      <path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
   )
 }
 
