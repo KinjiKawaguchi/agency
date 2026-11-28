@@ -62,6 +62,12 @@ export const desk: Messages['desk'] = {
     discardFor: (title: string) => `破棄: ${title}`,
     discardNote: '破棄すると、書いた内容つきでリクエストが山に戻ります。',
     more: (count: number) => `ほか ${count} 件`,
+    // チームのノードが優先度を断ったときの言葉(この画面の言葉で)。
+    priorityRefusals: {
+      harness: 'このチームのハーネスは、まだ優先度を受け付けません。',
+      owner: '優先度を決められるのは、チームの既定の回答者だけです。',
+      newer: 'このチケットには、より新しい決定がすでに適用されています。',
+    },
   },
   recent: {
     head: '最近決めたもの',
@@ -73,6 +79,10 @@ export const desk: Messages['desk'] = {
     underMinute: '1 分以内',
     lastError: (reason) => `直近のエラー: ${reason}`,
     refusedDetail: (reason) => `チームのノードが受け付けませんでした: ${reason}`,
+    // チケットの優先度を決める決定: 依頼への回答ではないので、記録には決めた内容を書く。
+    priorityNames: { highest: '最優先', high: '高', medium: '中', low: '低', deferred: '後回し' },
+    prioritySet: (ticket, priority) => `${ticket} の優先度を「${priority}」にしました。`,
+    priorityCleared: (ticket) => `${ticket} の優先度を外しました。`,
     unavailable: (reason) => `最近の決定を読み込めませんでした: ${reason}`,
   },
   paper: {

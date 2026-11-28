@@ -2,6 +2,8 @@ import type { ShownPriority, ShownTicket } from '../api/ticketsAnswers'
 import { useI18n } from '../i18n'
 import { sourceOf } from './order'
 import '../i18n/areas/tickets'
+import { PriorityPicker } from './PriorityPicker'
+import type { TicketScope } from './priorityDecision'
 
 /** A ticket's priority as the screen says it: its own, its epic's, or none, and whether that means it is not handed out. */
 export function PriorityBadge({ ticket }: { ticket: ShownTicket }) {
@@ -19,7 +21,7 @@ export function PriorityBadge({ ticket }: { ticket: ShownTicket }) {
 }
 
 /** What a ticket is and how far it is: its title, reference, board Team, holder, status, points, and open pull requests. */
-export function TicketRow({ ticket }: { ticket: ShownTicket }) {
+export function TicketRow({ ticket, scope }: { ticket: ShownTicket; scope: TicketScope }) {
   const { t } = useI18n()
   return (
     <li className="tk-ticket">
@@ -27,6 +29,7 @@ export function TicketRow({ ticket }: { ticket: ShownTicket }) {
         <span className="tk-title">{ticket.title}</span>
         <span className="muted tk-ref">{ticket.ref}</span>
         <PriorityBadge ticket={ticket} />
+        <PriorityPicker scope={scope} ticket={ticket} />
       </div>
       <div className="tk-line muted">
         <span>{t.tickets.status[ticket.status]}</span>

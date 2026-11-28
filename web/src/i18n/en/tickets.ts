@@ -22,4 +22,11 @@ export const tickets = {
   teamsMissing: 'These teams’ tickets are not here:',
   missing: (team: string, reason: string) => `${team}: ${reason}`,
   source: (path: string) => `The same answer an agent reads: GET ${path}.`,
+  // Setting a ticket's priority: the owner's decision, signed by this device and sent like any decision.
+  set: {
+    label: (title: string) => `Priority of ${title}`,
+    placeholder: 'Set the priority…',
+    clear: 'Clear it (take the epic’s)',
+    notSent: (reason: string) => `Could not send the priority: ${reason}`,
+  },
 } as const
