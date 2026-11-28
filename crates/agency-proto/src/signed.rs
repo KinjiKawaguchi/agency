@@ -91,6 +91,11 @@ impl<T: Serialize + DeserializeOwned> Signed<T> {
         })
     }
 
+    /// The text a unit's key signs for `body` (`sign_unit`), for a signer that keeps its key in a store of its own.
+    pub fn unit_signing_text(body: &T, unit: &Id) -> serde_json::Result<Vec<u8>> {
+        Ok(unit_text(unit, &canonical_of(body)?))
+    }
+
     /// Signs `body` with the key of `unit`'s delegation, as `signer` (the delegation's account). It has no mark yet.
     pub fn sign_unit(body: T, unit: Id, signer: Id, key: &AccountKey) -> serde_json::Result<Self> {
         let signature = key.sign(&unit_text(&unit, &canonical_of(&body)?));
