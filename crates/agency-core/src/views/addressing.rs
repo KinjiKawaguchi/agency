@@ -492,13 +492,9 @@ mod tests {
             .into(),
         );
         let mut definition = definition_with(&["alice", "bob", "cara"]);
-        let seat = |raw: &str, relays: &[&str]| Seat {
-            id: id(raw),
-            label: format!("{raw} (seat)"),
-            department: None,
-            unit: None,
-            ask_about: vec![],
-            relays: relays.iter().map(|one| id(one)).collect(),
+        let seat = |raw: &str, relays: &[&str]| {
+            Seat::new(id(raw), format!("{raw} (seat)"))
+                .with_relays(relays.iter().map(|one| id(one)).collect())
         };
         definition.seats = vec![seat("carol", &["bob"]), seat("dan", &[])];
         definition.externals = vec![External {
