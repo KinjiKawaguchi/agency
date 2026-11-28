@@ -501,41 +501,69 @@ async fn a_team_may_take_browser_keys_when_its_owner_says_so() {
     );
 }
 
-#[test]
-fn a_node_refuses_to_start_with_a_team_that_takes_messages_from_file_keys() {
-    let dir = tempfile::tempdir().unwrap();
-    let data = agency_adapters::files::DataDir::new(dir.path().join("node"));
-    data.create_key().unwrap();
-    let account = agency_core::config::Account {
-        id: id("alice"),
-        label: "ALICE".into(),
-    };
+#[tokio::test]
+async fn a_wrong_talk_setting_turns_messages_off_for_that_team_only_and_the_node_starts() {
     for (custody, wanted) in [
         (
             vec![agency_proto::Custody::Hardware, agency_proto::Custody::File],
-            "teams[0].talk.custody lists file",
+            "custody lists file",
         ),
-        (vec![], "teams[0].talk.custody is empty"),
+        (vec![], "custody is empty"),
     ] {
-        let mut config = agency_core::config::NodeConfig::new(
-            "http://127.0.0.1:1",
-            "127.0.0.1:1",
-            account.clone(),
-            "scrum",
-        );
-        let team = agency_core::config::HostedTeam::new(
-            id("acme"),
-            id("app"),
-            id("alice"),
-            agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]),
+        let (alice, memory, phone) = ready().await;
+        alice
+            .node
+            .update_config(|config| {
+                let team = config.teams[0].clone();
+                config.teams[0] = team.with_talk_custody(custody.clone());
+            })
+            .unwrap();
+        let problem = alice
+            .node
+            .hosted(&id("acme"), &id("app"))
+            .unwrap()
+            .talk_problem()
+            .unwrap();
+        assert!(problem.contains(wanted), "{problem}");
+        let error = accept_message(
+            &alice.node,
+            &id("acme"),
+            &id("app"),
+            by_phone(&alice, &phone, "lead"),
         )
-        .with_talk_custody(custody);
-        config.teams = vec![team];
-        agency_core::ports::ConfigStore::save_config(&data, &config).unwrap();
-        let error = match agency_node::open(data.clone(), agency_node::Overrides::default()) {
-            Ok(_) => panic!("the node started"),
-            Err(error) => error.to_string(),
-        };
-        assert!(error.contains(wanted), "{error}");
+        .await
+        .unwrap_err();
+        assert_eq!(
+            error.kind,
+            ErrorKind::Forbidden,
+            "fails closed: no device writes"
+        );
+        assert!(
+            error.message.contains(wanted),
+            "the writer is told why: {}",
+            error.message
+        );
+        assert!(memory.lock().unwrap().messages.is_empty());
+        let view = common::get(&alice, "/api/orgs/acme/teams/app/view")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(view.status(), 200, "the node still serves the team");
     }
+}
+
+#[test]
+fn a_team_that_says_nothing_of_talk_takes_hardware_keys_only() {
+    let team = agency_core::config::HostedTeam::new(
+        id("acme"),
+        id("app"),
+        id("alice"),
+        agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]),
+    );
+    assert_eq!(
+        team.talk_custody(),
+        Ok(vec![agency_proto::Custody::Hardware]),
+        "absent means the default, not nothing"
+    );
+    assert_eq!(team.talk_problem(), None);
 }

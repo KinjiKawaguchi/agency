@@ -163,7 +163,13 @@ fn signer<'a>(
 /// Only a device whose key is kept as the team takes (`talk.custody`, the hardware only by default) writes to its
 /// agents: no key a file holds, whoever's it is. The owner is told why, so they write from a device that may.
 fn check_custody(hosted: &HostedTeam, custody: Custody) -> Result<()> {
-    if hosted.talk_custody().contains(&custody) {
+    let taken = hosted.talk_custody().map_err(|why| {
+        Error::new(
+            ErrorKind::Forbidden,
+            format!("this team takes no messages now: {why}"),
+        )
+    })?;
+    if taken.contains(&custody) {
         return Ok(());
     }
     Err(Error::new(

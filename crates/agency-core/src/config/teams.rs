@@ -49,12 +49,12 @@ impl TalkSettings {
     pub fn check(&self, at: &str) -> Result<(), String> {
         if self.custody.is_empty() {
             return Err(format!(
-                "{at}.custody is empty: list hardware, and browser if it may write too"
+                "{at}.custody is empty (list hardware, and browser if it may write too)"
             ));
         }
         if self.custody.contains(&agency_proto::Custody::File) {
             return Err(format!(
-                "{at}.custody lists file: a key in a file never writes to an agent"
+                "{at}.custody lists file (a key in a file never writes to an agent)"
             ));
         }
         Ok(())
@@ -65,12 +65,21 @@ impl TalkSettings {
 pub const DEFAULT_TALK_CUSTODY: [agency_proto::Custody; 1] = [agency_proto::Custody::Hardware];
 
 impl HostedTeam {
-    /// The custodies a device may have to write to this team's agents.
-    pub fn talk_custody(&self) -> Vec<agency_proto::Custody> {
-        self.talk.as_ref().map_or_else(
-            || DEFAULT_TALK_CUSTODY.to_vec(),
-            |talk| talk.custody.clone(),
-        )
+    /// The custodies a device may have to write to this team's agents: the default (`DEFAULT_TALK_CUSTODY`, the hardware
+    /// only) when the team says nothing, or why its setting takes none. A setting that is wrong turns messages off for
+    /// this team only, and never stops the node, which serves everything else.
+    pub fn talk_custody(&self) -> Result<Vec<agency_proto::Custody>, String> {
+        match &self.talk {
+            None => Ok(DEFAULT_TALK_CUSTODY.to_vec()),
+            Some(talk) => talk
+                .check(&format!("teams {}/{} talk", self.org, self.team))
+                .map(|()| talk.custody.clone()),
+        }
+    }
+
+    /// Why messages to this team's agents are off, when its `talk` setting is wrong: for the log and `agency status`.
+    pub fn talk_problem(&self) -> Option<String> {
+        self.talk_custody().err()
     }
 
     /// The same team, taking messages from devices of these custodies.
