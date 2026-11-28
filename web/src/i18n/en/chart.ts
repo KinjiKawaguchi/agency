@@ -15,6 +15,7 @@ export const chart = {
   foldAll: 'Fold all',
   unfoldAll: 'Unfold all',
   folding: 'Folding',
+  openOrg: (org: string) => `Open the chart of ${org}`,
   runtimeLead: (name: string) => `The team’s runtime says its lead is ${name}`,
   agent: 'Agent',
   person: 'Person',

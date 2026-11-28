@@ -1,12 +1,15 @@
-import { useQuery, useQueries, useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useQueries, useSuspenseQuery, type UseQueryResult } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useDeferredValue } from 'react'
 import { useApi } from '../api/context'
-import type { Me } from '../api/clientApi'
+import type { Me, OrgChart } from '../api/clientApi'
 import { aboutQuery, orgChartQuery, orgDefinitionQuery, useSuspenseTeamStates } from '../api/queries'
 import type { Team } from '../api/teams'
 import { isNotTheOwner } from '../history/useHistoryAccess'
 import { useI18n } from '../i18n'
+import { AllOrgsPeopleChart, type OrgOfAll } from '../orgchart/AllOrgsPeopleChart'
+import { mineOfOrg } from '../orgchart/mine'
+import type { Mine } from './tree'
 import { OrgPeopleChart } from '../orgchart/OrgPeopleChart'
 import { Region } from '../shared/Region'
 import { OrgChartSkeleton } from './OrgChartSkeleton'
@@ -129,13 +132,47 @@ function OneOrgChart(props: OneOrgProps) {
   return about.capabilities.includes('orgChart') ? <PeopleChart {...props} /> : <DepartmentsChart {...props} />
 }
 
+/** What each org's own chart says, as the area of that org in the chart of every org: being read, not readable, or here. */
+function resultOf(chart: UseQueryResult<OrgChart>, mineOf: (chart: OrgChart) => Mine): OrgOfAll['result'] {
+  if (chart.isPending) return { state: 'loading' }
+  return chart.error !== null || chart.data === undefined ? { state: 'failed' } : { state: 'ready', chart: chart.data, mine: mineOf(chart.data) }
+}
+
+/** Every org's chart of people and AI agents, each in an area of its own. Where the node gives the viewer none of them (403 or 404 for every org) it is the chart of departments and teams, as for one org. */
+function AllPeopleCharts(props: ChartProps) {
+  const { t } = useI18n()
+  const api = useApi()
+  const charts = useQueries({ queries: props.me.orgs.map((org) => orgChartQuery(api, org.id)) })
+  if (charts.every((chart) => chart.error !== null && isNotTheOwner(chart.error))) return <AllOrgsChart {...props} />
+  const orgs = props.me.orgs.flatMap((org, index): OrgOfAll[] => {
+    const chart = charts[index]
+    return chart === undefined ? [] : [{ id: org.id, label: org.label, result: resultOf(chart, (read) => mineOfOrg(read, props.teams, props.loading)) }]
+  })
+  return (
+    <>
+      <div className="page-head">
+        <h1 className="page-title">{t.org.allTitle}</h1>
+        <OrgMenu value={ALL_ORGS} orgs={props.me.orgs} onChoose={props.onChoose} />
+      </div>
+      <AllOrgsPeopleChart orgs={orgs} />
+    </>
+  )
+}
+
+/** The node's capability `orgChart` says it gives the chart of people; one that does not list it has the chart of every org as boxes in a tree. */
+function AllOrgs(props: ChartProps) {
+  const api = useApi()
+  const { data: about } = useSuspenseQuery(aboutQuery(api))
+  return about.capabilities.includes('orgChart') ? <AllPeopleCharts {...props} /> : <AllOrgsChart {...props} />
+}
+
 /** The chart the address names: every org, or one. It reads every team's view, which suspends it until they are read; a team that keeps failing is a box that says so. */
 function OrgChart({ org, unit }: OrgChartPageProps) {
   const navigate = useNavigate()
   const { me, teams, loading } = useSuspenseTeamStates()
   const onChoose = (next: string): void => void navigate({ to: '/org', search: { org: next } })
   const selected = me.orgs.find((one) => one.id === org) ?? me.orgs[0]
-  if (me.orgs.length > 1 && (org === undefined || org === ALL_ORGS)) return <AllOrgsChart me={me} teams={teams} loading={loading} onChoose={onChoose} />
+  if (me.orgs.length > 1 && (org === undefined || org === ALL_ORGS)) return <AllOrgs me={me} teams={teams} loading={loading} onChoose={onChoose} />
   return selected === undefined ? null : <OneOrgChart me={me} teams={teams} loading={loading} org={selected} unit={unit} onChoose={onChoose} />
 }
 
