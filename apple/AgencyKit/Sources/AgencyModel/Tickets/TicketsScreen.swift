@@ -5,6 +5,12 @@ import Foundation
 public struct TicketLine: Equatable, Identifiable, Sendable {
     /// The org team and the reference: a reference is the team's harness's own, so two teams may use the same one.
     public let id: String
+    /// The org and the org team whose runtime answered for it: a priority decision goes to that team, whose runtime writes the board.
+    public let org: String
+    public let team: String
+    /// The target a priority decision names, given by the runtime only for a ticket whose priority it can write: no pick is offered without
+    /// it, and none is made up.
+    public let prioritizeWith: String?
     public let title: String
     public let ref: String
     /// Its priority as the screen says it: its own, "… (from its epic)", or none.
@@ -16,8 +22,11 @@ public struct TicketLine: Equatable, Identifiable, Sendable {
     /// Its open pull requests, `owner/name#number` and the title.
     public let pullRequests: [String]
 
-    init(team: String, ticket: Ticket) {
+    init(org: String, team: String, ticket: Ticket) {
         id = "\(team)/\(ticket.ref)"
+        self.org = org
+        self.team = team
+        prioritizeWith = ticket.prioritizeWith
         title = ticket.title
         ref = ticket.ref
         let group = TicketGroup(ticket.effectivePriority)
@@ -41,11 +50,11 @@ public struct EpicLine: Equatable, Identifiable, Sendable {
 
     public var id: String { ticket.id }
 
-    init(team: String, epic: TicketEpic) {
-        ticket = TicketLine(team: team, ticket: epic.ticket)
+    init(org: String, team: String, epic: TicketEpic) {
+        ticket = TicketLine(org: org, team: team, ticket: epic.ticket)
         let (done, total) = TicketsOrder.progress(of: epic)
         progress = Ja.Tickets.progress(done: done, total: total)
-        children = epic.children.map { TicketLine(team: team, ticket: $0) }
+        children = epic.children.map { TicketLine(org: org, team: team, ticket: $0) }
     }
 }
 
@@ -76,12 +85,12 @@ public struct TicketsScreenContent: Equatable, Sendable {
     public init(_ org: OrgTickets) {
         missing = org.answer.unavailable.map { Ja.Tickets.missing(team: $0.team, reason: $0.reason) }
         epicSections = org.openEpics.map { group in
-            TicketSection(group: group.group, title: Ja.Tickets.group(group.group), lines: group.items.map { EpicLine(team: $0.team, epic: $0.item) })
+            TicketSection(group: group.group, title: Ja.Tickets.group(group.group), lines: group.items.map { EpicLine(org: org.id, team: $0.team, epic: $0.item) })
         }
-        finished = org.finishedEpics.map { EpicLine(team: $0.team, epic: $0.item) }
+        finished = org.finishedEpics.map { EpicLine(org: org.id, team: $0.team, epic: $0.item) }
         finishedTitle = finished.isEmpty ? nil : Ja.Tickets.finished(finished.count)
         looseSections = org.withoutEpic.map { group in
-            TicketSection(group: group.group, title: Ja.Tickets.group(group.group), lines: group.items.map { TicketLine(team: $0.team, ticket: $0.item) })
+            TicketSection(group: group.group, title: Ja.Tickets.group(group.group), lines: group.items.map { TicketLine(org: org.id, team: $0.team, ticket: $0.item) })
         }
     }
 }

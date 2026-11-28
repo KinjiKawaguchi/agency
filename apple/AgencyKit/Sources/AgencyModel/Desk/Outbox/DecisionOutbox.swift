@@ -208,13 +208,19 @@ public final class DecisionOutbox {
                 return true
             case .signInEnded: needsSignIn = true
             case .retry(let reason): failed(entry.id, Failure(reason: reason, isFinal: false))
-            case .final(let reason): failed(entry.id, Failure(reason: reason, isFinal: true))
+            case .final(let reason): failed(entry.id, Failure(reason: reason, isFinal: true, status: Self.status(of: error)))
             }
             return false
         }
     }
 
     private typealias Failure = PendingDecision.Failure
+
+    /// The HTTP status the node answered with, when it answered.
+    private static func status(of error: Error) -> Int? {
+        if case NodeError.http(let status, _) = error { return status }
+        return nil
+    }
 
     private func took(_ id: String) {
         if let entry = entries.first(where: { $0.id == id }) { justTaken.insert(entry.itemID) }
