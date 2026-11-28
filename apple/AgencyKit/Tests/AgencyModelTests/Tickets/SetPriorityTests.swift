@@ -124,6 +124,18 @@ struct SetPriorityTests {
         #expect(store.priorityFailure == nil && store.settingPriority.isEmpty)
     }
 
+    @Test("a kept pick is stamped with the store's own clock")
+    func stamped() async throws {
+        let outbox = outbox()
+        submitter.answer = .failure(NodeError.http(status: 503, message: "busy"))
+        let at = Date(timeIntervalSince1970: 1_795_521_600)
+        let store = TicketsStore(source: source, signer: signer, outbox: outbox, retry: .never, now: { at })
+        await store.refresh()
+        let (ticket, _) = try lines(store)
+        await store.setPriority(.high, of: ticket)
+        #expect(outbox.entries.first?.createdAt == at)
+    }
+
     @Test("clearing is the choice none, and the key of the entry is no request's")
     func clear() async throws {
         let outbox = outbox()

@@ -220,7 +220,8 @@ public final class TicketsStore {
 
     /// Sets a ticket's priority: signs the pick (Face ID), keeps the signed decision on the device, and is done; the node is told from the
     /// outbox, as often as it takes, and the screen reads again once it has. The ticket shows the new value only when the node's answer says
-    /// it. Only a ticket that has `prioritizeWith` can be picked for, and only one pick of a ticket is kept at a time.
+    /// it: that read can come before the team's node has applied the pick (a team on another node answers it later), and then the next read
+    /// shows it. Only a ticket that has `prioritizeWith` can be picked for, and only one pick of a ticket is kept at a time.
     public func setPriority(_ choice: PriorityChoice, of ticket: TicketLine) async {
         guard canPrioritize, let signer, let outbox, let target = ticket.prioritizeWith, !settingPriority.contains(ticket.id) else { return }
         settingPriority.insert(ticket.id)
@@ -230,7 +231,7 @@ public final class TicketsStore {
         do {
             let signed = try await signer.sign(decision)
             let itemID = PendingDecision.priorityItemID(org: ticket.org, team: ticket.team, target: target)
-            try outbox.keep(PendingDecision(itemID: itemID, signed: signed, isComment: false, createdAt: Date()))
+            try outbox.keep(PendingDecision(itemID: itemID, signed: signed, isComment: false, createdAt: now()))
             // Sent from the outbox, which the owner is not waiting for; what the node took is read again.
             Task {
                 await outbox.flush()
