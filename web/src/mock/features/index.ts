@@ -6,9 +6,10 @@ import { chartFeature } from './chart.ts'
 import type { MockFeature, ResolvedSettings } from './feature.ts'
 import { historyFeature } from './history.ts'
 import { membersFeature } from './members.ts'
+import { ticketsFeature } from './tickets.ts'
 
 /** The features, each with what it says of itself. */
-const FEATURES = [budgetFeature, chartFeature, historyFeature, membersFeature] as const
+const FEATURES = [budgetFeature, chartFeature, historyFeature, membersFeature, ticketsFeature] as const
 
 /** The options of every feature, as one object type (each module declares its own). */
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never

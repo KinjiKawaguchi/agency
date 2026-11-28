@@ -9,9 +9,10 @@ use agency_core::web_push::WebSubscription;
 use agency_proto::activity::{Activity, ActivityEvent};
 use agency_proto::client::{PushToken, VapidKey};
 use agency_proto::clock::{Duration, OffsetDateTime, UtcOffset};
+use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::view::{AnswerWith, EpicForecast, PersonStatus, Request, RequestKind};
-use agency_proto::{clock, EnvelopeKind, RuntimeDecision, TeamView, Timestamp, TokenUsage};
+use agency_proto::{clock, EnvelopeKind, Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
 use async_trait::async_trait;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -147,6 +148,11 @@ pub struct MemoryRuntimeState {
     /// The epics the view shows.
     pub epics: Vec<EpicForecast>,
     pub applied: Vec<RuntimeDecision>,
+    /// The priorities it was asked to set, in order: the ticket's target, the choice, and `by`. It takes
+    /// every one; `unprioritizable` makes it refuse.
+    pub prioritized: Vec<(String, PriorityChoice, Id)>,
+    /// Whether it answers 404 to `prioritize`, like a runtime that does not list the op.
+    pub unprioritizable: bool,
     /// The participant metrics it reports, with `days` set to the range asked for, and its own time zone as
     /// it is; `None` answers 404 like a runtime without `participantMetrics`. The ranges and time zones
     /// asked for are in `participant_asks`.
@@ -237,6 +243,27 @@ impl TeamRuntime for MemoryRuntime {
             work: vec![],
             epics: state.epics.clone(),
         })
+    }
+
+    async fn prioritize(
+        &self,
+        _team: &HostedTeam,
+        target: &str,
+        priority: PriorityChoice,
+        by: &Id,
+        _by_participant: Option<&str>,
+    ) -> Result<(), RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        if state.unprioritizable {
+            return Err(RuntimeError {
+                status: 404,
+                message: "the team runtime does not take priorities".into(),
+            });
+        }
+        state
+            .prioritized
+            .push((target.to_owned(), priority, by.clone()));
+        Ok(())
     }
 
     async fn decide(
