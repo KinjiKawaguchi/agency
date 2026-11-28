@@ -147,6 +147,8 @@ pub fn message_p256(message: &agency_proto::Message) -> serde_json::Value {
         body: message.clone(),
         signer: public.device_id(),
         signature: signature.clone(),
+        unit: None,
+        sequence: None,
     };
     assert!(signed.verify(Kind::Message, &public));
     assert!(!signed.verify(Kind::Envelope, &public));

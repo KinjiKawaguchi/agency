@@ -182,6 +182,8 @@ fn a_p256_device_signs_a_decision() {
         body: body.clone(),
         signer: phone.device_id(),
         signature,
+        unit: None,
+        sequence: None,
     };
     let signed = decision(sign(&key, &Kind::Envelope.message(&text)));
     assert_eq!(

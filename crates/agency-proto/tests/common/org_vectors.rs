@@ -60,6 +60,7 @@ pub fn root_recovery(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     body.root.pending = Some(PendingRoot {
         public_key: Some(new_root.public()),
         recovery: None,
+        sequencer: None,
     });
     let start = sign(body, &recovery);
     is(&with_recovery, &start, Succession::RecoveryStart);
@@ -83,6 +84,7 @@ pub fn root_recovery(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     body.root.pending = Some(PendingRoot {
         public_key: None,
         recovery: None,
+        sequencer: None,
     });
     let empty_start = sign(body, &recovery);
     for kept_on_a_node in [
@@ -100,6 +102,7 @@ pub fn root_recovery(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     body.root.pending = Some(PendingRoot {
         public_key: None,
         recovery: Some(root.public()),
+        sequencer: None,
     });
     assert!(
         body.validate().is_err(),
@@ -109,6 +112,7 @@ pub fn root_recovery(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     body.root.pending = Some(PendingRoot {
         public_key: org.body.people[0].public_key.clone(),
         recovery: None,
+        sequencer: None,
     });
     assert!(
         body.validate().is_err(),
@@ -122,6 +126,7 @@ pub fn root_recovery(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     body.root.pending = Some(PendingRoot {
         public_key: None,
         recovery: Some(new_recovery.public()),
+        sequencer: None,
     });
     let replace_start = sign(body, &recovery);
     is(&finish, &replace_start, Succession::RecoveryStart);
@@ -140,6 +145,7 @@ pub fn root_recovery(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     body.root.pending = Some(PendingRoot {
         public_key: Some(new_root.public()),
         recovery: None,
+        sequencer: None,
     });
     body.label = "Taken".into();
     let start_changing_more = refused(
@@ -155,6 +161,7 @@ pub fn root_recovery(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     body.root.pending = Some(PendingRoot {
         public_key: Some(new_root.public()),
         recovery: None,
+        sequencer: None,
     });
     let start_by_root = refused(
         &with_recovery,
