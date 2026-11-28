@@ -41,13 +41,28 @@ pub async fn status(node: &Node, data: &DataDir) {
         } else {
             "replica"
         };
+        let node_accounts: Vec<&str> = doc
+            .body
+            .people
+            .iter()
+            .filter(|one| one.is_node())
+            .map(|one| one.id.as_str())
+            .collect();
+        let hosts = if node_accounts.is_empty() {
+            String::new()
+        } else {
+            format!(
+                ", accounts that only host teams: {}",
+                node_accounts.join(", ")
+            )
+        };
         println!(
-            "Org {} ({}), version {}, {}, people: {}, teams: {}",
+            "Org {} ({}), version {}, {}, people: {}{hosts}, teams: {}",
             doc.body.org,
             agency_proto::org::printable(&doc.body.label),
             doc.body.version,
             role,
-            doc.body.people.len(),
+            doc.body.people.len() - node_accounts.len(),
             doc.body
                 .teams()
                 .map(|t| format!("{}@{}", t.id, t.node))
@@ -180,6 +195,17 @@ pub fn warn_unknown_addressees(node: &Node, write: impl Fn(String)) {
         write(format!(
             "team {}/{}: the people entry \"{}\" names {}, who is not a member, seat, or external party of org {}, so a request addressed to {} is answered by no one",
             unknown.org, unknown.team, unknown.name, unknown.id, unknown.org, unknown.name
+        ));
+    }
+    for (org, team, owner) in orgs::teams_owned_by_node_accounts(node) {
+        write(format!(
+            "team {org}/{team}: its owner {owner} is an account of org {org} that only hosts teams, which signs no decision, so the requests that go to the owner are answered by no one"
+        ));
+    }
+    for silent in orgs::addressees_that_sign_nothing(node) {
+        write(format!(
+            "team {}/{}: the people entry \"{}\" names {}, an agent or an account of org {} that only hosts teams, which signs no decision, so a request addressed to {} goes to the team's owner",
+            silent.org, silent.team, silent.name, silent.id, silent.org, silent.name
         ));
     }
 }

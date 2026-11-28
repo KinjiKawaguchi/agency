@@ -54,7 +54,9 @@ fn compare<T: PartialEq>(
 fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
     for person in &after.people {
         let Some(old) = before.people.iter().find(|one| one.id == person.id) else {
-            let role = if person.role == Role::Answerer {
+            let role = if person.is_node() {
+                " as an account that only hosts teams"
+            } else if person.role == Role::Answerer {
                 " as answerer"
             } else {
                 ""
@@ -82,6 +84,14 @@ fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
             changes.push(change("member", format!("make {} {role}", person.id)));
         }
         let named_before = changes.len();
+        if old.is_node() != person.is_node() {
+            let what = if person.is_node() {
+                "an account that only hosts teams"
+            } else {
+                "a person"
+            };
+            changes.push(change("member", format!("make {} {what}", person.id)));
+        }
         if (&old.label, before.unit_of(old)) != (&person.label, after.unit_of(person)) {
             changes.push(change("member", format!("change member {}", person.id)));
         }
