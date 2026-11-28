@@ -1,0 +1,137 @@
+// The owner's tickets of an org come from the node and are read once, here, before a screen sees them (docs/protocol.md, "Tickets"). The node has
+// checked each team's answer and made its text printable; the screen draws what is read here and works out no order of its own. A word the web does
+// not know (a priority or a status a later release adds) is read as `unknown` and never fails the answer, and the text is made printable again, since
+// a screen draws it beside other text.
+import type { Priority } from './clientApi'
+import type { WorkStatus } from './teamview'
+import { MalformedAnswer } from './evaluationAnswers'
+import { printable } from '../shared/printable'
+
+type Raw = Record<string, unknown>
+
+export type ShownPriority = Priority | 'unknown'
+export type ShownStatus = WorkStatus | 'unknown'
+
+export interface ShownPullRequest {
+  repo: string
+  number: number
+  title: string
+}
+
+export interface ShownTicket {
+  ref: string
+  title: string
+  status: ShownStatus
+  team?: string
+  assignee?: string
+  points?: number
+  priority?: ShownPriority
+  effectivePriority?: ShownPriority
+  prioritizeWith?: string
+  pullRequests: readonly ShownPullRequest[]
+}
+
+export interface ShownEpic extends ShownTicket {
+  children: readonly ShownTicket[]
+}
+
+export interface TeamTickets {
+  org: string
+  team: string
+  generatedAt: string
+  epics: readonly ShownEpic[]
+  withoutEpic: readonly ShownTicket[]
+}
+
+export interface OrgTicketsAnswer {
+  org: string
+  generatedAt: string
+  teams: readonly TeamTickets[]
+  unavailable: ReadonlyArray<{ team: string; reason: string }>
+}
+
+const PRIORITIES: readonly Priority[] = ['highest', 'high', 'medium', 'low', 'deferred']
+const STATUSES: readonly WorkStatus[] = ['backlog', 'next', 'inProgress', 'release', 'done']
+
+const asObject = (value: unknown, what: string): Raw => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new MalformedAnswer(what)
+  return value as Raw
+}
+
+const asList = (value: unknown, what: string): unknown[] => {
+  if (!Array.isArray(value)) throw new MalformedAnswer(what)
+  return value
+}
+
+const text = (value: unknown, what: string): string => {
+  if (typeof value !== 'string' || value === '') throw new MalformedAnswer(what)
+  return value
+}
+
+const optionalText = (value: unknown, what: string): string | undefined => (value === undefined ? undefined : printable(text(value, what)))
+
+const count = (value: unknown, what: string): number => {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw new MalformedAnswer(what)
+  return value
+}
+
+const priorityOf = (value: unknown): ShownPriority | undefined =>
+  value === undefined ? undefined : (PRIORITIES.find((one) => one === value) ?? 'unknown')
+
+function pullRequest(raw: unknown): ShownPullRequest {
+  const given = asObject(raw, 'pull request')
+  const number = count(given.number, 'pull request number')
+  if (number === 0) throw new MalformedAnswer('pull request number')
+  return { repo: text(given.repo, 'pull request repository'), number, title: printable(typeof given.title === 'string' ? given.title : '') }
+}
+
+function ticket(raw: unknown): ShownTicket {
+  const given = asObject(raw, 'ticket')
+  const team = optionalText(given.team, 'ticket team')
+  const assignee = optionalText(given.assignee, 'ticket holder')
+  const points = given.points === undefined ? undefined : count(given.points, 'ticket points')
+  const priority = priorityOf(given.priority)
+  const effectivePriority = priorityOf(given.effectivePriority)
+  const prioritizeWith = given.prioritizeWith === undefined ? undefined : text(given.prioritizeWith, 'priority target')
+  return {
+    ref: text(given.ref, 'ticket reference'),
+    title: printable(typeof given.title === 'string' ? given.title : ''),
+    status: STATUSES.find((one) => one === given.status) ?? 'unknown',
+    ...(team === undefined ? {} : { team }),
+    ...(assignee === undefined ? {} : { assignee }),
+    ...(points === undefined ? {} : { points }),
+    ...(priority === undefined ? {} : { priority }),
+    ...(effectivePriority === undefined ? {} : { effectivePriority }),
+    ...(prioritizeWith === undefined ? {} : { prioritizeWith }),
+    pullRequests: asList(given.pullRequests, 'pull requests').map(pullRequest),
+  }
+}
+
+function epic(raw: unknown): ShownEpic {
+  const given = asObject(raw, 'epic')
+  return { ...ticket(given), children: asList(given.children, 'children').map(ticket) }
+}
+
+function team(raw: unknown): TeamTickets {
+  const given = asObject(raw, 'team')
+  return {
+    org: text(given.org, 'team org'),
+    team: text(given.team, 'team'),
+    generatedAt: text(given.generatedAt, 'team time'),
+    epics: asList(given.epics, 'epics').map(epic),
+    withoutEpic: asList(given.withoutEpic, 'tickets in no epic').map(ticket),
+  }
+}
+
+export function readTickets(raw: unknown): OrgTicketsAnswer {
+  const given = asObject(raw, 'answer')
+  return {
+    org: text(given.org, 'org'),
+    generatedAt: text(given.generatedAt, 'time'),
+    teams: asList(given.teams, 'teams').map(team),
+    unavailable: asList(given.unavailable, 'unavailable teams').map((one) => {
+      const entry = asObject(one, 'unavailable team')
+      return { team: text(entry.team, 'unavailable team'), reason: printable(text(entry.reason, 'reason')) }
+    }),
+  }
+}

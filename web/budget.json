@@ -1,5 +1,5 @@
 {
-  "initialJsGzip": 173000,
+  "initialJsGzip": 173500,
   "initialCssGzip": 6000,
   "chunkGzip": { "Markdown": 54000 },
   "chunkDefaultGzip": 12000,
