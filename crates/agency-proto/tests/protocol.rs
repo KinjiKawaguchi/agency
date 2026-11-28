@@ -12,11 +12,10 @@ fn org_chain_accepts_only_the_next_version_signed_by_the_root() {
     assert_eq!(verify_genesis(&v1), Ok(()));
     let bob = AccountKey::generate();
     let v2 = successor(&v1, &root, |body| {
-        body.people.push(
-            Person::new(id("bob"), "Bob", id("bob"), bob.public())
-                .with_department(Some(id("dev")))
-                .with_role(Role::Answerer),
-        )
+        let person =
+            Person::new(id("bob"), "Bob", id("bob"), bob.public()).with_role(Role::Answerer);
+        let person = body.person_in(person, Some(id("dev")));
+        body.people.push(person)
     });
     assert_eq!(verify_successor(&v1, &v2), Ok(Succession::Root));
     assert!(v2.body.member(&id("bob")).is_some());
@@ -49,7 +48,7 @@ fn org_shape_is_checked() {
     });
     assert!(verify_successor(&v1, &broken).is_err());
     let dangling = successor(&v1, &root, |body| {
-        body.people[0].department = Some(id("nowhere"))
+        body.people[0] = body.person_in(body.people[0].clone(), Some(id("nowhere")))
     });
     assert!(verify_successor(&v1, &dangling).is_err());
 }

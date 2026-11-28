@@ -195,18 +195,19 @@ pub(crate) fn joined_body(
         ));
     }
     let mut body = OrgDefinition::successor_of(current, node.now_text());
-    let mut person = Person::new(
+    let person = Person::new(
         request.account.clone(),
         request.label.clone(),
         request.account.clone(),
         request.public_key.clone(),
     )
-    .with_department(record.department.clone())
     .with_role(record.role);
+    let mut person = body.person_in(person, record.department.clone());
     if let Some(seat_id) = &record.seat {
         let seat = take_seat(&mut body, seat_id)?;
-        person = person
-            .with_department(seat.department)
+        let unit = body.seat_unit(&seat);
+        person = body
+            .person_in(person, unit)
             .with_ask_about(seat.ask_about)
             .with_formerly(vec![seat.id]);
     }

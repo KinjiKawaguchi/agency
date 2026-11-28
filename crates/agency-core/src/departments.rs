@@ -80,13 +80,18 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
         }
         let is_here = |department: &Option<Id>| department.as_ref() == Some(id);
         let children = body.groups().filter(|one| is_here(&one.parent));
-        let people = body.people.iter().filter(|one| is_here(&one.department));
-        let seats = body.seats.iter().filter(|one| is_here(&one.department));
+        let people = body.people.iter().filter(|one| is_here(&body.unit_of(one)));
+        let seats = body
+            .seats
+            .iter()
+            .filter(|one| is_here(&body.seat_unit(one)));
+        let agents = body.agents().iter().filter(|one| is_here(&one.unit));
         let teams = body.teams().filter(|one| is_here(&one.department));
         let in_it: Vec<String> = children
             .map(|one| format!("department {}", one.id))
             .chain(people.map(|one| format!("member {}", one.id)))
             .chain(seats.map(|one| format!("seat {}", one.id)))
+            .chain(agents.map(|one| format!("agent {}", one.id)))
             .chain(teams.map(|one| format!("team {}", one.id)))
             .collect();
         if !in_it.is_empty() {
@@ -95,7 +100,11 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
                 format!("department {id} still holds {}", in_it.join(", ")),
             ));
         }
-        body.departments_mut().retain(|one| &one.id != id);
+        if body.is_in_units() {
+            body.units_mut().retain(|one| &one.id != id);
+        } else {
+            body.departments_mut().retain(|one| &one.id != id);
+        }
         Ok(())
     })
 }

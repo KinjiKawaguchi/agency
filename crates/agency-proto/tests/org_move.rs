@@ -115,25 +115,23 @@ fn a_definition_in_units_is_followed_only_by_one_in_units() {
     let in_units = org_in_units(&root(), &moved);
     assert_eq!(verify_successor(&moved, &in_units), Ok(Succession::Root));
     let mut back = OrgDefinition::successor_of(&in_units, AT.into());
-    back = OrgDefinition::new(
+    let plain = OrgDefinition::new(
         back.org.clone(),
         back.label.clone(),
         back.root.clone(),
         AT.into(),
-    )
-    .with_people(
-        back.people
-            .iter()
-            .map(|p| {
-                let mut p = p.clone();
-                p.unit = None;
-                p.kind = None;
-                p
-            })
-            .filter(|p| p.id != id("host"))
-            .collect(),
-    )
-    .with_departments(vec![Department {
+    );
+    let people = back
+        .people
+        .iter()
+        .filter(|p| p.id != id("host"))
+        .map(|p| {
+            let mut p = plain.person_in(p.clone(), None);
+            p.kind = None;
+            p
+        })
+        .collect();
+    back = plain.with_people(people).with_departments(vec![Department {
         id: id("dev"),
         label: "開発".into(),
         parent: None,
@@ -165,8 +163,9 @@ fn the_lift_of_a_rich_org_says_what_it_said() {
         assert_eq!(after.unit_of(new), before.unit_of(old), "{}", old.id);
     }
     for (old, new) in before.seats.iter().zip(&after.seats) {
-        assert_eq!(new.unit, old.department, "{}", old.id);
-        assert_eq!(new.department, None);
+        assert_eq!(after.seat_unit(new), before.seat_unit(old), "{}", old.id);
+        let written = serde_json::to_value(new).unwrap();
+        assert!(written.get("department").is_none(), "{}", old.id);
     }
     assert_eq!(after.kpis, before.kpis);
     assert_eq!(after.externals, before.externals);

@@ -13,14 +13,9 @@ use common::{alice, id, Running};
 const CAROL: &str = "carol@example.com";
 
 fn seat(raw: &str, label: &str) -> Seat {
-    Seat {
-        id: id(raw),
-        label: label.into(),
-        department: None,
-        unit: None,
-        ask_about: vec!["invoices".into()],
-        relays: vec![id("alice")],
-    }
+    Seat::new(id(raw), label)
+        .with_ask_about(vec!["invoices".into()])
+        .with_relays(vec![id("alice")])
 }
 
 fn phone() -> AccountKey {

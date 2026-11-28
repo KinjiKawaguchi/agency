@@ -48,7 +48,8 @@ async fn an_org_written_with_departments_has_its_chart_with_the_team_in_its_depa
             head: Some(id("alice")),
         });
         definition.teams_mut()[0].department = Some(id("product"));
-        definition.people[0].department = Some(id("product"));
+        let owner = definition.people[0].clone();
+        definition.people[0] = definition.person_in(owner, Some(id("product")));
         Ok(())
     })
     .unwrap();
