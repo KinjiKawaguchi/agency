@@ -11,7 +11,7 @@ use crate::read_auth::sign_team_read;
 use crate::routes;
 use agency_proto::about::Capability;
 use agency_proto::clock;
-use agency_proto::org::{SignedOrg, TeamPlace};
+use agency_proto::org::{OrgDefinition, SignedOrg, TeamPlace};
 use agency_proto::view::FederatedView;
 use agency_proto::Id;
 
@@ -162,7 +162,7 @@ pub fn waiting_lines(node: &Node) -> Vec<String> {
     let account = node.account();
     let mut lines = vec![];
     for doc in node.store().orgs() {
-        if doc.body.member(&account).is_none() {
+        if doc.body.member(&account).is_none() || !reads_teams(&doc.body, &account) {
             continue;
         }
         let org = &doc.body.org;
@@ -188,6 +188,16 @@ pub fn waiting_lines(node: &Node) -> Vec<String> {
         }
     }
     lines
+}
+
+/// Whether this node reads the teams on other nodes in `definition`: not when its account only hosts teams. Such an
+/// account is refused what a team holds (`read_auth::verify_team_read_once`), and no one reads those replicas on a
+/// node that has no person at its screens. The definition, the versions and `about` are still read from the org's
+/// other nodes.
+fn reads_teams(definition: &OrgDefinition, account: &Id) -> bool {
+    !definition
+        .member(account)
+        .is_some_and(|member| member.is_node())
 }
 
 /// How many teams on other nodes are read at once. A team node that does not answer holds one of these for its
@@ -246,6 +256,7 @@ async fn refresh_teams(node: &Node, due: Due) -> Result<()> {
         .collect();
     let elsewhere: Vec<(Id, TeamPlace)> = orgs
         .iter()
+        .filter(|doc| reads_teams(&doc.body, &account))
         .flat_map(|doc| {
             let org = &doc.body.org;
             doc.body
