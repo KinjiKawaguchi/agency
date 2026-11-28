@@ -10,6 +10,7 @@ import { readBudget } from './budgetAnswers'
 import { readMembers } from './membersAnswers'
 import { readHistory } from './historyAnswers'
 import type { ConversationAnswer, ConversationListAnswer } from './conversationAnswers'
+import { isTalkTarget } from './talkTarget'
 import { readTickets, type OrgTicketsAnswer } from './ticketsAnswers'
 import { readOrgChart } from './orgChartAnswers'
 import type { Activity } from './activityApi'
@@ -308,6 +309,8 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
       return checked((await import('./conversationAnswers')).readConversationList)(raw)
     },
     conversation: async (org, team, talkWith) => {
+      // A target a path could resolve (`..`) is never made into a request: the node has no such conversation.
+      if (!isTalkTarget(talkWith)) throw new ApiError('No such conversation.', 404)
       const raw = await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/conversations/{target}', { org, team, target: talkWith }))
       return checked((await import('./conversationAnswers')).readConversation)(raw)
     },

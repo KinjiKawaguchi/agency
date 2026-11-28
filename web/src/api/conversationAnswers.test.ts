@@ -27,18 +27,27 @@ describe('the list of agents one can talk to', () => {
     expect(read.agents).toHaveLength(3)
   })
 
+  it('leaves out an agent whose target a path could resolve or that does not fit its rule, and keeps the others', () => {
+    const answer = list()
+    const bad = ['..', '.', 'a.b', 'a/b', '-a', '_a', '', 'a'.repeat(121), 'a b']
+    answer.agents.push(...bad.map((talkWith, index) => ({ ...answer.agents[0], talkWith: talkWith, label: `Bad ${index}` })))
+    const read = readConversationList(answer)
+    expect(read.agents.map((one) => one.talkWith)).toEqual(['lead', 'swe-1', 'designer'])
+    expect(readConversationList({ ...answer, agents: [{ ...answer.agents[0], talkWith: 'a'.repeat(120) }] }).agents).toHaveLength(1)
+  })
+
   it('makes a label printable', () => {
     const answer = list()
     answer.agents[0] = { ...answer.agents[0], label: `Le${String.fromCharCode(0x202e)}ad` }
     expect(readConversationList(answer).agents[0]?.label).toBe('Le?ad')
   })
 
-  it('refuses an answer that is not one: no list of teams the node could not read, or an agent with no target', () => {
+  it('refuses an answer that is not one: no list of teams the node could not read, or an agent with no label', () => {
     const { unavailable: _unavailable, ...noUnavailable } = list()
     expect(() => readConversationList(noUnavailable)).toThrow('unavailable teams')
-    const noTarget = list()
-    noTarget.agents[1] = { ...noTarget.agents[1], talkWith: '' }
-    expect(() => readConversationList(noTarget)).toThrow('agent target')
+    const noLabel = list()
+    noLabel.agents[1] = { ...noLabel.agents[1], label: '' }
+    expect(() => readConversationList(noLabel)).toThrow('agent label')
     expect(() => readConversationList(null)).toThrow('answer')
   })
 })
@@ -77,6 +86,13 @@ describe('one conversation', () => {
     expect(read.entries[delivered]).toMatchObject({ text: 'Where? are we?' })
     expect(read.entries[reply]).toMatchObject({ text: 'one?\ntwo' })
     expect(read.entries[refused]).toMatchObject({ reason: 'no?pe' })
+  })
+
+  it('refuses a conversation whose target a path could resolve or that does not fit its rule', () => {
+    for (const talkWith of ['..', '.', 'a.b', 'a/b', '-a', '', 'a'.repeat(121)]) {
+      expect(() => readConversation({ ...conversation(), talkWith }), talkWith).toThrow('agent target')
+    }
+    expect(readConversation({ ...conversation(), talkWith: 'swe-1_b' })).toMatchObject({ talkWith: 'swe-1_b' })
   })
 
   it('refuses an entry with no id or time, and an answer that does not say whether it awaits a reply', () => {
