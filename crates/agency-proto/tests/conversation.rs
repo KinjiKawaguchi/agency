@@ -236,3 +236,84 @@ fn the_node_asks_for_the_feed_after_a_cursor_and_may_wait() {
     let wire = serde_json::to_value(RuntimeRequest::new(id("acme"), id("app"), first)).unwrap();
     assert!(wire.get("after").is_none() && wire.get("waitSeconds").is_none());
 }
+
+#[test]
+fn a_delivered_entry_answers_nothing_and_a_held_one_names_no_message() {
+    let mut delivered = sample();
+    delivered["entries"][0]["inReplyTo"] = json!(["0123456789abcdef0123456789abcdef"]);
+    assert!(check(delivered).is_err());
+    let mut held = sample();
+    held["entries"][3]["message"] = json!("0123456789abcdef0123456789abcdef");
+    assert!(check(held).is_err());
+}
+
+#[test]
+fn two_entries_of_one_second_are_in_order() {
+    let mut same = sample();
+    same["entries"][1]["at"] = same["entries"][0]["at"].clone();
+    assert_eq!(
+        check(same),
+        Ok(()),
+        "a delivery and its reply can share a second"
+    );
+}
+
+#[test]
+fn a_cursor_is_at_most_128_characters() {
+    let mut longest = sample();
+    longest["cursor"] = json!("c".repeat(128));
+    assert_eq!(check(longest), Ok(()));
+    let mut over = sample();
+    over["cursor"] = json!("c".repeat(129));
+    assert!(check(over).is_err());
+}
+
+#[test]
+fn a_feed_never_holds_more_than_500_entries_whatever_limit_was_asked() {
+    let mut big = sample();
+    let one = big["entries"][0].clone();
+    big["entries"] = Value::Array(
+        (0..501)
+            .map(|n| {
+                let mut entry = one.clone();
+                entry["id"] = json!(format!("c-{n}"));
+                entry
+            })
+            .collect(),
+    );
+    let big = feed(big);
+    assert!(big.check(&id("acme"), &id("app"), 1000).is_err());
+    let mut five_hundred = big.clone();
+    five_hundred.entries.truncate(500);
+    assert_eq!(five_hundred.check(&id("acme"), &id("app"), 1000), Ok(()));
+}
+
+#[test]
+fn a_talk_with_beyond_the_names_limit_fails_the_view() {
+    let mut view: agency_proto::TeamView = serde_json::from_str(
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../testdata/teamview.sample.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(view.check_limits(), Ok(()));
+    view.people[0].talk_with = Some("a".repeat(300));
+    assert!(view.check_limits().is_err());
+}
+
+#[test]
+fn the_conversation_call_keeps_to_its_ranges() {
+    let call = |limit, wait| match RuntimeCall::conversation(None, limit, wait) {
+        RuntimeCall::Conversation {
+            limit,
+            wait_seconds,
+            ..
+        } => (limit, wait_seconds),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(call(0, 0), (1, None));
+    assert_eq!(call(100, 15), (100, Some(15)));
+    assert_eq!(call(10_000, 60), (500, Some(15)));
+}

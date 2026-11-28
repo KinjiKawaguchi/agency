@@ -112,6 +112,19 @@ pub enum RuntimeCall {
     },
 }
 
+impl RuntimeCall {
+    /// A `conversation` call within the contract's ranges: `limit` 1 to `MAX_FEED_LIMIT`, `wait_seconds` at most
+    /// `MAX_WAIT_SECONDS` (none for 0), so that the numbers live in one place.
+    pub fn conversation(after: Option<String>, limit: u32, wait_seconds: u32) -> Self {
+        use crate::conversation::{MAX_FEED_LIMIT, MAX_WAIT_SECONDS};
+        Self::Conversation {
+            after,
+            limit: limit.clamp(1, MAX_FEED_LIMIT),
+            wait_seconds: Some(wait_seconds.min(MAX_WAIT_SECONDS)).filter(|wait| *wait > 0),
+        }
+    }
+}
+
 /// The optional operation name for `RuntimeCall::TokenUsage` in `Describe::ops`.
 pub const TOKEN_USAGE_OP: &str = "tokenUsage";
 /// The optional operation name for `RuntimeCall::Activity` in `Describe::ops`.

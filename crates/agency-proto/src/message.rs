@@ -7,7 +7,7 @@ use crate::org::is_hidden_char;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// The most characters a message's text has (a reply's too, `MAX_REPLY_TEXT` in the runtime's feed).
+/// The most characters a message's text has, and a reply's in the runtime's feed (`conversation::ConversationEntry`).
 pub const MAX_TEXT: usize = 4000;
 /// How long after it was written a message is still taken: an instruction that arrives hours late can do the
 /// opposite of what its writer means by then, so a message lives an hour, not an envelope's seven days.
