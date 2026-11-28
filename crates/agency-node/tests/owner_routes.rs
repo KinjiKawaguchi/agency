@@ -57,10 +57,18 @@ async fn every_owner_route_refuses_a_guest_and_a_claimant_and_lets_the_owner_in(
     for (method, pattern) in routes {
         let path = filled(pattern);
         for email in [CAROL, DAVE] {
-            assert_eq!(status_of(&alice, method, &path, email).await, 403, "{email}: {method} {path}");
+            assert_eq!(
+                status_of(&alice, method, &path, email).await,
+                403,
+                "{email}: {method} {path}"
+            );
         }
         if method == "GET" {
-            assert_ne!(status_of(&alice, method, &path, OWNER).await, 403, "the owner: {method} {path}");
+            assert_ne!(
+                status_of(&alice, method, &path, OWNER).await,
+                403,
+                "the owner: {method} {path}"
+            );
         }
     }
 }
