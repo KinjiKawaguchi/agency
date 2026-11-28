@@ -6,7 +6,7 @@
     "A patch or minor update is merged by Renovate itself once the required checks pass (not GitHub's auto-merge, which this repository does not enable). A person reads and merges the rest: a major update, a minor update of a crate before 1.0 (it may break its interface), the build tools that write the web page, the rust-toolchain action, the actions the release workflows use, and the weekly lock file refresh.",
     "The RustCrypto crates come in one pull request, since they move to the same traits together and fail to build one by one.",
     "A security fix skips the wait and is labeled security, but a person reads it before it merges; none merges by itself.",
-    "Every GitHub Action stays pinned to a commit SHA with its tag in a comment. A branch is rebased only when it conflicts with main: the repository has no up-to-date rule, and the merge daemon tests each pull request on today's main before it merges, so a rebase of every branch on every merge to main only repeats the full CI."
+    "Every GitHub Action stays pinned to a commit SHA with its tag in a comment. A branch that Renovate merges itself (a patch or minor update) is rebased when it falls behind main, so that what it merges was tested on today's main. The branches a person merges are rebased only when they conflict, since the merge daemon tests each of them on today's main before it merges."
   ],
   "extends": [
     "config:recommended",
@@ -23,7 +23,7 @@
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "automergeStrategy": "squash",
   "platformAutomerge": false,
-  "rebaseWhen": "conflicted",
+  "rebaseWhen": "auto",
   "prConcurrentLimit": 6,
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
