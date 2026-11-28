@@ -63,6 +63,7 @@ fn vectors_match_testdata() {
         "viewTag": view_tag_vector(),
         "orgMovedToUnits": moved_to_units,
         "orgInUnits": in_units,
+        "richOrgMovedToUnits": rich_org_moved_to_units(&key, &org),
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {

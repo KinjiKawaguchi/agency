@@ -4,11 +4,14 @@
 mod common;
 
 use agency_proto::keys::AccountKey;
-use agency_proto::org::{verify_successor, Department, Root, SignedOrg, Succession, TeamPlace};
+use agency_proto::org::{
+    verify_genesis, verify_successor, Department, PendingRoot, Root, SignedOrg, Succession,
+    TeamPlace,
+};
 use agency_proto::org_units::{lift, Agent, OrgUnit};
 use agency_proto::signed::{Kind, Signed};
 use agency_proto::OrgDefinition;
-use common::org_vectors::{org_in_units, org_moved_to_units};
+use common::org_vectors::{org_in_units, org_moved_to_units, rich_org};
 use common::*;
 
 /// A change made to a move, and what it is.
@@ -141,4 +144,94 @@ fn a_definition_in_units_is_followed_only_by_one_in_units() {
     let back = Signed::sign(Kind::Org, back, id("alice"), &root()).unwrap();
     let error = verify_successor(&in_units, &back).unwrap_err();
     assert!(error.contains("followed only by one in units"), "{error}");
+}
+
+#[test]
+fn the_lift_of_a_rich_org_says_what_it_said() {
+    let org = rich_org(&root(), &genesis(&root()));
+    let moved = org_moved_to_units(&root(), &org);
+    let (before, after) = (&org.body, &moved.body);
+    assert_eq!(
+        after.teams().collect::<Vec<_>>(),
+        before.teams().collect::<Vec<_>>(),
+        "every team with its node, its unit and its plan"
+    );
+    assert_eq!(
+        after.groups().collect::<Vec<_>>(),
+        before.groups().collect::<Vec<_>>(),
+        "every department with its parent and its head"
+    );
+    for (old, new) in before.people.iter().zip(&after.people) {
+        assert_eq!(after.unit_of(new), before.unit_of(old), "{}", old.id);
+    }
+    for (old, new) in before.seats.iter().zip(&after.seats) {
+        assert_eq!(new.unit, old.department, "{}", old.id);
+        assert_eq!(new.department, None);
+    }
+    assert_eq!(after.kpis, before.kpis);
+    assert_eq!(after.externals, before.externals);
+    assert_eq!(after.revoked, before.revoked);
+    assert_eq!(after.root, before.root);
+    assert_eq!(after.team(&id("app")).unwrap().plan.unwrap().aims.len(), 1);
+}
+
+#[test]
+fn a_move_that_changes_the_root_or_what_the_org_measures_or_who_it_asks_is_refused() {
+    let org = rich_org(&root(), &genesis(&root()));
+    let other = AccountKey::from_seed([0x11; 32]).public();
+    let changes: [Change; 6] = [
+        (
+            "a recovery key added",
+            Box::new({
+                let other = other.clone();
+                move |body| body.root.recovery = Some(other)
+            }),
+        ),
+        (
+            "the root key moved",
+            Box::new({
+                let other = other.clone();
+                move |body| body.root.public_key = other
+            }),
+        ),
+        (
+            "a recovery started",
+            Box::new(move |body| {
+                body.root.pending = Some(PendingRoot {
+                    public_key: Some(other),
+                    recovery: None,
+                })
+            }),
+        ),
+        (
+            "a KPI renamed",
+            Box::new(|body| body.kpis[0].label = "Use".into()),
+        ),
+        (
+            "a seat renamed",
+            Box::new(|body| body.seats[0].label = "Artist".into()),
+        ),
+        (
+            "an external party dropped",
+            Box::new(|body| body.externals.clear()),
+        ),
+    ];
+    for (what, edit) in changes {
+        let moved = move_with(&org, &root(), edit);
+        assert!(verify_successor(&org, &moved).is_err(), "{what}");
+    }
+}
+
+#[test]
+fn an_org_starts_with_departments_and_teams_and_moves_to_units_later() {
+    let org = genesis(&root());
+    let mut first = org_moved_to_units(&root(), &org).body;
+    first.version = 1;
+    first.prev = None;
+    let first = Signed::sign(Kind::Org, first, id("alice"), &root()).unwrap();
+    let error = verify_genesis(&first).unwrap_err();
+    assert!(
+        error.contains("starts with departments and teams"),
+        "{error}"
+    );
 }

@@ -760,6 +760,11 @@ impl OrgDefinition {
 /// Version 1: signed by the root key and well formed.
 pub fn verify_genesis(doc: &SignedOrg) -> Result<(), String> {
     let body = &doc.body;
+    // An org starts with departments and teams, and moves to units by a version the root signs once every node
+    // of the org reads units (`orgUnits`): a version 1 in units would reach nodes that were never checked.
+    if body.is_in_units() {
+        return Err("an org starts with departments and teams, and moves to units later".into());
+    }
     if body.version != 1
         || doc.signer != body.root.account
         || !doc.verify(Kind::Org, &body.root.public_key)

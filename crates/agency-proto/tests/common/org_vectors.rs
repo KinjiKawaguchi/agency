@@ -373,3 +373,51 @@ pub fn org_units_vectors(
     let in_units = org_in_units(root, &moved);
     (as_vector(&moved), as_vector(&in_units))
 }
+
+/// Version 2 of `org` with everything a definition with departments can hold: a department under another with a
+/// head, a team plan that aims at a KPI, a seat and an external party, and a revoked key. What a move must keep.
+pub fn rich_org(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
+    use agency_proto::seat::External;
+    let mut body = OrgDefinition::successor_of(org, AT.into());
+    body.departments_mut().push(Department {
+        id: id("mobile"),
+        label: "Mobile".into(),
+        parent: Some(id("dev")),
+        head: Some(id("owner")),
+    });
+    body.teams_mut()[0].department = Some(id("mobile"));
+    body.teams_mut()[0].plan = Some(TeamPlan {
+        aims: vec![aim("app#10", "activation")],
+        allocation: allocation(),
+        weekly_budget_usd: 500,
+    });
+    body.kpis = vec![kpi("activation", "Activation", KpiUnit::Percent)];
+    body.seats.push(agency_proto::seat::Seat {
+        id: id("designer"),
+        label: "Designer".into(),
+        department: Some(id("mobile")),
+        unit: None,
+        ask_about: vec!["screens".into()],
+        relays: vec![id("owner")],
+    });
+    body.externals.push(External {
+        id: id("counsel"),
+        label: "Counsel".into(),
+        ask_about: vec![],
+        relays: vec![id("owner")],
+    });
+    body.revoked
+        .push(AccountKey::from_seed([0x0c; 32]).public());
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(org, &signed).is_ok());
+    signed
+}
+
+/// The move of `rich_org`, as a vector: the lift's bytes with a nested department, a plan, a seat, an external
+/// party and a revoked key.
+pub fn rich_org_moved_to_units(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
+    let rich = rich_org(root, org);
+    let moved = org_moved_to_units(root, &rich);
+    serde_json::json!({ "before": { "canonical": canonical_of(&rich.body).unwrap(), "signature": rich.signature, "digest": rich.digest() },
+                        "moved": { "canonical": canonical_of(&moved.body).unwrap(), "signature": moved.signature, "digest": moved.digest() } })
+}
