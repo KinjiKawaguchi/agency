@@ -138,6 +138,18 @@
     "digest": "ecbe90dfc8da169fc20c9999d8da81649485c0299eb18f3d5a41fc913230ada8",
     "signature": "VchRhXy7n9bkqb0E3WvCRNKyNlrPGxZahqSv8BuxM0H68aopEbM1LGaMPHPFgbdPCJHKEu0Jmwk4UU7lJviYAQ=="
   },
+  "orgMovedToUnitsWithAgents": {
+    "before": {
+      "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":1}",
+      "digest": "4fc964ae7a88afca590badef4f367bae2c002aed7b42cc0986c70f434140a3d4",
+      "signature": "H/brmJtPumtrLHcvjdB26ERB+v3wceMYcSGQ8QEGLqdlAlZ+68nJuZPWMe/a3/prmxFt6xJMeMapmbG9vOe3DA=="
+    },
+    "moved": {
+      "canonical": "{\"agents\":[{\"id\":\"lead\",\"label\":\"Lead\",\"unit\":\"app\"}],\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[],\"head\":\"lead\",\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\",\"unit\":\"dev\"}],\"prev\":\"4fc964ae7a88afca590badef4f367bae2c002aed7b42cc0986c70f434140a3d4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"shape\":2,\"teams\":[],\"units\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"},{\"head\":\"lead\",\"id\":\"app\",\"label\":\"app\",\"parent\":\"dev\",\"team\":{\"node\":\"https://alice.example\"}}],\"version\":2}",
+      "digest": "96b72bf748681bfbb5fb9c1482aac82669657972e58bfa09283ee57cea14a22f",
+      "signature": "h93Hm1jpxexokZCC9wJxas2vWl4KPvtQGz8h+5uG4aO6o/WqEjmphRLbqF5YnqLRNcxL6vs0uU/WWQ7rF5RSAQ=="
+    }
+  },
   "orgShapeChangesRefused": {
     "backToDepartments": {
       "before": {

@@ -142,7 +142,7 @@ fn refuse_new_hidden_labels(node: &Node, body: &OrgDefinition) -> Result<()> {
     Ok(())
 }
 
-/// The ids of the people, seats, and external parties of `body`, with what each names.
+/// The ids of the people, seats, external parties and agents of `body`, with what each names.
 fn identities(body: &OrgDefinition) -> Vec<(&'static str, &Id)> {
     let people = body.people.iter().map(|one| ("a member", &one.id));
     let seats = body.seats.iter().map(|one| ("a seat", &one.id));
@@ -150,7 +150,8 @@ fn identities(body: &OrgDefinition) -> Vec<(&'static str, &Id)> {
         .externals
         .iter()
         .map(|one| ("an external party", &one.id));
-    people.chain(seats).chain(externals).collect()
+    let agents = body.agents().iter().map(|one| ("an agent", &one.id));
+    people.chain(seats).chain(externals).chain(agents).collect()
 }
 
 /// Refuses a version that gives a member, a seat, or an external party a name a team runtime reserves
@@ -323,6 +324,7 @@ pub fn create(node: &Node, org: Id, label: String) -> Result<SignedOrg> {
 /// forgotten once the version naming the new one is published. Other nodes check it as any next
 /// version (`verify_successor`: signed by the root of the version they have).
 pub fn rotate_root(node: &Node, org: &Id) -> Result<SignedOrg> {
+    let _versions = crate::orgs::hold_versions(node, org)?;
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
@@ -363,6 +365,22 @@ pub fn rotate_root(node: &Node, org: &Id) -> Result<SignedOrg> {
     Ok(doc)
 }
 
+/// The lock of `org`'s versions, held by a writer of a version from reading the current one to saving the next. A
+/// command of the CLI waits for another one; the node that serves never waits, since a command may hold the lock
+/// across the owner's presence prompt: it answers 503 at once, and the asker tries again.
+pub(crate) fn hold_versions(node: &Node, org: &Id) -> Result<Box<dyn Send>> {
+    node.store()
+        .lock_versions(org, !node.is_serving())?
+        .ok_or_else(|| {
+            Error::new(
+                ErrorKind::Unavailable,
+                format!(
+                    "org {org} is being changed by a command on this node; try again in a moment"
+                ),
+            )
+        })
+}
+
 /// On the root key's node: edits the definition into its next version, signs it, and sends it out.
 pub fn amend(
     node: &Node,
@@ -381,6 +399,8 @@ pub(crate) fn amend_with(
     edit: impl FnOnce(&mut OrgDefinition) -> Result<()>,
     before_publish: impl FnOnce(&SignedOrg) -> Result<()>,
 ) -> Result<SignedOrg> {
+    // From reading the current version to saving the next: two root commands at once wait for each other.
+    let _versions = crate::orgs::hold_versions(node, org)?;
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
@@ -509,6 +529,55 @@ pub fn unknown_addressees(node: &Node) -> Vec<UnknownAddressee> {
     found
 }
 
+/// The entries of the hosted teams' `people` maps that name an agent of the org or an account that only hosts teams.
+/// Neither signs a decision, so a request addressed to the name goes to the team's owner (`views::answerers`),
+/// which `agency status` says.
+pub fn addressees_that_sign_nothing(node: &Node) -> Vec<UnknownAddressee> {
+    let config = node.config();
+    let mut found = vec![];
+    for hosted in &config.teams {
+        let Some(doc) = node.store().load_org(&hosted.org) else {
+            continue;
+        };
+        for (name, id) in &hosted.people {
+            if doc.body.signs_no_decision(id) {
+                found.push(UnknownAddressee {
+                    org: hosted.org.clone(),
+                    team: hosted.team.clone(),
+                    name: name.clone(),
+                    id: id.clone(),
+                });
+            }
+        }
+    }
+    found
+}
+
+/// The teams this node hosts whose owner is an account that only hosts teams: the requests that go to the owner are
+/// then answered by no one, which `agency status` says.
+pub fn teams_owned_by_node_accounts(node: &Node) -> Vec<(Id, Id, Id)> {
+    let config = node.config();
+    config
+        .teams
+        .iter()
+        .filter(|hosted| {
+            node.store().load_org(&hosted.org).is_some_and(|doc| {
+                doc.body
+                    .people
+                    .iter()
+                    .any(|one| one.id == hosted.owner && one.is_node())
+            })
+        })
+        .map(|hosted| {
+            (
+                hosted.org.clone(),
+                hosted.team.clone(),
+                hosted.owner.clone(),
+            )
+        })
+        .collect()
+}
+
 /// The org definition for a member's signed read, or for anyone with an open invite code.
 pub fn read_definition(
     node: &Node,
@@ -538,6 +607,9 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
     }
     let _guard = node.write_lock().lock().await;
     let org = doc.body.org.clone();
+    // A version from another node is a writer of a version too: it waits for no command, and a sender whose
+    // version is refused with 503 sends it again.
+    let _versions = hold_versions(node, &org)?;
     let Some(current) = node.store().load_org(&org) else {
         return receive_first(node, doc);
     };

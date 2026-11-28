@@ -80,6 +80,7 @@ fn vectors_match_testdata() {
         "orgInUnits": in_units,
         "richOrgMovedToUnits": rich_org_moved_to_units(&key, &org),
         "orgShapeChangesRefused": refused_shape_changes(&key, &org),
+        "orgMovedToUnitsWithAgents": moved_with_agents_vector(&key, &org),
         "message": { "canonical": canonical_of(&message).unwrap(), "signer": "laptop", "signature": signed_message.signature },
         "messageP256": message_p256(&message),
         "messageWithReply": { "canonical": canonical_of(&answering).unwrap(), "signer": "laptop", "signature": signed_answering.signature },

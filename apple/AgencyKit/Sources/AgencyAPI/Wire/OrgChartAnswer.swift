@@ -14,14 +14,35 @@ public struct OrgChartAnswer: Decodable, Equatable, Sendable {
     public let units: [ChartUnit]
     /// Every person and agent drawn.
     public let members: [ChartMember]
+    /// How the org is written: `2` when in units. `nil` when the node does not say (an older node), which is read as 1.
+    public let shape: ChartShape?
 
-    public init(org: String, label: String, version: Int, head: String? = nil, units: [ChartUnit], members: [ChartMember]) {
+    public init(org: String, label: String, version: Int, head: String? = nil, units: [ChartUnit], members: [ChartMember], shape: Int? = nil) {
         self.org = org
         self.label = label
         self.version = version
         self.head = head
         self.units = units
         self.members = members
+        self.shape = shape.map(ChartShape.init(number:))
+    }
+
+    /// Whether the chart is the one to draw: only an org written in units, where the node's agents sit in the units. An org written in
+    /// departments (shape 1), or one whose shape the node does not say, is drawn from its definition, which shows the agents of each team.
+    public var isInUnits: Bool { shape?.number == ChartShape.units }
+}
+
+/// How an org is written, as the node names it. A form the app does not read is no number, never a failure to read the chart.
+public struct ChartShape: Decodable, Equatable, Sendable {
+    /// The shape of an org written in units.
+    public static let units = 2
+
+    public let number: Int?
+
+    public init(number: Int?) { self.number = number }
+
+    public init(from decoder: any Decoder) throws {
+        number = try? decoder.singleValueContainer().decode(Int.self)
     }
 }
 

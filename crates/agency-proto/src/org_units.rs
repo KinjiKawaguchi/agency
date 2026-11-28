@@ -276,9 +276,25 @@ pub(crate) fn check_shape_change(
             expected.version = next.version;
             expected.prev = next.prev.clone();
             expected.at = next.at.clone();
+            // The agents and the heads are what the move may add: they hold no key and no authority, and the lift
+            // names none, so a root that wants the chart to show them at once does not need a version for each.
+            expected.agents = next.agents.clone();
+            expected.head = next.head.clone();
+            let heads: Vec<(&Id, &Option<Id>)> = next
+                .units
+                .iter()
+                .map(|unit| (&unit.id, &unit.head))
+                .collect();
+            if expected.units.len() == heads.len() {
+                for (unit, (id, head)) in expected.units.iter_mut().zip(heads) {
+                    if &unit.id == id {
+                        unit.head = head.clone();
+                    }
+                }
+            }
             if &expected != next {
                 return Err(
-                    "the version that moves an org to units changes nothing else: it is the lift of the one before"
+                    "the version that moves an org to units changes nothing else but the agents and the heads: it is the lift of the one before"
                         .into(),
                 );
             }
