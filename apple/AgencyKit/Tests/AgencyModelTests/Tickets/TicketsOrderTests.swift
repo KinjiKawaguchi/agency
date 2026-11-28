@@ -59,4 +59,14 @@ struct TicketsOrderTests {
         #expect(TicketsOrder.source(of: epic.children[0]) == .epic)
         #expect(TicketsOrder.source(of: TicketsOrder.withoutEpic(of: answer)[0].item) == .none)
     }
+
+    @Test("each epic and each ticket in no epic is placed with the org team that answered for it, which a priority decision goes to")
+    func placedTeams() {
+        let team = { (id: String, epic: String, loose: String) in
+            TeamTickets(org: "acme", team: id, generatedAt: "2026-11-24T12:00:00Z", epics: [TicketEpic(ticket: self.ticket(epic), children: [])], withoutEpic: [self.ticket(loose)])
+        }
+        let answer = OrgTicketsAnswer(org: "acme", generatedAt: "2026-11-24T12:00:00Z", teams: [team("app", "app#1", "app#2"), team("site", "site#1", "site#2")], unavailable: [])
+        #expect(TicketsOrder.epics(of: answer).map { "\($0.team):\($0.item.id)" } == ["app:app#1", "site:site#1"])
+        #expect(TicketsOrder.withoutEpic(of: answer).map { "\($0.team):\($0.item.ref)" } == ["app:app#2", "site:site#2"])
+    }
 }
