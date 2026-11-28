@@ -171,3 +171,26 @@ describe('a request this browser cannot add on its own waits for the root key’
     expect(await screen.findByText('ここで承認すると、組織のルートキーのノードが署名するまで待ちます。この端末の鍵は「ブラウザ」として扱われ、「ハードウェア」より下の順位です。')).toBeInTheDocument()
   })
 })
+
+describe('the list of devices says where each key is kept', () => {
+  /** A client whose list holds the device with a custody the way a newer node writes it. */
+  const clientWithCustody = (node: ReturnType<typeof createMockNode>, custody: string) =>
+    createApiClient(async (request) => {
+      const answer = await node.handle(request)
+      if (request.method !== 'GET' || new URL(request.url).pathname !== '/api/devices') return answer
+      const body = (await answer.json()) as { orgs: Array<{ devices: Array<Record<string, unknown>> }> }
+      return new Response(JSON.stringify({ ...body, orgs: body.orgs.map((org) => ({ ...org, devices: org.devices.map((one) => ({ ...one, custody })) })) }), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+
+  it('says it for a custody it knows, and for a device that states none as the node counts it', async () => {
+    const node = nodeWithBrowser()
+    renderApp({ path: '/devices', node, keyStore: testKeyStore() })
+    expect(await screen.findByText('key counts as kept in “file”')).toBeInTheDocument()
+  })
+
+  it('names a custody it has no word for as the node wrote it, with each hidden or reordering character as `?`', async () => {
+    const node = nodeWithBrowser('browser')
+    renderApp({ path: '/devices', node, client: clientWithCustody(node, `en${String.fromCharCode(0x202e)}clave`), keyStore: testKeyStore() })
+    expect(await screen.findByText('key kept in “en?clave”')).toBeInTheDocument()
+  })
+})

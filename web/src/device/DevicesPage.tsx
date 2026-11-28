@@ -9,6 +9,7 @@ import { useToast } from '../shared/Toasts'
 import { addChangeFor, signChange } from './changes'
 import { claimOf, custodyOf, holdFor, isCustody, THIS_BROWSER_CUSTODY } from './custody'
 import { viaOf } from './via'
+import { printable } from '../shared/printable'
 import { ApprovalSteps } from './ApprovalSteps'
 import { deviceKeyCapabilities, type DeviceKey } from './deviceKey'
 import { deviceIdIn, enrollmentOf, orgsLacking, requestsFromOthers } from './enrollment'
@@ -202,7 +203,7 @@ function YourDevices({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceLi
             <b>{device.label}</b>
             {device.publicKey === deviceKey.publicKey ? <span className="device-here">{t.devices.thisOne}</span> : null}
             <span className="muted">{t.devices.addedOn(fmt.dateTime(device.addedAt))}</span>
-            <span className="muted">{device.custody === undefined ? t.deviceCustody.keptInUnstated(t.deviceCustody.where[custodyOf(device)]) : t.deviceCustody.keptIn(isCustody(device.custody) ? t.deviceCustody.where[device.custody] : String(device.custody))}</span>
+            <span className="muted">{device.custody === undefined ? t.deviceCustody.keptInUnstated(t.deviceCustody.where[custodyOf(device)]) : t.deviceCustody.keptIn(isCustody(device.custody) ? t.deviceCustody.where[device.custody] : printable(String(device.custody)))}</span>
             <RemoveDevice device={device} list={list} ownKey={deviceKey} />
           </li>
         ))}
