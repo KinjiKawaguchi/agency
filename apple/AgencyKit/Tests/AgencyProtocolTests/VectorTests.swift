@@ -82,6 +82,32 @@ struct VectorTests {
         ))
     }
 
+    @Test("a prioritize envelope encodes to the vector, and the node's signature verifies over our bytes")
+    func prioritizeEnvelope() throws {
+        let envelope = DecisionEnvelope(
+            id: "0f1e2d3c4b5a69788796a5b4c3d2e1f0", kind: .prioritize, org: "acme", team: "app",
+            target: "app#12", text: "", choice: "high", account: "alice", at: "2026-11-24T12:00:00Z"
+        )
+        try envelope.validate()
+        let canonical = try CanonicalJSON.encode(envelope.json)
+        #expect(canonical == vectors.prioritizeEnvelope.canonical)
+        #expect(canonical.contains("\"kind\":\"prioritize\""))
+        #expect(Vectors.verifies(vectors.devicePublicKey, signature: vectors.prioritizeEnvelope.signature, kind: "envelope", canonical: canonical))
+    }
+
+    @Test("the kind is part of what is signed: the same body as an answer does not verify with the priority's signature")
+    func prioritizeKindIsSigned() throws {
+        let asAnswer = DecisionEnvelope(
+            id: "0f1e2d3c4b5a69788796a5b4c3d2e1f0", kind: .answer, org: "acme", team: "app",
+            target: "app#12", text: "", choice: "high", account: "alice", at: "2026-11-24T12:00:00Z"
+        )
+        #expect(try CanonicalJSON.encode(asAnswer.json) != vectors.prioritizeEnvelope.canonical)
+        #expect(!Vectors.verifies(
+            vectors.devicePublicKey, signature: vectors.prioritizeEnvelope.signature,
+            kind: "envelope", canonical: try CanonicalJSON.encode(asAnswer.json)
+        ))
+    }
+
     @Test("a signature for one kind does not verify as another")
     func kindIsPartOfTheText() {
         #expect(!Vectors.verifies(

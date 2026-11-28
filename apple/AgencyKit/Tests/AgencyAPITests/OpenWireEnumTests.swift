@@ -29,6 +29,7 @@ struct OpenWireEnumTests {
         try word(BlockedReason.self, known: "external", is: .external)
         try word(DecisionResult.Outcome.self, known: "queued", is: .queued)
         try word(DecisionEnvelope.Kind.self, known: "judge", is: .judge)
+        try word(DecisionEnvelope.Kind.self, known: "prioritize", is: .prioritize)
     }
 
     @Test("a decision that went somewhere the app does not know is read as unknown, and the others of the log still read")
