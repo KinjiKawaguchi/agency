@@ -1,8 +1,8 @@
 import type { Envelope, Signed } from '../api/clientApi'
-import { afterFailure, backoffMs, classify, dueEntries, kindOfEnvelope, nextDueAt, priorityKey, sendAgain, type OutboxEntry } from './entry'
+import { afterFailure, backoffMs, classify, dueEntries, kindOfEnvelope, nextDueAt, priorityKey, sendAgain, type KeptDecision } from './entry'
 
 const envelope = { body: { id: 'e-1' }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>
-const entry = (overrides: Partial<OutboxEntry> = {}): OutboxEntry => ({
+const entry = (overrides: Partial<KeptDecision> = {}): KeptDecision => ({
   kind: 'answer', id: 'e-1', org: 'acme', team: 'app', itemKey: 'acme:app:r-1', itemTitle: 'Ship it?', text: 'Go.', draft: { text: 'Go.', choice: null }, envelope, createdAt: '2026-11-27T01:00:00Z', attempts: 0, phase: 'sending', ...overrides,
 })
 const NOW = Date.parse('2026-11-27T01:00:00Z')
@@ -38,7 +38,7 @@ describe('a kept decision after a try', () => {
   it('waits for the next try: one more attempt, the time, and why; the envelope is the same', () => {
     const after = afterFailure(entry(), { kind: 'retry', reason: 'Failed to fetch' }, NOW)
     expect(after).toMatchObject({ attempts: 1, phase: 'retrying', reason: 'Failed to fetch', nextAt: '2026-11-27T01:00:05.000Z' })
-    expect(after.envelope).toBe(envelope)
+    expect((after as KeptDecision).envelope).toBe(envelope)
     expect(afterFailure(after, { kind: 'retry', reason: 'again' }, NOW + 5_000)).toMatchObject({ attempts: 2, nextAt: '2026-11-27T01:00:20.000Z' })
   })
 

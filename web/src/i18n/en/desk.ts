@@ -53,6 +53,8 @@ export const desk = {
   },
   tray: {
     title: 'Sending decisions',
+    titleMessages: 'Sending messages',
+    titleBoth: 'Sending decisions and messages',
     sending: 'Sending…',
     // `retry` is when the next try is, as the log words it ("in under a minute", "in 4 minutes"), and null when it is now.
     retrying: (retry: string | null) => `Not sent yet. ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
@@ -62,6 +64,7 @@ export const desk = {
     discard: 'Discard',
     discardFor: (title: string) => `Discard: ${title}`,
     discardNote: 'Discarding gives the request back to the pile with what you wrote.',
+    discardMessageNote: 'Discarding gives the message back to its conversation to write again.',
     more: (count: number) => `+${count} more`,
     // What the team's node said when it refused a priority, in words of this page.
     priorityRefusals: {
