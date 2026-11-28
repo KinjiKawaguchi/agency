@@ -4,6 +4,7 @@ import { useDeferredValue } from 'react'
 import { useApi } from '../api/context'
 import type { Me, OrgChart } from '../api/clientApi'
 import { aboutQuery, orgChartQuery, orgDefinitionQuery, useSuspenseTeamStates } from '../api/queries'
+import { isInUnits, type OrgChartAnswer } from '../api/orgChartAnswers'
 import type { Team } from '../api/teams'
 import { isNotTheOwner } from '../history/useHistoryAccess'
 import { useI18n } from '../i18n'
@@ -109,7 +110,11 @@ function OrgHeading({ me, org, onChoose }: { me: Me; org: Me['orgs'][number]; on
 
 type OneOrgProps = ChartProps & { org: Me['orgs'][number]; unit: string | undefined }
 
-/** The chart of an org's people and AI agents, as the node has worked it out. Where the node does not give it to this viewer (403 or 404) it is the chart of departments and teams; any other failure is the region's. */
+/**
+ * The chart of an org's people and AI agents, as the node has worked it out, for an org the node says is written in units. Where the node does not give it to this
+ * viewer (403 or 404), or says the org is not in units (a shape other than 2, or none), it is the chart of departments and teams, which shows what the runtimes say of
+ * each team that such an org's definition does not; any other failure is the region's.
+ */
 function PeopleChart(props: OneOrgProps) {
   const api = useApi()
   const chart = useQuery(orgChartQuery(api, props.org.id))
@@ -118,6 +123,7 @@ function PeopleChart(props: OneOrgProps) {
     if (isNotTheOwner(chart.error)) return <DepartmentsChart {...props} />
     throw chart.error
   }
+  if (!isInUnits(chart.data)) return <DepartmentsChart {...props} />
   return (
     <>
       <OrgHeading me={props.me} org={props.org} onChoose={props.onChoose} />
@@ -134,17 +140,22 @@ function OneOrgChart(props: OneOrgProps) {
 }
 
 /** What each org's own chart says, as the area of that org in the chart of every org: being read, not readable, or here. */
-function resultOf(chart: UseQueryResult<OrgChart>, mineOf: (chart: OrgChart) => Mine): OrgOfAll['result'] {
+function resultOf(chart: UseQueryResult<OrgChartAnswer>, mineOf: (chart: OrgChart) => Mine): OrgOfAll['result'] {
   if (chart.isPending) return { state: 'loading' }
   return chart.error !== null || chart.data === undefined ? { state: 'failed' } : { state: 'ready', chart: chart.data, mine: mineOf(chart.data) }
 }
 
-/** Every org's chart of people and AI agents, each in an area of its own. Where the node gives the viewer none of them (403 or 404 for every org) it is the chart of departments and teams, as for one org. */
+/**
+ * Every org's chart of people and AI agents, each in an area of its own. Where the node gives the viewer none of them (403 or 404 for every org), or says that an org
+ * it did read is not in units, it is the chart of departments and teams, as for one org: a chart that drew some orgs one way and the others the other way would show
+ * less of the orgs in departments and teams than the chart that is there today.
+ */
 function AllPeopleCharts(props: ChartProps) {
   const { t } = useI18n()
   const api = useApi()
   const charts = useQueries({ queries: props.me.orgs.map((org) => orgChartQuery(api, org.id)) })
   if (charts.every((chart) => chart.error !== null && isNotTheOwner(chart.error))) return <AllOrgsChart {...props} />
+  if (charts.some((chart) => chart.data !== undefined && !isInUnits(chart.data))) return <AllOrgsChart {...props} />
   const orgs = props.me.orgs.flatMap((org, index): OrgOfAll[] => {
     const chart = charts[index]
     return chart === undefined ? [] : [{ id: org.id, label: org.label, result: resultOf(chart, (read) => mineOfOrg(read, props.teams, props.loading)) }]

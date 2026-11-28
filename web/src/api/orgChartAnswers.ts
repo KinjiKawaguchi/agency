@@ -69,7 +69,17 @@ function onlyOnce(ids: readonly string[], what: string): Set<string> {
   return seen
 }
 
-export function readOrgChart(raw: unknown): OrgChart {
+/**
+ * What the node answers: the chart, and the shape its org's definition is written in (`2`: in units). An org in units is the one whose chart has what the
+ * org's definition says of its people and AI agents; a node that says no shape, or another, has not said so, and the screens draw the chart of
+ * departments and teams for it.
+ */
+export type OrgChartAnswer = OrgChart & { shape?: number }
+
+/** Whether the node says this org is written in units, which is when its chart of people and AI agents is the one to draw. */
+export const isInUnits = (chart: Pick<OrgChartAnswer, 'shape'>): boolean => chart.shape === 2
+
+export function readOrgChart(raw: unknown): OrgChartAnswer {
   const given = asObject(raw)
   if (!Array.isArray(given.units)) throw new MalformedAnswer('units')
   if (!Array.isArray(given.members)) throw new MalformedAnswer('members')
@@ -91,5 +101,6 @@ export function readOrgChart(raw: unknown): OrgChart {
     if (member.heads.some((unit) => !unitIds.has(unit))) throw new MalformedAnswer('member heads')
   }
   if (head !== undefined && !memberIds.has(head)) throw new MalformedAnswer('org head')
-  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(head === undefined ? {} : { head }), units, members }
+  if (given.shape !== undefined && (typeof given.shape !== 'number' || !Number.isInteger(given.shape) || given.shape < 1)) throw new MalformedAnswer('shape')
+  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(given.shape === undefined ? {} : { shape: given.shape }), ...(head === undefined ? {} : { head }), units, members }
 }

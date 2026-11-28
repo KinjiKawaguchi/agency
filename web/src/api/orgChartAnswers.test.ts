@@ -1,5 +1,5 @@
 import sample from '../../../testdata/orgchart.sample.json' with { type: 'json' }
-import { readOrgChart } from './orgChartAnswers'
+import { isInUnits, readOrgChart } from './orgChartAnswers'
 
 type Raw = Record<string, unknown>
 const copy = (): { units: Raw[]; members: Raw[] } & Raw => structuredClone(sample) as unknown as { units: Raw[]; members: Raw[] } & Raw
@@ -56,5 +56,20 @@ describe('reading the org chart the node answers', () => {
     expect(read.units[1]?.label).toBe('Dev?elopment')
     expect(read.members[1]?.label).toBe('Dev? lead')
     expect(read.units[4]?.runtimeLead?.name).toBe('le?ad')
+  })
+
+  it('keeps the shape the node says, whichever it is, and leaves it out when the node says none', () => {
+    expect(readOrgChart({ ...copy(), shape: 2 }).shape).toBe(2)
+    expect(readOrgChart({ ...copy(), shape: 1 }).shape).toBe(1)
+    expect(readOrgChart(copy())).not.toHaveProperty('shape')
+  })
+
+  it('refuses a shape that is not a whole number from 1: it is said or it is left out', () => {
+    for (const shape of [0, -1, 1.5, '2', null, true]) expect(() => readOrgChart({ ...copy(), shape }), String(shape)).toThrow('The node’s answer has a bad shape.')
+  })
+
+  it('says only a shape of 2 is in units: another shape, and none, are not', () => {
+    expect(isInUnits({ shape: 2 })).toBe(true)
+    for (const shape of [1, 3, undefined]) expect(isInUnits({ shape })).toBe(false)
   })
 })
