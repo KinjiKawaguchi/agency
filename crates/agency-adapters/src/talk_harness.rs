@@ -148,9 +148,14 @@ pub fn package(dir: &Path, owner: u32) -> Check {
                 metadata.uid()
             ));
         }
+        if is_link {
+            open.extend(link_out(&at, dir, owner));
+        }
         if metadata.is_dir() {
-            let entries = std::fs::read_dir(&at).into_iter().flatten().flatten();
-            pending.extend(entries.map(|entry| entry.path()));
+            match std::fs::read_dir(&at) {
+                Ok(entries) => pending.extend(entries.flatten().map(|entry| entry.path())),
+                Err(error) => open.push(format!("{} cannot be listed ({error})", at.display())),
+            }
         }
     }
     if open.is_empty() {
@@ -167,6 +172,33 @@ pub fn package(dir: &Path, owner: u32) -> Check {
         shown.iter().map(|one| one.as_str()).collect::<Vec<_>>().join(", ")
     );
     check(&what, Outcome::Failed, says)
+}
+
+/// What a link inside the package leads to when it leads out of it: the harness runs that too, so it is judged as the
+/// package is. A link inside the package leads to an entry the walk looks at anyway.
+fn link_out(link: &Path, package: &Path, owner: u32) -> Option<String> {
+    let Ok(target) = std::fs::canonicalize(link) else {
+        return Some(format!(
+            "{} links to a place that cannot be read",
+            link.display()
+        ));
+    };
+    let inside = std::fs::canonicalize(package).is_ok_and(|root| target.starts_with(root));
+    if inside {
+        return None;
+    }
+    let metadata = std::fs::metadata(&target).ok()?;
+    let mode = metadata.permissions().mode();
+    let is_open = metadata.uid() != owner || mode & 0o022 != 0;
+    is_open.then(|| {
+        format!(
+            "{} links out to {} ({:o}, uid {})",
+            link.display(),
+            target.display(),
+            mode & 0o777,
+            metadata.uid()
+        )
+    })
 }
 
 /// This node's data directory: 0700 and `owner`'s.

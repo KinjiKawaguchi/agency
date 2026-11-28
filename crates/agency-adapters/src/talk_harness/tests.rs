@@ -130,3 +130,32 @@ fn the_nodes_data_directory_passes_only_at_0700() {
 fn package_check(dir: &Path, owner: u32) -> Check {
     package(dir, owner)
 }
+
+#[test]
+fn a_link_out_of_the_package_to_an_open_file_fails_and_an_unlistable_directory_is_said() {
+    let dir = tempfile::tempdir().unwrap();
+    let owner = talk_paths::owner_of(dir.path()).unwrap();
+    let package = dir.path().join("scrum-harness");
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    chmod(&package, 0o755);
+    chmod(&package.join("src"), 0o755);
+    let outside = dir.path().join("rules.ts");
+    std::fs::write(&outside, "export {}").unwrap();
+    chmod(&outside, 0o666);
+    std::os::unix::fs::symlink(&outside, package.join("src/rules.ts")).unwrap();
+    let open = package_check(&package, owner);
+    assert_eq!(open.outcome, Outcome::Failed);
+    assert!(open.says.contains("links out to"), "{}", open.says);
+    chmod(&outside, 0o644);
+    assert_eq!(
+        package_check(&package, owner).outcome,
+        Outcome::Passed,
+        "a closed file outside"
+    );
+
+    chmod(&package.join("src"), 0o300);
+    let hidden = package_check(&package, owner);
+    chmod(&package.join("src"), 0o755);
+    assert_eq!(hidden.outcome, Outcome::Failed);
+    assert!(hidden.says.contains("cannot be listed"), "{}", hidden.says);
+}
