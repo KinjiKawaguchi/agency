@@ -9,6 +9,7 @@ npm test         # component and unit tests
                  # as if it were another day or zone: AGENCY_TEST_NOW=2026-11-28T12:00:00Z TZ=Asia/Tokyo npm test
 npm run build    # type-check and production build
 npm run e2e      # build, then drive the built client in headless Chromium against the mock node
+npm run e2e:nodes # the same browser against real nodes the tests start (needs the built node: AGENCY_BIN)
 ```
 
 ## Deciding without waiting (`src/outbox/`)
@@ -65,6 +66,8 @@ Files are grouped by feature: `api/`, `desk/`, `people/`, `markdown/`, `i18n/`, 
 ## End-to-end tests
 
 `e2e/` runs the built client (`vite preview` with the mock node) in headless Chromium with Playwright. It covers the decision flow, the other screens, language and theme, and takes a screenshot of every screen in light and dark at desktop and phone width into `e2e-screenshots/`. CI runs it on every pull request and keeps the screenshots as the `web-screenshots` artifact.
+
+`e2e-nodes/` runs the same browser against real nodes: `harness.ts` makes a throwaway data directory and a port for each (`agency init`, `org-create`, `team-add`, `agency serve`), `fake-scrum.mjs` stands in for the harness's runtime (agency-runtime/1; a test arranges what it lists in files and reads what it was told), and the browser is added as a device the way a person does it: it asks, and `agency device-add` runs under `script` (Linux, util-linux) so that it gets the terminal it takes a `y` from. It needs the built node, with the client embedded: `npm run build`, then `cargo build -p agency-node`, and `AGENCY_BIN` set to the `agency` it made (default `../target/debug/agency`). `playwright.nodes.config.ts` is its config; CI runs it as the `e2e-nodes` job.
 
 - The preview server sends the same security headers as the node (a Content-Security-Policy with `script-src 'self'` and `style-src 'self'`), so a change that needs an inline script or style fails here instead of in the owner's browser.
 - The mock node keeps its state in memory, so each test starts it over with `POST /__mock/reset` (options: `usage=1`, `siteError=<reason>`, `outcome=queued`; the decision log starts with four earlier decisions, one in each state).
