@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { sampleTeamView, type TeamView } from '../api/teamview'
 import { createApiClient } from '../api/client'
+import { NOT_IN_IMAGE } from '../org/exportImage'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
@@ -20,11 +21,12 @@ describe('"Talk to" on the org chart', () => {
   const chartNode = (list: object) => createTestNode({ chart: 'sample', conversations: true, conversationAnswers: { list } })
   const card = async (label: string): Promise<HTMLElement> => (await screen.findAllByText(label))[0]?.closest('li') as HTMLElement
 
-  it('is on the card of an org agent the node lists, and opens its conversation', async () => {
+  it('is on the card of an org agent the node lists, opens its conversation, and is left out of a downloaded chart', async () => {
     renderApp({ path: '/org', node: chartNode(listOf([agent({ team: 'app', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead' })])), enrolled: true })
     const link = await within(await card('App lead')).findByRole('link', { name: 'Talk to App lead' })
     expect(link).toHaveAttribute('href', '/talk/acme/app/lead')
     expect(link).toHaveTextContent('Talk to')
+    expect(link).toHaveAttribute(NOT_IN_IMAGE)
   })
 
   it('is on no card the node does not list: another agent, a person, an agent of another org, and never as a disabled button', async () => {
