@@ -98,3 +98,34 @@ async fn the_root_signs_no_version_another_node_could_not_read() {
         "nothing was signed"
     );
 }
+
+#[tokio::test]
+async fn a_version_of_a_mebibyte_is_pushed_to_a_member_and_taken() {
+    let (alice, _) = alice().await;
+    let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
+    let bob = node("bob", memory_runtime().0).await;
+    join(&bob.node, &link, |definition| definition.label == "Acme")
+        .await
+        .unwrap();
+    let pushed = add_people(&alice, 0, 7500).unwrap();
+    let doc = alice
+        .node
+        .store()
+        .load_org_version(&acme(), pushed)
+        .unwrap();
+    let size = canonical_of(&doc).unwrap().len();
+    assert!(size > 900 * 1024, "about a mebibyte: {size}");
+
+    let response = reqwest::Client::new()
+        .post(format!("{}/fed/v1/orgs/acme/definition", bob.url()))
+        .json(&doc)
+        .send()
+        .await
+        .unwrap();
+    assert!(response.status().is_success(), "{}", response.status());
+    assert_eq!(
+        bob.node.store().load_org(&acme()).unwrap().body.version,
+        pushed,
+        "bob follows by the push alone"
+    );
+}

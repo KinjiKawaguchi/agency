@@ -342,7 +342,7 @@ agency export --verify <dir>
 | Method | Path | Checked |
 |---|---|---|
 | GET | `/fed/v1/orgs/<org>/definition` | A member's signed read, or an open invite code |
-| POST | `/fed/v1/orgs/<org>/definition` | It is the next version (signed by the root key) |
+| POST | `/fed/v1/orgs/<org>/definition` | It is the next version (signed by the root key). Its body may be as large as the largest version the root's node signs (1.5 MiB) and the JSON around it; the other federation routes take at most 256 KiB |
 | GET | `/fed/v1/orgs/<org>/about` | A member's signed read of the org. Answers `About` (see "Discovery"): the release, the contracts and the capabilities of this node, and never `oldestApp`. A stranger, a signature for another path, a copy of a read already answered, and an org this node does not have are all refused alike (404) |
 | GET | `/fed/v1/orgs/<org>/versions?after=<n>` | A member's signed read of the path with its query. Answers `{ "versions": [<signed definition>, ...] }`: the versions after `n`, oldest first, at most 20 and at most 1 MiB of them encoded, but always at least one (a node further behind asks again from the last it took); 404 when this node does not have them all |
 | POST | `/fed/v1/orgs/<org>/join` | The join request's signature and the invite. Answers the version it signed, or `202` with a handle when the root key asks for presence (see "Pending root changes") |
