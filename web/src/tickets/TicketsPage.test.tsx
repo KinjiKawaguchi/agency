@@ -56,6 +56,19 @@ describe('the owner’s screen of all the work', () => {
     expect(screen.queryByText(/of \d+ done/)).not.toBeInTheDocument()
   })
 
+  it('shows the finished epics when they are all there is, counting them, and not that no team reports a ticket', async () => {
+    const team = structuredClone(sample.teams[0]) as unknown as { epics: Array<Record<string, unknown>>; withoutEpic: unknown[] }
+    const base = team.epics[0] as { children: Array<Record<string, unknown>> } & Record<string, unknown>
+    const done = (ref: string, title: string) => ({ ...base, ref, title, status: 'done', children: base.children.map((child) => ({ ...child, status: 'done' })) })
+    team.epics = [done('app#1', 'The first web client'), done('app#2', 'The second web client')]
+    team.withoutEpic = []
+    const { node, client } = answering(() => json({ ...sample, teams: [team] }))
+    renderApp({ path: '/tickets', node, client, enrolled: true })
+    expect(await screen.findByText('Finished epics (2)')).toBeInTheDocument()
+    expect(screen.queryByText('No team reports a ticket.')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Epics' })).toBeInTheDocument()
+  })
+
   it('folds the finished epics after the priority groups and keeps a done epic with an open child among them', async () => {
     const team = structuredClone(sample.teams[0]) as unknown as { epics: Array<Record<string, unknown>> }
     const base = team.epics[0] as { children: Array<Record<string, unknown>> } & Record<string, unknown>
