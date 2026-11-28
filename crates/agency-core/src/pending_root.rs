@@ -71,11 +71,11 @@ impl PendingRootChange {
         printable(&self.raw_what())
     }
 
-    /// How the presence prompt and the terminal name it: `what`, and, for a device it adds or removes, the device's
-    /// pairing code. An added device's label is the requester's word, and two devices can share a label, so the owner
-    /// compares the code with what the device itself shows: "approve this key", not "approve something called iPhone".
-    /// A removed device's key is looked up in `current`, the org's definition now; one it no longer lists is named
-    /// without a code.
+    /// How the presence prompt and the terminal name it: `what`, and the pairing code of the key it adds or removes:
+    /// a joiner's account key, a device's key, the key of a seat's claiming device. A label and an account are the
+    /// requester's words, and two devices can share a label, so the owner compares the code with what the other side
+    /// shows: "approve this key", not "approve something called iPhone". A removed device's key is looked up in
+    /// `current`, the org's definition now; one it no longer lists is named without a code.
     pub fn named(&self, current: &OrgDefinition) -> String {
         let code = match &self.change {
             RootChange::Device { change } => match &change.body.op {
@@ -84,7 +84,8 @@ impl PendingRootChange {
                     .device(&change.body.account, device)
                     .map(|(_, listed)| listed.public_key.pairing_code()),
             },
-            RootChange::Join { .. } | RootChange::ClaimSeat { .. } => None,
+            RootChange::Join { request } => Some(request.body.public_key.pairing_code()),
+            RootChange::ClaimSeat { device, .. } => Some(device.public_key.pairing_code()),
         };
         match code {
             Some(code) => format!("{} (pairing code {code})", self.what()),

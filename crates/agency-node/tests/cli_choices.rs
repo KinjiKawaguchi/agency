@@ -205,7 +205,11 @@ fn device_add_takes_no_answer_from_a_pipe() {
     let root = TempDir::new().unwrap();
     let dir = root.path().join("alice");
     assert!(init(&dir, "alice", &[]).status.success());
-    let org = agency(&dir, &["org-create", "--org", "acme", "--label", "Acme"], None);
+    let org = agency(
+        &dir,
+        &["org-create", "--org", "acme", "--label", "Acme"],
+        None,
+    );
     assert!(org.status.success(), "{}", text(&org.stderr));
     let requested = || {
         let opened =
@@ -239,4 +243,76 @@ fn device_add_takes_no_answer_from_a_pipe() {
         text(&output.stdout)
     );
     assert_eq!(requested(), 1, "the request still waits: nothing was added");
+}
+
+#[test]
+fn root_sign_takes_no_answer_from_a_pipe_and_lists_the_key_it_would_sign() {
+    use agency_core::pending_root::{PendingRootChange, RootChange};
+    use agency_proto::{AccountKey, Device, DeviceChange, DeviceOp, Kind, Signed, Timestamp};
+    let root = TempDir::new().unwrap();
+    let dir = root.path().join("alice");
+    assert!(init(&dir, "alice", &[]).status.success());
+    let org = agency(
+        &dir,
+        &["org-create", "--org", "acme", "--label", "Acme"],
+        None,
+    );
+    assert!(org.status.success(), "{}", text(&org.stderr));
+    let open =
+        || agency_node::open(DataDir::new(dir.clone()), agency_node::Overrides::default()).unwrap();
+    let version = || {
+        open()
+            .node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .body
+            .version
+    };
+    let before = version();
+
+    // A device change held for the root, as a root key that asks for presence holds one.
+    let phone = AccountKey::generate();
+    let now = agency_proto::clock::format(agency_proto::clock::OffsetDateTime::now_utc());
+    let change = DeviceChange {
+        org: id("acme"),
+        account: id("alice"),
+        op: DeviceOp::Add {
+            device: Box::new(Device {
+                id: phone.public().device_id(),
+                label: "Phone".into(),
+                public_key: phone.public(),
+                added_at: Timestamp::parse(&now).unwrap(),
+            }),
+        },
+        at: Timestamp::parse(&now).unwrap(),
+    };
+    let signed = Signed::sign(Kind::Device, change, phone.public().device_id(), &phone).unwrap();
+    let held = PendingRootChange {
+        id: "held-phone".into(),
+        org: id("acme"),
+        received_at: now,
+        order: 1,
+        change: RootChange::Device {
+            change: Box::new(signed),
+        },
+        signed_version: None,
+    };
+    open().node.store().put_pending_root(&held).unwrap();
+
+    let output = agency(&dir, &["root-sign"], Some("y\n"));
+    let said = text(&output.stdout);
+    assert!(
+        said.contains("taken only when it is typed at a terminal"),
+        "it says why: {said}"
+    );
+    let line = format!(
+        "  held-phone  add device Phone for alice (pairing code {})  (asked ",
+        phone.public().pairing_code()
+    );
+    assert!(said.contains(&line), "the listing names the key: {said}");
+    assert!(!said.contains("Signed:"), "{said}");
+    let still = agency_core::pending_root::waiting(&open().node).unwrap();
+    assert_eq!(still.len(), 1, "the change still waits");
+    assert_eq!(version(), before, "the org's version did not move");
 }

@@ -121,9 +121,16 @@ async fn changes_are_signed_at_most_three_to_a_prompt_and_every_joiner_takes_its
     }
     let prompts = alice.root_keys.prompts();
     assert_eq!(prompts.len(), 2, "{prompts:?}");
+    let code = |joiner: &Running| joiner.node.key().public().pairing_code();
     assert_eq!(
         prompts[0],
-        "Sign 3 changes for acme: add member carol (CAROL), add member dave (DAVE), add member erin (ERIN)"
+        format!(
+            "Sign 3 changes for acme: add member carol (CAROL) (pairing code {}), add member dave (DAVE) (pairing code {}), \
+             add member erin (ERIN) (pairing code {})",
+            code(&joiners[0]),
+            code(&joiners[1]),
+            code(&joiners[2])
+        )
     );
     let after = alice
         .node
@@ -215,6 +222,17 @@ async fn a_join_waits_for_the_owner_and_the_joiner_takes_the_version_with_its_ha
     let joined = join(&carol.node, &link, |_| true).await.unwrap();
     assert!(matches!(joined, Joined::Waiting(_)), "{joined:?}");
     assert!(alice.root_keys.prompts().is_empty());
+    // The joiner's account and label are its own words; the held join names its key, which carol's node can show.
+    let current = alice.node.store().load_org(&id("acme")).unwrap().body;
+    let held = pending_root::waiting(&alice.node).unwrap();
+    assert_eq!(
+        held[0].named(&current),
+        format!(
+            "{} (pairing code {})",
+            held[0].what(),
+            carol.node.key().public().pairing_code()
+        )
+    );
     assert!(carol.node.store().load_org(&id("acme")).is_none());
 
     let dave = node("dave", memory_runtime().0).await;
