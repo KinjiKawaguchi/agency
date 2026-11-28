@@ -1,7 +1,7 @@
 import vectors from '../../../testdata/vectors.json' with { type: 'json' }
 import type { DeviceList, DeviceRequest } from '../api/clientApi'
 import { fromBase64 } from './bytes'
-import { addChangeFor } from './changes'
+import { addChangeFor, signChange } from './changes'
 import { canonicalJson, type Json } from './canonical'
 import { deviceKeyOf } from './deviceKey'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from './envelope'
@@ -53,6 +53,17 @@ describe('adding a device', () => {
 
   it('is the vector device change, byte for byte', () => {
     expect(canonicalJson(addChangeFor(request, 'acme', 'alice', AT) as unknown as Json)).toBe(vectors.deviceChange.canonical)
+  })
+
+  it.each([
+    ['hardware', vectors.deviceChangeHardware],
+    ['browser', vectors.deviceChangeBrowser],
+    ['file', vectors.deviceChangeFile],
+  ] as const)('is the vector device change with its custody (%s), byte for byte and signed as the vector is', async (custody, vector) => {
+    const tablet: DeviceRequest = { label: 'Tablet', publicKey: 'VV9GnCIYjpABW92FuIlnjUWfhr349700lxsQubOFhgk=', deviceId: 'd-71857d1d2d3d', pairingCode: '7185-7d1d-2d3d', requestedAt: '2026-11-24T11:59:00Z', custody }
+    const change = addChangeFor(tablet, 'acme', 'alice', AT)
+    expect(canonicalJson(change as unknown as Json)).toBe(vector.canonical)
+    expect(await signChange(await vectorDeviceKey(), 'laptop', change)).toEqual({ body: change, signer: 'laptop', signature: vector.signature })
   })
 
   it('names a device by its pairing code', () => {

@@ -1,0 +1,74 @@
+import { mkdirSync } from 'node:fs'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+
+let errors: () => string[]
+
+test.beforeEach(async ({ page, request }) => {
+  await resetNode(request)
+  errors = trackErrors(page)
+})
+
+test.afterEach(() => {
+  expect(errors()).toEqual([])
+})
+
+/** What `agency device-add` does on the node's terminal, after the person compared the codes. */
+async function confirmInTerminal(request: APIRequestContext, code: string): Promise<void> {
+  expect((await request.post(`/__mock/device-add?code=${code}`)).status()).toBe(204)
+}
+
+/** Adds this browser through the node's terminal, as the owner's first device is added. */
+async function addThisBrowser(page: Page, request: APIRequestContext, theme: string): Promise<void> {
+  await page.goto(`/devices?theme=${theme}`)
+  await page.getByRole('button', { name: 'Add this device' }).click()
+  await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
+  await confirmInTerminal(request, (await page.getByLabel('Pairing code of this device').textContent()) ?? '')
+  await page.reload()
+  await expect(page.getByText(/This device is added\./)).toBeVisible()
+}
+
+/** A device that asks to be added saying it keeps its key in `custody`: a request to the node with a key made here, with the page's write token. */
+async function otherDeviceAsks(page: Page, label: string, custody: string): Promise<void> {
+  const status = await page.evaluate(
+    async ({ label: name, custody: where }) => {
+      const pair = (await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify'])) as CryptoKeyPair
+      const publicKey = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))))
+      const token = document.querySelector('meta[name="agency-token"]')?.getAttribute('content') ?? ''
+      const response = await fetch('/api/devices/requests', { method: 'POST', headers: { 'content-type': 'application/json', 'x-agency-token': token }, body: JSON.stringify({ label: name, publicKey, custody: where }) })
+      return response.status
+    },
+    { label, custody },
+  )
+  expect(status).toBe(200)
+}
+
+const VIEWS = [
+  { name: 'desktop', width: 1440, height: 900, theme: 'light' },
+  { name: 'desktop', width: 1440, height: 900, theme: 'dark' },
+  { name: 'phone', width: 390, height: 844, theme: 'light' },
+  { name: 'phone', width: 390, height: 844, theme: 'dark' },
+] as const
+
+for (const view of VIEWS) {
+  test(`shows what a device claims about where it keeps its key, in ${view.theme} at ${view.name} width`, async ({ page, request }) => {
+    mkdirSync('e2e-screenshots', { recursive: true })
+    await page.setViewportSize({ width: view.width, height: view.height })
+    await page.goto(`/devices?theme=${view.theme}`)
+    await expect(page.getByText(/This browser says its key is kept in “browser”/)).toBeVisible()
+    await page.screenshot({ path: `e2e-screenshots/devices-custody-ask-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+
+    await addThisBrowser(page, request, view.theme)
+    await otherDeviceAsks(page, 'Phone', 'hardware')
+    await otherDeviceAsks(page, 'Tablet', 'browser')
+    await page.reload()
+    const phone = page.getByLabel('Pairing code of Phone').locator('xpath=ancestor::li')
+    await expect(phone.getByText('This device says its key is kept in “hardware”. Agency cannot check this.')).toBeVisible()
+    await expect(phone.getByText(/Approving it here waits for the root key’s node to sign it/)).toBeVisible()
+    await expect(phone.getByText('How it reached the node was not recorded.')).toBeVisible()
+    await expect(page.getByLabel('Pairing code of Tablet').locator('xpath=ancestor::li').getByText('This device says its key is kept in “browser”. Agency cannot check this.')).toBeVisible()
+    expect(await pageScrollsSideways(page)).toBe(false)
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(view.theme)
+    await page.screenshot({ path: `e2e-screenshots/devices-custody-approve-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+  })
+}

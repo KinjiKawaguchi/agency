@@ -5,6 +5,7 @@ import type { AnswerWith } from './teamview'
 
 export type { About } from '../../../bindings/About'
 export type { AccountRef } from '../../../bindings/AccountRef'
+export type { Custody } from '../../../bindings/Custody'
 export type { DayCost } from '../../../bindings/DayCost'
 export type { Device } from '../../../bindings/Device'
 export type { DeviceChange } from '../../../bindings/DeviceChange'

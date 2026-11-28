@@ -16,6 +16,7 @@ import { chart } from './chart'
 import { outcomes } from './outcomes'
 import { metrics } from './metrics'
 import { evaluation } from './evaluation'
+import { deviceCustody } from './deviceCustody'
 import { live } from './live'
 import { install } from './install'
 
@@ -40,6 +41,7 @@ export const ja: Messages = {
   outcomes,
   metrics,
   evaluation,
+  deviceCustody,
   loading,
   live,
   install,

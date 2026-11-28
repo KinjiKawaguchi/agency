@@ -1,7 +1,6 @@
 import { OUTCOMES_PERIODS } from '../outcomes/useOutcomesAccess'
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
 import { PERIODS } from '../evaluation/periods'
-import { DevicesPage } from '../device/DevicesPage'
 import { DeskPage } from '../desk/DeskPage'
 import { ClaimPage } from '../claim/ClaimPage'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
@@ -14,6 +13,7 @@ import { AppBar } from './AppBar'
 import { lazyPage } from './lazyPage'
 
 // The desk and the devices are what a person opens first, and what a hosted member has; the other pages are fetched when they are opened.
+const DevicesPage = lazyPage(() => import('../device/DevicesPage').then((page) => ({ default: page.DevicesPage })))
 const OverviewPage = lazyPage(() => import('../overview/OverviewPage').then((page) => ({ default: page.OverviewPage })))
 const PeoplePage = lazyPage(() => import('../people/PeoplePage').then((page) => ({ default: page.PeoplePage })))
 const OrgChartPage = lazyPage(() => import('../org/OrgChartPage').then((page) => ({ default: page.OrgChartPage })))

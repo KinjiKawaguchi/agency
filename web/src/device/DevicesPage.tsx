@@ -7,6 +7,8 @@ import { DEVICES_KEY, DEVICES_LIVE_MS, devicesQuery, meQuery } from '../api/quer
 import { useI18n } from '../i18n'
 import { useToast } from '../shared/Toasts'
 import { addChangeFor, signChange } from './changes'
+import { claimOf, custodyOf, holdFor, isCustody, THIS_BROWSER_CUSTODY } from './custody'
+import { viaOf } from './via'
 import { ApprovalSteps } from './ApprovalSteps'
 import { deviceKeyCapabilities, type DeviceKey } from './deviceKey'
 import { deviceIdIn, enrollmentOf, orgsLacking, requestsFromOthers } from './enrollment'
@@ -24,6 +26,7 @@ import { answerOf } from '../rootchange/changes'
 import { RemoveDevice } from './RemoveDevice'
 import { useDeviceKey } from './useDeviceKey'
 import './device.css'
+import '../i18n/areas/deviceCustody'
 
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
@@ -34,7 +37,7 @@ function AskToBeAdded({ deviceKey, onAsk }: { deviceKey: DeviceKey; onAsk: () =>
   const queryClient = useQueryClient()
   const [label, setLabel] = useState(t.devices.defaultLabel)
   const ask = useMutation({
-    mutationFn: () => api.requestDevice({ label: label.trim(), publicKey: deviceKey.publicKey }),
+    mutationFn: () => api.requestDevice({ label: label.trim(), publicKey: deviceKey.publicKey, custody: THIS_BROWSER_CUSTODY }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   return (
@@ -44,6 +47,7 @@ function AskToBeAdded({ deviceKey, onAsk }: { deviceKey: DeviceKey; onAsk: () =>
         <span>{t.devices.labelField}</span>
         <input type="text" value={label} maxLength={80} onChange={(event) => setLabel(event.target.value)} />
       </label>
+      <p className="muted">{t.deviceCustody.thisBrowserSays}</p>
       <button className="btn primary" type="button" disabled={ask.isPending || label.trim() === ''} onClick={() => {
         // The click is what asks the browser to keep the key: some browsers show a prompt for it.
         onAsk()
@@ -73,6 +77,7 @@ function ThisDevice({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceLis
       {enrollment.status === 'pending' ? (
         <>
           <p className="device-lead" role="status">{t.devices.waitingLead}</p>
+          <p className="muted">{t.deviceCustody.thisBrowserSays}</p>
           <ApprovalSteps list={list} publicKey={deviceKey.publicKey} />
         </>
       ) : null}
@@ -82,6 +87,24 @@ function ThisDevice({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceLis
         </p>
       ) : null}
     </section>
+  )
+}
+
+/** What the new device says about where it keeps its key, as its word only, and what approving it from this device will meet. */
+function CustodyClaim({ request, deviceKey, list }: { request: DeviceRequest; deviceKey: DeviceKey; list: DeviceList }) {
+  const { t } = useI18n()
+  const text = t.deviceCustody
+  const claim = claimOf(request)
+  const hold = holdFor(list, deviceKey.publicKey, request)
+  const via = viaOf(request)
+  return (
+    <>
+      <p className="device-claim">
+        {claim.status === 'claims' ? text.claims(text.where[claim.custody]) : claim.status === 'unknown' ? text.claimsUnknown : text.claimsNothing}
+      </p>
+      {via.kind === 'unknown' ? null : <p className="device-claim">{via.kind === 'access' ? text.via.access(via.email) : via.kind === 'oidc' ? text.via.oidc(via.subject) : via.kind === 'local' ? text.via.local : text.via.notRecorded}</p>}
+      {hold === undefined ? null : <p className="device-claim">{text.holdsHere(text.where[hold.signer], text.where[hold.added])}</p>}
+    </>
   )
 }
 
@@ -98,6 +121,8 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
   const confirm = useMutation({
     mutationFn: async () => {
       if (me.data === undefined) throw new Error(t.devices.accountUnknown)
+      // A custody this page has no word for is not signed, and not guessed at: the request is not approved here.
+      if (claimOf(request).status === 'unknown') throw new Error(t.deviceCustody.claimsUnknown)
       // Each org holds its own list of devices, so the new device is added to every org that lacks it,
       // and only an org that holds this device's key accepts its signature.
       const orgs = orgsLacking(list, request.publicKey).flatMap((org) => {
@@ -129,7 +154,9 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
         <b>{request.label}</b> <span className="muted">{t.devices.requestedAt(fmt.relative(request.requestedAt, t.time.justNow))}</span>
       </p>
       <PairingCode code={request.pairingCode} label={t.devices.codeOf(request.label)} />
+      <CustodyClaim request={request} deviceKey={deviceKey} list={list} />
       <p className="device-compare-note">{t.devices.compare}</p>
+      <p className="device-claim">{t.deviceCustody.codeIsTheCheck}</p>
       {held.length === 0 ? null : (
         <div className="device-lead" role="status">
           {[...new Set(held)].map((message) => (
@@ -137,7 +164,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
           ))}
         </div>
       )}
-      <button className="btn primary" type="button" disabled={confirm.isPending || me.data === undefined || held.length > 0} onClick={() => confirm.mutate()}>
+      <button className="btn primary" type="button" disabled={confirm.isPending || me.data === undefined || held.length > 0 || claimOf(request).status === 'unknown'} onClick={() => confirm.mutate()}>
         {confirm.isPending ? t.devices.confirming : t.devices.confirm}
       </button>
     </li>
@@ -175,6 +202,7 @@ function YourDevices({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceLi
             <b>{device.label}</b>
             {device.publicKey === deviceKey.publicKey ? <span className="device-here">{t.devices.thisOne}</span> : null}
             <span className="muted">{t.devices.addedOn(fmt.dateTime(device.addedAt))}</span>
+            <span className="muted">{device.custody === undefined ? t.deviceCustody.keptInUnstated(t.deviceCustody.where[custodyOf(device)]) : t.deviceCustody.keptIn(isCustody(device.custody) ? t.deviceCustody.where[device.custody] : String(device.custody))}</span>
             <RemoveDevice device={device} list={list} ownKey={deviceKey} />
           </li>
         ))}
