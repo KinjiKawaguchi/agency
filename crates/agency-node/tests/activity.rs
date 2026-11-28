@@ -162,7 +162,7 @@ async fn a_refusal_by_the_teams_node_is_403_and_not_unavailable() {
         .iter_mut()
         .filter(|person| person.account == carol.node.account())
         .for_each(|person| person.role = Role::Member);
-    carol.node.store().save_org(&doc).unwrap();
+    carol.replace_kept_version(&doc);
     let (status, answer) = activity(&carol, "?since=2026-11-24T11:00:00Z").await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{answer}");
 }
