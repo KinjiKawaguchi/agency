@@ -8,7 +8,7 @@ use crate::node::Node;
 use crate::peer_about::note_not_found;
 use crate::peer_features::refusal_for_lacking;
 use crate::ports::PeerError;
-use crate::read_auth::{sign_read, verify_read_once, ReadAuth};
+use crate::read_auth::{sign_for_peer, verify_read_once, ReadAuth};
 use crate::routes;
 use crate::unseen;
 use agency_proto::about::Capability;
@@ -95,7 +95,7 @@ async fn remote_tickets(
         return Err(reason);
     }
     let path = routes::tickets(org, &place.id);
-    let auth = sign_read(node.key(), &node.account(), "GET", &path, node.now());
+    let auth = sign_for_peer(node, org, &place.node, &path);
     let answer = node
         .peers()
         .get_tickets(&place.node, &path, &auth)

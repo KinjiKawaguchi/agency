@@ -99,7 +99,9 @@ pub struct Person {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub public_key: Option<PublicKey>,
-    pub department: Option<Id>,
+    /// The department the member is in, in a definition written with departments and teams.
+    // Read and written through the definition (`unit_of`, `person_in`), which picks the field of its shape.
+    pub(crate) department: Option<Id>,
     pub role: Role,
     /// Keys held by the person's clients. Only these sign decisions. Left out of JSON when empty, so
     /// versions signed before devices existed keep their signatures.
@@ -124,7 +126,7 @@ pub struct Person {
     /// The unit the member is in, in a definition written in units (`department` is then left out).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub unit: Option<Id>,
+    pub(crate) unit: Option<Id>,
     /// Set for an account that is not a person (`node`: it only hosts teams), in a definition written in units.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -179,7 +181,20 @@ impl Person {
         }
     }
 
-    pub fn with_department(self, department: Option<Id>) -> Self {
+    /// The same member in `unit`, written in `unit` when `in_units`, in `department` otherwise.
+    pub(crate) fn placed(self, unit: Option<Id>, in_units: bool) -> Self {
+        let (department, unit) = if in_units { (None, unit) } else { (unit, None) };
+        Self {
+            department,
+            unit,
+            ..self
+        }
+    }
+
+    /// The same member in this department, for the tests of a definition written with departments: everything
+    /// else places a member through `OrgDefinition::person_in`.
+    #[cfg(test)]
+    pub(crate) fn with_department(self, department: Option<Id>) -> Self {
         Self { department, ..self }
     }
 
@@ -606,14 +621,8 @@ impl OrgDefinition {
     }
 
     /// Checks the definition: label lengths, duplicate ids, keys, and that its units, heads, people and teams refer
-    /// to each other correctly. A definition written in units (shape 2) is not taken by this release yet: its move
-    /// from departments and teams comes with the rules that check it (agency#678).
+    /// to each other correctly, in whichever shape it is written.
     pub fn validate(&self) -> Result<(), String> {
-        if self.shape == Some(crate::org_units::UNIT_SHAPE) {
-            return Err(
-                "the definition is written in units, which this release does not take yet".into(),
-            );
-        }
         self.validate_any_shape()
     }
 
@@ -766,6 +775,11 @@ impl OrgDefinition {
 /// Version 1: signed by the root key and well formed.
 pub fn verify_genesis(doc: &SignedOrg) -> Result<(), String> {
     let body = &doc.body;
+    // An org starts with departments and teams, and moves to units by a version the root signs once every node
+    // of the org reads units (`orgUnits`): a version 1 in units would reach nodes that were never checked.
+    if body.is_in_units() {
+        return Err("an org starts with departments and teams, and moves to units later".into());
+    }
     if body.version != 1
         || doc.signer != body.root.account
         || !doc.verify(Kind::Org, &body.root.public_key)
@@ -802,6 +816,7 @@ pub fn verify_successor(current: &SignedOrg, next: &SignedOrg) -> Result<Success
         ));
     }
     let succession = succession(current, next)?;
+    crate::org_units::check_shape_change(now, body)?;
     body.validate()?;
     Ok(succession)
 }

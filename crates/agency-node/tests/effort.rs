@@ -341,3 +341,24 @@ async fn a_range_that_is_not_allowed_and_an_org_that_is_not_the_accounts_are_ref
     carol.node.store().save_org(&copy).unwrap();
     assert_eq!(client_effort(&carol, "").await.0, 404);
 }
+
+#[tokio::test]
+async fn a_reader_whose_reads_name_the_node_still_reads_the_effort_there() {
+    let alice = alice_with_everything().await;
+    let bob = joined_bob(&alice).await;
+    // Bob's node reads alice's about, learns she lists readAudience, and names her node in its next read: from then on alice's
+    // node takes no read of bob's account that does not name it.
+    agency_core::views::refresh(&bob.node).await.unwrap();
+    agency_core::views::refresh(&bob.node).await.unwrap();
+    assert!(alice
+        .node
+        .store()
+        .bound_readers()
+        .unwrap()
+        .contains(&id("bob")));
+
+    let (status, answer) = client_effort(&bob, "?days=7").await;
+    assert_eq!(status, 200, "{answer}");
+    let remote: Effort = serde_json::from_value(answer.clone()).unwrap();
+    assert_eq!(remote.teams.len(), 1, "read by name: {answer}");
+}

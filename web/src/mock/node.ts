@@ -110,6 +110,8 @@ type MockNodeOptions = FeatureOptions & {
   nothingWaiting?: boolean
   /** True for a node that ties a push registration to the device it names (the capability `pushDevice`): it takes `device` on a registration and drops the registrations of a device that is removed. Otherwise a registration that names one is refused as an unknown field, as an older node does. */
   pushDevice?: boolean
+  /** True for a node that takes a priority decision (the capability `prioritize`): the envelope kind `prioritize` answers no request, and the log keeps it. Otherwise the node refuses the kind, as an older node does. */
+  prioritize?: boolean
   /** A node with the evaluation also serves where a team's tokens went by work type (`GET /api/orgs/{org}/effort`) and says so with the `effort` capability; `false` makes it a node without it: not listed, and the route answers 404. */
   effort?: boolean
   /** True for a node with Web Push: it gives its key and keeps a subscription for each browser. Otherwise those routes answer 404, as a node without `webPush`. */
@@ -173,10 +175,10 @@ const OUTCOMES_PATH = /^\/api\/orgs\/([^/]+)\/outcomes(\/readings|\/observations
 const EVALUATION_PATH = /^\/api\/orgs\/([^/]+)\/(evaluation|effort)$/
 const TEAM_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/(view|usage|activity|envelopes)$/
 /** What the mock node says about itself: the capabilities it has by its options, as `testdata/about.sample.json` names them. */
-const aboutOf = (options: FeatureOptions & { webPush?: boolean; pushDevice?: boolean; effort?: boolean }): About => ({
+const aboutOf = (options: FeatureOptions & { webPush?: boolean; pushDevice?: boolean; effort?: boolean; prioritize?: boolean }): About => ({
   node: '0.4.0',
   contracts: { federation: [1], signedText: [1], runtime: [1], clientApi: { current: 1, oldest: 1 } },
-  capabilities: [...capabilitiesOf(options), ...(options.effort === true ? ['effort'] : []), ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : [])],
+  capabilities: [...capabilitiesOf(options), ...(options.effort === true ? ['effort'] : []), ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : []), ...(options.prioritize === true ? ['prioritize'] : [])],
 })
 
 const DEVICES_PATH = '/api/devices'
@@ -278,16 +280,18 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   }
 
   const accept = async (view: TeamView, body: AnswerWith & { id?: string; signer?: string; text: string; choice?: string; choiceLabel?: string; title?: string }): Promise<Response> => {
-    const target = view.requests.find((one) => one.answerWith.kind === body.kind && one.answerWith.target === body.target)
-    if (target === undefined) return failure(404, 'That request is not open.')
-    received = [...received, { org: view.org, team: view.team, answerWith: target.answerWith, title: body.title ?? '', text: body.text, ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel })}]
-    views = new Map([...views, [teamKey(view.org, view.team), { ...view, requests: view.requests.filter((one) => one !== target) }]])
+    // A priority answers no request: the node keeps it in its log and the team's runtime writes the board.
+    if (body.kind === 'prioritize' && options.prioritize !== true) return failure(400, 'malformed body')
+    const target = body.kind === 'prioritize' ? undefined : view.requests.find((one) => one.answerWith.kind === body.kind && one.answerWith.target === body.target)
+    if (target === undefined && body.kind !== 'prioritize') return failure(404, 'That request is not open.')
+    received = [...received, { org: view.org, team: view.team, answerWith: target?.answerWith ?? { kind: body.kind, target: body.target }, title: body.title ?? '', text: body.text, ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel })}]
+    if (target !== undefined) views = new Map([...views, [teamKey(view.org, view.team), { ...view, requests: view.requests.filter((one) => one !== target) }]])
     const outcome = options.outcome ?? 'applied'
     const state: DecisionEntry['state'] =
       outcome === 'queued' ? { kind: 'queued', attempts: 0, nextAt: new Date(now.getTime() + 5 * MINUTE).toISOString() } : { kind: outcome === 'applied' ? 'applied' : 'delivered' }
     log = [
       // The log names a decision by its envelope's id, as the real node does.
-      { id: body.id ?? `e-${log.length + 1}`, org: view.org, team: view.team, kind: body.kind, target: body.target, text: body.text, ...(body.signer === undefined ? {} : { signer: body.signer }), decidedAt: new Date().toISOString(), state, ...(body.title === undefined ? {} : { title: body.title }), ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel }), ...(options.relayedFor?.[target.id] === undefined ? {} : { relayedFor: options.relayedFor[target.id] }) },
+      { id: body.id ?? `e-${log.length + 1}`, org: view.org, team: view.team, kind: body.kind, target: body.target, text: body.text, ...(body.signer === undefined ? {} : { signer: body.signer }), decidedAt: new Date().toISOString(), state, ...(body.title === undefined ? {} : { title: body.title }), ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel }), ...(target === undefined || options.relayedFor?.[target.id] === undefined ? {} : { relayedFor: options.relayedFor[target.id] }) },
       ...log,
     ]
     return json({ outcome, ...(outcome === 'queued' ? { message: 'Its node is not reachable right now.' } : {}) } satisfies DecisionResult)

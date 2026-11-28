@@ -1,6 +1,7 @@
 import { useI18n } from '../i18n'
 import type { HourPoint, HourValue } from './trend'
 import { useBoundText } from './useBound'
+import '../i18n/areas/metrics'
 
 /** The scale is in milliseconds only, drawn on a log scale from the first bound to the last (a p95 runs from 1 ms to 30 s). */
 const SCALE_MIN_MS = 0.5

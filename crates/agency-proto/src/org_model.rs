@@ -4,7 +4,8 @@
 //! another way is read by the same code (agency#674). The lists are private to this crate, so a reader that went
 //! around these would not compile.
 use crate::org::{Department, OrgDefinition, Person, TeamPlace};
-use crate::org_units::{Agent, UNIT_SHAPE};
+use crate::org_units::{Agent, OrgUnit, UNIT_SHAPE};
+use crate::seat::Seat;
 use crate::Id;
 
 /// A unit of the org: a department, or a team (`team` is then the team's place).
@@ -109,6 +110,22 @@ impl OrgDefinition {
         groups.chain(teams).chain(in_units)
     }
 
+    /// The same definition with these units, in a definition written in units (its `shape` is set by `lift`).
+    pub fn with_units(self, units: Vec<OrgUnit>) -> Self {
+        Self { units, ..self }
+    }
+
+    /// The same definition naming `head` as the org's head, in a definition written in units.
+    pub fn with_head(self, head: Option<Id>) -> Self {
+        Self { head, ..self }
+    }
+
+    /// The units as written, in a definition written in units, for the commands that change them. Every reader
+    /// goes through `units()`.
+    pub fn units_mut(&mut self) -> &mut Vec<OrgUnit> {
+        &mut self.units
+    }
+
     /// The same definition with these agents. They are read only in a definition written in units, which refuses
     /// them otherwise.
     pub fn with_agents(self, agents: Vec<Agent>) -> Self {
@@ -129,6 +146,32 @@ impl OrgDefinition {
         }
     }
 
+    /// The unit a seat is in: `unit` in a definition written in units, `department` otherwise.
+    pub fn seat_unit(&self, seat: &Seat) -> Option<Id> {
+        if self.is_in_units() {
+            seat.unit.clone()
+        } else {
+            seat.department.clone()
+        }
+    }
+
+    /// `person` in `unit` (or in none), written in the field of this definition's shape. Every command that
+    /// places a member goes through it, so a member added to an org written in units is never given a department.
+    pub fn person_in(&self, person: Person, unit: Option<Id>) -> Person {
+        person.placed(unit, self.is_in_units())
+    }
+
+    /// `seat` in `unit` (or in none), written in the field of this definition's shape, as `person_in`.
+    pub fn seat_in(&self, seat: Seat, unit: Option<Id>) -> Seat {
+        seat.placed(unit, self.is_in_units())
+    }
+
+    /// Whether a member or a seat may be in `id`: a department, in a definition written with departments and
+    /// teams; any unit, a team too, in one written in units.
+    pub fn may_hold(&self, id: &Id) -> bool {
+        self.holder(id).is_some()
+    }
+
     /// The unit a parent or a member's unit names, as a unit that may hold others: in a definition written with
     /// departments only a department does; in one written in units any unit does, a team too.
     fn holder(&self, id: &Id) -> Option<Unit> {
@@ -143,6 +186,94 @@ impl OrgDefinition {
                 team: None,
             })
         }
+    }
+
+    /// The nearest unit at or above `id` that is not a team: `id` itself when it is one, else the units above it
+    /// in turn; `None` when there is none, or when `id` names no unit. A person or a seat sits in any unit in a
+    /// definition written in units, a team too, where a department is what a reader written for departments and
+    /// teams (an app, a screen) knows a place by; this is the department it shows. In a definition written with
+    /// departments, a department is itself, and a team is its department.
+    pub fn group_at_or_above(&self, id: &Id) -> Option<Id> {
+        if !self.is_in_units() {
+            return match self.groups().find(|one| &one.id == id) {
+                Some(group) => Some(group.id),
+                None => self.team(id).and_then(|team| team.department),
+            };
+        }
+        let mut at = Some(id.clone());
+        for _ in 0..=self.units.len() {
+            let unit = self.units.iter().find(|one| Some(&one.id) == at.as_ref())?;
+            if unit.team.is_none() {
+                return Some(unit.id.clone());
+            }
+            at = unit.parent.clone();
+        }
+        None
+    }
+
+    /// The same org written with departments and teams, which an app that reads only that shape decodes (the
+    /// Client API serves it for a definition written in units, agency#674, section 5): the units that are not
+    /// teams are `departments`, the units that are teams are `teams`, and every place a unit is named (a team's
+    /// department, a department's parent, a person's or a seat's department) is `group_at_or_above` it, since a
+    /// department is never a team there. A department's head is kept when it is a person, and left out when it is
+    /// an agent. The agents, the org's head and what a member's account is (`kind`) are left out. A definition
+    /// written with departments is returned as it is.
+    pub fn to_departments_and_teams(&self) -> OrgDefinition {
+        if !self.is_in_units() {
+            return self.clone();
+        }
+        let is_person = |id: &Id| self.people.iter().any(|person| &person.id == id);
+        let above = |place: &Option<Id>| place.as_ref().and_then(|id| self.group_at_or_above(id));
+        let departments = self
+            .units
+            .iter()
+            .filter(|unit| unit.team.is_none())
+            .map(|unit| Department {
+                id: unit.id.clone(),
+                label: unit.label.clone(),
+                // A department's parent is the department above it, never a team.
+                parent: above(&unit.parent),
+                head: unit.head.clone().filter(is_person),
+            })
+            .collect();
+        let teams = self
+            .teams()
+            .map(|team| {
+                let department = above(&team.department);
+                team.with_department(department)
+            })
+            .collect();
+        let people = self
+            .people
+            .iter()
+            .cloned()
+            .map(|mut person| {
+                person.department = above(&person.unit);
+                person.unit = None;
+                person.kind = None;
+                person
+            })
+            .collect();
+        let seats = self
+            .seats
+            .iter()
+            .cloned()
+            .map(|mut seat| {
+                seat.department = above(&seat.unit);
+                seat.unit = None;
+                seat
+            })
+            .collect();
+        let mut shown = self.clone();
+        shown.departments = departments;
+        shown.teams = teams;
+        shown.people = people;
+        shown.seats = seats;
+        shown.shape = None;
+        shown.head = None;
+        shown.units = vec![];
+        shown.agents = vec![];
+        shown
     }
 
     /// Who heads the org: the head it names, in a definition written in units, else the person whose account is the

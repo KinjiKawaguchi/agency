@@ -7,6 +7,7 @@ import { FundingCard } from './FundingCard'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { TokenSection } from './TokenUsage'
 import './costs.css'
+import '../i18n/areas/costs'
 
 export function CostsPage() {
   const { t } = useI18n()

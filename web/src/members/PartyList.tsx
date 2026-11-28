@@ -1,5 +1,6 @@
 import type { OrgParty } from '../api/clientApi'
 import { useI18n } from '../i18n'
+import '../i18n/areas/members'
 
 /** The seats no one has taken, or the external parties: what to ask each about and who answers for them. */
 export function PartyList({ parties, labels, empty }: { parties: readonly OrgParty[]; labels: ReadonlyMap<string, string>; empty: string }) {

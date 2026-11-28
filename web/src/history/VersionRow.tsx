@@ -1,5 +1,6 @@
 import type { HistoryEntry } from '../api/clientApi'
 import { useI18n } from '../i18n'
+import '../i18n/areas/history'
 
 /** One version of the org as the node says it: when it was signed and by which key, what the signature showed, whether it follows the one before, and its changes. */
 export function VersionRow({ entry }: { entry: HistoryEntry }) {

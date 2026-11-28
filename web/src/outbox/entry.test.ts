@@ -1,5 +1,5 @@
 import type { Envelope, Signed } from '../api/clientApi'
-import { afterFailure, backoffMs, classify, dueEntries, nextDueAt, sendAgain, type OutboxEntry } from './entry'
+import { afterFailure, backoffMs, classify, dueEntries, isPriorityEntry, nextDueAt, priorityKey, sendAgain, type OutboxEntry } from './entry'
 
 const envelope = { body: { id: 'e-1' }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>
 const entry = (overrides: Partial<OutboxEntry> = {}): OutboxEntry => ({
@@ -21,7 +21,7 @@ describe('how a try that did not take ends', () => {
   })
 
   it('is stopped, with the node’s own words, for a refusal that will not change: 400, 401, 403, 404, 409 and the rest of the 4xx', () => {
-    for (const status of [400, 401, 403, 404, 409, 410, 422]) expect(classify({ status, message: 'the team’s node refused: no such request' }), String(status)).toEqual({ kind: 'stop', reason: 'the team’s node refused: no such request' })
+    for (const status of [400, 401, 403, 404, 409, 410, 422]) expect(classify({ status, message: 'the team’s node refused: no such request' }), String(status)).toEqual({ kind: 'stop', reason: 'the team’s node refused: no such request', status })
   })
 
   it('waits for the sign-in when it has ended, and says nothing of why', () => {
@@ -51,6 +51,21 @@ describe('a kept decision after a try', () => {
     const after = afterFailure(entry({ phase: 'retrying', nextAt: '2026-11-27T01:00:05.000Z', attempts: 2 }), { kind: 'stop', reason: 'refused' }, NOW)
     expect(after).toMatchObject({ phase: 'failed', reason: 'refused', attempts: 3 })
     expect(after).not.toHaveProperty('nextAt')
+  })
+
+  it('keeps the status of the refusal that stopped it, and drops it when it is tried again or waits', () => {
+    const stopped = afterFailure(entry(), classify({ status: 403, message: 'refused' }), NOW)
+    expect(stopped).toMatchObject({ phase: 'failed', status: 403 })
+    expect(sendAgain(stopped)).not.toHaveProperty('status')
+    expect(afterFailure(stopped, { kind: 'retry', reason: 'busy' }, NOW)).not.toHaveProperty('status')
+    expect(classify({ status: 503, message: 'busy' })).not.toHaveProperty('status')
+    expect(afterFailure(entry(), { kind: 'stop', reason: 'no status here' }, NOW)).not.toHaveProperty('status')
+  })
+
+  it('names the decisions that set a priority, by the kind of the envelope, and keys them apart from a request’s', () => {
+    expect(isPriorityEntry(entry())).toBe(false)
+    expect(isPriorityEntry({ ...entry(), envelope: { ...envelope, body: { ...envelope.body, kind: 'prioritize' } } })).toBe(true)
+    expect(priorityKey('acme', 'app', 'app#12')).toBe('priority:acme:app:app#12')
   })
 
   it('stays as it was while the sign-in is gone: no attempt is counted', () => {

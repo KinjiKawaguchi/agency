@@ -70,6 +70,8 @@ May change without a new version:
   - a client checks the same before it signs something with a new field.
   - The root can check only the nodes it can name: the nodes of the org's teams, which are the ones it sends each version to. A member's home node that hosts no team is not named in the definition, so it is not checked, and it refuses a version it cannot read until it is updated.
 
+**A move that is one way: units (`orgUnits`).** The version that moves an org to units (see "Written in units" in protocol.md) cannot be undone, since a version in units is followed only by one in units. A node that cannot read units stays at the last version before the move and takes none after it, so it no longer sees later changes of the org, such as a revoked key. The root's check covers the nodes of the org's teams. A member's home node that hosts no team is not named in the definition, so it is not checked, and it stays behind until it is updated.
+
 Breaking, so a new signed-text version `agency/v2/<kind>`:
 - any change to canonical JSON;
 - a change to the signed text's layout;
@@ -127,6 +129,7 @@ Rollout:
   - A node that finds a number higher than it knows stops before it reads or writes anything else, in every command that uses the directory. It says that the data was written by a newer release and that the node must be updated, or the data restored from a copy made before. The message has no path and no value from the directory, and the directory is left as it was. A `format` file that holds no number is refused the same way, since the node cannot tell which release wrote the data.
   - A `config.json` with a setting the node does not know (an unknown field or an unknown variant) is refused with a message that says it may come from a newer release, or be misspelled. The node does not start with it.
   - The number goes up only with a release that migrates the layout, and the step that does it (with the copy of what it replaced) comes with the first migration that needs it.
+  - **2: a directory that holds a version of an org written in units** (see "Written in units" in protocol.md). It is not a migration: nothing is rewritten. The node raises the number to 2 when it first saves such a version, before it writes it, so that a release that cannot read units stops at start ("written by a newer release") instead of not finding the org. A new directory still gets 1, and a directory that never holds a version in units stays readable by those releases. A release before `format` existed (v0.3.0 and earlier) does not check it, and would not find such an org: a downgrade is not supported.
 - A new configuration field is optional and has a default, so an existing `config.json` keeps working unchanged.
 - The release notes name every migration. A migration keeps what it replaced, in the data directory under a dated name, so a failed upgrade can be undone by hand.
 
@@ -172,7 +175,9 @@ Names start at what came after the first release: every node has what the first 
 | `history` | feature | An org's change history for the node's owner: `GET /api/orgs/<org>/history`, the entries of `agency audit --json`. |
 | `members` | feature | The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`. |
 | `claimLinks` | feature | A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim` (see "Claim link" in protocol.md). |
+| `orgChart` | feature | The org's chart, worked out by the node: `GET /api/orgs/<org>/chart` (see "Org chart" in protocol.md). |
 | `viewUnchanged` | feature | A team's view read with a tag: the answer's `ETag`, and `304` with no body for a read whose `If-None-Match` is the tag of the answer (see "TeamView" in protocol.md). A reader sends the tag only to a node that lists it. |
+| `orgUnits` | signed field | The org definition written in units: `shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind` and `seats[].unit`, and the version that moves an org to it (see "Org definition" in protocol.md). |
 | `tickets` | feature | A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it. |
 | `prioritize` | feature | A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op (see "Setting a ticket's priority" in protocol.md). A client signs one only toward a node that lists it, and a node does not keep one for a team on a node that lacks it. |
 

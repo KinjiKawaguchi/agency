@@ -208,14 +208,11 @@ pub fn org_with_plan(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
 /// key or device; both are answered for by the member `owner`.
 pub fn org_with_seats(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     let mut body = OrgDefinition::successor_of(org, AT.into());
-    body.seats.push(Seat {
-        id: id("carol"),
-        label: "Carol (finance)".into(),
-        department: Some(id("dev")),
-        unit: None,
-        ask_about: vec!["invoices".into(), "budget approval".into()],
-        relays: vec![id("owner")],
-    });
+    let carol = Seat::new(id("carol"), "Carol (finance)")
+        .with_ask_about(vec!["invoices".into(), "budget approval".into()])
+        .with_relays(vec![id("owner")]);
+    let carol = body.seat_in(carol, Some(id("dev")));
+    body.seats.push(carol);
     body.externals.push(External {
         id: id("erin"),
         label: "Erin (outside counsel)".into(),
@@ -252,17 +249,16 @@ pub fn org_with_hosted_member(root: &AccountKey, org: &SignedOrg) -> serde_json:
 /// its id as `formerly` and what to ask about it as `askAbout`.
 pub fn org_with_a_claimed_seat(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     let mut body = OrgDefinition::successor_of(org, AT.into());
-    body.people.push(
-        Person::new(
-            id("dan"),
-            "Dan",
-            id("dan"),
-            AccountKey::from_seed([4; 32]).public(),
-        )
-        .with_department(Some(id("dev")))
-        .with_formerly(vec![id("carol")])
-        .with_ask_about(vec!["invoices".into(), "budget approval".into()]),
-    );
+    let dan = Person::new(
+        id("dan"),
+        "Dan",
+        id("dan"),
+        AccountKey::from_seed([4; 32]).public(),
+    )
+    .with_formerly(vec![id("carol")])
+    .with_ask_about(vec!["invoices".into(), "budget approval".into()]);
+    let dan = body.person_in(dan, Some(id("dev")));
+    body.people.push(dan);
     let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
     assert!(verify_successor(org, &signed).is_ok());
     serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
@@ -312,4 +308,104 @@ pub fn org_with_outcomes(root: &AccountKey, org: &SignedOrg) -> serde_json::Valu
     let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
     assert!(verify_successor(org, &signed).is_ok());
     serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
+}
+
+/// The version that moves `org` (version 1: a department, a member in it, and a team in it) to units: exactly the
+/// lift of version 1, with the next version, link and time, signed by the root. Its canonical JSON pins the lift's
+/// order: the departments, then the teams, each in its order.
+pub fn org_moved_to_units(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
+    let mut body = agency_proto::org_units::lift(&org.body).unwrap();
+    body.version = org.body.version + 1;
+    body.prev = Some(org.digest());
+    body.at = AT.into();
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(org, &signed).is_ok());
+    signed
+}
+
+/// The version after the move, using every part of a definition in units: a team under a team with a plan, an
+/// agent that heads the team and the org, a seat in a unit, and an account that only hosts teams.
+pub fn org_in_units(root: &AccountKey, moved: &SignedOrg) -> SignedOrg {
+    use agency_proto::org_units::{Agent, MemberKind, OrgUnit};
+    let mut body = OrgDefinition::successor_of(moved, AT.into());
+    body.units_mut()[1].head = Some(id("lead"));
+    body.units_mut().push(
+        OrgUnit::new(id("ios"), "iOS")
+            .with_parent(Some(id("app")))
+            .with_team("https://host.example")
+            .with_plan(Some(TeamPlan {
+                aims: vec![],
+                allocation: allocation(),
+                weekly_budget_usd: 200,
+            })),
+    );
+    let host_key = AccountKey::from_seed([0x0b; 32]);
+    let mut host = Person::new(id("host"), "Host", id("host"), host_key.public());
+    host.kind = Some(MemberKind::Node);
+    body.people.push(host);
+    let designer = agency_proto::seat::Seat::new(id("designer"), "Designer");
+    let designer = body.seat_in(designer, Some(id("app")));
+    body.seats.push(designer);
+    let body = body
+        .with_agents(vec![Agent::new(id("lead"), "Lead", Some(id("dev")))])
+        .with_head(Some(id("lead")));
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(moved, &signed).is_ok());
+    signed
+}
+
+/// Both, as vectors.
+pub fn org_units_vectors(
+    root: &AccountKey,
+    org: &SignedOrg,
+) -> (serde_json::Value, serde_json::Value) {
+    let as_vector = |doc: &SignedOrg| serde_json::json!({ "canonical": canonical_of(&doc.body).unwrap(), "signature": doc.signature, "digest": doc.digest() });
+    let moved = org_moved_to_units(root, org);
+    let in_units = org_in_units(root, &moved);
+    (as_vector(&moved), as_vector(&in_units))
+}
+
+/// Version 2 of `org` with everything a definition with departments can hold: a department under another with a
+/// head, a team plan that aims at a KPI, a seat and an external party, and a revoked key. What a move must keep.
+pub fn rich_org(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
+    use agency_proto::seat::External;
+    let mut body = OrgDefinition::successor_of(org, AT.into());
+    body.departments_mut().push(Department {
+        id: id("mobile"),
+        label: "Mobile".into(),
+        parent: Some(id("dev")),
+        head: Some(id("owner")),
+    });
+    body.teams_mut()[0].department = Some(id("mobile"));
+    body.teams_mut()[0].plan = Some(TeamPlan {
+        aims: vec![aim("app#10", "activation")],
+        allocation: allocation(),
+        weekly_budget_usd: 500,
+    });
+    body.kpis = vec![kpi("activation", "Activation", KpiUnit::Percent)];
+    let designer = agency_proto::seat::Seat::new(id("designer"), "Designer")
+        .with_ask_about(vec!["screens".into()])
+        .with_relays(vec![id("owner")]);
+    let designer = body.seat_in(designer, Some(id("mobile")));
+    body.seats.push(designer);
+    body.externals.push(External {
+        id: id("counsel"),
+        label: "Counsel".into(),
+        ask_about: vec![],
+        relays: vec![id("owner")],
+    });
+    body.revoked
+        .push(AccountKey::from_seed([0x0c; 32]).public());
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(org, &signed).is_ok());
+    signed
+}
+
+/// The move of `rich_org`, as a vector: the lift's bytes with a nested department, a plan, a seat, an external
+/// party and a revoked key.
+pub fn rich_org_moved_to_units(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
+    let rich = rich_org(root, org);
+    let moved = org_moved_to_units(root, &rich);
+    serde_json::json!({ "before": { "canonical": canonical_of(&rich.body).unwrap(), "signature": rich.signature, "digest": rich.digest() },
+                        "moved": { "canonical": canonical_of(&moved.body).unwrap(), "signature": moved.signature, "digest": moved.digest() } })
 }

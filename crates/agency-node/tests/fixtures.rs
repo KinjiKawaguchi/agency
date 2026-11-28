@@ -315,6 +315,7 @@ async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
     answers.extend(alice_device_changes(alice, bob, &key).await);
     answers.push(("evaluation", evaluation_answer(alice).await));
     answers.push(("org-members", org_members_answer(alice).await));
+    answers.push(("org-chart", read(alice, "/api/orgs/acme/chart").await));
     answers
 }
 
@@ -335,14 +336,11 @@ async fn org_members_answer(alice: &Running) -> Value {
         definition
             .people
             .push(Person::hosted(id("carol"), "Carol", vec![device]));
-        definition.seats.push(Seat {
-            id: id("dan"),
-            label: "Dan (finance)".into(),
-            department: None,
-            unit: None,
-            ask_about: vec!["invoices".into()],
-            relays: vec![id("bob")],
-        });
+        definition.seats.push(
+            Seat::new(id("dan"), "Dan (finance)")
+                .with_ask_about(vec!["invoices".into()])
+                .with_relays(vec![id("bob")]),
+        );
         definition.externals.push(External {
             id: id("erin"),
             label: "Erin (outside counsel)".into(),
@@ -491,6 +489,35 @@ async fn the_client_fixtures_are_what_the_node_answers() {
     let (mut alice, bob, _memory) = nodes().await;
     let mut answers = alice_answers(&alice, &bob).await;
     answers.extend(bob_answers(&mut alice, &bob).await);
+    // Last, since it moves the org to units, which the other nodes do not take yet: what a client that reads only
+    // departments and teams is served of it, and the chart it gives.
+    alice.start().await; // bob's answers stopped it, to see what a node that is down gives
+    let team = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .body
+        .teams()
+        .next()
+        .unwrap();
+    common::put_org_in_units(
+        &alice,
+        json!([
+            { "id": "product", "label": "Product", "head": "alice" },
+            { "id": "app", "label": team.label, "parent": "product", "head": "app-lead",
+              "team": { "node": team.node } },
+            { "id": "studio", "label": "Studio", "parent": "product" },
+        ]),
+        json!([{ "id": "app-lead", "label": "App lead", "unit": "app" }]),
+        &[("alice", "product"), ("bob", "app")],
+        "studio",
+    );
+    answers.push(("org-in-units", read(&alice, "/api/orgs/acme").await));
+    answers.push((
+        "org-chart-in-units",
+        read(&alice, "/api/orgs/acme/chart").await,
+    ));
     let dir = fixture_dir();
     let is_writing = std::env::var("AGENCY_WRITE_FIXTURES").is_ok_and(|value| value == "1");
     if is_writing {

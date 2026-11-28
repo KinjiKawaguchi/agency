@@ -36,14 +36,7 @@ async fn status_of(running: &Running, method: &str, path: &str, email: &str) -> 
 /// Alice's node with carol as a guest and dave as a claimant: a seat for dave and a claim link for his address.
 async fn with_guest_and_claimant() -> Running {
     let (alice, _) = with_guest().await;
-    let seat = Seat {
-        id: id("dave"),
-        label: "Dave".into(),
-        department: None,
-        unit: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    };
+    let seat = Seat::new(id("dave"), "Dave").with_relays(vec![id("alice")]);
     seats::add_seat(&alice.node, &id("acme"), seat).unwrap();
     claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     alice
