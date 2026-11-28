@@ -4,7 +4,7 @@
 use crate::envelope::{is_fresh_at, Envelope};
 use crate::ids::Id;
 use crate::keys::PublicKey;
-use crate::org::{Device, OrgDefinition, Person};
+use crate::org::{Custody, Device, OrgDefinition, Person};
 use crate::signed::{Kind, Signed};
 use crate::timestamp::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -95,6 +95,50 @@ pub fn check_device_change(
     let changed = apply(current, change)?;
     changed.validate()?;
     Ok(changed)
+}
+
+/// Where the key that signed a device change is kept: the account key (a file, for a person's first device) or the
+/// listed device named by `signer`. `None` when neither signed it.
+fn signer_custody(person: &Person, signer: &Id) -> Option<Custody> {
+    if person.devices.is_empty() {
+        return (signer == &person.account).then_some(Custody::File);
+    }
+    person
+        .devices
+        .iter()
+        .find(|device| &device.id == signer)
+        .map(Device::custody)
+}
+
+/// Why a device change must wait for the root's presence, whatever the root key's own setting, or `None` when it need
+/// not (docs/protocol.md, "Devices", key custody). A key held apart from files (`Hardware`, `Browser`) is added, or
+/// removed, without the root's presence only by a change that a key held apart signed: a file (the account key, the
+/// CLI device) can neither add a "hardware" key that is really a file nor take the owner's phone away. A device that
+/// states no custody counts as a file. The owner's first phone is added this way: its add is signed by the account key
+/// and held for the root.
+pub fn custody_needs_presence(
+    current: &OrgDefinition,
+    signed: &Signed<DeviceChange>,
+) -> Option<&'static str> {
+    let change = &signed.body;
+    let person = current.member(&change.account)?;
+    let is_signed_apart =
+        signer_custody(person, &signed.signer).is_some_and(Custody::is_held_apart);
+    if is_signed_apart {
+        return None;
+    }
+    match &change.op {
+        DeviceOp::Add { device } if device.custody().is_held_apart() => {
+            Some("it adds a key held apart from files, and no such key signed it")
+        }
+        DeviceOp::Remove { device } => person
+            .devices
+            .iter()
+            .find(|listed| &listed.id == device)
+            .filter(|listed| listed.custody().is_held_apart())
+            .map(|_| "it removes a key held apart from files, and no such key signed it"),
+        DeviceOp::Add { .. } => None,
+    }
 }
 
 /// The definition with the change applied. A removed device's key is revoked, so it can never sign again.

@@ -216,6 +216,17 @@ A device change adds or removes one of a member's devices:
   3. A device's id is `d-` followed by its pairing code without dashes.
 - Pairing: a new device shows its pairing code, the first 12 hex characters of its key's fingerprint in groups of 4 (`dbc2-9825-1c51`). The person checks that the device that signs the add shows the same code for the key it is adding. The code has 48 bits, so a node that relays the key cannot find another key with the same code while the person is pairing.
 
+
+### Key custody (`deviceCustody`)
+
+A device says where its key is kept, in `custody` of its entry (a signed field, so the root writes it only when every node of the org lists `deviceCustody`): `hardware` (a key the platform's hardware keeps and never gives out, as the Secure Enclave of the iPhone and the Mac app), `browser` (a non-extractable WebCrypto key), or `file` (a key in a file, as the CLI device). A device added before the field, which states none, counts as `file`. A stated custody is the word of the device that signed its addition; the rules make sure no key in a file can give that word.
+
+- **A key held apart from files** (`hardware`, `browser`) **is added without the root's presence only by a change signed by such a key.** One that a file signed (the account key, which adds a member's first device, or the CLI device) waits for the root's presence, named in the prompt with its custody and its pairing code, whatever the root key's own presence setting. This is how the owner's first phone is added: from the phone, held, and signed with `agency root-sign`.
+- **A key held apart from files is removed without the root's presence only by a change signed by such a key**, so a file cannot take the owner's phone away. Removing a `file` device stays as before, and removing a member (root-signed) revokes every device, as before.
+- **No change makes a listed key another custody**, and a key the definition lists cannot be added again (as before), so custody is said once, when a key is added.
+- **A hosted member's device**, which comes with a claim the root signs, is written as `browser`: a claim link is redeemed in a browser.
+- `custody_needs_presence` in `agency-proto` is the one rule; the root's node holds a change whenever it answers that the change needs presence. The vector `orgWithDeviceCustody` pins a version with each custody.
+
 ## Signed reads (kind `read`)
 
 A node that reads a team on another node adds these headers:

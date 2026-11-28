@@ -47,7 +47,7 @@ pub use ids::{EnvelopeId, Id};
 pub use invite::{Invite, JoinRequest};
 pub use keys::{AccountKey, PublicKey};
 pub use message::Message;
-pub use org::{Device, OrgDefinition, Person, Role};
+pub use org::{Custody, Device, OrgDefinition, Person, Role};
 pub use runtime::{RuntimeCall, RuntimeDecision, RuntimeRequest, RuntimeResponse, RUNTIME_VERSION};
 pub use signed::{Kind, Signed};
 pub use timestamp::{Date, Timestamp};
