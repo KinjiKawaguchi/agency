@@ -1,5 +1,6 @@
 import { useMembersAccess } from '../members/useMembersAccess'
 import { useHistoryAccess } from '../history/useHistoryAccess'
+import { useTicketsAccess } from '../tickets/useTicketsAccess'
 import { useOutcomesAccess } from '../outcomes/useOutcomesAccess'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -25,7 +26,7 @@ const THEME_LABELS = (t: ReturnType<typeof useI18n>['t']): Record<Theme, string>
   dark: t.settings.themeDark,
 })
 
-type PagePath = '/desk' | '/overview' | '/org' | '/members' | '/history' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/devices'
+type PagePath = '/desk' | '/overview' | '/org' | '/tickets' | '/members' | '/history' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/devices'
 
 interface Group {
   key: 'desk' | 'overview' | 'organization' | 'results' | 'devices'
@@ -48,6 +49,7 @@ const GROUPS: readonly Group[] = [
     label: (t) => t.nav.organization,
     pages: [
       { to: '/org', label: (t) => t.nav.org },
+      { to: '/tickets', label: (t) => t.nav.tickets },
       { to: '/members', label: (t) => t.nav.members },
       { to: '/history', label: (t) => t.nav.history },
       { to: '/people', label: (t) => t.nav.people },
@@ -93,11 +95,13 @@ export function AppBar() {
   const outcomes = useOutcomesAccess()
   const members = useMembersAccess()
   const history = useHistoryAccess()
+  const tickets = useTicketsAccess()
   // An owner's page is in the menu only once the owner's read has answered: no entry while it is read, and none for anyone else.
   const isShown = (page: PagePath): boolean => {
     if (page === '/outcomes') return outcomes.status === 'available'
     if (page === '/members') return members.status === 'available'
     if (page === '/history') return history.status === 'available'
+    if (page === '/tickets') return tickets.status === 'available'
     return true
   }
   const pagesOf = (group: Group): Group['pages'] => group.pages.filter((page) => isShown(page.to /* shown-ok(route): a path */))
