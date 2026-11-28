@@ -6,11 +6,20 @@
 use agency_proto::org::{printable, Person, Role};
 use agency_proto::{Id, OrgDefinition};
 
-/// The most changes named one by one; the rest are counted by kind. Claims are named whatever their number.
+/// The most changes named one by one; the rest are counted by kind. Claims, removals and any change to a team are
+/// named whatever their number: a long list of changes cannot hide the one that takes something away.
 const MOST_NAMED: usize = 4;
 
 /// The kind of a member taking or giving up an id in its `formerly`: never only counted.
 const CLAIM: &str = "claim";
+
+/// Whether the prompt names `change` whatever else the version does: a claim, any change to a team (a harness's
+/// place and its head), and the removal of anything but a seat, which a claim already names.
+fn is_always_named(change: &Change) -> bool {
+    change.kind == CLAIM
+        || change.kind == "team"
+        || (change.kind != "seat" && change.words.starts_with("remove "))
+}
 
 /// One change: its kind ("member", "device", "team", ...) and its words.
 struct Change {
@@ -54,7 +63,9 @@ fn compare<T: PartialEq>(
 fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
     for person in &after.people {
         let Some(old) = before.people.iter().find(|one| one.id == person.id) else {
-            let role = if person.role == Role::Answerer {
+            let role = if person.is_node() {
+                " as an account that only hosts teams"
+            } else if person.role == Role::Answerer {
                 " as answerer"
             } else {
                 ""
@@ -82,6 +93,14 @@ fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
             changes.push(change("member", format!("make {} {role}", person.id)));
         }
         let named_before = changes.len();
+        if old.is_node() != person.is_node() {
+            let what = if person.is_node() {
+                "an account that only hosts teams"
+            } else {
+                "a person"
+            };
+            changes.push(change("member", format!("make {} {what}", person.id)));
+        }
         if (&old.label, before.unit_of(old)) != (&person.label, after.unit_of(person)) {
             changes.push(change("member", format!("change member {}", person.id)));
         }
@@ -328,7 +347,7 @@ pub fn describe(before: Option<&OrgDefinition>, after: &OrgDefinition) -> String
         return format!("{org}: sign the next version, which changes nothing else");
     }
     let (claims, others): (Vec<&Change>, Vec<&Change>) =
-        changes.iter().partition(|one| one.kind == CLAIM);
+        changes.iter().partition(|one| is_always_named(one));
     let shown = others.len().min(MOST_NAMED);
     let named: Vec<&str> = claims
         .iter()
@@ -435,6 +454,51 @@ mod tests {
         assert!(
             said.contains("and 2 other changes: seat"),
             "the seats gone are counted: {said}"
+        );
+    }
+
+    #[test]
+    fn a_removal_and_a_change_to_a_team_are_named_however_long_the_list_of_changes() {
+        let departments = (0..8)
+            .map(|n| agency_proto::org::Department {
+                id: Id::parse(&format!("u{n}")).unwrap(),
+                label: format!("U{n}"),
+                parent: None,
+                head: None,
+            })
+            .collect();
+        let shape_one = org().with_departments(departments).with_teams(vec![
+            agency_proto::org::TeamPlace::new(
+                Id::parse("app").unwrap(),
+                "App",
+                "https://a.example",
+            ),
+        ]);
+        let before = agency_proto::org_units::lift(&shape_one).unwrap();
+        // Seven changes to departments, which are counted past the fourth, and one more change that is not.
+        let seven = |edit: &dyn Fn(&mut OrgDefinition)| {
+            let mut after = before.clone();
+            after.version = 2;
+            for unit in after.units_mut().iter_mut().take(7) {
+                unit.label = format!("{} again", unit.label);
+            }
+            edit(&mut after);
+            describe(Some(&before), &after)
+        };
+        let said = seven(&|_| {});
+        assert!(
+            said.contains("and 3 other changes: department"),
+            "plain changes are counted: {said}"
+        );
+        let said = seven(&|after| after.units_mut().retain(|unit| unit.id.as_str() != "u7"));
+        assert!(
+            said.contains("remove department u7"),
+            "a removal is named: {said}"
+        );
+        let said = seven(&|after| after.units_mut()[8].head = Some(Id::parse("alice").unwrap()));
+        assert!(
+            said.contains("make alice the head of team app"),
+            "a change to a team is named: {said}"
         );
     }
 

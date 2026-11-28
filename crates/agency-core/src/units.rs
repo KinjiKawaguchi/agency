@@ -8,7 +8,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::amend;
 use agency_proto::org::SignedOrg;
-use agency_proto::org_units::{lift, Agent, OrgUnit};
+use agency_proto::org_units::{Agent, OrgUnit};
 use agency_proto::{Id, OrgDefinition};
 
 /// What to change in a unit. `None` leaves a field as it is; `Some(None)` clears it.
@@ -26,23 +26,13 @@ pub struct AgentChange {
     pub unit: Option<Option<Id>>,
 }
 
-/// Moves the org to units, on the root's node: the one version that is the lift of the current one and changes
-/// nothing else. It is refused, with the reason, when a department and a team share an id, when a node of the org
-/// does not list `orgUnits` yet (naming each), and when the org is in units already.
+/// Moves the org to units and nothing else, on the root's node: the one version that is the lift of the current
+/// one. `reorganize::move_to_units` makes the same version with the agents and heads of the teams' runtimes.
 pub fn org_shape(node: &Node, org: &Id) -> Result<SignedOrg> {
-    amend(node, org, |body| {
-        if body.is_in_units() {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                format!("org {org} is written in units already"),
-            ));
-        }
-        *body = lift(body).map_err(|reason| Error::new(ErrorKind::Conflict, reason))?;
-        Ok(())
-    })
+    crate::reorganize::move_to_units(node, org, &crate::reorganize::Reorganization::default())
 }
 
-fn require_units(body: &OrgDefinition) -> Result<()> {
+pub(crate) fn require_units(body: &OrgDefinition) -> Result<()> {
     if body.is_in_units() {
         return Ok(());
     }
@@ -55,12 +45,12 @@ fn require_units(body: &OrgDefinition) -> Result<()> {
     ))
 }
 
-fn not_found(what: &str, id: &Id, org: &Id) -> Error {
+pub(crate) fn not_found(what: &str, id: &Id, org: &Id) -> Error {
     Error::not_found(format!("no {what} {id} in org {org}"))
 }
 
 /// A head is a person of the org (not an account that only hosts teams) or one of its agents.
-fn check_head(body: &OrgDefinition, head: &Id) -> Result<()> {
+pub(crate) fn check_head(body: &OrgDefinition, head: &Id) -> Result<()> {
     let is_person = body
         .people
         .iter()
@@ -72,7 +62,7 @@ fn check_head(body: &OrgDefinition, head: &Id) -> Result<()> {
     Err(not_found("person or agent", head, &body.org))
 }
 
-fn check_unit_links(body: &OrgDefinition, unit: &OrgUnit) -> Result<()> {
+pub(crate) fn check_unit_links(body: &OrgDefinition, unit: &OrgUnit) -> Result<()> {
     if let Some(parent) = &unit.parent {
         if parent == &unit.id || !body.may_hold(parent) {
             return Err(not_found("unit", parent, &body.org));
@@ -142,15 +132,53 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
     })
 }
 
+/// The part of the org whose label `label` is, ignoring case and spaces: a member, seat or external party. An
+/// agent's label comes from what a runtime reports, which agents influence, so it may not pass for one of these
+/// on the chart or on a card that names whom to talk to.
+pub(crate) fn label_of_a_person(body: &OrgDefinition, label: &str) -> Option<String> {
+    let plain = |text: &str| -> String {
+        text.chars()
+            .filter(|c| !c.is_whitespace())
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    let wanted = plain(label);
+    let people = body
+        .people
+        .iter()
+        .map(|one| ("member", &one.id, &one.label));
+    let seats = body.seats.iter().map(|one| ("seat", &one.id, &one.label));
+    let externals = body
+        .externals
+        .iter()
+        .map(|one| ("external party", &one.id, &one.label));
+    people
+        .chain(seats)
+        .chain(externals)
+        .find(|(_, _, one)| plain(one) == wanted)
+        .map(|(what, id, _)| format!("{what} {id}"))
+}
+
+/// Refuses an agent label that is a member's, a seat's or an external party's.
+pub(crate) fn check_agent_label(body: &OrgDefinition, label: &str) -> Result<()> {
+    match label_of_a_person(body, label) {
+        Some(whose) => Err(Error::new(
+            ErrorKind::Conflict,
+            format!("the label of an agent may not be the label of {whose}"),
+        )),
+        None => Ok(()),
+    }
+}
+
 /// A member, seat, external party or agent of this id is there already.
-fn is_party(body: &OrgDefinition, id: &Id) -> bool {
+pub(crate) fn is_party(body: &OrgDefinition, id: &Id) -> bool {
     body.people.iter().any(|one| &one.id == id)
         || body.seats.iter().any(|one| &one.id == id)
         || body.externals.iter().any(|one| &one.id == id)
         || body.agents().iter().any(|one| &one.id == id)
 }
 
-fn check_agent_unit(body: &OrgDefinition, unit: &Option<Id>) -> Result<()> {
+pub(crate) fn check_agent_unit(body: &OrgDefinition, unit: &Option<Id>) -> Result<()> {
     match unit {
         Some(unit) if !body.is_unit_id_taken(unit) => Err(not_found("unit", unit, &body.org)),
         _ => Ok(()),
@@ -170,6 +198,7 @@ pub fn add_agent(node: &Node, org: &Id, agent: Agent) -> Result<SignedOrg> {
             ));
         }
         check_agent_unit(body, &agent.unit)?;
+        check_agent_label(body, &agent.label)?;
         let mut agents = body.agents().to_vec();
         agents.push(agent);
         *body = body.clone().with_agents(agents);
@@ -185,16 +214,20 @@ pub fn change_agent(node: &Node, org: &Id, id: &Id, change: AgentChange) -> Resu
             .iter_mut()
             .find(|one| &one.id == id)
             .ok_or_else(|| not_found("agent", id, org))?;
+        let renamed = change.label.is_some();
         agent.label = change.label.unwrap_or_else(|| agent.label.clone());
         agent.unit = change.unit.unwrap_or_else(|| agent.unit.clone());
         check_agent_unit(body, &agent.unit)?;
+        if renamed {
+            check_agent_label(body, &agent.label)?;
+        }
         *body = body.clone().with_agents(agents);
         Ok(())
     })
 }
 
 /// The units and the org that name `agent` as their head.
-fn headed_by(body: &OrgDefinition, agent: &Id) -> Vec<String> {
+pub(crate) fn headed_by(body: &OrgDefinition, agent: &Id) -> Vec<String> {
     let units = body
         .units()
         .filter(|unit| unit.head.as_ref() == Some(agent))

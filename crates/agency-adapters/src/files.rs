@@ -33,7 +33,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-fn io_error(path: &Path, error: impl std::fmt::Display) -> Error {
+pub(crate) fn io_error(path: &Path, error: impl std::fmt::Display) -> Error {
     Error::internal(format!("{}: {error}", path.display()))
 }
 
@@ -41,12 +41,21 @@ pub fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
 }
 
+/// The name next to `path` that a write of `path` by this thread goes through: this process's id and this thread's.
+/// A write is made within one thread with no wait in it, so two writers at once (two processes, two threads) never
+/// share a name, and only a whole file is put in place.
+pub fn temp_path(path: &Path) -> PathBuf {
+    let thread = format!("{:?}", std::thread::current().id());
+    let thread: String = thread.chars().filter(char::is_ascii_digit).collect();
+    path.with_extension(format!("tmp-{}-{thread}", std::process::id()))
+}
+
 pub fn write_json<T: Serialize + ?Sized>(path: &Path, value: &T) -> Result<()> {
     let dir = path
         .parent()
         .ok_or_else(|| io_error(path, "no parent directory"))?;
     fs::create_dir_all(dir).map_err(|error| io_error(dir, error))?;
-    let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
+    let tmp = temp_path(path);
     let text = serde_json::to_string_pretty(value).map_err(|error| io_error(path, error))? + "\n";
     fs::write(&tmp, text).map_err(|error| io_error(&tmp, error))?;
     fs::rename(&tmp, path).map_err(|error| io_error(path, error))
@@ -283,8 +292,12 @@ impl OrgStore for DataDir {
             self.raise_format(agency_core::data_format::UNITS)?;
         }
         let history = self.org_version_path(&doc.body.org, doc.body.version);
-        write_json(&history, doc)?;
+        crate::org_versions::keep_version_once(&history, doc)?;
         write_json(&self.org_path(&doc.body.org), doc)
+    }
+
+    fn lock_versions(&self, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>> {
+        crate::org_versions::lock(&self.dir("orgs"), org, wait)
     }
 
     fn orgs(&self) -> Vec<SignedOrg> {

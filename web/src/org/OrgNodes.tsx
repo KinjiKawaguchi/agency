@@ -3,6 +3,7 @@ import { useI18n } from '../i18n'
 import { Face } from '../people/Face'
 import { Skeleton } from '../shared/Skeleton'
 import type { Team } from '../api/teams'
+import { searchFor } from '../orgchart/focus'
 import type { AgentNode, DepartmentNode, Mine, OrgNode, PersonNode, TeamNode } from './tree'
 import '../i18n/areas/overview'
 import '../i18n/areas/org'
@@ -40,11 +41,11 @@ export function DepartmentCard({ node, org }: { node: DepartmentNode; org: strin
 }
 
 /** A team of the chart of every org: its signals (waiting on the viewer, stuck, working) and every agent of it as a face, wrapping onto more lines as the team is large. */
-function CompactTeam({ node }: { node: TeamNode }) {
+function CompactTeam({ node, org }: { node: TeamNode; org: string }) {
   const { t } = useI18n()
   const { signals } = node
   return (
-    <Link className={`oc-node team compact${signals === undefined ? '' : ` attention-${signals.attention}`}`} {...destination(node)}>
+    <Link className={`oc-node team compact${signals === undefined ? '' : ` attention-${signals.attention}`}`} to="/org" search={searchFor(org, { team: node.team.id })}>
       <span className="oc-kind">{t.org.kinds.team}</span>
       <span className="oc-name">{node.team.label}</span>
       <OldData source={node.source} />
@@ -71,16 +72,12 @@ function CompactTeam({ node }: { node: TeamNode }) {
   )
 }
 
-/** Where a team's box goes: its requests on the desk when the viewer has some, else the overview. */
-function destination(node: TeamNode): { to: '/desk'; search: { team: string } } | { to: '/overview' } {
-  return node.view !== undefined && node.signals !== undefined && node.signals.mine > 0 ? { to: '/desk', search: { team: `${node.view.org}/${node.view.team}` } } : { to: '/overview' }
-}
-
-export function TeamCard({ node, compact = false }: { node: TeamNode; compact?: boolean }) {
+/** A team's box: a click focuses the team in the chart, as a click on a department's box focuses it. */
+export function TeamCard({ node, org, compact = false }: { node: TeamNode; org: string; compact?: boolean }) {
   const { t } = useI18n()
-  if (compact) return <CompactTeam node={node} />
+  if (compact) return <CompactTeam node={node} org={org} />
   return (
-    <Link className="oc-node team" to="/people">
+    <Link className="oc-node team" to="/org" search={searchFor(org, { team: node.team.id })}>
       <span className="oc-kind">{t.org.kinds.team}</span>
       <span className="oc-name">{node.team.label}</span>
       {node.view === undefined ? (

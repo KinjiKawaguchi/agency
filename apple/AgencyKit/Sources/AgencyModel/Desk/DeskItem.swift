@@ -52,8 +52,9 @@ public struct DeskItem: Equatable, Identifiable, Sendable {
     public let answersFor: String?
 
     /// Whether this app can make the envelope that answers it: the node names the kind of envelope (`answerWith`), and a kind
-    /// this app does not know is one it cannot make. Such a request is shown and counted, and answered elsewhere.
-    public var isAnswerableHere: Bool { request.answerWith.kind != .unknown }
+    /// this app does not know is one it cannot make. A `prioritize` answers no request, so a request that names it (which a node's
+    /// view never does) is one that cannot be answered either. Such a request is shown and counted, and answered elsewhere.
+    public var isAnswerableHere: Bool { request.answerWith.kind == .answer || request.answerWith.kind == .judge }
 
     /// A label as a line shows it: without the spaces around it, and none at all when nothing else is left (the node does not send
     /// an empty one, and a line that says nothing is not shown).
