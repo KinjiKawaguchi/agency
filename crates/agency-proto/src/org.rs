@@ -218,6 +218,12 @@ impl Person {
     pub fn is_hosted(&self) -> bool {
         self.hosted_by.is_some()
     }
+
+    /// Whether this member is an account that only hosts teams (`kind: node`), and no one on the org's chart: it
+    /// is not listed as a person, heads nothing, and is never a request's addressee.
+    pub fn is_node(&self) -> bool {
+        self.kind == Some(MemberKind::Node)
+    }
 }
 
 /// A key held by one of a person's clients (a browser, a phone, the CLI). Its private key never leaves

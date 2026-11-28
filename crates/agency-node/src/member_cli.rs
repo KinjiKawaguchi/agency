@@ -1,6 +1,6 @@
 //! `agency member-remove`, `agency guest-remove` and `agency guests`: the root's node signs a version of the org
 //! without a member, or with a hosted member turned back into a seat, and lists the members it hosts.
-use agency_core::{members, Node};
+use agency_core::{members, node_accounts, Node};
 use agency_proto::Id;
 use anyhow::{bail, Result};
 use clap::Args;
@@ -21,6 +21,37 @@ pub fn member_remove(node: &Node, args: MemberRemove) -> Result<()> {
     let doc = members::remove_member(node, &org, &member)?;
     println!(
         "Removed {member} from org {org} (version {}); its devices' keys are revoked",
+        doc.body.version
+    );
+    Ok(())
+}
+
+/// Marks a member of an org written in units as an account that only hosts teams (--node), or as a person again
+/// (--person), on the root key's node. A node account keeps its account key, so it signs reads and hosts teams, and is
+/// no one on the org's chart: it has no devices and no unit, heads nothing, and answers nothing
+#[derive(Args)]
+pub struct MemberSet {
+    #[arg(long)]
+    org: String,
+    #[arg(long)]
+    member: String,
+    #[arg(long, conflicts_with = "person", required_unless_present = "person")]
+    node: bool,
+    #[arg(long)]
+    person: bool,
+}
+
+pub fn member_set(node: &Node, args: MemberSet) -> Result<()> {
+    let org = Id::parse(&args.org).map_err(anyhow::Error::msg)?;
+    let member = Id::parse(&args.member).map_err(anyhow::Error::msg)?;
+    let doc = node_accounts::set_node(node, &org, &member, args.node)?;
+    let what = if args.node {
+        "an account that only hosts teams"
+    } else {
+        "a person"
+    };
+    println!(
+        "{member} of org {org} is {what} (version {})",
         doc.body.version
     );
     Ok(())

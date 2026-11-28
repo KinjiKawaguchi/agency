@@ -41,13 +41,28 @@ pub fn status(node: &Node, data: &DataDir) {
         } else {
             "replica"
         };
+        let node_accounts: Vec<&str> = doc
+            .body
+            .people
+            .iter()
+            .filter(|one| one.is_node())
+            .map(|one| one.id.as_str())
+            .collect();
+        let hosts = if node_accounts.is_empty() {
+            String::new()
+        } else {
+            format!(
+                ", accounts that only host teams: {}",
+                node_accounts.join(", ")
+            )
+        };
         println!(
-            "Org {} ({}), version {}, {}, people: {}, teams: {}",
+            "Org {} ({}), version {}, {}, people: {}{hosts}, teams: {}",
             doc.body.org,
             agency_proto::org::printable(&doc.body.label),
             doc.body.version,
             role,
-            doc.body.people.len(),
+            doc.body.people.len() - node_accounts.len(),
             doc.body
                 .teams()
                 .map(|t| format!("{}@{}", t.id, t.node))
@@ -162,6 +177,12 @@ pub fn warn_unknown_addressees(node: &Node, write: impl Fn(String)) {
         write(format!(
             "team {}/{}: the people entry \"{}\" names {}, who is not a member, seat, or external party of org {}, so a request addressed to {} is answered by no one",
             unknown.org, unknown.team, unknown.name, unknown.id, unknown.org, unknown.name
+        ));
+    }
+    for node_account in orgs::node_addressees(node) {
+        write(format!(
+            "team {}/{}: the people entry \"{}\" names {}, an account of org {} that only hosts teams, so a request addressed to {} goes to the team's owner",
+            node_account.org, node_account.team, node_account.name, node_account.id, node_account.org, node_account.name
         ));
     }
 }

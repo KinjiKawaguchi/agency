@@ -511,6 +511,35 @@ pub fn unknown_addressees(node: &Node) -> Vec<UnknownAddressee> {
     found
 }
 
+/// The entries of the hosted teams' `people` maps that name an account of the org that only hosts teams. Such an
+/// account answers nothing, so a request addressed to the name goes to the team's owner (`views::answerers`); the
+/// entry is most likely a mistake, which `agency status` says.
+pub fn node_addressees(node: &Node) -> Vec<UnknownAddressee> {
+    let config = node.config();
+    let mut found = vec![];
+    for hosted in &config.teams {
+        let Some(doc) = node.store().load_org(&hosted.org) else {
+            continue;
+        };
+        for (name, id) in &hosted.people {
+            let is_node = doc
+                .body
+                .people
+                .iter()
+                .any(|one| &one.id == id && one.is_node());
+            if is_node {
+                found.push(UnknownAddressee {
+                    org: hosted.org.clone(),
+                    team: hosted.team.clone(),
+                    name: name.clone(),
+                    id: id.clone(),
+                });
+            }
+        }
+    }
+    found
+}
+
 /// The org definition for a member's signed read, or for anyone with an open invite code.
 pub fn read_definition(
     node: &Node,

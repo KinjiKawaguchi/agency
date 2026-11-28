@@ -243,9 +243,11 @@ impl OrgDefinition {
                 team.with_department(department)
             })
             .collect();
+        // An account that only hosts teams is no person, so a reader written for people only does not list it.
         let people = self
             .people
             .iter()
+            .filter(|person| !person.is_node())
             .cloned()
             .map(|mut person| {
                 person.department = above(&person.unit);

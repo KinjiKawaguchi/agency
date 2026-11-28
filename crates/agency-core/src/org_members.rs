@@ -7,7 +7,9 @@ use crate::guests::Guest;
 use crate::node::Node;
 use crate::pending_root;
 use agency_proto::org::{Device, Role};
-use agency_proto::org_members::{KeyKind, MemberDevice, OrgMember, OrgMembers, OrgParty};
+use agency_proto::org_members::{
+    KeyKind, MemberDevice, OrgMember, OrgMembers, OrgNodeAccount, OrgParty,
+};
 use agency_proto::{Id, OrgDefinition, Person};
 
 fn device(device: &Device) -> MemberDevice {
@@ -91,7 +93,19 @@ pub fn org_members(node: &Node, org: &Id) -> Result<OrgMembers> {
             .body
             .people
             .iter()
+            .filter(|person| !person.is_node())
             .map(|person| member(&doc.body, person, &guests, org))
+            .collect(),
+        nodes: doc
+            .body
+            .people
+            .iter()
+            .filter(|person| person.is_node())
+            .map(|person| OrgNodeAccount {
+                id: person.id.clone(),
+                label: person.label.clone(),
+                account: person.account.clone(),
+            })
             .collect(),
         seats: seats(&doc.body),
         externals: externals(&doc.body),
