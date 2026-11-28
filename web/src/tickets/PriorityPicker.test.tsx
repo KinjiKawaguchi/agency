@@ -131,4 +131,27 @@ describe('setting a ticket’s priority from the screen of all the work', () => 
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Discard/ })).not.toBeInTheDocument())
     expect(window.sessionStorage.getItem('agency.drafts') ?? '').not.toContain('priority:')
   })
+
+  describe('a decision queued at the node, when a ticket and a pending decision share a name', () => {
+    const PENDING = 'Drop support for the old export format?'
+    const queued = (kind: string) => ({ id: 'q', org: 'acme', team: 'app', kind, target: 'app#14', text: '', choice: 'low', decidedAt: '2026-11-24T12:00:00Z', state: { kind: 'queued', attempts: 0, nextAt: '2026-11-24T12:05:00Z' } })
+    const deskWithQueued = (kind: string) => {
+      const node = createTestNode({ prioritize: true })
+      const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/decisions' ? json({ entries: [queued(kind)] }, 200) : node.handle(request)))
+      renderApp({ path: '/desk', node, client, enrolled: true })
+    }
+
+    it('leaves the pending decision on the desk while a priority for the same name is queued: a priority answers no request', async () => {
+      deskWithQueued('prioritize')
+      expect(await screen.findByRole('option', { name: new RegExp(PENDING) })).toBeInTheDocument()
+      await screen.findByText(/Recently decided/)
+      expect(screen.getByRole('option', { name: new RegExp(PENDING) })).toBeInTheDocument()
+    })
+
+    it('takes it off the desk while a judgment of it is queued (the same log, the same name)', async () => {
+      deskWithQueued('judge')
+      await screen.findByText(/Recently decided/)
+      await waitFor(() => expect(screen.queryByRole('option', { name: new RegExp(PENDING) })).not.toBeInTheDocument())
+    })
+  })
 })
