@@ -43,6 +43,20 @@ pub struct PersonStatus {
     pub status: String,
     /// The item references of the work items assigned to them.
     pub holding: Vec<String>,
+    /// The target a message to this participant names, given by a runtime that can put a message into its session:
+    /// for an agent only. Read it through `talk_target`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talk_with: Option<String>,
+}
+
+impl PersonStatus {
+    /// The `talkWith` a client may offer and a message may name: only an agent's, and only one that fits the rule
+    /// (`message::is_talk_with`). A runtime's other value is not offered, never repaired.
+    pub fn talk_target(&self) -> Option<&str> {
+        self.talk_with
+            .as_deref()
+            .filter(|target| self.kind == PersonKind::Agent && crate::message::is_talk_with(target))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -390,6 +404,7 @@ impl PersonStatus {
         within("a person's status", &self.status, limits::LINE)?;
         at_most("a person's holding", &self.holding, limits::LIST)?;
         names("a held item", &self.holding)?;
+        names("a talkWith", &self.talk_with)?;
         match &self.waiting_on {
             Some(WaitingOn::Person { person }) => within("waitingOn", person, limits::NAME),
             _ => Ok(()),

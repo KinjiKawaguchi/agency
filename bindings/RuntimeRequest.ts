@@ -2,10 +2,11 @@
 import type { Id } from "./Id.js";
 import type { PriorityChoice } from "./PriorityChoice.js";
 import type { RuntimeDecision } from "./RuntimeDecision.js";
+import type { RuntimeMessage } from "./RuntimeMessage.js";
 import type { Timestamp } from "./Timestamp.js";
 
 export type RuntimeRequest = { 
 /**
  * Always `agency-runtime/1` (`RUNTIME_VERSION`).
  */
-runtime: string, org: Id, team: Id, } & ({ "op": "describe" } | { "op": "view" } | { "op": "decide", decision: RuntimeDecision, } | { "op": "tokenUsage", days: number, } | { "op": "activity", since: Timestamp, limit: number, } | { "op": "participantMetrics", days: number, utcOffsetMinutes?: number, } | { "op": "tickets" } | { "op": "prioritize", target: string, priority: PriorityChoice, by: Id, byParticipant?: string, });
+runtime: string, org: Id, team: Id, } & ({ "op": "describe" } | { "op": "view" } | { "op": "decide", decision: RuntimeDecision, } | { "op": "tokenUsage", days: number, } | { "op": "activity", since: Timestamp, limit: number, } | { "op": "participantMetrics", days: number, utcOffsetMinutes?: number, } | { "op": "tickets" } | { "op": "prioritize", target: string, priority: PriorityChoice, by: Id, byParticipant?: string, } | { "op": "message" } & RuntimeMessage | { "op": "conversation", after?: string, limit: number, waitSeconds?: number, });
