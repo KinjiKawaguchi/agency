@@ -153,11 +153,12 @@ RuntimeNames      { team, names: string[] }
 `GET /api/orgs/<org>/chart` answers what a screen draws of the org's structure, worked out by the node, so that the web client and the apps draw the same chart and compute nothing: the nodes of the chart are people and agents, a line means "reports to", units are areas that nest, and a person or an agent that heads several units is in each, marked. It is the answer for an org written with departments and teams too (each department a unit, each team a unit in its department), and for one written in units (agency#674). The types are in `agency-proto` (`org_chart.rs`), generated into `bindings/`, and `testdata/orgchart.sample.json` is the shared sample.
 
 ```
-OrgChart    { org, label, version, head?: Id, units: ChartUnit[], members: ChartMember[] }
+OrgChart    { org, label, version, shape?: 1 | 2, head?: Id, units: ChartUnit[], members: ChartMember[] }
 ChartUnit   { id, label, parent?, head?, team?: { node }, holds: { people, agents }, waiting?, runtimeLead?: { name, party? } }
 ChartMember { id, label, kind: "person" | "agent", unit?, reportsTo?, heads: Id[] }
 ```
 
+- **`shape`** is how the definition is written: 1 for departments and teams, 2 for units (`OrgDefinition.shape`, which is absent for 1). A node that serves the chart always says it. A client that finds none reads 1, and a screen draws this chart for 2 and keeps the older one (which shows each team's agents from its runtime) for 1, so that an owner loses nothing before the org moves to units.
 - **Who is drawn.** The members of the org (a person with an account, not one that only hosts teams, which has no place on the chart) and its agents. A seat, an external party and a node account are not.
 - **Order.** `units` lists a parent before the units in it, each in the definition's order among those that can go next. `members` lists the people, then the agents, in the definition's order. `heads` lists the units a member heads in the order of `units`, and is always there (`[]` when none).
 - **Who reports to whom** is worked out, never stored: a person or an agent in a unit reports to the unit's head; a unit's head reports to the nearest head above the unit, then to the org's head (`head`: the head the definition names, else the person whose account is the root's); the org's head reports to no one; a unit with no head passes its people up. `check()` in `agency-proto` holds an answer to this rule, so a screen draws `reportsTo` and works nothing out. A head holds no authority: no signature, write, guest or read looks at it.

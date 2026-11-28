@@ -2,6 +2,7 @@
   "org": "acme",
   "label": "Acme",
   "version": 14,
+  "shape": 2,
   "head": "alice",
   "units": [
     {
