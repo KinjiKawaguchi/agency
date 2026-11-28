@@ -14,7 +14,10 @@ mod tests {
     #[test]
     fn the_bytes_that_travel_count_the_nulls_that_canonical_json_leaves_out() {
         let value = serde_json::json!({ "department": null, "id": "alice" });
-        assert_eq!(encoded_len(&value), r#"{"department":null,"id":"alice"}"#.len());
+        assert_eq!(
+            encoded_len(&value),
+            r#"{"department":null,"id":"alice"}"#.len()
+        );
         assert!(encoded_len(&value) > canonical_of(&value).unwrap().len());
     }
 }
