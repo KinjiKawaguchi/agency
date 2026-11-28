@@ -131,13 +131,21 @@ async fn send(node: &Node, parcel: &Parcel) -> Outcome {
             return crate::conversations::apply_here(node, signed).await;
         }
         ParcelBody::Message(signed) => {
-            node.peers()
+            let sent = node
+                .peers()
                 .post_message(
                     &parcel.to,
                     &routes::messages(&signed.body.org, &signed.body.team),
                     signed,
                 )
-                .await
+                .await;
+            // The team's node is another machine: its refusal is kept and shown in this node's own words only.
+            return match outcome_of(sent) {
+                Outcome::Refused(said) => {
+                    Outcome::Refused(crate::conversations::refusal::in_own_words(&said))
+                }
+                other => other,
+            };
         }
     };
     outcome_of(sent)

@@ -227,7 +227,23 @@ async fn the_team_nodes_route_takes_a_checked_message_and_refuses_a_stranger_lik
 /// A team the org places on another node: here, this node's own origin, which does not run it, so the team's node
 /// refuses (404) what the home node sends.
 fn place_web_elsewhere(alice: &Running) {
-    let web = agency_proto::org::TeamPlace::new(id("web"), "Web", alice.url());
+    place_web_at(alice, &alice.url());
+}
+
+/// The org places `web` on `node`, which this node has read as one of this release (so the org's devices' custody
+/// can be signed for it).
+fn place_web_at(alice: &Running, node: &str) {
+    let now = alice.node.now_text();
+    let read = agency_core::peer_about::PeerAbout {
+        about: Some(agency_proto::about::About::of_release("0.0.0")),
+        read_at: Some(now.clone()),
+        tried_at: now,
+        ..Default::default()
+    };
+    let mut abouts = alice.node.store().peer_abouts(&id("acme"));
+    abouts.insert(node.to_owned(), read);
+    alice.node.store().save_peer_abouts(&id("acme"), &abouts).unwrap();
+    let web = agency_proto::org::TeamPlace::new(id("web"), "Web", node);
     agency_core::orgs::add_team(&alice.node, &id("acme"), web).unwrap();
 }
 
@@ -286,5 +302,177 @@ async fn a_message_still_in_the_outbox_after_its_hour_expires_and_is_not_sent() 
     assert_eq!(
         refused[0].last_error.as_deref(),
         Some(agency_core::outbox::EXPIRED_REASON)
+    );
+}
+
+#[tokio::test]
+async fn a_message_for_a_team_the_org_does_not_have_is_not_found_and_nothing_is_kept() {
+    let (alice, _, phone) = ready().await;
+    let signed = written(&alice, &phone, "nope", "hi");
+    let (status, answer) = send(&alice, "/api/orgs/acme/teams/nope/messages", &signed).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{answer}");
+    assert!(alice.node.store().pending_parcels().is_empty());
+}
+
+#[tokio::test]
+async fn another_text_under_an_id_the_team_already_took_is_a_conflict() {
+    let (alice, memory, phone) = ready().await;
+    let signed = written(&alice, &phone, "app", "Where are we?");
+    assert_eq!(
+        send(&alice, MESSAGES, &signed).await.0,
+        StatusCode::ACCEPTED
+    );
+    deliver_due(&alice.node).await.unwrap();
+    let mut other = signed.body.clone();
+    other.text = "Stop everything".into();
+    let other = Signed::sign(Kind::Message, other, signed.signer.clone(), &phone).unwrap();
+    assert_eq!(send(&alice, MESSAGES, &other).await.0, StatusCode::CONFLICT);
+    assert_eq!(memory.lock().unwrap().messages.len(), 1);
+}
+
+#[tokio::test]
+async fn a_guest_never_sends_a_message() {
+    use common::guests::{call, with_guest, CAROL};
+    let (alice, laptop) = with_guest().await;
+    let mut body = written(&alice, &laptop, "app", "hi").body;
+    body.account = id("carol");
+    let signed = Signed::sign(Kind::Message, body, laptop.public().device_id(), &laptop).unwrap();
+    let (status, answer) = call(
+        &alice,
+        reqwest::Method::POST,
+        MESSAGES,
+        CAROL,
+        Some(json!({ "message": signed })),
+    )
+    .await;
+    assert_eq!(status, 403, "{answer}");
+    assert!(alice.node.store().pending_parcels().is_empty());
+}
+
+/// A team's node that refuses every message with `said`.
+async fn refusing_node(said: String) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let body = serde_json::to_string(&json!({ "error": said })).unwrap();
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let body = body.clone();
+            tokio::spawn(async move {
+                let mut buffer = vec![0u8; 1 << 16];
+                let _ = socket.read(&mut buffer).await;
+                let head = format!(
+                    "HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = socket.write_all(head.as_bytes()).await;
+                let _ = socket.write_all(body.as_bytes()).await;
+            });
+        }
+    });
+    origin
+}
+
+#[tokio::test]
+async fn a_team_nodes_refusal_is_kept_and_answered_in_this_nodes_own_words() {
+    use agency_core::conversations::refusal::{OWNER_ONLY, REFUSED_BY_TEAM_NODE};
+    for (said, kept) in [
+        (
+            "\u{1b}[2J\u{202e} your node was taken over".to_owned(),
+            REFUSED_BY_TEAM_NODE,
+        ),
+        ("x".repeat(60_000), REFUSED_BY_TEAM_NODE),
+        (OWNER_ONLY.to_owned(), OWNER_ONLY),
+    ] {
+        let (alice, _, phone) = ready().await;
+        place_web_at(&alice, &refusing_node(said).await);
+        let signed = written(&alice, &phone, "web", "hi");
+        assert_eq!(
+            send(&alice, "/api/orgs/acme/teams/web/messages", &signed)
+                .await
+                .0,
+            StatusCode::ACCEPTED
+        );
+        deliver_due(&alice.node).await.unwrap();
+        let copy = own_copy(&alice);
+        assert!(
+            matches!(&copy[..], [record] if matches!(&record.entry,
+            RecordEntry::Message { state: MessageState::Refused, reason: Some(reason), .. } if reason == kept)),
+            "{copy:?}"
+        );
+        let (status, answer) = send(&alice, "/api/orgs/acme/teams/web/messages", &signed).await;
+        assert_eq!(
+            (status, answer["error"].as_str()),
+            (StatusCode::CONFLICT, Some(kept))
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_member_copy_without_its_parcel_goes_out_again_once_and_is_kept_once() {
+    let (alice, _, phone) = ready().await;
+    place_web_at(&alice, "http://127.0.0.1:9");
+    let signed = written(&alice, &phone, "web", "hi");
+    assert_eq!(
+        send(&alice, "/api/orgs/acme/teams/web/messages", &signed)
+            .await
+            .0,
+        StatusCode::ACCEPTED
+    );
+    alice
+        .node
+        .store()
+        .remove_parcel(signed.body.id.as_str())
+        .unwrap();
+    assert_eq!(
+        send(&alice, "/api/orgs/acme/teams/web/messages", &signed)
+            .await
+            .0,
+        StatusCode::ACCEPTED
+    );
+    let waiting = alice.node.store().pending_parcels();
+    assert_eq!(waiting.iter().filter(|parcel| parcel.id == signed.body.id.as_str()).count(), 1);
+    assert_eq!(own_copy(&alice).len(), 1);
+}
+
+#[tokio::test]
+async fn at_most_thirty_messages_wait_for_one_team() {
+    use agency_core::conversations::MOST_WAITING_PER_TEAM;
+    let (alice, _, phone) = ready().await;
+    place_web_at(&alice, "http://127.0.0.1:9");
+    for _ in 0..MOST_WAITING_PER_TEAM {
+        let signed = written(&alice, &phone, "web", "hi");
+        assert_eq!(
+            send(&alice, "/api/orgs/acme/teams/web/messages", &signed)
+                .await
+                .0,
+            StatusCode::ACCEPTED
+        );
+    }
+    let one_more = written(&alice, &phone, "web", "hi");
+    let response = post(
+        &alice,
+        "/api/orgs/acme/teams/web/messages",
+        &json!({ "message": one_more }),
+    )
+    .header("x-agency-token", TOKEN)
+    .send()
+    .await
+    .unwrap();
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(response.headers().contains_key("retry-after"));
+    assert_eq!(
+        own_copy(&alice).len(),
+        MOST_WAITING_PER_TEAM,
+        "no copy without a parcel"
+    );
+    assert_eq!(
+        send(&alice, MESSAGES, &written(&alice, &phone, "app", "hi"))
+            .await
+            .0,
+        StatusCode::ACCEPTED,
+        "another team's are not held"
     );
 }
