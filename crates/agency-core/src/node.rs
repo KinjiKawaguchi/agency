@@ -23,6 +23,7 @@ pub struct Ports {
     pub notifier: Arc<dyn Notifier>,
     pub journal: Arc<dyn Journal>,
     pub root_keys: Arc<dyn RootKeys>,
+    pub sequencer_keys: Arc<dyn crate::ports::SequencerKeys>,
 }
 
 pub struct Node {
@@ -288,6 +289,10 @@ impl Node {
 
     pub(crate) fn is_serving(&self) -> bool {
         self.is_serving.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub(crate) fn sequencer_keys(&self) -> &dyn crate::ports::SequencerKeys {
+        self.ports.sequencer_keys.as_ref()
     }
 
     pub(crate) fn write_lock(&self) -> &dyn WriteLock {

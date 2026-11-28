@@ -10,7 +10,7 @@ use crate::read_auth::sign_for_peer;
 use crate::routes;
 use agency_proto::clock::{self, Duration};
 use agency_proto::invite::{code_digest, code_from_bytes, Invite};
-use agency_proto::org::{verify_root_successor, SignedOrg};
+use agency_proto::org::{verify_root_successor, verify_successor, SignedOrg, Succession};
 use agency_proto::root_change::RootAnswer;
 use agency_proto::runtime::is_reserved_name;
 use agency_proto::seat::Seat;
@@ -442,7 +442,7 @@ async fn chain_to(
             if version.body.version >= joined.body.version {
                 break;
             }
-            verify_root_successor(&last, &version).map_err(Error::bad_request)?;
+            verify_chained(&last, &version)?;
             last = version.clone();
             chain.push(version);
         }
@@ -456,6 +456,17 @@ async fn chain_to(
     verify_root_successor(&last, joined).map_err(Error::bad_request)?;
     chain.push(joined.clone());
     Ok(chain)
+}
+
+/// A version between the one the joiner checked and the one that adds it: the root key's, or a unit's key's
+/// (agency#684). A recovery in between is not taken while joining.
+fn verify_chained(last: &SignedOrg, version: &SignedOrg) -> Result<()> {
+    match verify_successor(last, version).map_err(Error::bad_request)? {
+        Succession::Root | Succession::Unit { .. } => Ok(()),
+        _ => Err(Error::bad_request(
+            "a recovery of the root key is under way: join again once it is finished",
+        )),
+    }
 }
 
 /// What a join came to.

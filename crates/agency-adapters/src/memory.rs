@@ -541,6 +541,53 @@ impl Notifier for MemoryNotifier {
     }
 }
 
+/// Sequencer keys in memory, for tests: each signature is counted. It never asks anyone, as the port says.
+#[derive(Default)]
+pub struct MemorySequencerKeys {
+    keys: Mutex<Vec<(agency_proto::Id, agency_proto::AccountKey)>>,
+    signed: std::sync::atomic::AtomicUsize,
+}
+
+impl MemorySequencerKeys {
+    /// How many marks it made.
+    pub fn signed(&self) -> usize {
+        self.signed.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+impl agency_core::ports::SequencerKeys for MemorySequencerKeys {
+    fn create(&self, org: &agency_proto::Id) -> Result<agency_proto::PublicKey, String> {
+        let key = agency_proto::AccountKey::generate();
+        let public = key.public();
+        self.keys.lock().unwrap().push((org.clone(), key));
+        Ok(public)
+    }
+
+    fn holds(&self, org: &agency_proto::Id, key: &agency_proto::PublicKey) -> bool {
+        self.keys
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(one, secret)| one == org && &secret.public() == key)
+    }
+
+    fn sign(
+        &self,
+        org: &agency_proto::Id,
+        key: &agency_proto::PublicKey,
+        message: &[u8],
+    ) -> Result<String, String> {
+        let keys = self.keys.lock().unwrap();
+        let (_, secret) = keys
+            .iter()
+            .find(|(one, secret)| one == org && &secret.public() == key)
+            .ok_or("no such sequencer key here")?;
+        self.signed
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Ok(secret.sign(message))
+    }
+}
+
 /// Root keys in memory for tests: made from a seed and a counter, so they repeat; signing can be
 /// refused (as the owner declining a presence prompt), and each signature is counted.
 #[derive(Default)]

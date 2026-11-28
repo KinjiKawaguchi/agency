@@ -56,6 +56,7 @@ pub fn status_of(kind: ErrorKind) -> StatusCode {
         ErrorKind::NotFound => StatusCode::NOT_FOUND,
         ErrorKind::Conflict => StatusCode::CONFLICT,
         ErrorKind::Gone => StatusCode::GONE,
+        ErrorKind::TooMany => StatusCode::TOO_MANY_REQUESTS,
         ErrorKind::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
         ErrorKind::Internal => StatusCode::INTERNAL_SERVER_ERROR,
     }
@@ -199,6 +200,24 @@ async fn post_definition(
         receive(&fed.node, doc).await
     };
     let result = result.await.map(|()| json!({ "accepted": true }));
+    respond(&fed, &method, &uri, result)
+}
+
+/// A version a unit's key signed, for the root's node to mark and send out (agency#684): answered with the marked
+/// version. The signature is checked before anything else and before the lock, so a version no delegation signed is
+/// refused as an unknown org is.
+async fn post_unit_version(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path(org): Path<String>,
+    bytes: Bytes,
+) -> Response {
+    let result = (|| {
+        let org = parse_id(&org)?;
+        let doc: SignedOrg = parse_body(&bytes)?;
+        agency_core::unit_versions::mark(&fed.node, &org, doc)
+    })();
     respond(&fed, &method, &uri, result)
 }
 
@@ -448,6 +467,12 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
             get(get_definition)
                 .post(post_definition)
                 .layer(DefaultBodyLimit::max(DEFINITION_BODY_LIMIT)),
+        )
+        .route(
+            "/fed/v1/orgs/{org}/unit-versions",
+            post(post_unit_version).layer(DefaultBodyLimit::max(
+                agency_core::unit_versions::MAX_MARKED_BYTES + 64 * 1024,
+            )),
         )
         .route("/fed/v1/orgs/{org}/about", get(get_about))
         .route("/fed/v1/orgs/{org}/versions", get(get_versions))

@@ -310,6 +310,24 @@ impl OrgStore for DataDir {
         crate::org_versions::lock(&self.dir("orgs"), org, wait)
     }
 
+    fn suspended_unit_keys(&self, org: &Id) -> Vec<Id> {
+        let all: std::collections::BTreeMap<Id, Vec<Id>> =
+            read_json(&self.0.join("suspended-unit-keys.json")).unwrap_or_default();
+        all.get(org).cloned().unwrap_or_default()
+    }
+
+    fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()> {
+        let path = self.0.join("suspended-unit-keys.json");
+        let mut all: std::collections::BTreeMap<Id, Vec<Id>> = read_json(&path).unwrap_or_default();
+        let units = all.entry(org.clone()).or_default();
+        units.retain(|one| one != unit);
+        if is_suspended {
+            units.push(unit.clone());
+        }
+        all.retain(|_, units| !units.is_empty());
+        write_json(&path, &all)
+    }
+
     fn orgs(&self) -> Vec<SignedOrg> {
         read_all(&self.dir("orgs"))
     }
