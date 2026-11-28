@@ -176,6 +176,7 @@ capabilities! {
     OrgChart "orgChart" "The org's chart, worked out by the node: `GET /api/orgs/<org>/chart`.";
     Tickets "tickets" "A team's tickets: `GET /api/orgs/<org>/tickets` and the federation read of it.";
     Prioritize "prioritize" "A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op.";
+    AgentMessages "agentMessages" "Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations`), and the push kind `reply`.";
     DeviceCustody "deviceCustody" "`people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`).";
 }
 

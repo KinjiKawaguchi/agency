@@ -3,8 +3,10 @@
 //! what became of it with the agent's replies, for each member, team and agent: the last `MOST_PER_CONVERSATION` entries
 //! and at most `KEPT_DAYS` days. No log line, metric or error carries a message's or a reply's text.
 mod accept;
+mod read_back;
 
 pub use accept::{accept_message, MESSAGES_PER_HOUR};
+pub use read_back::{agent_label, replies_for, ReplyRead};
 
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::{EnvelopeId, Id};

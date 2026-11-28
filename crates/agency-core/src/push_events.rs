@@ -107,3 +107,38 @@ pub(crate) fn root_change_candidates(node: &Node, is_hidden: bool) -> Vec<Candid
         })
         .collect()
 }
+
+/// How many of the newest replies are candidates: fewer than the keys kept of the kind, so that a reply whose key was
+/// trimmed is never one again.
+pub(crate) const REPLIES_CONSIDERED: usize = crate::push::NOTIFIED_KEPT / 2;
+
+/// The agents' replies to the owner, by team and reply id, the newest `REPLIES_CONSIDERED`. A held reply is told as a
+/// reply: the agent answered, and the conversation shows it held. The notice names the agent by the label its team
+/// gives (none when the node hides titles or does not know it), and never carries the reply's text.
+pub(crate) async fn reply_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> {
+    let mut replies = crate::conversations::replies_for(node);
+    replies.sort_by(|a, b| a.at.cmp(&b.at));
+    let newest = replies.len().saturating_sub(REPLIES_CONSIDERED);
+    let mut candidates = vec![];
+    for reply in replies.into_iter().skip(newest) {
+        let label = if is_hidden {
+            None
+        } else {
+            crate::conversations::agent_label(node, &reply.org, &reply.team, &reply.talk_with).await
+        };
+        candidates.push(Candidate {
+            key: format!("reply/{}/{}/{}", reply.org, reply.team, reply.id),
+            notice: Notice {
+                kind: NoticeKind::Reply {
+                    org: reply.org,
+                    team: reply.team,
+                    talk_with: reply.talk_with,
+                    id: reply.id,
+                    label,
+                },
+                badge: 0,
+            },
+        });
+    }
+    candidates
+}
