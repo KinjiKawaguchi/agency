@@ -15,14 +15,7 @@ fn acme() -> Id {
 }
 
 fn seat(raw: &str) -> Seat {
-    Seat {
-        id: id(raw),
-        label: "Finance".into(),
-        department: None,
-        unit: None,
-        ask_about: vec![],
-        relays: vec![],
-    }
+    Seat::new(id(raw), "Finance")
 }
 
 fn external(raw: &str) -> External {

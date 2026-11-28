@@ -98,7 +98,7 @@ function Work({ answer }: { answer: OrgTicketsAnswer }) {
             <div key={group.priority} className="tk-group">
               <h3 className="tk-group-title">{t.tickets.priorities[group.priority]}</h3>
               {group.items.map(({ team, item }) => (
-                <EpicCard key={`${team}/${item.ref}`} epic={item} />
+                <EpicCard key={`${team}/${item.ref}`} epic={item} scope={{ org: answer.org, team }} />
               ))}
             </div>
           ))}
@@ -112,7 +112,7 @@ function Work({ answer }: { answer: OrgTicketsAnswer }) {
               <h3 className="tk-group-title">{t.tickets.priorities[group.priority]}</h3>
               <ul className="card tk-children">
                 {group.items.map(({ team, item }) => (
-                  <TicketRow key={`${team}/${item.ref}`} ticket={item} />
+                  <TicketRow key={`${team}/${item.ref}`} ticket={item} scope={{ org: answer.org, team }} />
                 ))}
               </ul>
             </div>

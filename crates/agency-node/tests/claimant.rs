@@ -16,14 +16,7 @@ const CAROL: &str = "carol@example.com";
 const OWNER: &str = "alice@example.com";
 
 fn seat(raw: &str, label: &str) -> Seat {
-    Seat {
-        id: id(raw),
-        label: label.into(),
-        department: None,
-        unit: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    }
+    Seat::new(id(raw), label).with_relays(vec![id("alice")])
 }
 
 /// Alice's org with carol's seat and a link for carol's address; the code of the link.

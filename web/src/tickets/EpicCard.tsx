@@ -1,11 +1,13 @@
 import type { ShownEpic } from '../api/ticketsAnswers'
 import { useI18n } from '../i18n'
 import { progressOf } from './order'
+import { PriorityPicker } from './PriorityPicker'
+import type { TicketScope } from './priorityDecision'
 import { PriorityBadge, TicketRow } from './TicketRow'
 import '../i18n/areas/tickets'
 
 /** An epic, how many of its children are done, and every child, open and closed, in the order the node gave. */
-export function EpicCard({ epic }: { epic: ShownEpic }) {
+export function EpicCard({ epic, scope }: { epic: ShownEpic; scope: TicketScope }) {
   const { t } = useI18n()
   const { done, total } = progressOf(epic)
   return (
@@ -14,6 +16,7 @@ export function EpicCard({ epic }: { epic: ShownEpic }) {
         <h3 className="tk-title">{epic.title}</h3>
         <span className="muted tk-ref">{epic.ref}</span>
         <PriorityBadge ticket={epic} />
+        <PriorityPicker scope={scope} ticket={epic} />
       </header>
       <p className="muted tk-line">
         <span>{t.tickets.progress(done, total)}</span>
@@ -25,7 +28,7 @@ export function EpicCard({ epic }: { epic: ShownEpic }) {
       ) : (
         <ul className="tk-children">
           {epic.children.map((child) => (
-            <TicketRow key={child.ref} ticket={child} />
+            <TicketRow key={child.ref} ticket={child} scope={scope} />
           ))}
         </ul>
       )}

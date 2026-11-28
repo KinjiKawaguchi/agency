@@ -29,15 +29,10 @@ async fn org_of_the_sample() -> (Running, Running) {
         head: None,
     };
     departments::add(&alice.node, &acme, ops).unwrap();
-    let carol = Seat {
-        id: id("carol"),
-        label: "Carol (finance)".into(),
-        department: Some(id("ops")),
-        unit: None,
-        ask_about: vec!["invoices".into(), "budget approval".into()],
-        relays: vec![id("bob")],
-    };
-    seats::add_seat(&alice.node, &acme, carol).unwrap();
+    let carol = Seat::new(id("carol"), "Carol (finance)")
+        .with_ask_about(vec!["invoices".into(), "budget approval".into()])
+        .with_relays(vec![id("bob")]);
+    seats::add_seat_in(&alice.node, &acme, carol, Some(id("ops"))).unwrap();
     let erin = External {
         id: id("erin"),
         label: "Erin (outside counsel)".into(),

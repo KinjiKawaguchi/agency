@@ -5,6 +5,7 @@
 //! around these would not compile.
 use crate::org::{Department, OrgDefinition, Person, TeamPlace};
 use crate::org_units::{Agent, OrgUnit, UNIT_SHAPE};
+use crate::seat::Seat;
 use crate::Id;
 
 /// A unit of the org: a department, or a team (`team` is then the team's place).
@@ -153,6 +154,32 @@ impl OrgDefinition {
         } else {
             person.department.clone()
         }
+    }
+
+    /// The unit a seat is in: `unit` in a definition written in units, `department` otherwise.
+    pub fn seat_unit(&self, seat: &Seat) -> Option<Id> {
+        if self.is_in_units() {
+            seat.unit.clone()
+        } else {
+            seat.department.clone()
+        }
+    }
+
+    /// `person` in `unit` (or in none), written in the field of this definition's shape. Every command that
+    /// places a member goes through it, so a member added to an org written in units is never given a department.
+    pub fn person_in(&self, person: Person, unit: Option<Id>) -> Person {
+        person.placed(unit, self.is_in_units())
+    }
+
+    /// `seat` in `unit` (or in none), written in the field of this definition's shape, as `person_in`.
+    pub fn seat_in(&self, seat: Seat, unit: Option<Id>) -> Seat {
+        seat.placed(unit, self.is_in_units())
+    }
+
+    /// Whether a member or a seat may be in `id`: a department, in a definition written with departments and
+    /// teams; any unit, a team too, in one written in units.
+    pub fn may_hold(&self, id: &Id) -> bool {
+        self.holder(id).is_some()
     }
 
     /// The unit a parent or a member's unit names, as a unit that may hold others: in a definition written with
