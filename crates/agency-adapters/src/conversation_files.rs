@@ -47,6 +47,12 @@ impl ConversationStore for DataDir {
         write_json(&self.taken_path(), &taken)
     }
 
+    fn forget_message_taken(&self, id: &EnvelopeId) -> Result<()> {
+        let mut taken = self.taken();
+        taken.remove(id.as_str());
+        write_json(&self.taken_path(), &taken)
+    }
+
     fn conversation(&self, org: &Id, team: &Id) -> Vec<ConversationRecord> {
         read_json(&self.conversation_path(org, team)).unwrap_or_default()
     }

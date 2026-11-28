@@ -277,17 +277,99 @@ async fn only_an_agent_the_runtime_offers_is_written_to() {
 }
 
 #[tokio::test]
-async fn the_runtimes_refusal_is_passed_on_and_the_id_is_not_taken() {
+async fn a_runtimes_refusal_is_final_and_kept_as_refused() {
     let (alice, memory, phone) = ready().await;
-    memory.lock().unwrap().takes_no_messages = true;
+    memory.lock().unwrap().refuses_message = Some(agency_proto::runtime::RuntimeError {
+        status: 404,
+        message: "\u{1b}[2J gone".into(),
+    });
     let signed = by_phone(&alice, &phone, "lead");
-    assert_eq!(send(&alice, signed.clone()).await, Err(ErrorKind::NotFound));
+    let error = accept_message(&alice.node, &id("acme"), &id("app"), signed.clone())
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::NotFound);
+    assert_eq!(
+        error.message, "no agent of this team takes messages at that target",
+        "never the runtime's words"
+    );
+    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    assert!(matches!(&kept[..], [record] if matches!(&record.entry,
+        RecordEntry::Message { state: MessageState::Refused, reason: Some(reason), .. } if !reason.contains('\u{1b}'))));
+    assert_eq!(
+        send(&alice, signed).await,
+        Ok(Accepted::Duplicate),
+        "a copy of a refused message is not handed over again"
+    );
+}
+
+#[tokio::test]
+async fn a_runtime_that_cannot_act_now_frees_the_slot_for_the_next_try() {
+    let (alice, memory, phone) = ready().await;
+    memory.lock().unwrap().refuses_message = Some(agency_proto::runtime::RuntimeError {
+        status: 503,
+        message: "busy".into(),
+    });
+    let signed = by_phone(&alice, &phone, "lead");
+    assert_eq!(
+        send(&alice, signed.clone()).await,
+        Err(ErrorKind::Unavailable)
+    );
     assert!(!alice.node.store().is_message_taken(&signed.body.id));
     assert!(alice
         .node
         .store()
         .conversation(&id("acme"), &id("app"))
         .is_empty());
+    memory.lock().unwrap().refuses_message = None;
+    assert_eq!(
+        send(&alice, signed).await,
+        Ok(Accepted::Applied),
+        "the outbox's next try is taken anew"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn messages_sent_at_once_still_stop_at_the_hourly_limit() {
+    let (alice, memory, phone) = ready().await;
+    memory.lock().unwrap().message_delay = Some(std::time::Duration::from_millis(200));
+    let mut tasks = vec![];
+    for _ in 0..80 {
+        let (signed, node) = (by_phone(&alice, &phone, "lead"), alice.node.clone());
+        tasks.push(tokio::spawn(async move {
+            accept_message(&node, &id("acme"), &id("app"), signed)
+                .await
+                .map_err(|error| error.kind)
+        }));
+    }
+    for task in tasks {
+        let _ = task.await.unwrap();
+    }
+    assert_eq!(
+        memory.lock().unwrap().messages.len(),
+        MESSAGES_PER_HOUR,
+        "the messages in flight count too"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_copies_sent_at_once_are_handed_over_once() {
+    let (alice, memory, phone) = ready().await;
+    memory.lock().unwrap().message_delay = Some(std::time::Duration::from_millis(200));
+    let signed = by_phone(&alice, &phone, "lead");
+    let copies: Vec<_> = (0..2)
+        .map(|_| {
+            let (signed, node) = (signed.clone(), alice.node.clone());
+            tokio::spawn(async move {
+                accept_message(&node, &id("acme"), &id("app"), signed)
+                    .await
+                    .map_err(|error| error.kind)
+            })
+        })
+        .collect();
+    for copy in copies {
+        let _ = copy.await.unwrap();
+    }
+    assert_eq!(memory.lock().unwrap().messages.len(), 1);
 }
 
 #[tokio::test]

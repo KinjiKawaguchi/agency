@@ -21,9 +21,11 @@ use agency_proto::{Custody, Id, Kind, Message, Signed, Timestamp};
 /// until the message expires.
 pub const MESSAGES_PER_HOUR: usize = 30;
 
-/// Checks a member's message for an agent of a team on this node and hands it to the team's runtime. The runtime call
-/// (up to 20 seconds) is made without the node's write lock: what the call needs is read under it, and what it took is
-/// written under it again. Two copies that arrive at once may both reach the runtime, which takes an id once.
+/// Checks a member's message for an agent of a team on this node and hands it to the team's runtime. The runtime calls
+/// (up to 20 seconds each) are made without the node's write lock, so the message's slot is reserved under the lock first:
+/// its id is taken and its entry kept as `queued`, which the rate counts, so that messages sent at once still stop at the
+/// limit and a copy is a duplicate at once. A refusal keeps the entry as `refused`; a runtime that cannot act now frees
+/// the slot, so that the outbox's next try is taken anew.
 pub async fn accept_message(
     node: &Node,
     org: &Id,
@@ -32,27 +34,63 @@ pub async fn accept_message(
 ) -> Result<Accepted> {
     let (hosted, doc, person) = checked(node, org, team, &signed)?;
     let message = &signed.body;
+    if node.store().is_message_taken(&message.id) {
+        return Ok(Accepted::Duplicate);
+    }
+    check_agent(node, &hosted, &message.to).await?;
     {
         let _guard = node.write_lock().lock().await;
         if node.store().is_message_taken(&message.id) {
             return Ok(Accepted::Duplicate);
         }
         check_rate(node, &node.store().conversation(org, team), &person.id)?;
+        node.store()
+            .record_message_taken(&message.id, &node.now_text())?;
+        keep(node, org, team, &person.id, message)?;
     }
-    check_agent(node, &hosted, &message.to).await?;
     let handed = handed(&hosted, &doc, &person, signed.clone())?;
-    node.runtime()
-        .message(&hosted, handed)
-        .await
-        .map_err(message_refusal)?;
+    let answer = node.runtime().message(&hosted, handed).await;
+    let Err(refusal) = answer else {
+        return Ok(Accepted::Applied);
+    };
+    let error = message_refusal(refusal);
     let _guard = node.write_lock().lock().await;
-    if node.store().is_message_taken(&message.id) {
-        return Ok(Accepted::Duplicate);
-    }
-    node.store()
-        .record_message_taken(&message.id, &node.now_text())?;
-    keep(node, org, team, &person.id, message)?;
-    Ok(Accepted::Applied)
+    settle_refusal(node, org, team, message, &error)?;
+    Err(error)
+}
+
+/// What a runtime's refusal leaves: a 400 or a 404 is final, and the entry says `refused` with the node's own words; any
+/// other failure frees the slot (the id and the entry), since the outbox tries the same message again.
+fn settle_refusal(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    message: &Message,
+    error: &Error,
+) -> Result<()> {
+    let is_final = matches!(error.kind, ErrorKind::BadRequest | ErrorKind::NotFound);
+    let kept = node.store().conversation(org, team);
+    let is_this = |record: &ConversationRecord| matches!(&record.entry, RecordEntry::Message { id, .. } if id == &message.id);
+    let records: Vec<ConversationRecord> = if is_final {
+        kept.into_iter()
+            .map(|record| match record.entry {
+                RecordEntry::Message { id, text, .. } if id == message.id => ConversationRecord {
+                    entry: RecordEntry::Message {
+                        id,
+                        text,
+                        state: MessageState::Refused,
+                        reason: Some(error.message.clone()),
+                    },
+                    ..record
+                },
+                _ => record,
+            })
+            .collect()
+    } else {
+        node.store().forget_message_taken(&message.id)?;
+        kept.into_iter().filter(|record| !is_this(record)).collect()
+    };
+    node.store().save_conversation(org, team, &records)
 }
 
 /// Everything that needs no runtime and no lock: shape, where it was sent, who signed it, that the team runs here, its

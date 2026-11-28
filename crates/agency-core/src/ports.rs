@@ -175,6 +175,8 @@ pub trait ConversationStore {
     /// (`message::REPLAY_WINDOW_SECONDS`): a copy after it is refused as expired before this is asked.
     fn is_message_taken(&self, id: &EnvelopeId) -> bool;
     fn record_message_taken(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// Lets an id go again: a message reserved for the runtime that it could not take now is tried anew.
+    fn forget_message_taken(&self, id: &EnvelopeId) -> Result<()>;
     /// A team's conversations, oldest first.
     fn conversation(&self, org: &Id, team: &Id) -> Vec<crate::conversations::ConversationRecord>;
     fn save_conversation(
