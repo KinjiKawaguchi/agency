@@ -114,3 +114,96 @@ async fn writers_in_two_threads_never_lose_each_others_changes() {
         }
     }
 }
+
+// More than one thread: the write below hands its thread over while it waits, and the reads must go on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_node_that_serves_does_not_stall_on_a_holder_of_the_lock_that_is_alive() {
+    let (alice, _) = alice().await;
+    let held = DataDir::new(alice.data_dir())
+        .lock_config(true)
+        .unwrap()
+        .expect("a command takes it");
+
+    let node = alice.node.clone();
+    let started = std::time::Instant::now();
+    let writing = tokio::spawn(async move {
+        node.update_config(|config| config.trust(id("zeta"), "fingerprint-of-zeta".to_owned()))
+    });
+
+    // While it tries, a read is answered at once.
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let me = common::get(&alice, "/api/me")
+        .timeout(std::time::Duration::from_secs(1))
+        .send()
+        .await
+        .expect("a read is answered while a write waits for the lock");
+    assert!(me.status().is_success(), "{}", me.status());
+
+    let refused = tokio::time::timeout(std::time::Duration::from_secs(8), writing)
+        .await
+        .expect("the write gives up, it does not wait for the holder")
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(
+        refused.kind,
+        agency_core::ErrorKind::Unavailable,
+        "{refused:?}"
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(6),
+        "about two seconds, not the holder's time: {:?}",
+        started.elapsed()
+    );
+    assert!(on_disk(&alice).trusted_fingerprint(&id("zeta")).is_none());
+
+    drop(held);
+    alice
+        .node
+        .update_config(|config| config.trust(id("zeta"), "fingerprint-of-zeta".to_owned()))
+        .unwrap();
+    assert!(on_disk(&alice).trusted_fingerprint(&id("zeta")).is_some());
+}
+
+#[tokio::test]
+async fn a_command_of_the_cli_waits_for_the_holder_and_then_writes() {
+    let (alice, _) = alice().await;
+    let cli = the_cli_on(&alice);
+    let held = DataDir::new(alice.data_dir())
+        .lock_config(true)
+        .unwrap()
+        .expect("another command takes it");
+    let writing = std::thread::spawn(move || {
+        let started = std::time::Instant::now();
+        cli.update_config(|config| config.account.label = "Written after the wait".into())
+            .unwrap();
+        started.elapsed()
+    });
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    assert!(
+        !writing.is_finished(),
+        "the command waits while the lock is held"
+    );
+    drop(held);
+    let waited = writing.join().unwrap();
+    assert!(
+        waited >= std::time::Duration::from_millis(350),
+        "{waited:?}"
+    );
+    assert_eq!(on_disk(&alice).account.label, "Written after the wait");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn the_lock_file_is_made_for_its_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let (alice, _) = alice().await;
+    alice
+        .node
+        .update_config(|config| config.account.label = "Alice".into())
+        .unwrap();
+    let mode = std::fs::metadata(alice.data_dir().join("config.lock"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600, "{mode:o}");
+}

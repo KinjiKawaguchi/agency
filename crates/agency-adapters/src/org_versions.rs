@@ -13,12 +13,7 @@ use std::path::Path;
 pub(crate) fn lock(dir: &Path, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>> {
     fs::create_dir_all(dir).map_err(|error| io_error(dir, error))?;
     let path = dir.join(format!("{org}.lock"));
-    let file = fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(&path)
-        .map_err(|error| io_error(&path, error))?;
+    let file = open_lock_file(&path).map_err(|error| io_error(&path, error))?;
     // Held by the open file: released when it is closed, also when the process ends.
     let taken = if wait {
         file.lock()
@@ -44,26 +39,68 @@ pub(crate) fn lock(dir: &Path, org: &Id, wait: bool) -> Result<Option<Box<dyn Se
     }
 }
 
-/// A lock of the file at `path`, across processes, waited for: the writers of `what` take it from reading it to
-/// writing it back. It is held only for that, never across a wait for anything else.
-pub(crate) fn lock_file(path: &Path, what: &str) -> Result<Box<dyn Send>> {
-    let file = fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(path)
-        .map_err(|error| io_error(path, error))?;
-    match file.lock() {
-        Ok(()) => Ok(Box::new(file)),
+/// How long the node that serves tries for the lock of the configuration before it says it is busy.
+const CONFIG_LOCK_TRY: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Opens the file of a lock, made for its owner only (the data directory is its owner's too).
+fn open_lock_file(path: &Path) -> std::io::Result<fs::File> {
+    let mut options = fs::OpenOptions::new();
+    options.create(true).truncate(false).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)
+}
+
+/// A lock of the file at `path`, across processes: `wait` blocks until the holder lets go (a command of the CLI,
+/// which waits for another one); without it the lock is tried for a couple of seconds, with the runtime free to run
+/// other tasks meanwhile, and `None` says another still holds it (the node that serves, which answers 503 and
+/// never stalls on a holder that is alive). A writer holds it only from reading the file to writing it back.
+pub(crate) fn lock_file(path: &Path, what: &str, wait: bool) -> Result<Option<Box<dyn Send>>> {
+    let file = open_lock_file(path).map_err(|error| io_error(path, error))?;
+    let taken = if wait {
+        file.lock().map(|()| true)
+    } else {
+        try_for(&file, CONFIG_LOCK_TRY)
+    };
+    match taken {
+        Ok(true) => Ok(Some(Box::new(file))),
+        Ok(false) => Ok(None),
         // A file system that keeps no file locks: writers then do not wait for each other.
         Err(error) if gives_no_locks(&error) => {
             eprintln!(
                 "agency: {} cannot be locked on this file system ({error}); commands that change {what} at once may lose a change",
                 path.display()
             );
-            Ok(Box::new(()))
+            Ok(Some(Box::new(())))
         }
         Err(error) => Err(io_error(path, error)),
+    }
+}
+
+/// Tries to lock `file` for up to `limit`; `false` when another holds it for all of that. In a multi-threaded runtime
+/// the thread is handed over (`block_in_place`) so that the other tasks go on while this one waits.
+fn try_for(file: &fs::File, limit: std::time::Duration) -> std::io::Result<bool> {
+    let poll = || -> std::io::Result<bool> {
+        let started = std::time::Instant::now();
+        loop {
+            match file.try_lock() {
+                Ok(()) => return Ok(true),
+                Err(fs::TryLockError::WouldBlock) => {
+                    if started.elapsed() >= limit {
+                        return Ok(false);
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+                Err(fs::TryLockError::Error(error)) => return Err(error),
+            }
+        }
+    };
+    match tokio::runtime::Handle::try_current().map(|handle| handle.runtime_flavor()) {
+        Ok(tokio::runtime::RuntimeFlavor::MultiThread) => tokio::task::block_in_place(poll),
+        _ => poll(),
     }
 }
 

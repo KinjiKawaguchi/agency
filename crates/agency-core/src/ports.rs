@@ -61,9 +61,10 @@ pub trait ConfigStore {
     fn save_config(&self, config: &NodeConfig) -> Result<()>;
     /// Held, for this process and every other one on this data directory, until the guard is dropped: a writer of
     /// the configuration takes it before it reads the file and keeps it until it has written it back, so a change by
-    /// another process (a command of the CLI, the node that serves) is neither lost nor overwritten. It blocks while
-    /// another holds it, which is only for as long as that one reads and writes a small file.
-    fn lock_config(&self) -> Result<Box<dyn Send>>;
+    /// another process (a command of the CLI, the node that serves) is neither lost nor overwritten. With `wait` it
+    /// blocks until the holder lets go (a command of the CLI); without, it tries for a couple of seconds and answers
+    /// `None` while another still holds it (the node that serves, which never stalls on a holder that is alive).
+    fn lock_config(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
 }
 
 /// The root keys of the orgs this node is root of, kept apart from its account key: the account key

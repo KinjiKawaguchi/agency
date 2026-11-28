@@ -276,14 +276,14 @@ impl ConfigStore for DataDir {
         write_json(&self.config_path(), config)
     }
 
-    fn lock_config(&self) -> Result<Box<dyn Send>> {
+    fn lock_config(&self, wait: bool) -> Result<Option<Box<dyn Send>>> {
         // Not `config.json` itself, which is replaced by a rename: a lock is of the file it was taken on.
         let path = self.config_path().with_extension("lock");
         let dir = path
             .parent()
             .ok_or_else(|| io_error(&path, "no parent directory"))?;
         fs::create_dir_all(dir).map_err(|error| io_error(dir, error))?;
-        crate::org_versions::lock_file(&path, "config.json")
+        crate::org_versions::lock_file(&path, "config.json", wait)
     }
 }
 
