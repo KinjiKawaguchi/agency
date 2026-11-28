@@ -42,13 +42,33 @@ fn no_read_of_another_node_names_no_node() {
     );
 }
 
+/// The arguments of each call of `name` in `text`, from its `(` to the `)` that closes it, however the call is wrapped over lines.
+fn calls_of<'a>(text: &'a str, name: &str) -> Vec<&'a str> {
+    let opening = format!("{name}(");
+    text.match_indices(&opening)
+        .filter_map(|(at, _)| {
+            let start = at + opening.len();
+            let mut depth = 1usize;
+            text[start..].char_indices().find_map(|(offset, c)| {
+                match c {
+                    '(' => depth += 1,
+                    ')' => depth -= 1,
+                    _ => {}
+                }
+                (depth == 0).then(|| &text[start..start + offset])
+            })
+        })
+        .collect()
+}
+
 #[test]
 fn every_read_of_a_teams_node_goes_through_one_helper() {
     let found: Vec<String> = sources()
         .into_iter()
         .filter(|(_, text)| {
-            text.lines()
-                .any(|line| line.contains("sign_for_peer(") && line.contains("place.node"))
+            calls_of(text, "sign_for_peer")
+                .iter()
+                .any(|arguments| arguments.contains("place.node"))
         })
         .map(|(file, _)| file)
         .collect();
@@ -56,6 +76,26 @@ fn every_read_of_a_teams_node_goes_through_one_helper() {
         found.is_empty(),
         "read a team on its node with sign_team_read: {found:?}"
     );
+}
+
+#[test]
+fn a_call_is_read_to_its_closing_parenthesis_on_one_line_or_wrapped() {
+    let one_line = "let auth = sign_for_peer(node, org, &place.node, &path);";
+    assert_eq!(
+        calls_of(one_line, "sign_for_peer"),
+        ["node, org, &place.node, &path"]
+    );
+    let wrapped = "let auth = sign_for_peer(\n    node,\n    org,\n    &place.node,\n    &routes::view(org, &place.id),\n);\nother(place.node)";
+    let calls = calls_of(wrapped, "sign_for_peer");
+    assert_eq!(calls.len(), 1);
+    assert!(
+        calls[0].contains("&place.node") && calls[0].ends_with("&routes::view(org, &place.id),\n")
+    );
+    assert!(!calls[0].contains("other"));
+    let by_origin = "sign_for_peer(node, org, origin, &path); let place = place.node;";
+    assert!(calls_of(by_origin, "sign_for_peer")
+        .iter()
+        .all(|arguments| !arguments.contains("place.node")));
 }
 
 #[test]
