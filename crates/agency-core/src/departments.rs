@@ -21,7 +21,7 @@ fn not_found(what: &str, id: &Id, org: &Id) -> Error {
 /// The parent is a department of the org, and the head one of its members (by member id).
 fn check_links(body: &OrgDefinition, department: &Department) -> Result<()> {
     if let Some(parent) = &department.parent {
-        if body.group(parent).is_none() {
+        if !body.may_hold(parent) {
             return Err(not_found("department", parent, &body.org));
         }
     }
@@ -33,16 +33,43 @@ fn check_links(body: &OrgDefinition, department: &Department) -> Result<()> {
     Ok(())
 }
 
+/// What a unit still holds, in words: the departments, members, seats, agents and teams in it. A unit that holds
+/// something is not removed.
+pub(crate) fn held_by(body: &OrgDefinition, id: &Id) -> Vec<String> {
+    let is_here = |department: &Option<Id>| department.as_ref() == Some(id);
+    let group = if body.is_in_units() {
+        "unit"
+    } else {
+        "department"
+    };
+    let children = body.groups().filter(|one| is_here(&one.parent));
+    let people = body.people.iter().filter(|one| is_here(&body.unit_of(one)));
+    let seats = body
+        .seats
+        .iter()
+        .filter(|one| is_here(&body.seat_unit(one)));
+    let agents = body.agents().iter().filter(|one| is_here(&one.unit));
+    let teams = body.teams().filter(|one| is_here(&one.department));
+    let in_it: Vec<String> = children
+        .map(|one| format!("{group} {}", one.id))
+        .chain(people.map(|one| format!("member {}", one.id)))
+        .chain(seats.map(|one| format!("seat {}", one.id)))
+        .chain(agents.map(|one| format!("agent {}", one.id)))
+        .chain(teams.map(|one| format!("team {}", one.id)))
+        .collect();
+    in_it
+}
+
 pub fn add(node: &Node, org: &Id, department: Department) -> Result<SignedOrg> {
     amend(node, org, |body| {
-        if body.group(&department.id).is_some() {
+        if body.group(&department.id).is_some() || body.is_unit_id_taken(&department.id) {
             return Err(Error::new(
                 ErrorKind::Conflict,
                 format!("department {} already exists", department.id),
             ));
         }
         check_links(body, &department)?;
-        body.departments_mut().push(department);
+        body.put_group(department);
         Ok(())
     })
 }
@@ -51,12 +78,9 @@ pub fn add(node: &Node, org: &Id, department: Department) -> Result<SignedOrg> {
 /// itself is refused by the definition's own check.
 pub fn change(node: &Node, org: &Id, id: &Id, change: Change) -> Result<SignedOrg> {
     amend(node, org, |body| {
-        let index = body
-            .departments_mut()
-            .iter()
-            .position(|one| &one.id == id)
+        let mut department = body
+            .group(id)
             .ok_or_else(|| not_found("department", id, org))?;
-        let mut department = body.departments_mut()[index].clone();
         if let Some(label) = change.label {
             department.label = label;
         }
@@ -67,7 +91,7 @@ pub fn change(node: &Node, org: &Id, id: &Id, change: Change) -> Result<SignedOr
             department.head = head;
         }
         check_links(body, &department)?;
-        body.departments_mut()[index] = department;
+        body.put_group(department);
         Ok(())
     })
 }
@@ -78,33 +102,14 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
         if body.group(id).is_none() {
             return Err(not_found("department", id, org));
         }
-        let is_here = |department: &Option<Id>| department.as_ref() == Some(id);
-        let children = body.groups().filter(|one| is_here(&one.parent));
-        let people = body.people.iter().filter(|one| is_here(&body.unit_of(one)));
-        let seats = body
-            .seats
-            .iter()
-            .filter(|one| is_here(&body.seat_unit(one)));
-        let agents = body.agents().iter().filter(|one| is_here(&one.unit));
-        let teams = body.teams().filter(|one| is_here(&one.department));
-        let in_it: Vec<String> = children
-            .map(|one| format!("department {}", one.id))
-            .chain(people.map(|one| format!("member {}", one.id)))
-            .chain(seats.map(|one| format!("seat {}", one.id)))
-            .chain(agents.map(|one| format!("agent {}", one.id)))
-            .chain(teams.map(|one| format!("team {}", one.id)))
-            .collect();
+        let in_it = held_by(body, id);
         if !in_it.is_empty() {
             return Err(Error::new(
                 ErrorKind::Conflict,
                 format!("department {id} still holds {}", in_it.join(", ")),
             ));
         }
-        if body.is_in_units() {
-            body.units_mut().retain(|one| &one.id != id);
-        } else {
-            body.departments_mut().retain(|one| &one.id != id);
-        }
+        body.drop_group(id);
         Ok(())
     })
 }
@@ -113,14 +118,12 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
 pub fn place_team(node: &Node, org: &Id, team: &Id, department: Option<Id>) -> Result<SignedOrg> {
     amend(node, org, |body| {
         if let Some(department) = &department {
-            if body.group(department).is_none() {
+            if !body.may_hold(department) {
                 return Err(not_found("department", department, org));
             }
         }
         let place = body
-            .teams_mut()
-            .iter_mut()
-            .find(|one| &one.id == team)
+            .team(team)
             .ok_or_else(|| not_found("team", team, org))?;
         if place.department == department {
             return Err(Error::new(
@@ -128,7 +131,7 @@ pub fn place_team(node: &Node, org: &Id, team: &Id, department: Option<Id>) -> R
                 format!("team {team} is already there"),
             ));
         }
-        place.department = department;
+        body.put_team(place.with_department(department));
         Ok(())
     })
 }
@@ -147,9 +150,7 @@ pub fn plan_team(node: &Node, org: &Id, team: &Id, plan: Option<TeamPlan>) -> Re
     }
     amend(node, org, |body| {
         let place = body
-            .teams_mut()
-            .iter_mut()
-            .find(|one| &one.id == team)
+            .team(team)
             .ok_or_else(|| not_found("team", team, org))?;
         let aims = place.plan.as_ref().map(|one| one.aims.clone());
         let plan = match (plan, aims) {
@@ -162,7 +163,7 @@ pub fn plan_team(node: &Node, org: &Id, team: &Id, plan: Option<TeamPlan>) -> Re
                 format!("team {team} already has that plan"),
             ));
         }
-        place.plan = plan;
+        body.put_team(place.with_plan(plan));
         Ok(())
     })
 }

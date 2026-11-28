@@ -25,6 +25,7 @@ mod seen_cli;
 mod serve_cli;
 mod status_cli;
 mod team_cli;
+mod unit_cli;
 
 use agency_adapters::files::DataDir;
 use agency_node::Overrides;
@@ -55,6 +56,14 @@ enum Command {
     DeptAdd(dept_cli::DeptAdd),
     DeptSet(dept_cli::DeptSet),
     DeptRemove(dept_cli::DeptRemove),
+    OrgShape(unit_cli::OrgShape),
+    UnitAdd(unit_cli::UnitAdd),
+    UnitSet(unit_cli::UnitSet),
+    UnitRemove(unit_cli::UnitRemove),
+    AgentAdd(unit_cli::AgentAdd),
+    AgentSet(unit_cli::AgentSet),
+    AgentRemove(unit_cli::AgentRemove),
+    OrgHead(unit_cli::OrgHead),
     Directory(directory_cli::DirectoryArgs),
     SeatAdd(seat_cli::SeatAdd),
     SeatSet(seat_cli::SeatSet),
@@ -167,6 +176,14 @@ async fn run(cli: Cli) -> Result<()> {
         Command::DeptAdd(args) => dept_cli::dept_add(&node, args)?,
         Command::DeptSet(args) => dept_cli::dept_set(&node, args)?,
         Command::DeptRemove(args) => dept_cli::dept_remove(&node, args)?,
+        Command::OrgShape(args) => unit_cli::org_shape(&node, args)?,
+        Command::UnitAdd(args) => unit_cli::unit_add(&node, args)?,
+        Command::UnitSet(args) => unit_cli::unit_set(&node, args)?,
+        Command::UnitRemove(args) => unit_cli::unit_remove(&node, args)?,
+        Command::AgentAdd(args) => unit_cli::agent_add(&node, args)?,
+        Command::AgentSet(args) => unit_cli::agent_set(&node, args)?,
+        Command::AgentRemove(args) => unit_cli::agent_remove(&node, args)?,
+        Command::OrgHead(args) => unit_cli::org_head(&node, args)?,
         Command::Directory(args) => directory_cli::run(&node, args)?,
         Command::SeatAdd(args) => seat_cli::seat_add(&node, args)?,
         Command::SeatSet(args) => seat_cli::seat_set(&node, args)?,
@@ -205,7 +222,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Decide(args) => decide_cli::decide(&node, &cli_data, args).await?,
         Command::DeviceAdd(args) => device_cli::device_add(&node, &cli_data, args).await?,
         Command::Sync => status_cli::sync(&node).await?,
-        Command::Status => status_cli::status(&node, &cli_data),
+        Command::Status => status_cli::status(&node, &cli_data).await,
         Command::Export(args) => agency_node::export::run(&node, args)?,
         Command::Serve => serve_cli::serve(opened).await?,
     }

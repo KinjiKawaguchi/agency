@@ -96,19 +96,25 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
     })
 }
 
-fn plan_of<'a>(body: &'a mut OrgDefinition, team: &Id) -> Result<&'a mut TeamPlan> {
+/// Changes the plan of `team` through `change`, written back to the definition. A team with no plan has no aims.
+fn edit_plan<T>(
+    body: &mut OrgDefinition,
+    team: &Id,
+    change: impl FnOnce(&mut TeamPlan) -> Result<T>,
+) -> Result<T> {
     let org = body.org.clone();
     let place = body
-        .teams_mut()
-        .iter_mut()
-        .find(|one| &one.id == team)
+        .team(team)
         .ok_or_else(|| not_found("team", team, &org))?;
-    place.plan.as_mut().ok_or_else(|| {
+    let mut plan = place.plan.clone().ok_or_else(|| {
         Error::new(
             ErrorKind::Conflict,
             format!("team {team} has no plan; set one with team-plan first"),
         )
-    })
+    })?;
+    let done = change(&mut plan)?;
+    body.put_team(place.with_plan(Some(plan)));
+    Ok(done)
 }
 
 /// States that a team's plan aims `epic` (an item reference) at a KPI of the org.
@@ -117,34 +123,36 @@ pub fn aim(node: &Node, org: &Id, team: &Id, epic: String, kpi: &Id) -> Result<S
         if !body.kpis.iter().any(|one| &one.id == kpi) {
             return Err(not_found("KPI", kpi, &body.org));
         }
-        let plan = plan_of(body, team)?;
-        let aim = Aim {
-            epic,
-            kpi: kpi.clone(),
-        };
-        if plan.aims.contains(&aim) {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                format!("team {team} already aims {} at {kpi}", aim.epic),
-            ));
-        }
-        plan.aims.push(aim);
-        Ok(())
+        edit_plan(body, team, |plan| {
+            let aim = Aim {
+                epic,
+                kpi: kpi.clone(),
+            };
+            if plan.aims.contains(&aim) {
+                return Err(Error::new(
+                    ErrorKind::Conflict,
+                    format!("team {team} already aims {} at {kpi}", aim.epic),
+                ));
+            }
+            plan.aims.push(aim);
+            Ok(())
+        })
     })
 }
 
 /// Takes an aim out of a team's plan.
 pub fn unaim(node: &Node, org: &Id, team: &Id, epic: &str, kpi: &Id) -> Result<SignedOrg> {
     amend(node, org, |body| {
-        let plan = plan_of(body, team)?;
-        let before = plan.aims.len();
-        plan.aims
-            .retain(|aim| !(aim.epic == epic && &aim.kpi == kpi));
-        if plan.aims.len() == before {
-            return Err(Error::not_found(format!(
-                "team {team} does not aim {epic} at {kpi}"
-            )));
-        }
-        Ok(())
+        edit_plan(body, team, |plan| {
+            let before = plan.aims.len();
+            plan.aims
+                .retain(|aim| !(aim.epic == epic && &aim.kpi == kpi));
+            if plan.aims.len() == before {
+                return Err(Error::not_found(format!(
+                    "team {team} does not aim {epic} at {kpi}"
+                )));
+            }
+            Ok(())
+        })
     })
 }

@@ -20,14 +20,14 @@ pub struct Unit {
 }
 
 impl OrgDefinition {
-    /// The departments as written, for the commands that change them in a definition written with departments.
-    /// Every reader goes through `groups()` or `units()`.
+    /// The departments as written, for a test or a fixture that builds a definition written with departments.
+    /// Every command writes through `put_group` and `drop_group`, and every reader goes through `groups()`.
     pub fn departments_mut(&mut self) -> &mut Vec<Department> {
         &mut self.departments
     }
 
-    /// The team places as written, for the commands that change them in a definition written with teams. Every
-    /// reader goes through `teams()` or `team()`.
+    /// The team places as written, for a test or a fixture that builds a definition written with teams. Every
+    /// command writes through `put_team` and `drop_team`, and every reader goes through `teams()` or `team()`.
     pub fn teams_mut(&mut self) -> &mut Vec<TeamPlace> {
         &mut self.teams
     }
@@ -108,6 +108,77 @@ impl OrgDefinition {
             }),
         });
         groups.chain(teams).chain(in_units)
+    }
+
+    /// Whether a unit of this id is there in a definition written in units, where a department and a team are one
+    /// kind of thing and share one namespace. Always false for one written with departments and teams, which
+    /// allows a department and a team of one id.
+    pub fn is_unit_id_taken(&self, id: &Id) -> bool {
+        self.is_in_units() && self.units.iter().any(|one| &one.id == id)
+    }
+
+    /// Writes a department: replaces the one of its id, or adds it, in the place this shape keeps it (`departments`,
+    /// or a unit with no harness). Every command that changes a department goes through it, so it works the same
+    /// on an org with departments and one in units. A unit that is a team is not a department: the caller finds
+    /// out first (`group`).
+    pub fn put_group(&mut self, group: Department) {
+        if !self.is_in_units() {
+            match self.departments.iter_mut().find(|one| one.id == group.id) {
+                Some(one) => *one = group,
+                None => self.departments.push(group),
+            }
+            return;
+        }
+        let unit = OrgUnit::new(group.id.clone(), group.label)
+            .with_parent(group.parent)
+            .with_head(group.head);
+        match self.units.iter_mut().find(|one| one.id == unit.id) {
+            Some(one) => *one = unit,
+            None => self.units.push(unit),
+        }
+    }
+
+    /// Takes the department of this id out (not a team: see `put_group`); whether there was one.
+    pub fn drop_group(&mut self, id: &Id) -> bool {
+        let before = self.departments.len() + self.units.len();
+        self.departments.retain(|one| &one.id != id);
+        self.units.retain(|one| &one.id != id || one.team.is_some());
+        before != self.departments.len() + self.units.len()
+    }
+
+    /// Writes a team's place: replaces the one of its id, or adds it, in the place this shape keeps it
+    /// (`teams`, or a unit with a harness, which keeps the head the unit already has). Every command that changes
+    /// a team goes through it.
+    pub fn put_team(&mut self, team: TeamPlace) {
+        if !self.is_in_units() {
+            match self.teams.iter_mut().find(|one| one.id == team.id) {
+                Some(one) => *one = team,
+                None => self.teams.push(team),
+            }
+            return;
+        }
+        let head = self
+            .units
+            .iter()
+            .find(|one| one.id == team.id)
+            .and_then(|one| one.head.clone());
+        let unit = OrgUnit::new(team.id.clone(), team.label)
+            .with_parent(team.department)
+            .with_head(head)
+            .with_team(team.node)
+            .with_plan(team.plan);
+        match self.units.iter_mut().find(|one| one.id == unit.id) {
+            Some(one) => *one = unit,
+            None => self.units.push(unit),
+        }
+    }
+
+    /// Takes the team of this id out; whether there was one.
+    pub fn drop_team(&mut self, id: &Id) -> bool {
+        let before = self.teams.len() + self.units.len();
+        self.teams.retain(|one| &one.id != id);
+        self.units.retain(|one| &one.id != id || one.team.is_none());
+        before != self.teams.len() + self.units.len()
     }
 
     /// The same definition with these units, in a definition written in units (its `shape` is set by `lift`).
