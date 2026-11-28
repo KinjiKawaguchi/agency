@@ -40,6 +40,7 @@ pub mod tickets;
 pub mod timestamp;
 pub mod usage;
 pub mod view;
+pub mod wire;
 
 pub use device::{DeviceChange, DeviceOp};
 pub use envelope::{Envelope, EnvelopeKind, Payload};
