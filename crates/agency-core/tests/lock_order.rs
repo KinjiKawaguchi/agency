@@ -5,11 +5,12 @@
 use std::path::Path;
 
 /// The sources whose functions take both locks.
-const WRITERS: [&str; 6] = [
+const WRITERS: [&str; 7] = [
     "src/claims.rs",
     "src/devices.rs",
     "src/invites.rs",
-    "src/orgs.rs",
+    "src/orgs/lifecycle.rs",
+    "src/orgs/receive.rs",
     "src/pending_root.rs",
     "src/seats.rs",
 ];

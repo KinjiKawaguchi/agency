@@ -515,6 +515,13 @@ pub trait Peers: Send + Sync {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<Activity, PeerError>;
+    /// The reader's own entries of a team's conversations, from the node it runs on.
+    async fn get_conversations(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_proto::conversation::ConversationFeed, PeerError>;
     /// A team's delivery evaluation, from the node it runs on.
     async fn get_evaluation(
         &self,

@@ -169,6 +169,16 @@ impl<P: Peers> Peers for TimedPeers<P> {
         self.call("peer get_activity", node, read).await
     }
 
+    async fn get_conversations(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_proto::conversation::ConversationFeed, PeerError> {
+        let read = self.inner.get_conversations(node, path, auth);
+        self.call("peer get_conversations", node, read).await
+    }
+
     async fn get_evaluation(
         &self,
         node: &str,

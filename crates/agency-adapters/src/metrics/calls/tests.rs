@@ -78,6 +78,14 @@ impl Peers for FakePeers {
     async fn get_activity(&self, _: &str, _: &str, _: &ReadAuth) -> Result<Activity, PeerError> {
         self.fail().await
     }
+    async fn get_conversations(
+        &self,
+        _: &str,
+        _: &str,
+        _: &ReadAuth,
+    ) -> Result<agency_proto::conversation::ConversationFeed, PeerError> {
+        self.fail().await
+    }
     async fn get_evaluation(
         &self,
         _: &str,
