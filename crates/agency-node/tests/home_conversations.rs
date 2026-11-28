@@ -251,3 +251,66 @@ async fn a_feed_that_fails_its_check_is_dropped_whole_and_a_refusal_is_told_in_t
         error.message
     );
 }
+
+#[tokio::test]
+async fn the_replies_are_listed_oldest_first_across_teams() {
+    let (alice, bob, memory, phone) = remote().await;
+    answered(&alice, &bob, &memory, &phone).await;
+    read_team_node(&alice.node, &id("acme"), &id("web"))
+        .await
+        .unwrap();
+    let web = kept(&alice)
+        .into_iter()
+        .find(|record| matches!(record.entry, RecordEntry::Reply { .. }))
+        .unwrap();
+    // A held reply in app, a team listed before web, an hour later than web's.
+    let later =
+        agency_proto::clock::parse(&web.at).unwrap() + agency_proto::clock::Duration::hours(1);
+    let app = ConversationRecord {
+        at: agency_proto::clock::format(later),
+        seq: 0,
+        entry: RecordEntry::Held {
+            id: "h-1".into(),
+            in_reply_to: vec![],
+        },
+        ..web.clone()
+    };
+    store(&alice.node, &id("acme"), &id("app"), vec![app]).unwrap();
+    let replies: Vec<(String, String, bool)> = replies_for(&alice.node)
+        .into_iter()
+        .map(|reply| (reply.team.to_string(), reply.id, reply.is_held))
+        .collect();
+    assert_eq!(
+        replies,
+        [
+            ("web".into(), "r-1".into(), false),
+            ("app".into(), "h-1".into(), true)
+        ],
+        "by the time each carries, not by team"
+    );
+}
+
+#[tokio::test]
+async fn a_read_that_keeps_a_reply_runs_the_push_pass_and_one_that_keeps_none_does_not() {
+    use agency_core::conversations::tell_of_replies;
+    let (alice, bob, memory, phone) = remote().await;
+    answered(&alice, &bob, &memory, &phone).await;
+    let read = read_team_node(&alice.node, &id("acme"), &id("web"))
+        .await
+        .unwrap();
+    assert_eq!(read.replies, 1);
+    assert!(
+        tell_of_replies(&alice.node, &read).await.unwrap().is_some(),
+        "the push pass ran"
+    );
+    let again = read_team_node(&alice.node, &id("acme"), &id("web"))
+        .await
+        .unwrap();
+    assert!(
+        tell_of_replies(&alice.node, &again)
+            .await
+            .unwrap()
+            .is_none(),
+        "nothing new, no pass"
+    );
+}

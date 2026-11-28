@@ -82,3 +82,15 @@ pub async fn agent_label(node: &Node, org: &Id, team: &Id, talk_with: &str) -> O
         .find(|person| person.talk_target() == Some(talk_with))
         .map(|person| printable(&person.label))
 }
+
+/// Runs the push pass when a read kept a reply, so that the member is told within seconds rather than at the next pass;
+/// `None` when it kept none (a delivery alone tells nobody).
+pub async fn tell_of_replies(
+    node: &Node,
+    read: &super::RuntimeRead,
+) -> crate::error::Result<Option<crate::push::Pass>> {
+    if read.replies == 0 {
+        return Ok(None);
+    }
+    crate::push::notify_waiting(node).await.map(Some)
+}

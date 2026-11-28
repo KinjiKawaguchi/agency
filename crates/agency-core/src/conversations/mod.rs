@@ -15,7 +15,7 @@ pub(crate) use keep::{apply_here, refused_here, settled};
 pub use keep::{keep_message, Kept, MOST_WAITING_PER_TEAM};
 
 pub use feed::{feed_of, member_feed, FeedAsked};
-pub use replies::{agent_label, replies_for, ReplyRead};
+pub use replies::{agent_label, replies_for, tell_of_replies, ReplyRead};
 pub use runtime_read::{
     cadence, due_wait, merge_runtime, read_runtime, Cadence, Merged, RuntimeRead,
     FAILED_WAITS_SECONDS, FLOOR_SECONDS,
