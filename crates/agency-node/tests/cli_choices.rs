@@ -1,5 +1,5 @@
 //! The CLI's choices that decide what a node does: `init --no-local-clients`, the state directory a team on this
-//! node needs, and `join`'s confirmation. Each is run through the `agency` binary, as the owner types it.
+//! node needs, and the confirmations of `join` and `device-add`, which take no answer from a pipe. Each is run through the `agency` binary, as the owner types it.
 mod common;
 
 use agency_adapters::files::DataDir;
@@ -170,6 +170,7 @@ async fn join_asks_before_it_joins_unless_told_yes() {
         assert!(!is_member(&dir), "{name} did not join");
     }
 
+    // A "y" from a pipe is no answer: any process of this OS user could type it for the person.
     let dave = root.path().join("dave");
     assert!(init(&dave, "dave", &[]).status.success());
     let output = agency_async(
@@ -178,8 +179,13 @@ async fn join_asks_before_it_joins_unless_told_yes() {
         Some("y\n".into()),
     )
     .await;
-    assert!(output.status.success(), "{}", text(&output.stderr));
-    assert!(is_member(&dave), "y joins");
+    assert!(!output.status.success(), "a piped y does not join");
+    assert!(
+        text(&output.stdout).contains("taken only when it is typed at a terminal"),
+        "it says why: {}",
+        text(&output.stdout)
+    );
+    assert!(!is_member(&dave), "dave did not join");
 
     let erin = root.path().join("erin");
     assert!(init(&erin, "erin", &[]).status.success());
@@ -192,4 +198,121 @@ async fn join_asks_before_it_joins_unless_told_yes() {
         text(&output.stdout)
     );
     assert!(is_member(&erin), "--yes joins without an answer");
+}
+
+#[test]
+fn device_add_takes_no_answer_from_a_pipe() {
+    let root = TempDir::new().unwrap();
+    let dir = root.path().join("alice");
+    assert!(init(&dir, "alice", &[]).status.success());
+    let org = agency(
+        &dir,
+        &["org-create", "--org", "acme", "--label", "Acme"],
+        None,
+    );
+    assert!(org.status.success(), "{}", text(&org.stderr));
+    let requested = || {
+        let opened =
+            agency_node::open(DataDir::new(dir.clone()), agency_node::Overrides::default())
+                .unwrap();
+        agency_core::devices::pending_requests(&opened.node)
+            .unwrap()
+            .len()
+    };
+    {
+        let opened =
+            agency_node::open(DataDir::new(dir.clone()), agency_node::Overrides::default())
+                .unwrap();
+        let input = agency_proto::client::DeviceRequestInput {
+            label: "Phone".into(),
+            public_key: agency_proto::AccountKey::generate().public(),
+        };
+        agency_core::devices::request_device(&opened.node, input).unwrap();
+    }
+    assert_eq!(requested(), 1);
+
+    let output = agency(&dir, &["device-add"], Some("y\n"));
+    assert!(
+        text(&output.stdout).contains("taken only when it is typed at a terminal"),
+        "it says why: {}",
+        text(&output.stdout)
+    );
+    assert!(
+        !text(&output.stdout).contains("added"),
+        "{}",
+        text(&output.stdout)
+    );
+    assert_eq!(requested(), 1, "the request still waits: nothing was added");
+}
+
+#[test]
+fn root_sign_takes_no_answer_from_a_pipe_and_lists_the_key_it_would_sign() {
+    use agency_core::pending_root::{PendingRootChange, RootChange};
+    use agency_proto::{AccountKey, Device, DeviceChange, DeviceOp, Kind, Signed, Timestamp};
+    let root = TempDir::new().unwrap();
+    let dir = root.path().join("alice");
+    assert!(init(&dir, "alice", &[]).status.success());
+    let org = agency(
+        &dir,
+        &["org-create", "--org", "acme", "--label", "Acme"],
+        None,
+    );
+    assert!(org.status.success(), "{}", text(&org.stderr));
+    let open =
+        || agency_node::open(DataDir::new(dir.clone()), agency_node::Overrides::default()).unwrap();
+    let version = || {
+        open()
+            .node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .body
+            .version
+    };
+    let before = version();
+
+    // A device change held for the root, as a root key that asks for presence holds one.
+    let phone = AccountKey::generate();
+    let now = agency_proto::clock::format(agency_proto::clock::OffsetDateTime::now_utc());
+    let change = DeviceChange {
+        org: id("acme"),
+        account: id("alice"),
+        op: DeviceOp::Add {
+            device: Box::new(Device {
+                id: phone.public().device_id(),
+                label: "Phone".into(),
+                public_key: phone.public(),
+                added_at: Timestamp::parse(&now).unwrap(),
+            }),
+        },
+        at: Timestamp::parse(&now).unwrap(),
+    };
+    let signed = Signed::sign(Kind::Device, change, phone.public().device_id(), &phone).unwrap();
+    let held = PendingRootChange {
+        id: "held-phone".into(),
+        org: id("acme"),
+        received_at: now,
+        order: 1,
+        change: RootChange::Device {
+            change: Box::new(signed),
+        },
+        signed_version: None,
+    };
+    open().node.store().put_pending_root(&held).unwrap();
+
+    let output = agency(&dir, &["root-sign"], Some("y\n"));
+    let said = text(&output.stdout);
+    assert!(
+        said.contains("taken only when it is typed at a terminal"),
+        "it says why: {said}"
+    );
+    let line = format!(
+        "  held-phone  add device Phone for alice (pairing code {})  (asked ",
+        phone.public().pairing_code()
+    );
+    assert!(said.contains(&line), "the listing names the key: {said}");
+    assert!(!said.contains("Signed:"), "{said}");
+    let still = agency_core::pending_root::waiting(&open().node).unwrap();
+    assert_eq!(still.len(), 1, "the change still waits");
+    assert_eq!(version(), before, "the org's version did not move");
 }
