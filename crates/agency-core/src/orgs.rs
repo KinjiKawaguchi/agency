@@ -535,6 +535,31 @@ pub fn addressees_that_sign_nothing(node: &Node) -> Vec<UnknownAddressee> {
     found
 }
 
+/// The teams this node hosts whose owner is an account that only hosts teams: the requests that go to the owner are
+/// then answered by no one, which `agency status` says.
+pub fn teams_owned_by_node_accounts(node: &Node) -> Vec<(Id, Id, Id)> {
+    let config = node.config();
+    config
+        .teams
+        .iter()
+        .filter(|hosted| {
+            node.store().load_org(&hosted.org).is_some_and(|doc| {
+                doc.body
+                    .people
+                    .iter()
+                    .any(|one| one.id == hosted.owner && one.is_node())
+            })
+        })
+        .map(|hosted| {
+            (
+                hosted.org.clone(),
+                hosted.team.clone(),
+                hosted.owner.clone(),
+            )
+        })
+        .collect()
+}
+
 /// The org definition for a member's signed read, or for anyone with an open invite code.
 pub fn read_definition(
     node: &Node,

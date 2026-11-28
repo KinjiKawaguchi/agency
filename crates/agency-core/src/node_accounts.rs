@@ -9,6 +9,27 @@ use agency_proto::org::SignedOrg;
 use agency_proto::org_units::MemberKind;
 use agency_proto::Id;
 
+/// A team this node hosts whose owner is `member` would have its owner's requests go to someone who signs nothing,
+/// so an owner of a team here is not made a node account. The teams on other nodes are their own nodes' to say
+/// (`agency status` there warns of it).
+fn refuse_an_owner(node: &Node, org: &Id, member: &Id) -> Result<()> {
+    let config = node.config();
+    let owned = config
+        .teams
+        .iter()
+        .find(|hosted| &hosted.org == org && &hosted.owner == member);
+    match owned {
+        Some(hosted) => Err(Error::new(
+            ErrorKind::Conflict,
+            format!(
+                "{member} owns team {org}/{} on this node, and a node account answers nothing: give the team another owner first",
+                hosted.team
+            ),
+        )),
+        None => Ok(()),
+    }
+}
+
 /// On the root key's node: signs the version in which `member` is an account that only hosts teams (`is_node`), or a
 /// person again. Refused for an org written with departments and teams, which has no such accounts; for a member the
 /// org does not have; and when the member already is what is asked. Whatever the definition's rules refuse for a
@@ -38,6 +59,9 @@ pub fn set_node(node: &Node, org: &Id, member: &Id, is_node: bool) -> Result<Sig
             ));
         }
         person.kind = is_node.then_some(MemberKind::Node);
+        if is_node {
+            refuse_an_owner(node, org, member)?;
+        }
         Ok(())
     })
 }

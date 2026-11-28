@@ -120,6 +120,20 @@ async fn an_account_with_a_device_or_the_roots_account_is_not_a_node() {
         .unwrap()
         .id
         .clone();
+    // The root's person owns the team here too, which is refused on its own; bob owns it for this case.
+    alice
+        .node
+        .update_config(|config| {
+            let team = config.teams.remove(0);
+            let owned = agency_core::config::HostedTeam::new(
+                team.org.clone(),
+                team.team.clone(),
+                id("bob"),
+                team.runtime.clone(),
+            );
+            config.teams.insert(0, owned);
+        })
+        .unwrap();
     let refused = set_node(&alice.node, &acme(), &person, true).unwrap_err();
     assert!(refused.message.contains("root"), "{}", refused.message);
 }
@@ -177,4 +191,73 @@ async fn a_request_addressed_to_an_agent_goes_to_the_teams_owner() {
     let warned = orgs::addressees_that_sign_nothing(&alice.node);
     let names: Vec<&str> = warned.iter().map(|one| one.name.as_str()).collect();
     assert_eq!(names, ["planner"]);
+}
+
+#[tokio::test]
+async fn a_member_added_as_a_node_account_is_said_as_one() {
+    let (alice, _) = alice().await;
+    move_to_units(&alice);
+    let before = current(&alice).body;
+    let key = agency_proto::AccountKey::from_seed([0x21; 32]).public();
+    let doc = orgs::amend(&alice.node, &acme(), |body| {
+        let mut host = agency_proto::Person::new(id("host"), "Host", id("host"), key);
+        host.kind = Some(agency_proto::org_units::MemberKind::Node);
+        body.people.push(host);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(
+        every_change(&before, &doc.body),
+        ["add member host (Host) as an account that only hosts teams"]
+    );
+}
+
+#[tokio::test]
+async fn the_owner_of_a_team_here_is_not_made_a_node_account_and_one_elsewhere_is_warned_of() {
+    let (alice, _bob) = with_bob().await;
+    alice
+        .node
+        .update_config(|config| {
+            let at = 0;
+            let team = config.teams.remove(at);
+            let owned = agency_core::config::HostedTeam::new(
+                team.org.clone(),
+                team.team.clone(),
+                id("bob"),
+                team.runtime.clone(),
+            );
+            config.teams.insert(at, owned);
+        })
+        .unwrap();
+    let refused = set_node(&alice.node, &acme(), &id("bob"), true).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Conflict, "{refused:?}");
+    assert!(
+        refused.message.contains("owns team acme/app"),
+        "{}",
+        refused.message
+    );
+    assert!(current(&alice)
+        .body
+        .member(&id("bob"))
+        .is_some_and(|bob| !bob.is_node()));
+    assert!(
+        orgs::teams_owned_by_node_accounts(&alice.node).is_empty(),
+        "a person owning a team is no warning"
+    );
+
+    // The same org as another node has it, where the mark came from the root: the warning names the team.
+    orgs::amend(&alice.node, &acme(), |body| {
+        let bob = body
+            .people
+            .iter_mut()
+            .find(|one| one.id == id("bob"))
+            .unwrap();
+        bob.kind = Some(agency_proto::org_units::MemberKind::Node);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(
+        orgs::teams_owned_by_node_accounts(&alice.node),
+        [(acme(), id("app"), id("bob"))]
+    );
 }

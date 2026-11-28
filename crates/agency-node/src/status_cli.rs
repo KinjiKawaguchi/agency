@@ -179,6 +179,11 @@ pub fn warn_unknown_addressees(node: &Node, write: impl Fn(String)) {
             unknown.org, unknown.team, unknown.name, unknown.id, unknown.org, unknown.name
         ));
     }
+    for (org, team, owner) in orgs::teams_owned_by_node_accounts(node) {
+        write(format!(
+            "team {org}/{team}: its owner {owner} is an account of org {org} that only hosts teams, which signs no decision, so the requests that go to the owner are answered by no one"
+        ));
+    }
     for silent in orgs::addressees_that_sign_nothing(node) {
         write(format!(
             "team {}/{}: the people entry \"{}\" names {}, an agent or an account of org {} that only hosts teams, which signs no decision, so a request addressed to {} goes to the team's owner",

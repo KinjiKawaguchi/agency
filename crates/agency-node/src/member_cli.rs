@@ -50,8 +50,13 @@ pub fn member_set(node: &Node, args: MemberSet) -> Result<()> {
     } else {
         "a person"
     };
+    let listed = if args.node {
+        "; it is listed apart from the people, as a node account"
+    } else {
+        ""
+    };
     println!(
-        "{member} of org {org} is {what} (version {})",
+        "{member} of org {org} is {what} (version {}){listed}",
         doc.body.version
     );
     Ok(())
