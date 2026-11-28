@@ -12,6 +12,7 @@ import { devices } from './devices'
 import { desk } from './desk'
 import { members } from './members'
 import { history } from './history'
+import { tickets } from './tickets'
 import { chart } from './chart'
 import { outcomes } from './outcomes'
 import { metrics } from './metrics'
@@ -37,6 +38,7 @@ export const en = {
   desk,
   members,
   history,
+  tickets,
   chart,
   outcomes,
   metrics,
