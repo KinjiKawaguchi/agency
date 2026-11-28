@@ -21,6 +21,8 @@ pub enum ParcelBody {
     Org(Box<SignedOrg>),
     /// For the org's root node.
     Device(Box<Signed<DeviceChange>>),
+    /// A member's message to an agent, for the team's node (or this node's own runtime).
+    Message(Box<Signed<agency_proto::Message>>),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -65,6 +67,7 @@ impl Parcel {
                     .to_owned()
             }
             ParcelBody::Device(change) => sha256_hex(change.signature.as_bytes())[..32].to_owned(),
+            ParcelBody::Message(signed) => signed.body.id.as_str().to_owned(),
         };
         Self {
             id,
@@ -93,8 +96,11 @@ pub fn is_retryable(status: u16) -> bool {
 
 /// Whether the parcel is a decision for a team this node runs, which the node applies itself.
 fn is_applied_here(node: &Node, parcel: &Parcel) -> bool {
-    matches!(&parcel.body, ParcelBody::Envelope(signed)
-        if node.runs_here(&signed.body.org, &signed.body.team))
+    match &parcel.body {
+        ParcelBody::Envelope(signed) => node.runs_here(&signed.body.org, &signed.body.team),
+        ParcelBody::Message(signed) => node.runs_here(&signed.body.org, &signed.body.team),
+        ParcelBody::Org(_) | ParcelBody::Device(_) => false,
+    }
 }
 
 async fn send(node: &Node, parcel: &Parcel) -> Outcome {
@@ -121,6 +127,18 @@ async fn send(node: &Node, parcel: &Parcel) -> Outcome {
             .post_device_change(&parcel.to, &routes::devices(&change.body.org), change)
             .await
             .map(|_| ()),
+        ParcelBody::Message(signed) if is_applied_here(node, parcel) => {
+            return crate::conversations::apply_here(node, signed).await;
+        }
+        ParcelBody::Message(signed) => {
+            node.peers()
+                .post_message(
+                    &parcel.to,
+                    &routes::messages(&signed.body.org, &signed.body.team),
+                    signed,
+                )
+                .await
+        }
     };
     outcome_of(sent)
 }
@@ -188,6 +206,7 @@ pub(crate) fn settle(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result<
             })?;
         }
     }
+    crate::conversations::settled(node, parcel, outcome)?;
     Ok(())
 }
 
@@ -244,6 +263,7 @@ fn staleness(
             (!is_placed && is_older_than_a_waiting_one).then_some(Stale::Superseded)
         }
         ParcelBody::Device(_) => None,
+        ParcelBody::Message(signed) => signed.body.is_expired(node.now()).then_some(Stale::Expired),
     }
 }
 
@@ -297,6 +317,9 @@ pub async fn deliver_due(node: &Node) -> Result<Vec<Outcome>> {
 fn lane(node: &Node, parcel: &Parcel) -> String {
     match &parcel.body {
         ParcelBody::Envelope(signed) if is_applied_here(node, parcel) => {
+            format!("{} {}/{}", parcel.to, signed.body.org, signed.body.team)
+        }
+        ParcelBody::Message(signed) if is_applied_here(node, parcel) => {
             format!("{} {}/{}", parcel.to, signed.body.org, signed.body.team)
         }
         _ => parcel.to.clone(),

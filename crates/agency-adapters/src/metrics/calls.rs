@@ -246,6 +246,16 @@ impl<P: Peers> Peers for TimedPeers<P> {
         self.call("peer post_envelope", node, send).await
     }
 
+    async fn post_message(
+        &self,
+        node: &str,
+        path: &str,
+        message: &Signed<agency_proto::Message>,
+    ) -> Result<(), PeerError> {
+        let send = self.inner.post_message(node, path, message);
+        self.call("peer post_message", node, send).await
+    }
+
     async fn post_definition(
         &self,
         node: &str,

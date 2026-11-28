@@ -435,6 +435,27 @@ async fn post_envelope(
     respond(&fed, &method, &uri, result)
 }
 
+/// A member's message to an agent of a team on this node, from the member's home node: checked by the team's node
+/// before its runtime sees a word (`conversations::accept_message`), refused like an unknown team until its signature is.
+async fn post_message(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path((org, team)): Path<(String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let result = async {
+        let (org, team) = (parse_id(&org)?, parse_id(&team)?);
+        let signed: Signed<agency_proto::Message> = parse_body(&bytes)?;
+        agency_core::conversations::accept_message(&fed.node, &org, &team, signed).await
+    };
+    let result = result.await.map(|accepted| match accepted {
+        Accepted::Applied => json!({ "taken": true }),
+        Accepted::Duplicate => json!({ "duplicate": true }),
+    });
+    respond(&fed, &method, &uri, result)
+}
+
 /// The federation routes, logging hidden refusals to the node's standard error.
 pub fn router(node: Arc<Node>) -> Router {
     router_with_log(node, RefusalLog::to_stderr())
@@ -461,6 +482,7 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
         .route("/fed/v1/teams/{org}/{team}/effort", get(get_effort))
         .route("/fed/v1/teams/{org}/{team}/tickets", get(get_tickets))
         .route("/fed/v1/teams/{org}/{team}/envelopes", post(post_envelope))
+        .route("/fed/v1/teams/{org}/{team}/messages", post(post_message))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(Arc::new(Fed { node, refusals }))
 }
