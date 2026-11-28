@@ -234,15 +234,41 @@ describe('writing to an agent', () => {
   })
 
   describe('where this device keeps its key', () => {
-    it('says so up front, before anything is typed, for a device whose key is in a file: a device that said nothing counts as a file', async () => {
+    const lead = (takesCustody?: readonly string[]) => ({
+      org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'Lead', isAwaitingReply: false,
+      ...(takesCustody === undefined ? {} : { takesCustody }),
+    })
+    const listing = (...agents: unknown[]) => ({ conversationAnswers: { list: { agents, unavailable: [] } } })
+
+    it('names what the team takes, before anything is typed, when this device’s key is not one of them: a device that said nothing counts as a file', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
-      expect(await screen.findByRole('note')).toHaveTextContent('This device keeps its key in a file.')
+      expect(await screen.findByRole('note')).toHaveTextContent('This team takes messages only from a key kept in hardware. This device’s key is kept in a file')
       expect(screen.getByRole('textbox', { name: 'Message to Lead' })).toHaveValue('')
     })
 
-    it('says so for a key a browser keeps in its profile', async () => {
-      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'browser' }), enrolled: true })
-      expect(await screen.findByRole('note')).toHaveTextContent('This browser keeps its key in its profile.')
+    it('names every custody the team takes', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, ...listing(lead(['hardware', 'browser'])) }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('only from a key kept in hardware or a browser profile. This device’s key is kept in a file')
+    })
+
+    it('says nothing when the team takes this device’s custody', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'browser', ...listing(lead(['browser'])) }), enrolled: true })
+      await field()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+      expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    })
+
+    it('takes the custodies of this agent’s team and not of another team’s agent with the same target', async () => {
+      const elsewhere = { ...lead(['file']), team: 'web' }
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, ...listing(elsewhere, lead(['hardware'])) }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('only from a key kept in hardware.')
+    })
+
+    it('says nothing for a hardware key when the list has no word of the agent', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware', ...listing() }), enrolled: true })
+      await field()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+      expect(screen.queryByRole('note')).not.toBeInTheDocument()
     })
 
     it('says nothing for a key kept in hardware', async () => {
@@ -250,6 +276,21 @@ describe('writing to an agent', () => {
       await field()
       await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
       expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    })
+
+    it('says that messages to the team are off when the node names no custody it takes, whatever the device’s key is kept in', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware', ...listing(lead()) }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('Messages to this team are off')
+    })
+
+    it('says the general thing for a key that is not in hardware when the list has no word of the agent', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, ...listing() }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('This device keeps its key in a file.')
+    })
+
+    it('says the general thing for a browser key when the list has no word of the agent', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'browser', ...listing() }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('This browser keeps its key in its profile.')
     })
 
     it('still lets the owner write: the note warns, it does not stop', async () => {

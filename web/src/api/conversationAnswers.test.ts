@@ -7,8 +7,22 @@ const list = (): { agents: Raw[]; unavailable: Raw[] } & Raw => structuredClone(
 const conversation = (): { entries: Raw[] } & Raw => structuredClone(conversationSample) as unknown as { entries: Raw[] } & Raw
 
 describe('the list of agents one can talk to', () => {
-  it('reads the node’s sample as it is', () => {
-    expect(readConversationList(listSample)).toEqual(listSample)
+  it('reads the node’s sample as it is, with no custody for the team that takes none', () => {
+    const read = readConversationList(listSample)
+    expect(read.agents.map((one) => one.takesCustody)).toEqual([['hardware'], ['hardware', 'browser'], []])
+    expect({ ...read, agents: read.agents.map(({ takesCustody: _custody, ...rest }) => rest) }).toEqual({
+      ...listSample,
+      agents: listSample.agents.map(({ takesCustody: _custody, ...rest }) => rest),
+    })
+  })
+
+  it('leaves out a custody it does not know, keeps the rest in the order of their rank, and takes a field left out as none', () => {
+    const answer = list()
+    answer.agents[0] = { ...answer.agents[0], takesCustody: ['file', 'quantum', 'hardware'] }
+    expect(readConversationList(answer).agents[0]?.takesCustody).toEqual(['hardware', 'file'])
+    expect(readConversationList(answer).agents[2]?.takesCustody).toEqual([])
+    answer.agents[0] = { ...answer.agents[0], takesCustody: 'hardware' }
+    expect(() => readConversationList(answer)).toThrow()
   })
 
   it('leaves out a state it does not know and never makes one up', () => {
