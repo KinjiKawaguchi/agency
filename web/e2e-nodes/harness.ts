@@ -1,0 +1,151 @@
+// Real nodes for end-to-end runs: a throwaway data directory and a port for each, the node's own commands to set an org up, `agency serve`, and
+// a stand-in for the harness's runtime (`fake-scrum.mjs`). Nothing here is the mock node: what a test does goes through the built node, the
+// web client it embeds, and the browser. The binary is `AGENCY_BIN` (the built `agency`, with `web/dist` embedded: build the web client first).
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+
+/** The node's binary: `AGENCY_BIN`, else the debug build of this checkout. */
+export const agencyBinary = (): string => {
+  const path = resolve(process.env.AGENCY_BIN ?? join(here, '../../target/debug/agency'))
+  if (!existsSync(path)) throw new Error(`the node's binary is not at ${path}: build it (cargo build -p agency-node, after npm run build) or set AGENCY_BIN`)
+  return path
+}
+
+/** A port nothing listens on now. */
+export function freePort(): Promise<number> {
+  return new Promise((done, fail) => {
+    const probe = createServer()
+    probe.once('error', fail)
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address()
+      probe.close(() => (typeof address === 'object' && address !== null ? done(address.port) : fail(new Error('no port'))))
+    })
+  })
+}
+
+export interface NodeSpec {
+  /** The node's account id and the label people see. */
+  account: string
+  label: string
+}
+
+export class TestNode {
+  readonly dir: string
+  readonly stateDir: string
+  readonly url: string
+  private serving: ChildProcess | undefined
+  private output = ''
+
+  private constructor(
+    readonly spec: NodeSpec,
+    readonly port: number,
+    private readonly root: string,
+  ) {
+    this.dir = join(root, 'node')
+    this.stateDir = join(root, 'runtime')
+    this.url = `http://127.0.0.1:${port}`
+  }
+
+  /** Makes a node: its account and configuration (`agency init`), with the stand-in runtime as its harness. Not serving yet. */
+  static create(spec: NodeSpec, port: number): TestNode {
+    const root = mkdtempSync(join(tmpdir(), `agency-e2e-${spec.account}-`))
+    const node = new TestNode(spec, port, root)
+    mkdirSync(node.stateDir, { recursive: true })
+    node.agency('init', '--account', spec.account, '--label', spec.label, '--url', node.url, '--listen', `127.0.0.1:${port}`, '--scrum', join(here, 'fake-scrum.mjs'))
+    return node
+  }
+
+  /** Runs one of the node's commands on this node's data directory and gives what it printed. A command that fails throws, with its output. */
+  agency(command: string, ...args: string[]): string {
+    const done = spawnSync(agencyBinary(), [command, '--dir', this.dir, ...args], { encoding: 'utf8' })
+    const text = `${done.stdout}${done.stderr}`
+    if (done.status !== 0) throw new Error(`agency ${command} failed (${done.status}): ${text}`)
+    return text
+  }
+
+  /** Creates an org this node holds the root key of, with a team that runs here under the stand-in runtime. */
+  createOrg(org: string, label: string, team: string, teamLabel: string): void {
+    this.agency('org-create', '--org', org, '--label', label)
+    this.agency('team-add', '--org', org, '--team', team, '--label', teamLabel, '--state-dir', this.stateDir)
+  }
+
+  /** The files of the stand-in runtime: what a test arranges for it, and what it recorded. */
+  arrange(name: string, value: unknown): void {
+    writeFileSync(join(this.stateDir, name), JSON.stringify(value))
+  }
+
+  recorded(name: string): unknown[] {
+    const path = join(this.stateDir, name)
+    return existsSync(path)
+      ? readFileSync(path, 'utf8')
+          .split('\n')
+          .filter((line) => line !== '')
+          .map((line) => JSON.parse(line) as unknown)
+      : []
+  }
+
+  /** Starts `agency serve` and waits until the Client API answers. */
+  async serve(): Promise<void> {
+    const child = spawn(agencyBinary(), ['serve', '--dir', this.dir], { stdio: ['ignore', 'pipe', 'pipe'] })
+    child.stdout.on('data', (chunk) => (this.output += String(chunk)))
+    child.stderr.on('data', (chunk) => (this.output += String(chunk)))
+    this.serving = child
+    const stopAt = Date.now() + 20_000
+    for (;;) {
+      if (child.exitCode !== null) throw new Error(`the node ${this.spec.account} stopped at start: ${this.output}`)
+      try {
+        if ((await fetch(`${this.url}/api/me`)).ok) return
+      } catch {
+        // Not listening yet.
+      }
+      if (Date.now() > stopAt) throw new Error(`the node ${this.spec.account} did not answer in 20 seconds: ${this.output}`)
+      await new Promise((wait) => setTimeout(wait, 100))
+    }
+  }
+
+  /** Stops the node and removes its directories; what it printed is kept for a failure to show. */
+  async stop(): Promise<string> {
+    const child = this.serving
+    if (child !== undefined && child.exitCode === null) {
+      child.kill('SIGINT')
+      await new Promise((done) => (child.exitCode !== null ? done(undefined) : child.once('exit', done)))
+    }
+    rmSync(this.root, { recursive: true, force: true })
+    return this.output
+  }
+
+  /**
+   * Approves the device that asked to be added, as the person does at the node's terminal: `agency device-add` takes a `y` only when it is typed at
+   * a terminal, so it runs under `script`, which gives it a pseudo-terminal (Linux, util-linux).
+   */
+  async approveDevice(): Promise<string> {
+    const run = spawn('script', ['-qec', `${agencyBinary()} device-add --dir ${this.dir}`, '/dev/null'], { stdio: ['pipe', 'pipe', 'pipe'] })
+    let text = ''
+    run.stdout.on('data', (chunk) => {
+      text += String(chunk)
+      if (/\[y\/N\] $/.test(text)) run.stdin.write('y\n')
+    })
+    run.stderr.on('data', (chunk) => (text += String(chunk)))
+    const status = await new Promise<number | null>((done) => run.once('exit', done))
+    if (status !== 0) throw new Error(`agency device-add failed (${status}): ${text}`)
+    return text
+  }
+}
+
+/**
+ * A running node with a team. What the stand-in runtime holds (`arranged`, a file name and its content each) is written before the node serves: a node
+ * keeps the view it read for up to a minute, so a file written later would not show at once.
+ */
+export async function startNode(spec: NodeSpec, arranged: Record<string, unknown> = {}, org = 'acme', team = 'app'): Promise<TestNode> {
+  const node = TestNode.create(spec, await freePort())
+  node.createOrg(org, 'Acme', team, 'App')
+  for (const [name, value] of Object.entries(arranged)) node.arrange(name, value)
+  await node.serve()
+  return node
+}
