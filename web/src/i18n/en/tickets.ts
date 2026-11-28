@@ -8,6 +8,7 @@ export const tickets = {
   empty: 'No team reports a ticket.',
   epics: 'Epics',
   withoutEpic: 'Tickets in no epic',
+  finished: (count: number) => `Finished epics (${count})`,
   priorities: { highest: 'Highest', high: 'High', medium: 'Medium', low: 'Low', deferred: 'Deferred', unknown: 'A priority this page does not know', none: 'No priority' },
   notHandedOut: 'Not handed out',
   fromEpic: (priority: string) => `${priority}, from its epic`,
