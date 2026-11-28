@@ -1,7 +1,11 @@
 //! Telling the teams of a shared repository apart: a team that names a board field and an option counts
 //! only the pull requests whose issue has that option (docs/protocol.md, "Evaluation").
 use super::facts::MergedPullRequest;
+use super::kinds::{classify, count, Kind};
+use super::period::Period;
 use crate::config::DeliveryConfig;
+use agency_proto::evaluation::{MergedCounts, WithoutTeamRepository};
+use std::collections::BTreeMap;
 
 /// The option of the board field `field` on the issues `pull_request` closes: the first one the board lists.
 /// The field's name and the option are compared without regard to case.
@@ -33,6 +37,39 @@ pub fn of_team(
         .filter(|one| {
             board_option(one, field)
                 .is_some_and(|option| option.trim().eq_ignore_ascii_case(value.trim()))
+        })
+        .collect()
+}
+
+/// The pull requests that merged in the period and count for no team of a shared repository, by repository
+/// name: those whose issue has no option at all in the team's board field (none when the team names no field).
+/// One whose issue has another option is that team's, not counted here, since this node cannot know the other
+/// teams and does not need to. The counts are a summary's: the types, and the reverts apart.
+pub fn without_team(
+    delivery: Option<&DeliveryConfig>,
+    pull_requests: &[MergedPullRequest],
+    period: &Period,
+) -> Vec<WithoutTeamRepository> {
+    let Some(field) = delivery.and_then(|delivery| delivery.team_field.as_deref()) else {
+        return vec![];
+    };
+    let mut found: BTreeMap<&str, (MergedCounts, u32)> = BTreeMap::new();
+    for one in pull_requests {
+        if !period.contains(one.merged_at) || board_option(one, field).is_some() {
+            continue;
+        }
+        let (merged, reverts) = found.entry(one.repo.as_str()).or_default();
+        match classify(&one.title, &one.body) {
+            Kind::Revert => *reverts += 1,
+            kind => count(merged, kind),
+        }
+    }
+    found
+        .into_iter()
+        .map(|(repo, (merged, reverts))| WithoutTeamRepository {
+            repo: repo.to_owned(),
+            merged,
+            reverts,
         })
         .collect()
 }

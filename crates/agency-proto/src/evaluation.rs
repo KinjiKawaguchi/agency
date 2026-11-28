@@ -24,6 +24,49 @@ pub struct MergedCounts {
     pub other: u32,
 }
 
+impl MergedCounts {
+    /// Adds `other`'s counts to these.
+    pub fn add(&mut self, other: &MergedCounts) {
+        self.feat += other.feat;
+        self.fix += other.fix;
+        self.refactor += other.refactor;
+        self.docs += other.docs;
+        self.test += other.test;
+        self.chore += other.chore;
+        self.other += other.other;
+    }
+
+    /// Every count together.
+    pub fn total(&self) -> u32 {
+        self.feat + self.fix + self.refactor + self.docs + self.test + self.chore + self.other
+    }
+}
+
+/// The pull requests of one repository that merged in the period and count for no team, because the team
+/// field of the board (docs/glossary.md, "Pull request without a team") has no option for them: the same
+/// counts as a summary, and the reverts apart as there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WithoutTeamRepository {
+    /// `owner/name`.
+    pub repo: String,
+    pub merged: MergedCounts,
+    pub reverts: u32,
+}
+
+/// The org's pull requests without a team: each once, whatever number of its teams share the repository. The
+/// totals are the sums of `byRepository`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OrgWithoutTeam {
+    pub merged: MergedCounts,
+    pub reverts: u32,
+    /// By repository name, in order.
+    pub by_repository: Vec<WithoutTeamRepository>,
+}
+
 /// One calendar day in the node's time zone.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -162,6 +205,14 @@ pub struct TeamEvaluation {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<RepositoryEvaluation>>", optional)]
     pub by_repository: Vec<RepositoryEvaluation>,
+    /// For a team that shares its repositories with others (its `delivery` names the board's team field), the
+    /// pull requests merged in the period that count for no team, by repository name, in order: they are in
+    /// no team's `summary`. With a team's own `merged` and `reverts` they add up, for each type, to every pull
+    /// request merged in those repositories. Left out when the team names no team field or none is without a
+    /// team.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<WithoutTeamRepository>>", optional)]
+    pub without_team: Vec<WithoutTeamRepository>,
 }
 
 fn is_zero(count: &u32) -> bool {
@@ -209,6 +260,12 @@ pub struct Evaluation {
     pub teams: Vec<TeamEvaluation>,
     /// Teams that could not answer, so that one of them does not blank the others.
     pub unavailable: Vec<TeamUnavailable>,
+    /// The org's pull requests without a team, each once: for every repository the teams' lists name, the list of
+    /// the first team (in the order of `teams`, which is the definition's) that lists it. Left out when no team
+    /// lists any, and in the answer of a team's own node, which is one team's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub without_team: Option<OrgWithoutTeam>,
 }
 
 fn valid_cost(cost: f64) -> bool {
@@ -477,6 +534,64 @@ fn check_by_repository(team: &TeamEvaluation) -> Result<(), String> {
     Ok(())
 }
 
+/// A list of repositories' pull requests without a team is well formed: few, written owner/name, in order, none
+/// twice, and none that has no pull request in it.
+fn check_without_team_list(found: &[WithoutTeamRepository]) -> Result<(), String> {
+    if found.len() > MAX_REPOSITORIES {
+        return Err("reported more repositories without a team than a report may hold".into());
+    }
+    if found.iter().any(|one| !is_repository(&one.repo)) {
+        return Err("reported a repository without a team that is not written owner/name".into());
+    }
+    if found.windows(2).any(|pair| pair[0].repo >= pair[1].repo) {
+        return Err("reported repositories without a team out of order or twice".into());
+    }
+    if found
+        .iter()
+        .any(|one| one.merged.total() == 0 && one.reverts == 0)
+    {
+        return Err("reported a repository without a team that has none".into());
+    }
+    Ok(())
+}
+
+/// The org's part: well formed, its totals the sums of its repositories, and each repository the one of the
+/// first team that lists it, with no repository of a team left out.
+fn check_org_without_team(answer: &Evaluation) -> Result<(), String> {
+    let mut expected: std::collections::BTreeMap<&String, &WithoutTeamRepository> =
+        std::collections::BTreeMap::new();
+    for team in &answer.teams {
+        for one in &team.without_team {
+            expected.entry(&one.repo).or_insert(one);
+        }
+    }
+    let Some(org) = &answer.without_team else {
+        return if expected.is_empty() {
+            Ok(())
+        } else {
+            Err("left out the pull requests without a team that its teams report".into())
+        };
+    };
+    check_without_team_list(&org.by_repository)?;
+    if org.by_repository.iter().ne(expected.values().copied()) {
+        return Err(
+            "reported pull requests without a team that are not the first team's for each repository".into(),
+        );
+    }
+    let mut merged = MergedCounts::default();
+    let mut reverts = 0;
+    for one in &org.by_repository {
+        merged.add(&one.merged);
+        reverts += one.reverts;
+    }
+    if merged != org.merged || reverts != org.reverts {
+        return Err(
+            "reported pull requests without a team that do not add up by repository".into(),
+        );
+    }
+    Ok(())
+}
+
 impl Evaluation {
     /// Checks that this is a well-formed report of the org and range that were asked for.
     pub fn check(&self, org: &Id, days: u32) -> Result<(), String> {
@@ -497,7 +612,9 @@ impl Evaluation {
             check_new_feature(&team.summary)?;
             check_participants(team, days)?;
             check_by_repository(team)?;
+            check_without_team_list(&team.without_team)?;
         }
+        check_org_without_team(self)?;
         Ok(())
     }
 }

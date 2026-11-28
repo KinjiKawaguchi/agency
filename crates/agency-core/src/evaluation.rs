@@ -3,7 +3,7 @@
 //! Nothing is stored here; a read of GitHub is kept for a short while by the adapter, not by this module.
 use crate::client::membership;
 use crate::config::HostedTeam;
-use crate::delivery::{attribute, evaluate, of_team, Input, Period};
+use crate::delivery::{attribute, evaluate, of_team, without_team, Input, Period};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::ports::{DeliveryError, PeerError};
@@ -11,11 +11,15 @@ use crate::read_auth::{sign_for_peer, verify_read_once, ReadAuth};
 use crate::routes;
 use crate::unseen;
 use crate::usage::check_days;
-use agency_proto::evaluation::{Evaluation, TeamUnavailable};
+use agency_proto::evaluation::{
+    Evaluation, MergedCounts, OrgWithoutTeam, TeamEvaluation, TeamUnavailable,
+    WithoutTeamRepository,
+};
 use agency_proto::org::TeamPlace;
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::usage::DEFAULT_USAGE_DAYS;
 use agency_proto::{Date, Id, Role, Timestamp};
+use std::collections::BTreeMap;
 
 /// The answer for a team that has no numbers: it is listed as unavailable, with the reason.
 fn unavailable(
@@ -36,6 +40,7 @@ fn unavailable(
             team: hosted.team.clone(),
             reason,
         }],
+        without_team: None,
     }
 }
 
@@ -109,6 +114,7 @@ pub async fn evaluate_hosted(
         Ok(facts) => facts,
         Err(DeliveryError(reason)) => return unavailable(node, hosted, &period, days, reason),
     };
+    let without_team = without_team(hosted.delivery.as_ref(), &facts.pull_requests, &period);
     let pull_requests = of_team(hosted.delivery.as_ref(), facts.pull_requests);
     let costs = daily_costs(node, hosted, days).await;
     let offset_minutes = i32::from(node.utc_offset().whole_minutes());
@@ -125,6 +131,7 @@ pub async fn evaluate_hosted(
         cost_by_day: &costs,
     };
     let mut team = evaluate(hosted.team.clone(), &input);
+    team.without_team = without_team;
     if let Some(report) = &participants {
         (team.participants, team.unattributed_merged) = attribute(report, &pull_requests, &period);
     }
@@ -136,6 +143,7 @@ pub async fn evaluate_hosted(
         generated_at: generated_at(node),
         teams: vec![team],
         unavailable: vec![],
+        without_team: None,
     }
 }
 
@@ -197,6 +205,7 @@ pub async fn org_evaluation(node: &Node, org: &Id, days: Option<u32>) -> Result<
         generated_at: generated_at(node),
         teams: vec![],
         unavailable: vec![],
+        without_team: None,
     };
     for place in doc.body.teams() {
         let one = match node.hosted(org, &place.id) {
@@ -214,7 +223,34 @@ pub async fn org_evaluation(node: &Node, org: &Id, days: Option<u32>) -> Result<
             }),
         }
     }
+    answer.without_team = org_without_team(&answer.teams);
     Ok(answer)
+}
+
+/// The org's pull requests without a team, each once: for every repository the teams list, the list of the first
+/// team (in the order of `teams`, the definition's) that lists it. Two teams that share a repository read the
+/// same pull requests, so the second list would count them again; their periods can differ by their nodes' time
+/// zones, and the count then follows the first team's period. `None` when no team lists any.
+fn org_without_team(teams: &[TeamEvaluation]) -> Option<OrgWithoutTeam> {
+    let mut by_repository: BTreeMap<&String, &WithoutTeamRepository> = BTreeMap::new();
+    for team in teams {
+        for one in &team.without_team {
+            by_repository.entry(&one.repo).or_insert(one);
+        }
+    }
+    if by_repository.is_empty() {
+        return None;
+    }
+    let (mut merged, mut reverts) = (MergedCounts::default(), 0);
+    for one in by_repository.values() {
+        merged.add(&one.merged);
+        reverts += one.reverts;
+    }
+    Some(OrgWithoutTeam {
+        merged,
+        reverts,
+        by_repository: by_repository.into_values().cloned().collect(),
+    })
 }
 
 /// The evaluation of a team on this node, for a signed read by a member of its org. The signature must
@@ -245,4 +281,81 @@ pub async fn hosted_evaluation(
         ));
     }
     Ok(evaluate_hosted(node, &hosted, check_days(days)?, &reader.id).await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::clock;
+
+    fn team(name: &str, lists: &[(&str, u32)]) -> TeamEvaluation {
+        let day = Date::parse("2026-11-24").unwrap();
+        let evaluation = crate::delivery::evaluate(
+            Id::parse(name).unwrap(),
+            &crate::delivery::Input {
+                now: clock::parse("2026-11-24T12:00:00Z").unwrap(),
+                offset: agency_proto::clock::UtcOffset::UTC,
+                days: 1,
+                pull_requests: &[],
+                runs: &[],
+                cost_by_day: &[],
+            },
+        );
+        let _ = day;
+        TeamEvaluation {
+            without_team: lists
+                .iter()
+                .map(|(repo, fixes)| WithoutTeamRepository {
+                    repo: (*repo).to_owned(),
+                    merged: MergedCounts {
+                        fix: *fixes,
+                        ..MergedCounts::default()
+                    },
+                    reverts: 0,
+                })
+                .collect(),
+            ..evaluation
+        }
+    }
+
+    fn fixes(org: &OrgWithoutTeam, repo: &str) -> u32 {
+        org.by_repository
+            .iter()
+            .find(|one| one.repo == repo)
+            .unwrap()
+            .merged
+            .fix
+    }
+
+    #[test]
+    fn two_teams_that_list_a_repository_differently_give_the_first_teams_list_in_the_definitions_order(
+    ) {
+        let first = team("app", &[("acme/app", 2), ("acme/web", 1)]);
+        let second = team("web", &[("acme/app", 5), ("acme/tools", 4)]);
+        let org = org_without_team(&[first.clone(), second.clone()]).unwrap();
+        assert_eq!(
+            fixes(&org, "acme/app"),
+            2,
+            "the first team's, not the larger"
+        );
+        assert_eq!(fixes(&org, "acme/web"), 1);
+        assert_eq!(
+            fixes(&org, "acme/tools"),
+            4,
+            "a repository only the second lists"
+        );
+        assert_eq!(org.merged.fix, 7, "each repository once");
+        // The other way round, the other list wins: it is the order, not the size.
+        let org = org_without_team(&[second, first]).unwrap();
+        assert_eq!(fixes(&org, "acme/app"), 5);
+        assert_eq!(org.merged.fix, 10);
+    }
+
+    #[test]
+    fn no_team_that_lists_a_repository_leaves_the_part_out() {
+        assert_eq!(
+            org_without_team(&[team("app", &[]), team("web", &[])]),
+            None
+        );
+    }
 }

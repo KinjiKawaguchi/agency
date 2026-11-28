@@ -288,5 +288,6 @@ pub fn evaluate(team: Id, input: &Input) -> TeamEvaluation {
         participants: vec![],
         unattributed_merged: 0,
         by_repository,
+        without_team: vec![],
     }
 }
