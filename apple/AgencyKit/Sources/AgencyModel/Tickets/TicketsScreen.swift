@@ -61,6 +61,9 @@ public struct TicketSection<Line: Equatable & Sendable & Identifiable>: Equatabl
 /// What the screen draws for one org, in order: the teams that are not here, the epics by priority, the finished epics folded, the
 /// tickets in no epic by priority.
 public struct TicketsScreenContent: Equatable, Sendable {
+    /// Said above the org's rows when they are not this refresh's: the earlier rows with when they were read and why they were not read again,
+    /// or, for an org never read, why it could not be. `nil` when the org was read now.
+    public let notice: String?
     /// The teams whose tickets are not here, with the node's reason: said first, so that a team that did not answer is never taken for one
     /// with nothing to do.
     public let missing: [String]
@@ -70,11 +73,13 @@ public struct TicketsScreenContent: Equatable, Sendable {
     public let finished: [EpicLine]
     public let looseSections: [TicketSection<TicketLine>]
 
-    /// Nothing to draw: no team reported an epic or a ticket.
-    public var isEmpty: Bool { epicSections.isEmpty && finished.isEmpty && looseSections.isEmpty }
+    /// No team reported an epic or a ticket. An org that could not be read is not empty: its notice says why.
+    public let isEmpty: Bool
 
     public init(_ org: OrgTickets) {
-        missing = org.answer.unavailable.map { Ja.Tickets.missing(team: $0.team, reason: $0.reason) }
+        notice = Self.notice(org)
+        isEmpty = org.isEmpty
+        missing = (org.answer?.unavailable ?? []).map { Ja.Tickets.missing(team: $0.team, reason: $0.reason) }
         epicSections = org.openEpics.map { group in
             TicketSection(group: group.group, title: Ja.Tickets.group(group.group), lines: group.items.map { EpicLine(team: $0.team, epic: $0.item) })
         }
@@ -83,5 +88,11 @@ public struct TicketsScreenContent: Equatable, Sendable {
         looseSections = org.withoutEpic.map { group in
             TicketSection(group: group.group, title: Ja.Tickets.group(group.group), lines: group.items.map { TicketLine(team: $0.team, ticket: $0.item) })
         }
+    }
+
+    private static func notice(_ org: OrgTickets) -> String? {
+        guard let failure = org.failure else { return nil }
+        guard let readAt = org.readAt, org.answer != nil else { return Ja.Tickets.unreadable(failure) }
+        return Ja.Tickets.stale(readAt: JaFormat.dateTime(readAt), reason: failure)
     }
 }
