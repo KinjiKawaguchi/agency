@@ -4,7 +4,7 @@ import { chartOf, largeChart } from './chart'
 
 describe('the charts the mock node serves', () => {
   it('serves the node’s own sample for the org it describes, a small chart for each org `moreOrgs` adds, and nothing for another', () => {
-    expect(chartOf('acme', 'sample')).toEqual(sample)
+    expect(chartOf('acme', 'sample')).toEqual({ ...sample, shape: 2 })
     expect(chartOf('nowhere', 'sample')).toBeUndefined()
     expect(chartOf('nowhere', 'large')).toBeUndefined()
     // The orgs `moreOrgs` adds have a chart the reader accepts, whole: a head, units that hold what the members say, and a line for each who reports.
@@ -37,5 +37,14 @@ describe('the charts the mock node serves', () => {
     expect(chart.members.find((member) => member.id === 'dept-1-team-1-lead')?.reportsTo).toBe('dept-1-head')
     expect(chart.members.find((member) => member.id === 'dept-1-head')?.reportsTo).toBe('alice')
     expect(chart.members.find((member) => member.id === 'alice')?.reportsTo).toBeUndefined()
+  })
+
+  it('says the shape of the org: in units for the sample, the large org and the partial one, and what the modes `shape1` and `noShape` say otherwise', () => {
+    for (const which of ['sample', 'large', 'partial'] as const) expect(chartOf('acme', which)?.shape, which).toBe(2)
+    expect(chartOf('acme', 'shape1')?.shape).toBe(1)
+    expect(chartOf('acme', 'noShape')).not.toHaveProperty('shape')
+    // Only the shape differs: the same units and members.
+    expect(chartOf('acme', 'shape1')?.units).toEqual(chartOf('acme', 'sample')?.units)
+    expect(chartOf('lab', 'noShape')?.members).toEqual(chartOf('lab', 'sample')?.members)
   })
 })

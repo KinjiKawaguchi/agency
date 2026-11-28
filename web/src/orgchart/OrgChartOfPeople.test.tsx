@@ -244,6 +244,68 @@ describe('where the chart of people and agents is not given', () => {
   })
 })
 
+describe('which org the chart of people and agents is for: one the node says is in units', () => {
+  it('is drawn for an org the node says is in units (shape 2), and the chart of departments and teams is not', async () => {
+    renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    expect(await screen.findByRole('region', { name: 'Product' })).toBeInTheDocument()
+    expect(screen.queryByText('Led by Alice')).not.toBeInTheDocument()
+    expect(document.querySelector('.orgchart')).toBeNull()
+  })
+
+  it.each([
+    ['shape 1', 'shape1'],
+    ['no shape at all, as a node that does not say it answers', 'noShape'],
+  ] as const)('is the chart of departments and teams for an org the node gives %s: what the runtimes say of its teams is kept', async (_name, chart) => {
+    renderApp({ path: '/org', node: createTestNode({ chart }), enrolled: true })
+    expect(await screen.findByText('Led by Alice')).toBeInTheDocument()
+    expect(await screen.findByText('4 agents, 2 working')).toBeInTheDocument()
+    expect(document.querySelector('.pc')).toBeNull()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says a failure, not the other chart, for an org that says a shape that is neither 1 nor 2: the node never says one, so the answer is refused', async () => {
+    const node = createTestNode({ chart: 'sample' })
+    const client = createApiClient(async (request) => {
+      const answer = await node.handle(request)
+      if (!/\/api\/orgs\/acme\/chart$/.test(new URL(request.url, 'http://mock.local').pathname)) return answer
+      return new Response(JSON.stringify({ ...((await answer.json()) as object), shape: 3 }), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    renderApp({ path: '/org', node, client, enrolled: true, retryDelays: [] })
+    expect(await screen.findByRole('alert')).toHaveTextContent('bad shape')
+    expect(screen.queryByText('Led by Alice')).not.toBeInTheDocument()
+  })
+})
+
+describe('which orgs the chart of every org is drawn for', () => {
+  it('is drawn the new way when every org it reads is in units', async () => {
+    renderApp({ path: '/org', node: createTestNode({ chart: 'sample', moreOrgs: true }), enrolled: true })
+    expect(await screen.findByRole('group', { name: 'Chart of every organization' })).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelectorAll('.pc-orgarea').length).toBe(3))
+    expect(document.querySelector('.orgchart')).toBeNull()
+  })
+
+  it.each([
+    ['shape 1', 'shape1'],
+    ['no shape', 'noShape'],
+  ] as const)('is the chart of departments and teams, as it is today, when the orgs are given with %s', async (_name, chart) => {
+    renderApp({ path: '/org', node: createTestNode({ chart, moreOrgs: true }), enrolled: true })
+    await waitFor(() => expect(document.querySelector('.orgchart.all')).not.toBeNull())
+    expect(document.querySelector('.pc-all')).toBeNull()
+  })
+
+  it('is the chart of departments and teams for all the orgs when one of them is not in units: one picture does not draw its orgs two ways', async () => {
+    const node = createTestNode({ chart: 'sample', moreOrgs: true })
+    const client = createApiClient(async (request) => {
+      const answer = await node.handle(request)
+      if (!/\/api\/orgs\/lab\/chart$/.test(new URL(request.url, 'http://mock.local').pathname)) return answer
+      return new Response(JSON.stringify({ ...((await answer.json()) as object), shape: 1 }), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    renderApp({ path: '/org', node, client, enrolled: true })
+    await waitFor(() => expect(document.querySelector('.orgchart.all')).not.toBeNull())
+    expect(document.querySelector('.pc-all')).toBeNull()
+  })
+})
+
 describe('the chart of every org, drawn the same way', () => {
   const everyOrg = (chart: 'sample' | 'partial' = 'sample') => createTestNode({ chart, moreOrgs: true })
 
