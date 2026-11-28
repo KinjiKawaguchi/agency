@@ -500,3 +500,42 @@ async fn a_team_may_take_browser_keys_when_its_owner_says_so() {
         Ok(Accepted::Applied)
     );
 }
+
+#[test]
+fn a_node_refuses_to_start_with_a_team_that_takes_messages_from_file_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = agency_adapters::files::DataDir::new(dir.path().join("node"));
+    data.create_key().unwrap();
+    let account = agency_core::config::Account {
+        id: id("alice"),
+        label: "ALICE".into(),
+    };
+    for (custody, wanted) in [
+        (
+            vec![agency_proto::Custody::Hardware, agency_proto::Custody::File],
+            "teams[0].talk.custody lists file",
+        ),
+        (vec![], "teams[0].talk.custody is empty"),
+    ] {
+        let mut config = agency_core::config::NodeConfig::new(
+            "http://127.0.0.1:1",
+            "127.0.0.1:1",
+            account.clone(),
+            "scrum",
+        );
+        let team = agency_core::config::HostedTeam::new(
+            id("acme"),
+            id("app"),
+            id("alice"),
+            agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]),
+        )
+        .with_talk_custody(custody);
+        config.teams = vec![team];
+        agency_core::ports::ConfigStore::save_config(&data, &config).unwrap();
+        let error = match agency_node::open(data.clone(), agency_node::Overrides::default()) {
+            Ok(_) => panic!("the node started"),
+            Err(error) => error.to_string(),
+        };
+        assert!(error.contains(wanted), "{error}");
+    }
+}

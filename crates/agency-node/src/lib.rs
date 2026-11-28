@@ -203,6 +203,10 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
                 .check(&format!("teams[{index}].delivery"))
                 .map_err(anyhow::Error::msg)?;
         }
+        if let Some(talk) = &team.talk {
+            talk.check(&format!("teams[{index}].talk"))
+                .map_err(anyhow::Error::msg)?;
+        }
     }
     config
         .federation

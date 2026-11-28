@@ -43,6 +43,24 @@ pub struct TalkSettings {
     pub custody: Vec<agency_proto::Custody>,
 }
 
+impl TalkSettings {
+    /// A team's `talk` as the node reads it: at least one custody, and never `file`, since a key in a file is one any
+    /// process of the node's OS user can read and sign with (`at` names the setting in the refusal).
+    pub fn check(&self, at: &str) -> Result<(), String> {
+        if self.custody.is_empty() {
+            return Err(format!(
+                "{at}.custody is empty: list hardware, and browser if it may write too"
+            ));
+        }
+        if self.custody.contains(&agency_proto::Custody::File) {
+            return Err(format!(
+                "{at}.custody lists file: a key in a file never writes to an agent"
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// The custodies a device may have to write to a team's agents when the team says nothing: the hardware only.
 pub const DEFAULT_TALK_CUSTODY: [agency_proto::Custody; 1] = [agency_proto::Custody::Hardware];
 
