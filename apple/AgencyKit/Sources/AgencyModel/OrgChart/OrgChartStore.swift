@@ -5,6 +5,10 @@ import Observation
 /// Where the org chart reads from: the home node's Client API. `NodeClient` is the real one.
 public protocol OrgChartSource: TeamSnapshotSource {
     func orgDefinition(org: String) async throws -> OrgDefinition
+    /// What the node says of itself, for the capability `orgChart`.
+    func about() async throws -> About
+    /// The org's chart of people and agents in units, as the node works it out; only a node that lists `orgChart` is asked.
+    func orgChart(org: String) async throws -> OrgChartAnswer
 }
 
 extension NodeClient: OrgChartSource {}
@@ -28,7 +32,7 @@ public final class OrgChartStore {
     /// does not make the screen unread again, so an account with nothing in it keeps saying so instead of going back to bars.
     public private(set) var hasAnswered = false
     /// The Access session ended: the sign-in has to run again before anything else works.
-    public private(set) var needsSignIn = false
+    public internal(set) var needsSignIn = false
     public private(set) var account: AccountRef?
     public private(set) var orgs: [OrgRef] = []
     /// What was chosen: `all`, or an org's id. Several orgs and no choice draws every one.
@@ -36,14 +40,22 @@ public final class OrgChartStore {
     /// The department the one-org chart is focused on.
     public private(set) var focus: String?
 
-    @ObservationIgnored private let source: any OrgChartSource
-    @ObservationIgnored private let retry: RetryPolicy
+    @ObservationIgnored let source: any OrgChartSource
+    @ObservationIgnored let retry: RetryPolicy
     @ObservationIgnored private let flight = SingleFlight()
     private var definitions: [String: OrgDefinition] = [:]
     private var definitionFailed: Set<String> = []
     private var teams: [String: Team] = [:]
     /// The `org/team` keys of the teams that are still being read.
     private var teamsLoading: Set<String> = []
+    /// What is known of each org's chart of people and agents; an org with no entry has not been asked.
+    var chartStates: [String: ChartState] = [:]
+    /// The units each org's chart draws folded; an org with no entry has the default fold until a unit is folded or opened.
+    var folds: [String: Set<String>] = [:]
+    @ObservationIgnored var nodeAbout: About?
+    /// The number of the latest read of each org's chart: an older read that finishes late says nothing.
+    @ObservationIgnored var chartReads: [String: Int] = [:]
+    @ObservationIgnored var chartTask: Task<Void, Never>?
 
     public init(source: any OrgChartSource, retry: RetryPolicy = .standard) {
         self.source = source
@@ -74,7 +86,7 @@ public final class OrgChartStore {
 
     /// The tree as a list of lines, each with how deep it sits.
     public var rows: [OrgChartRow] {
-        guard let account else { return [] }
+        guard let account, !usesChart else { return [] }
         if isAll {
             let drawn = OrgTreeBuilder.allOrgs(inputs, teams: Array(teams.values), viewerAccount: account.id, loading: teamsLoading)
             return OrgChartRow.allOrgs(account: account.label, orgs: drawn)
@@ -90,7 +102,9 @@ public final class OrgChartStore {
     public var isOrgUnavailable: Bool { !isAll && org.map { definitionFailed.contains($0.id) && definitions[$0.id] == nil } == true }
 
     /// Whether the one org's chart is still waiting for its definition.
-    public var isOrgLoading: Bool { !isAll && org.map { definitions[$0.id] == nil && !definitionFailed.contains($0.id) } == true }
+    public var isOrgLoading: Bool {
+        !isAll && !usesChart && chartState == .unavailable && org.map { definitions[$0.id] == nil && !definitionFailed.contains($0.id) } == true
+    }
 
     // MARK: Choosing
 
@@ -98,6 +112,7 @@ public final class OrgChartStore {
         guard value == Self.all ? orgs.count > 1 : orgs.contains(where: { $0.id == value }) else { return }
         selection = value
         focus = nil
+        startReadingChart()
     }
 
     /// Focuses the chart of one org on a department and what is below it; `nil` goes back to the whole org.
@@ -126,8 +141,10 @@ public final class OrgChartStore {
             definitions = definitions.filter { id, _ in me.orgs.contains { $0.id == id } }
             teamsLoading = keys.subtracting(teams.keys)
             async let definitionsRead: Void = readDefinitions(of: me.orgs)
+            async let chartRead: Void = readDrawnChart()
             await readTeams(of: me.orgs)
             await definitionsRead
+            await chartRead
             hasAnswered = true
             loading = .loaded
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {

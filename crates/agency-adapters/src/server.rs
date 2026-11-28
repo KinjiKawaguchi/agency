@@ -14,6 +14,7 @@ use agency_core::orgs::{read_definition, read_versions, receive};
 use agency_core::pending_root::join_answer;
 use agency_core::read_auth::ReadAuth;
 use agency_core::routes;
+use agency_core::tickets::hosted_tickets;
 use agency_core::unseen;
 use agency_core::usage::hosted_usage;
 use agency_core::views::hosted_view;
@@ -363,6 +364,22 @@ async fn get_evaluation(
     respond(&fed, &method, &uri, result.await)
 }
 
+/// The tickets of a team on this node, for a signed read by a member of its org. The signature covers the
+/// path, which has no query.
+async fn get_tickets(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path((org, team)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let result = async {
+        let (org, team) = (parse_id(&org)?, parse_id(&team)?);
+        hosted_tickets(&fed.node, &org, &team, &read_auth(&headers)).await
+    };
+    respond(&fed, &method, &uri, result.await)
+}
+
 /// The effort of a team on this node, for a signed read by a member of its org. The signature covers the
 /// path with its `days` query.
 async fn get_effort(
@@ -425,6 +442,7 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
         .route("/fed/v1/teams/{org}/{team}/activity", get(get_activity))
         .route("/fed/v1/teams/{org}/{team}/evaluation", get(get_evaluation))
         .route("/fed/v1/teams/{org}/{team}/effort", get(get_effort))
+        .route("/fed/v1/teams/{org}/{team}/tickets", get(get_tickets))
         .route("/fed/v1/teams/{org}/{team}/envelopes", post(post_envelope))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(Arc::new(Fed { node, refusals }))
