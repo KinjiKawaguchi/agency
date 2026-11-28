@@ -1,0 +1,119 @@
+//! The Client API's answers for conversations with agents, as the clients read them: the shared samples parse into the
+//! types and write back the same JSON, and a value the node does not know is left out, never written as a stand-in.
+use agency_proto::conversation_answers::{
+    Conversation, ConversationItem, ConversationList, MessageState,
+};
+use serde_json::Value;
+
+fn read(name: &str) -> Value {
+    let path = format!("{}/../../testdata/{name}", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+#[test]
+fn the_list_sample_is_read_and_written_back_as_it_is() {
+    let sample = read("conversation-list.sample.json");
+    let list: ConversationList = serde_json::from_value(sample.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&list).unwrap(), sample);
+    assert_eq!(list.agents.len(), 3);
+    assert_eq!(
+        list.unavailable.len(),
+        1,
+        "a team not read is said, not left out"
+    );
+}
+
+#[test]
+fn an_agent_whose_state_or_last_entry_is_not_known_has_none() {
+    let list: ConversationList =
+        serde_json::from_value(read("conversation-list.sample.json")).unwrap();
+    let designer = &list.agents[2];
+    assert!(designer.state.is_none() && designer.last.is_none() && designer.org_agent.is_none());
+    let written = serde_json::to_value(designer).unwrap();
+    for field in ["state", "last", "orgAgent"] {
+        assert!(
+            written.get(field).is_none(),
+            "{field} is left out, never null"
+        );
+    }
+}
+
+#[test]
+fn the_conversation_sample_is_read_and_written_back_as_it_is() {
+    let sample = read("conversation.client.sample.json");
+    let conversation: Conversation = serde_json::from_value(sample.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&conversation).unwrap(), sample);
+    let states: Vec<MessageState> = conversation
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            ConversationItem::Message { state, .. } => Some(*state),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        states,
+        [
+            MessageState::Refused,
+            MessageState::Expired,
+            MessageState::Delivered,
+            MessageState::Queued
+        ]
+    );
+}
+
+#[test]
+fn a_conversations_entries_are_oldest_first() {
+    let conversation: Conversation =
+        serde_json::from_value(read("conversation.client.sample.json")).unwrap();
+    let times: Vec<&str> = conversation
+        .entries
+        .iter()
+        .map(|entry| match entry {
+            ConversationItem::Message { at, .. }
+            | ConversationItem::Reply { at, .. }
+            | ConversationItem::Held { at, .. } => at.as_str(),
+        })
+        .collect();
+    let mut sorted = times.clone();
+    sorted.sort();
+    assert_eq!(
+        times, sorted,
+        "the sample is in the order a client draws it"
+    );
+}
+
+#[test]
+fn a_held_reply_has_no_text_and_one_not_read_yet_has_no_time() {
+    let conversation: Conversation =
+        serde_json::from_value(read("conversation.client.sample.json")).unwrap();
+    let held = serde_json::to_value(&conversation.entries[1]).unwrap();
+    assert_eq!(held["kind"], "held");
+    assert!(
+        held.get("text").is_none(),
+        "a held reply's text was never kept: {held}"
+    );
+
+    let mut not_read = read("conversation.client.sample.json");
+    not_read.as_object_mut().unwrap().remove("readAt");
+    let conversation: Conversation = serde_json::from_value(not_read).unwrap();
+    assert!(conversation.read_at.is_none());
+    assert!(serde_json::to_value(&conversation)
+        .unwrap()
+        .get("readAt")
+        .is_none());
+}
+
+#[test]
+fn a_list_with_every_team_read_says_so_with_an_empty_unavailable() {
+    let list = ConversationList {
+        agents: vec![],
+        unavailable: vec![],
+    };
+    let written = serde_json::to_value(&list).unwrap();
+    assert_eq!(
+        written,
+        serde_json::json!({ "agents": [], "unavailable": [] }),
+        "an empty list is said, never left out"
+    );
+}
