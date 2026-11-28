@@ -8,7 +8,7 @@ use agency_core::devices::{
 use agency_core::Node;
 use agency_proto::client::{DeviceChangeOutcome, DeviceRequestInput};
 use agency_proto::org::printable;
-use agency_proto::{AccountKey, Id, PublicKey};
+use agency_proto::{AccountKey, Id};
 use anyhow::{bail, Result};
 use clap::Args;
 
@@ -66,17 +66,11 @@ fn describe(label: &str, outcome: DeviceChangeOutcome, message: Option<String>) 
     }
 }
 
-/// Adds a device in every org the account belongs to, and says what happened in each. Returns whether
-/// some org needs one of the account's other devices to add it.
-async fn add_and_report(
-    node: &Node,
-    label: &str,
-    key: &PublicKey,
-    custody: Option<agency_proto::Custody>,
-    cli: Option<&DeviceSigner<'_>>,
-) -> bool {
+/// Says what adding the device `label` did in each org. Returns whether some org needs one of the account's other
+/// devices to add it.
+fn report(label: &str, added: Vec<(Id, Added)>) -> bool {
     let mut needs_device = false;
-    for (org, outcome) in add_device_kept(node, label, key, custody, cli).await {
+    for (org, outcome) in added {
         match outcome {
             Added::Done(result) => {
                 println!(
@@ -112,15 +106,15 @@ async fn add_cli_device(node: &Node, data: &DataDir) -> Result<()> {
         public.pairing_code()
     );
     // The CLI keeps its key in a file, and says so.
-    if add_and_report(
+    let added = add_device_kept(
         node,
         "CLI",
         &public,
         Some(agency_proto::Custody::File),
         None,
     )
-    .await
-    {
+    .await;
+    if report("CLI", added) {
         let input = DeviceRequestInput {
             label: "CLI".into(),
             public_key: public.clone(),
@@ -152,14 +146,10 @@ async fn add_requested_device(node: &Node, data: &DataDir) -> Result<()> {
             request.pairing_code
         );
         if crate::prompt::confirm(&question) {
-            add_and_report(
-                node,
+            report(
                 &request.label,
-                &request.public_key,
-                request.custody,
-                signer.as_ref(),
-            )
-            .await;
+                agency_core::devices::add_requested_device(node, request, signer.as_ref()).await,
+            );
         }
     }
     Ok(())
