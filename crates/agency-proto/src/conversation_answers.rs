@@ -51,6 +51,11 @@ pub struct TalkableAgent {
     pub last: Option<LastEntry>,
     /// A message of the account's was delivered, or waits, and no reply has come after it.
     pub is_awaiting_reply: bool,
+    /// The key custodies a device must have for the team's node to take its messages (the team's `talk.custody`), so
+    /// that a client says before anyone writes whether this device can. Left out while the team takes none: its
+    /// setting is wrong, and messages to its agents are off.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub takes_custody: Vec<crate::org::Custody>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
