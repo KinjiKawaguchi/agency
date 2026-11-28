@@ -57,7 +57,7 @@ describe('reading what the node answered', () => {
 })
 
 describe('the conversations with agents that are read for what is new', () => {
-  const agent = (talkWith: string, isAwaitingReply: boolean, team = 'app') => ({ org: 'acme', team, teamLabel: 'App', talkWith, label: talkWith, isAwaitingReply })
+  const agent = (talkWith: string, isAwaitingReply: boolean, team = 'app') => ({ org: 'acme', team, teamLabel: 'App', talkWith, label: talkWith, isAwaitingReply, takesCustody: ['hardware' as const] })
   const list: ConversationListAnswer = { agents: [agent('lead', false), agent('swe-1', true), agent('swe-1', true, 'web')], unavailable: [] }
 
   it('are those that await a reply, and the one on screen, each once', () => {
