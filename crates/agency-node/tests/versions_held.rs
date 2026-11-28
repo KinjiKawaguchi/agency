@@ -27,7 +27,8 @@ fn held_by_a_command(alice: &Running) -> Box<dyn Send> {
         .expect("the command takes it")
 }
 
-#[tokio::test]
+// More than one thread, so that a node that blocked a thread on the lock still lets the timeout below fire.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_join_while_a_command_holds_the_versions_is_refused_at_once_and_reads_go_on() {
     let (alice, _) = alice().await;
     let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
@@ -35,7 +36,13 @@ async fn a_join_while_a_command_holds_the_versions_is_refused_at_once_and_reads_
     let held = held_by_a_command(&alice);
 
     let started = Instant::now();
-    let refused = join(&bob.node, &link, |definition| definition.label == "Acme").await;
+    // Bounded, so that a node that waited on the lock again fails this test instead of hanging it.
+    let refused = tokio::time::timeout(
+        Duration::from_secs(5),
+        join(&bob.node, &link, |definition| definition.label == "Acme"),
+    )
+    .await
+    .expect("the join is answered while the command holds the lock");
     assert!(refused.is_err(), "{refused:?}");
     assert!(
         started.elapsed() < Duration::from_secs(2),
@@ -62,13 +69,19 @@ async fn a_join_while_a_command_holds_the_versions_is_refused_at_once_and_reads_
     );
 }
 
-#[tokio::test]
+// More than one thread, and the receive in a task of its own, so that a node that blocked on the lock fails the
+// test at the timeout instead of hanging it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_version_another_node_sends_while_a_command_holds_the_versions_is_answered_503() {
     let (alice, _) = alice().await;
     let current = alice.node.store().load_org(&acme()).unwrap();
     let held = held_by_a_command(&alice);
-    let refused = agency_core::orgs::receive(&alice.node, current)
+    let node = alice.node.clone();
+    let receiving = tokio::spawn(async move { agency_core::orgs::receive(&node, current).await });
+    let refused = tokio::time::timeout(Duration::from_secs(5), receiving)
         .await
+        .expect("answered while the command holds the lock")
+        .unwrap()
         .unwrap_err();
     assert_eq!(
         refused.kind,

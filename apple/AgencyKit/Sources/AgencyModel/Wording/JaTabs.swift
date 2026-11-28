@@ -11,5 +11,6 @@ extension Ja {
         public static let costs = "コスト"
         public static let devices = "端末"
         public static let orgChart = "組織図"
+        public static let tickets = "チケット"
     }
 }
