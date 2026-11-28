@@ -14,6 +14,7 @@ pub mod client;
 pub mod clients_seen;
 pub mod config;
 pub mod connectors;
+pub mod conversations;
 pub mod data_format;
 pub mod decisions;
 pub mod delivery;

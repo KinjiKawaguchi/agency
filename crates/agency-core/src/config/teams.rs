@@ -29,9 +29,67 @@ pub struct HostedTeam {
     /// Where the team's delivery numbers come from. Without it, the team has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivery: Option<DeliveryConfig>,
+    /// Messages from the team's owner to its agents. Without it, only a device whose key the hardware keeps writes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talk: Option<TalkSettings>,
 }
 
+/// How a team's node takes messages to its agents (docs/protocol.md, "Messages to agents").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TalkSettings {
+    /// The key custodies a writing device may have. `["hardware"]` while agents run as the node's OS user, since a
+    /// browser on that machine keeps its keys in a profile the same OS user can read; an owner may add `"browser"`.
+    pub custody: Vec<agency_proto::Custody>,
+}
+
+impl TalkSettings {
+    /// A team's `talk` as the node reads it: at least one custody, and never `file`, since a key in a file is one any
+    /// process of the node's OS user can read and sign with (`at` names the setting in the refusal).
+    pub fn check(&self, at: &str) -> Result<(), String> {
+        if self.custody.is_empty() {
+            return Err(format!(
+                "{at}.custody is empty (list hardware, and browser if it may write too)"
+            ));
+        }
+        if self.custody.contains(&agency_proto::Custody::File) {
+            return Err(format!(
+                "{at}.custody lists file (a key in a file never writes to an agent)"
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// The custodies a device may have to write to a team's agents when the team says nothing: the hardware only.
+pub const DEFAULT_TALK_CUSTODY: [agency_proto::Custody; 1] = [agency_proto::Custody::Hardware];
+
 impl HostedTeam {
+    /// The custodies a device may have to write to this team's agents: the default (`DEFAULT_TALK_CUSTODY`, the hardware
+    /// only) when the team says nothing, or why its setting takes none. A setting that is wrong turns messages off for
+    /// this team only, and never stops the node, which serves everything else.
+    pub fn talk_custody(&self) -> Result<Vec<agency_proto::Custody>, String> {
+        match &self.talk {
+            None => Ok(DEFAULT_TALK_CUSTODY.to_vec()),
+            Some(talk) => talk
+                .check(&format!("teams {}/{} talk", self.org, self.team))
+                .map(|()| talk.custody.clone()),
+        }
+    }
+
+    /// Why messages to this team's agents are off, when its `talk` setting is wrong: for the log and `agency status`.
+    pub fn talk_problem(&self) -> Option<String> {
+        self.talk_custody().err()
+    }
+
+    /// The same team, taking messages from devices of these custodies.
+    pub fn with_talk_custody(self, custody: Vec<agency_proto::Custody>) -> Self {
+        Self {
+            talk: Some(TalkSettings { custody }),
+            ..self
+        }
+    }
+
     /// A team of `org` owned by `owner`, run by `runtime`, with no other addressees.
     pub fn new(org: Id, team: Id, owner: Id, runtime: RuntimeCommand) -> Self {
         Self {
@@ -41,6 +99,7 @@ impl HostedTeam {
             people: BTreeMap::new(),
             runtime,
             delivery: None,
+            talk: None,
         }
     }
 

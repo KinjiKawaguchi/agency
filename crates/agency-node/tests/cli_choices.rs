@@ -316,3 +316,32 @@ fn root_sign_takes_no_answer_from_a_pipe_and_lists_the_key_it_would_sign() {
     assert_eq!(still.len(), 1, "the change still waits");
     assert_eq!(version(), before, "the org's version did not move");
 }
+
+#[test]
+fn status_names_a_team_whose_talk_setting_turned_its_messages_off() {
+    let root = TempDir::new().unwrap();
+    let dir = root.path().join("alice");
+    assert!(init(&dir, "alice", &[]).status.success());
+    let data = DataDir::new(dir.clone());
+    let mut config = config_of(&dir);
+    let team = agency_core::config::HostedTeam::new(
+        id("acme"),
+        id("app"),
+        id("alice"),
+        agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]),
+    )
+    .with_talk_custody(vec![agency_proto::Custody::File]);
+    config.teams = vec![team];
+    data.save_config(&config).unwrap();
+    let output = agency(&dir, &["status"], None);
+    assert!(
+        output.status.success(),
+        "the node opens: {}",
+        text(&output.stderr)
+    );
+    let said = text(&output.stdout);
+    assert!(
+        said.contains("Messages to its agents are off: teams acme/app talk.custody lists file"),
+        "{said}"
+    );
+}
