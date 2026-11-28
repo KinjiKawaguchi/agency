@@ -222,6 +222,8 @@ export interface TalkingAgent {
   label: string
   /** What the agent answers to each message, and how many seconds after it was handed over. */
   reply: { text: string; afterSeconds?: number }
+  /** The custodies of the keys the team takes messages from (`talk.custody`): a phone's and a browser's unless a run says otherwise. */
+  custody?: readonly string[]
 }
 
 /**
@@ -245,7 +247,7 @@ export async function startTalkingNode(spec: NodeSpec, agent: TalkingAgent, port
   const node = TestNode.create(spec, port ?? (await nodePort()))
   return setUp(node, async () => {
     node.createOrg(org, 'Acme', team, 'App')
-    node.setTalkCustody(org, team, ['hardware', 'browser'])
+    node.setTalkCustody(org, team, agent.custody ?? ['hardware', 'browser'])
     const participant = { id: agent.talkWith, label: agent.label, kind: 'agent', role: 'lead', state: 'idle', status: 'Waiting for work', holding: [], talkWith: agent.talkWith }
     node.arrange('people.json', [participant])
     node.arrange('reply.json', agent.reply)

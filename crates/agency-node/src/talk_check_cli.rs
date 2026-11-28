@@ -45,12 +45,21 @@ pub async fn talk_check(node: &Node, data: &DataDir, args: TalkCheck) -> Result<
     let owner = talk_paths::owner_of(data.root())
         .with_context(|| format!("cannot read {}", data.root().display()))?;
     checks.extend(found.paths.iter().map(|one| talk_paths::check(one, owner)));
-    checks.push(talk_harness::data_dir(data.root(), owner));
+    let state = found.paths.iter().find(|one| one.what == "state");
+    let package = talk_paths::package_dir(&hosted);
+    if let Err(why) = &package {
+        checks.push(failed("the harness's package", why.clone()));
+    }
+    checks.extend(talk_harness::places(
+        data.root(),
+        state.map(|one| Path::new(&one.path)),
+        package.as_deref().ok(),
+        owner,
+    ));
     checks.extend(machine_checks(
         &hosted,
         config_path.as_deref(),
         home.as_deref(),
-        owner,
     ));
     print(&checks);
     let failures = checks
@@ -65,12 +74,11 @@ pub async fn talk_check(node: &Node, data: &DataDir, args: TalkCheck) -> Result<
     Ok(())
 }
 
-/// The guard in each Claude Code settings file the harness installs into, and the harness's package.
+/// The guard in each Claude Code settings file the harness installs into.
 fn machine_checks(
     hosted: &agency_core::config::HostedTeam,
     config_path: Option<&Path>,
     home: Option<&Path>,
-    owner: u32,
 ) -> Vec<Check> {
     let config: serde_json::Value = config_path
         .and_then(|path| std::fs::read_to_string(path).ok())
@@ -78,11 +86,7 @@ fn machine_checks(
         .unwrap_or_default();
     let settings = hosted.runtime.env.get("SCRUM_SETTINGS").map(String::as_str);
     let files = talk_harness::settings_files(&config, settings, home);
-    let mut checks: Vec<Check> = files.iter().map(|one| talk_harness::guard(one)).collect();
-    checks.push(match talk_paths::package_dir(hosted) {
-        Ok(package) => talk_harness::package(&package, owner),
-        Err(why) => failed("the harness's package", why),
-    });
+    let checks: Vec<Check> = files.iter().map(|one| talk_harness::guard(one)).collect();
     checks
 }
 
