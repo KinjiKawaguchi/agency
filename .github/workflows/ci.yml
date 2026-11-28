@@ -59,7 +59,11 @@ jobs:
         with:
           toolchain: stable
           components: clippy, rustfmt
+      # A pull request restores the cache of main and does not save one: the cache of the repository is 10 GB, and a copy of 200 to 400 MB for
+      # each pull request's merge ref filled it, so that GitHub evicted the one of main.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all -- --check
       # A test that fails is run once more. One that then passes is a flake: the run stays green and the
       # summary below names it, so it is seen and not left to come back.
@@ -101,6 +105,8 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build the node
         run: cargo build -p agency-node --locked
       - name: Type-check the tests
