@@ -33,8 +33,8 @@ public struct PreparedDecision: Equatable, Sendable {
     public let org: String
     public let team: String
     public let answerWith: AnswerWith
-    /// What kind of request it answers, for the words that name the action.
-    public let kind: Request.Kind
+    /// What kind of request it answers, for the words that name the action; none for a priority, which answers no request.
+    public let kind: Request.Kind?
     /// The request's title, for the decision log (the request leaves the team's view once answered).
     /// At most 200 characters: the node refuses a longer note.
     public let title: String
@@ -69,6 +69,23 @@ public struct PreparedDecision: Equatable, Sendable {
         while let last = scalars.last, last.properties.isWhitespace { scalars.removeLast() }
         return String(scalars) + "…"
     }
+
+    /// The owner's pick of a ticket's priority: no request is answered, so the envelope names the ticket by the target its team's runtime gave
+    /// (`prioritizeWith`), with the pick as its choice and no text.
+    init(priority choice: PriorityChoice, target: String, org: String, team: String, title: String) {
+        self.org = org
+        self.team = team
+        answerWith = AnswerWith(kind: .prioritize, target: target)
+        kind = nil
+        self.title = Self.clipped(title)
+        text = ""
+        self.choice = choice.rawValue
+        choiceLabel = Self.clipped(Ja.Tickets.choiceLabel(choice))
+        isComment = false
+    }
+
+    /// Whether it sets a ticket's priority.
+    public var isPriority: Bool { answerWith.kind == .prioritize }
 
     /// The envelope this decision is signed as.
     public func envelope(id: String, account: String, at: String) -> DecisionEnvelope {

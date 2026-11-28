@@ -1,0 +1,280 @@
+@testable import AgencyAPI
+import AgencyProtocol
+@testable import AgencyModel
+import Foundation
+import Testing
+
+private final class Source: TicketsSource, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _capabilities = ["tickets", "prioritize"]
+    private var _asked = 0
+
+    var asked: Int { lock.withLock { _asked } }
+    func set(capabilities: [String]) { lock.withLock { _capabilities = capabilities } }
+
+    func me() async throws -> Me { Fixture.decode(Me.self, "me") }
+    func about() async throws -> About { lock.withLock { About(capabilities: _capabilities) } }
+    func orgTickets(org: String) async throws -> OrgTicketsAnswer {
+        lock.withLock { _asked += 1 }
+        return Fixture.decode(OrgTicketsAnswer.self, "tickets")
+    }
+}
+
+/// Signs nothing for real: the envelope of the decision, with a signer and a signature that stand in.
+private final class Signer: DeskSigner, @unchecked Sendable {
+    private let lock = NSLock()
+    private var seen: [PreparedDecision] = []
+    var fails: Error?
+
+    var decisions: [PreparedDecision] { lock.withLock { seen } }
+
+    func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
+        if let fails { throw fails }
+        lock.withLock { seen.append(decision) }
+        let id = String(format: "%032x", lock.withLock { seen.count })
+        let envelope = decision.envelope(id: id, account: "alice", at: "2026-11-24T12:00:00Z")
+        try envelope.validate()
+        return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
+    }
+}
+
+private final class Submitter: DecisionSubmitter, @unchecked Sendable {
+    private let lock = NSLock()
+    private var seen: [SignedDecision] = []
+    var answer: Result<DecisionResult, Error> = .success(DecisionResult(outcome: .applied, message: nil))
+
+    var sent: [SignedDecision] { lock.withLock { seen } }
+
+    func submit(_ decision: SignedDecision, org: String, team: String) async throws -> DecisionResult {
+        lock.withLock { seen.append(decision) }
+        return try answer.get()
+    }
+}
+
+@MainActor
+@Suite("Setting a ticket's priority")
+struct SetPriorityTests {
+    private let source = Source()
+    private let signer = Signer()
+    private let submitter = Submitter()
+    private let storage = MemoryOutboxStorage()
+
+    private func outbox() -> DecisionOutbox { DecisionOutbox(storage: storage, submitter: submitter) }
+
+    private func store(_ outbox: DecisionOutbox?, signer: (any DeskSigner)? = nil) -> TicketsStore {
+        TicketsStore(source: source, signer: signer ?? self.signer, outbox: outbox, retry: .never)
+    }
+
+    /// The first ticket of the screen that has a target to set a priority by, and one that has none.
+    private func lines(_ store: TicketsStore) throws -> (settable: TicketLine, unsettable: TicketLine) {
+        let org = try #require(store.orgs.first)
+        let content = TicketsScreenContent(org)
+        let all = content.epicSections.flatMap(\.lines).flatMap { [$0.ticket] + $0.children } + content.looseSections.flatMap(\.lines)
+        return (try #require(all.first { $0.prioritizeWith != nil }), try #require(all.first { $0.prioritizeWith == nil }))
+    }
+
+    @Test("a ticket carries the target the runtime gave and the org team whose runtime answered for it, and none is made up")
+    func linesCarryTheirTarget() async throws {
+        let store = store(outbox())
+        await store.refresh()
+        let (settable, unsettable) = try lines(store)
+        #expect(settable.org == "acme" && settable.team == "app" && settable.prioritizeWith == settable.ref)
+        #expect(unsettable.prioritizeWith == nil)
+    }
+
+    @Test("the owner may pick only when the node lists `prioritize` and this device can sign and keep a decision")
+    func canPrioritize() async {
+        let both = store(outbox())
+        await both.refresh()
+        #expect(both.canPrioritize)
+
+        source.set(capabilities: ["tickets"])
+        let without = store(outbox())
+        await without.refresh()
+        #expect(!without.canPrioritize)
+
+        source.set(capabilities: ["tickets", "prioritize"])
+        let noOutbox = store(nil)
+        await noOutbox.refresh()
+        #expect(!noOutbox.canPrioritize)
+        let noKey = TicketsStore(source: source, signer: nil, outbox: outbox(), retry: .never)
+        await noKey.refresh()
+        #expect(!noKey.canPrioritize)
+    }
+
+    @Test("a pick is signed for the ticket's own target and its team, kept on the device, sent once, and the screen reads again")
+    func pick() async throws {
+        let outbox = outbox()
+        let store = store(outbox)
+        await store.refresh()
+        let (ticket, _) = try lines(store)
+        let before = source.asked
+        await store.setPriority(.low, of: ticket)
+
+        let decision = try #require(signer.decisions.first)
+        #expect(decision.answerWith == AnswerWith(kind: .prioritize, target: try #require(ticket.prioritizeWith)))
+        #expect(decision.org == "acme" && decision.team == ticket.team && decision.text == "" && decision.choice == "low" && decision.isPriority)
+        #expect(decision.choiceLabel == "低" && decision.title == ticket.title)
+        for _ in 0..<200 where submitter.sent.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(submitter.sent.count == 1)
+        let sent = try #require(submitter.sent.first)
+        #expect(sent.envelope.kind == .prioritize && sent.envelope.choice == "low" && sent.envelope.target == ticket.prioritizeWith)
+        for _ in 0..<200 where source.asked == before { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(source.asked > before)
+        #expect(store.priorityFailure == nil && store.settingPriority.isEmpty)
+    }
+
+    @Test("clearing is the choice none, and the key of the entry is no request's")
+    func clear() async throws {
+        let outbox = outbox()
+        submitter.answer = .failure(NodeError.http(status: 503, message: "busy"))
+        let store = store(outbox)
+        await store.refresh()
+        let (ticket, _) = try lines(store)
+        await store.setPriority(.clear, of: ticket)
+        for _ in 0..<200 where outbox.entries.first?.failure == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let entry = try #require(outbox.entries.first)
+        #expect(entry.choice == "none" && entry.kind == "prioritize" && entry.isPriority)
+        #expect(entry.itemID == PendingDecision.priorityItemID(org: "acme", team: ticket.team, target: try #require(ticket.prioritizeWith)))
+        #expect(entry.itemID.hasPrefix("priority:") && !entry.isComment)
+    }
+
+    @Test("a refusal of a pick stops it with the status the node gave, and the tray tells it in the app's words")
+    func refusedPick() async throws {
+        let outbox = outbox()
+        submitter.answer = .failure(NodeError.http(status: 403, message: "only the owner of this team sets a priority"))
+        let store = store(outbox)
+        await store.refresh()
+        let (ticket, _) = try lines(store)
+        await store.setPriority(.high, of: ticket)
+        for _ in 0..<200 where outbox.entries.first?.failure == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let entry = try #require(outbox.entries.first)
+        let failure = try #require(entry.failure)
+        #expect(failure.isFinal && failure.status == 403)
+        #expect(entry.shownReason(of: failure) == "優先度を決められるのは、チームの既定の回答者だけです。")
+        // A busy node is tried again, and says nothing of a refusal.
+        submitter.answer = .failure(NodeError.http(status: 503, message: "busy"))
+        await outbox.sendAgain(entry.id)
+        #expect(outbox.entries.first?.failure?.isFinal == false && outbox.entries.first?.failure?.status == nil)
+    }
+
+    @Test("a ticket without a target is never signed for, and nothing is picked while the node does not take priorities")
+    func noTarget() async throws {
+        let outbox = outbox()
+        let store = store(outbox)
+        await store.refresh()
+        let (_, bare) = try lines(store)
+        await store.setPriority(.high, of: bare)
+        #expect(signer.decisions.isEmpty && outbox.entries.isEmpty)
+
+        source.set(capabilities: ["tickets"])
+        let closed = self.store(outbox)
+        await closed.refresh()
+        let (ticket, _) = try lines(closed)
+        await closed.setPriority(.high, of: ticket)
+        #expect(signer.decisions.isEmpty && outbox.entries.isEmpty)
+    }
+
+    @Test("one pick of a ticket is kept at a time, and the second is told so")
+    func oneAtATime() async throws {
+        let outbox = outbox()
+        submitter.answer = .failure(NodeError.http(status: 503, message: "busy"))
+        let store = store(outbox)
+        await store.refresh()
+        let (ticket, _) = try lines(store)
+        await store.setPriority(.high, of: ticket)
+        for _ in 0..<200 where outbox.entries.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        await store.setPriority(.low, of: ticket)
+        #expect(store.priorityFailure == Ja.Tickets.alreadyKept)
+        #expect(outbox.entries.count == 1 && outbox.entries.first?.choice == "high")
+    }
+
+    @Test("a signing that fails says why, keeps nothing and sends nothing")
+    func signingFails() async throws {
+        let outbox = outbox()
+        signer.fails = NodeError.http(status: 500, message: "no key")
+        let store = store(outbox)
+        await store.refresh()
+        let (ticket, _) = try lines(store)
+        await store.setPriority(.high, of: ticket)
+        #expect(outbox.entries.isEmpty && submitter.sent.isEmpty)
+        #expect(store.priorityFailure?.hasPrefix("優先度を送れませんでした") == true && store.settingPriority.isEmpty)
+
+        signer.fails = NodeError.sessionExpired
+        await store.setPriority(.high, of: ticket)
+        #expect(store.needsSignIn && store.priorityFailure == Ja.Outbox.signInEnded)
+    }
+}
+
+@Suite("What a priority says in the app's words")
+struct PriorityWordsTests {
+    @Test("the picks are the envelope's six words")
+    func choices() {
+        #expect(PriorityChoice.allCases.map(\.rawValue) == DecisionEnvelope.priorityChoices)
+        #expect(PriorityChoice.allCases.map(Ja.Tickets.menuEntry) == ["最優先", "高", "中", "低", "後回し", "外す(エピックのものに従う)"])
+    }
+
+    @Test("a refusal of a priority is told in words of the app when it has them: 404, 403 and a newer decision")
+    func refusals() {
+        #expect(Ja.Tickets.refusal(status: 404, reason: "not found") == "このチームのハーネスは、まだ優先度を受け付けません。")
+        #expect(Ja.Tickets.refusal(status: 403, reason: "only the owner of this team sets a priority") == "優先度を決められるのは、チームの既定の回答者だけです。")
+        #expect(Ja.Tickets.refusal(status: 400, reason: "a newer decision for this item was already applied") == "このチケットには、より新しい決定がすでに適用されています。")
+        #expect(Ja.Tickets.refusal(status: 400, reason: "the team's node runs release 0.2.0, which does not have a ticket's priority being set; it needs an update") == nil)
+        #expect(Ja.Tickets.refusal(status: 400, reason: "malformed priority") == nil)
+        #expect(Ja.Tickets.refusal(status: 409, reason: "a newer decision for this item was already applied") == nil)
+        #expect(Ja.Tickets.refusal(status: nil, reason: "a newer decision for this item was already applied") == nil)
+    }
+
+    private func entry(kind: DecisionEnvelope.Kind, status: Int?) -> PendingDecision {
+        let envelope = DecisionEnvelope(
+            id: String(repeating: "a", count: 32), kind: kind, org: "acme", team: "app", target: "app#12", text: "", choice: kind == .prioritize ? "low" : "a",
+            account: "alice", at: "2026-11-24T12:00:00Z"
+        )
+        var entry = PendingDecision(
+            itemID: "k", signed: SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: "t", choiceLabel: "低"),
+            isComment: false, createdAt: Date(timeIntervalSince1970: 0)
+        )
+        entry.failedForTest(PendingDecision.Failure(reason: "only the owner of this team sets a priority", isFinal: true, status: status))
+        return entry
+    }
+
+    @Test("the tray tells a refused priority in the app's words and a refused answer as the node said it")
+    func tray() throws {
+        let priority = entry(kind: .prioritize, status: 403)
+        let failure = try #require(priority.failure)
+        #expect(priority.shownReason(of: failure) == "優先度を決められるのは、チームの既定の回答者だけです。")
+        #expect(priority.chosenWords == "優先度: 低")
+        let answer = entry(kind: .answer, status: 403)
+        #expect(answer.shownReason(of: try #require(answer.failure)) == "only the owner of this team sets a priority")
+        #expect(answer.chosenWords == Ja.Recent.chose("低"))
+    }
+
+    @Test("the status of a refusal is kept with the entry, and an entry kept before it was has none")
+    func statusIsKept() throws {
+        let kept = entry(kind: .prioritize, status: 404)
+        let data = try JSONEncoder().encode(kept)
+        #expect(try JSONDecoder().decode(PendingDecision.self, from: data).failure?.status == 404)
+        let old = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+        var failure = try #require(old["failure"] as? [String: Any])
+        failure["status"] = nil
+        var without = old
+        without["failure"] = failure
+        let decoded = try JSONDecoder().decode(PendingDecision.self, from: JSONSerialization.data(withJSONObject: without))
+        #expect(decoded.failure == PendingDecision.Failure(reason: "only the owner of this team sets a priority", isFinal: true))
+    }
+
+    private func log(_ entry: String) throws -> DecisionEntry {
+        let json = #"{"entries":[{"decidedAt":"2026-11-27T10:00:00Z","id":"e1","org":"acme","state":{"kind":"applied"},"team":"app","text":"",\#(entry)}]}"#
+        return try #require(JSONDecoder().decode(DecisionLog.self, from: Data(json.utf8)).entries.first)
+    }
+
+    @Test("the decision log tells a priority as one, set or cleared, and an answer as the choice")
+    func logRow() throws {
+        #expect(try log(#""kind":"prioritize","target":"app#12","choice":"low""#).summaryWords == "app#12 の優先度を「低」にしました。")
+        #expect(try log(#""kind":"prioritize","target":"app#12","choice":"none""#).summaryWords == "app#12 の優先度を外しました。")
+        #expect(try log(#""kind":"prioritize","target":"app#12","choice":"urgent""#).summaryWords == "app#12 の優先度を「urgent」にしました。")
+        #expect(try log(#""kind":"prioritize","target":"app#12""#).summaryWords == nil)
+        #expect(try log(#""kind":"answer","target":"r-1","choice":"a","choiceLabel":"承認""#).summaryWords == "「承認」を選びました。")
+        #expect(try log(#""kind":"answer","target":"r-1""#).summaryWords == nil)
+    }
+}
