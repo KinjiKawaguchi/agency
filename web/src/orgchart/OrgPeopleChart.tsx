@@ -66,7 +66,7 @@ function OrgTop({ answer, areas: chart, labels, reportsTo, folded, onToggle }: T
           {chart.root.cards.length === 0 ? null : (
             <ul className="pc-cards">
               {chart.root.cards.map((card) => (
-                <PersonCard key={card.key} card={card} reportsTo={reportsTo.get(card.member.id)} />
+                <PersonCard key={card.key} org={answer.org} card={card} reportsTo={reportsTo.get(card.member.id)} />
               ))}
             </ul>
           )}
