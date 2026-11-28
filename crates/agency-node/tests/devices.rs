@@ -681,3 +681,48 @@ async fn a_requested_device_is_added_with_the_custody_it_asked_with() {
         "the request's custody is signed into the add"
     );
 }
+
+#[tokio::test]
+async fn a_request_that_states_no_custody_is_a_file_key_and_no_approver_raises_it() {
+    let (alice, phone) = with_a_hardware_phone().await;
+    let tablet = AccountKey::generate();
+    let (status, _) = send(
+        &alice,
+        "/api/devices/requests",
+        &json!({ "label": "Tablet", "publicKey": tablet.public().encoded() }),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let raised = agency_core::devices::submit_device_change(
+        &alice.node,
+        approved(&phone, &tablet, agency_proto::Custody::Hardware),
+    )
+    .await;
+    assert_eq!(
+        raised.unwrap_err().kind,
+        agency_core::ErrorKind::BadRequest,
+        "asked as nothing (a file), signed as hardware"
+    );
+}
+
+#[test]
+fn the_node_terminals_own_request_says_it_came_from_the_nodes_machine() {
+    let root = tempfile::tempdir().unwrap();
+    let data = agency_adapters::files::DataDir::new(root.path().join("node"));
+    data.create_key().unwrap();
+    let account = agency_core::config::Account {
+        id: id("alice"),
+        label: "ALICE".into(),
+    };
+    let config =
+        agency_core::config::NodeConfig::new("http://127.0.0.1:1", "127.0.0.1:1", account, "scrum");
+    agency_core::ports::ConfigStore::save_config(&data, &config).unwrap();
+    let opened = agency_node::open(data, agency_node::Overrides::default()).unwrap();
+    let input = agency_proto::client::DeviceRequestInput {
+        label: "CLI".into(),
+        public_key: AccountKey::generate().public(),
+        custody: Some(agency_proto::Custody::File),
+    };
+    let request = agency_core::devices::request_device(&opened.node, input).unwrap();
+    assert_eq!(request.via, Some(agency_proto::client::RequestVia::Local));
+}
