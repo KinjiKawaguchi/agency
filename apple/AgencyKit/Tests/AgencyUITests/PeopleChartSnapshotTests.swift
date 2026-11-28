@@ -29,15 +29,14 @@ struct PeopleChartSnapshotTests {
         }
     }
 
-    @Test("the org as it opens: the units below the first level folded, with what they hold and what waits in them")
+    @Test("the org as it opens: every unit open")
     func opening() {
-        let chart = sample()
-        check("people-chart-default", folded: ChartDrawing.defaultFolded(chart))
+        check("people-chart-open", folded: [])
     }
 
-    @Test("every unit open: a head of several units in each of them, and a team whose runtime names another lead marked")
-    func everyUnitOpen() {
-        check("people-chart-open", folded: [])
+    @Test("one unit folded: it shows its head, what it holds and what waits in it, and the lines into it end on its header")
+    func oneFolded() {
+        check("people-chart-dev-folded", folded: ["dev"])
     }
 
     @Test("every unit folded: only the units at the top, each with its counts")

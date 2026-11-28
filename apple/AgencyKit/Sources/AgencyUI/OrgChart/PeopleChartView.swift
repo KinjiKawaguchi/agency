@@ -4,23 +4,29 @@ import AgencyModel
 import SwiftUI
 
 /// The chart of people and agents the node works out: units as nested areas that fold, people and agents as nodes, and a line wherever one
-/// reports to another. A head of several units is drawn in each of them, marked.
+/// reports to another. A head of several areas is drawn in each of them.
 struct PeopleChartView: View {
     let drawing: ChartDrawing
     var onToggleFold: ((String) -> Void)?
+    var onFoldAll: ((Bool) -> Void)?
 
     /// The room to the left of the nodes for the lines of "reports to".
     private static let gutter: CGFloat = 22
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
-            if !drawing.top.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(Ja.OrgChart.People.noUnit).font(.caption).foregroundStyle(.secondary)
-                    ForEach(drawing.top) { ChartNodeView(node: $0, isTeam: false) }
+            if !drawing.foldable.isEmpty, let onFoldAll { folding(onFoldAll) }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Text(Ja.OrgChart.organization).font(.caption).foregroundStyle(.secondary)
+                    Text(drawing.orgLabel).font(.headline).wrapping()
                 }
+                if drawing.isEmpty {
+                    Text(Ja.OrgChart.People.empty).font(.subheadline).foregroundStyle(.secondary).wrapping()
+                }
+                ForEach(drawing.orgNodes) { ChartNodeView(node: $0) }
+                ForEach(drawing.areas) { ChartAreaView(area: $0, onToggleFold: onToggleFold) }
             }
-            ForEach(drawing.areas) { ChartAreaView(area: $0, onToggleFold: onToggleFold) }
         }
         .padding(.leading, Self.gutter)
         .coordinateSpace(name: ChartFrames.space)
@@ -28,9 +34,18 @@ struct PeopleChartView: View {
             ChartLinesView(lines: drawing.lines, frames: frames)
         }
     }
+
+    private func folding(_ onFoldAll: @escaping (Bool) -> Void) -> some View {
+        HStack(spacing: 8) {
+            Button(Ja.OrgChart.People.foldAll) { onFoldAll(true) }.disabled(drawing.isAllFolded)
+            Button(Ja.OrgChart.People.unfoldAll) { onFoldAll(false) }.disabled(drawing.isNoneFolded)
+        }
+        .buttonStyle(.bordered)
+        .font(.subheadline)
+    }
 }
 
-/// An area: the unit's header (its name, what it holds and what waits in it) and, unless it is folded, its nodes and the areas in it.
+/// An area: the unit's header (its kind and name, its head, what it holds and what waits in it) and, unless it is folded, its nodes and the areas in it.
 struct ChartAreaView: View {
     let area: ChartArea
     var onToggleFold: ((String) -> Void)?
@@ -40,8 +55,7 @@ struct ChartAreaView: View {
         VStack(alignment: .leading, spacing: 8) {
             header(text)
             if !area.isFolded {
-                if area.nodes.isEmpty, area.children.isEmpty { Text(Ja.OrgChart.People.noHead).font(.footnote).foregroundStyle(.secondary) }
-                ForEach(area.nodes) { ChartNodeView(node: $0, isTeam: text.isTeam) }
+                ForEach(area.nodes) { ChartNodeView(node: $0) }
                 // A nested area holds areas of its own: the view names itself through a type that hides the recursion.
                 AnyView(ForEach(area.children) { ChartAreaView(area: $0, onToggleFold: onToggleFold) })
             }
@@ -52,62 +66,71 @@ struct ChartAreaView: View {
         .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: text.isTeam ? [] : [4, 3])))
     }
 
+    @ViewBuilder
     private func header(_ text: ChartAreaText) -> some View {
-        let label = area.isFolded ? Ja.OrgChart.People.unfold(area.unit.label) : Ja.OrgChart.People.fold(area.unit.label)
-        return Button { onToggleFold?(area.unit.id) } label: {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: area.isFolded ? "chevron.right" : "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(width: 12).padding(.top, 4)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(area.unit.label).font(.headline).multilineTextAlignment(.leading).wrapping()
-                    HStack(spacing: 6) {
-                        if text.isTeam { Tag(text: Ja.OrgChart.team, color: .secondary) }
-                        Text(text.holds).font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let waiting = text.waiting { Text(waiting).font(.footnote.weight(.semibold)).foregroundStyle(Color.accentColor).wrapping() }
-                    if let lead = text.runtimeLead { Text(lead).font(.caption).foregroundStyle(Theme.warning).wrapping() }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+        if area.isFoldable {
+            Button { onToggleFold?(area.unit.id) } label: { headerContent(text) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(text.summary)
+                .accessibilityHint(area.isFolded ? Ja.OrgChart.People.unfold(area.unit.label) : Ja.OrgChart.People.fold(area.unit.label))
+        } else {
+            headerContent(text).accessibilityElement(children: .ignore).accessibilityLabel(text.summary)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(text.summary)
-        .accessibilityHint(label)
+    }
+
+    private func headerContent(_ text: ChartAreaText) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: area.isFolded ? "chevron.right" : "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                .frame(width: 12).padding(.top, 4).opacity(area.isFoldable ? 1 : 0)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Tag(text: text.kind, color: .secondary)
+                    Text(area.unit.label).font(.headline).multilineTextAlignment(.leading).wrapping()
+                }
+                Text(text.head).font(.caption).foregroundStyle(.secondary).wrapping()
+                Text(text.holds).font(.caption).foregroundStyle(.secondary).wrapping()
+                if let waiting = text.waiting { Text(waiting).font(.footnote.weight(.semibold)).foregroundStyle(Color.accentColor).wrapping() }
+                if let lead = text.runtimeLead { Text(lead).font(.caption).foregroundStyle(Theme.warning).wrapping() }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .background(GeometryReader { geometry in
+            Color.clear.preference(key: ChartFrames.self, value: [ChartDrawing.header(area.unit.id): geometry.frame(in: .named(ChartFrames.space))])
+        })
     }
 }
 
-/// A person or an agent: a face, a name, what it is and the marks it carries; where it reports to is the line, and a sentence for a reader that
+/// A person or an agent: a face, a name, what they are here and the marks they carry; who they report to is the line, and a sentence for a reader that
 /// does not see the line.
 struct ChartNodeView: View {
     let node: ChartNode
-    let isTeam: Bool
 
     var body: some View {
-        let text = ChartNodeText(node, isTeam: isTeam)
+        let text = ChartNodeText(node)
         HStack(alignment: .top, spacing: 8) {
             Face(label: node.member.label, kind: node.member.kind == .agent ? .agent : .human, size: .small)
             VStack(alignment: .leading, spacing: 3) {
                 Text(node.member.label).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).wrapping()
-                if let caption = text.caption { Text(caption).font(.caption).foregroundStyle(.secondary) }
-                if !text.marks.isEmpty {
-                    FlowLine(spacing: 6) { ForEach(text.marks, id: \.self) { Tag(text: $0, color: $0 == text.marks.first ? .accentColor : .secondary) } }
-                }
+                if let role = text.role { Text(role).font(.caption).foregroundStyle(node.role == nil ? Color.secondary : Color.accentColor) }
+                if let also = text.alsoHeads { Tag(text: also, color: .secondary) }
+                ForEach(text.notes, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary).wrapping() }
             }
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(white: 0.5).opacity(0.001))
+        .opacity(node.isCopy ? 0.85 : 1)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: node.isCopy ? [3, 2] : [])))
         .background(GeometryReader { geometry in
-            Color.clear.preference(key: ChartFrames.self, value: [node.id: geometry.frame(in: .named(ChartFrames.space))])
+            Color.clear.preference(key: ChartFrames.self, value: [ChartDrawing.card(node.id): geometry.frame(in: .named(ChartFrames.space))])
         })
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(([node.member.label, text.caption] + text.marks + [text.reportsTo]).compactMap { $0 }.joined(separator: "、"))
+        .accessibilityLabel(text.summary(of: node))
     }
 }
 
-/// Where each node is drawn, in the chart's own space, for the lines to join them.
+/// Where each node and each unit's header is drawn, in the chart's own space, for the lines to join them.
 struct ChartFrames: PreferenceKey {
     static let space = "org-chart-people"
     static var defaultValue: [String: CGRect] { [:] }

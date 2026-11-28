@@ -294,18 +294,25 @@ struct PeopleChartStoreTests {
         #expect(store.drawing?.areas.map(\.id) == ["product"])
     }
 
-    @Test("before the node has answered the chart is loading, and the definition's chart is not drawn in its place")
+    @Test("choosing an org whose chart has not been asked is loading at once, and the definition's chart is not drawn in its place")
     func loading() async {
-        let source = fake()
+        let twoOrgs = try! JSONDecoder().decode(Me.self, from: Data(#"""
+        {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[
+        {"id":"acme","label":"Acme","isRoot":true,"teams":[]},{"id":"beta","label":"Beta","isRoot":true,"teams":[]}]}
+        """#.utf8))
+        let source = FakeChart(me: .success(twoOrgs))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(chart), for: "acme")
         let store = OrgChartStore(source: source, retry: .never)
-        let reading = Task { await store.refresh() }
-        await Task.yield()
-        #expect(store.chartState == nil || store.chartState == .loading)
-        await reading.value
+        await store.refresh()
+        #expect(store.isAll && store.chartState == nil)
+        store.choose("acme")
+        #expect(store.chartState == .loading && store.usesChart && store.rows.isEmpty)
+        await store.chartSettled()
         #expect(store.chartState == .ready(chart))
     }
 
-    @Test("a node without the capability is drawn from the definition, as before, and is never asked for the chart")
+    @Test("a node without the capability is drawn from the definition, and is never asked for the chart")
     func withoutCapability() async {
         let source = fake(capabilities: ["budget"])
         let store = OrgChartStore(source: source, retry: .never)
@@ -354,7 +361,7 @@ struct PeopleChartStoreTests {
         #expect(source.aboutCalls == 1 && source.chartCalls == 2)
     }
 
-    @Test("a unit is folded and opened by tapping it, from the default fold, and each org keeps its own")
+    @Test("a unit is folded and opened by tapping it, every unit is open at first, and all can be folded or opened at once")
     func folding() async {
         let store = OrgChartStore(source: fake(), retry: .never)
         await store.refresh()
@@ -365,13 +372,17 @@ struct PeopleChartStoreTests {
             }
             return find(store.drawing?.areas ?? [])
         }
-        #expect(isFolded("web") == true && isFolded("dev") == false)
+        #expect(isFolded("web") == false && isFolded("dev") == false)
         store.toggleFold("web")
-        #expect(isFolded("web") == false)
+        #expect(isFolded("web") == true)
         store.toggleFold("dev")
         #expect(isFolded("dev") == true && isFolded("web") == nil)
         store.toggleFold("dev")
-        #expect(isFolded("dev") == false && isFolded("web") == false, "the fold is kept as it was left")
+        #expect(isFolded("dev") == false && isFolded("web") == true, "the fold is kept as it was left")
+        store.foldAll(true)
+        #expect(store.drawing?.isAllFolded == true && isFolded("product") == true)
+        store.foldAll(false)
+        #expect(store.drawing?.isNoneFolded == true)
     }
 
     @Test("an older read that finishes after a newer one says nothing")

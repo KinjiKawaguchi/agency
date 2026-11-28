@@ -1,33 +1,54 @@
 import AgencyAPI
 import Foundation
 
-/// How a node of the chart reads: who it is and the marks it carries, in the chart's words.
-public struct ChartNodeText: Equatable, Sendable {
-    /// What kind of one it is: a member of the org, or an AI agent; nothing for a kind this app does not know.
-    public let caption: String?
-    /// 組織の長, 部長 or リーダー for the one the area is the head's, and the units it heads besides.
-    public let marks: [String]
-    public let reportsTo: String?
-
-    /// - Parameters:
-    ///   - isTeam: the area the node is drawn in is a team's.
-    public init(_ node: ChartNode, isTeam: Bool) {
-        switch node.member.kind {
-        case .person: caption = Ja.OrgChart.People.orgMember
-        case .agent: caption = Ja.OrgChart.People.agent
-        case .unknown: caption = nil
+extension ChartRole {
+    /// What the area's kind calls its head.
+    var word: String {
+        switch self {
+        case .organization: Ja.OrgChart.People.orgHead
+        case .department: Ja.OrgChart.People.unitHead
+        case .team: Ja.OrgChart.People.teamHead
         }
-        var marks: [String] = []
-        if node.isOrgHead { marks.append(Ja.OrgChart.People.orgHead) }
-        if node.isHeadOfArea { marks.append(isTeam ? Ja.OrgChart.People.teamHead : Ja.OrgChart.People.unitHead) }
-        if node.headsCount > 1 { marks.append(Ja.OrgChart.People.alsoHeads(node.headsCount)) }
-        self.marks = marks
-        reportsTo = node.reportsToLabel.map(Ja.OrgChart.People.reportsTo)
     }
 }
 
-/// How an area of the chart reads: what it holds and what waits in it, and the mark of a team whose runtime names another lead.
+/// How a node of the chart reads: what it is in its area, and what is to be said of it.
+public struct ChartNodeText: Equatable, Sendable {
+    /// What they are here: the head of the area as its kind says (組織の長, 部長, リーダー), else what kind of one they are; nothing for a kind this
+    /// app does not know.
+    public let role: String?
+    /// That they head more than one area (「2 つを兼務」).
+    public let alsoHeads: String?
+    /// That a head is an AI agent, where they are, for a copy, and who they report to, where they sit.
+    public let notes: [String]
+
+    public init(_ node: ChartNode) {
+        let kind: String? = switch node.member.kind {
+        case .person: Ja.OrgChart.People.orgMember
+        case .agent: Ja.OrgChart.People.agent
+        case .unknown: nil
+        }
+        role = node.role?.word ?? kind
+        alsoHeads = node.headsCount > 1 ? Ja.OrgChart.People.alsoHeads(node.headsCount) : nil
+        notes = [
+            node.role != nil && node.member.kind == .agent ? Ja.OrgChart.People.agent : nil,
+            node.sitsIn.map(Ja.OrgChart.People.sitsIn),
+            node.reportsToLabel.map(Ja.OrgChart.People.reportsTo),
+        ].compactMap { $0 }
+    }
+
+    /// What a screen reader says of the node.
+    public func summary(of node: ChartNode) -> String {
+        ([node.member.label, role, alsoHeads] + notes).compactMap { $0 }.joined(separator: "、")
+    }
+}
+
+/// How an area of the chart reads: its kind and head, what it holds and what waits in it, and the mark of a team whose runtime names another lead.
 public struct ChartAreaText: Equatable, Sendable {
+    /// 部署, or チーム when a team runs it.
+    public let kind: String
+    /// 「部長: Alice」, 「リーダー: …」, or that the unit has none.
+    public let head: String
     public let holds: String
     /// Said only when the node says it: a unit with no number is not "0 waiting".
     public let waiting: String?
@@ -38,9 +59,11 @@ public struct ChartAreaText: Equatable, Sendable {
 
     public init(_ area: ChartArea) {
         isTeam = area.unit.team != nil
+        kind = isTeam ? Ja.OrgChart.team : Ja.OrgChart.department
+        head = area.head.map { Ja.OrgChart.People.head($0.role.word, $0.label) } ?? Ja.OrgChart.People.noHead
         holds = Ja.OrgChart.People.holds(people: area.unit.holds.people, agents: area.unit.holds.agents)
         waiting = area.unit.waiting.map(Ja.OrgChart.People.waiting)
         runtimeLead = area.runtimeLeadLabel.map(Ja.OrgChart.People.runtimeLead)
-        summary = ([area.unit.label, isTeam ? Ja.OrgChart.team : nil, holds, waiting, runtimeLead]).compactMap { $0 }.joined(separator: "、")
+        summary = [area.unit.label, kind, head, holds, waiting, runtimeLead].compactMap { $0 }.joined(separator: "、")
     }
 }

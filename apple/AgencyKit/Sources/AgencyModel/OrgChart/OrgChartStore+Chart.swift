@@ -8,7 +8,7 @@ extension OrgChartStore {
         /// Asked, and not answered yet.
         case loading
         case ready(OrgChartAnswer)
-        /// The node does not serve the chart: the org is drawn from its definition, as before.
+        /// The node does not serve the chart: the org is drawn from its definition.
         case unavailable
         case failed(String)
     }
@@ -19,7 +19,7 @@ extension OrgChartStore {
         return chartStates[org.id]
     }
 
-    /// The chart of people and agents is what the screen draws, whatever its state: the definition's chart is for a node without it.
+    /// The chart of people and agents is what the screen draws, whatever its state; the definition's chart is for a node without it.
     public var usesChart: Bool {
         guard let state = chartState else { return false }
         return state != .unavailable
@@ -28,15 +28,21 @@ extension OrgChartStore {
     /// The chart of the org drawn, with its units folded as they are.
     public var drawing: ChartDrawing? {
         guard case .ready(let chart)? = chartState else { return nil }
-        return ChartDrawing(chart, folded: folds[chart.org] ?? ChartDrawing.defaultFolded(chart))
+        return ChartDrawing(chart, folded: folds[chart.org] ?? [])
     }
 
     /// Folds a unit of the org drawn, or opens it when it is folded.
     public func toggleFold(_ unit: String) {
         guard case .ready(let chart)? = chartState else { return }
-        var folded = folds[chart.org] ?? ChartDrawing.defaultFolded(chart)
+        var folded = folds[chart.org] ?? []
         if !folded.insert(unit).inserted { folded.remove(unit) }
         folds[chart.org] = folded
+    }
+
+    /// Folds every unit that has something in it, or opens them all.
+    public func foldAll(_ isFolded: Bool) {
+        guard case .ready(let chart)? = chartState else { return }
+        folds[chart.org] = isFolded ? Set(ChartDrawing(chart, folded: []).foldable) : []
     }
 
     /// Waits for the read that `choose` started, for a test.
@@ -44,6 +50,8 @@ extension OrgChartStore {
 
     func startReadingChart() {
         guard !isAll, let id = org?.id else { return }
+        // At once, so that the screen of an org not asked yet is loading and never the definition's chart for a frame.
+        if chartStates[id] == nil { chartStates[id] = .loading }
         chartTask = Task { await readChart(of: id) }
     }
 
