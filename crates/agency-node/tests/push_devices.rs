@@ -84,12 +84,12 @@ fn device_change(account: &str, op: DeviceOp) -> DeviceChange {
 
 fn add_op(key: &AccountKey, label: &str) -> DeviceOp {
     DeviceOp::Add {
-        device: Box::new(Device {
-            id: key.public().device_id(),
-            label: label.into(),
-            public_key: key.public(),
-            added_at: Timestamp::parse(T0).unwrap(),
-        }),
+        device: Box::new(Device::new(
+            key.public().device_id(),
+            label.into(),
+            key.public(),
+            Timestamp::parse(T0).unwrap(),
+        )),
     }
 }
 

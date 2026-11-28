@@ -64,12 +64,12 @@ async fn a_removed_member_signs_nothing_that_is_taken_and_its_keys_are_revoked()
             .iter_mut()
             .find(|one| one.id == id("alice"))
             .unwrap();
-        alice.devices.push(Device {
-            id: phone.public().device_id(),
-            label: "Phone".into(),
-            public_key: phone.public(),
-            added_at: Timestamp::parse("2026-11-24T12:00:00Z").unwrap(),
-        });
+        alice.devices.push(Device::new(
+            phone.public().device_id(),
+            "Phone".into(),
+            phone.public(),
+            Timestamp::parse("2026-11-24T12:00:00Z").unwrap(),
+        ));
         Ok(())
     });
     assert!(added.is_err(), "{added:?}");

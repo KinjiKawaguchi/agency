@@ -211,12 +211,12 @@ async fn a_seat_claimed_as_a_hosted_member_keeps_its_unit() {
     let carol = Seat::new(id("carol"), "Carol (finance)");
     seats::add_seat_in(&alice.node, &acme(), carol, ops()).unwrap();
     let key = AccountKey::from_seed([0x81; 32]);
-    let laptop = Device {
-        id: key.public().device_id(),
-        label: "Laptop".into(),
-        public_key: key.public(),
-        added_at: Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let laptop = Device::new(
+        key.public().device_id(),
+        "Laptop".into(),
+        key.public(),
+        Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     let doc = seats::host_seat(
         &alice.node,
         &acme(),

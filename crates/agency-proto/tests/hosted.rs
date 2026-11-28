@@ -11,12 +11,12 @@ fn id(raw: &str) -> Id {
 
 fn device(seed: u8) -> Device {
     let key = AccountKey::from_seed([seed; 32]).public();
-    Device {
-        id: key.device_id(),
-        label: "Laptop".into(),
-        public_key: key,
-        added_at: Timestamp::parse(AT).unwrap(),
-    }
+    Device::new(
+        key.device_id(),
+        "Laptop".into(),
+        key,
+        Timestamp::parse(AT).unwrap(),
+    )
 }
 
 fn org(people: Vec<Person>) -> OrgDefinition {

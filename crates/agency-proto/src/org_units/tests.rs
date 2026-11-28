@@ -341,12 +341,12 @@ fn a_node_account_acts_for_no_one() {
         Ok(()),
         "bob as a node account, in no unit"
     );
-    let device = crate::org::Device {
-        id: id("d-1"),
-        label: "Laptop".into(),
-        public_key: AccountKey::from_seed([9; 32]).public(),
-        added_at: crate::Timestamp::parse("2026-11-28T00:00:00Z").unwrap(),
-    };
+    let device = crate::org::Device::new(
+        id("d-1"),
+        "Laptop".into(),
+        AccountKey::from_seed([9; 32]).public(),
+        crate::Timestamp::parse("2026-11-28T00:00:00Z").unwrap(),
+    );
     let cases: [Case; 5] = [
         ("a device", &|org| {
             org.people[1].devices = vec![device.clone()]

@@ -80,12 +80,7 @@ fn p256_public(byte: u8) -> PublicKey {
 /// A device change that adds `key` to `account`'s devices, signed by the device `signer`.
 fn signed_add(account: &str, label: &str, key: &PublicKey, signer: &AccountKey) -> Value {
     let at = Timestamp::parse(T0).unwrap();
-    let device = Device {
-        id: key.device_id(),
-        label: label.into(),
-        public_key: key.clone(),
-        added_at: at.clone(),
-    };
+    let device = Device::new(key.device_id(), label.into(), key.clone(), at.clone());
     let change = DeviceChange {
         org: id("acme"),
         account: id(account),
@@ -326,12 +321,12 @@ async fn org_members_answer(alice: &Running) -> Value {
     use agency_proto::org::Person;
     use agency_proto::seat::{External, Seat};
     let laptop = AccountKey::from_seed([0x81; 32]);
-    let device = Device {
-        id: laptop.public().device_id(),
-        label: "Laptop".into(),
-        public_key: laptop.public(),
-        added_at: Timestamp::parse(T0).unwrap(),
-    };
+    let device = Device::new(
+        laptop.public().device_id(),
+        "Laptop".into(),
+        laptop.public(),
+        Timestamp::parse(T0).unwrap(),
+    );
     agency_core::orgs::amend(&alice.node, &id("acme"), |definition| {
         definition
             .people

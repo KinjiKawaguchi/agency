@@ -28,12 +28,12 @@ fn seat(raw: &str, label: &str) -> Seat {
 }
 
 fn device_of(running: &Running, key: &AccountKey) -> Device {
-    Device {
-        id: key.public().device_id(),
-        label: "Laptop".into(),
-        public_key: key.public(),
-        added_at: Timestamp::parse(&running.node.now_text()).unwrap(),
-    }
+    Device::new(
+        key.public().device_id(),
+        "Laptop".into(),
+        key.public(),
+        Timestamp::parse(&running.node.now_text()).unwrap(),
+    )
 }
 
 fn version(running: &Running) -> u64 {
@@ -225,12 +225,12 @@ async fn a_device_that_is_not_the_keys_own_or_whose_key_the_org_has_is_refused_a
     );
 
     let account_key = alice.node.key().public();
-    let used = Device {
-        id: account_key.device_id(),
-        label: "Laptop".into(),
-        public_key: account_key,
-        added_at: Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let used = Device::new(
+        account_key.device_id(),
+        "Laptop".into(),
+        account_key,
+        Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     let error = seats::host_seat(&alice.node, &acme(), &id("carol"), used, CAROL).unwrap_err();
     assert_eq!(
         error.kind,
