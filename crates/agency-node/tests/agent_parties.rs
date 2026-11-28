@@ -179,3 +179,103 @@ async fn a_view_answer_naming_more_than_two_hundred_agent_parties_is_not_kept() 
     );
     assert!(replica.agent_parties.is_empty());
 }
+
+#[tokio::test]
+async fn a_team_node_that_names_another_team_s_agent_as_its_own_is_not_believed() {
+    let (alice, bob, memory, _) = remote().await;
+    memory.lock().unwrap().people = vec![agent("lead"), agent("designer")];
+    in_units(&alice, Some(&bob.url()));
+    // Bob's node holds a version that moves app's agent into web, and names it as web's participant `designer`.
+    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap();
+    let moved: Vec<_> = theirs
+        .body
+        .agents()
+        .iter()
+        .map(|one| match one.id.as_str() {
+            "app-lead" => agency_proto::org_units::Agent::new(
+                one.id.clone(),
+                one.label.clone(),
+                Some(id("web")),
+            ),
+            _ => one.clone(),
+        })
+        .collect();
+    theirs.body = theirs.body.with_agents(moved);
+    bob.replace_kept_version(&theirs);
+    with_people(
+        &bob,
+        "web",
+        &[("lead", "web-lead"), ("designer", "app-lead")],
+    );
+    refresh(&alice.node).await.unwrap();
+    let replica = alice
+        .node
+        .store()
+        .load_replica(&id("acme"), &id("web"))
+        .unwrap();
+    assert!(
+        replica
+            .agent_parties
+            .iter()
+            .any(|party| party.id.as_str() == "app-lead"),
+        "bob's node named it: {replica:?}"
+    );
+    let listed = agents(&alice).await;
+    assert_eq!(org_agent(&listed, "web", "lead"), Some("web-lead"));
+    assert_eq!(
+        org_agent(&listed, "web", "designer"),
+        None,
+        "app-lead is app's, whatever web's node says"
+    );
+}
+
+#[tokio::test]
+async fn two_participants_that_claim_one_agent_both_go_without_it() {
+    let (alice, memory, _) = ready().await;
+    memory.lock().unwrap().people = vec![agent("lead"), agent("swe-1")];
+    in_units(&alice, None);
+    with_people(
+        &alice,
+        "app",
+        &[("lead", "app-lead"), ("swe-1", "app-lead")],
+    );
+    let listed = agents(&alice).await;
+    assert_eq!(org_agent(&listed, "app", "lead"), None, "{listed:?}");
+    assert_eq!(org_agent(&listed, "app", "swe-1"), None);
+}
+
+#[tokio::test]
+async fn a_team_names_at_most_two_hundred_parties_the_first_by_name_so_its_answer_is_never_dropped()
+{
+    let (alice, _, _) = ready().await;
+    let units = json!([
+        { "id": "product", "label": "Product", "head": "alice" },
+        { "id": "app", "label": "App", "parent": "product", "team": { "node": alice.url() } },
+    ]);
+    let agents: Vec<Value> = (0..250)
+        .map(|n| json!({ "id": format!("agent-{n:03}"), "label": "Agent", "unit": "app" }))
+        .collect();
+    put_org_in_units(
+        &alice,
+        units,
+        json!(agents),
+        &[("alice", "product")],
+        "product",
+    );
+    let names: Vec<(String, String)> = (0..250)
+        .map(|n| (format!("a{n:03}"), format!("agent-{n:03}")))
+        .collect();
+    let pairs: Vec<(&str, &str)> = names
+        .iter()
+        .map(|(name, who)| (name.as_str(), who.as_str()))
+        .collect();
+    with_people(&alice, "app", &pairs);
+    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let hosted = alice.node.hosted(&id("acme"), &id("app")).unwrap();
+    let parties = agency_core::views::agent_parties(&doc.body, &hosted);
+    assert_eq!(parties.len(), 200);
+    assert_eq!(
+        (parties[0].name.as_str(), parties[199].name.as_str()),
+        ("a000", "a199")
+    );
+}

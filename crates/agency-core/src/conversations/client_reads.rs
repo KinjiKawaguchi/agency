@@ -64,7 +64,7 @@ async fn team_read(
         }) => TeamRead::Read(TeamAgents {
             people: view.people,
             takes: takes_custody,
-            parties: views::known_parties(definition, &agent_parties),
+            parties: views::known_parties(definition, &place.id, &agent_parties),
         }),
         Some(Replica { view: Some(_), .. }) => TeamRead::NotOwned,
         _ => TeamRead::Unread,
@@ -94,6 +94,7 @@ pub async fn conversation_list(node: &Node) -> Result<ConversationList> {
             }
         }
     }
+    let mut agents = without_shared_org_agents(agents);
     agents.sort_by_key(|agent| {
         std::cmp::Reverse(
             agent
@@ -136,6 +137,39 @@ fn agents_of(
                 takes_custody: team.takes.clone(),
                 talk_with,
             })
+        })
+        .collect()
+}
+
+/// The agents with no `orgAgent` where two of them name the same agent of an org: a card on the chart then links to
+/// neither, rather than to one picked from the claims (RED-80).
+fn without_shared_org_agents(agents: Vec<TalkableAgent>) -> Vec<TalkableAgent> {
+    let claims = |org: &Id, named: &Id| {
+        agents
+            .iter()
+            .filter(|agent| &agent.org == org && agent.org_agent.as_ref() == Some(named))
+            .count()
+    };
+    let shared: Vec<(Id, Id)> = agents
+        .iter()
+        .filter_map(|agent| Some((agent.org.clone(), agent.org_agent.clone()?)))
+        .filter(|(org, named)| claims(org, named) > 1)
+        .collect();
+    agents
+        .into_iter()
+        .map(|agent| {
+            let is_shared = agent
+                .org_agent
+                .as_ref()
+                .is_some_and(|named| shared.contains(&(agent.org.clone(), named.clone())));
+            if is_shared {
+                TalkableAgent {
+                    org_agent: None,
+                    ..agent
+                }
+            } else {
+                agent
+            }
         })
         .collect()
 }
