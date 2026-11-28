@@ -9,6 +9,9 @@ use agency_proto::view::WorkType;
 pub struct DeliveryFacts {
     pub pull_requests: Vec<MergedPullRequest>,
     pub runs: Vec<MainRun>,
+    /// How long ago the source read them (the oldest read, when they are put together from several): what a
+    /// screen says of how old the numbers are. `None` when the source does not say, as one that reads them now.
+    pub age: Option<std::time::Duration>,
 }
 
 /// A pull request that was merged.
