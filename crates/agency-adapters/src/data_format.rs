@@ -43,3 +43,18 @@ impl DataDir {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::files::DataDir;
+
+    #[test]
+    fn a_raise_leaves_a_newer_layout_as_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path().to_path_buf());
+        std::fs::write(dir.path().join("format"), "3\n").unwrap();
+        data.raise_format(2).unwrap();
+        let kept = std::fs::read_to_string(dir.path().join("format")).unwrap();
+        assert_eq!(kept.trim(), "3");
+    }
+}

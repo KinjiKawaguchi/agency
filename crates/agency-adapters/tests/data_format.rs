@@ -76,3 +76,27 @@ fn this_release_reads_units_and_refuses_what_is_newer() {
     assert!(check(UNITS).is_ok());
     assert!(check(UNITS + 1).is_err());
 }
+
+#[test]
+fn a_version_in_units_is_not_written_when_the_format_cannot_be_raised() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = DataDir::new(dir.path().join("node"));
+    std::fs::create_dir_all(data.root()).unwrap();
+    let (first, moved) = versions();
+    data.save_org(&first).unwrap();
+    // A `format` that cannot be read stands for any raise that fails.
+    std::fs::remove_file(data.root().join("format")).ok();
+    std::fs::create_dir(data.root().join("format")).unwrap();
+    assert!(data.save_org(&moved).is_err());
+    let org = &moved.body.org;
+    assert_eq!(
+        data.load_org(org),
+        Some(first.clone()),
+        "the version before stays current"
+    );
+    assert_eq!(
+        data.load_org_version(org, moved.body.version),
+        None,
+        "and nothing of the move was kept"
+    );
+}
