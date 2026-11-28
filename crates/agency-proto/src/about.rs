@@ -176,6 +176,7 @@ capabilities! {
     OrgChart "orgChart" "The org's chart, worked out by the node: `GET /api/orgs/<org>/chart`.";
     Tickets "tickets" "A team's tickets: `GET /api/orgs/<org>/tickets` and the federation read of it.";
     Prioritize "prioritize" "A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op.";
+    DeviceCustody "deviceCustody" "`people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`).";
 }
 
 impl Capability {
@@ -214,6 +215,11 @@ impl Capability {
         }
         if definition.people.iter().any(|one| one.hosted_by.is_some()) {
             used.insert(Capability::HostedMembers);
+        }
+        let has_custody =
+            |one: &crate::org::Person| one.devices.iter().any(|device| device.custody.is_some());
+        if definition.people.iter().any(has_custody) {
+            used.insert(Capability::DeviceCustody);
         }
         let took_a_seat =
             |one: &crate::org::Person| !one.formerly.is_empty() || !one.ask_about.is_empty();
@@ -278,6 +284,7 @@ mod tests {
         ("root.pending.recovery", Capability::OrgRecovery),
         ("externals", Capability::OrgExternals),
         ("people[].hostedBy", Capability::HostedMembers),
+        ("people[].devices[].custody", Capability::DeviceCustody),
         ("externals[].askAbout", Capability::OrgExternals),
         ("externals[].id", Capability::OrgExternals),
         ("externals[].label", Capability::OrgExternals),

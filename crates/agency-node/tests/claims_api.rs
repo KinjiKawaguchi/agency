@@ -360,6 +360,11 @@ async fn root_sign_names_the_claim_and_makes_the_seat_a_member_with_the_persons_
     let dave = doc.body.member(&id("dave")).unwrap();
     assert!(dave.is_hosted());
     assert_eq!(dave.devices[0].public_key, phone().public());
+    assert_eq!(
+        dave.devices[0].custody,
+        Some(agency_proto::Custody::Browser),
+        "a held claim's device is a browser key too"
+    );
     assert!(
         guests::admit(&alice.node, DAVE).is_some(),
         "the person signs in as dave"

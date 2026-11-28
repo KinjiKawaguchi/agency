@@ -368,7 +368,9 @@ pub async fn confirm(node: &Node, org: &Id, seat: &Id, pairing: &str) -> Result<
             redemption.public_key.clone(),
             Timestamp::parse(&node.now_text())
                 .map_err(|error| Error::internal(error.to_string()))?,
-        );
+        )
+        // A claim link is redeemed in a browser, with a key it does not let out; the root signs the version.
+        .with_custody(agency_proto::Custody::Browser);
         crate::seats::host_seat(node, org, seat, device, &record.email)?
     };
     record.state = ClaimState::Confirmed(redemption);
@@ -462,7 +464,8 @@ async fn hold_confirmation(
         redemption.label,
         redemption.public_key,
         Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?,
-    );
+    )
+    .with_custody(agency_proto::Custody::Browser);
     let change = RootChange::ClaimSeat {
         seat: seat.clone(),
         seat_label,
