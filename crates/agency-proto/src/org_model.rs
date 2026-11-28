@@ -129,23 +129,35 @@ impl OrgDefinition {
 
     /// Writes a department: replaces the one of its id, or adds it, in the place this shape keeps it (`departments`,
     /// or a unit with no harness). Every command that changes a department goes through it, so it works the same
-    /// on an org with departments and one in units. A unit that is a team is not a department: the caller finds
-    /// out first (`group`).
-    pub fn put_group(&mut self, group: Department) {
+    /// on an org with departments and one in units. A unit found by its id is changed in place, so a field the
+    /// department does not carry stays as it is. It refuses a unit that is a team, which is not a department.
+    pub fn put_group(&mut self, group: Department) -> Result<(), String> {
         if !self.is_in_units() {
             match self.departments.iter_mut().find(|one| one.id == group.id) {
                 Some(one) => *one = group,
                 None => self.departments.push(group),
             }
-            return;
+            return Ok(());
         }
-        let unit = OrgUnit::new(group.id.clone(), group.label)
-            .with_parent(group.parent)
-            .with_head(group.head);
-        match self.units.iter_mut().find(|one| one.id == unit.id) {
-            Some(one) => *one = unit,
-            None => self.units.push(unit),
+        match self.units.iter_mut().find(|one| one.id == group.id) {
+            Some(unit) if unit.team.is_some() => {
+                return Err(format!(
+                    "{} is a team, not a department: its harness would be dropped",
+                    group.id
+                ))
+            }
+            Some(unit) => {
+                unit.label = group.label;
+                unit.parent = group.parent;
+                unit.head = group.head;
+            }
+            None => self.units.push(
+                OrgUnit::new(group.id, group.label)
+                    .with_parent(group.parent)
+                    .with_head(group.head),
+            ),
         }
+        Ok(())
     }
 
     /// Takes the department of this id out (not a team: see `put_group`); whether there was one.
@@ -156,31 +168,39 @@ impl OrgDefinition {
         before != self.departments.len() + self.units.len()
     }
 
-    /// Writes a team's place: replaces the one of its id, or adds it, in the place this shape keeps it
-    /// (`teams`, or a unit with a harness, which keeps the head the unit already has). Every command that changes
-    /// a team goes through it.
-    pub fn put_team(&mut self, team: TeamPlace) {
+    /// Writes a team's place: replaces the one of its id, or adds it, in the place this shape keeps it (`teams`, or
+    /// a unit with a harness). Every command that changes a team goes through it. A unit found by its id is changed
+    /// in place, so its head, and any field a team does not carry, stay as they are. It refuses a unit that is a
+    /// department, which a harness does not run.
+    pub fn put_team(&mut self, team: TeamPlace) -> Result<(), String> {
         if !self.is_in_units() {
             match self.teams.iter_mut().find(|one| one.id == team.id) {
                 Some(one) => *one = team,
                 None => self.teams.push(team),
             }
-            return;
+            return Ok(());
         }
-        let head = self
-            .units
-            .iter()
-            .find(|one| one.id == team.id)
-            .and_then(|one| one.head.clone());
-        let unit = OrgUnit::new(team.id.clone(), team.label)
-            .with_parent(team.department)
-            .with_head(head)
-            .with_team(team.node)
-            .with_plan(team.plan);
-        match self.units.iter_mut().find(|one| one.id == unit.id) {
-            Some(one) => *one = unit,
-            None => self.units.push(unit),
+        match self.units.iter_mut().find(|one| one.id == team.id) {
+            Some(unit) => {
+                let Some(harness) = unit.team.as_mut() else {
+                    return Err(format!(
+                        "{} is a department, not a team: it would become one",
+                        team.id
+                    ));
+                };
+                harness.node = team.node;
+                unit.label = team.label;
+                unit.parent = team.department;
+                unit.plan = team.plan;
+            }
+            None => self.units.push(
+                OrgUnit::new(team.id, team.label)
+                    .with_parent(team.department)
+                    .with_team(team.node)
+                    .with_plan(team.plan),
+            ),
         }
+        Ok(())
     }
 
     /// Takes the team of this id out; whether there was one.

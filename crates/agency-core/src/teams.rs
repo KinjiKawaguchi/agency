@@ -23,8 +23,8 @@ pub fn set_label(node: &Node, org: &Id, team: &Id, label: String) -> Result<Sign
                 format!("team {team} already has that label"),
             ));
         }
-        body.put_team(place.with_label(label));
-        Ok(())
+        body.put_team(place.with_label(label))
+            .map_err(Error::bad_request)
     })
 }
 

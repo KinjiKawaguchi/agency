@@ -182,3 +182,62 @@ fn a_report_walks_up_every_level_to_the_nearest_head() {
     );
     assert_eq!(reports("alice"), None);
 }
+
+fn in_units() -> OrgDefinition {
+    crate::org_units::lift(&acme()).unwrap()
+}
+
+#[test]
+fn writing_a_department_or_a_team_changes_the_unit_in_place_and_keeps_what_it_does_not_carry() {
+    let mut org = in_units();
+    let head =
+        |org: &OrgDefinition, unit: &str| org.units().find(|one| one.id == id(unit)).unwrap().head;
+    // A team's head is the unit's, not the team's: a change of the team leaves it.
+    org.units_mut()
+        .iter_mut()
+        .find(|one| one.id == id("app"))
+        .unwrap()
+        .head = Some(id("carol"));
+    let app = org.team(&id("app")).unwrap().with_label("Application");
+    org.put_team(app).unwrap();
+    assert_eq!(head(&org, "app"), Some(id("carol")));
+    assert_eq!(org.team(&id("app")).unwrap().label, "Application");
+    let ops = Department {
+        label: "Operations".into(),
+        ..org.group(&id("ops")).unwrap()
+    };
+    org.put_group(ops).unwrap();
+    assert_eq!(org.group(&id("ops")).unwrap().label, "Operations");
+    assert_eq!(org.units().count(), 5, "written in place, not added");
+}
+
+#[test]
+fn in_units_a_team_is_not_written_as_a_department_nor_a_department_as_a_team() {
+    let mut org = in_units();
+    let as_group = Department {
+        id: id("app"),
+        label: "App".into(),
+        parent: None,
+        head: None,
+    };
+    let said = org.put_group(as_group).unwrap_err();
+    assert!(said.contains("app is a team"), "{said}");
+    let as_team = TeamPlace::new(id("ops"), "Ops", "https://x.example.com");
+    let said = org.put_team(as_team).unwrap_err();
+    assert!(said.contains("ops is a department"), "{said}");
+    assert!(org.team(&id("app")).is_some() && org.team(&id("ops")).is_none());
+}
+
+#[test]
+fn with_departments_a_department_and_a_team_of_one_id_are_written_each_in_its_own_list() {
+    let mut org = acme();
+    org.put_group(department("web", None, None)).unwrap();
+    org.put_team(TeamPlace::new(
+        id("web"),
+        "Web again",
+        "https://two.example.com",
+    ))
+    .unwrap();
+    assert!(org.group(&id("web")).is_some());
+    assert_eq!(org.team(&id("web")).unwrap().label, "Web again");
+}

@@ -415,8 +415,7 @@ pub fn add_team(node: &Node, org: &Id, team: TeamPlace) -> Result<SignedOrg> {
                 format!("team {} already exists", team.id),
             ));
         }
-        body.put_team(team);
-        Ok(())
+        body.put_team(team).map_err(Error::bad_request)
     })
 }
 
@@ -434,8 +433,8 @@ pub fn move_team(node: &Node, org: &Id, team: &Id, origin: String) -> Result<Sig
                 format!("team {team} is already at {origin}"),
             ));
         }
-        body.put_team(place.with_node(origin));
-        Ok(())
+        body.put_team(place.with_node(origin))
+            .map_err(Error::bad_request)
     })
 }
 

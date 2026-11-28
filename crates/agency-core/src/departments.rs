@@ -69,8 +69,7 @@ pub fn add(node: &Node, org: &Id, department: Department) -> Result<SignedOrg> {
             ));
         }
         check_links(body, &department)?;
-        body.put_group(department);
-        Ok(())
+        body.put_group(department).map_err(Error::bad_request)
     })
 }
 
@@ -91,8 +90,7 @@ pub fn change(node: &Node, org: &Id, id: &Id, change: Change) -> Result<SignedOr
             department.head = head;
         }
         check_links(body, &department)?;
-        body.put_group(department);
-        Ok(())
+        body.put_group(department).map_err(Error::bad_request)
     })
 }
 
@@ -131,8 +129,8 @@ pub fn place_team(node: &Node, org: &Id, team: &Id, department: Option<Id>) -> R
                 format!("team {team} is already there"),
             ));
         }
-        body.put_team(place.with_department(department));
-        Ok(())
+        body.put_team(place.with_department(department))
+            .map_err(Error::bad_request)
     })
 }
 
@@ -163,7 +161,7 @@ pub fn plan_team(node: &Node, org: &Id, team: &Id, plan: Option<TeamPlan>) -> Re
                 format!("team {team} already has that plan"),
             ));
         }
-        body.put_team(place.with_plan(plan));
-        Ok(())
+        body.put_team(place.with_plan(plan))
+            .map_err(Error::bad_request)
     })
 }

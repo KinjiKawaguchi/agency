@@ -113,7 +113,8 @@ fn edit_plan<T>(
         )
     })?;
     let done = change(&mut plan)?;
-    body.put_team(place.with_plan(Some(plan)));
+    body.put_team(place.with_plan(Some(plan)))
+        .map_err(Error::bad_request)?;
     Ok(done)
 }
 
