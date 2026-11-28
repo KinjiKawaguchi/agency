@@ -1,6 +1,6 @@
 import sample from '../../../testdata/client/tickets.json' with { type: 'json' }
 import { readTickets, type ShownTicket } from '../api/ticketsAnswers'
-import { epicsOf, grouped, looseOf, progressOf, sourceOf, type Placed } from './order'
+import { epicsOf, grouped, isFinished, looseOf, progressOf, sourceOf, splitFinished, type Placed } from './order'
 
 const answer = readTickets(sample)
 const ticket = (ref: string, extra: Partial<ShownTicket> = {}): Placed<ShownTicket> => ({ team: 'app', item: { ref, title: ref, status: 'next', pullRequests: [], ...extra } })
@@ -47,5 +47,17 @@ describe('the order of the screen of all the work', () => {
     expect(sourceOf(ticket('a', { priority: 'low', effectivePriority: 'low' }).item)).toBe('own')
     expect(sourceOf(ticket('a', { effectivePriority: 'high' }).item)).toBe('epic')
     expect(sourceOf(ticket('a').item)).toBe('none')
+  })
+
+  it('folds an epic only when it and every child are done, so open work is never hidden', () => {
+    const epic = (status: ShownTicket['status'], children: ShownTicket['status'][]) => ({
+      ref: 'app#1', title: 'e', status, pullRequests: [], children: children.map((one, index) => ({ ref: `app#${index + 2}`, title: 'c', status: one, pullRequests: [] })),
+    })
+    expect(isFinished(epic('done', ['done', 'done']))).toBe(true)
+    expect(isFinished(epic('done', []))).toBe(true)
+    expect(isFinished(epic('done', ['done', 'inProgress']))).toBe(false)
+    expect(isFinished(epic('inProgress', ['done']))).toBe(false)
+    const split = splitFinished([{ team: 'app', item: epic('done', ['done']) }, { team: 'app', item: epic('done', ['next']) }])
+    expect([split.open.length, split.finished.length]).toEqual([1, 1])
   })
 })

@@ -118,6 +118,11 @@ pub struct OrgChart {
     /// The version of the org definition the chart is worked out from.
     #[ts(type = "number")]
     pub version: u64,
+    /// The shape the definition is written in: 1 for departments and teams, 2 for units (`OrgDefinition::shape`,
+    /// which is absent for 1). A node that has the chart route always says it; a client that finds none reads it
+    /// as 1, an org that has not moved to units. A screen draws this chart for 2 and the older one for 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<u8>,
     /// The org's head (`ChartMember::id`): the person or agent the org names, else the root's person. Left out
     /// when there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -134,6 +139,9 @@ impl OrgChart {
     /// that disagree with the units' heads. A node never answers one that fails; a screen reads one that does
     /// not without checking it again.
     pub fn check(&self) -> Result<(), String> {
+        if !matches!(self.shape, None | Some(1 | 2)) {
+            return Err(format!("shape {:?} is neither 1 nor 2", self.shape));
+        }
         let mut unit_at = std::collections::HashMap::new();
         for (index, unit) in self.units.iter().enumerate() {
             if unit_at.insert(&unit.id, index).is_some() {
@@ -326,6 +334,11 @@ mod tests {
         let chart = sample();
         let unit = |name: &str| chart.units.iter().find(|one| one.id == id(name)).unwrap();
         let member = |name: &str| chart.members.iter().find(|one| one.id == id(name)).unwrap();
+        assert_eq!(
+            chart.shape,
+            Some(2),
+            "the shape the definition is written in"
+        );
         assert!(unit("product").parent.is_none(), "a unit at the top");
         assert!(unit("studio").head.is_none(), "a unit that names no head");
         assert_eq!(
@@ -393,6 +406,8 @@ mod tests {
             let at = chart.members.iter().position(|one| one.id == id(name));
             at.unwrap()
         };
+        assert!(broke(&|c| c.shape = Some(3)).contains("neither 1 nor 2"));
+        assert!(broke(&|c| c.shape = Some(0)).contains("neither 1 nor 2"));
         assert!(broke(&|c| c.units.swap(0, 1)).contains("before its parent"));
         assert!(broke(&|c| c.units.push(c.units[0].clone())).contains("listed twice"));
         assert!(broke(&|c| c.units[2].head = Some(id("nobody"))).contains("no one on the chart"));

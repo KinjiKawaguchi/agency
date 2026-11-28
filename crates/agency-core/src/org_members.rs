@@ -37,7 +37,7 @@ fn member(body: &OrgDefinition, person: &Person, guests: &[Guest], org: &Id) -> 
         id: person.id.clone(),
         label: person.label.clone(),
         role: person.role,
-        department: body.unit_of(person),
+        department: body.department_of(person),
         is_hosted: person.is_hosted(),
         has_sign_in,
         devices: person.devices.iter().map(device).collect(),
@@ -50,7 +50,7 @@ fn seats(body: &OrgDefinition) -> Vec<OrgParty> {
         .map(|seat| OrgParty {
             id: seat.id.clone(),
             label: seat.label.clone(),
-            department: body.seat_unit(seat),
+            department: body.seat_department(seat),
             ask_about: seat.ask_about.clone(),
             answered_by: seat.relays.clone(),
         })

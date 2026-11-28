@@ -56,6 +56,38 @@ describe('the owner’s screen of all the work', () => {
     expect(screen.queryByText(/of \d+ done/)).not.toBeInTheDocument()
   })
 
+  it('shows the finished epics when they are all there is, counting them, and not that no team reports a ticket', async () => {
+    const team = structuredClone(sample.teams[0]) as unknown as { epics: Array<Record<string, unknown>>; withoutEpic: unknown[] }
+    const base = team.epics[0] as { children: Array<Record<string, unknown>> } & Record<string, unknown>
+    const done = (ref: string, title: string) => ({ ...base, ref, title, status: 'done', children: base.children.map((child) => ({ ...child, status: 'done' })) })
+    team.epics = [done('app#1', 'The first web client'), done('app#2', 'The second web client')]
+    team.withoutEpic = []
+    const { node, client } = answering(() => json({ ...sample, teams: [team] }))
+    renderApp({ path: '/tickets', node, client, enrolled: true })
+    expect(await screen.findByText('Finished epics (2)')).toBeInTheDocument()
+    expect(screen.queryByText('No team reports a ticket.')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Epics' })).toBeInTheDocument()
+  })
+
+  it('folds the finished epics after the priority groups and keeps a done epic with an open child among them', async () => {
+    const team = structuredClone(sample.teams[0]) as unknown as { epics: Array<Record<string, unknown>> }
+    const base = team.epics[0] as { children: Array<Record<string, unknown>> } & Record<string, unknown>
+    const finished = { ...base, ref: 'app#1', title: 'The first web client', status: 'done', children: base.children.map((child) => ({ ...child, status: 'done' })) }
+    const stillOpen = { ...base, ref: 'app#2', title: 'Closed with a child open', status: 'done' }
+    team.epics = [finished, stillOpen]
+    const { node, client } = answering(() => json({ ...sample, teams: [team] }))
+    renderApp({ path: '/tickets', node, client, enrolled: true })
+    const fold = await screen.findByText('Finished epics (1)')
+    const details = fold.closest('details') as HTMLDetailsElement
+    expect(details.open).toBe(false)
+    expect(within(details).getByText('The first web client')).not.toBeVisible()
+    expect(screen.getAllByText('The first web client')).toHaveLength(1)
+    const open = screen.getByText('Closed with a child open')
+    expect(open.closest('details')).toBeNull()
+    fold.click()
+    await waitFor(() => expect(within(details).getByText('The first web client')).toBeVisible())
+  })
+
   it('is in the menu, under the organization, for the owner', async () => {
     renderApp({ path: '/tickets', node: createTestNode({ tickets: true }), enrolled: true })
     await section('Epics')

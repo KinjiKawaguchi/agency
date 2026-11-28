@@ -37,6 +37,16 @@ impl OrgDefinition {
         self.shape == Some(UNIT_SHAPE)
     }
 
+    /// The shape the definition is written in as a number: 1 for departments and teams (a definition that has no
+    /// `shape`), 2 for units.
+    pub fn shape_number(&self) -> u8 {
+        if self.is_in_units() {
+            UNIT_SHAPE
+        } else {
+            1
+        }
+    }
+
     /// The org's teams, in the definition's order: each one's id, label, node, the unit it is in
     /// (`department`), and its plan.
     pub fn teams(&self) -> impl Iterator<Item = TeamPlace> + '_ {
@@ -153,6 +163,20 @@ impl OrgDefinition {
         } else {
             seat.department.clone()
         }
+    }
+
+    /// The department a member is shown in: the nearest unit at or above their place that is not a team
+    /// (`group_at_or_above`), which a reader written for departments and teams knows. In a definition with
+    /// departments it is their department.
+    pub fn department_of(&self, person: &Person) -> Option<Id> {
+        self.unit_of(person)
+            .and_then(|unit| self.group_at_or_above(&unit))
+    }
+
+    /// The department a seat is shown in, as `department_of`.
+    pub fn seat_department(&self, seat: &Seat) -> Option<Id> {
+        self.seat_unit(seat)
+            .and_then(|unit| self.group_at_or_above(&unit))
     }
 
     /// `person` in `unit` (or in none), written in the field of this definition's shape. Every command that
