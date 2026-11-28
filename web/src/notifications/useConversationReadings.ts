@@ -30,6 +30,7 @@ export function useConversationReadings(isOn: boolean, onScreen: WantedConversat
   const isTalk = talk.status === 'available'
   const list = useQuery({ ...conversationsQuery(api), enabled: isTalk, refetchInterval: CONVERSATIONS_MS, refetchIntervalInBackground: isOn })
   const before = useRef<ConversationListAnswer | undefined>(undefined)
+  // stand-in-ok(device): which conversations this page reads once more, a state of the page itself and not a node's value
   const [ended, setEnded] = useState<readonly Ended[]>([])
 
   useEffect(() => {
