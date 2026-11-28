@@ -12,6 +12,8 @@ struct EvaluationContent: View {
     let state: EvaluationState
     var effort: EffortState = .loading
     var budgets: [String: BudgetRead] = [:]
+    /// The org's pull requests without a team, drawn after the teams when the node gave them.
+    var withoutTeam: WithoutTeamReport?
     var onChooseOrg: ((String) -> Void)?
     var onChooseDays: ((Int) -> Void)?
     var onTryAgain: (() -> Void)?
@@ -73,6 +75,7 @@ struct EvaluationContent: View {
                 }
                 .padding(.top, 12)
             }
+            if let withoutTeam { WithoutTeamView(report: withoutTeam).padding(.top, 12) }
         }
     }
 }

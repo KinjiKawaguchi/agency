@@ -528,4 +528,18 @@ struct EvaluationStoreTests {
         #expect(none.org == nil)
         #expect(source.asks.isEmpty)
     }
+
+    @Test("the org's pull requests without a team come with its evaluation, and another org's answer without them clears them")
+    func withoutTeam() async throws {
+        let source = FakeEvaluation(me: .success(twoOrgs))
+        let store = EvaluationStore(source: source, retry: .never)
+        #expect(store.withoutTeam == nil, "nothing before the node has answered")
+        await store.refresh()
+        #expect(store.withoutTeam?.total.merged == "3")
+        let sample = try TeamEvaluationReportTests.sample()
+        let without = Evaluation(org: "zed", days: sample.days, from: sample.from, until: sample.until, generatedAt: sample.generatedAt, teams: [], unavailable: [], withoutTeam: nil)
+        source.set(.success(without), for: "zed")
+        await store.choose(org: "zed")
+        #expect(store.withoutTeam == nil)
+    }
 }
