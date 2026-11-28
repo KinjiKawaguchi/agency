@@ -154,7 +154,7 @@ What a node measures of itself, kept on the node and read only by its owner (`/a
 
 ## Menu and screen names (Japanese)
 
-The English names stay as they are. The Japanese ones say what a screen is for: Decisions (あなた宛てのリクエスト), Overview (チームの状況), Participants and work (メンバーの作業状況), Org chart (組織図), Organization (組織), Results (成果), Costs (コスト), Evaluation (評価), Live (ライブ), Outcomes (KPI), Devices (端末), Members (組織のメンバー), History (組織の変更履歴).
+The English names stay as they are. The Japanese ones say what a screen is for: Decisions (あなた宛てのリクエスト), Overview (チームの状況), Participants and work (メンバーの作業状況), Org chart (組織図), Organization (組織), Results (成果), Costs (コスト), Evaluation (評価), Live (ライブ), Outcomes (KPI), Devices (端末), Members (組織のメンバー), History (組織の変更履歴), Talk (会話), whose page lists the agents you can talk to (話しかけられる AI エージェント).
 
 ## Do not use
 
@@ -191,4 +191,4 @@ The English names stay as they are. The Japanese ones say what a screen is for: 
 
 "Host" is also fine as the verb of a node that runs a team's runtime (a *hosted team*), and in the `Host` header.
 
-`scripts/check-words.sh` fails the build on the words above that a machine can tell apart from a good use (the Japanese ones in `web/src/i18n/ja/` and `docs/*.ja.md`, and the English ones in `web/src/i18n/en/`). The others (人 for a participant, 稟議書 for anything but the document itself, 長 and 動き and 費用, and a menu name used as a plain word) are left to review. Three phrases are let through because they are not about a node or a machine of ours: ホスト名 (the public host name), セルフホスト (Cloudflare's self-hosted application type), and Apple のサーバー (Apple's own servers).
+`scripts/check-words.sh` fails the build on the words above that a machine can tell apart from a good use (the Japanese ones in `web/src/i18n/ja/` and `docs/*.ja.md`, and the English ones in `web/src/i18n/en/`). The others (人 for a participant, 稟議書 for anything but the document itself, 長 and 動き and 費用, a menu name used as a plain word, and DM and assistant for an agent one talks to) are left to review. Three phrases are let through because they are not about a node or a machine of ours: ホスト名 (the public host name), セルフホスト (Cloudflare's self-hosted application type), and Apple のサーバー (Apple's own servers).
