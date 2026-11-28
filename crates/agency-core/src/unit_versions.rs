@@ -50,10 +50,11 @@ pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<SignedOrg> {
     check_before_signing(node, &current.body, &doc.body)?;
     let marked = mark_with_sequencer(node, org, &current, doc)?;
     verify_successor(&current, &marked).map_err(Error::bad_request)?;
-    publish(node, &marked)?;
-    let at = node.now_text();
-    let kept = UnitMark::new(marked.body.version, unit, at);
+    // Indexed before it is kept and sent, under the lock: a crash between the two counts a mark that was not published
+    // (which only spends some of the key's rate) rather than leaving one published uncounted.
+    let kept = UnitMark::new(marked.body.version, unit, node.now_text());
     node.store().add_unit_mark(org, &kept, &day_ago(node))?;
+    publish(node, &marked)?;
     Ok(marked)
 }
 
