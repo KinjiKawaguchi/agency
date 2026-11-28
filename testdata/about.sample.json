@@ -39,6 +39,7 @@
     "tickets",
     "prioritize",
     "agentMessages",
-    "deviceCustody"
+    "deviceCustody",
+    "unitKeys"
   ]
 }

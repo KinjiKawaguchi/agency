@@ -104,7 +104,7 @@ fn ask_about_texts(body: &OrgDefinition) -> Vec<(String, &str)> {
 /// A label or an ask-about text this node writes now must not hold a character that could reorder or hide
 /// how a line reads (`label_ok_to_write`, `is_hidden_char`). What the version before already had stays, so an
 /// old org can still be changed.
-fn refuse_new_hidden_labels(node: &Node, body: &OrgDefinition) -> Result<()> {
+pub(crate) fn refuse_new_hidden_labels(node: &Node, body: &OrgDefinition) -> Result<()> {
     let before = node.store().load_org(&body.org);
     let kept_labels: std::collections::HashSet<String> = before
         .as_ref()
@@ -157,7 +157,7 @@ fn identities(body: &OrgDefinition) -> Vec<(&'static str, &Id)> {
 /// Refuses a version that gives a member, a seat, or an external party a name a team runtime reserves
 /// (`RESERVED_NAMES`), which the current version does not already have: a runtime would read a decision by
 /// it as one by that name. One that is already there is kept, so that an org that has one still signs.
-fn refuse_new_reserved_ids(node: &Node, body: &OrgDefinition) -> Result<()> {
+pub(crate) fn refuse_new_reserved_ids(node: &Node, body: &OrgDefinition) -> Result<()> {
     let before = node.store().load_org(&body.org);
     let kept: Vec<&Id> = before
         .as_ref()
@@ -381,12 +381,20 @@ pub fn rotate_root(node: &Node, org: &Id) -> Result<SignedOrg> {
     Ok(doc)
 }
 
+/// The lock of `org`'s versions, held while it lives: what `hold_versions` gives, and what a writer that holds it
+/// already hands to `amend_with_held` instead of taking it again.
+pub(crate) struct VersionsHeld(#[allow(dead_code)] Box<dyn Send>);
+
 /// The lock of `org`'s versions, held by a writer of a version from reading the current one to saving the next. A
-/// command of the CLI waits for another one; the node that serves never waits, since a command may hold the lock
-/// across the owner's presence prompt: it answers 503 at once, and the asker tries again.
-pub(crate) fn hold_versions(node: &Node, org: &Id) -> Result<Box<dyn Send>> {
+/// command of the CLI waits for another one; the node that serves only tries for about two seconds, since a command
+/// may hold the lock across the owner's presence prompt: it then answers 503, and the asker tries again.
+///
+/// A writer that also takes the node's write lock takes this one first: the try then never holds the write lock, so a
+/// decision is not kept waiting behind a join that waits on a command.
+pub(crate) fn hold_versions(node: &Node, org: &Id) -> Result<VersionsHeld> {
     node.store()
         .lock_versions(org, !node.is_serving())?
+        .map(VersionsHeld)
         .ok_or_else(|| {
             Error::new(
                 ErrorKind::Unavailable,
@@ -416,7 +424,18 @@ pub(crate) fn amend_with(
     before_publish: impl FnOnce(&SignedOrg) -> Result<()>,
 ) -> Result<SignedOrg> {
     // From reading the current version to saving the next: two root commands at once wait for each other.
-    let _versions = crate::orgs::hold_versions(node, org)?;
+    let versions = crate::orgs::hold_versions(node, org)?;
+    amend_with_held(node, org, &versions, edit, before_publish)
+}
+
+/// `amend_with`, for a writer that holds the lock of `org`'s versions already (and the node's write lock after it).
+pub(crate) fn amend_with_held(
+    node: &Node,
+    org: &Id,
+    _versions: &VersionsHeld,
+    edit: impl FnOnce(&mut OrgDefinition) -> Result<()>,
+    before_publish: impl FnOnce(&SignedOrg) -> Result<()>,
+) -> Result<SignedOrg> {
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
@@ -426,6 +445,7 @@ pub(crate) fn amend_with(
     }
     let mut body = OrgDefinition::successor_of(&current, node.now_text());
     edit(&mut body)?;
+    crate::unit_delegations::refuse_removing_delegated(&body)?;
     capabilities::check_before_signing(node, &current.body, &body)?;
     let doc = sign(node, body)?;
     before_publish(&doc)?;
@@ -607,8 +627,12 @@ pub fn read_definition(
     if !has_invite {
         let definition = doc.as_ref().map(|doc| &doc.body);
         verify_read_once(node, definition, doc.is_some(), auth, "GET", path)?;
+        return doc
+            .ok_or_else(|| unseen::refused("an invite code for an org this node does not have"));
     }
-    doc.ok_or_else(|| unseen::refused("an invite code for an org this node does not have"))
+    let doc =
+        doc.ok_or_else(|| unseen::refused("an invite code for an org this node does not have"))?;
+    Ok(crate::unit_readers::last_by_root(node, doc))
 }
 
 /// Accepts a definition sent by another node: with a copy, only its next version; without one, only a
@@ -621,11 +645,11 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
     if !is_taken(node, &doc) {
         refuse_unsigned(node, node.store().load_org(&doc.body.org).as_ref(), &doc)?;
     }
-    let _guard = node.write_lock().lock().await;
     let org = doc.body.org.clone();
     // A version from another node is a writer of a version too: it waits for no command, and a sender whose
     // version is refused with 503 sends it again.
     let _versions = hold_versions(node, &org)?;
+    let _guard = node.write_lock().lock().await;
     let Some(current) = node.store().load_org(&org) else {
         return receive_first(node, doc);
     };
@@ -649,7 +673,8 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
     }
     let succession = verify_successor(&current, &doc).map_err(Error::bad_request)?;
     match succession {
-        Succession::Root => {}
+        // A unit-signed version is taken as a root one is: its key, its mark and its subtree are checked already.
+        Succession::Root | Succession::Unit { .. } => {}
         Succession::RecoveryStart => {
             // Noted before the version is kept: a start kept without its note could never finish.
             let now = clock::format(node.now());
@@ -713,7 +738,10 @@ fn refuse_unsigned(node: &Node, current: Option<&SignedOrg>, doc: &SignedOrg) ->
         .as_ref()
         .filter(|_| doc.signer == root.account);
     let is_by_recovery = || recovery.is_some_and(|key| doc.verify(Kind::Org, key));
-    if !unseen::check(doc, Kind::Org, key) && !is_by_recovery() {
+    if !unseen::check(doc, Kind::Org, key)
+        && !is_by_recovery()
+        && !crate::unit_readers::is_by_unit_key(current, doc)
+    {
         return Err(unseen::refused(format!(
             "a definition of {org} signed as {}, not with the root key of this node's copy",
             doc.signer

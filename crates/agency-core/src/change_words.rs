@@ -3,7 +3,7 @@
 //! version makes is named, or at least counted by kind: a prompt that leaves a change out teaches the owner
 //! that it signs only what it says. A member taking a seat (or anything else into its `formerly`, which
 //! moves to it what was addressed there) is always named, whatever else the version does.
-use agency_proto::org::{printable, Person, Role};
+use agency_proto::org::{printable, Person, Role, Root};
 use agency_proto::{Id, OrgDefinition};
 
 /// The most changes named one by one; the rest are counted by kind. Claims, removals and any change to a team are
@@ -194,6 +194,38 @@ fn root_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec
     }
     if old.account != new.account {
         changes.push(change("root", format!("make {} the root", new.account)));
+    }
+    unit_key_changes(old, new, changes);
+}
+
+/// The org's sequencer key and its delegations (agency#684), which only the root sets.
+fn unit_key_changes(old: &Root, new: &Root, changes: &mut Vec<Change>) {
+    let sequencer = match (&old.sequencer, &new.sequencer) {
+        (None, Some(_)) => Some("set the sequencer key"),
+        (Some(_), None) => Some("remove the sequencer key"),
+        (Some(before), Some(after)) if before != after => Some("replace the sequencer key"),
+        _ => None,
+    };
+    if let Some(words) = sequencer {
+        changes.push(change("root", words.into()));
+    }
+    for one in &new.delegations {
+        if old.delegations.contains(one) {
+            continue;
+        }
+        let words = format!(
+            "set the key of unit {} for {} (units {}, agents {})",
+            one.unit, one.account, one.units, one.agents
+        );
+        changes.push(change("root", words));
+    }
+    for one in &old.delegations {
+        if new.delegations.iter().all(|kept| kept.unit != one.unit) {
+            changes.push(change(
+                "root",
+                format!("remove the key of unit {}", one.unit),
+            ));
+        }
     }
 }
 

@@ -60,6 +60,7 @@ fn start(previous: &SignedOrg, keys: &Keys) -> SignedOrg {
     body.root.pending = Some(PendingRoot {
         public_key: Some(keys.new_root.public()),
         recovery: None,
+        sequencer: None,
     });
     sign(body, &keys.recovery)
 }
@@ -186,6 +187,7 @@ async fn the_root_node_cancels_by_signing_anything() {
     body.root.pending = Some(PendingRoot {
         public_key: Some(AccountKey::from_seed([0x26; 32]).public()),
         recovery: None,
+        sequencer: None,
     });
     let started = sign(body, &recovery);
     orgs::receive(&alice.node, started).await.unwrap();

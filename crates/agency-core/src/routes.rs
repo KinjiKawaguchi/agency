@@ -37,6 +37,22 @@ pub fn envelopes(org: &Id, team: &Id) -> String {
     format!("/fed/v1/teams/{org}/{team}/envelopes")
 }
 
+/// A member's own conversation entries of a team, after a number of the team node's order: the signature covers the
+/// path with its query, `after` first when there is one.
+pub fn conversations(org: &Id, team: &Id, after: Option<u64>, limit: u32) -> String {
+    match after {
+        Some(after) => {
+            format!("/fed/v1/teams/{org}/{team}/conversations?after={after}&limit={limit}")
+        }
+        None => format!("/fed/v1/teams/{org}/{team}/conversations?limit={limit}"),
+    }
+}
+
+/// Where a member's message to an agent goes on the team's node.
+pub fn messages(org: &Id, team: &Id) -> String {
+    format!("/fed/v1/teams/{org}/{team}/messages")
+}
+
 /// The query is part of the signed path, so a signature for one range cannot read another.
 pub fn evaluation(org: &Id, team: &Id, days: u32) -> String {
     format!("/fed/v1/teams/{org}/{team}/evaluation?days={days}")

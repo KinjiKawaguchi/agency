@@ -4,6 +4,7 @@
 import type { PersonState } from './teamview'
 import type { MessageState } from '../../../bindings/MessageState'
 import { MalformedAnswer } from './evaluationAnswers'
+import { isTalkTarget } from './talkTarget'
 import { printable, printableText } from '../shared/printable'
 
 type Raw = Record<string, unknown>
@@ -69,6 +70,12 @@ const text = (value: unknown, what: string): string => {
   return value
 }
 
+/** The target of a conversation: one that does not fit its rule is not an answer to read (a list leaves such an agent out; a conversation refuses it). */
+const target = (value: unknown, what: string): string => {
+  if (!isTalkTarget(value)) throw new MalformedAnswer(what)
+  return value
+}
+
 const flag = (value: unknown, what: string): boolean => {
   if (typeof value !== 'boolean') throw new MalformedAnswer(what)
   return value
@@ -86,7 +93,7 @@ function agent(raw: unknown): ShownAgent {
     org: text(given.org, 'agent org'),
     team: text(given.team, 'agent team'),
     teamLabel: printable(text(given.teamLabel, 'team label')),
-    talkWith: text(given.talkWith, 'agent target'),
+    talkWith: target(given.talkWith, 'agent target'),
     label: printable(text(given.label, 'agent label')),
     ...(state === undefined ? {} : { state }),
     ...(given.orgAgent === undefined ? {} : { orgAgent: text(given.orgAgent, 'org agent') }),
@@ -98,7 +105,8 @@ function agent(raw: unknown): ShownAgent {
 export function readConversationList(raw: unknown): ConversationListAnswer {
   const given = asObject(raw, 'answer')
   return {
-    agents: asList(given.agents, 'agents').map(agent),
+    // An agent whose target does not fit the rule is left out, not shown: it could not be opened by a route that is safe to build.
+    agents: asList(given.agents, 'agents').filter((one) => isTalkTarget((one as Raw | null)?.talkWith)).map(agent),
     unavailable: asList(given.unavailable, 'unavailable teams').map((one) => {
       const entry = asObject(one, 'unavailable team')
       return { org: text(entry.org, 'unavailable org'), team: text(entry.team, 'unavailable team') }
@@ -129,7 +137,7 @@ export function readConversation(raw: unknown): ConversationAnswer {
     org: text(given.org, 'org'),
     team: text(given.team, 'team'),
     teamLabel: printable(text(given.teamLabel, 'team label')),
-    talkWith: text(given.talkWith, 'agent target'),
+    talkWith: target(given.talkWith, 'agent target'),
     label: printable(text(given.label, 'agent label')),
     ...(state === undefined ? {} : { state }),
     ...(given.readAt === undefined ? {} : { readAt: text(given.readAt, 'read time') }),

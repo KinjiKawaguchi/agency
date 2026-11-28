@@ -137,3 +137,29 @@ pub enum MessageState {
     /// The team's node, or the runtime, refused it; `reason` says why.
     Refused,
 }
+
+/// What a client is answered when it sends a message: kept and on its way (202), or already taken where it was going
+/// (200). A refusal is an error with the node's reason.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MessageOutcome {
+    Queued,
+    Delivered,
+}
+
+/// The answer of `POST /api/orgs/<org>/teams/<team>/messages`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MessageResult {
+    pub outcome: MessageOutcome,
+}
+
+/// The body of `POST /api/orgs/<org>/teams/<team>/messages`: the message as one of the account's devices signed it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct SignedMessageInput {
+    pub message: crate::signed::Signed<crate::Message>,
+}

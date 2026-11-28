@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { ApiError } from '../api/client'
 import type { DecisionEntry } from '../api/clientApi'
 import { useApi } from '../api/context'
-import { DECISIONS_KEY, decisionsQuery, meQuery, TEAM_KEY, TICKETS_KEY } from '../api/queries'
+import { decisionsQuery, meQuery, TEAM_KEY, TICKETS_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import { afterFailure, classify, dueEntries, nextDueAt, priorityKey, sendAgain, type OutboxEntry } from './entry'
 import { behaviorOf } from './kinds'
@@ -118,7 +118,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
         // not come back for the moment between (a slow team node makes that moment long).
         update(entry.id, () => undefined)
         setSettling((keys) => new Set([...keys, entry.itemKey]))
-        void Promise.all([queryClient.invalidateQueries({ queryKey: DECISIONS_KEY }), queryClient.invalidateQueries({ queryKey: TEAM_KEY }), queryClient.invalidateQueries({ queryKey: TICKETS_KEY })]).finally(() => setSettling((keys) => new Set([...keys].filter((key) => key !== entry.itemKey))))
+        void Promise.all(behaviorOf(entry).invalidates().map((queryKey) => queryClient.invalidateQueries({ queryKey }))).finally(() => setSettling((keys) => new Set([...keys].filter((key) => key !== entry.itemKey))))
       } catch (error) {
         update(entry.id, (current) => afterFailure(current, classify(failureOf(error)), now()))
       } finally {

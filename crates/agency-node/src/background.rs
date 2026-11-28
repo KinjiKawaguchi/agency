@@ -1,7 +1,7 @@
-//! What a running node does on its own, on three schedules that never wait for one another: re-reading what other
-//! nodes hold (replicas, peers, definitions, held joins), telling the owner and guests what is new (push), and
-//! delivering the outbox. A team node that does not answer slows only the first: notifications and queued
-//! decisions keep their pace.
+//! What a running node does on its own, on schedules that never wait for one another: re-reading what other
+//! nodes hold (replicas, peers, definitions, held joins), telling the owner and guests what is new (push),
+//! delivering the outbox, and reading the conversations of the teams it runs (`conversation_reads`). A team node
+//! that does not answer slows only the first: notifications and queued decisions keep their pace.
 use agency_adapters::logging::Logger;
 use agency_adapters::system::OutboxWake;
 use agency_core::invites::finish_joins;
@@ -41,6 +41,7 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     node.set_outbox_bell(wake.clone());
     every(schedule.replicas, node.clone(), logger.clone(), replicas);
     every(schedule.push, node.clone(), logger.clone(), push);
+    crate::conversation_reads::start(node.clone(), logger.clone());
     tokio::spawn(async move {
         loop {
             outbox(node.clone(), logger.clone()).await;

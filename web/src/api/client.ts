@@ -3,13 +3,14 @@ import { labelsMadePrintable } from '../shared/printable'
 import { at, type Target } from './routes'
 import { statusOf, wholeMs, type Sample } from '../telemetry/samples'
 import { looksLikeExpiredSignIn, SignInExpiredError } from './session'
-import type { About, BudgetStatus, DecisionLog, DecisionResult, DeviceChange, DeviceChangeResult, DeviceList, DeviceRequest, DeviceRequestInput, Me, OrgChart, OrgDefinition, OrgHistory, OrgMembers, PushSubscription, PushSubscriptionInput, PushSubscriptionList, PushTokenInput, PushTokenList, Session, Signed, SignedDecisionInput, TeamSnapshot, TelemetryReport, TokenUsage, VapidKey } from './clientApi'
+import type { About, BudgetStatus, DecisionLog, DecisionResult, DeviceChange, DeviceChangeResult, DeviceList, DeviceRequest, DeviceRequestInput, Me, MessageResult, OrgChart, OrgDefinition, OrgHistory, OrgMembers, PushSubscription, PushSubscriptionInput, PushSubscriptionList, PushTokenInput, PushTokenList, Session, Signed, SignedDecisionInput, SignedMessageInput, TeamSnapshot, TelemetryReport, TokenUsage, VapidKey } from './clientApi'
 import { MalformedAnswer, readEffort, readEvaluation } from './evaluationAnswers'
 import { readActivity } from './activityAnswers'
 import { readBudget } from './budgetAnswers'
 import { readMembers } from './membersAnswers'
 import { readHistory } from './historyAnswers'
 import type { ConversationAnswer, ConversationListAnswer } from './conversationAnswers'
+import { isTalkTarget } from './talkTarget'
 import { readTickets, type OrgTicketsAnswer } from './ticketsAnswers'
 import { readOrgChart } from './orgChartAnswers'
 import type { Activity } from './activityApi'
@@ -58,6 +59,8 @@ export interface ApiClient {
   decisions: (limit: number) => Promise<DecisionLog>
   /** Sends a decision already signed by one of this account's devices. */
   decideSigned: (org: string, team: string, input: SignedDecisionInput) => Promise<DecisionResult>
+  /** Sends a message to an agent, signed by one of the account's devices: kept by the node (202 `queued`) and carried on; the same signed message again is safe (202 `queued`, or 200 `delivered` once the team took it). A refusal is an error with the node's reason. */
+  sendMessage: (org: string, team: string, input: SignedMessageInput) => Promise<MessageResult>
   /** The account's devices in each org, and the devices waiting to be added. */
   devices: () => Promise<DeviceList>
   /** Registers this phone's push token with the node. Idempotent: the node keeps one entry per token. */
@@ -285,7 +288,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
   /** A DELETE has the write token and no body. */
   const remove = (target: Target<`DELETE ${string}`>): Promise<unknown> => submit<unknown>('DELETE', target, undefined)
 
-  return {
+  return failingAsCalls({
     onSession: (listener) => {
       listeners.add(listener)
       return () => void listeners.delete(listener)
@@ -303,11 +306,14 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     orgChart: (org) => get<unknown>(at('GET /api/orgs/{org}/chart', { org })).then(checked(readOrgChart)),
     orgTickets: (org) => get<unknown>(at('GET /api/orgs/{org}/tickets', { org })).then(checked(readTickets)),
     // The readers of conversations are fetched with the Talk page's code, not with the script every page loads: nothing reads an answer before the page is asked for.
+    sendMessage: (org, team, input) => post<MessageResult>(at('POST /api/orgs/{org}/teams/{team}/messages', { org, team }), input),
     conversations: async () => {
       const raw = await get<unknown>(at('GET /api/conversations'))
       return checked((await import('./conversationAnswers')).readConversationList)(raw)
     },
     conversation: async (org, team, talkWith) => {
+      // A target a path could resolve (`..`) is never made into a request: the node has no such conversation.
+      if (!isTalkTarget(talkWith)) throw new ApiError('No such conversation.', 404)
       const raw = await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/conversations/{target}', { org, team, target: talkWith }))
       return checked((await import('./conversationAnswers')).readConversation)(raw)
     },
@@ -337,5 +343,23 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     redeemClaim: (input) => post<ClaimState>(at('POST /api/claim'), input),
     claimState: () => get<ClaimState>(at('GET /api/claim')),
     reportTelemetry: (samples) => post<unknown>(at(TELEMETRY_ROUTE), { client: 'web', samples: [...samples] } satisfies TelemetryReport, true).then(readReport),
-  }
+  })
+}
+
+/**
+ * The client with each call that throws before it asks (a route `at` refuses, such as one with a `..` from a node's answer) failing as a
+ * call fails, with a rejected promise, so that a caller that waits for it or catches it sees the failure, never an exception thrown at it.
+ */
+function failingAsCalls(calls: ApiClient): ApiClient {
+  const wrapped = Object.entries(calls).map(([name, call]) => [
+    name,
+    (...args: unknown[]): unknown => {
+      try {
+        return (call as (...given: unknown[]) => unknown)(...args)
+      } catch (error) {
+        return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+      }
+    },
+  ])
+  return Object.fromEntries(wrapped) as ApiClient
 }

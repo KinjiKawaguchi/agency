@@ -8,7 +8,11 @@ import { conversationQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import type { Messages } from '../i18n/en'
 import { Face } from '../people/Face'
+import { printable } from '../shared/printable'
 import { Loading, Skeleton } from '../shared/Skeleton'
+import { isMessageIn, type KeptMessage } from '../outbox/entry'
+import { useOutbox } from '../outbox/OutboxProvider'
+import { Composer } from './Composer'
 import { presenceOf } from './presence'
 import { useTalkAccess } from './useTalkAccess'
 import './talk.css'
@@ -52,25 +56,56 @@ function Conversation({ org, team, talkWith }: PageProps) {
     )
   }
   const conversation = read.data
+  return <ConversationOf conversation={conversation} isStale={read.error !== null} org={org} team={team} talkWith={talkWith} />
+}
+
+/** The conversation as it was read, with the messages kept on this device that the node has not taken yet after it, and the composer. */
+function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProps & { conversation: ConversationAnswer; isStale: boolean }) {
+  const { t } = useI18n()
+  const known = new Set(conversation.entries.map((entry) => entry.id))
+  // A kept message the node has already taken is in the conversation, which is where it is shown from then on.
+  const kept = useOutbox().entries.filter((entry): entry is KeptMessage => isMessageIn(entry, org, team, talkWith) && !known.has(entry.id))
   return (
     <>
       <Link className="talk-back" to="/talk">{t.talk.back}</Link>
       <Header conversation={conversation} />
       {conversation.state === 'away' ? <p className="muted talk-away">{t.talk.away}</p> : null}
-      {read.error === null ? null : <p className="muted talk-stale" role="status">{t.talk.readFailed}</p>}
+      {isStale ? <p className="muted talk-stale" role="status">{t.talk.readFailed}</p> : null}
       {conversation.readAt === undefined ? (
         // Not read from the team's node yet: it is being read, which is not "no messages".
         <Loading><p className="muted">{t.talk.reading}</p><Skeleton /></Loading>
-      ) : conversation.entries.length === 0 ? (
+      ) : conversation.entries.length === 0 && kept.length === 0 ? (
         <p className="muted">{t.talk.nothingWritten}</p>
       ) : (
         <ol className="talk-thread" aria-label={t.talk.conversationWith(conversation.label)}>
           {conversation.entries.map((entry) => (
             <Entry key={entry.id} entry={entry} conversation={conversation} />
           ))}
+          {kept.map((entry) => (
+            <KeptEntry key={entry.id} entry={entry} />
+          ))}
         </ol>
       )}
+      <Composer org={org} team={team} talkWith={talkWith} label={conversation.label} />
     </>
+  )
+}
+
+/** A message of the owner's that the node has not taken yet: kept on this device, and sent as often as it takes (the tray has Send again and Discard). */
+function KeptEntry({ entry }: { entry: KeptMessage }) {
+  const { t, fmt } = useI18n()
+  const untilRetry = entry.nextAt === undefined ? 0 : Date.parse(entry.nextAt) - Date.now()
+  const retry = entry.nextAt === undefined || untilRetry <= 0 ? null : fmt.relative(entry.nextAt, t.time.justNow)
+  const state = entry.phase === 'sending' ? t.talk.keptState.sending : entry.phase === 'retrying' ? t.talk.keptState.retrying(retry) : t.talk.keptState.failed(printable(entry.reason ?? '') /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)
+  return (
+    <li className={`talk-item is-mine is-kept is-${entry.phase}`}>
+      <span className="talk-who">{t.talk.youWrote}</span>
+      <p className="talk-text">{entry.signed.body.text}</p>
+      <span className="talk-meta">
+        <time className="muted talk-time" dateTime={entry.createdAt}>{fmt.dateTime(entry.createdAt)}</time>
+        <span className="talk-status">{state}</span>
+      </span>
+    </li>
   )
 }
 
@@ -102,20 +137,42 @@ function Entry({ entry, conversation }: { entry: ShownItem; conversation: Conver
       </li>
     )
   }
+  if (entry.kind === 'held') {
+    // A reply held back is drawn by the page, never by the agent's words: a frame and an icon that a reply's text cannot make, whatever it says.
+    return (
+      <li className="talk-item is-agent is-held">
+        <HeldIcon />
+        <div className="talk-body">
+          <span className="talk-who">{t.talk.replyFrom(conversation.label)}</span>
+          <p className="talk-held">{t.talk.held}</p>
+          <span className="talk-meta">{when}</span>
+        </div>
+      </li>
+    )
+  }
   return (
     <li className="talk-item is-agent">
-      <span className="talk-who">{t.talk.replyFrom(conversation.label)}</span>
-      {entry.kind === 'held' ? (
-        <p className="talk-held">{t.talk.held}</p>
-      ) : (
+      <Face label={conversation.label} kind="agent" size="sm" />
+      <div className="talk-body">
+        <span className="talk-who">{t.talk.replyFrom(conversation.label)}</span>
         <div className="talk-text talk-reply">
           <Suspense fallback={<p className="muted">{t.app.loading}</p>}>
             <Markdown source={entry.text} />
           </Suspense>
         </div>
-      )}
-      <span className="talk-meta">{when}</span>
+        <span className="talk-meta">{when}</span>
+      </div>
     </li>
+  )
+}
+
+/** The mark of a held reply: a lock, drawn by the page. */
+function HeldIcon() {
+  return (
+    <svg className="talk-held-icon" data-icon="held" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <rect x="4" y="9" width="12" height="8" rx="2" fill="currentColor" />
+      <path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
   )
 }
 
