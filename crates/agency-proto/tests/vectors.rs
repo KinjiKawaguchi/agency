@@ -22,12 +22,12 @@ fn vectors_match_testdata() {
         org: id("acme"),
         account: id("alice"),
         op: DeviceOp::Add {
-            device: Box::new(Device {
-                id: id("laptop"),
-                label: "Laptop".into(),
-                public_key: device_key.public(),
-                added_at: Timestamp::parse(AT).unwrap(),
-            }),
+            device: Box::new(Device::new(
+                id("laptop"),
+                "Laptop".into(),
+                device_key.public(),
+                Timestamp::parse(AT).unwrap(),
+            )),
         },
         at: Timestamp::parse(AT).unwrap(),
     };

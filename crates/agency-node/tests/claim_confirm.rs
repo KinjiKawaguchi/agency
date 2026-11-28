@@ -175,12 +175,12 @@ async fn a_claim_is_confirmed_only_once_the_root_has_signed() {
 async fn a_seat_that_went_or_a_key_the_org_got_meanwhile_is_refused_and_the_claim_waits() {
     let (alice, code) = with_a_waiting_claim().await;
     // The org gets a device with the very key that waits.
-    let device = agency_proto::org::Device {
-        id: phone().public().device_id(),
-        label: "Laptop".into(),
-        public_key: phone().public(),
-        added_at: agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let device = agency_proto::org::Device::new(
+        phone().public().device_id(),
+        "Laptop".into(),
+        phone().public(),
+        agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     agency_core::orgs::amend(&alice.node, &id("acme"), |body| {
         body.people[0].devices.push(device);
         Ok(())
@@ -224,12 +224,12 @@ async fn a_member_hosted_by_an_earlier_run_that_did_not_record_the_claim_is_conf
 ) {
     let (alice, code) = with_a_waiting_claim().await;
     // The node signed the member and then stopped before it marked the claim.
-    let device = agency_proto::org::Device {
-        id: phone().public().device_id(),
-        label: "Firefox on Windows".into(),
-        public_key: phone().public(),
-        added_at: agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let device = agency_proto::org::Device::new(
+        phone().public().device_id(),
+        "Firefox on Windows".into(),
+        phone().public(),
+        agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     seats::host_seat(&alice.node, &id("acme"), &id("carol"), device, CAROL).unwrap();
     let before = version(&alice);
 

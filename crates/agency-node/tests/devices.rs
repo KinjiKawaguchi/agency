@@ -86,12 +86,12 @@ fn change(account: &str, op: DeviceOp) -> DeviceChange {
 }
 
 fn add(account: &str, label: &str, key: &AccountKey) -> DeviceChange {
-    let device = Device {
-        id: key.public().device_id(),
-        label: label.into(),
-        public_key: key.public(),
-        added_at: Timestamp::parse(T0).unwrap(),
-    };
+    let device = Device::new(
+        key.public().device_id(),
+        label.into(),
+        key.public(),
+        Timestamp::parse(T0).unwrap(),
+    );
     change(
         account,
         DeviceOp::Add {

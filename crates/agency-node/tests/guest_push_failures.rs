@@ -27,12 +27,12 @@ async fn a_guest_whose_notice_cannot_be_kept_does_not_hold_the_next_guest() {
     let node = &alice.node;
     // dave: a second hosted member, addressed as `legal`, signed in as a guest with a browser.
     let key = AccountKey::from_seed([0x84; 32]);
-    let device = Device {
-        id: key.public().device_id(),
-        label: "Desktop".into(),
-        public_key: key.public(),
-        added_at: Timestamp::parse(&node.now_text()).unwrap(),
-    };
+    let device = Device::new(
+        key.public().device_id(),
+        "Desktop".into(),
+        key.public(),
+        Timestamp::parse(&node.now_text()).unwrap(),
+    );
     orgs::amend(node, &id("acme"), |body| {
         body.people
             .push(Person::hosted(id("dave"), "Dave", vec![device]));
