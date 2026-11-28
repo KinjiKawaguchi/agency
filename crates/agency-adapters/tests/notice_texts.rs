@@ -1,5 +1,5 @@
 //! What reaches a lock screen or a browser's notification: every text someone else wrote (a team's label, a
-//! request's title, a device's label, a refused decision's title, the words of a change) is sent with each
+//! request's title, a device's label, a refused decision's title, the words of a change, an agent's label) is sent with each
 //! character that could hide or reorder how it reads replaced by `?`, through APNs and Web Push alike.
 use agency_adapters::{apns, web_push};
 use agency_core::notice::{Notice, NoticeKind};
@@ -32,6 +32,13 @@ fn notices() -> Vec<Notice> {
             team: id("app"),
             id: "e-1".into(),
             title: Some(HIDING.into()),
+        },
+        NoticeKind::Reply {
+            org: id("acme"),
+            team: id("app"),
+            talk_with: "lead".into(),
+            id: "y-1".into(),
+            label: Some(HIDING.into()),
         },
         NoticeKind::RootChange {
             org: id("acme"),
