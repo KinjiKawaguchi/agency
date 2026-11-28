@@ -18,14 +18,7 @@ fn person(name: &str, seed: u8, unit: Option<&str>) -> Person {
 }
 
 fn seat(name: &str, unit: Option<&str>) -> Seat {
-    Seat {
-        id: id(name),
-        label: name.into(),
-        department: None,
-        unit: unit.map(id),
-        ask_about: vec![],
-        relays: vec![],
-    }
+    Seat::new(id(name), name).placed(unit.map(id), true)
 }
 
 /// acme in units: `product` (headed by alice) holds `dev` (headed by the agent dev-lead), which holds the team

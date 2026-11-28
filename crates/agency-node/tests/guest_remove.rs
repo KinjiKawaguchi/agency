@@ -147,13 +147,13 @@ async fn a_member_turned_into_a_seat_keeps_the_requests_addressed_to_it_in_one_v
     assert_eq!(
         (
             seat.label.as_str(),
-            &seat.department,
+            doc.body.seat_unit(seat),
             &seat.ask_about,
             &seat.relays
         ),
         (
             carol.label.as_str(),
-            &carol.department,
+            before.unit_of(&carol),
             &carol.ask_about,
             &vec![]
         )
@@ -212,15 +212,8 @@ async fn the_seats_a_member_took_come_back_and_a_pending_claim_of_one_is_dropped
         head: None,
     };
     departments::add(&alice.node, &acme(), tax).unwrap();
-    let dan = Seat {
-        id: id("dan"),
-        label: "Dan (tax)".into(),
-        department: Some(id("tax")),
-        unit: None,
-        ask_about: vec!["tax".into()],
-        relays: vec![],
-    };
-    seats::add_seat(&alice.node, &acme(), dan).unwrap();
+    let dan = Seat::new(id("dan"), "Dan (tax)").with_ask_about(vec!["tax".into()]);
+    seats::add_seat_in(&alice.node, &acme(), dan, Some(id("tax"))).unwrap();
     seat_invite(&alice.node, &acme(), id("dan"), "dan@example.com").unwrap();
     let digest = alice
         .node
@@ -259,10 +252,10 @@ async fn the_seats_a_member_took_come_back_and_a_pending_claim_of_one_is_dropped
     assert_eq!(
         (
             dan.label.as_str(),
-            dan.department.as_ref(),
+            doc.body.seat_unit(dan),
             dan.ask_about.as_slice()
         ),
-        ("Dan (tax)", Some(&id("tax")), ["tax".to_owned()].as_slice()),
+        ("Dan (tax)", Some(id("tax")), ["tax".to_owned()].as_slice()),
         "the seat comes back as it was, not as the member is"
     );
     let carol = doc
@@ -297,15 +290,8 @@ async fn a_seat_comes_back_with_the_answerers_asked_for_and_without_a_department
         head: None,
     };
     departments::add(&alice.node, &acme(), tax).unwrap();
-    let dan = Seat {
-        id: id("dan"),
-        label: "Dan (tax)".into(),
-        department: Some(id("tax")),
-        unit: None,
-        ask_about: vec![],
-        relays: vec![id("bob")],
-    };
-    seats::add_seat(&alice.node, &acme(), dan).unwrap();
+    let dan = Seat::new(id("dan"), "Dan (tax)").with_relays(vec![id("bob")]);
+    seats::add_seat_in(&alice.node, &acme(), dan, Some(id("tax"))).unwrap();
     seats::merge_seat(&alice.node, &acme(), &id("dan"), &id("carol")).unwrap();
     departments::remove(&alice.node, &acme(), &id("tax")).unwrap();
     alice
@@ -325,7 +311,11 @@ async fn a_seat_comes_back_with_the_answerers_asked_for_and_without_a_department
         .iter()
         .find(|seat| seat.id == id("dan"))
         .unwrap();
-    assert_eq!(dan.department, None, "the department is gone from the org");
+    assert_eq!(
+        doc.body.seat_unit(dan),
+        None,
+        "the department is gone from the org"
+    );
     assert!(
         dan.relays.is_empty(),
         "answered by those asked for now, not by those of the old seat: {:?}",
@@ -336,14 +326,7 @@ async fn a_seat_comes_back_with_the_answerers_asked_for_and_without_a_department
 #[tokio::test]
 async fn a_seat_no_kept_version_has_comes_back_as_the_member_is_and_is_said() {
     let (alice, _) = with_guest().await;
-    let dan = Seat {
-        id: id("dan"),
-        label: "Dan (tax)".into(),
-        department: None,
-        unit: None,
-        ask_about: vec![],
-        relays: vec![],
-    };
+    let dan = Seat::new(id("dan"), "Dan (tax)");
     seats::add_seat(&alice.node, &acme(), dan).unwrap();
     seats::merge_seat(&alice.node, &acme(), &id("dan"), &id("carol")).unwrap();
     alice

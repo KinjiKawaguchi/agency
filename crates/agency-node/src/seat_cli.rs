@@ -150,15 +150,11 @@ pub struct ExternalRemove {
 }
 
 pub fn seat_add(node: &Node, args: SeatAdd) -> Result<()> {
-    let seat = Seat {
-        id: id(&args.seat)?,
-        label: args.label,
-        department: args.dept.as_deref().map(id).transpose()?,
-        unit: None,
-        ask_about: args.ask_about,
-        relays: ids(&args.answered_by)?,
-    };
-    let doc = seats::add_seat(node, &id(&args.org)?, seat)?;
+    let seat = Seat::new(id(&args.seat)?, args.label)
+        .with_ask_about(args.ask_about)
+        .with_relays(ids(&args.answered_by)?);
+    let department = args.dept.as_deref().map(id).transpose()?;
+    let doc = seats::add_seat_in(node, &id(&args.org)?, seat, department)?;
     report(
         format!("Added seat {} to org {}", args.seat, args.org),
         &doc,
@@ -270,7 +266,9 @@ pub fn seat_lines(body: &OrgDefinition) -> Vec<String> {
             "  Seat {} ({}), in {}, ask about: {}, answered by: {}",
             seat.id,
             printable(&seat.label),
-            seat.department.as_ref().map_or("no department", Id::as_str),
+            body.seat_unit(seat)
+                .as_ref()
+                .map_or("no department", Id::as_str),
             printable(&list_or_none(&seat.ask_about)),
             if seat.relays.is_empty() {
                 "the team's owner".to_owned()

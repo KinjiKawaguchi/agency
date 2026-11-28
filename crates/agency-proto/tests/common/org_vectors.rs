@@ -208,14 +208,11 @@ pub fn org_with_plan(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
 /// key or device; both are answered for by the member `owner`.
 pub fn org_with_seats(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     let mut body = OrgDefinition::successor_of(org, AT.into());
-    body.seats.push(Seat {
-        id: id("carol"),
-        label: "Carol (finance)".into(),
-        department: Some(id("dev")),
-        unit: None,
-        ask_about: vec!["invoices".into(), "budget approval".into()],
-        relays: vec![id("owner")],
-    });
+    let carol = Seat::new(id("carol"), "Carol (finance)")
+        .with_ask_about(vec!["invoices".into(), "budget approval".into()])
+        .with_relays(vec![id("owner")]);
+    let carol = body.seat_in(carol, Some(id("dev")));
+    body.seats.push(carol);
     body.externals.push(External {
         id: id("erin"),
         label: "Erin (outside counsel)".into(),
@@ -252,17 +249,16 @@ pub fn org_with_hosted_member(root: &AccountKey, org: &SignedOrg) -> serde_json:
 /// its id as `formerly` and what to ask about it as `askAbout`.
 pub fn org_with_a_claimed_seat(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     let mut body = OrgDefinition::successor_of(org, AT.into());
-    body.people.push(
-        Person::new(
-            id("dan"),
-            "Dan",
-            id("dan"),
-            AccountKey::from_seed([4; 32]).public(),
-        )
-        .with_department(Some(id("dev")))
-        .with_formerly(vec![id("carol")])
-        .with_ask_about(vec!["invoices".into(), "budget approval".into()]),
-    );
+    let dan = Person::new(
+        id("dan"),
+        "Dan",
+        id("dan"),
+        AccountKey::from_seed([4; 32]).public(),
+    )
+    .with_formerly(vec![id("carol")])
+    .with_ask_about(vec!["invoices".into(), "budget approval".into()]);
+    let dan = body.person_in(dan, Some(id("dev")));
+    body.people.push(dan);
     let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
     assert!(verify_successor(org, &signed).is_ok());
     serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
@@ -347,14 +343,9 @@ pub fn org_in_units(root: &AccountKey, moved: &SignedOrg) -> SignedOrg {
     let mut host = Person::new(id("host"), "Host", id("host"), host_key.public());
     host.kind = Some(MemberKind::Node);
     body.people.push(host);
-    body.seats.push(agency_proto::seat::Seat {
-        id: id("designer"),
-        label: "Designer".into(),
-        department: None,
-        unit: Some(id("app")),
-        ask_about: vec![],
-        relays: vec![],
-    });
+    let designer = agency_proto::seat::Seat::new(id("designer"), "Designer");
+    let designer = body.seat_in(designer, Some(id("app")));
+    body.seats.push(designer);
     let body = body
         .with_agents(vec![Agent::new(id("lead"), "Lead", Some(id("dev")))])
         .with_head(Some(id("lead")));
@@ -392,14 +383,11 @@ pub fn rich_org(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
         weekly_budget_usd: 500,
     });
     body.kpis = vec![kpi("activation", "Activation", KpiUnit::Percent)];
-    body.seats.push(agency_proto::seat::Seat {
-        id: id("designer"),
-        label: "Designer".into(),
-        department: Some(id("mobile")),
-        unit: None,
-        ask_about: vec!["screens".into()],
-        relays: vec![id("owner")],
-    });
+    let designer = agency_proto::seat::Seat::new(id("designer"), "Designer")
+        .with_ask_about(vec!["screens".into()])
+        .with_relays(vec![id("owner")]);
+    let designer = body.seat_in(designer, Some(id("mobile")));
+    body.seats.push(designer);
     body.externals.push(External {
         id: id("counsel"),
         label: "Counsel".into(),

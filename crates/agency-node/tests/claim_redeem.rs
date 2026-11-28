@@ -14,14 +14,7 @@ use common::{alice, id, Running};
 const CAROL: &str = "carol@example.com";
 
 fn seat(raw: &str, label: &str) -> Seat {
-    Seat {
-        id: id(raw),
-        label: label.into(),
-        department: None,
-        unit: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    }
+    Seat::new(id(raw), label).with_relays(vec![id("alice")])
 }
 
 /// Alice's org with the seats `carol` and `dan`, and a link for carol's.

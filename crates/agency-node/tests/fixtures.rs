@@ -332,14 +332,11 @@ async fn org_members_answer(alice: &Running) -> Value {
         definition
             .people
             .push(Person::hosted(id("carol"), "Carol", vec![device]));
-        definition.seats.push(Seat {
-            id: id("dan"),
-            label: "Dan (finance)".into(),
-            department: None,
-            unit: None,
-            ask_about: vec!["invoices".into()],
-            relays: vec![id("bob")],
-        });
+        definition.seats.push(
+            Seat::new(id("dan"), "Dan (finance)")
+                .with_ask_about(vec!["invoices".into()])
+                .with_relays(vec![id("bob")]),
+        );
         definition.externals.push(External {
             id: id("erin"),
             label: "Erin (outside counsel)".into(),

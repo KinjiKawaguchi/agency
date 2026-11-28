@@ -29,14 +29,17 @@ pub const MAX_FORMERLY: usize = 10;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export, optional_fields)]
+#[non_exhaustive]
 pub struct Seat {
     pub id: Id,
     pub label: String,
+    /// The department the seat is in, in a definition written with departments and teams.
+    // Read and written through the definition (`seat_unit`, `seat_in`), which picks the field of its shape.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub department: Option<Id>,
+    pub(crate) department: Option<Id>,
     /// The unit the seat is in, in a definition written in units (`department` is then left out).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unit: Option<Id>,
+    pub(crate) unit: Option<Id>,
     /// What to ask this seat about, in the org's own words.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<String>>", optional)]
@@ -45,6 +48,39 @@ pub struct Seat {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<Id>>", optional)]
     pub relays: Vec<Id>,
+}
+
+impl Seat {
+    /// A seat in no unit, with nothing to ask it about, that the team's owner answers for. A definition places it
+    /// in a unit (`OrgDefinition::seat_in`).
+    pub fn new(id: Id, label: impl Into<String>) -> Self {
+        Self {
+            id,
+            label: label.into(),
+            department: None,
+            unit: None,
+            ask_about: vec![],
+            relays: vec![],
+        }
+    }
+
+    pub fn with_ask_about(self, ask_about: Vec<String>) -> Self {
+        Self { ask_about, ..self }
+    }
+
+    pub fn with_relays(self, relays: Vec<Id>) -> Self {
+        Self { relays, ..self }
+    }
+
+    /// The same seat in `unit`, written in `unit` when `in_units`, in `department` otherwise.
+    pub(crate) fn placed(self, unit: Option<Id>, in_units: bool) -> Self {
+        let (department, unit) = if in_units { (None, unit) } else { (unit, None) };
+        Self {
+            department,
+            unit,
+            ..self
+        }
+    }
 }
 
 /// Someone the org works with who never takes a seat, for example outside counsel.
@@ -208,14 +244,17 @@ mod tests {
     }
 
     fn seat(raw: &str) -> Seat {
-        Seat {
-            id: id(raw),
-            label: "Carol (finance)".into(),
-            department: Some(id("dev")),
-            unit: None,
-            ask_about: vec!["invoices".into()],
-            relays: vec![id("alice")],
-        }
+        Seat::new(id(raw), "Carol (finance)")
+            .placed(Some(id("dev")), false)
+            .with_ask_about(vec!["invoices".into()])
+            .with_relays(vec![id("alice")])
+    }
+
+    /// `seat` with one thing changed.
+    fn changed(seat: Seat, change: impl FnOnce(&mut Seat)) -> Seat {
+        let mut seat = seat;
+        change(&mut seat);
+        seat
     }
 
     fn external(raw: &str) -> External {
@@ -239,14 +278,7 @@ mod tests {
         definition.seats.push(seat("carol"));
         definition.externals.push(external("erin"));
         assert_eq!(definition.validate(), Ok(()));
-        let bare = Seat {
-            id: id("dan"),
-            label: "Dan".into(),
-            department: None,
-            unit: None,
-            ask_about: vec![],
-            relays: vec![],
-        };
+        let bare = Seat::new(id("dan"), "Dan");
         assert_eq!(
             serde_json::to_value(&bare).unwrap(),
             serde_json::json!({ "id": "dan", "label": "Dan" })
@@ -277,10 +309,9 @@ mod tests {
     #[test]
     fn a_seat_is_in_a_department_of_the_org() {
         let said = refused(|d| {
-            d.seats.push(Seat {
-                department: Some(id("sales")),
-                ..seat("carol")
-            })
+            d.seats.push(changed(seat("carol"), |one| {
+                one.department = Some(id("sales"))
+            }))
         });
         assert!(said.contains("carol") && said.contains("sales"), "{said}");
     }
@@ -288,10 +319,8 @@ mod tests {
     #[test]
     fn whoever_answers_for_a_seat_or_an_external_party_is_a_member_named_once() {
         let unknown = refused(|d| {
-            d.seats.push(Seat {
-                relays: vec![id("zed")],
-                ..seat("carol")
-            })
+            d.seats
+                .push(changed(seat("carol"), |one| one.relays = vec![id("zed")]))
         });
         assert!(
             unknown.contains("carol") && unknown.contains("zed"),
@@ -299,10 +328,8 @@ mod tests {
         );
         let a_seat = refused(|d| {
             d.seats.push(seat("carol"));
-            d.seats.push(Seat {
-                relays: vec![id("carol")],
-                ..seat("dan")
-            });
+            d.seats
+                .push(changed(seat("dan"), |one| one.relays = vec![id("carol")]));
         });
         assert!(
             a_seat.contains("dan") && a_seat.contains("carol"),
@@ -314,10 +341,9 @@ mod tests {
         }))
         .contains("zed"));
         let twice = refused(|d| {
-            d.seats.push(Seat {
-                relays: vec![id("bob"), id("bob")],
-                ..seat("carol")
-            })
+            d.seats.push(changed(seat("carol"), |one| {
+                one.relays = vec![id("bob"), id("bob")]
+            }))
         });
         assert!(twice.contains("twice"), "{twice}");
     }
@@ -345,10 +371,9 @@ mod tests {
                 .collect();
             let names: Vec<Id> = members.iter().map(|one| one.id.clone()).collect();
             definition.people.extend(members);
-            definition.seats.push(Seat {
-                relays: names,
-                ..seat("carol")
-            });
+            definition
+                .seats
+                .push(changed(seat("carol"), |one| one.relays = names));
             definition.validate()
         };
         assert_eq!(many(MAX_RELAYS), Ok(()));
@@ -359,10 +384,8 @@ mod tests {
     fn what_to_ask_about_is_a_few_short_texts() {
         let ask = |texts: Vec<String>| {
             refused(|d| {
-                d.seats.push(Seat {
-                    ask_about: texts,
-                    ..seat("carol")
-                })
+                d.seats
+                    .push(changed(seat("carol"), |one| one.ask_about = texts))
             })
         };
         assert!(
@@ -380,10 +403,9 @@ mod tests {
         );
         let mut definition = org();
         let longest = "x".repeat(MAX_ASK_ABOUT_LENGTH);
-        definition.seats.push(Seat {
-            ask_about: vec![longest; MAX_ASK_ABOUT],
-            ..seat("carol")
-        });
+        definition.seats.push(changed(seat("carol"), |one| {
+            one.ask_about = vec![longest; MAX_ASK_ABOUT]
+        }));
         assert_eq!(definition.validate(), Ok(()), "the limits are inclusive");
     }
 
@@ -438,10 +460,9 @@ mod tests {
 
     #[test]
     fn a_label_is_well_formed_and_the_counts_are_limited() {
-        assert!(refused(|d| d.seats.push(Seat {
-            label: String::new(),
-            ..seat("carol")
-        }))
+        assert!(refused(|d| d
+            .seats
+            .push(changed(seat("carol"), |one| one.label = String::new())))
         .contains("label"));
         assert!(refused(|d| d.externals.push(External {
             label: "a\tb".into(),
