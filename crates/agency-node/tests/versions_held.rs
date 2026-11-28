@@ -93,6 +93,75 @@ async fn a_version_another_node_sends_while_a_command_holds_the_versions_is_answ
     drop(held);
 }
 
+// A writer of a version tries the versions lock before it takes the node's write lock, so a join that waits on a
+// command keeps no decision waiting.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_decision_is_answered_at_once_while_a_join_waits_on_a_command() {
+    let (alice, _) = alice().await;
+    let key = common::device(&alice).await;
+    let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
+    let bob = node("bob", memory_runtime().0).await;
+    let held = held_by_a_command(&alice);
+    let joining = tokio::spawn(async move {
+        join(&bob.node, &link, |definition| definition.label == "Acme").await
+    });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    let started = Instant::now();
+    let decided = tokio::time::timeout(
+        Duration::from_secs(1),
+        common::decide_as(&alice, &key, "r-1", common::answer("yes")),
+    )
+    .await
+    .expect("the decision is answered while the join waits");
+    assert!(decided.is_ok(), "{decided:?}");
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        started.elapsed()
+    );
+
+    let refused = joining.await.unwrap();
+    assert!(
+        refused.is_err(),
+        "the join is refused after its try: {refused:?}"
+    );
+    drop(held);
+}
+
+// The same for a version another node sends: it tries the lock before the write lock.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_decision_is_answered_at_once_while_a_received_version_waits_on_a_command() {
+    let (alice, _) = alice().await;
+    let key = common::device(&alice).await;
+    let current = alice.node.store().load_org(&acme()).unwrap();
+    let held = held_by_a_command(&alice);
+    let node = alice.node.clone();
+    let receiving = tokio::spawn(async move { agency_core::orgs::receive(&node, current).await });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    let started = Instant::now();
+    let decided = tokio::time::timeout(
+        Duration::from_secs(1),
+        common::decide_as(&alice, &key, "r-1", common::answer("yes")),
+    )
+    .await
+    .expect("the decision is answered while the version waits");
+    assert!(decided.is_ok(), "{decided:?}");
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        started.elapsed()
+    );
+
+    let refused = receiving.await.unwrap();
+    assert!(
+        refused.is_err(),
+        "the version is refused after its try: {refused:?}"
+    );
+    drop(held);
+}
+
 // A holder that lets go in a moment (another request, or a child process forked while the lock was held, which keeps
 // it until it starts its program) is waited out: the node that serves tries for a while, not once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
