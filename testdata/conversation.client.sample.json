@@ -1,0 +1,18 @@
+{
+  "org": "acme", "team": "app", "teamLabel": "App", "talkWith": "lead", "label": "Lead", "state": "working",
+  "readAt": "2026-11-29T12:01:32Z", "isAwaitingReply": true,
+  "entries": [
+    { "kind": "message", "id": "a0b1c2d3e4f5061728394a5b6c7d8e9f", "at": "2026-11-29T12:00:00Z",
+      "text": "Where are we on the sign-in page?", "state": "delivered" },
+    { "kind": "reply", "id": "c-0002", "at": "2026-11-29T12:01:30Z",
+      "text": "The sign-in page is in review (app#12).\nI expect it on main this afternoon.",
+      "inReplyTo": ["a0b1c2d3e4f5061728394a5b6c7d8e9f"] },
+    { "kind": "message", "id": "0123456789abcdef0123456789abcdef", "at": "2026-11-29T12:05:00Z",
+      "text": "Send me the link when it is up.", "state": "queued" },
+    { "kind": "message", "id": "ffeeddccbbaa99887766554433221100", "at": "2026-11-29T09:00:00Z",
+      "text": "Stop the release.", "state": "expired" },
+    { "kind": "message", "id": "00112233445566778899aabbccddeeff", "at": "2026-11-29T08:00:00Z",
+      "text": "Who is on call?", "state": "refused", "reason": "this device cannot write to agents" },
+    { "kind": "held", "id": "c-0009", "at": "2026-11-29T08:10:00Z", "inReplyTo": ["00112233445566778899aabbccddeeff"] }
+  ]
+}
