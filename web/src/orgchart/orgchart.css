@@ -213,7 +213,54 @@
 }
 
 /* On a phone the areas are an indented list, as the other chart is: a rail down each area's left side, and the words "reports to" on each card instead of a line. */
+/* The chart of every org: one area for each org, one after the other, each drawn as that org's own chart is. */
+.pc-all {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: max-content;
+  min-width: 100%;
+  margin: 0 auto;
+}
+
+.pc-orgarea {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-strong);
+}
+
+.pc-orgbar {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.pc-orgtitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.pc-orgopen {
+  font-size: 13px;
+}
+
+.pc-missing {
+  margin: 0;
+  color: var(--ink-2);
+}
+
 @media (max-width: 720px) {
+  .pc-all {
+    width: auto;
+    min-width: 0;
+  }
+
   .pc {
     width: auto;
     min-width: 0;
