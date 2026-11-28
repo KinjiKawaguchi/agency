@@ -1,5 +1,6 @@
 import { useMembersAccess } from '../members/useMembersAccess'
 import { useHistoryAccess } from '../history/useHistoryAccess'
+import { useTalkAccess } from '../talk/useTalkAccess'
 import { useTicketsAccess } from '../tickets/useTicketsAccess'
 import { useOutcomesAccess } from '../outcomes/useOutcomesAccess'
 import { Link, useRouterState } from '@tanstack/react-router'
@@ -26,7 +27,7 @@ const THEME_LABELS = (t: ReturnType<typeof useI18n>['t']): Record<Theme, string>
   dark: t.settings.themeDark,
 })
 
-type PagePath = '/desk' | '/overview' | '/org' | '/tickets' | '/members' | '/history' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/devices'
+type PagePath = '/desk' | '/overview' | '/org' | '/tickets' | '/talk' | '/members' | '/history' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/devices'
 
 interface Group {
   key: 'desk' | 'overview' | 'organization' | 'results' | 'devices'
@@ -36,9 +37,9 @@ interface Group {
 }
 
 /** The main menu has one entry per group, so a phone shows four; a group of several pages lists them in a menu of its own. */
-const DESK: Group = { key: 'desk', label: (t) => t.nav.desk, pages: [{ to: '/desk', label: (t) => t.nav.desk }] }
+const DESK: Group = { key: 'desk', label: (t) => t.nav.desk, pages: [{ to: '/desk', label: (t) => t.nav.desk }, { to: '/talk', label: (t) => t.nav.talk }] }
 
-/** A member the node hosts has two entries: their decisions, and their devices. */
+/** A member the node hosts has two entries: their decisions, and their devices. (Talk is in the decisions' group, and the node never offers it to them.) */
 const GUEST_GROUPS: readonly Group[] = [DESK, { key: 'devices', label: (t) => t.nav.devices, pages: [{ to: '/devices', label: (t) => t.nav.devices }] }]
 
 const GROUPS: readonly Group[] = [
@@ -96,12 +97,14 @@ export function AppBar() {
   const members = useMembersAccess()
   const history = useHistoryAccess()
   const tickets = useTicketsAccess()
+  const talk = useTalkAccess()
   // An owner's page is in the menu only once the owner's read has answered: no entry while it is read, and none for anyone else.
   const isShown = (page: PagePath): boolean => {
     if (page === '/outcomes') return outcomes.status === 'available'
     if (page === '/members') return members.status === 'available'
     if (page === '/history') return history.status === 'available'
     if (page === '/tickets') return tickets.status === 'available'
+    if (page === '/talk') return talk.status === 'available'
     return true
   }
   const pagesOf = (group: Group): Group['pages'] => group.pages.filter((page) => isShown(page.to /* shown-ok(route): a path */))
