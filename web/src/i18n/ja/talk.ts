@@ -34,5 +34,23 @@ export const talk: Messages['talk'] = {
     unknown: '今どこにあるか分かりません',
   },
   noReplyYet: '返信はまだありません',
+  composer: {
+    field: (label: string) => `${label}へのメッセージ`,
+    placeholder: '伝えたいことや頼みたいことを書きます。Cmd または Ctrl を押しながら Enter で送信します。',
+    send: '送信',
+    count: (used: string, most: string) => `${used} / ${most}`,
+    tooLong: (most: string) => `メッセージは ${most} 文字までです。`,
+    hidden: 'このメッセージには送れない文字があります。制御文字、または文字の表示を隠したり並べ替えたりする文字です。',
+    notSent: (reason: string) => `送れませんでした: ${reason}`,
+    sending: '署名しています…',
+    cannotAdd: 'AI エージェントにメッセージを送るには、この端末を追加してください。書いた内容は残してあります。',
+    cannotUnsupported: 'このブラウザでは、メッセージに署名する鍵を作れません。最新の Chrome、Safari、Firefox で、HTTPS で開いてください。書いた内容は残してあります。',
+    messageTo: (label: string) => `${label}へのメッセージ`,
+  },
+  keptState: {
+    sending: '送信中…',
+    retrying: (retry: string | null) => `まだ送れていません。${retry === null ? 'まもなく再送します。' : `次の再送は ${retry} です。`}`,
+    failed: (reason: string) => `送れませんでした: ${reason}`,
+  },
   readFailed: '会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。',
 }

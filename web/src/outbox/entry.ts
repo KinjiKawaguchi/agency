@@ -1,6 +1,6 @@
 // A decision the owner made and the node has not yet taken: the signed envelope, kept until the node says it has it. It is made once,
 // when the owner decides, and sent as many times as it takes: always the same envelope with the same id, which the node keeps once.
-import type { Envelope, Signed } from '../api/clientApi'
+import type { Envelope, Message, Signed } from '../api/clientApi'
 
 /** Where a kept decision stands: on its way, waiting for the next try, or stopped for a reason that will not change by itself. */
 export type Phase = 'sending' | 'retrying' | 'failed'
@@ -12,16 +12,15 @@ export interface DecisionDraft {
 }
 
 /** What a kept entry is. What differs between the kinds (how it is sent, what discarding gives back, the words of a refusal) is in `kinds.ts`, one place for each kind. */
-export type EntryKind = 'answer' | 'priority'
+export type EntryKind = 'answer' | 'priority' | 'message'
 
-export const ENTRY_KINDS: readonly EntryKind[] = ['answer', 'priority']
+export const ENTRY_KINDS: readonly EntryKind[] = ['answer', 'priority', 'message']
 
-/** The kind of an entry whose signed document is this envelope: a `prioritize` sets a ticket's priority, every other envelope answers a request. */
-export const kindOfEnvelope = (envelope: Signed<Envelope>): EntryKind => (envelope.body.kind === 'prioritize' ? 'priority' : 'answer')
+/** The kind of a decision kept without one: a `prioritize` envelope sets a ticket's priority, every other envelope answers a request. */
+export const kindOfEnvelope = (envelope: Signed<Envelope>): 'answer' | 'priority' => (envelope.body.kind === 'prioritize' ? 'priority' : 'answer')
 
-export interface OutboxEntry {
-  kind: EntryKind
-  /** The envelope's id: the same for every try, and what the node knows the decision by. */
+interface EntryBase {
+  /** The signed document's id: the same for every try, and what the node knows it by. */
   id: string
   org: string
   team: string
@@ -33,8 +32,7 @@ export interface OutboxEntry {
   chosenLabel?: string
   text: string
   draft: DecisionDraft
-  envelope: Signed<Envelope>
-  /** The notes the node keeps in its log with the envelope. */
+  /** The notes the node keeps in its log with a decision's envelope. */
   title?: string
   choiceLabel?: string
   createdAt: string
@@ -48,6 +46,32 @@ export interface OutboxEntry {
   /** The HTTP status of the refusal that stopped it, when the node gave one: the words of some decisions are chosen by it. */
   status?: number
 }
+
+/** A decision: an answer to a request, or a ticket's priority. */
+export interface KeptDecision extends EntryBase {
+  kind: 'answer' | 'priority'
+  envelope: Signed<Envelope>
+}
+
+/**
+ * A message to an agent: the signed message, kept until the node has it, and what the conversation needs to say whose it is (the agent's `talkWith` and label as the
+ * owner saw them) and to give the words back to its composer if it is discarded. It answers no request, so it keeps nothing off the desk: its `itemKey` is its own.
+ */
+export interface KeptMessage extends EntryBase {
+  kind: 'message'
+  signed: Signed<Message>
+  talkWith: string
+  agentLabel: string
+}
+
+export type OutboxEntry = KeptDecision | KeptMessage
+
+/** The key of a message entry: what it is filed under, which no request has. */
+export const messageKey = (org: string, team: string, id: string): string => `message:${org}:${team}:${id}`
+
+/** Whether the entry is a message to the conversation of `talkWith` in the team: the conversation shows it until the node has taken it. */
+export const isMessageIn = (entry: OutboxEntry, org: string, team: string, talkWith: string): entry is KeptMessage =>
+  entry.kind === 'message' && entry.org === org && entry.team === team && entry.talkWith === talkWith
 
 /** The key of a decision that sets a ticket's priority: `itemKey` of its entry, and what the log's entry of it is matched by. A request's key never starts with `priority:`. */
 export const priorityKey = (org: string, team: string, target: string): string => `priority:${org}:${team}:${target}`

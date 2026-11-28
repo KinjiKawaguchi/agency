@@ -3,7 +3,7 @@ import { toBase64 } from './bytes'
 import { canonicalJson, type Json } from './canonical'
 
 /** What a signature is for. The kind is part of the signed text, so a signature for one cannot serve another. */
-export type SignedKind = 'envelope' | 'org' | 'join' | 'read' | 'device'
+export type SignedKind = 'envelope' | 'org' | 'join' | 'read' | 'device' | 'message'
 
 const encoder = new TextEncoder()
 
