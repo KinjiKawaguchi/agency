@@ -132,6 +132,44 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
     })
 }
 
+/// The part of the org whose label `label` is, ignoring case and spaces: a member, seat or external party. An
+/// agent's label comes from what a runtime reports, which agents influence, so it may not pass for one of these
+/// on the chart or on a card that names whom to talk to.
+pub(crate) fn label_of_a_person(body: &OrgDefinition, label: &str) -> Option<String> {
+    let plain = |text: &str| -> String {
+        text.chars()
+            .filter(|c| !c.is_whitespace())
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    let wanted = plain(label);
+    let people = body
+        .people
+        .iter()
+        .map(|one| ("member", &one.id, &one.label));
+    let seats = body.seats.iter().map(|one| ("seat", &one.id, &one.label));
+    let externals = body
+        .externals
+        .iter()
+        .map(|one| ("external party", &one.id, &one.label));
+    people
+        .chain(seats)
+        .chain(externals)
+        .find(|(_, _, one)| plain(one) == wanted)
+        .map(|(what, id, _)| format!("{what} {id}"))
+}
+
+/// Refuses an agent label that is a member's, a seat's or an external party's.
+pub(crate) fn check_agent_label(body: &OrgDefinition, label: &str) -> Result<()> {
+    match label_of_a_person(body, label) {
+        Some(whose) => Err(Error::new(
+            ErrorKind::Conflict,
+            format!("the label of an agent may not be the label of {whose}"),
+        )),
+        None => Ok(()),
+    }
+}
+
 /// A member, seat, external party or agent of this id is there already.
 pub(crate) fn is_party(body: &OrgDefinition, id: &Id) -> bool {
     body.people.iter().any(|one| &one.id == id)
@@ -160,6 +198,7 @@ pub fn add_agent(node: &Node, org: &Id, agent: Agent) -> Result<SignedOrg> {
             ));
         }
         check_agent_unit(body, &agent.unit)?;
+        check_agent_label(body, &agent.label)?;
         let mut agents = body.agents().to_vec();
         agents.push(agent);
         *body = body.clone().with_agents(agents);
@@ -175,9 +214,13 @@ pub fn change_agent(node: &Node, org: &Id, id: &Id, change: AgentChange) -> Resu
             .iter_mut()
             .find(|one| &one.id == id)
             .ok_or_else(|| not_found("agent", id, org))?;
+        let renamed = change.label.is_some();
         agent.label = change.label.unwrap_or_else(|| agent.label.clone());
         agent.unit = change.unit.unwrap_or_else(|| agent.unit.clone());
         check_agent_unit(body, &agent.unit)?;
+        if renamed {
+            check_agent_label(body, &agent.label)?;
+        }
         *body = body.clone().with_agents(agents);
         Ok(())
     })

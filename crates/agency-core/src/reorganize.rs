@@ -2,18 +2,20 @@
 //! the agents and the heads its teams' runtimes report. The root key signs each version only with the owner's
 //! presence, so a reorganization is one version whatever it changes, and it is all or nothing: a change the org
 //! refuses writes nothing.
+use crate::config::HostedTeam;
 use crate::departments::held_by;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::amend;
 use crate::units::{
-    check_agent_unit, check_head, check_unit_links, headed_by, is_party, not_found, require_units,
+    check_agent_label, check_agent_unit, check_head, check_unit_links, headed_by, is_party,
+    label_of_a_person, not_found, require_units,
 };
 use crate::views::runtime_view;
 use agency_proto::org::{label_ok_to_write, printable, SignedOrg};
 use agency_proto::org_units::{lift, Agent, OrgUnit};
 use agency_proto::runtime::is_reserved_name;
-use agency_proto::view::{PersonKind, PersonRole};
+use agency_proto::view::{PersonKind, PersonRole, PersonStatus, TeamView};
 use agency_proto::{Id, OrgDefinition};
 use serde::{Deserialize, Deserializer};
 
@@ -126,6 +128,9 @@ fn apply_agents(body: &mut OrgDefinition, entries: &[AgentEntry]) -> Result<()> 
     for entry in entries {
         match agents.iter_mut().find(|one| one.id == entry.id) {
             Some(agent) => {
+                if let Some(label) = &entry.label {
+                    check_agent_label(body, label).map_err(about("agent", &entry.id))?;
+                }
                 agent.label = entry.label.clone().unwrap_or_else(|| agent.label.clone());
                 agent.unit = entry.unit.clone().unwrap_or_else(|| agent.unit.clone());
             }
@@ -138,6 +143,7 @@ fn apply_agents(body: &mut OrgDefinition, entries: &[AgentEntry]) -> Result<()> 
                     .map_err(about("agent", &entry.id));
                 }
                 let label = needs_label(entry.label.as_ref()).map_err(about("agent", &entry.id))?;
+                check_agent_label(body, &label).map_err(about("agent", &entry.id))?;
                 let unit = entry.unit.clone().flatten();
                 agents.push(Agent::new(entry.id.clone(), label, unit));
             }
@@ -264,10 +270,70 @@ fn agent_id(raw: &str, team: &Id, is_taken: impl Fn(&Id) -> bool) -> Option<Id> 
     })
 }
 
+/// The agent a runtime's participant `person` of `team` would be in the org, or why it is left out: its name is one
+/// the team's `people` map gives to a member, seat or external party (so the runtime means that one by it), its
+/// label is a member's, a seat's or an external party's (an agent must not pass for one of them), or no id or
+/// label the org can hold can be made of it.
+fn agent_entry(
+    lifted: &OrgDefinition,
+    hosted: &HostedTeam,
+    team: &Id,
+    person: &PersonStatus,
+    is_taken: impl Fn(&Id) -> bool,
+) -> std::result::Result<AgentEntry, String> {
+    if let Some(mapped) = hosted
+        .people
+        .get(&person.id)
+        .filter(|id| is_party(lifted, id))
+    {
+        return Err(format!("the team's people map gives its name to {mapped}"));
+    }
+    let label = printable(&person.label);
+    if let Some(whose) = label_of_a_person(lifted, &label) {
+        return Err(format!("its label is the label of {whose}"));
+    }
+    match agent_id(&person.id, team, is_taken) {
+        Some(id) if label_ok_to_write(&label) => Ok(AgentEntry {
+            id,
+            label: Some(label),
+            unit: Some(Some(team.clone())),
+        }),
+        _ => Err("it has no id or label the org can hold".to_owned()),
+    }
+}
+
+/// The head of a team's unit, from the lead its runtime names: the lead when it is an agent that was added, or a
+/// member of the org that the team's `people` map names for a human lead.
+fn head_of(
+    lifted: &OrgDefinition,
+    hosted: &HostedTeam,
+    view: &TeamView,
+    named: &[(String, Id)],
+) -> Option<Id> {
+    let lead = view.people.iter().find(|p| p.role == PersonRole::Lead)?;
+    match lead.kind {
+        PersonKind::Agent => named
+            .iter()
+            .find(|(raw, _)| raw == &lead.id)
+            .map(|(_, id)| id.clone()),
+        PersonKind::Human => hosted
+            .people
+            .get(&lead.id)
+            .filter(|id| {
+                lifted
+                    .people
+                    .iter()
+                    .any(|p| &p.id == *id && p.kind.is_none())
+            })
+            .cloned(),
+    }
+}
+
 /// The agents and the leads the runtimes of the org's teams on this node report, for the move of `org` to units:
 /// an agent for each agent of a team, in its team's unit, and the team's lead as the unit's head when the lead is
 /// an agent or a member of the org (a human lead through the team's `people` map). A team on another node is not
-/// read: that node's runtime is its own. It reads nothing it is not asked and writes nothing.
+/// read: that node's runtime is its own. The plan lists each agent with its runtime name, team and label side by
+/// side. It reads nothing it is not asked and writes nothing.
 pub async fn plan_move(node: &Node, org: &Id) -> Result<MovePlan> {
     let current = crate::orgs::load(node, org)?;
     let lifted = lift(&current.body).map_err(|reason| Error::new(ErrorKind::Conflict, reason))?;
@@ -298,47 +364,35 @@ pub async fn plan_move(node: &Node, org: &Id) -> Result<MovePlan> {
                 continue;
             }
         };
-        let is_taken = |id: &Id| is_party(&lifted, id) || taken.contains(id);
         let mut named: Vec<(String, Id)> = vec![];
         for person in view.people.iter().filter(|p| p.kind == PersonKind::Agent) {
-            let label = printable(&person.label);
-            let id = agent_id(&person.id, &team.id, |id| {
-                is_taken(id) || named.iter().any(|(_, one)| one == id)
-            });
-            match id {
-                Some(id) if label_ok_to_write(&label) => {
-                    change.agents.push(AgentEntry {
-                        id: id.clone(),
-                        label: Some(label),
-                        unit: Some(Some(team.id.clone())),
-                    });
-                    named.push((person.id.clone(), id));
+            let is_taken = |id: &Id| {
+                is_party(&lifted, id)
+                    || taken.contains(id)
+                    || named.iter().any(|(_, one)| one == id)
+            };
+            match agent_entry(&lifted, &hosted, &team.id, person, is_taken) {
+                Ok(entry) => {
+                    lines.push(format!(
+                        "  Agent {}: runtime name \"{}\", team {}, label \"{}\"",
+                        entry.id,
+                        printable(&person.id),
+                        team.id,
+                        entry.label.clone().unwrap_or_default()
+                    ));
+                    named.push((person.id.clone(), entry.id.clone()));
+                    change.agents.push(entry);
                 }
-                _ => lines.push(format!(
-                    "Team {}: the agent \"{}\" has no id or label the org can hold, so it is left out.",
+                Err(why) => lines.push(format!(
+                    "  Left out: the agent \"{}\" of team {} (label \"{}\"): {why}.",
+                    printable(&person.id),
                     team.id,
-                    printable(&person.id)
+                    printable(&person.label)
                 )),
             }
         }
         taken.extend(named.iter().map(|(_, id)| id.clone()));
-        let lead = view.people.iter().find(|p| p.role == PersonRole::Lead);
-        let head = lead.and_then(|lead| match lead.kind {
-            PersonKind::Agent => named
-                .iter()
-                .find(|(raw, _)| raw == &lead.id)
-                .map(|(_, id)| id.clone()),
-            PersonKind::Human => hosted
-                .people
-                .get(&lead.id)
-                .filter(|id| {
-                    lifted
-                        .people
-                        .iter()
-                        .any(|p| &p.id == *id && p.kind.is_none())
-                })
-                .cloned(),
-        });
+        let head = head_of(&lifted, &hosted, &view, &named);
         if let Some(head) = &head {
             change.units.push(UnitEntry {
                 id: team.id.clone(),
@@ -347,19 +401,13 @@ pub async fn plan_move(node: &Node, org: &Id) -> Result<MovePlan> {
                 head: Some(Some(head.clone())),
             });
         }
-        let agents: Vec<String> = named.iter().map(|(_, id)| id.to_string()).collect();
         lines.push(format!(
-            "Team {}: {} agent(s){}; head {}.",
+            "Team {}: {} agent(s); head {}.",
             team.id,
-            agents.len(),
-            if agents.is_empty() {
-                String::new()
-            } else {
-                format!(" ({})", agents.join(", "))
-            },
+            named.len(),
             head.map_or(
                 "none (its runtime names no lead the org knows)".to_owned(),
-                |id| { id.to_string() }
+                |id| id.to_string()
             )
         ));
     }

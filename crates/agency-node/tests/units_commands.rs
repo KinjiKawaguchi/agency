@@ -373,3 +373,29 @@ async fn an_agent_may_not_take_a_name_a_team_runtime_reserves() {
     );
     assert!(said.contains("a name a team runtime reserves"), "{said}");
 }
+
+#[tokio::test]
+async fn an_agent_may_not_be_given_a_label_that_is_a_members_and_a_rename_is_checked_too() {
+    let alice = in_units().await;
+    let node = &alice.node;
+    let member_label = current(&alice).body.people[0].label.clone();
+    let said = refused(
+        units::add_agent(
+            node,
+            &acme(),
+            Agent::new(id("planner"), &member_label.to_uppercase(), None),
+        ),
+        ErrorKind::Conflict,
+    );
+    assert!(said.contains("the label of member alice"), "{said}");
+    units::add_agent(node, &acme(), Agent::new(id("planner"), "Planner", None)).unwrap();
+    let rename = AgentChange {
+        label: Some(format!(" {member_label} ")),
+        unit: None,
+    };
+    let said = refused(
+        units::change_agent(node, &acme(), &id("planner"), rename),
+        ErrorKind::Conflict,
+    );
+    assert!(said.contains("the label of member alice"), "{said}");
+}

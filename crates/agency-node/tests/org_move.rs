@@ -161,7 +161,7 @@ async fn an_agent_named_like_a_member_or_a_reserved_name_gets_its_teams_id_befor
     assert!(
         plan.lines
             .iter()
-            .any(|l| l.contains("\"!!!\"") && l.contains("left out")),
+            .any(|l| l.contains("\"!!!\"") && l.contains("Left out")),
         "{:?}",
         plan.lines
     );
@@ -286,4 +286,133 @@ async fn a_list_that_names_an_id_twice_or_gives_a_new_unit_no_label_is_refused_w
     let bare = change(r#"{ "agents": [ {"id": "z"} ] }"#);
     let said = reorganize::reorganize(&alice.node, &acme(), &bare).unwrap_err();
     assert!(said.message.contains("needs its label"), "{}", said.message);
+}
+
+#[tokio::test]
+async fn the_plan_lists_each_agent_with_its_runtime_name_team_and_label_side_by_side() {
+    let (alice, memory) = alice().await;
+    with_three_agents(&memory);
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    assert!(
+        plan.lines.iter().any(|l| l.contains(
+            "Agent review-bot: runtime name \"Review Bot\", team app, label \"Reviewer\""
+        )),
+        "{:?}",
+        plan.lines
+    );
+}
+
+#[tokio::test]
+async fn an_agent_whose_label_is_a_members_seats_or_external_partys_is_left_out_of_the_plan() {
+    let (alice, memory) = alice().await;
+    let member_label = current(&alice).body.people[0].label.clone();
+    orgs::amend(&alice.node, &acme(), |body| {
+        body.seats
+            .push(agency_proto::seat::Seat::new(id("dan"), "Dan Seat"));
+        body.externals.push(agency_proto::seat::External {
+            id: id("counsel"),
+            label: "Outside Counsel".into(),
+            ask_about: vec![],
+            relays: vec![id("alice")],
+        });
+        Ok(())
+    })
+    .unwrap();
+    memory.lock().unwrap().people = vec![
+        one(
+            "a1",
+            &format!("  {}  ", member_label.to_uppercase()),
+            PersonKind::Agent,
+            PersonRole::Member,
+        ),
+        one("a2", "dan  seat", PersonKind::Agent, PersonRole::Member),
+        one(
+            "a3",
+            "OUTSIDE COUNSEL",
+            PersonKind::Agent,
+            PersonRole::Member,
+        ),
+        one("a4", "Plain Agent", PersonKind::Agent, PersonRole::Member),
+    ];
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    let ids: Vec<String> = plan
+        .change
+        .agents
+        .iter()
+        .map(|a| a.id.to_string())
+        .collect();
+    assert_eq!(ids, ["a4"], "{:?}", plan.lines);
+    for (name, whose) in [
+        ("a1", "member alice"),
+        ("a2", "seat dan"),
+        ("a3", "external party counsel"),
+    ] {
+        let line = plan
+            .lines
+            .iter()
+            .find(|l| l.contains(&format!("\"{name}\"")))
+            .unwrap();
+        assert!(
+            line.contains("Left out") && line.contains(&format!("the label of {whose}")),
+            "{line}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_agent_whose_runtime_name_the_people_map_gives_to_a_member_is_left_out_of_the_plan() {
+    let (alice, memory) = alice().await;
+    memory.lock().unwrap().people = vec![
+        one(
+            "reviewer",
+            "Reviewer",
+            PersonKind::Agent,
+            PersonRole::Member,
+        ),
+        one("coder", "Coder", PersonKind::Agent, PersonRole::Member),
+    ];
+    alice
+        .node
+        .update_config(|config| {
+            config.teams[0]
+                .people
+                .insert("reviewer".into(), id("alice"));
+        })
+        .unwrap();
+    let plan = reorganize::plan_move(&alice.node, &acme()).await.unwrap();
+    let ids: Vec<String> = plan
+        .change
+        .agents
+        .iter()
+        .map(|a| a.id.to_string())
+        .collect();
+    assert_eq!(ids, ["coder"]);
+    let line = plan
+        .lines
+        .iter()
+        .find(|l| l.contains("\"reviewer\""))
+        .unwrap();
+    assert!(
+        line.contains("people map gives its name to alice"),
+        "{line}"
+    );
+}
+
+#[tokio::test]
+async fn a_list_that_gives_an_agent_a_members_label_is_refused_whole() {
+    let (alice, _) = alice().await;
+    reorganize::move_to_units(&alice.node, &acme(), &Reorganization::default()).unwrap();
+    let label = current(&alice).body.people[0].label.clone();
+    let before = current(&alice).digest();
+    let file = change(&format!(
+        r#"{{ "units": [ {{"id": "studio", "label": "Studio"}} ],
+              "agents": [ {{"id": "planner", "label": "{label}", "unit": "studio"}} ] }}"#
+    ));
+    let error = reorganize::reorganize(&alice.node, &acme(), &file).unwrap_err();
+    assert!(
+        error.message.contains("the label of member alice"),
+        "{}",
+        error.message
+    );
+    assert_eq!(current(&alice).digest(), before, "nothing was written");
 }
