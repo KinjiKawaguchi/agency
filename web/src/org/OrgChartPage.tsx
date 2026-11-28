@@ -4,7 +4,7 @@ import { useDeferredValue } from 'react'
 import { useApi } from '../api/context'
 import type { Me, OrgChart } from '../api/clientApi'
 import { aboutQuery, orgChartQuery, orgDefinitionQuery, useSuspenseTeamStates } from '../api/queries'
-import { isInUnits, type OrgChartAnswer } from '../api/orgChartAnswers'
+import { isInUnits } from '../api/orgChartAnswers'
 import type { Team } from '../api/teams'
 import { isNotTheOwner } from '../history/useHistoryAccess'
 import { useI18n } from '../i18n'
@@ -140,7 +140,7 @@ function OneOrgChart(props: OneOrgProps) {
 }
 
 /** What each org's own chart says, as the area of that org in the chart of every org: being read, not readable, or here. */
-function resultOf(chart: UseQueryResult<OrgChartAnswer>, mineOf: (chart: OrgChart) => Mine): OrgOfAll['result'] {
+function resultOf(chart: UseQueryResult<OrgChart>, mineOf: (chart: OrgChart) => Mine): OrgOfAll['result'] {
   if (chart.isPending) return { state: 'loading' }
   return chart.error !== null || chart.data === undefined ? { state: 'failed' } : { state: 'ready', chart: chart.data, mine: mineOf(chart.data) }
 }

@@ -21,6 +21,7 @@ describe('reading the org chart the node answers', () => {
     refuse((chart) => (chart.units = 'none' as never), 'units that are no list')
     refuse((chart) => (chart.members = 'none' as never), 'members that are no list')
     refuse((chart) => delete chart.version, 'no version')
+    refuse((chart) => (chart.shape = 3), 'a shape that is neither 1 nor 2')
     refuse((chart) => (chart.units = [...chart.units].reverse()), 'a unit before its parent')
     refuse((chart) => chart.units.push({ ...chart.units[0] }), 'a unit twice')
     refuse((chart) => (chart.units[1]!.head = 'nobody'), 'a unit head who is no member')
@@ -37,6 +38,12 @@ describe('reading the org chart the node answers', () => {
     refuse((chart) => (chart.units[1]!.waiting = 1.5), 'a waiting that is not a whole number')
     refuse((chart) => (chart.units[1]!.runtimeLead = { party: 'carol' }), 'a runtime lead with no name')
     refuse((chart) => (chart.units[1]!.team = {}), 'a team with no node')
+  })
+
+  it('keeps a shape the node does not say left out, which a screen reads as the older chart', () => {
+    const chart = copy()
+    delete chart.shape
+    expect(readOrgChart(chart)).not.toHaveProperty('shape')
   })
 
   it('keeps what the node leaves out left out: a waiting that is not there is not 0', () => {
@@ -66,12 +73,8 @@ describe('reading the org chart the node answers', () => {
     expect(readOrgChart(unsaid)).not.toHaveProperty('shape')
   })
 
-  it('refuses a shape that is not a whole number from 1: it is said or it is left out', () => {
-    for (const shape of [0, -1, 1.5, '2', null, true]) expect(() => readOrgChart({ ...copy(), shape }), String(shape)).toThrow('The node’s answer has a bad shape.')
-  })
-
-  it('says only a shape of 2 is in units: another shape, and none, are not', () => {
+  it('says only a shape of 2 is in units: the other shape the node says, and none, are not', () => {
     expect(isInUnits({ shape: 2 })).toBe(true)
-    for (const shape of [1, 3, undefined]) expect(isInUnits({ shape })).toBe(false)
+    for (const shape of [1, undefined]) expect(isInUnits({ shape })).toBe(false)
   })
 })

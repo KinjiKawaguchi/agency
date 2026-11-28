@@ -409,3 +409,48 @@ pub fn rich_org_moved_to_units(root: &AccountKey, org: &SignedOrg) -> serde_json
     serde_json::json!({ "before": { "canonical": canonical_of(&rich.body).unwrap(), "signature": rich.signature, "digest": rich.digest() },
                         "moved": { "canonical": canonical_of(&moved.body).unwrap(), "signature": moved.signature, "digest": moved.digest() } })
 }
+
+/// Two versions every node refuses after the one before them, each with that one: a move to units that also changes
+/// the org's label (a move is exactly the lift of the version before), and a version with departments and teams after
+/// one in units (an org in units stays in units). Both are signed by the root key, so only the rule of the shapes
+/// refuses them.
+pub fn refused_shape_changes(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
+    let as_vector = |doc: &SignedOrg| serde_json::json!({ "canonical": canonical_of(&doc.body).unwrap(), "signature": doc.signature, "digest": doc.digest() });
+    let mut renamed = agency_proto::org_units::lift(&org.body).unwrap();
+    renamed.version = org.body.version + 1;
+    renamed.prev = Some(org.digest());
+    renamed.at = AT.into();
+    renamed.label = "Acme Inc".into();
+    let renamed = Signed::sign(Kind::Org, renamed, id("alice"), root).unwrap();
+    assert!(verify_successor(org, &renamed).is_err());
+
+    let moved = org_moved_to_units(root, org);
+    let plain = OrgDefinition::new(
+        moved.body.org.clone(),
+        moved.body.label.clone(),
+        moved.body.root.clone(),
+        AT.into(),
+    );
+    let people = moved
+        .body
+        .people
+        .iter()
+        .map(|person| plain.person_in(person.clone(), moved.body.unit_of(person)))
+        .collect();
+    let teams = moved.body.teams().collect();
+    let departments = moved.body.groups().collect();
+    let mut back = plain
+        .with_people(people)
+        .with_departments(departments)
+        .with_teams(teams);
+    back.version = moved.body.version + 1;
+    back.prev = Some(moved.digest());
+    back.validate().unwrap();
+    let back = Signed::sign(Kind::Org, back, id("alice"), root).unwrap();
+    assert!(verify_successor(&moved, &back).is_err());
+
+    serde_json::json!({
+        "moveThatChangesMore": { "before": as_vector(org), "refused": as_vector(&renamed) },
+        "backToDepartments": { "before": as_vector(&moved), "refused": as_vector(&back) },
+    })
+}

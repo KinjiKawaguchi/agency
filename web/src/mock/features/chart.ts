@@ -1,6 +1,5 @@
 import sample from '../../../../testdata/orgchart.sample.json' with { type: 'json' }
 import type { ChartMember, ChartUnit, OrgChart } from '../../api/clientApi.ts'
-import type { OrgChartAnswer } from '../../api/orgChartAnswers.ts'
 import { failure, json, type MockFeature } from './feature.ts'
 
 /** The chart of people and agents (`GET /api/orgs/{org}/chart`) that a node with the capability `orgChart` serves to its owner. */
@@ -109,10 +108,10 @@ const MORE_CHARTS: Readonly<Record<string, OrgChart>> = {
 }
 
 /** The chart of an org as the node would answer it, or nothing for an org the mock does not describe. */
-export function chartOf(org: string, which: ChartMode): OrgChartAnswer | undefined {
+export function chartOf(org: string, which: ChartMode): OrgChart | undefined {
   const chart = org === sample.org ? (which === 'large' ? largeChart() : (sample as OrgChart)) : MORE_CHARTS[org]
   if (chart === undefined) return undefined
-  const { shape: _said, ...unsaid } = chart as OrgChartAnswer
+  const { shape: _said, ...unsaid } = chart
   return which === 'noShape' ? unsaid : { ...unsaid, shape: which === 'shape1' ? 1 : 2 }
 }
 

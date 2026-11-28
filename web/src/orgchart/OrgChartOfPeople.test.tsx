@@ -263,16 +263,16 @@ describe('which org the chart of people and agents is for: one the node says is 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('is the chart of departments and teams for an org that says a shape the screen does not know (3), until it does', async () => {
+  it('says a failure, not the other chart, for an org that says a shape that is neither 1 nor 2: the node never says one, so the answer is refused', async () => {
     const node = createTestNode({ chart: 'sample' })
     const client = createApiClient(async (request) => {
       const answer = await node.handle(request)
       if (!/\/api\/orgs\/acme\/chart$/.test(new URL(request.url, 'http://mock.local').pathname)) return answer
       return new Response(JSON.stringify({ ...((await answer.json()) as object), shape: 3 }), { status: 200, headers: { 'content-type': 'application/json' } })
     })
-    renderApp({ path: '/org', node, client, enrolled: true })
-    expect(await screen.findByText('Led by Alice')).toBeInTheDocument()
-    expect(document.querySelector('.pc')).toBeNull()
+    renderApp({ path: '/org', node, client, enrolled: true, retryDelays: [] })
+    expect(await screen.findByRole('alert')).toHaveTextContent('bad shape')
+    expect(screen.queryByText('Led by Alice')).not.toBeInTheDocument()
   })
 })
 
