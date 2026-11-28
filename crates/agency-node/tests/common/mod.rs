@@ -4,6 +4,7 @@
 pub mod access;
 pub mod guests;
 pub mod oidc_issuer;
+pub mod talk;
 
 use agency_adapters::access::CertSource;
 use agency_adapters::client_api::Assets;
