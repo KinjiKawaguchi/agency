@@ -1,9 +1,11 @@
 {
   "agents": [
     { "org": "acme", "team": "app", "teamLabel": "App", "talkWith": "lead", "label": "Lead", "state": "working",
-      "orgAgent": "lead", "last": { "at": "2026-11-29T12:01:30Z", "kind": "reply" }, "isAwaitingReply": false },
+      "orgAgent": "lead", "last": { "at": "2026-11-29T12:01:30Z", "kind": "reply" }, "isAwaitingReply": false,
+      "takesCustody": ["hardware"] },
     { "org": "acme", "team": "app", "teamLabel": "App", "talkWith": "swe-1", "label": "SWE 1", "state": "away",
-      "last": { "at": "2026-11-29T12:20:00Z", "kind": "message" }, "isAwaitingReply": true },
+      "last": { "at": "2026-11-29T12:20:00Z", "kind": "message" }, "isAwaitingReply": true,
+      "takesCustody": ["hardware", "browser"] },
     { "org": "acme", "team": "web", "teamLabel": "Web", "talkWith": "designer", "label": "Designer", "isAwaitingReply": false }
   ],
   "unavailable": [{ "org": "acme", "team": "ios" }]
