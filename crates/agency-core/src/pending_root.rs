@@ -324,6 +324,7 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
         )));
     }
     let _guard = node.write_lock().lock().await;
+    let _versions = crate::orgs::hold_versions(node, org)?;
     let held: Vec<PendingRootChange> = waiting(node)?
         .into_iter()
         .filter(|one| &one.org == org && ids.contains(&one.id))

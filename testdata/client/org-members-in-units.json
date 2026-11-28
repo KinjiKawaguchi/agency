@@ -82,6 +82,13 @@
       "role": "member"
     }
   ],
+  "nodes": [
+    {
+      "account": "host-node",
+      "id": "host-node",
+      "label": "Host"
+    }
+  ],
   "org": "acme",
   "seats": [
     {

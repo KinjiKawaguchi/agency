@@ -141,6 +141,12 @@ public actor NodeClient {
         try await get("/api/orgs/\(Self.segment(org))/chart")
     }
 
+    /// The owner's tickets of an org: every team's epics with their children and its tickets in no epic, and the teams that have none here.
+    /// The owner's alone (403 for anyone else, 404 for an org that is not theirs); a node without the capability `tickets` answers 404.
+    public func orgTickets(org: String) async throws -> OrgTicketsAnswer {
+        try await get("/api/orgs/\(Self.segment(org))/tickets")
+    }
+
     /// The org's definition: its departments, members and the teams placed in them.
     public func orgDefinition(org: String) async throws -> OrgDefinition {
         try await get("/api/orgs/\(Self.segment(org))")
