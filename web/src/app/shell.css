@@ -177,11 +177,15 @@
     padding-top: 8px;
   }
 
+  /* Every entry of a menu is in sight: a band that scrolls sideways would leave some out of the screen, so a menu that is longer than the width wraps onto a second row. */
   .subnav {
+    flex-wrap: wrap;
     margin: 0 -12px;
+    overflow-x: visible;
   }
 
   .subnav a {
+    min-height: 36px;
     padding: 0 7px;
   }
 
@@ -190,19 +194,21 @@
     left: 7px;
   }
 
-  /* Four entries share the width of the screen, so they fit whichever font the phone has. */
+  /* The entries share the width of the screen; those that do not fit go onto a second row, none is left out of sight. */
   .mainnav {
     order: 3;
-    justify-content: space-between;
-    gap: 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 4px;
     width: calc(100% + 24px);
     margin: 0 -12px;
-    overflow-x: auto;
+    padding: 0 6px;
     min-height: 40px;
   }
 
   .mainnav a {
     flex: none;
+    min-height: 40px;
     padding: 0 6px;
     font-size: 12.5px;
     white-space: nowrap;

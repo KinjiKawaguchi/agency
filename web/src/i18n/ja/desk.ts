@@ -6,7 +6,7 @@ export const desk: Messages['desk'] = {
     greeting: (name, when) => `${name} さん宛て · ${when}`,
     someoneWaiting: (count) => `メンバー ${count} 人があなたの返事を待っています。`,
     itemsOnDesk: (count) => `机の上に ${count} 件あります。`,
-    nothingToDecide: '今、決めることはありません。',
+    nothingToDecide: '今、あなた宛てのリクエストはありません。',
     nextProposal: ['まず ', ' を決裁してください。'],
     nextQuestion: (drafter) => [`まず ${drafter} の質問 `, ' に答えてください。'],
     nextPending: ['まず ', ' から判断してください。'],

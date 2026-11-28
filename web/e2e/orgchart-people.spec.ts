@@ -1,0 +1,177 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { pageScrollsSideways, resetNode } from './helpers'
+
+// The chart of people and AI agents: units are areas that nest and fold, a card is a person or an AI agent, and a line means "reports to".
+
+const LINES = '.pc-lines path'
+
+test('draws the sample: areas inside areas, a line for each who reports to someone, and a head of several marked in each', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/org')
+  await expect(page.locator('.pc .pc-card').first()).toBeVisible()
+  await expect(page.locator('.pc-area')).toHaveCount(7)
+  await expect(page.locator(LINES)).toHaveCount(5)
+  // Each line starts at a card and ends at the one above it: inside the chart, and from below up.
+  const chart = (await page.locator('.pc').boundingBox())!
+  for (const line of await page.locator(LINES).all()) {
+    const at = (await line.boundingBox())!
+    expect(at.x).toBeGreaterThanOrEqual(chart.x - 1)
+    expect(at.x + at.width).toBeLessThanOrEqual(chart.x + chart.width + 1)
+    expect(at.y).toBeGreaterThanOrEqual(chart.y - 1)
+    expect(at.height).toBeGreaterThan(0)
+  }
+  await expect(page.getByText('Heads 2 units')).toHaveCount(4)
+  expect(await pageScrollsSideways(page)).toBe(false)
+})
+
+test('a line reaches the cards it joins: its ends are on the card of who reports and the card of their manager', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/org')
+  await expect(page.locator(LINES)).toHaveCount(5)
+  const ends = await page.evaluate(() => {
+    const root = document.querySelector('.pc') as HTMLElement
+    const rootBox = root.getBoundingClientRect()
+    const scale = rootBox.width / root.offsetWidth
+    const cards = [...document.querySelectorAll<HTMLElement>('.pc-card')].map((card) => {
+      const box = card.getBoundingClientRect()
+      return { x: (box.left - rootBox.left) / scale, y: (box.top - rootBox.top) / scale, width: box.width / scale, height: box.height / scale }
+    })
+    return {
+      cards,
+      lines: [...document.querySelectorAll('.pc-lines path')].map((path) => {
+        // The path is a move, then vertical and horizontal runs: follow it to its end.
+        const tokens = (path.getAttribute('d') ?? '').match(/[MVH]|-?\d+(\.\d+)?/g)!
+        let x = 0
+        let y = 0
+        let start = { x: 0, y: 0 }
+        for (let at = 0; at < tokens.length; at += 1) {
+          const command = tokens[at]
+          if (command === 'M') {
+            x = Number(tokens[at + 1])
+            y = Number(tokens[at + 2])
+            start = { x, y }
+            at += 2
+          } else if (command === 'V') {
+            y = Number(tokens[at + 1])
+            at += 1
+          } else if (command === 'H') {
+            x = Number(tokens[at + 1])
+            at += 1
+          }
+        }
+        return { startX: start.x, startY: start.y, endX: x, endY: y }
+      }),
+    }
+  })
+  // An end is on the middle of the top, bottom or side of a card: up from the top of who reports to the bottom of their manager, or straight across for two side by side.
+  const onACard = (x: number, y: number): boolean =>
+    ends.cards.some((card) => {
+      const middleX = card.x + card.width / 2
+      const middleY = card.y + card.height / 2
+      const near = (a: number, b: number): boolean => Math.abs(a - b) < 2
+      return (near(x, middleX) && (near(y, card.y) || near(y, card.y + card.height))) || (near(y, middleY) && (near(x, card.x) || near(x, card.x + card.width)))
+    })
+  for (const line of ends.lines) {
+    expect(onACard(line.startX, line.startY), 'a line starts on a card').toBe(true)
+    expect(onACard(line.endX, line.endY), 'a line ends on a card').toBe(true)
+  }
+})
+
+test('folds a unit: what it holds and what waits in it stay, its inside and the lines of it go, and everything starts open', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/org')
+  await expect(page.locator(LINES)).toHaveCount(5)
+  await expect(page.getByRole('button', { name: /^Unfold (?!all)/ })).toHaveCount(0)
+  const dev = page.getByRole('region', { name: 'Development', exact: true })
+  await page.getByRole('button', { name: 'Fold Development' }).click()
+  await expect(dev.getByText('7 requests waiting')).toBeVisible()
+  await expect(dev.getByText('1 person, 2 agents')).toBeVisible()
+  await expect(dev.locator('.pc-card')).toHaveCount(0)
+  await expect(page.locator(LINES)).toHaveCount(3)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Unfold Development' })).toBeVisible()
+  await page.getByRole('button', { name: 'Unfold all' }).click()
+  await expect(page.locator(LINES)).toHaveCount(5)
+})
+
+test('a large org lays out whole, fits the width, and every card and unit is in it', async ({ page, request }) => {
+  await resetNode(request, { chart: 'large' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/org')
+  await expect(page.locator('.pc .pc-card').first()).toBeVisible()
+  // Alice (and her copy in the org's own area), five department heads, and five people (a lead and four agents) in each of twenty teams.
+  await expect(page.locator('.pc-card')).toHaveCount(2 + 5 + 5 * 4 * 5)
+  await expect(page.locator('.pc-area')).toHaveCount(1 + 5 + 5 * 4)
+  await expect(page.locator(LINES).first()).toBeAttached()
+  expect(await pageScrollsSideways(page)).toBe(false)
+  await page.getByRole('button', { name: 'Fit to width' }).click()
+  const frame = page.locator('.oc-frame')
+  expect(await frame.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+})
+
+for (const format of ['SVG', 'PNG'] as const) {
+  test(`downloads the whole chart as ${format}, the lines and the folded units in it`, async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample' })
+    await page.setViewportSize({ width: 1200, height: 800 })
+    await page.goto('/org?theme=light')
+    await expect(page.locator(LINES)).toHaveCount(5)
+    await page.getByRole('button', { name: 'Fold Studio' }).click()
+    const natural = await page.locator('.pc').evaluate((element) => ({ width: (element as HTMLElement).offsetWidth, height: (element as HTMLElement).offsetHeight }))
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: format }).click()
+    const file = await download
+    const bytes = readFileSync((await file.path()) ?? '')
+    if (format === 'SVG') {
+      const text = bytes.toString('utf8')
+      expect(text).toContain('<foreignObject')
+      expect((text.match(/<path /g) ?? []).length).toBe(await page.locator(LINES).count())
+      expect(text).toContain('stroke:')
+      expect(text).toContain('Development lead')
+      expect(text).toContain(`height="${natural.height + 48}"`)
+    } else {
+      expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+      const [width, height] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]
+      expect(width / height).toBeCloseTo((natural.width + 48) / (natural.height + 48), 1)
+    }
+  })
+}
+
+test('on a phone the areas are an indented list: no lines, who reports to whom in words, nothing wider than the screen', async ({ page, request }) => {
+  await resetNode(request, { chart: 'large' })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/org')
+  await expect(page.locator('.pc .pc-card').first()).toBeVisible()
+  await expect(page.locator('.pc-lines')).toBeHidden()
+  expect(await pageScrollsSideways(page)).toBe(false)
+  for (const card of await page.locator('.pc-card').all()) {
+    const at = (await card.boundingBox())!
+    expect(at.x).toBeGreaterThanOrEqual(0)
+    expect(at.x + at.width).toBeLessThanOrEqual(375 + 0.5)
+  }
+  await expect(page.getByText('Reports to Head 1', { exact: true }).first()).toBeVisible()
+  // The fold buttons are a finger's size.
+  const toggle = (await page.getByRole('button', { name: 'Fold Department 1', exact: true }).boundingBox())!
+  expect(toggle.height).toBeGreaterThanOrEqual(44)
+})
+
+test('reads in Japanese with the owner’s words, at a phone’s width too', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/org?lang=ja')
+  await expect(page.getByText('組織の長')).toBeVisible()
+  await expect(page.getByText('2 つを兼務').first()).toBeVisible()
+  await expect(page.getByText('報告先: Alice').first()).toBeVisible()
+  await expect(page.getByText('部長').first()).toBeVisible()
+  expect(await pageScrollsSideways(page)).toBe(false)
+})
+
+test('a node without the chart keeps the chart of departments and teams', async ({ page, request }) => {
+  await resetNode(request, {})
+  await page.goto('/org')
+  await expect(page.locator('.orgchart .oc-node.agent').first()).toBeVisible()
+  await expect(page.locator('.pc')).toHaveCount(0)
+})

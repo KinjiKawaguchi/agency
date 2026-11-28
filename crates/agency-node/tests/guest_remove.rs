@@ -16,7 +16,6 @@ use common::guests::{call, with_guest, CAROL};
 use common::{id, joined_bob, Running};
 use reqwest::Method;
 use serde_json::json;
-use std::process::Command;
 
 fn acme() -> Id {
     id("acme")
@@ -407,9 +406,7 @@ async fn a_seat_cannot_be_answered_for_by_a_stranger_the_member_itself_or_leave_
 }
 
 fn agency(alice: &Running, args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_agency"))
-        .arg("--dir")
-        .arg(alice.data_dir())
+    common::agency_in(&alice.data_dir())
         .args(args)
         .output()
         .unwrap()

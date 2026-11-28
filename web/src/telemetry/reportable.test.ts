@@ -26,6 +26,7 @@ const usedTemplates = (): Set<string> => {
  */
 const NOT_REPORTED: Readonly<Record<string, string>> = {
   'POST /api/telemetry': 'the report itself is never timed',
+  'GET /api/orgs/{org}/chart': 'the node does not have the route in its table yet; it is reported once it does, and this line then fails as stale',
 }
 
 describe('the routes the page may name in a report', () => {
