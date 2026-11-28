@@ -18,6 +18,7 @@ mod metrics_cli;
 mod org_cli;
 mod outcome_cli;
 mod peer_cli;
+mod prompt;
 mod recovery_cli;
 mod root_sign_cli;
 mod seat_cli;
@@ -57,6 +58,7 @@ enum Command {
     DeptSet(dept_cli::DeptSet),
     DeptRemove(dept_cli::DeptRemove),
     OrgShape(unit_cli::OrgShape),
+    OrgApply(unit_cli::OrgApply),
     UnitAdd(unit_cli::UnitAdd),
     UnitSet(unit_cli::UnitSet),
     UnitRemove(unit_cli::UnitRemove),
@@ -70,6 +72,7 @@ enum Command {
     SeatRemove(seat_cli::SeatRemove),
     Audit(audit_cli::Audit),
     MemberRemove(member_cli::MemberRemove),
+    MemberSet(member_cli::MemberSet),
     GuestRemove(member_cli::GuestRemove),
     Guests(member_cli::Guests),
     SeatMerge(seat_cli::SeatMerge),
@@ -176,7 +179,8 @@ async fn run(cli: Cli) -> Result<()> {
         Command::DeptAdd(args) => dept_cli::dept_add(&node, args)?,
         Command::DeptSet(args) => dept_cli::dept_set(&node, args)?,
         Command::DeptRemove(args) => dept_cli::dept_remove(&node, args)?,
-        Command::OrgShape(args) => unit_cli::org_shape(&node, args)?,
+        Command::OrgShape(args) => unit_cli::org_shape(&node, args).await?,
+        Command::OrgApply(args) => unit_cli::org_apply(&node, args)?,
         Command::UnitAdd(args) => unit_cli::unit_add(&node, args)?,
         Command::UnitSet(args) => unit_cli::unit_set(&node, args)?,
         Command::UnitRemove(args) => unit_cli::unit_remove(&node, args)?,
@@ -190,6 +194,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::SeatRemove(args) => seat_cli::seat_remove(&node, args)?,
         Command::Audit(args) => audit_cli::audit(&node, args)?,
         Command::MemberRemove(args) => member_cli::member_remove(&node, args)?,
+        Command::MemberSet(args) => member_cli::member_set(&node, args)?,
         Command::GuestRemove(args) => member_cli::guest_remove(&node, args)?,
         Command::Guests(args) => member_cli::guests(&node, args)?,
         Command::SeatMerge(args) => seat_cli::seat_merge(&node, args)?,

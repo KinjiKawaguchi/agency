@@ -281,6 +281,13 @@ impl OrgDefinition {
         seat.placed(unit, self.is_in_units())
     }
 
+    /// Whether `id` is a participant of the org that signs no decision: one of its agents, or a member that is an
+    /// account that only hosts teams. A request addressed to one goes to the team's owner instead.
+    pub fn signs_no_decision(&self, id: &Id) -> bool {
+        self.agents.iter().any(|agent| &agent.id == id)
+            || self.people.iter().any(|one| &one.id == id && one.is_node())
+    }
+
     /// Whether a member or a seat may be in `id`: a department, in a definition written with departments and
     /// teams; any unit, a team too, in one written in units.
     pub fn may_hold(&self, id: &Id) -> bool {
@@ -358,9 +365,11 @@ impl OrgDefinition {
                 team.with_department(department)
             })
             .collect();
+        // An account that only hosts teams is no person, so a reader written for people only does not list it.
         let people = self
             .people
             .iter()
+            .filter(|person| !person.is_node())
             .cloned()
             .map(|mut person| {
                 person.department = above(&person.unit);

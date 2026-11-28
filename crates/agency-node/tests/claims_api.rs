@@ -292,6 +292,16 @@ async fn with_a_root_key_that_asks_for_presence_a_confirmation_is_held_and_named
     assert_eq!(status, 202, "{answer}");
     let handle = answer["pending"].as_str().unwrap().to_owned();
     assert_eq!(held(&alice), std::slice::from_ref(&handle));
+    let current = alice.node.store().load_org(&id("acme")).unwrap().body;
+    let waiting = agency_core::pending_root::waiting(&alice.node).unwrap();
+    assert!(
+        waiting[0].named(&current).ends_with(&format!(
+            "(pairing code {})",
+            phone().public().pairing_code()
+        )),
+        "the held claim names the claiming device's key: {}",
+        waiting[0].named(&current)
+    );
     assert_eq!(version(&alice), before, "nothing was signed");
     assert!(
         alice.root_keys.prompts().is_empty(),

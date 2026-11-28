@@ -244,6 +244,102 @@ describe('where the chart of people and agents is not given', () => {
   })
 })
 
+describe('the chart of people and agents is one view, rooted at what a click focuses', () => {
+  const crumbsOf = async (): Promise<string[]> => within(await screen.findByRole('navigation', { name: 'Where you are in the chart' })).getAllByRole('listitem').map((item) => item.textContent ?? '')
+
+  it('roots the chart at a unit named in the address: its own head and people, and the units under it, with the way back up', async () => {
+    renderApp({ path: '/org?org=acme&unit=dev', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Development' })).toBeInTheDocument()
+    expect(await crumbsOf()).toEqual(['Acme', 'Product', 'Development'])
+    const dev = await area('Development')
+    expect(within(dev).getByRole('region', { name: 'App' })).toBeInTheDocument()
+    expect(within(dev).getByRole('region', { name: 'Web' })).toBeInTheDocument()
+    // What is not under it is not drawn: the org's own cards, the unit it sits in, and its sibling.
+    expect(screen.queryByRole('region', { name: 'Product' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Studio' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Erin')).not.toBeInTheDocument()
+    // Its own name is where the viewer is, not a link; the units under it are links that focus them.
+    expect(within(header(dev)).queryByRole('link', { name: 'Development' })).not.toBeInTheDocument()
+    expect(within(header(within(dev).getByRole('region', { name: 'App' }))).getByRole('link', { name: 'App' })).toHaveAttribute('href', '/org?org=acme&unit=app')
+  })
+
+  it('focuses a unit from the chart by its name, and a team the same way: its people and AI agents are the cards in it, and its pages are links on its heading', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    await user.click(within(header(await area('Development'))).getByRole('link', { name: 'Development' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Development' })).toBeInTheDocument()
+    await user.click(within(header(await area('App'))).getByRole('link', { name: 'App' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'App' })).toBeInTheDocument()
+    expect(await crumbsOf()).toEqual(['Acme', 'Product', 'Development', 'App'])
+    const app = await area('App')
+    expect(within(app).getByText('App lead').closest('li')).toHaveTextContent('Team lead')
+    const pages = within(screen.getByRole('navigation', { name: 'Pages of this team' }))
+    expect(pages.getByRole('link', { name: 'Participants and work' })).toHaveAttribute('href', '/people')
+    expect(pages.getByRole('link', { name: 'Decisions' })).toHaveAttribute('href', '/desk?team=acme%2Fapp')
+    expect(pages.getByRole('link', { name: 'Evaluation' })).toHaveAttribute('href', '/evaluation?org=acme')
+    // Back up by the way it came, to the org.
+    await user.click(within(screen.getByRole('navigation', { name: 'Where you are in the chart' })).getByRole('link', { name: 'Acme' }))
+    expect(await screen.findByRole('region', { name: 'Product' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Where you are in the chart' })).not.toBeInTheDocument()
+  })
+
+  it('draws a focused unit open whatever was folded: the root of the chart is never folded, and has no button to fold it', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    await user.click(within(header(await area('Development'))).getByRole('button', { name: 'Fold Development' }))
+    expect(within(await area('Development')).queryByRole('region', { name: 'App' })).not.toBeInTheDocument()
+    await user.click(within(header(await area('Development'))).getByRole('link', { name: 'Development' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Development' })).toBeInTheDocument()
+    expect(within(await area('Development')).getByRole('region', { name: 'App' })).toBeInTheDocument()
+    expect(within(header(await area('Development'))).queryByRole('button', { name: /Fold Development|Unfold Development/ })).not.toBeInTheDocument()
+    // What was folded stays folded where it is not the root: the unit under it is still there to fold.
+    expect(within(header(within(await area('Development')).getByRole('region', { name: 'App' }))).getByRole('button', { name: 'Fold App' })).toBeInTheDocument()
+  })
+
+  it('ends a line on the card inside a focused root, even when the root was folded', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    await user.click(within(header(await area('Development'))).getByRole('button', { name: 'Fold Development' }))
+    await user.click(within(header(await area('Development'))).getByRole('link', { name: 'Development' }))
+    await area('Development')
+    await waitFor(() => expect(document.querySelectorAll('.pc-lines path').length).toBeGreaterThan(0))
+  })
+
+  it('says the pages of a team only on the team that is focused, not on a department or on the org', async () => {
+    renderApp({ path: '/org?org=acme&unit=dev', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    await area('Development')
+    expect(screen.queryByRole('navigation', { name: 'Pages of this team' })).not.toBeInTheDocument()
+  })
+
+  it('says a unit that the org does not have, with the way back to the org, and draws no chart for it', async () => {
+    renderApp({ path: '/org?org=acme&unit=nowhere', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    expect(await screen.findByText('This is not in this organization.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to the whole organization' })).toHaveAttribute('href', '/org?org=acme')
+    expect(screen.queryByRole('group', { name: 'Organization chart' })).not.toBeInTheDocument()
+  })
+
+  it('takes the team of an address from the old chart for a unit, which is what a team is here', async () => {
+    renderApp({ path: '/org?org=acme&team=app', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'App' })).toBeInTheDocument()
+  })
+
+  it('has the way up to the chart of every org when the account has several, and in the chart of every org a unit’s name focuses it in its own org', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org?org=lab&unit=research', node: createTestNode({ chart: 'sample', moreOrgs: true }), enrolled: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Research' })).toBeInTheDocument()
+    expect(await crumbsOf()).toEqual(['All organizations', 'Lab', 'Research'])
+    await user.click(within(screen.getByRole('navigation', { name: 'Where you are in the chart' })).getByRole('link', { name: 'All organizations' }))
+    const lab = await area('Lab')
+    expect(within(header(within(lab).getByRole('region', { name: 'Research' }))).getByRole('link', { name: 'Research' })).toHaveAttribute('href', '/org?org=lab&unit=research')
+  })
+
+  it('reads in Japanese: the way back up and the pages of a team', async () => {
+    renderApp({ path: '/org?org=acme&unit=app', node: createTestNode({ chart: 'sample' }), enrolled: true, locale: 'ja' })
+    expect(await screen.findByRole('navigation', { name: 'この図の中の位置' })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'このチームのページ' })).getByRole('link', { name: 'メンバーの作業状況' })).toBeInTheDocument()
+  })
+})
+
 describe('which org the chart of people and agents is for: one the node says is in units', () => {
   it('is drawn for an org the node says is in units (shape 2), and the chart of departments and teams is not', async () => {
     renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })

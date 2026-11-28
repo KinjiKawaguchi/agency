@@ -3,7 +3,7 @@ use super::addressing::{answerer_view, answers_for, viewer_name};
 use crate::config::HostedTeam;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::read_auth::{verify_read_once, ReadAuth};
+use crate::read_auth::{verify_team_read_once, ReadAuth};
 use crate::unseen;
 use agency_proto::view::FederatedView;
 use agency_proto::{Id, Role, TeamView};
@@ -42,7 +42,7 @@ pub async fn hosted_view(
     let hosted = node.hosted(org, team);
     let doc = node.store().load_org(org);
     let definition = doc.as_ref().map(|doc| &doc.body);
-    let reader = verify_read_once(node, definition, hosted.is_some(), auth, "GET", path)?;
+    let reader = verify_team_read_once(node, definition, hosted.is_some(), auth, "GET", path)?;
     let hosted =
         hosted.ok_or_else(|| unseen::refused("a read of a team that does not run here"))?;
     let view = runtime_view(node, &hosted).await?;

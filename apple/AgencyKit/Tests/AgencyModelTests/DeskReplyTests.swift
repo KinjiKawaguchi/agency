@@ -257,6 +257,13 @@ struct UnknownKindRequestTests {
         #expect(decision.answerWith == AnswerWith(kind: .answer, target: "r-future") && decision.text == "The blue one")
     }
 
+    @Test("a request that names a priority as its answer is not one the app answers: a priority answers no request")
+    func priorityIsNoAnswer() throws {
+        let item = try item(answerKind: "prioritize")
+        #expect(!item.isAnswerableHere)
+        #expect(throws: DeskReplyError.cannotAnswerHere) { try item.prepare(.answer("x")) }
+    }
+
     @Test("when the way to answer it is one the app cannot make, nothing is offered and nothing is sent")
     func notAnswerable() throws {
         let item = try item(answerKind: "tally")

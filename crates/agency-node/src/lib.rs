@@ -404,6 +404,8 @@ impl Opened {
         token: String,
         assets: Arc<dyn Assets>,
     ) -> anyhow::Result<Router> {
+        // A node that answers requests never waits on a command's lock of an org's versions.
+        self.node.serves();
         let access = self.access()?;
         let is_public = access.is_some();
         let api = ClientApi {

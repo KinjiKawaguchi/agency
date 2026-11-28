@@ -1,14 +1,14 @@
 import AgencyAPI
 import Foundation
 
-/// The chart of people and agents in units: asked of a node that lists `orgChart`, drawn from what it answers.
+/// The chart of people and agents in units: asked of a node that lists `orgChart`, drawn from what it answers when the org is written in units.
 extension OrgChartStore {
     /// What is known of one org's chart.
     public enum ChartState: Equatable, Sendable {
         /// Asked, and not answered yet.
         case loading
         case ready(OrgChartAnswer)
-        /// The node does not serve the chart: the org is drawn from its definition.
+        /// There is no chart to draw: the node does not serve it, or the org is not written in units. The org is drawn from its definition.
         case unavailable
         case failed(String)
     }
@@ -80,7 +80,9 @@ extension OrgChartStore {
         do {
             let about = try await knownAbout()
             guard about.has(.orgChart) else { return .unavailable }
-            return .ready(try await retry.run { try await source.orgChart(org: org) })
+            let chart = try await retry.run { try await source.orgChart(org: org) }
+            // The chart's agents sit in units; an org not written in them keeps the definition's chart, which shows the agents of each team.
+            return chart.isInUnits ? .ready(chart) : .unavailable
         } catch NodeError.http(404, _) {
             return .unavailable
         } catch where DeskStore.isCancelled(error) {

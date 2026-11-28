@@ -5,7 +5,6 @@ use agency_core::Node;
 use agency_proto::Role;
 use anyhow::{bail, Result};
 use clap::Args;
-use std::io::Write;
 
 /// Creates an invite link to an org (on the root key's node)
 #[derive(Args)]
@@ -65,13 +64,10 @@ pub async fn join_org(node: &Node, args: Join) -> Result<()> {
 }
 
 fn confirm_join(definition: &agency_proto::OrgDefinition) -> bool {
-    print!(
-        "Join the org \"{}\" ({})? The fingerprint of root key {} matches the link. [y/N] ",
+    crate::prompt::confirm(&format!(
+        "Join the org \"{}\" ({})? The fingerprint of root key {} matches the link.",
         agency_proto::org::printable(&definition.label),
         definition.org,
         definition.root.account
-    );
-    let _ = std::io::stdout().flush();
-    let mut answer = String::new();
-    std::io::stdin().read_line(&mut answer).is_ok() && answer.trim().eq_ignore_ascii_case("y")
+    ))
 }

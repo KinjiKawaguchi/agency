@@ -1,6 +1,6 @@
 import { useQuery, useQueries, useSuspenseQuery, type UseQueryResult } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useDeferredValue } from 'react'
+import { useDeferredValue, useMemo } from 'react'
 import { useApi } from '../api/context'
 import type { Me, OrgChart } from '../api/clientApi'
 import { aboutQuery, orgChartQuery, orgDefinitionQuery, useSuspenseTeamStates } from '../api/queries'
@@ -12,6 +12,9 @@ import { AllOrgsPeopleChart, type OrgOfAll } from '../orgchart/AllOrgsPeopleChar
 import { mineOfOrg } from '../orgchart/mine'
 import type { Mine } from './tree'
 import { OrgPeopleChart } from '../orgchart/OrgPeopleChart'
+import { ChartCrumbs } from '../orgchart/ChartCrumbs'
+import { crumbsOf, type Step } from '../orgchart/crumbs'
+import { searchFor, type ChartFocus } from '../orgchart/focus'
 import { Region } from '../shared/Region'
 import { OrgChartSkeleton } from './OrgChartSkeleton'
 import { OrgChartViewer } from './OrgChartViewer'
@@ -19,6 +22,7 @@ import { AllOrgsTree, OrgTree } from './OrgTree'
 import { buildAllOrgsTree, buildOrgTree } from './tree'
 import './org.css'
 import '../i18n/areas/org'
+import '../i18n/areas/chart'
 
 /** The value of the organization menu that draws every org in one chart. */
 export const ALL_ORGS = 'all'
@@ -26,8 +30,9 @@ export const ALL_ORGS = 'all'
 interface OrgChartPageProps {
   /** The organization to draw, or `all` for every one; every one when the viewer belongs to several and none is named, else their only one. */
   org: string | undefined
-  /** The department to focus on; the whole organization when absent. */
+  /** The node of the org that the chart is rooted at: a department or a unit, or a team; the org itself when none. */
   unit: string | undefined
+  team: string | undefined
 }
 
 interface ChartProps {
@@ -72,24 +77,25 @@ function OrgMenu({ value, orgs, onChoose }: { value: string; orgs: ReadonlyArray
   )
 }
 
-/** One org's chart of its departments and teams, optionally focused on a department: the chart of a node that does not give the people's. Its definition suspends the region; failing for good, it is the region's failure. */
-function DepartmentsChart({ me, teams, loading, org, unit, onChoose }: ChartProps & { org: Me['orgs'][number]; unit: string | undefined }) {
+/** One org's chart of its departments and teams, rooted at the org or at a department or a team of it: the chart of a node that does not give the people's. Its definition suspends the region; failing for good, it is the region's failure. */
+function DepartmentsChart({ me, teams, loading, org, focus, onChoose }: ChartProps & { org: Me['orgs'][number]; focus: ChartFocus }) {
   const { t } = useI18n()
   const api = useApi()
   const { data: definition } = useSuspenseQuery(orgDefinitionQuery(api, org.id))
-  const tree = buildOrgTree(definition, teams, me.account.id, unit, loading)
+  const tree = buildOrgTree(definition, teams, me.account.id, focus, loading)
+  const steps = tree.path.map((step) => ({ label: step.label, focus: step.kind === 'team' ? { team: step.id } : { unit: step.id } }))
+  const crumbs = crumbsOf({ hasSeveralOrgs: me.orgs.length > 1, everyOrgLabel: t.org.allOrgs, org, steps })
+  const focused = tree.path.at(-1)
   return (
     <>
-      <OrgHeading me={me} org={org} onChoose={onChoose} />
-      {tree.focus === undefined ? null : (
-        <p className="oc-up">
-          <Link to="/org" search={{ org: org.id }}>{t.org.whole}</Link>
-        </p>
-      )}
-      {tree.children.length === 0 && tree.focus !== undefined ? (
+      <OrgHeading me={me} org={org} onChoose={onChoose} {...(focused === undefined ? {} : { title: focused.label })} />
+      <ChartCrumbs crumbs={crumbs} />
+      {tree.isMissing ? (
+        <p className="empty">{t.chart.noSuchFocus} <Link to="/org" search={searchFor(org.id)}>{t.org.whole}</Link></p>
+      ) : tree.children.length === 0 && tree.focus !== undefined && tree.focus.kind === 'department' ? (
         <p className="empty">{t.org.emptyDepartment}</p>
       ) : (
-        <OrgChartViewer resetKey={`${org.id}/${unit ?? '' /* stand-in-ok(routing): the key that resets the chart's view when the department changes */}`} fileName={`org-chart-${org.id}${unit === undefined ? '' : `-${unit}`}`}>
+        <OrgChartViewer resetKey={`${org.id}/${focus.unit ?? '' /* stand-in-ok(routing): the key that resets the chart's view when the focus changes */}/${focus.team ?? '' /* stand-in-ok(routing): the same */}`} fileName={`org-chart-${org.id}${focused === undefined ? '' : `-${focused.id}`}`}>
           <OrgTree tree={tree} org={org.id} orgLabel={org.label} />
         </OrgChartViewer>
       )}
@@ -98,17 +104,17 @@ function DepartmentsChart({ me, teams, loading, org, unit, onChoose }: ChartProp
 }
 
 /** The title of one org's chart, and the menu to choose another. */
-function OrgHeading({ me, org, onChoose }: { me: Me; org: Me['orgs'][number]; onChoose: (org: string) => void }) {
+function OrgHeading({ me, org, onChoose, title }: { me: Me; org: Me['orgs'][number]; onChoose: (org: string) => void; title?: string }) {
   const { t } = useI18n()
   return (
     <div className="page-head">
-      <h1 className="page-title">{t.org.title(org.label)}</h1>
+      <h1 className="page-title">{title ?? t.org.title(org.label)}</h1>
       <OrgMenu value={org.id} orgs={me.orgs} onChoose={onChoose} />
     </div>
   )
 }
 
-type OneOrgProps = ChartProps & { org: Me['orgs'][number]; unit: string | undefined }
+type OneOrgProps = ChartProps & { org: Me['orgs'][number]; focus: ChartFocus }
 
 /**
  * The chart of an org's people and AI agents, as the node has worked it out, for an org the node says is written in units. Where the node does not give it to this
@@ -124,10 +130,24 @@ function PeopleChart(props: OneOrgProps) {
     throw chart.error
   }
   if (!isInUnits(chart.data)) return <DepartmentsChart {...props} />
+  return <PeopleChartFocused {...props} chart={chart.data} />
+}
+
+/** The chart of people rooted at the org or at one of its units (a team is a unit there), with the way back up. A unit the org does not have is said, with the way to the org. */
+function PeopleChartFocused({ chart, ...props }: OneOrgProps & { chart: OrgChart }) {
+  const { t } = useI18n()
+  const target = props.focus.unit ?? props.focus.team
+  const units = new Map(chart.units.map((unit) => [unit.id, unit]))
+  const wanted = target === undefined ? undefined : units.get(target)
+  const steps: Step[] = []
+  for (let at = wanted; at !== undefined && steps.length <= units.size; at = at.parent === undefined ? undefined : units.get(at.parent)) steps.unshift({ label: at.label, focus: { unit: at.id } })
+  const crumbs = crumbsOf({ hasSeveralOrgs: props.me.orgs.length > 1, everyOrgLabel: t.org.allOrgs, org: props.org, steps })
+  const isMissing = target !== undefined && wanted === undefined
   return (
     <>
-      <OrgHeading me={props.me} org={props.org} onChoose={props.onChoose} />
-      <OrgPeopleChart key={chart.data.org} chart={chart.data} fileName={`org-chart-${props.org.id}`} />
+      <OrgHeading me={props.me} org={props.org} onChoose={props.onChoose} {...(wanted === undefined ? {} : { title: wanted.label })} />
+      <ChartCrumbs crumbs={crumbs} />
+      {isMissing ? <p className="empty">{t.chart.noSuchFocus} <Link to="/org" search={searchFor(props.org.id)}>{t.org.whole}</Link></p> : <OrgPeopleChart key={chart.org} chart={chart} fileName={`org-chart-${props.org.id}${wanted === undefined ? '' : `-${wanted.id}`}`} focus={wanted?.id} />}
     </>
   )
 }
@@ -179,23 +199,25 @@ function AllOrgs(props: ChartProps) {
 }
 
 /** The chart the address names: every org, or one. It reads every team's view, which suspends it until they are read; a team that keeps failing is a box that says so. */
-function OrgChart({ org, unit }: OrgChartPageProps) {
+function OrgChart({ org, unit, team }: OrgChartPageProps) {
+  const focus = useMemo((): ChartFocus => ({ ...(unit === undefined ? {} : { unit }), ...(team === undefined ? {} : { team }) }), [unit, team])
   const navigate = useNavigate()
   const { me, teams, loading } = useSuspenseTeamStates()
   const onChoose = (next: string): void => void navigate({ to: '/org', search: { org: next } })
   const selected = me.orgs.find((one) => one.id === org) ?? me.orgs[0]
   if (me.orgs.length > 1 && (org === undefined || org === ALL_ORGS)) return <AllOrgs me={me} teams={teams} loading={loading} onChoose={onChoose} />
-  return selected === undefined ? null : <OneOrgChart me={me} teams={teams} loading={loading} org={selected} unit={unit} onChoose={onChoose} />
+  return selected === undefined ? null : <OneOrgChart me={me} teams={teams} loading={loading} org={selected} focus={focus} onChoose={onChoose} />
 }
 
-export function OrgChartPage({ org, unit }: OrgChartPageProps) {
+export function OrgChartPage({ org, unit, team }: OrgChartPageProps) {
   const { t } = useI18n()
   // While another org or department is read, the chart that is shown stays instead of giving way to the skeleton.
   const shownOrg = useDeferredValue(org)
   const shownUnit = useDeferredValue(unit)
+  const shownTeam = useDeferredValue(team)
   return (
     <Region what={t.loading.what.orgChart} skeleton={<OrgChartSkeleton />}>
-      <OrgChart org={shownOrg} unit={shownUnit} />
+      <OrgChart org={shownOrg} unit={shownUnit} team={shownTeam} />
     </Region>
   )
 }
