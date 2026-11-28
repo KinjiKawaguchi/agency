@@ -16,6 +16,8 @@ pub enum Kind {
     /// A read bound to the node it is made for (`read_text_for`): a new signed-text version of `Read`.
     ReadFor,
     Device,
+    /// A member's message to an agent of a team (`message::Message`), signed by one of the member's devices.
+    Message,
     /// A version of an org definition signed by a unit's key (agency#684): its kind line names the unit, so a
     /// signature for one unit's subtree is no signature for another's (`Signed::sign_unit`).
     OrgUnit,
@@ -32,6 +34,7 @@ impl Kind {
             Self::Read => "agency/v1/read\n",
             Self::ReadFor => "agency/v2/read\n",
             Self::Device => "agency/v1/device\n",
+            Self::Message => "agency/v1/message\n",
             Self::OrgUnit => "agency/v1/org-unit\n",
             Self::OrgSequence => "agency/v1/org-sequence\n",
         }

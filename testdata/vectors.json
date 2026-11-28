@@ -107,6 +107,22 @@
     "signer": "laptop"
   },
   "fingerprint": "fe812c12f3ab4ce6ac5db69ac352f906",
+  "message": {
+    "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"id\":\"a0b1c2d3e4f5061728394a5b6c7d8e9f\",\"org\":\"acme\",\"team\":\"app\",\"text\":\"サインインの画面はどこまで進みましたか 🙏\\n\\\"急ぎ\\\"ではありません\",\"to\":\"lead\"}",
+    "signature": "e5ZB7FoTPX9bV3oJqN4ITE7gA7pcqf0NTnGHQ3Z6uBi0XaoiR1Xks1yV+LzBuIpsWU+d/IC4JdbdMxiWMXm/Bw==",
+    "signer": "laptop"
+  },
+  "messageP256": {
+    "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"id\":\"a0b1c2d3e4f5061728394a5b6c7d8e9f\",\"org\":\"acme\",\"team\":\"app\",\"text\":\"サインインの画面はどこまで進みましたか 🙏\\n\\\"急ぎ\\\"ではありません\",\"to\":\"lead\"}",
+    "publicKey": "p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s=",
+    "signature": "NqVjq1Jv6jT8W4g+80ZZ6SStCOviAfffaFUVc3KW0e7XwD8Su9+rFXMpYdG8Xp4UmXRozKoPQgJYK3f/irVzEg==",
+    "signer": "d-a652124afda7"
+  },
+  "messageWithReply": {
+    "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"id\":\"0123456789abcdef0123456789abcdef\",\"inReplyTo\":\"r-7f3a\",\"org\":\"acme\",\"team\":\"app\",\"text\":\"Yes, ship it after the review.\",\"to\":\"lead\"}",
+    "signature": "Z93FNNYkxhePiVB8sRgViSw3Pf9upyI4A8/u2Y01mj/75EYwebgzoTHupoaqNu17VxGEtSo7WAt74iaVyuCLCw==",
+    "signer": "laptop"
+  },
   "org": {
     "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":1}",
     "digest": "4fc964ae7a88afca590badef4f367bae2c002aed7b42cc0986c70f434140a3d4",

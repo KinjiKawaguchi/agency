@@ -45,6 +45,12 @@ fn vectors_match_testdata() {
         &device_key,
     )
     .unwrap();
+    let message = message();
+    let signed_message =
+        Signed::sign(Kind::Message, message.clone(), id("laptop"), &device_key).unwrap();
+    let answering = message_with_reply();
+    let signed_answering =
+        Signed::sign(Kind::Message, answering.clone(), id("laptop"), &device_key).unwrap();
     let actual = serde_json::json!({
         "seed": "0707070707070707070707070707070707070707070707070707070707070707",
         "publicKey": key.public().encoded(),
@@ -76,6 +82,9 @@ fn vectors_match_testdata() {
         "richOrgMovedToUnits": rich_org_moved_to_units(&key, &org),
         "orgShapeChangesRefused": refused_shape_changes(&key, &org),
         "orgMovedToUnitsWithAgents": moved_with_agents_vector(&key, &org),
+        "message": { "canonical": canonical_of(&message).unwrap(), "signer": "laptop", "signature": signed_message.signature },
+        "messageP256": message_p256(&message),
+        "messageWithReply": { "canonical": canonical_of(&answering).unwrap(), "signer": "laptop", "signature": signed_answering.signature },
         "unitKeys": unit_keys_vectors(&key, &org),
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
