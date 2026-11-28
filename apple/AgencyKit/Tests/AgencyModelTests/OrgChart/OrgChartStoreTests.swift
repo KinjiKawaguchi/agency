@@ -273,7 +273,7 @@ struct TeamBoxTextTests {
 @MainActor
 @Suite("The org chart: people and agents in units")
 struct PeopleChartStoreTests {
-    private let chart = try! OrgChartSample.answer()
+    private let chart = try! OrgChartSample.inUnits()
     private let oneOrg = try! JSONDecoder().decode(Me.self, from: Data(#"""
     {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[{"id":"acme","label":"Acme","isRoot":true,"teams":[]}]}
     """#.utf8))
@@ -292,6 +292,61 @@ struct PeopleChartStoreTests {
         #expect(store.chartState == .ready(chart) && store.usesChart)
         #expect(store.rows.isEmpty, "the chart of the definition is not drawn beside it")
         #expect(store.drawing?.areas.map(\.id) == ["product"])
+    }
+
+    /// An org whose teams the account reads, so that the definition's chart has agents to show.
+    private let withTeams = try! JSONDecoder().decode(Me.self, from: Data(#"""
+    {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[{"id":"acme","label":"Acme","isRoot":true,"teams":[{"id":"app","label":"App","location":"local","viewer":"owner"}]}]}
+    """#.utf8))
+
+    private func answer(shape: Int?) -> OrgChartAnswer {
+        OrgChartAnswer(org: "acme", label: "Acme", version: 1, head: "alice", units: chart.units, members: chart.members, shape: shape)
+    }
+
+    private func facesOfTeams(_ store: OrgChartStore) -> [Int] {
+        store.rows.compactMap { row in
+            if case .team(let node) = row.content { node.agents.count } else { nil }
+        }
+    }
+
+    @Test("an org the node says is in units (shape 2) is drawn from the chart, and nothing of the definition's chart beside it")
+    func shapeTwo() async {
+        let source = fake()
+        source.set(chart: .success(answer(shape: 2)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.usesChart && store.drawing != nil && store.rows.isEmpty)
+    }
+
+    @Test("an org the node says is in departments (shape 1) is drawn from the definition, with the agents of each team as faces")
+    func shapeOne() async {
+        let source = FakeChart(me: .success(withTeams))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(answer(shape: 1)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.chartState == .unavailable && !store.usesChart && store.drawing == nil)
+        #expect(facesOfTeams(store).contains { $0 > 0 }, "a team of the definition shows its agents")
+    }
+
+    @Test("a node that does not say the shape of the org, as the nodes of today do not, is drawn from the definition")
+    func shapeMissing() async {
+        let source = FakeChart(me: .success(withTeams))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(answer(shape: nil)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.chartState == .unavailable && !store.usesChart && store.drawing == nil)
+        #expect(facesOfTeams(store).contains { $0 > 0 }, "a team of the definition shows its agents")
+    }
+
+    @Test("a shape the app does not know is not the units: the definition is drawn")
+    func shapeUnknown() async {
+        let source = fake()
+        source.set(chart: .success(answer(shape: 3)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.chartState == .unavailable && !store.rows.isEmpty)
     }
 
     @Test("choosing an org whose chart has not been asked is loading at once, and the definition's chart is not drawn in its place")
@@ -390,7 +445,7 @@ struct PeopleChartStoreTests {
         let source = fake()
         let store = OrgChartStore(source: source, retry: .never)
         await store.refresh()
-        let newer = OrgChartAnswer(org: "acme", label: "Acme", version: 15, head: "alice", units: chart.units, members: chart.members)
+        let newer = OrgChartAnswer(org: "acme", label: "Acme", version: 15, head: "alice", units: chart.units, members: chart.members, shape: 2)
         source.holdNextChart()
         store.choose("acme")
         while source.chartCalls < 2 { await Task.yield() }
