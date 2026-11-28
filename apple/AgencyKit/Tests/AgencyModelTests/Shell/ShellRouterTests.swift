@@ -92,6 +92,6 @@ struct ShellRouterTests {
         for tab in AppTab.allCases {
             #expect(!tab.title.isEmpty && !tab.symbol.isEmpty)
         }
-        #expect(OrganizationPage.allCases.map(\.title) == [Ja.Tabs.orgChart, Ja.Tabs.people])
+        #expect(OrganizationPage.allCases.map(\.title) == [Ja.Tabs.orgChart, Ja.Tabs.tickets, Ja.Tabs.people])
     }
 }
