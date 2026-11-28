@@ -90,6 +90,10 @@ pub struct MemoryDeliveryState {
     pub facts: Option<Result<DeliveryFacts, String>>,
     /// The site (the host and the repositories) and the start of the period of each read.
     pub asked: Vec<(DeliverySite, OffsetDateTime)>,
+    /// How long a read takes (GitHub is slow): it answers after this.
+    pub delay: std::time::Duration,
+    /// How old it says the facts it answers are, when set.
+    pub age: Option<std::time::Duration>,
 }
 
 /// A source of delivery facts that answers from memory.
@@ -103,13 +107,26 @@ impl DeliverySource for MemoryDelivery {
         site: &DeliverySite,
         since: OffsetDateTime,
     ) -> Result<DeliveryFacts, DeliveryError> {
-        let mut state = self
+        let delay = {
+            let mut state = self
+                .0
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            state.asked.push((site.clone(), since));
+            state.delay
+        };
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
+        let state = self
             .0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        state.asked.push((site.clone(), since));
         match &state.facts {
-            Some(Ok(facts)) => Ok(facts.clone()),
+            Some(Ok(facts)) => Ok(DeliveryFacts {
+                age: state.age.or(facts.age),
+                ..facts.clone()
+            }),
             Some(Err(reason)) => Err(DeliveryError(reason.clone())),
             None => Err(DeliveryError("GitHub did not answer the request".into())),
         }
@@ -145,6 +162,9 @@ pub struct MemoryRuntimeState {
     pub activity: Option<Vec<ActivityEvent>>,
     /// What `activity` was asked for: `since` and `limit`.
     pub activity_asked: Vec<(Timestamp, u32)>,
+    /// What `tickets` answers, given as the asked team's; `None` answers 404, as a runtime that does not
+    /// report tickets.
+    pub tickets: Option<Result<agency_proto::tickets::Tickets, RuntimeError>>,
 }
 
 #[derive(Clone, Default)]
@@ -228,6 +248,12 @@ impl TeamRuntime for MemoryRuntime {
         let waiting = match decision.kind {
             EnvelopeKind::Answer => &state.requests,
             EnvelopeKind::Judge => &state.pending,
+            EnvelopeKind::Prioritize => {
+                return Err(RuntimeError {
+                    status: 400,
+                    message: "a priority is not a decision of `decide`".into(),
+                })
+            }
         };
         if !waiting.iter().any(|(id, _)| id == &decision.target) {
             return Err(RuntimeError {
@@ -266,6 +292,22 @@ impl TeamRuntime for MemoryRuntime {
         metrics.ok_or_else(|| RuntimeError {
             status: 404,
             message: "the memory runtime does not report participant metrics".into(),
+        })
+    }
+
+    async fn tickets(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_proto::tickets::Tickets, RuntimeError> {
+        let state = self.0.lock().map_err(|_| poisoned())?;
+        let answer = state.tickets.clone().ok_or_else(|| RuntimeError {
+            status: 404,
+            message: "the memory runtime does not report tickets".into(),
+        })?;
+        answer.map(|tickets| agency_proto::tickets::Tickets {
+            org: team.org.clone(),
+            team: team.team.clone(),
+            ..tickets
         })
     }
 

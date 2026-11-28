@@ -15,7 +15,14 @@ use agency_proto::evaluation::{Evaluation, TeamUnavailable};
 use agency_proto::org::TeamPlace;
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::usage::DEFAULT_USAGE_DAYS;
-use agency_proto::{Date, Id, Role, Timestamp};
+use agency_proto::{clock, Date, Id, Role, Timestamp};
+
+/// How long a read of the numbers of a team on this node waits for GitHub when nothing it read is kept: for the
+/// owner's own screen, and for another node, which gives up after 8 seconds and says "did not answer". A read
+/// that takes longer is not stopped: the team is listed as unavailable ("still being read") and the next
+/// question finds what it read.
+pub const OWNER_READ_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+pub const PEER_READ_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// The answer for a team that has no numbers: it is listed as unavailable, with the reason.
 fn unavailable(
@@ -98,6 +105,7 @@ pub async fn evaluate_hosted(
     hosted: &HostedTeam,
     days: u32,
     reader: &Id,
+    wait: std::time::Duration,
 ) -> Evaluation {
     let now = node.now();
     let period = Period::new(now, node.utc_offset(), days);
@@ -105,7 +113,11 @@ pub async fn evaluate_hosted(
         let reason = "no repositories are configured for this team".to_owned();
         return unavailable(node, hosted, &period, days, reason);
     };
-    let facts = match node.delivery().facts(&source, period.start()).await {
+    let facts = match node
+        .delivery()
+        .facts_within(&source, period.start(), wait)
+        .await
+    {
         Ok(facts) => facts,
         Err(DeliveryError(reason)) => return unavailable(node, hosted, &period, days, reason),
     };
@@ -125,6 +137,12 @@ pub async fn evaluate_hosted(
         cost_by_day: &costs,
     };
     let mut team = evaluate(hosted.team.clone(), &input);
+    // The time the numbers were read is the node's own time less their age, so that it is never after the
+    // answer made at the same node's time.
+    team.read_at = facts
+        .age
+        .and_then(|age| clock::Duration::try_from(age).ok())
+        .and_then(|age| Timestamp::parse(&clock::format(now - age)).ok());
     if let Some(report) = &participants {
         (team.participants, team.unattributed_merged) = attribute(report, &pull_requests, &period);
     }
@@ -198,11 +216,19 @@ pub async fn org_evaluation(node: &Node, org: &Id, days: Option<u32>) -> Result<
         teams: vec![],
         unavailable: vec![],
     };
-    for place in doc.body.teams() {
-        let one = match node.hosted(org, &place.id) {
-            Some(hosted) => Ok(evaluate_hosted(node, &hosted, days, &person.id).await),
-            None => remote_evaluation(node, org, &place, days).await,
-        };
+    // The teams are read together, so that one that waits for GitHub does not hold back the others: each is
+    // bounded by its own wait, and the answer is in the order of the definition.
+    let places: Vec<TeamPlace> = doc.body.teams().collect();
+    let reads = places.iter().map(|place| async {
+        match node.hosted(org, &place.id) {
+            Some(hosted) => {
+                Ok(evaluate_hosted(node, &hosted, days, &person.id, OWNER_READ_WAIT).await)
+            }
+            None => remote_evaluation(node, org, place, days).await,
+        }
+    });
+    let answers = futures_util::future::join_all(reads).await;
+    for (place, one) in places.iter().zip(answers) {
         match one {
             Ok(one) => {
                 answer.teams.extend(one.teams);
@@ -244,5 +270,5 @@ pub async fn hosted_evaluation(
             "an answerer does not read the team's evaluation",
         ));
     }
-    Ok(evaluate_hosted(node, &hosted, check_days(days)?, &reader.id).await)
+    Ok(evaluate_hosted(node, &hosted, check_days(days)?, &reader.id, PEER_READ_WAIT).await)
 }

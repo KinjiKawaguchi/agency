@@ -37,6 +37,8 @@ export const evaluation: Messages['evaluation'] = {
     features: 'マージした新機能',
     merged: 'マージしたプルリクエスト',
     perDay: (value) => `1 日あたり ${value}`,
+    featurePrLead: '新機能のリードタイム (プルリクエスト)',
+    featureIssueLead: '新機能のリードタイム (issue)',
     prLead: 'リードタイム (プルリクエスト)',
     issueLead: 'リードタイム (issue)',
     leadNote: (p90) => `中央値。10 件中 9 件は ${p90} 以内。`,
