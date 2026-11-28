@@ -231,6 +231,16 @@ impl DataDir {
     fn applied(&self) -> BTreeMap<String, String> {
         read_json(&self.applied_path()).unwrap_or_default()
     }
+
+    fn prioritized_path(&self) -> PathBuf {
+        self.0.join("prioritized.json")
+    }
+
+    /// The `at` of the last priority decision applied to each ticket, under `<org>/<team>/<target>` (none of
+    /// the three holds a `/`).
+    fn prioritized(&self) -> BTreeMap<String, String> {
+        read_json(&self.prioritized_path()).unwrap_or_default()
+    }
 }
 
 impl ConfigStore for DataDir {
@@ -400,6 +410,29 @@ impl AppliedLog for DataDir {
         }
         applied.insert(id.as_str().to_owned(), at.to_owned());
         write_json(&self.applied_path(), &applied)
+    }
+
+    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Option<String> {
+        self.prioritized().remove(&format!("{org}/{team}/{target}"))
+    }
+
+    fn record_prioritized(
+        &self,
+        org: &Id,
+        team: &Id,
+        target: &str,
+        at: &str,
+        now: &str,
+    ) -> Result<()> {
+        let mut prioritized = self.prioritized();
+        // A record is kept only while an envelope older than it could still be accepted: after the replay
+        // window any such envelope is refused as expired first, so the record decides nothing.
+        if let Some(now) = agency_proto::clock::parse(now) {
+            prioritized
+                .retain(|_, recorded| agency_proto::envelope::is_still_replayable(recorded, now));
+        }
+        prioritized.insert(format!("{org}/{team}/{target}"), at.to_owned());
+        write_json(&self.prioritized_path(), &prioritized)
     }
 }
 
