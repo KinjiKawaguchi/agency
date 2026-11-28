@@ -172,6 +172,7 @@ capabilities! {
     Members "members" "The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`.";
     ClaimLinks "claimLinks" "A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim`.";
     ViewUnchanged "viewUnchanged" "A team's view read with a tag (`ETag`, `If-None-Match`): `304` with no body when it did not change.";
+    OrgChart "orgChart" "The org's chart, worked out by the node: `GET /api/orgs/<org>/chart`.";
     Tickets "tickets" "A team's tickets: `GET /api/orgs/<org>/tickets` and the federation read of it.";
 }
 

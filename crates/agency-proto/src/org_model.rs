@@ -145,6 +145,94 @@ impl OrgDefinition {
         }
     }
 
+    /// The nearest unit at or above `id` that is not a team: `id` itself when it is one, else the units above it
+    /// in turn; `None` when there is none, or when `id` names no unit. A person or a seat sits in any unit in a
+    /// definition written in units, a team too, where a department is what a reader written for departments and
+    /// teams (an app, a screen) knows a place by; this is the department it shows. In a definition written with
+    /// departments, a department is itself, and a team is its department.
+    pub fn group_at_or_above(&self, id: &Id) -> Option<Id> {
+        if !self.is_in_units() {
+            return match self.groups().find(|one| &one.id == id) {
+                Some(group) => Some(group.id),
+                None => self.team(id).and_then(|team| team.department),
+            };
+        }
+        let mut at = Some(id.clone());
+        for _ in 0..=self.units.len() {
+            let unit = self.units.iter().find(|one| Some(&one.id) == at.as_ref())?;
+            if unit.team.is_none() {
+                return Some(unit.id.clone());
+            }
+            at = unit.parent.clone();
+        }
+        None
+    }
+
+    /// The same org written with departments and teams, which an app that reads only that shape decodes (the
+    /// Client API serves it for a definition written in units, agency#674, section 5): the units that are not
+    /// teams are `departments`, the units that are teams are `teams`, and every place a unit is named (a team's
+    /// department, a department's parent, a person's or a seat's department) is `group_at_or_above` it, since a
+    /// department is never a team there. A department's head is kept when it is a person, and left out when it is
+    /// an agent. The agents, the org's head and what a member's account is (`kind`) are left out. A definition
+    /// written with departments is returned as it is.
+    pub fn to_departments_and_teams(&self) -> OrgDefinition {
+        if !self.is_in_units() {
+            return self.clone();
+        }
+        let is_person = |id: &Id| self.people.iter().any(|person| &person.id == id);
+        let above = |place: &Option<Id>| place.as_ref().and_then(|id| self.group_at_or_above(id));
+        let departments = self
+            .units
+            .iter()
+            .filter(|unit| unit.team.is_none())
+            .map(|unit| Department {
+                id: unit.id.clone(),
+                label: unit.label.clone(),
+                // A department's parent is the department above it, never a team.
+                parent: above(&unit.parent),
+                head: unit.head.clone().filter(is_person),
+            })
+            .collect();
+        let teams = self
+            .teams()
+            .map(|team| {
+                let department = above(&team.department);
+                team.with_department(department)
+            })
+            .collect();
+        let people = self
+            .people
+            .iter()
+            .cloned()
+            .map(|mut person| {
+                person.department = above(&person.unit);
+                person.unit = None;
+                person.kind = None;
+                person
+            })
+            .collect();
+        let seats = self
+            .seats
+            .iter()
+            .cloned()
+            .map(|mut seat| {
+                seat.department = above(&seat.unit);
+                seat.unit = None;
+                seat
+            })
+            .collect();
+        let mut shown = self.clone();
+        shown.departments = departments;
+        shown.teams = teams;
+        shown.people = people;
+        shown.seats = seats;
+        shown.shape = None;
+        shown.head = None;
+        shown.units = vec![];
+        shown.agents = vec![];
+        shown
+    }
+
     /// Who heads the org: the head it names, in a definition written in units, else the person whose account is the
     /// root's, or no one when the root's account is no person of the org. The root is an authority; the head is a
     /// place in the structure, and holds no authority.

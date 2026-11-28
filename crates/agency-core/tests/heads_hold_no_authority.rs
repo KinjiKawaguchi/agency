@@ -5,7 +5,7 @@
 use std::path::Path;
 
 /// The sources that may name `head`, and why none of them decides authority.
-const MAY_NAME_A_HEAD: [(&str, &str); 16] = [
+const MAY_NAME_A_HEAD: [(&str, &str); 17] = [
     (
         "crates/agency-proto/src/org.rs",
         "the definition's fields, and the shape-1 checks of a department's head",
@@ -41,6 +41,10 @@ const MAY_NAME_A_HEAD: [(&str, &str); 16] = [
     (
         "crates/agency-proto/src/directory.rs",
         "the directory a client shows: a department's head, for people to read",
+    ),
+    (
+        "crates/agency-core/src/org_chart.rs",
+        "builds the chart a screen draws: who heads a unit, and whom one reports to",
     ),
     (
         "crates/agency-core/src/directory.rs",

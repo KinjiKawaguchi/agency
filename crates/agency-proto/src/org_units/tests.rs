@@ -390,3 +390,146 @@ fn a_shape_other_than_two_is_named_as_unknown_by_validate() {
     org.shape = Some(3);
     assert_eq!(org.validate(), Err("unknown shape 3".into()));
 }
+
+#[test]
+fn a_place_is_shown_as_the_nearest_unit_at_or_above_it_that_is_not_a_team() {
+    let org = acme();
+    let above = |name: &str| org.group_at_or_above(&id(name)).map(|one| one.to_string());
+    assert_eq!(
+        above("product").as_deref(),
+        Some("product"),
+        "a unit that is not a team is itself"
+    );
+    assert_eq!(above("dev").as_deref(), Some("dev"));
+    assert_eq!(
+        above("app").as_deref(),
+        Some("dev"),
+        "a team is its unit above"
+    );
+    assert_eq!(
+        above("ios").as_deref(),
+        Some("dev"),
+        "a team under a team: the unit above both"
+    );
+    assert_eq!(above("nowhere"), None, "no such unit");
+    // A team at the top has none above it.
+    let mut loose = acme();
+    loose
+        .units
+        .push(OrgUnit::new(id("lab"), "Lab").with_team("https://three.example.com"));
+    assert_eq!(loose.group_at_or_above(&id("lab")), None);
+    // In a definition written with departments a department is itself and a team its department.
+    let mut old = OrgDefinition::new(
+        id("acme"),
+        "Acme".into(),
+        Root::new(id("alice"), AccountKey::from_seed([1; 32]).public()),
+        "2026-11-28T00:00:00Z".into(),
+    )
+    .with_departments(vec![Department {
+        id: id("dev"),
+        label: "Dev".into(),
+        parent: None,
+        head: None,
+    }])
+    .with_teams(vec![TeamPlace::new(
+        id("app"),
+        "App",
+        "https://one.example.com",
+    )
+    .with_department(Some(id("dev")))]);
+    assert_eq!(old.group_at_or_above(&id("dev")), Some(id("dev")));
+    assert_eq!(old.group_at_or_above(&id("app")), Some(id("dev")));
+    old.shape = None;
+    assert_eq!(
+        old.to_departments_and_teams(),
+        old,
+        "a definition with departments is returned as it is"
+    );
+}
+
+#[test]
+fn an_org_in_units_is_shown_to_an_app_as_departments_and_teams_with_no_team_as_a_department() {
+    let mut org = acme();
+    org.seats = vec![seat("designer", Some("ios"))];
+    org.people[0].kind = None;
+    org.people[3].kind = Some(MemberKind::Node);
+    org.head = Some(id("alice"));
+    let shown = org.to_departments_and_teams();
+    assert!(!shown.is_in_units(), "no shape");
+    assert!(
+        shown.head().is_some(),
+        "the root's person is still the head, as for any org written with departments"
+    );
+    let departments: Vec<(String, Option<String>, Option<String>)> = shown
+        .groups()
+        .map(|one| {
+            (
+                one.id.to_string(),
+                one.parent.map(|id| id.to_string()),
+                one.head.map(|id| id.to_string()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        departments,
+        [
+            ("product".into(), None, Some("alice".into())),
+            ("dev".into(), Some("product".into()), None),
+        ],
+        "an agent's headship is left out; a person's is kept"
+    );
+    let teams: Vec<(String, Option<String>)> = shown
+        .teams()
+        .map(|team| {
+            (
+                team.id.to_string(),
+                team.department.map(|id| id.to_string()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        teams,
+        [
+            ("app".into(), Some("dev".into())),
+            ("ios".into(), Some("dev".into()))
+        ],
+        "a team under a team is in the department above both"
+    );
+    let place = |name: &str| {
+        shown
+            .people
+            .iter()
+            .find(|person| person.id == id(name))
+            .map(|person| (person.department.clone(), person.unit.clone(), person.kind))
+            .unwrap()
+    };
+    assert_eq!(
+        place("carol"),
+        (Some(id("dev")), None, None),
+        "in a team: the department it is in"
+    );
+    assert_eq!(
+        place("dave"),
+        (Some(id("dev")), None, None),
+        "in a team under a team, and no `kind`"
+    );
+    assert_eq!(place("alice"), (Some(id("product")), None, None));
+    assert_eq!(
+        shown.seats[0].department,
+        Some(id("dev")),
+        "a seat in a team too"
+    );
+    assert_eq!(shown.seats[0].unit, None);
+    assert!(shown.agents().is_empty());
+    // What an app decodes is a definition of the old shape: it serializes with none of the new fields.
+    let json = serde_json::to_value(&shown).unwrap();
+    for field in ["shape", "head", "units", "agents"] {
+        assert!(json.get(field).is_none(), "{field} is left out");
+    }
+    assert!(json["people"][0].get("unit").is_none() && json["people"][3].get("kind").is_none());
+    assert_eq!(
+        shown.validate(),
+        Ok(()),
+        "it is a valid definition of the old shape"
+    );
+}

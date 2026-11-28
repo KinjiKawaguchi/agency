@@ -36,6 +36,7 @@ pub mod metrics_config;
 pub mod node;
 pub mod notice;
 pub mod oidc_config;
+pub mod org_chart;
 pub mod org_members;
 pub mod orgs;
 pub mod outbox;
