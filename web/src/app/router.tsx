@@ -23,6 +23,8 @@ const OutcomesPage = lazyPage(() => import('../outcomes/OutcomesPage').then((pag
 const MembersPage = lazyPage(() => import('../members/MembersPage').then((page) => ({ default: page.MembersPage })))
 const HistoryPage = lazyPage(() => import('../history/HistoryPage').then((page) => ({ default: page.HistoryPage })))
 const TicketsPage = lazyPage(() => import('../tickets/TicketsPage').then((page) => ({ default: page.TicketsPage })))
+const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
+const ConversationPage = lazyPage(() => import('../talk/ConversationPage').then((page) => ({ default: page.ConversationPage })))
 const LivePage = lazyPage(() => import('../live/LivePage').then((page) => ({ default: page.LivePage })))
 
 /** The claim page is a person's first page, before there is anything of the app for them: it has none of the app's bar and notices. */
@@ -173,6 +175,17 @@ const ticketsRoute = createRoute({
   },
 })
 
+const talkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/talk', component: TalkPage })
+
+const conversationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/talk/$org/$team/$talkWith',
+  component: function ConversationRoute() {
+    const { org, team, talkWith } = conversationRoute.useParams()
+    return <ConversationPage org={org} team={team} talkWith={talkWith} />
+  },
+})
+
 const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: '/live', component: LivePage })
 
 const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devices', component: () => <DevicesPage /> })
@@ -182,7 +195,7 @@ const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devi
 const claimRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim', component: ClaimPage })
 const claimContinueRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim/continue', component: ClaimPage })
 
-const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, overviewRoute, peopleRoute, orgRoute, membersRoute, historyRoute, ticketsRoute, costsRoute, evaluationRoute, liveRoute, outcomesRoute, devicesRoute])
+const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, overviewRoute, peopleRoute, orgRoute, membersRoute, historyRoute, ticketsRoute, talkRoute, conversationRoute, costsRoute, evaluationRoute, liveRoute, outcomesRoute, devicesRoute])
 
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history === undefined ? {} : { history }) })

@@ -1,0 +1,36 @@
+// 会話の画面のことば。用語は docs/glossary.md の「Conversations with agents」に従う。
+import type { Messages } from '../en'
+
+export const talk: Messages['talk'] = {
+  title: '話しかけられる AI エージェント',
+  lead: 'あなたのチームの AI エージェントにメッセージを送ります。返信はここに届きます。',
+  unavailable: 'このノードは AI エージェントとの会話に対応していません。',
+  empty: 'メッセージを受け取る AI エージェントはまだありません。チームのハーネスを、メッセージを受け取る設定にしてください。',
+  teamsMissing: '次のチームは読み取れなかったため、その AI エージェントは一覧にありません:',
+  missing: (org: string, team: string) => `${org} / ${team}`,
+  list: 'AI エージェント',
+  open: (label: string) => `${label}との会話を開く`,
+  awaitingReply: '返信待ち',
+  last: (kind: 'message' | 'reply', when: string) => (kind === 'message' ? `${when}に送信` : `${when}に返信`),
+  noConversation: 'まだ何も書かれていません',
+  states: { working: '作業中', idle: '待機中', away: '起動していません' },
+  back: 'AI エージェントの一覧',
+  conversationWith: (label: string) => `${label}との会話`,
+  team: (label: string) => `チーム ${label}`,
+  reading: '会話を読み取っています…',
+  nothingWritten: 'まだ何も書かれていません。',
+  away: 'セッションが起動していません。メッセージは起動するまで待ちますが、長引くと期限が切れます。',
+  youWrote: 'あなた',
+  replyFrom: (label: string) => label,
+  held: 'この返信は保留されました。秘密が含まれているように見えたためです。',
+  message: {
+    queued: (label: string) => `${label}に届けています`,
+    delivered: (label: string) => `${label}に届きました`,
+    expired: '届きませんでした(期限切れ)',
+    refused: (reason: string) => `届きませんでした: ${reason}`,
+    refusedNoReason: '届きませんでした(受け付けられませんでした)',
+    unknown: '今どこにあるか分かりません',
+  },
+  noReplyYet: '返信はまだありません',
+  readFailed: '会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。',
+}

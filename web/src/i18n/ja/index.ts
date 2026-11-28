@@ -12,6 +12,7 @@ import { desk } from './desk'
 import { members } from './members'
 import { history } from './history'
 import { tickets } from './tickets'
+import { talk } from './talk'
 import { chart } from './chart'
 import { outcomes } from './outcomes'
 import { metrics } from './metrics'
@@ -36,6 +37,7 @@ export const ja: Messages = {
   members,
   history,
   tickets,
+  talk,
   chart,
   outcomes,
   metrics,
