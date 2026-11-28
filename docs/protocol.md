@@ -130,7 +130,7 @@ A definition can also be written in **units** (`"shape": 2`, capability `unitSha
 
 ### A unit's own key
 
-The root delegates a unit to a person, whose key then signs the changes below that unit without the root each time. The root's node marks each such version's place in the chain, so the chain keeps one writer per version number. The capability is `unitKeys`, a signed field: the root's node writes a delegation or the sequencer key only when every node of the org lists it.
+The root delegates a unit to a person, whose key then signs the changes below that unit without the root each time. The root's node marks each such version's place in the chain, so the chain keeps one writer per version number. The capability is `unitKeys`, a signed field: the root's node writes a delegation or the sequencer key only when every node of the org lists it. A release lists it only once its node marks a unit-signed version and every reader of a version (joins, devices, the history) takes one.
 
 - **The fields**, both under `root`, so only the root key sets them and a finished recovery takes them with the root:
   - `root.sequencer`, the key that marks. It is part of `root.pending`, so a recovery can move it.
@@ -142,10 +142,10 @@ The root delegates a unit to a person, whose key then signs the changes below th
   - a team unit below: moved within the subtree only, with the same `team` and `plan`;
   - agents in the subtree: added, removed, relabeled, moved within it;
   - the unit of a person already in the subtree, moved within it.
-  Everything else is as it was, compared with the allowed parts left out. So a field added later is fixed for a unit's key unless this list names it. The subtree keeps within the delegation's quotas.
+  Everything else is as it was, compared with the allowed parts left out: seats and external parties too, even in the subtree. So a field added later is fixed for a unit's key unless this list names it. The subtree keeps within the delegation's quotas.
 - **When it is refused**: while a recovery waits (`root.pending`); when it is unmarked or marked by another key; when it is signed by another key or another account than the delegation's; and when it changes anything else.
-- **A finished recovery** clears every delegation and sets the sequencer key that the recovery's start named, or keeps the one before.
-- The vectors `unitKeys` pin a delegated version, a unit-signed and marked version, the same version unmarked (refused), and a recovery start that names a new sequencer key.
+- **A finished recovery** clears every delegation and sets exactly the sequencer key its start named, or none when it named none: the old one stayed on the root's node that the recovery replaces. A sequencer key, and the one a started recovery names, are Ed25519 and no other key of the definition (no root, recovery, account, device, revoked or delegation key), and a delegation's key is Ed25519 too.
+- The vectors `unitKeys` pin a delegated version, a unit-signed and marked version, the same version unmarked (refused), a recovery start that names a new sequencer key, and the finish that clears the delegations and sets it.
 
 ## The directory for agents
 

@@ -53,6 +53,7 @@ fn subtree(definition: &OrgDefinition, unit: &Id) -> HashSet<Id> {
 /// with a sequencer key; one per unit the org has; held by a person who is a member; each key used by nothing else
 /// of the definition; no delegation inside another's subtree; quotas within the org's limits.
 pub(crate) fn validate(definition: &OrgDefinition) -> Result<(), String> {
+    are_sequencer_keys_apart(definition)?;
     let delegations = &definition.root.delegations;
     if delegations.is_empty() {
         return Ok(());
@@ -83,7 +84,7 @@ pub(crate) fn validate(definition: &OrgDefinition) -> Result<(), String> {
                 delegation.account, delegation.unit
             ));
         }
-        if !keys.insert(delegation.public_key.clone()) {
+        if !delegation.public_key.is_ed25519() || !keys.insert(delegation.public_key.clone()) {
             return Err(format!(
                 "the key of unit {} is a key the definition has already",
                 delegation.unit
@@ -107,6 +108,43 @@ pub(crate) fn validate(definition: &OrgDefinition) -> Result<(), String> {
                 other.unit, delegation.unit
             ));
         }
+    }
+    Ok(())
+}
+
+/// The sequencer key, and the one a started recovery names, are kept on the root's node and used unattended, so each
+/// is no other key of the definition: not a root, recovery, account, device or revoked key, nor each other.
+fn are_sequencer_keys_apart(definition: &OrgDefinition) -> Result<(), String> {
+    let root = &definition.root;
+    let pending = root.pending.as_ref();
+    let sequencers: Vec<&PublicKey> = root
+        .sequencer
+        .iter()
+        .chain(pending.and_then(|one| one.sequencer.as_ref()))
+        .collect();
+    if sequencers.len() == 2 && sequencers[0] == sequencers[1] {
+        return Err("a started recovery names the sequencer key the org has".into());
+    }
+    let people = definition.people.iter().flat_map(|person| {
+        person
+            .public_key
+            .iter()
+            .chain(person.devices.iter().map(|device| &device.public_key))
+    });
+    let others: HashSet<&PublicKey> = std::iter::once(&root.public_key)
+        .chain(root.recovery.iter())
+        .chain(
+            pending
+                .iter()
+                .flat_map(|one| [&one.public_key, &one.recovery])
+                .flatten(),
+        )
+        .chain(people)
+        .chain(definition.revoked.iter())
+        .chain(root.delegations.iter().map(|one| &one.public_key))
+        .collect();
+    if sequencers.iter().any(|key| others.contains(*key)) {
+        return Err("a sequencer key is another key of the definition".into());
     }
     Ok(())
 }
@@ -136,6 +174,8 @@ fn other_keys(definition: &OrgDefinition) -> HashSet<PublicKey> {
 }
 
 /// The text the sequencer key signs to mark `doc`: the org, the version, and the version's digest without its mark.
+/// The digest is what binds a mark to one document (it covers the body, `prev`, the signer, the unit and the unit's
+/// signature); the org and the version are in it already, and are named only to make the text readable.
 pub fn sequence_text(doc: &SignedOrg) -> Vec<u8> {
     let marked = serde_json::json!({
         "org": doc.body.org,
@@ -169,6 +209,9 @@ pub(crate) fn succession(current: &SignedOrg, next: &SignedOrg) -> Result<Succes
         .iter()
         .find(|one| one.unit == unit)
         .ok_or_else(|| format!("unit {unit} is not delegated"))?;
+    // The delegation and the sequencer key are read from `current`. The allowlist below compares `root` too, so a
+    // version that changes its own delegation is refused there as well: the two lines guard each other, and
+    // neither is to go because of the other.
     if next.signer != delegation.account || !next.verify_unit(&delegation.public_key) {
         return Err(format!("not signed by the key of unit {unit}"));
     }

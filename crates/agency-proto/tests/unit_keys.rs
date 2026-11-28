@@ -54,6 +54,25 @@ fn a_version_unmarked_or_marked_by_another_key_is_refused() {
 }
 
 #[test]
+fn a_mark_moved_onto_another_version_of_the_same_number_is_refused() {
+    let marked = unit_signed(&base(), add_web);
+    let other = unit_signed(&base(), |body| {
+        body.units_mut()
+            .push(OrgUnit::new(id("api"), "API").with_parent(Some(id("dev"))));
+    });
+    assert_eq!(
+        verify_successor(&base(), &other),
+        Ok(Succession::Unit { unit: id("dev") }),
+        "the other version, with its own mark"
+    );
+    let moved = SignedOrg {
+        sequence: marked.sequence.clone(),
+        ..other
+    };
+    assert!(refused(&moved).contains("marked"), "{}", refused(&moved));
+}
+
+#[test]
 fn a_version_signed_by_another_key_or_another_account_is_refused() {
     let mut body = OrgDefinition::successor_of(&base(), AT.into());
     add_web(&mut body);
@@ -258,6 +277,35 @@ fn a_finished_recovery_clears_the_delegations_and_moves_the_sequencer_key() {
 }
 
 #[test]
+fn a_recovery_that_names_no_sequencer_key_leaves_the_org_with_none() {
+    let new_root = AccountKey::from_seed([0x47; 32]).public();
+    let mut body = OrgDefinition::successor_of(&base(), AT.into());
+    body.root.pending = Some(PendingRoot {
+        public_key: Some(new_root.clone()),
+        recovery: None,
+        sequencer: None,
+    });
+    let start = Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap();
+    let finish = |sequencer: Option<agency_proto::keys::PublicKey>| {
+        let mut body = OrgDefinition::successor_of(&start, AT.into());
+        body.root.public_key = new_root.clone();
+        body.root.pending = None;
+        body.root.sequencer = sequencer;
+        body.root.delegations = vec![];
+        Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap()
+    };
+    assert_eq!(
+        verify_successor(&start, &finish(None)),
+        Ok(Succession::RecoveryFinish)
+    );
+    let keeping = finish(Some(sequencer().public()));
+    assert!(
+        verify_successor(&start, &keeping).is_err(),
+        "the old sequencer key stays on the node that was lost with the old root"
+    );
+}
+
+#[test]
 fn the_delegations_keep_their_own_rules() {
     let with = |edit: &dyn Fn(&mut OrgDefinition)| {
         let mut body = base().body.clone();
@@ -272,7 +320,45 @@ fn the_delegations_keep_their_own_rules() {
         units: 5,
         agents: 5,
     };
-    let refusals: [(&str, Edit, &str); 6] = [
+    let p256 = {
+        use base64::Engine;
+        use p256::ecdsa::SigningKey;
+        let key = SigningKey::from_slice(&[0x48; 32]).unwrap();
+        let point = key.verifying_key().to_sec1_point(false).as_bytes().to_vec();
+        agency_proto::keys::PublicKey::try_from(format!(
+            "p256:{}",
+            base64::engine::general_purpose::STANDARD.encode(point)
+        ))
+        .unwrap()
+    };
+    let refusals: [(&str, Edit, &str); 11] = [
+        (
+            "a P-256 delegation key",
+            Box::new(move |body| body.root.delegations[0].public_key = p256.clone()),
+            "already",
+        ),
+        (
+            "the sequencer is the root key",
+            Box::new(|body| body.root.sequencer = Some(body.root.public_key.clone())),
+            "sequencer key is another",
+        ),
+        (
+            "the sequencer is the recovery key",
+            Box::new(|body| body.root.sequencer = body.root.recovery.clone()),
+            "sequencer key is another",
+        ),
+        (
+            "the sequencer is an account key",
+            Box::new(|body| body.root.sequencer = body.people[0].public_key.clone()),
+            "sequencer key is another",
+        ),
+        (
+            "the sequencer is a delegation's key",
+            Box::new(|body| {
+                body.root.sequencer = Some(body.root.delegations[0].public_key.clone())
+            }),
+            "sequencer key is another",
+        ),
         (
             "no sequencer",
             Box::new(|body| body.root.sequencer = None),

@@ -592,14 +592,24 @@ impl OrgDefinition {
         Some((person, found))
     }
 
-    /// Account, root, and recovery keys: these must never be device keys.
+    /// Account, root, recovery and sequencer keys: these must never be device keys.
     fn node_keys(&self) -> HashSet<&PublicKey> {
         let accounts = self.people.iter().filter_map(|p| p.public_key.as_ref());
         let pending = self.root.pending.iter();
-        let roots = [Some(&self.root.public_key), self.root.recovery.as_ref()]
-            .into_iter()
-            .chain(pending.flat_map(|one| [one.public_key.as_ref(), one.recovery.as_ref()]))
-            .flatten();
+        let roots = [
+            Some(&self.root.public_key),
+            self.root.recovery.as_ref(),
+            self.root.sequencer.as_ref(),
+        ]
+        .into_iter()
+        .chain(pending.flat_map(|one| {
+            [
+                one.public_key.as_ref(),
+                one.recovery.as_ref(),
+                one.sequencer.as_ref(),
+            ]
+        }))
+        .flatten();
         accounts.chain(roots).collect()
     }
 
@@ -916,14 +926,15 @@ fn succession(current: &SignedOrg, next: &SignedOrg) -> Result<Succession, Strin
             Succession::RecoveryStart
         }
         Some(pending) => {
-            // A finished recovery moves the sequencer key when it names one, and clears every delegation: the
-            // root that handed them out is the one being replaced.
+            // A finished recovery sets the sequencer key its start named, and none when it named none, and clears
+            // every delegation: the root that handed them out, and the node that held the old sequencer key, are
+            // the ones being replaced.
             expected.root = Root {
                 account: now.account.clone(),
                 public_key: pending.public_key.clone().unwrap_or(now.public_key.clone()),
                 recovery: pending.recovery.clone().or(now.recovery.clone()),
                 pending: None,
-                sequencer: pending.sequencer.clone().or(now.sequencer.clone()),
+                sequencer: pending.sequencer.clone(),
                 delegations: vec![],
             };
             Succession::RecoveryFinish
