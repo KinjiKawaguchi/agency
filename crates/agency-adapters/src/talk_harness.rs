@@ -4,6 +4,7 @@
 use crate::talk_paths;
 use agency_core::talk_check::{Check, Outcome};
 use agency_proto::talk_settings::{TalkPath, TalkPathKind};
+use std::collections::HashSet;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
@@ -122,83 +123,170 @@ pub fn guard(settings: &Path) -> Check {
 /// writable by its group or by others, so no other user can change what checks a message.
 pub fn package(dir: &Path, owner: u32) -> Check {
     let what = format!("the harness's package ({})", dir.display());
-    let mut open: Vec<String> = vec![];
-    let mut count = 0;
+    let mut walk = Walk {
+        package: std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf()),
+        owner,
+        open: vec![],
+        count: 0,
+        listed: HashSet::new(),
+    };
     let mut pending = vec![dir.to_path_buf()];
     while let Some(at) = pending.pop() {
-        count += 1;
-        if count > MOST_ENTRIES {
-            return check(
-                &what,
-                Outcome::Failed,
-                format!("holds more than {MOST_ENTRIES} entries: look at it by hand"),
-            );
+        walk.count += 1;
+        if walk.count > MOST_ENTRIES {
+            let says = format!("holds more than {MOST_ENTRIES} entries: look at it by hand");
+            return check(&what, Outcome::Failed, says);
         }
-        let Ok(metadata) = std::fs::symlink_metadata(&at) else {
-            open.push(format!("{} cannot be read", at.display()));
-            continue;
-        };
-        let is_link = metadata.file_type().is_symlink();
-        let mode = metadata.permissions().mode();
-        if metadata.uid() != owner || (!is_link && mode & 0o022 != 0) {
-            open.push(format!(
-                "{} ({:o}, uid {})",
-                at.display(),
-                mode & 0o777,
-                metadata.uid()
-            ));
-        }
-        if is_link {
-            open.extend(link_out(&at, dir, owner));
-        }
-        if metadata.is_dir() {
-            match std::fs::read_dir(&at) {
-                Ok(entries) => pending.extend(entries.flatten().map(|entry| entry.path())),
-                Err(error) => open.push(format!("{} cannot be listed ({error})", at.display())),
-            }
-        }
+        pending.extend(walk.visit(&at));
     }
+    let (open, count) = (walk.open, walk.count);
     if open.is_empty() {
-        return check(
-            &what,
-            Outcome::Passed,
-            format!("{count} entries, each this user's and closed to writing by others"),
-        );
+        let says = format!("{count} entries, each this user's and closed to writing by others");
+        return check(&what, Outcome::Passed, says);
     }
-    let shown: Vec<&String> = open.iter().take(5).collect();
+    let shown: Vec<&str> = open.iter().take(5).map(String::as_str).collect();
     let says = format!(
         "{} of {count} entries are another user's or writable by others, such as {}: chmod go-w them",
         open.len(),
-        shown.iter().map(|one| one.as_str()).collect::<Vec<_>>().join(", ")
+        shown.join(", ")
     );
     check(&what, Outcome::Failed, says)
 }
 
-/// What a link inside the package leads to when it leads out of it: the harness runs that too, so it is judged as the
-/// package is. A link inside the package leads to an entry the walk looks at anyway.
-fn link_out(link: &Path, package: &Path, owner: u32) -> Option<String> {
-    let Ok(target) = std::fs::canonicalize(link) else {
-        return Some(format!(
-            "{} links to a place that cannot be read",
-            link.display()
-        ));
-    };
-    let inside = std::fs::canonicalize(package).is_ok_and(|root| target.starts_with(root));
-    if inside {
-        return None;
+/// A walk of the package and of what its links lead to outside it.
+struct Walk {
+    /// The package's real path: what is below it is the package's own.
+    package: PathBuf,
+    owner: u32,
+    open: Vec<String>,
+    count: usize,
+    /// The real paths of the directories listed so far, so that a loop of links is listed once and ends.
+    listed: HashSet<PathBuf>,
+}
+
+impl Walk {
+    /// Judges the entry at `at` and answers what to look at next: a directory's entries, or the directory outside the
+    /// package that a link leads to.
+    fn visit(&mut self, at: &Path) -> Vec<PathBuf> {
+        let Ok(metadata) = std::fs::symlink_metadata(at) else {
+            self.open.push(format!("{} cannot be read", at.display()));
+            return vec![];
+        };
+        let is_link = metadata.file_type().is_symlink();
+        let mode = metadata.permissions().mode();
+        if metadata.uid() != self.owner || (!is_link && mode & 0o022 != 0) {
+            let entry = format!(
+                "{} ({:o}, uid {})",
+                at.display(),
+                mode & 0o777,
+                metadata.uid()
+            );
+            self.open.push(entry);
+        }
+        if is_link {
+            return self.link_out(at);
+        }
+        if !metadata.is_dir() {
+            return vec![];
+        }
+        let real = std::fs::canonicalize(at).unwrap_or_else(|_| at.to_path_buf());
+        if !self.listed.insert(real) {
+            return vec![];
+        }
+        match std::fs::read_dir(at) {
+            Ok(entries) => entries.flatten().map(|entry| entry.path()).collect(),
+            Err(error) => {
+                self.open
+                    .push(format!("{} cannot be listed ({error})", at.display()));
+                vec![]
+            }
+        }
     }
-    let metadata = std::fs::metadata(&target).ok()?;
-    let mode = metadata.permissions().mode();
-    let is_open = metadata.uid() != owner || mode & 0o022 != 0;
-    is_open.then(|| {
+
+    /// What a link leads to when it leads out of the package: the harness runs that too, so it is judged as the package
+    /// is, and a directory there is walked as well. A link inside the package leads to an entry the walk looks at anyway.
+    fn link_out(&mut self, link: &Path) -> Vec<PathBuf> {
+        let Ok(target) = std::fs::canonicalize(link) else {
+            self.open.push(format!(
+                "{} links to a place that cannot be read",
+                link.display()
+            ));
+            return vec![];
+        };
+        if target.starts_with(&self.package) {
+            return vec![];
+        }
+        let Ok(metadata) = std::fs::metadata(&target) else {
+            return vec![];
+        };
+        if metadata.is_dir() {
+            return vec![target];
+        }
+        let mode = metadata.permissions().mode();
+        if metadata.uid() != self.owner || mode & 0o022 != 0 {
+            let says = format!(
+                "{} links out to {} ({:o}, uid {})",
+                link.display(),
+                target.display(),
+                mode & 0o777,
+                metadata.uid()
+            );
+            self.open.push(says);
+        }
+        vec![]
+    }
+}
+
+/// The directories above `path`, up to `/`: each is `owner`'s or root's, and none is writable by its group or others
+/// unless it has the sticky bit (`/tmp` at 1777), since whoever can write a directory can put another `path` in place.
+pub fn above(what: &str, path: &Path, owner: u32) -> Check {
+    let what = format!("the directories above {what}");
+    let real = match std::fs::canonicalize(path) {
+        Ok(real) => real,
+        Err(error) => {
+            return check(
+                &what,
+                Outcome::Failed,
+                format!("{} cannot be resolved: {error}", path.display()),
+            )
+        }
+    };
+    let open: Vec<String> = real
+        .ancestors()
+        .skip(1)
+        .filter_map(|parent| {
+            let metadata = std::fs::metadata(parent).ok()?;
+            let mode = metadata.permissions().mode();
+            let is_others = metadata.uid() != owner && metadata.uid() != 0;
+            let is_writable = mode & 0o022 != 0 && mode & 0o1000 == 0;
+            (is_others || is_writable).then(|| {
+                format!(
+                    "{} ({:o}, uid {})",
+                    parent.display(),
+                    mode & 0o7777,
+                    metadata.uid()
+                )
+            })
+        })
+        .collect();
+    if open.is_empty() {
+        return check(
+            &what,
+            Outcome::Passed,
+            format!(
+                "each up to / is this user's or root's, and closed to writing by others ({})",
+                real.display()
+            ),
+        );
+    }
+    check(
+        &what,
+        Outcome::Failed,
         format!(
-            "{} links out to {} ({:o}, uid {})",
-            link.display(),
-            target.display(),
-            mode & 0o777,
-            metadata.uid()
-        )
-    })
+            "{}: chmod go-w them, or set the sticky bit",
+            open.join(", ")
+        ),
+    )
 }
 
 /// This node's data directory: 0700 and `owner`'s.

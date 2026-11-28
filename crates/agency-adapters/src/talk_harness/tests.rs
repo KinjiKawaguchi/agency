@@ -159,3 +159,71 @@ fn a_link_out_of_the_package_to_an_open_file_fails_and_an_unlistable_directory_i
     assert_eq!(hidden.outcome, Outcome::Failed);
     assert!(hidden.says.contains("cannot be listed"), "{}", hidden.says);
 }
+
+#[test]
+fn a_directory_a_link_leads_out_to_is_walked_and_a_loop_ends() {
+    let dir = tempfile::tempdir().unwrap();
+    let owner = talk_paths::owner_of(dir.path()).unwrap();
+    let package = dir.path().join("scrum-harness");
+    std::fs::create_dir(&package).unwrap();
+    chmod(&package, 0o755);
+    let modules = dir.path().join("node_modules");
+    std::fs::create_dir(&modules).unwrap();
+    chmod(&modules, 0o755);
+    let file = modules.join("verify.js");
+    std::fs::write(&file, "").unwrap();
+    chmod(&file, 0o666);
+    std::os::unix::fs::symlink(&modules, package.join("node_modules")).unwrap();
+    let open = package_check(&package, owner);
+    assert_eq!(
+        open.outcome,
+        Outcome::Failed,
+        "a closed directory outside, holding an open file"
+    );
+    assert!(open.says.contains("verify.js"), "{}", open.says);
+    chmod(&file, 0o644);
+    assert_eq!(package_check(&package, owner).outcome, Outcome::Passed);
+
+    // A link in the directory outside leads back to it: walked once, and the walk ends.
+    std::os::unix::fs::symlink(&modules, modules.join("again")).unwrap();
+    let looped = package_check(&package, owner);
+    assert_eq!(looped.outcome, Outcome::Passed, "{}", looped.says);
+    // The package, its link, the directory outside, its file, and its link back, which is met once more and not listed.
+    assert!(looped.says.starts_with("6 entries"), "{}", looped.says);
+}
+
+#[test]
+fn a_directory_above_that_others_can_write_fails_unless_it_is_sticky() {
+    let dir = tempfile::tempdir().unwrap();
+    // The temporary directory is made with the machine's umask, which may leave it open to the group.
+    chmod(dir.path(), 0o700);
+    let owner = talk_paths::owner_of(dir.path()).unwrap();
+    let above_it = dir.path().join("shared");
+    let package = above_it.join("scrum-harness");
+    std::fs::create_dir_all(&package).unwrap();
+    chmod(&above_it, 0o755);
+    let closed = above("the harness's package", &package, owner);
+    assert_eq!(closed.outcome, Outcome::Passed, "{}", closed.says);
+    chmod(&above_it, 0o777);
+    let open = above("the harness's package", &package, owner);
+    assert_eq!(open.outcome, Outcome::Failed);
+    assert!(open.says.contains("shared (777"), "{}", open.says);
+    chmod(&above_it, 0o1777);
+    assert_eq!(
+        above("the harness's package", &package, owner).outcome,
+        Outcome::Passed,
+        "sticky, as /tmp is"
+    );
+    chmod(&above_it, 0o755);
+    let another = above("the harness's package", &package, owner + 1);
+    assert_eq!(
+        another.outcome,
+        Outcome::Failed,
+        "a directory of another user, not root"
+    );
+    assert!(
+        above("the harness's package", &dir.path().join("nowhere"), owner)
+            .says
+            .contains("cannot be resolved")
+    );
+}
