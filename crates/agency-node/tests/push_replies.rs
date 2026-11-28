@@ -297,3 +297,28 @@ async fn only_the_newest_replies_are_candidates_so_one_whose_key_was_trimmed_is_
     assert_eq!(told.first().map(String::as_str), Some("y-100"));
     assert_eq!(told.last().map(String::as_str), Some("y-599"));
 }
+
+#[tokio::test]
+async fn the_replies_there_before_a_nodes_first_pass_are_never_told() {
+    let (alice, _) = alice().await;
+    register(&alice, TOKEN_A, Some(json!(["reply"]))).await;
+    keep(
+        &alice,
+        vec![record(
+            "alice",
+            "lead",
+            "2026-11-24T11:05:00Z",
+            reply("y-1"),
+        )],
+    );
+    assert_eq!(
+        notify_waiting(&alice.node).await.unwrap().sent,
+        0,
+        "the first pass only records"
+    );
+    assert_eq!(
+        notify_waiting(&alice.node).await.unwrap().sent,
+        0,
+        "nor the one after it"
+    );
+}
