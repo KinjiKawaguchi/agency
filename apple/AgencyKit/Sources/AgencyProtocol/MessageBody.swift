@@ -77,7 +77,8 @@ public struct MessageBody: Codable, Equatable, Sendable {
         }
         guard Self.isTalkWith(to) else { throw MessageError.malformedTarget }
         if let inReplyTo, !Self.isReplyID(inReplyTo) { throw MessageError.malformedReply }
-        guard Timestamp.date(from: at) != nil else { throw MessageError.malformedTime }
+        // The node takes only a time in UTC ending in `Z`: `Timestamp.date(from:)` also reads an offset (`+09:00`) and a lower-case `z`, which the node refuses.
+        guard at.hasSuffix("Z"), Timestamp.date(from: at) != nil else { throw MessageError.malformedTime }
         if let problem = Self.problem(in: text) { throw problem }
         guard Self.isIdentical(text, Self.trimmed(text)) else { throw MessageError.notTrimmed }
     }

@@ -126,6 +126,10 @@ struct MessageBodyTests {
         #expect(throws: MessageError.malformedID(field: "account")) { try make(account: "a_b").validate() }
         #expect(throws: MessageError.malformedReply) { try make(inReplyTo: "R 1").validate() }
         #expect(throws: MessageError.malformedTime) { try make(at: "yesterday").validate() }
+        for notUTC in ["tomorrowZ", "2026-13-45T12:00:00Z", "2026-11-24T12:00:00+09:00", "2026-11-24T12:00:00+00:00", "2026-11-24T12:00:00z"] {
+            #expect(throws: MessageError.malformedTime, "\(notUTC)") { try make(at: notUTC).validate() }
+        }
+        #expect(throws: Never.self) { try make(at: "2026-11-24T12:00:00Z").validate() }
         #expect(throws: MessageError.empty) { try make(text: " \n ").validate() }
     }
 }
