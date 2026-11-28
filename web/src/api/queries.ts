@@ -1,3 +1,4 @@
+import { isStillReading } from './stillReading'
 import { HOURS_UP_TO_DAYS } from './metricsApi'
 import { infiniteQueryOptions, queryOptions, useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { ApiError, type ApiClient } from './client'
@@ -80,8 +81,17 @@ export const orgDefinitionQuery = (api: ApiClient, org: string) =>
 export const usageQuery = (api: ApiClient, org: string, team: string, days: number) =>
   queryOptions({ queryKey: ['usage', org, team, days], queryFn: () => api.usage(org, team, days), staleTime: 2 * POLL_MS })
 
+/** How soon the evaluation asks again while a team is still being read. */
+export const READING_AGAIN_MS = 5_000
+
 export const evaluationQuery = (api: ApiClient, org: string, days: number) =>
-  queryOptions({ queryKey: ['evaluation', org, days], queryFn: () => api.evaluation(org, days), staleTime: 2 * POLL_MS })
+  queryOptions({
+    queryKey: ['evaluation', org, days],
+    queryFn: () => api.evaluation(org, days),
+    staleTime: 2 * POLL_MS,
+    // A team the node is still reading is asked for again by itself, until its numbers are in.
+    refetchInterval: (query) => (query.state.data?.unavailable?.some((one) => isStillReading(one.reason)) === true ? (typeof query.meta?.evaluationReadingMs === 'number' ? query.meta.evaluationReadingMs : READING_AGAIN_MS) : false),
+  })
 
 /** An org's members, devices, open seats and what waits for the root key: the owner's. */
 export const membersQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['members', org], queryFn: () => api.orgMembers(org), staleTime: 2 * POLL_MS })
