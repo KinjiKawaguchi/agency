@@ -54,11 +54,32 @@ fn the_conversation_sample_is_read_and_written_back_as_it_is() {
     assert_eq!(
         states,
         [
-            MessageState::Delivered,
-            MessageState::Queued,
+            MessageState::Refused,
             MessageState::Expired,
-            MessageState::Refused
+            MessageState::Delivered,
+            MessageState::Queued
         ]
+    );
+}
+
+#[test]
+fn a_conversations_entries_are_oldest_first() {
+    let conversation: Conversation =
+        serde_json::from_value(read("conversation.client.sample.json")).unwrap();
+    let times: Vec<&str> = conversation
+        .entries
+        .iter()
+        .map(|entry| match entry {
+            ConversationItem::Message { at, .. }
+            | ConversationItem::Reply { at, .. }
+            | ConversationItem::Held { at, .. } => at.as_str(),
+        })
+        .collect();
+    let mut sorted = times.clone();
+    sorted.sort();
+    assert_eq!(
+        times, sorted,
+        "the sample is in the order a client draws it"
     );
 }
 
@@ -66,7 +87,7 @@ fn the_conversation_sample_is_read_and_written_back_as_it_is() {
 fn a_held_reply_has_no_text_and_one_not_read_yet_has_no_time() {
     let conversation: Conversation =
         serde_json::from_value(read("conversation.client.sample.json")).unwrap();
-    let held = serde_json::to_value(&conversation.entries[5]).unwrap();
+    let held = serde_json::to_value(&conversation.entries[1]).unwrap();
     assert_eq!(held["kind"], "held");
     assert!(
         held.get("text").is_none(),
