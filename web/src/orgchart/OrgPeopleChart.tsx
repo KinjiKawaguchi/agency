@@ -8,6 +8,8 @@ import { PersonCard } from './PersonCard'
 import { ReportLines } from './ReportLines'
 import { UnitArea } from './UnitArea'
 import './orgchart.css'
+import '../i18n/areas/org'
+import '../i18n/areas/chart'
 
 /** What one org's chart is drawn from: the areas worked out of the node's answer, and which of its units the viewer folded. */
 export function usePeopleChart(answer: OrgChart): { areas: ChartAreas; folding: Folding } {

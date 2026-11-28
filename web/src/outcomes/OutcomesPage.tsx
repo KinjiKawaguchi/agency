@@ -10,6 +10,7 @@ import { KpiCard } from './KpiCard'
 import { ReadingsSection } from './ReadingsSection'
 import { DEFAULT_DAYS, OUTCOMES_PERIODS, useOutcomesAccess } from './useOutcomesAccess'
 import './outcomes.css'
+import '../i18n/areas/outcomes'
 
 interface PageProps {
   org: string | undefined

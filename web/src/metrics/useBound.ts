@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n'
 import type { Bound } from './latency'
+import '../i18n/areas/metrics'
 
 /** How a bucket's upper bound is written: "≤ 100 ms", "≤ 2.5 s", or "slower than 30 s" for what fell beyond the last bound. */
 export function useBoundText(): { duration: (ms: number) => string; bound: (value: Bound) => string } {

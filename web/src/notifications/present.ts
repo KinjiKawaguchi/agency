@@ -2,6 +2,7 @@ import type { DecisionLog, DeviceList } from '../api/clientApi'
 import type { Team } from '../api/teams'
 import type { Messages } from '../i18n/en'
 import type { NoticeEvent } from './engine'
+import '../i18n/areas/people'
 
 export interface Lookups {
   teams: readonly Team[]

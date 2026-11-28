@@ -2,6 +2,7 @@ import type { OrgMembers } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { MemberCard } from './MemberCard'
 import { PartyList } from './PartyList'
+import '../i18n/areas/members'
 
 /** What the node says of one org's people: its members, the seats that are open, the external parties, and the changes that wait for the root key. */
 export function OrgMembersView({ members }: { members: OrgMembers }) {

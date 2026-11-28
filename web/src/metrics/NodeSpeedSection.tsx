@@ -12,6 +12,7 @@ import { GroupTable } from './GroupTable'
 import { Objectives } from './Objectives'
 import { TrendCard } from './TrendCard'
 import './metrics.css'
+import '../i18n/areas/metrics'
 
 export const METRICS_PERIODS = [1, 7, 30] as const
 

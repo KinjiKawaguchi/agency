@@ -1,6 +1,8 @@
 import { useI18n } from '../i18n'
 import type { Area, ChartAreas } from './areas'
 import { PersonCard } from './PersonCard'
+import '../i18n/areas/org'
+import '../i18n/areas/chart'
 
 interface Props {
   area: Area

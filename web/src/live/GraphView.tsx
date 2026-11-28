@@ -5,6 +5,7 @@ import type { TaggedEvent } from './stream'
 import { useForceLayout } from './useForceLayout'
 import { useTicker } from './useTicker'
 import { initials } from '../people/identity'
+import '../i18n/areas/live'
 
 /** How long a packet takes from one agent to the other, and how long a line and a point stay lit after a message. */
 const PACKET_MS = 900
