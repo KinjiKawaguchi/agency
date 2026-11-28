@@ -222,3 +222,26 @@ fn a_browser_key_cannot_take_the_owners_phone_away_without_the_root() {
 fn clock_at(raw: &str) -> time::OffsetDateTime {
     agency_proto::clock::parse(raw).unwrap()
 }
+
+#[test]
+fn a_key_nobody_lists_vouches_for_nothing() {
+    let stranger = AccountKey::from_seed([20u8; 32]);
+    let (_, phone) = device(21, Some(Custody::Hardware));
+    let current = org_with(vec![phone.clone()]);
+    let unknown = "d-000000000000";
+    assert!(
+        custody_needs_presence(
+            &current,
+            &add(device(22, Some(Custody::Hardware)).1, unknown, &stranger)
+        )
+        .is_some(),
+        "a signer neither the account key nor a listed device ranks as a file"
+    );
+    assert!(custody_needs_presence(&current, &remove(&phone, unknown, &stranger)).is_some());
+    let first = org_with(vec![]);
+    assert!(custody_needs_presence(
+        &first,
+        &add(device(22, Some(Custody::Hardware)).1, unknown, &stranger)
+    )
+    .is_some());
+}
