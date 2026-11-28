@@ -33,7 +33,7 @@ To change something, send a signed envelope to its writer.
   - An account key, held by the account's home node, signs reads, join requests, and the account's first device in an org. It never signs a decision.
   - A device key, held by a client (a browser, a phone, or the CLI) and never by a node, signs decisions and changes to its member's devices.
 - Fingerprint: the first 16 bytes of the SHA-256 of the public key's bytes (the 32 bytes of an Ed25519 key, the 65-byte point of a P-256 key, never the text), as hex (32 characters). Invite links carry it, so the invited node can check that the org's root key is genuine.
-- The signed text is a kind line followed by canonical JSON: `agency/v1/<kind>\n` and then the body's canonical JSON. The kinds are `envelope`, `org`, `join`, `read`, and `device`. A signed read also has a text that names the node it is made for, under its own kind line, `agency/v2/read\n` (see "Signed reads"). Because of the kind line, a signature for one kind cannot be reused for another.
+- The signed text is a kind line followed by canonical JSON: `agency/v1/<kind>\n` and then the body's canonical JSON. The kinds are `envelope`, `org`, `join`, `read`, `device`, and `message`. A signed read also has a text that names the node it is made for, under its own kind line, `agency/v2/read\n` (see "Signed reads"). Because of the kind line, a signature for one kind cannot be reused for another.
 - Canonical JSON: object keys sorted by bytes, no whitespace, strings escaped as standard JSON, integers only, and fields whose value is null left out.
 - A signed document: `{ "body": <body>, "signer": <id>, "signature": <base64> }`. `signer` is an account id, or, for a document signed with a device key, that device's id.
 
@@ -275,6 +275,26 @@ A `prioritize` envelope is how the owner sets the priority of an epic or a ticke
 - **How it is applied.** The node calls the runtime's optional `prioritize` op (see "agency-runtime/1") and never `decide`: a `RuntimeDecision` of this kind is refused before a runtime is called, so a harness never reads a word its `decide` does not know. A runtime that does not list the op answers 404 without running the command, which is a refusal the client is told of.
 - **Who takes it.** A client signs a `prioritize` only toward a node whose `about` lists the capability `prioritize` (see `docs/compatibility.md`), and a node does not keep one for a team on a node that lacks it. A node that does not list it does not take the kind: it refuses the envelope (400), and an older node, which cannot read the word at all, refuses it as a malformed envelope (400), which is a refusal and is not retried.
 - The decision log lists it with `kind` `prioritize`, `target` the ticket's reference, and `choice` the priority; it has no request, no option label and no `relayedFor`. A client words it as a priority, never as an answer.
+
+## Messages to agents (kind `message`)
+
+A member writes to an agent of a team from a client, and the agent's reply comes back to them (see "Conversations with agents" in the glossary). The member's words become instructions to the agent, so a message is signed by one of the member's devices, and it is a kind of its own, never an envelope: an envelope is a decision, which the decision log lists and `answerWith` names, and a message decides nothing. Because of the kind line, no decision's signature passes for a message, and no message's for a decision.
+
+```json
+{ "id": "<32 characters>", "org": "acme", "team": "app", "to": "lead",
+  "text": "Where are we on the sign-in page?", "inReplyTo": "r-7f3a",
+  "account": "alice", "at": "2026-11-29T12:00:00Z" }
+```
+
+- `id` is 16 random bytes as hex, made by the client, as an envelope's. Message ids and envelope ids are kept in one set of the ids a node took, so they are one namespace: 16 random bytes each, never made to meet.
+- `to` is the agent's `talkWith`, which the team's runtime gives in the view for a participant it can put a message to: 1 to 120 bytes of ASCII letters, digits, `.`, `_` and `-` (an envelope's target rule without `#`, so that the value fits a path, the signed body and a push payload). A client never builds it from a name.
+- `text` is 1 to 4,000 characters and not only white space. A line feed and a tab are allowed; any other control character (C0, DEL, C1) and any character that hides or reorders how a line reads (`is_hidden_char`) is refused (400), never cleaned up, since the text goes into a terminal session. `testdata/conversation-text.json` holds the texts that every node, client and the harness must take and must refuse.
+- `inReplyTo` (optional) is the id of the agent's reply the member answers: 1 to 64 characters of `a-z`, `0-9` and `-`. It is a hint for the agent and the screen, and grants nothing.
+- `account` is the writer's account, and `signer` (outside the body) the id of one of that member's devices: the signature is checked with that device's key, found under the member whose `account` is the body's `account`. A signature by an account key is refused. **A node never signs a message.**
+- `at` is the device's time. A message is taken only when it is **at most 1 hour old** and at most 5 minutes ahead of the node's clock: an instruction that arrives hours late can do the opposite of what its writer means by then, so a message does not live an envelope's 7 days. Sending it again after that is a new message, with a new id and time, signed again. A node keeps the id of a message it took for 1 hour and 5 minutes, and checks the time before the id, so a copy within that time is answered as received and one after it is refused as expired.
+- An unknown field is refused (400), as in every signed body.
+
+Who may write, where a message goes, and how the reply comes back are added with the routes that carry them (agency#808). The vectors `message` and `messageWithReply` pin the signed text.
 
 ## Invites and joining (kind `join`)
 
