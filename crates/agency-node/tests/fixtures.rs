@@ -24,6 +24,7 @@ use std::sync::{Arc, Mutex};
 const SAMPLE_USAGE: &str = include_str!("../../../testdata/tokenusage.sample.json");
 const SAMPLE_PARTICIPANTS: &str = include_str!("../../../testdata/participantmetrics.sample.json");
 const SAMPLE_ACTIVITY: &str = include_str!("../../../testdata/activity.sample.json");
+const SAMPLE_TICKETS: &str = include_str!("../../../testdata/tickets.sample.json");
 /// Fixed ports, so the node URLs inside the answers (and the signed documents that hold them) repeat.
 const ALICE_PORT: u16 = 7701;
 const BOB_PORT: u16 = 7702;
@@ -221,6 +222,7 @@ async fn nodes() -> (Running, Running, Arc<Mutex<MemoryRuntimeState>>) {
         let activity: agency_proto::activity::Activity =
             serde_json::from_str(SAMPLE_ACTIVITY).unwrap();
         state.activity = Some(activity.events);
+        state.tickets = Some(Ok(serde_json::from_str(SAMPLE_TICKETS).unwrap()));
         state.people = [("backend", "owner"), ("frontend", "reviewer")]
             .map(|(id, on)| serde_json::from_value(waiting_person(id, on)).unwrap())
             .into();
@@ -307,6 +309,7 @@ async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
             )
             .await,
         ),
+        ("tickets", read(alice, "/api/orgs/acme/tickets").await),
         ("error", error),
     ];
     answers.extend(alice_device_changes(alice, bob, &key).await);
@@ -434,6 +437,7 @@ async fn evaluation_answer(alice: &Running) -> Value {
             run("a1", "2026-11-23T15:00:00Z", Verdict::Failed),
             run("a2", "2026-11-23T16:00:00Z", Verdict::Passed),
         ],
+        age: None,
     };
     alice.delivery.0.lock().unwrap().facts = Some(Ok(facts));
     alice

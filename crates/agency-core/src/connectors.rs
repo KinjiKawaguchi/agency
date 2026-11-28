@@ -86,6 +86,10 @@ pub fn check_units(node: &Node) -> Result<(), String> {
 struct Read {
     numbers: Vec<DayNumbers>,
     is_cost_known: bool,
+    /// The calendar day, in the node's time zone, on which GitHub was read for these numbers; `None` when the
+    /// source does not say (it read them now). A day that is not over by then is not fully seen: a pull request
+    /// merged after the read is not in it.
+    read_on: Option<Date>,
 }
 
 async fn read(node: &Node, hosted: &HostedTeam, days: u32) -> Result<Read, String> {
@@ -108,9 +112,16 @@ async fn read(node: &Node, hosted: &HostedTeam, days: u32) -> Result<Read, Strin
         runs: &facts.runs,
         cost_by_day: costs.as_deref().unwrap_or_default(),
     };
+    // The numbers may be served from a read made some time ago (they are, while a newer one is made): the time of
+    // the read is the node's time less their age, and a day written from them is one that ended before it.
+    let read_on = facts
+        .age
+        .and_then(|age| agency_proto::clock::Duration::try_from(age).ok())
+        .map(|age| crate::delivery::proto_date(period.day_of(node.now() - age)));
     Ok(Read {
         numbers: day_numbers(&input),
         is_cost_known: costs.is_some(),
+        read_on,
     })
 }
 
@@ -208,6 +219,19 @@ async fn enter(
     pass: &mut Pass,
 ) {
     for date in missing {
+        // A day that ended after GitHub was read is left for the next pass, which reads again: it is written
+        // once and never over a number that is there, so it must be written from what saw all of it.
+        if read
+            .read_on
+            .as_ref()
+            .is_some_and(|read_on| date.as_str() >= read_on.as_str())
+        {
+            pass.failures.push(format!(
+                "{at}: the numbers were read before {} was over; waiting for a newer read",
+                date.as_str()
+            ));
+            return;
+        }
         let day = read.numbers.iter().find(|day| &day.date == date);
         let Some(value) = day.and_then(|day| value_of(connector.metric, day)) else {
             continue;
