@@ -97,13 +97,27 @@ pub struct Merged {
     pub records: Vec<ConversationRecord>,
     pub kept: usize,
     pub dropped: usize,
+    /// Of those kept, the replies and held replies new to the records: what the push pass tells the member of.
+    pub replies: usize,
 }
 
-/// What one read of a team's runtime kept and dropped.
+/// What one read of a team's runtime, or of a team's node, kept and dropped, and how many replies were new.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RuntimeRead {
     pub kept: usize,
     pub dropped: usize,
+    pub replies: usize,
+}
+
+impl RuntimeRead {
+    /// This read, and one more page of it.
+    pub fn and(self, merged: &Merged) -> Self {
+        Self {
+            kept: self.kept + merged.kept,
+            dropped: self.dropped + merged.dropped,
+            replies: self.replies + merged.replies,
+        }
+    }
 }
 
 /// What one entry does to the records.
@@ -126,6 +140,7 @@ pub fn merge_runtime(
             records,
             kept: 0,
             dropped: 0,
+            replies: 0,
         },
         |merged, entry| match taken(&merged.records, entry, now) {
             Taken::State(id, state) => Merged {
@@ -136,6 +151,7 @@ pub fn merge_runtime(
             Taken::Added(record) => Merged {
                 records: [merged.records, vec![record]].concat(),
                 kept: merged.kept + 1,
+                replies: merged.replies + 1,
                 ..merged
             },
             Taken::Same => merged,
@@ -300,17 +316,15 @@ pub async fn read_runtime(
             &feed.entries,
             node.now(),
         );
+        read = read.and(&merged);
         store(node, org, team, merged.records)?;
         let marks = node.store().conversation_marks(org, team);
         let marks = super::ConversationMarks {
             runtime_cursor: Some(feed.cursor),
+            read_at: Some(node.now_text()),
             ..marks
         };
         node.store().save_conversation_marks(org, team, &marks)?;
-        read = RuntimeRead {
-            kept: read.kept + merged.kept,
-            dropped: read.dropped + merged.dropped,
-        };
         if !feed.truncated {
             break;
         }

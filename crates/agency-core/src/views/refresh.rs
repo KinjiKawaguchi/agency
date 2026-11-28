@@ -60,6 +60,8 @@ async fn fetch_view(
     };
     fetched
         .check_answers_for()
+        .and_then(|()| fetched.check_talk())
+        .and_then(|()| fetched.check_agent_parties())
         .map_err(|over| other(format!("sent an answer beyond the limits: {over}")))?;
     let view = check_view(fetched.view, org, &place.id).map_err(other)?;
     Ok(Fetched::Changed(
@@ -67,6 +69,9 @@ async fn fetch_view(
             view,
             viewer: fetched.viewer,
             answers_for: fetched.answers_for,
+            may_message: fetched.may_message,
+            takes_custody: fetched.takes_custody,
+            agent_parties: fetched.agent_parties,
         }),
         tag,
     ))
@@ -91,6 +96,9 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             view: Some(fetched.view),
             viewer: fetched.viewer,
             answers_for: fetched.answers_for,
+            may_message: fetched.may_message,
+            takes_custody: fetched.takes_custody,
+            agent_parties: fetched.agent_parties,
             failures: 0,
             failing_since: None,
             tag,

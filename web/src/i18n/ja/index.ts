@@ -8,6 +8,7 @@ import { people } from './people'
 import { org } from './org'
 import { costs } from './costs'
 import { devices } from './devices'
+import { devicesPage } from './devicesPage'
 import { desk } from './desk'
 import { members } from './members'
 import { history } from './history'
@@ -33,6 +34,7 @@ export const ja: Messages = {
   org,
   costs,
   devices,
+  devicesPage,
   desk,
   members,
   history,

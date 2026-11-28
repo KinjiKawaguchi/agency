@@ -3,7 +3,7 @@ import Foundation
 /// What a signature is for. The kind is part of the signed text, so a signature made for one kind
 /// cannot serve another.
 public enum SignedKind: String, Sendable {
-    case envelope, org, join, read, device
+    case envelope, org, join, read, device, message
 }
 
 /// The bytes that are signed: `agency/v1/<kind>`, a newline, then the body's canonical JSON.

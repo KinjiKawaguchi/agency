@@ -25,8 +25,10 @@ mod seat_cli;
 mod seen_cli;
 mod serve_cli;
 mod status_cli;
+mod talk_check_cli;
 mod team_cli;
 mod unit_cli;
+mod unit_holder_cli;
 mod unit_key_cli;
 
 use agency_adapters::files::DataDir;
@@ -73,6 +75,8 @@ enum Command {
     UnitKeySuspend(unit_key_cli::UnitKeySuspend),
     /// Lets the root's node mark what a suspended unit's key signs again
     UnitKeyResume(unit_key_cli::UnitKeySuspend),
+    UnitKeyCreate(unit_holder_cli::UnitKeyCreate),
+    UnitApply(unit_holder_cli::UnitApply),
     Directory(directory_cli::DirectoryArgs),
     SeatAdd(seat_cli::SeatAdd),
     SeatSet(seat_cli::SeatSet),
@@ -116,6 +120,7 @@ enum Command {
     Sync,
     /// Shows this node: its account, orgs, hosted teams, and outbox
     Status,
+    TalkCheck(talk_check_cli::TalkCheck),
     /// Tells the program that launches agent sessions which funding source to run on (reads no key)
     Funding {
         #[command(subcommand)]
@@ -200,6 +205,8 @@ async fn run(cli: Cli) -> Result<()> {
         Command::UnitKeyRemove(args) => unit_key_cli::unit_key_remove(&node, args)?,
         Command::UnitKeySuspend(args) => unit_key_cli::unit_key_suspend(&node, args, true)?,
         Command::UnitKeyResume(args) => unit_key_cli::unit_key_suspend(&node, args, false)?,
+        Command::UnitKeyCreate(args) => unit_holder_cli::unit_key_create(&node, args)?,
+        Command::UnitApply(args) => unit_holder_cli::unit_apply(&node, args).await?,
         Command::Directory(args) => directory_cli::run(&node, args)?,
         Command::SeatAdd(args) => seat_cli::seat_add(&node, args)?,
         Command::SeatSet(args) => seat_cli::seat_set(&node, args)?,
@@ -240,6 +247,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::DeviceAdd(args) => device_cli::device_add(&node, &cli_data, args).await?,
         Command::Sync => status_cli::sync(&node).await?,
         Command::Status => status_cli::status(&node, &cli_data).await,
+        Command::TalkCheck(args) => talk_check_cli::talk_check(&node, &cli_data, args).await?,
         Command::Export(args) => agency_node::export::run(&node, args)?,
         Command::Serve => serve_cli::serve(opened).await?,
     }

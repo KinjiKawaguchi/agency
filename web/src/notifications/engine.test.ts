@@ -12,6 +12,8 @@ interface Case {
   steps: Step[]
 }
 const cases = (fixture as { cases: Case[] }).cases
+// The cases of the kind `reply`, which only the web client reads until the iPhone app has its own reply notice.
+const replyCases = (fixture as unknown as { replyCases: Case[] }).replyCases
 
 /** Runs a case from the baseline and answers the events of each step. */
 function run(one: Case, change: (reading: Reading) => Reading = (reading) => reading): NoticeEvent[][] {
@@ -26,6 +28,12 @@ function run(one: Case, change: (reading: Reading) => Reading = (reading) => rea
 describe('what is new, by the shared cases', () => {
   for (const one of cases) {
     it(one.name, () => {
+      expect(run(one)).toEqual(one.steps.map((step) => step.expected))
+    })
+  }
+
+  for (const one of replyCases) {
+    it(`reply: ${one.name}`, () => {
       expect(run(one)).toEqual(one.steps.map((step) => step.expected))
     })
   }

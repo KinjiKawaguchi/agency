@@ -8,7 +8,7 @@ use crate::notice::{Notice, NoticeKind};
 use crate::orgs::recovery_takes_effect;
 use crate::push::Candidate;
 use agency_proto::client::DecisionState;
-use agency_proto::clock;
+use agency_proto::{clock, Id};
 
 /// The devices waiting to be added, by their device id (`d-` and the pairing code). A device that asks
 /// again with the same key is the same one.
@@ -106,4 +106,57 @@ pub(crate) fn root_change_candidates(node: &Node, is_hidden: bool) -> Vec<Candid
             },
         })
         .collect()
+}
+
+/// How many of the newest replies are candidates: fewer than the keys kept of the kind, so that a reply whose key was
+/// trimmed is never one again.
+pub(crate) const REPLIES_CONSIDERED: usize = crate::push::NOTIFIED_KEPT / 2;
+
+/// The agents' replies to the owner, by team and reply id, the newest `REPLIES_CONSIDERED`. A held reply is told as a
+/// reply: the agent answered, and the conversation shows it held. The notice names the agent by the label its team
+/// gives (none when the node hides titles or does not know it), and never carries the reply's text.
+pub(crate) async fn reply_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> {
+    // Oldest first, as `replies_for` gives them.
+    let replies = crate::conversations::replies_for(node);
+    let newest = replies.len().saturating_sub(REPLIES_CONSIDERED);
+    let mut candidates = vec![];
+    // Each agent's label is read once a pass, however many of its replies are candidates.
+    let mut labels: std::collections::HashMap<(Id, Id, String), Option<String>> =
+        std::collections::HashMap::new();
+    for reply in replies.into_iter().skip(newest) {
+        let agent = (
+            reply.org.clone(),
+            reply.team.clone(),
+            reply.talk_with.clone(),
+        );
+        let label = match (is_hidden, labels.get(&agent)) {
+            (true, _) => None,
+            (false, Some(known)) => known.clone(),
+            (false, None) => {
+                let read = crate::conversations::agent_label(
+                    node,
+                    &reply.org,
+                    &reply.team,
+                    &reply.talk_with,
+                )
+                .await;
+                labels.insert(agent, read.clone());
+                read
+            }
+        };
+        candidates.push(Candidate {
+            key: format!("reply/{}/{}/{}", reply.org, reply.team, reply.id),
+            notice: Notice {
+                kind: NoticeKind::Reply {
+                    org: reply.org,
+                    team: reply.team,
+                    talk_with: reply.talk_with,
+                    id: reply.id,
+                    label,
+                },
+                badge: 0,
+            },
+        });
+    }
+    candidates
 }

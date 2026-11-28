@@ -27,6 +27,9 @@ pub fn sample_answer() -> FederatedView {
         view: serde_json::from_str(text).unwrap(),
         viewer: Some("owner".into()),
         answers_for: vec![],
+        may_message: false,
+        takes_custody: vec![],
+        agent_parties: vec![],
     }
 }
 

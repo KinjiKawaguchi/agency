@@ -350,6 +350,7 @@ describe('which org the chart of people and agents is for: one the node says is 
 
   it.each([
     ['shape 1', 'shape1'],
+    ['a shape of a later release (3), which this client does not know', 'shape3'],
     ['no shape at all, as a node that does not say it answers', 'noShape'],
   ] as const)('is the chart of departments and teams for an org the node gives %s: what the runtimes say of its teams is kept', async (_name, chart) => {
     renderApp({ path: '/org', node: createTestNode({ chart }), enrolled: true })
@@ -359,12 +360,12 @@ describe('which org the chart of people and agents is for: one the node says is 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('says a failure, not the other chart, for an org that says a shape that is neither 1 nor 2: the node never says one, so the answer is refused', async () => {
+  it('says a failure, not the other chart, for an answer whose shape is not a shape at all: a text, so the answer is refused', async () => {
     const node = createTestNode({ chart: 'sample' })
     const client = createApiClient(async (request) => {
       const answer = await node.handle(request)
       if (!/\/api\/orgs\/acme\/chart$/.test(new URL(request.url, 'http://mock.local').pathname)) return answer
-      return new Response(JSON.stringify({ ...((await answer.json()) as object), shape: 3 }), { status: 200, headers: { 'content-type': 'application/json' } })
+      return new Response(JSON.stringify({ ...((await answer.json()) as object), shape: '2' }), { status: 200, headers: { 'content-type': 'application/json' } })
     })
     renderApp({ path: '/org', node, client, enrolled: true, retryDelays: [] })
     expect(await screen.findByRole('alert')).toHaveTextContent('bad shape')
@@ -382,6 +383,7 @@ describe('which orgs the chart of every org is drawn for', () => {
 
   it.each([
     ['shape 1', 'shape1'],
+    ['shape 3, one of a later release', 'shape3'],
     ['no shape', 'noShape'],
   ] as const)('is the chart of departments and teams, as it is today, when the orgs are given with %s', async (_name, chart) => {
     renderApp({ path: '/org', node: createTestNode({ chart, moreOrgs: true }), enrolled: true })
@@ -389,16 +391,17 @@ describe('which orgs the chart of every org is drawn for', () => {
     expect(document.querySelector('.pc-all')).toBeNull()
   })
 
-  it('is the chart of departments and teams for all the orgs when one of them is not in units: one picture does not draw its orgs two ways', async () => {
+  it.each([1, 3])('is the chart of departments and teams for all the orgs when one of them says shape %i, not in units: one picture does not draw its orgs two ways', async (shape) => {
     const node = createTestNode({ chart: 'sample', moreOrgs: true })
     const client = createApiClient(async (request) => {
       const answer = await node.handle(request)
       if (!/\/api\/orgs\/lab\/chart$/.test(new URL(request.url, 'http://mock.local').pathname)) return answer
-      return new Response(JSON.stringify({ ...((await answer.json()) as object), shape: 1 }), { status: 200, headers: { 'content-type': 'application/json' } })
+      return new Response(JSON.stringify({ ...((await answer.json()) as object), shape }), { status: 200, headers: { 'content-type': 'application/json' } })
     })
     renderApp({ path: '/org', node, client, enrolled: true })
     await waitFor(() => expect(document.querySelector('.orgchart.all')).not.toBeNull())
     expect(document.querySelector('.pc-all')).toBeNull()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
 

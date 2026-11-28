@@ -2,6 +2,7 @@
 // agents"). The node has checked every text; a screen draws it beside other text, so it is made printable again. A word this client does not know (a state
 // of a message or of an agent that a later release adds) is read as unknown and never fails the answer, and an entry of a kind it does not know is left out.
 import type { PersonState } from './teamview'
+import type { Custody } from '../../../bindings/Custody'
 import type { MessageState } from '../../../bindings/MessageState'
 import { MalformedAnswer } from './evaluationAnswers'
 import { isTalkTarget } from './talkTarget'
@@ -23,6 +24,8 @@ export interface ShownAgent {
   orgAgent?: string
   last?: { at: string; kind: 'message' | 'reply' }
   isAwaitingReply: boolean
+  /** The key custodies a device must have for the team's node to take its messages. Empty when the node names none: the team's setting is wrong and its agents take no messages. */
+  takesCustody: readonly Custody[]
 }
 
 export interface ConversationListAnswer {
@@ -54,6 +57,7 @@ export interface ConversationAnswer {
 const STATES: readonly PersonState[] = ['working', 'idle', 'away', 'unknown']
 const MESSAGE_STATES: readonly MessageState[] = ['queued', 'delivered', 'expired', 'refused']
 const LAST_KINDS = ['message', 'reply'] as const
+const CUSTODIES: readonly Custody[] = ['hardware', 'browser', 'file']
 
 const asObject = (value: unknown, what: string): Raw => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new MalformedAnswer(what)
@@ -84,6 +88,9 @@ const flag = (value: unknown, what: string): boolean => {
 /** A word of the node's that names a state, or nothing when it names none this client knows. */
 const stateOf = (value: unknown): PersonState | undefined => STATES.find((one) => one === value)
 
+/** The custodies a team takes, in the order of their rank; one this client does not know is left out, and a field left out is none. */
+const custodiesOf = (value: unknown): readonly Custody[] => (value === undefined ? [] : CUSTODIES.filter((one) => asList(value, 'taken custodies').includes(one)))
+
 function agent(raw: unknown): ShownAgent {
   const given = asObject(raw, 'agent')
   const state = stateOf(given.state)
@@ -99,6 +106,8 @@ function agent(raw: unknown): ShownAgent {
     ...(given.orgAgent === undefined ? {} : { orgAgent: text(given.orgAgent, 'org agent') }),
     ...(last === undefined || lastKind === undefined ? {} : { last: { at: text(last.at, 'last entry time'), kind: lastKind } }),
     isAwaitingReply: flag(given.isAwaitingReply, 'agent awaiting a reply'),
+    // A custody of a later release is left out, as the node leaves it out; none named (the field is left out too) is none.
+    takesCustody: custodiesOf(given.takesCustody),
   }
 }
 

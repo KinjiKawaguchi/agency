@@ -1,8 +1,11 @@
 //! Alice's node ready to talk to an agent for the integration tests: her phone listed as a hardware key, an agent
 //! `lead` her runtime offers, and messages her phone signs.
-use super::{alice, body, id, post, Running, TOKEN};
+use super::{alice, body, id, joined, memory_runtime, node, post, Running, TOKEN};
+use agency_core::config::{HostedTeam, RuntimeCommand};
+use agency_core::outbox::deliver_due;
+use agency_proto::conversation::{ConversationEntry, ConversationEntryKind};
 use agency_proto::view::PersonStatus;
-use agency_proto::{AccountKey, EnvelopeId, Kind, Message, Signed};
+use agency_proto::{AccountKey, EnvelopeId, Kind, Message, Signed, Timestamp};
 use reqwest::StatusCode;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -25,6 +28,11 @@ pub fn agent(name: &str) -> PersonStatus {
 /// Alice's node, which runs acme/app, with her phone listed as a hardware key (held for the root and signed) and an
 /// agent `lead` her runtime offers.
 pub async fn ready() -> (Running, Memory, AccountKey) {
+    ready_with(agency_proto::Custody::Hardware).await
+}
+
+/// As `ready`, with her device's key kept as `custody` says.
+pub async fn ready_with(custody: agency_proto::Custody) -> (Running, Memory, AccountKey) {
     let (alice, memory) = alice().await;
     let phone = AccountKey::generate();
     let now = agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap();
@@ -34,7 +42,7 @@ pub async fn ready() -> (Running, Memory, AccountKey) {
         phone.public(),
         now.clone(),
     )
-    .with_custody(agency_proto::Custody::Hardware);
+    .with_custody(custody);
     let change = agency_proto::DeviceChange {
         org: id("acme"),
         account: id("alice"),
@@ -105,4 +113,52 @@ pub fn place_web_at(alice: &Running, node: &str) {
         .unwrap();
     let web = agency_proto::org::TeamPlace::new(id("web"), "Web", node);
     agency_core::orgs::add_team(&alice.node, &id("acme"), web).unwrap();
+}
+
+/// Alice's node, and bob's, which runs `web` for her (she owns it), with the agent `lead`; the org's latest version is
+/// on bob's node.
+pub async fn remote() -> (Running, Running, Memory, AccountKey) {
+    let (alice, _, phone) = ready().await;
+    let (runtime, memory) = memory_runtime();
+    let bob = joined(&alice, node("bob", runtime).await).await;
+    bob.node
+        .update_config(|config| {
+            let command = RuntimeCommand::of(vec!["/nonexistent".into()]);
+            config
+                .teams
+                .push(HostedTeam::new(id("acme"), id("web"), id("alice"), command))
+        })
+        .unwrap();
+    place_web_at(&alice, &bob.url());
+    deliver_due(&alice.node).await.unwrap();
+    memory.lock().unwrap().people = vec![agent("lead")];
+    (alice, bob, memory, phone)
+}
+
+pub fn entry(alice: &Running, kind: ConversationEntryKind, name: &str) -> ConversationEntry {
+    ConversationEntry {
+        id: name.into(),
+        at: Timestamp::parse(&alice.node.now_text()).unwrap(),
+        kind,
+        member: id("alice"),
+        participant: "lead".into(),
+        message: None,
+        in_reply_to: vec![],
+        text: None,
+    }
+}
+
+pub fn delivered(alice: &Running, message: &EnvelopeId) -> ConversationEntry {
+    ConversationEntry {
+        message: Some(message.clone()),
+        ..entry(alice, ConversationEntryKind::Delivered, "e-1")
+    }
+}
+
+pub fn reply(alice: &Running, name: &str, answers: &EnvelopeId) -> ConversationEntry {
+    ConversationEntry {
+        in_reply_to: vec![answers.clone()],
+        text: Some("On it".into()),
+        ..entry(alice, ConversationEntryKind::Reply, name)
+    }
 }

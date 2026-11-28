@@ -1,0 +1,315 @@
+//! What a node keeps on its disk: one trait per kind of record, and `Store`, which is all of them.
+use super::{ConfigStore, UnitMark};
+use crate::clients_seen::ClientsSeen;
+use crate::decisions::DecisionRecord;
+use crate::devices::DeviceRequestRecord;
+use crate::error::Result;
+use crate::invites::InviteRecord;
+use crate::outbox::Parcel;
+use crate::peer_about::PeerAbout;
+use crate::views::Replica;
+use crate::web_push::WebSubscription;
+use agency_proto::client::PushToken;
+use agency_proto::observation::Observation;
+use agency_proto::org::SignedOrg;
+use agency_proto::{EnvelopeId, Id, Timestamp};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Root changes held for the owner, by their handle, and the joins this node asked for that wait for
+/// another org's owner (`pending_root`).
+pub trait PendingRootStore {
+    fn put_pending_root(&self, change: &crate::pending_root::PendingRootChange) -> Result<()>;
+    fn pending_roots(&self) -> Vec<crate::pending_root::PendingRootChange>;
+    fn remove_pending_root(&self, id: &str) -> Result<()>;
+    fn put_waiting_join(&self, join: &crate::pending_root::WaitingJoin) -> Result<()>;
+    fn waiting_joins(&self) -> Vec<crate::pending_root::WaitingJoin>;
+    fn remove_waiting_join(&self, org: &Id) -> Result<()>;
+}
+
+pub trait OrgStore {
+    fn load_org(&self, org: &Id) -> Option<SignedOrg>;
+    /// Replaces the current definition and keeps the previous versions as history. A version is kept once: a
+    /// version whose number is kept already with other content is refused (`Conflict`) and nothing of it is
+    /// written, whoever writes it, so two writers that read the same version never both have their next one taken.
+    fn save_org(&self, doc: &SignedOrg) -> Result<()>;
+    /// Holds the writing of `org`'s versions, for this process and every other one on this data directory, until
+    /// the guard is dropped: a writer takes it before it reads the current version and keeps it until the next
+    /// is saved. With `wait` it blocks the thread until the holder lets go (a command of the CLI, which then waits
+    /// for another one); without, it tries for about two seconds and answers `None` while another still holds it
+    /// (the node that serves, which never blocks a request for long on a command that may wait at a presence prompt). A function under it never takes it
+    /// again (it does not call `amend`). On a file system that keeps no file locks it is given without one, and
+    /// `save_org` alone keeps a version once.
+    fn lock_versions(&self, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>>;
+    /// The units of `org` whose keys this node, the org's root, marks no version of for now (`agency unit-key
+    /// suspend`): this node's own choice, kept apart from the definition, until the root removes the delegation.
+    fn suspended_unit_keys(&self, org: &Id) -> Vec<Id>;
+    /// The marks this node, the org's root, made of versions a unit's key signed, in the last day or so: what the rates
+    /// of the mark path count. Empty when there is none, or when the index cannot be read.
+    fn unit_marks(&self, org: &Id) -> Vec<UnitMark>;
+    /// Adds `mark` to the index of `org`'s marks, and drops the ones made before `since`.
+    fn add_unit_mark(&self, org: &Id, mark: &UnitMark, since: &str) -> Result<()>;
+    /// Suspends the key of `unit` of `org` here, or lets it be marked again.
+    fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()>;
+    fn orgs(&self) -> Vec<SignedOrg>;
+    /// One version of an org's definition, from the history this node kept.
+    fn load_org_version(&self, org: &Id, version: u64) -> Option<SignedOrg>;
+    /// Notes when this node took a version that starts a recovery, by its own clock.
+    fn note_recovery_start(&self, org: &Id, version: u64, at: &str) -> Result<()>;
+    /// When this node took the version `version` of `org` that starts a recovery, if it did.
+    fn recovery_started(&self, org: &Id, version: u64) -> Option<String>;
+}
+
+/// Invites, keyed by the SHA-256 of their code. The code itself is never stored.
+pub trait InviteStore {
+    fn load_invite(&self, digest: &str) -> Option<InviteRecord>;
+    fn save_invite(&self, digest: &str, record: &InviteRecord) -> Result<()>;
+}
+
+/// Seat claim links, keyed by the SHA-256 of their secret code. The seat index lets a newer link replace
+/// the older open link without keeping the code itself.
+pub trait ClaimStore {
+    /// The claim link kept under `digest` (the SHA-256 of its code).
+    fn load_claim(&self, digest: &str) -> Option<crate::claims::ClaimRecord>;
+    /// Every claim link, with the digest it is kept under.
+    fn claims(&self) -> Vec<(String, crate::claims::ClaimRecord)>;
+    fn claim_for_seat(&self, org: &Id, seat: &Id) -> Option<String>;
+    fn save_claim(&self, digest: &str, record: &crate::claims::ClaimRecord) -> Result<()>;
+    fn remove_claim(&self, digest: &str) -> Result<()>;
+    fn save_claim_for_seat(&self, org: &Id, seat: &Id, digest: &str) -> Result<()>;
+    /// Drops the open claim link of `seat` and the index entry that names it. Nothing to drop is not an error.
+    fn remove_claim_for_seat(&self, org: &Id, seat: &Id) -> Result<()>;
+}
+
+/// The messages to agents a team's node took, and its teams' conversations (`conversations`).
+pub trait ConversationStore {
+    /// Whether a message with this id was taken. An id is kept for a message's replay window only
+    /// (`message::REPLAY_WINDOW_SECONDS`): a copy after it is refused as expired before this is asked.
+    fn is_message_taken(&self, id: &EnvelopeId) -> bool;
+    fn record_message_taken(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// Lets an id go again: a message reserved for the runtime that it could not take now is tried anew.
+    fn forget_message_taken(&self, id: &EnvelopeId) -> Result<()>;
+    /// A team's conversations, oldest first.
+    fn conversation(&self, org: &Id, team: &Id) -> Vec<crate::conversations::ConversationRecord>;
+    fn save_conversation(
+        &self,
+        org: &Id,
+        team: &Id,
+        records: &[crate::conversations::ConversationRecord],
+    ) -> Result<()>;
+    /// What is kept of a team's conversations beside its entries; the default when nothing is.
+    fn conversation_marks(&self, org: &Id, team: &Id) -> crate::conversations::ConversationMarks;
+    fn save_conversation_marks(
+        &self,
+        org: &Id,
+        team: &Id,
+        marks: &crate::conversations::ConversationMarks,
+    ) -> Result<()>;
+}
+
+/// The envelopes already applied, for replay protection.
+pub trait AppliedLog {
+    fn is_applied(&self, id: &EnvelopeId) -> bool;
+    fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// The `at` of the last `prioritize` applied to `target` of a team, if its record is still kept.
+    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Option<String>;
+    /// Records that a `prioritize` made at `at` was applied to `target` of a team, at `now`. The records of
+    /// decisions made so long before `now` that an envelope of that age is refused as expired are dropped.
+    fn record_prioritized(
+        &self,
+        org: &Id,
+        team: &Id,
+        target: &str,
+        at: &str,
+        now: &str,
+    ) -> Result<()>;
+}
+
+pub trait OutboxStore {
+    fn put_parcel(&self, parcel: &Parcel) -> Result<()>;
+    fn pending_parcels(&self) -> Vec<Parcel>;
+    fn remove_parcel(&self, id: &str) -> Result<()>;
+    /// Moves a parcel the receiver refused out of the outbox, keeping it for people to read.
+    fn refuse_parcel(&self, parcel: &Parcel) -> Result<()>;
+    /// Parcels the receiver refused.
+    fn refused_parcels(&self) -> Vec<Parcel>;
+}
+
+/// The decisions this node's account made, oldest first in storage.
+pub trait DecisionLogStore {
+    fn append_decision(&self, record: &DecisionRecord) -> Result<()>;
+    /// At most `limit` records, newest first.
+    fn recent_decisions(&self, limit: usize) -> Vec<DecisionRecord>;
+    /// Replaces the record with the same id, if the log still has it.
+    fn replace_decision(&self, record: &DecisionRecord) -> Result<()>;
+}
+
+/// Tells the task that delivers the outbox that a parcel is waiting, so that it does not wait for its
+/// next round.
+pub trait OutboxBell: Send + Sync {
+    fn ring(&self);
+}
+
+/// Devices waiting to be added, newest last.
+pub trait DeviceRequestStore {
+    fn device_requests(&self) -> Vec<DeviceRequestRecord>;
+    fn save_device_requests(&self, requests: &[DeviceRequestRecord]) -> Result<()>;
+}
+
+/// The owner's registered APNs device tokens, and the requests already notified.
+pub trait PushStore {
+    fn push_tokens(&self) -> Vec<PushToken>;
+    fn save_push_tokens(&self, tokens: &[PushToken]) -> Result<()>;
+    /// Keys (`org/team/request`) of requests already notified, oldest first. `None` until the first pass.
+    fn notified(&self) -> Option<Vec<String>>;
+    fn save_notified(&self, keys: &[String]) -> Result<()>;
+    /// What the iPhones were last woken for: the requests that waited for the owner then, and when. `None`
+    /// until the first pass has recorded it.
+    fn desk_refresh(&self) -> Option<crate::push::DeskRefresh>;
+    fn save_desk_refresh(&self, state: &crate::push::DeskRefresh) -> Result<()>;
+    /// The destinations that failed to take a notice and are to be sent it again (docs/protocol.md, "Push notifications"),
+    /// oldest first.
+    fn push_retries(&self) -> Vec<crate::push_retries::Retry>;
+    fn save_push_retries(&self, retries: &[crate::push_retries::Retry]) -> Result<()>;
+    /// The owner's registered Web Push subscriptions, oldest first.
+    fn web_subscriptions(&self) -> Vec<WebSubscription>;
+    fn save_web_subscriptions(&self, subscriptions: &[WebSubscription]) -> Result<()>;
+}
+
+/// The numbers of the outcome analysis: business data, kept only on this node, appended and never
+/// rewritten (see "Outcomes" in docs/protocol.md).
+pub trait OutcomeStore {
+    /// Every observation of the org, oldest first (in the order they were appended).
+    fn observations(&self, org: &Id) -> Vec<Observation>;
+    /// Appends one observation. The caller holds the node's write lock.
+    fn append_observation(&self, org: &Id, observation: &Observation) -> Result<()>;
+}
+
+/// When the node first saw an epic that a team's plan aims at a KPI finished. A team's view keeps a finished
+/// epic only for a limited time, and a reading looks 90 days past the ship day, so the node keeps the day
+/// itself (see "Readings" in docs/protocol.md).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ShipRecord {
+    pub team: Id,
+    /// The epic's item reference.
+    pub epic: String,
+    pub shipped_at: Timestamp,
+}
+
+/// The ship days of an org's epics, on this node only, appended and never rewritten.
+pub trait ShipLedger {
+    /// Every record of the org, in the order they were appended. An epic can have more than one when two
+    /// passes saw it at once: the first is the one that counts.
+    fn ships(&self, org: &Id) -> Vec<ShipRecord>;
+    /// Appends one record.
+    fn append_ship(&self, org: &Id, record: &ShipRecord) -> Result<()>;
+}
+
+/// What this node has read of the other nodes of an org, by the node's origin (`peer_about`).
+pub trait AboutStore {
+    fn peer_abouts(&self, org: &Id) -> BTreeMap<String, PeerAbout>;
+    fn save_peer_abouts(&self, org: &Id, abouts: &BTreeMap<String, PeerAbout>) -> Result<()>;
+}
+
+/// The accounts this node has taken a read from that names it (`read_auth`), kept in the data directory so that a
+/// restart does not forget them: once an account's node signs reads that way, this node takes no read that
+/// names no node from it.
+pub trait BoundReaderStore {
+    /// The accounts: none when nothing was ever kept, and an error when something is kept that cannot be read,
+    /// which is not the same and must never be written over.
+    fn bound_readers(&self) -> Result<BTreeSet<Id>>;
+    /// Keeps exactly these accounts.
+    fn save_bound_readers(&self, accounts: &BTreeSet<Id>) -> Result<()>;
+}
+
+/// The guests of this node, by sign-in email (`guests`), kept in its data directory.
+pub trait GuestStore {
+    fn guest(&self, email: &str) -> Option<crate::guests::Guest>;
+    fn put_guest(&self, guest: &crate::guests::Guest) -> Result<()>;
+    fn remove_guest(&self, email: &str) -> Result<()>;
+    /// Every guest record this node keeps.
+    fn guests(&self) -> Vec<crate::guests::Guest>;
+    /// The keys of the requests a guest was told of, like `notified` for the owner; `None` before its first pass.
+    fn guest_notified(&self, guest: &agency_proto::client::GuestRef) -> Option<Vec<String>>;
+    fn save_guest_notified(
+        &self,
+        guest: &agency_proto::client::GuestRef,
+        keys: &[String],
+    ) -> Result<()>;
+    /// Drops the list of requests a guest was told of. Nothing to drop is not an error.
+    fn remove_guest_notified(&self, guest: &agency_proto::client::GuestRef) -> Result<()>;
+}
+
+/// The app releases the node has seen (`clients_seen`), kept in its data directory.
+pub trait ClientsSeenStore {
+    fn clients_seen(&self) -> ClientsSeen;
+    fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()>;
+}
+
+pub trait ReplicaStore {
+    fn load_replica(&self, org: &Id, team: &Id) -> Option<Replica>;
+    fn save_replica(&self, org: &Id, team: &Id, replica: &Replica) -> Result<()>;
+    /// Removes a team's replica. A replica that is not there is not an error.
+    fn delete_replica(&self, org: &Id, team: &Id) -> Result<()>;
+}
+
+/// The origins this node has been configured with (`url`), so that a team's place that names any of them is this
+/// node, however the node was reached when a version of the org was made.
+pub trait OwnOriginStore {
+    /// As `agency_proto::client::home_node_origin` writes them, the oldest first. A file that is not there is no
+    /// origins; one that is there and cannot be read or parsed is an error, so that nothing writes over it.
+    fn own_origins(&self) -> Result<Vec<String>>;
+    fn save_own_origins(&self, origins: &[String]) -> Result<()>;
+}
+
+pub trait Store:
+    ConfigStore
+    + OrgStore
+    + PendingRootStore
+    + InviteStore
+    + ClaimStore
+    + AppliedLog
+    + ConversationStore
+    + OutboxStore
+    + ReplicaStore
+    + DecisionLogStore
+    + DeviceRequestStore
+    + PushStore
+    + OutcomeStore
+    + ShipLedger
+    + AboutStore
+    + BoundReaderStore
+    + ClientsSeenStore
+    + OwnOriginStore
+    + GuestStore
+    + Send
+    + Sync
+{
+}
+
+impl<
+        T: ConfigStore
+            + OrgStore
+            + PendingRootStore
+            + InviteStore
+            + ClaimStore
+            + AppliedLog
+            + ConversationStore
+            + OutboxStore
+            + ReplicaStore
+            + DecisionLogStore
+            + DeviceRequestStore
+            + PushStore
+            + OutcomeStore
+            + ShipLedger
+            + AboutStore
+            + BoundReaderStore
+            + ClientsSeenStore
+            + OwnOriginStore
+            + GuestStore
+            + Send
+            + Sync,
+    > Store for T
+{
+}

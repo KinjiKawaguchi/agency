@@ -194,15 +194,21 @@ fn already_kept(
     }
 }
 
-/// For a team on another node: the member's own copy of what they signed, `queued` until the team's node says more.
-fn keep_own_copy(node: &Node, org: &Id, team: &Id, message: &Message) -> Result<()> {
+/// The member's record of a message they signed, in `state`.
+fn record_of(
+    node: &Node,
+    org: &Id,
+    message: &Message,
+    state: MessageState,
+    reason: Option<String>,
+) -> Result<ConversationRecord> {
     let doc = crate::orgs::load(node, org)?;
     let member = doc
         .body
         .member(&message.account)
         .map(|person| person.id.clone())
         .ok_or_else(|| Error::internal("the account is no member of the org"))?;
-    let record = ConversationRecord {
+    Ok(ConversationRecord {
         member,
         participant: message.to.clone(),
         at: message.at.clone(),
@@ -210,11 +216,16 @@ fn keep_own_copy(node: &Node, org: &Id, team: &Id, message: &Message) -> Result<
         entry: RecordEntry::Message {
             id: message.id.clone(),
             text: message.text.clone(),
-            state: MessageState::Queued,
-            reason: None,
+            state,
+            reason,
         },
         seq: 0,
-    };
+    })
+}
+
+/// For a team on another node: the member's own copy of what they signed, `queued` until the team's node says more.
+fn keep_own_copy(node: &Node, org: &Id, team: &Id, message: &Message) -> Result<()> {
+    let record = record_of(node, org, message, MessageState::Queued, None)?;
     let kept = node.store().conversation(org, team);
     store(node, org, team, [kept, vec![record]].concat()).map_err(|_| could_not_keep())
 }
@@ -226,7 +237,8 @@ fn could_not_keep() -> Error {
     )
 }
 
-/// The background task's turn for a message for a team on this node: the team's node is this node.
+/// The background task's turn for a message for a team on this node: the team's node is this node. A refusal is kept
+/// in the conversation (`refused_here`), so the member sees what became of a message this node answered with 202.
 pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome {
     let message = &signed.body;
     match accept_message(node, &message.org, &message.team, signed.clone()).await {
@@ -234,12 +246,47 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome
         Err(error) if matches!(error.kind, ErrorKind::Unavailable | ErrorKind::Internal) => {
             Outcome::Unreachable(error.message)
         }
-        Err(error) => Outcome::Refused(error.message),
+        Err(error) => {
+            // The refusal stands whether or not it could be written down; the outbox settles it either way.
+            let _ = refused_here(
+                node,
+                message,
+                MessageState::Refused,
+                Some(error.message.clone()),
+            )
+            .await;
+            Outcome::Refused(error.message)
+        }
     }
 }
 
+/// For a team on this node: a message the team refused before keeping anything (RED-77), or one that waited out its
+/// hour in the outbox, is written into the conversation as `refused` with the node's reason, or as `expired`. A
+/// message the conversation already holds is left as it is: the runtime's own refusal of one the team took has its
+/// record. Written under the team's write lock, as the team's other writes are, through `store`.
+pub(crate) async fn refused_here(
+    node: &Node,
+    message: &Message,
+    state: MessageState,
+    reason: Option<String>,
+) -> Result<()> {
+    let _guard = node.write_lock().lock().await;
+    let kept = node.store().conversation(&message.org, &message.team);
+    if kept.iter().any(|record| record.is_message(&message.id)) {
+        return Ok(());
+    }
+    let record = record_of(node, &message.org, message, state, reason)?;
+    store(
+        node,
+        &message.org,
+        &message.team,
+        [kept, vec![record]].concat(),
+    )
+}
+
 /// After the outbox settled a message for a team on another node: a refusal or an expiry is said on the member's own
-/// copy. A delivery changes nothing here: the team's node says what became of it next.
+/// copy. A delivery changes nothing here: the team's node says what became of it next. A team on this node is
+/// `refused_here`'s, under the write lock.
 pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result<()> {
     let (ParcelBody::Message(signed), Outcome::Refused(reason)) = (&parcel.body, outcome) else {
         return Ok(());

@@ -66,6 +66,12 @@ struct ShownLabelsGuardTests {
             "shown where `DecisionState` is decoded (`NodeLabel.shownText`)",
         "AgencyKit/Sources/AgencyAPI/Wire/TeamSnapshot.swift:TeamSnapshot.case replica.error":
             "shown where the source is decoded (`NodeLabel.shownText`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Conversations.swift:ConversationItem.case message.text":
+            "shown where the entry is decoded (`@ShownText` of `ConversationItem.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Conversations.swift:ConversationItem.case message.reason":
+            "shown where the entry is decoded (`@ShownIfPresent` of `ConversationItem.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Conversations.swift:ConversationItem.case reply.text":
+            "shown where the entry is decoded (`@ShownText` of `ConversationItem.Candidate`)",
         "AgencyKit/Sources/AgencyAPI/NodeError.swift:NodeError.case http.message":
             "shown where the error is made from a refusal (`NodeClient.refusalText`); the other places that make one pass the app's own words",
     ]
