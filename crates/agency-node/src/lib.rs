@@ -3,6 +3,7 @@
 //! the web client with its Client API.
 pub mod background;
 pub mod budget;
+pub mod conversation_reads;
 pub mod export;
 use agency_adapters::access::{
     check_config, is_valid_config, CertSource, HttpCerts, Provider, SignInVerifier,

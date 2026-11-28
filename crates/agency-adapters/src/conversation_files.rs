@@ -2,7 +2,7 @@
 //! the messages taken, for a message's replay window only, and one file of each team's conversations. Both are read
 //! by the node's account only, and no log line holds a message's or a reply's text.
 use crate::files::{read_json, write_json, DataDir};
-use agency_core::conversations::ConversationRecord;
+use agency_core::conversations::{ConversationMarks, ConversationRecord};
 use agency_core::error::Result;
 use agency_core::ports::ConversationStore;
 use agency_proto::{EnvelopeId, Id};
@@ -28,6 +28,14 @@ impl DataDir {
             .join(CONVERSATIONS)
             .join(org.as_str())
             .join(format!("{team}.json"))
+    }
+
+    /// Beside a team's file: `conversations/<org>/<team>.marks.json`.
+    fn marks_path(&self, org: &Id, team: &Id) -> PathBuf {
+        self.root()
+            .join(CONVERSATIONS)
+            .join(org.as_str())
+            .join(format!("{team}.marks.json"))
     }
 }
 
@@ -59,5 +67,18 @@ impl ConversationStore for DataDir {
 
     fn save_conversation(&self, org: &Id, team: &Id, records: &[ConversationRecord]) -> Result<()> {
         write_json(&self.conversation_path(org, team), records)
+    }
+
+    fn conversation_marks(&self, org: &Id, team: &Id) -> ConversationMarks {
+        read_json(&self.marks_path(org, team)).unwrap_or_default()
+    }
+
+    fn save_conversation_marks(
+        &self,
+        org: &Id,
+        team: &Id,
+        marks: &ConversationMarks,
+    ) -> Result<()> {
+        write_json(&self.marks_path(org, team), marks)
     }
 }
