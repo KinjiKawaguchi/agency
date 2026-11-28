@@ -3,6 +3,7 @@
 //! the web client with its Client API.
 pub mod background;
 pub mod budget;
+pub mod conversation_reads;
 pub mod export;
 use agency_adapters::access::{
     check_config, is_valid_config, CertSource, HttpCerts, Provider, SignInVerifier,
@@ -61,6 +62,8 @@ pub struct Overrides {
     pub launch: Option<Launch>,
     /// Where the org root keys this node holds are kept (default: files outside the data directory).
     pub root_keys: Option<Arc<dyn RootKeys>>,
+    /// Where the orgs' sequencer keys are kept (default: files of their own, apart from the root keys).
+    pub sequencer_keys: Option<Arc<dyn agency_core::ports::SequencerKeys>>,
 }
 
 /// The store of org root keys the configuration names.
@@ -265,6 +268,9 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
             Some(root_keys) => root_keys,
             None => root_keys(config.root_keys)?,
         },
+        sequencer_keys: overrides.sequencer_keys.unwrap_or_else(|| {
+            Arc::new(agency_adapters::sequencer_keys::FileSequencerKeys::at_default_dir())
+        }),
     };
     let node = Arc::new(Node::open(ports, key)?);
     agency_core::connectors::check_units(&node).map_err(anyhow::Error::msg)?;

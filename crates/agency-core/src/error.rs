@@ -17,6 +17,8 @@ pub enum ErrorKind {
     Gone,
     /// A team runtime or another node cannot act now. Retried.
     Unavailable,
+    /// The caller asked more often than it may (429). Retried later.
+    TooMany,
     /// Storage or another failure inside this node.
     Internal,
 }

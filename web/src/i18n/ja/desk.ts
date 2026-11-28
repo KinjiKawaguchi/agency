@@ -53,6 +53,8 @@ export const desk: Messages['desk'] = {
   },
   tray: {
     title: '送信中の決定',
+    titleMessages: '送信中のメッセージ',
+    titleBoth: '送信中の決定とメッセージ',
     sending: '送信中…',
     retrying: (retry: string | null) => `まだ送れていません。${retry === null ? 'まもなく再送します。' : `次の再送は ${retry} です。`}`,
     failed: (reason: string) => `送れませんでした: ${reason}`,
@@ -61,6 +63,7 @@ export const desk: Messages['desk'] = {
     discard: '破棄',
     discardFor: (title: string) => `破棄: ${title}`,
     discardNote: '破棄すると、書いた内容つきでリクエストが山に戻ります。',
+    discardMessageNote: '破棄すると、メッセージは会話に戻り、書き直せます。',
     more: (count: number) => `ほか ${count} 件`,
     // チームのノードが優先度を断ったときの言葉(この画面の言葉で)。
     priorityRefusals: {

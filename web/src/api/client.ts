@@ -3,7 +3,7 @@ import { labelsMadePrintable } from '../shared/printable'
 import { at, type Target } from './routes'
 import { statusOf, wholeMs, type Sample } from '../telemetry/samples'
 import { looksLikeExpiredSignIn, SignInExpiredError } from './session'
-import type { About, BudgetStatus, DecisionLog, DecisionResult, DeviceChange, DeviceChangeResult, DeviceList, DeviceRequest, DeviceRequestInput, Me, OrgChart, OrgDefinition, OrgHistory, OrgMembers, PushSubscription, PushSubscriptionInput, PushSubscriptionList, PushTokenInput, PushTokenList, Session, Signed, SignedDecisionInput, TeamSnapshot, TelemetryReport, TokenUsage, VapidKey } from './clientApi'
+import type { About, BudgetStatus, DecisionLog, DecisionResult, DeviceChange, DeviceChangeResult, DeviceList, DeviceRequest, DeviceRequestInput, Me, MessageResult, OrgChart, OrgDefinition, OrgHistory, OrgMembers, PushSubscription, PushSubscriptionInput, PushSubscriptionList, PushTokenInput, PushTokenList, Session, Signed, SignedDecisionInput, SignedMessageInput, TeamSnapshot, TelemetryReport, TokenUsage, VapidKey } from './clientApi'
 import { MalformedAnswer, readEffort, readEvaluation } from './evaluationAnswers'
 import { readActivity } from './activityAnswers'
 import { readBudget } from './budgetAnswers'
@@ -59,6 +59,8 @@ export interface ApiClient {
   decisions: (limit: number) => Promise<DecisionLog>
   /** Sends a decision already signed by one of this account's devices. */
   decideSigned: (org: string, team: string, input: SignedDecisionInput) => Promise<DecisionResult>
+  /** Sends a message to an agent, signed by one of the account's devices: kept by the node (202 `queued`) and carried on; the same signed message again is safe (202 `queued`, or 200 `delivered` once the team took it). A refusal is an error with the node's reason. */
+  sendMessage: (org: string, team: string, input: SignedMessageInput) => Promise<MessageResult>
   /** The account's devices in each org, and the devices waiting to be added. */
   devices: () => Promise<DeviceList>
   /** Registers this phone's push token with the node. Idempotent: the node keeps one entry per token. */
@@ -304,6 +306,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     orgChart: (org) => get<unknown>(at('GET /api/orgs/{org}/chart', { org })).then(checked(readOrgChart)),
     orgTickets: (org) => get<unknown>(at('GET /api/orgs/{org}/tickets', { org })).then(checked(readTickets)),
     // The readers of conversations are fetched with the Talk page's code, not with the script every page loads: nothing reads an answer before the page is asked for.
+    sendMessage: (org, team, input) => post<MessageResult>(at('POST /api/orgs/{org}/teams/{team}/messages', { org, team }), input),
     conversations: async () => {
       const raw = await get<unknown>(at('GET /api/conversations'))
       return checked((await import('./conversationAnswers')).readConversationList)(raw)

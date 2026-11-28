@@ -41,7 +41,7 @@ async fn an_app_reads_the_release_the_contracts_and_the_capabilities() {
     assert_eq!(about.contracts.federation, [1]);
     assert_eq!(about.contracts.client_api.current, 1);
     for one in Capability::ALL {
-        assert_eq!(about.lists(one), one.is_listed(), "{one:?}");
+        assert!(about.lists(one), "{one:?}");
     }
     assert!(
         answer.get("oldestApp").is_none(),

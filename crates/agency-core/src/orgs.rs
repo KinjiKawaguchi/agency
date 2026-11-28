@@ -104,7 +104,7 @@ fn ask_about_texts(body: &OrgDefinition) -> Vec<(String, &str)> {
 /// A label or an ask-about text this node writes now must not hold a character that could reorder or hide
 /// how a line reads (`label_ok_to_write`, `is_hidden_char`). What the version before already had stays, so an
 /// old org can still be changed.
-fn refuse_new_hidden_labels(node: &Node, body: &OrgDefinition) -> Result<()> {
+pub(crate) fn refuse_new_hidden_labels(node: &Node, body: &OrgDefinition) -> Result<()> {
     let before = node.store().load_org(&body.org);
     let kept_labels: std::collections::HashSet<String> = before
         .as_ref()
@@ -157,7 +157,7 @@ fn identities(body: &OrgDefinition) -> Vec<(&'static str, &Id)> {
 /// Refuses a version that gives a member, a seat, or an external party a name a team runtime reserves
 /// (`RESERVED_NAMES`), which the current version does not already have: a runtime would read a decision by
 /// it as one by that name. One that is already there is kept, so that an org that has one still signs.
-fn refuse_new_reserved_ids(node: &Node, body: &OrgDefinition) -> Result<()> {
+pub(crate) fn refuse_new_reserved_ids(node: &Node, body: &OrgDefinition) -> Result<()> {
     let before = node.store().load_org(&body.org);
     let kept: Vec<&Id> = before
         .as_ref()
@@ -445,6 +445,7 @@ pub(crate) fn amend_with_held(
     }
     let mut body = OrgDefinition::successor_of(&current, node.now_text());
     edit(&mut body)?;
+    crate::unit_delegations::refuse_removing_delegated(&body)?;
     capabilities::check_before_signing(node, &current.body, &body)?;
     let doc = sign(node, body)?;
     before_publish(&doc)?;
@@ -626,8 +627,12 @@ pub fn read_definition(
     if !has_invite {
         let definition = doc.as_ref().map(|doc| &doc.body);
         verify_read_once(node, definition, doc.is_some(), auth, "GET", path)?;
+        return doc
+            .ok_or_else(|| unseen::refused("an invite code for an org this node does not have"));
     }
-    doc.ok_or_else(|| unseen::refused("an invite code for an org this node does not have"))
+    let doc =
+        doc.ok_or_else(|| unseen::refused("an invite code for an org this node does not have"))?;
+    Ok(crate::unit_readers::last_by_root(node, doc))
 }
 
 /// Accepts a definition sent by another node: with a copy, only its next version; without one, only a
@@ -733,7 +738,10 @@ fn refuse_unsigned(node: &Node, current: Option<&SignedOrg>, doc: &SignedOrg) ->
         .as_ref()
         .filter(|_| doc.signer == root.account);
     let is_by_recovery = || recovery.is_some_and(|key| doc.verify(Kind::Org, key));
-    if !unseen::check(doc, Kind::Org, key) && !is_by_recovery() {
+    if !unseen::check(doc, Kind::Org, key)
+        && !is_by_recovery()
+        && !crate::unit_readers::is_by_unit_key(current, doc)
+    {
         return Err(unseen::refused(format!(
             "a definition of {org} signed as {}, not with the root key of this node's copy",
             doc.signer
