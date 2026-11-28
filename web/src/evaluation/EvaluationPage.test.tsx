@@ -61,6 +61,52 @@ describe('evaluation', () => {
     expect(tile('新機能のリードタイム (issue)').value).toMatch(/\d/)
   })
 
+  // The age is read against the clock of the page, so the node says what time it is by that clock too.
+  const nodeOfNow = () => createMockNode({ evaluation: true, now: new Date() })
+
+  it('says how old a team’s numbers are, from when the node read GitHub, and says nothing for a team whose node does not say', async () => {
+    renderApp({ path: '/evaluation', node: nodeOfNow() })
+    const app = await section('App team')
+    expect(app.getByText('Numbers read 12 minutes ago')).toBeInTheDocument()
+    const site = await section('Site team')
+    expect(site.queryByText(/Numbers read/)).not.toBeInTheDocument()
+  })
+
+  it('says it in Japanese', async () => {
+    renderApp({ path: '/evaluation', node: nodeOfNow(), locale: 'ja' })
+    expect(await screen.findByText('12 分前の数字')).toBeInTheDocument()
+  })
+
+  it('shows a team the node is still reading as being read, not as failed, and asks again by itself until its numbers are in', async () => {
+    const node = createMockNode({ evaluation: true, evaluationUnavailableTeam: 'site', evaluationStillReading: 2 })
+    const asked: string[] = []
+    const client = createApiClient((request) => {
+      if (new URL(request.url).pathname.endsWith('/evaluation')) asked.push(request.url)
+      return node.handle(request)
+    })
+    renderApp({ path: '/evaluation', node, client, evaluationReadingMs: 30 })
+    const reading = await screen.findByText('The numbers are being read from GitHub. This page asks again by itself.')
+    expect(reading).toHaveAttribute('role', 'status')
+    expect(screen.queryByText(/could not report its numbers/)).not.toBeInTheDocument()
+    // The node answers with the team on its third answer; the screen got there by asking, with nothing pressed.
+    expect(await screen.findByRole('heading', { level: 2, name: 'Site team' }, { timeout: 5000 })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('The numbers are being read from GitHub. This page asks again by itself.')).not.toBeInTheDocument())
+    expect(asked).toHaveLength(3)
+  })
+
+  it('does not ask again for a team that failed for another reason, and says why', async () => {
+    const node = createMockNode({ evaluation: true, evaluationUnavailableTeam: 'site' })
+    let asked = 0
+    const client = createApiClient((request) => {
+      if (new URL(request.url).pathname.endsWith('/evaluation')) asked += 1
+      return node.handle(request)
+    })
+    renderApp({ path: '/evaluation', node, client, evaluationReadingMs: 20 })
+    expect(await screen.findByText('This team could not report its numbers: Its node did not answer.')).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(asked).toBe(1)
+  })
+
   it('draws merged pull requests per day, one column for each day, and names every type', async () => {
     renderApp({ path: '/evaluation', evaluation: true })
     const app = await section('App team')

@@ -123,18 +123,8 @@ pub enum Accepted {
     Duplicate,
 }
 
-/// What this node does with an envelope of `kind`: an answer or a judgment goes on. A `prioritize` is a word
-/// this release reads and refuses (400): a priority is no decision of `decide`, which a harness reads only
-/// for answers and judgments, so it is never handed to a runtime that way.
-pub(crate) fn refuse_unsupported_kind(kind: EnvelopeKind) -> Result<()> {
-    match kind {
-        EnvelopeKind::Answer | EnvelopeKind::Judge => Ok(()),
-        EnvelopeKind::Prioritize => Err(Error::bad_request("this node does not take priorities")),
-    }
-}
-
 /// A runtime's 400 and 404 are refusals; everything else means the runtime cannot act now.
-fn runtime_refusal(error: RuntimeError) -> Error {
+pub(crate) fn runtime_refusal(error: RuntimeError) -> Error {
     let kind = match error.status {
         400 => ErrorKind::BadRequest,
         404 => ErrorKind::NotFound,
@@ -267,7 +257,6 @@ pub(crate) async fn accept_envelope_for(
             "an envelope from {account} for {org}/{team}, which does not run on this node"
         )));
     };
-    refuse_unsupported_kind(envelope.kind)?;
     if !envelope.is_fresh(node.now()) {
         return Err(Error::bad_request(
             "the envelope expired, or its time is too far ahead",
@@ -281,6 +270,12 @@ pub(crate) async fn accept_envelope_for(
     let _guard = node.write_lock().lock().await;
     if node.store().is_applied(&envelope.id) {
         return Ok((Accepted::Duplicate, None));
+    }
+    if envelope.kind == EnvelopeKind::Prioritize {
+        crate::priorities::apply(node, &hosted, envelope, &person.id).await?;
+        node.store()
+            .record_applied(&envelope.id, &node.now_text())?;
+        return Ok((Accepted::Applied, None));
     }
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
     let on_behalf_of = check_addressee(node, &hosted, definition, envelope, &person.id).await?;
