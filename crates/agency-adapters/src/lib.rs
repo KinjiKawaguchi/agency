@@ -34,6 +34,8 @@ pub mod server;
 mod swr;
 pub use swr::ReadCounts;
 pub mod system;
+pub mod talk_harness;
+pub mod talk_paths;
 pub mod usage_collector;
 pub mod web_push;
 
