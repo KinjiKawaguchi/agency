@@ -4,6 +4,7 @@ import { useApi } from '../api/context'
 import type { Device, DeviceList } from '../api/clientApi'
 import { allDecisionsQuery, DEVICES_KEY, devicesQuery, meQuery } from '../api/queries'
 import { useI18n } from '../i18n'
+import type { OutboxEntry } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { answerOf } from '../rootchange/changes'
 import { useToast } from '../shared/Toasts'
@@ -62,8 +63,9 @@ export function RemoveDevice({ device, list, ownKey }: Props) {
  * How many decisions kept in this browser for sending were signed by the device being removed (only this browser's own device ever signed
  * one here): its key is revoked by the removal, so they could never be taken (docs/protocol.md, "Devices": a removal takes effect for envelopes still waiting too).
  */
-export const keptBy = (plan: RemovalPlan, entries: ReadonlyArray<{ envelope: { signer: string } }>): number =>
-  entries.filter((entry) => plan.orgs.some((one) => one.deviceId === entry.envelope.signer)).length
+export const keptBy = (plan: RemovalPlan, entries: readonly OutboxEntry[]): number =>
+  // A message is not counted: it is good for an hour only, and one that was refused is written again as a new message, signed again.
+  entries.filter((entry) => entry.kind !== 'message' && plan.orgs.some((one) => one.deviceId === entry.envelope.signer)).length
 
 function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'device' | 'ownKey'> & { plan: RemovalPlan; onDone: (messages: readonly string[]) => void; onCancel: () => void }) {
   const { t } = useI18n()
