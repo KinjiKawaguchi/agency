@@ -8,6 +8,8 @@ import type { Team } from '../api/teams'
 import { isNotTheOwner } from '../history/useHistoryAccess'
 import { useI18n } from '../i18n'
 import { AllOrgsPeopleChart, type OrgOfAll } from '../orgchart/AllOrgsPeopleChart'
+import { mineOfOrg } from '../orgchart/mine'
+import type { Mine } from './tree'
 import { OrgPeopleChart } from '../orgchart/OrgPeopleChart'
 import { Region } from '../shared/Region'
 import { OrgChartSkeleton } from './OrgChartSkeleton'
@@ -131,9 +133,9 @@ function OneOrgChart(props: OneOrgProps) {
 }
 
 /** What each org's own chart says, as the area of that org in the chart of every org: being read, not readable, or here. */
-function resultOf(chart: UseQueryResult<OrgChart>): OrgOfAll['result'] {
+function resultOf(chart: UseQueryResult<OrgChart>, mineOf: (chart: OrgChart) => Mine): OrgOfAll['result'] {
   if (chart.isPending) return { state: 'loading' }
-  return chart.error !== null || chart.data === undefined ? { state: 'failed' } : { state: 'ready', chart: chart.data }
+  return chart.error !== null || chart.data === undefined ? { state: 'failed' } : { state: 'ready', chart: chart.data, mine: mineOf(chart.data) }
 }
 
 /** Every org's chart of people and AI agents, each in an area of its own. Where the node gives the viewer none of them (403 or 404 for every org) it is the chart of departments and teams, as for one org. */
@@ -144,7 +146,7 @@ function AllPeopleCharts(props: ChartProps) {
   if (charts.every((chart) => chart.error !== null && isNotTheOwner(chart.error))) return <AllOrgsChart {...props} />
   const orgs = props.me.orgs.flatMap((org, index): OrgOfAll[] => {
     const chart = charts[index]
-    return chart === undefined ? [] : [{ id: org.id, label: org.label, result: resultOf(chart) }]
+    return chart === undefined ? [] : [{ id: org.id, label: org.label, result: resultOf(chart, (read) => mineOfOrg(read, props.teams, props.loading)) }]
   })
   return (
     <>

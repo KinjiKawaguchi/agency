@@ -3,11 +3,13 @@ import type { ReactNode } from 'react'
 import type { OrgChart } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { OrgChartViewer } from '../org/OrgChartViewer'
+import { Waiting } from '../org/OrgNodes'
+import type { Mine } from '../org/tree'
 import { FoldButtons, OrgPeopleBody, usePeopleChart } from './OrgPeopleChart'
 import './orgchart.css'
 
 /** What the node answered of one org's chart: it is being read, it could not be, or it is here. */
-export type OrgChartResult = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; chart: OrgChart }
+export type OrgChartResult = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; chart: OrgChart; mine: Mine }
 
 export interface OrgOfAll {
   id: string
@@ -28,11 +30,12 @@ function OrgBar({ org, children }: { org: Pick<OrgOfAll, 'id' | 'label'>; childr
 }
 
 /** One org of the chart of every org, as its own chart is drawn: its folding and its lines are its own. */
-function ReadyOrg({ org, chart }: { org: OrgOfAll; chart: OrgChart }) {
+function ReadyOrg({ org, chart, mine }: { org: OrgOfAll; chart: OrgChart; mine: Mine }) {
   const { areas, folding } = usePeopleChart(chart)
   return (
     <section className="pc-orgarea" aria-label={org.label}>
       <OrgBar org={org}>
+        <Waiting count={mine} />
         <FoldButtons areas={areas} folding={folding} />
       </OrgBar>
       <OrgPeopleBody answer={chart} areas={areas} folding={folding} label={org.label} />
@@ -61,7 +64,7 @@ export function AllOrgsPeopleChart({ orgs }: { orgs: readonly OrgOfAll[] }) {
   return (
     <OrgChartViewer resetKey={`all/${ready}`} fileName="org-chart-all-orgs">
       <div className="pc-all" role="group" aria-label={t.org.allChartLabel}>
-        {orgs.map((org) => (org.result.state === 'ready' ? <ReadyOrg key={org.id} org={org} chart={org.result.chart} /> : <MissingOrg key={org.id} org={org} />))}
+        {orgs.map((org) => (org.result.state === 'ready' ? <ReadyOrg key={org.id} org={org} chart={org.result.chart} mine={org.result.mine} /> : <MissingOrg key={org.id} org={org} />))}
       </div>
     </OrgChartViewer>
   )

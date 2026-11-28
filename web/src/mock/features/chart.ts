@@ -6,7 +6,7 @@ import { failure, json, type MockFeature } from './feature.ts'
 export interface ChartOptions {
   /**
    * `sample` is the node's own sample (`testdata/orgchart.sample.json`) for Acme, with a small chart for each org that `moreOrgs` adds; `large` is an
-   * Acme of many units and agents, to look at folding; `partial` is `sample` with the Club's route failing, as a node that cannot give one org's.
+   * Acme of many units and agents, to look at folding; `partial` is `sample` with the Club's chart refused (403, which a read does not try again), as a node that gives one org's chart and not another's.
    * Otherwise the route answers 404, as a node without it.
    */
   chart?: 'sample' | 'large' | 'partial'
@@ -78,7 +78,7 @@ const MORE_CHARTS: Readonly<Record<string, OrgChart>> = {
     label: 'Lab',
     version: 3,
     head: 'lena',
-    units: [unit('research', 'Research', 'rhea', { people: 1, agents: 1 }, 3), unit('notebook', 'Notebook', 'nico', { people: 0, agents: 1 }, 1)],
+    units: [unit('research', 'Research', 'rhea', { people: 1, agents: 1 }, 1), unit('notebook', 'Notebook', 'nico', { people: 0, agents: 1 }, 1)],
     members: [
       member('lena', 'Lena', 'person', { heads: [] }),
       member('rhea', 'Rhea', 'agent', { unit: 'research', reportsTo: 'lena', heads: ['research'] }),
@@ -91,7 +91,7 @@ const MORE_CHARTS: Readonly<Record<string, OrgChart>> = {
     label: 'Club',
     version: 5,
     head: 'clara',
-    units: [unit('garden', 'Garden', 'gus', { people: 1, agents: 2 }, 6), unit('shop', 'Shop', undefined, { people: 0, agents: 0 })],
+    units: [unit('garden', 'Garden', 'gus', { people: 1, agents: 2 }, 0), unit('shop', 'Shop', undefined, { people: 0, agents: 0 })],
     members: [
       member('clara', 'Clara', 'person'),
       member('gus', 'Gus', 'agent', { unit: 'garden', reportsTo: 'clara', heads: ['garden'] }),
@@ -116,7 +116,7 @@ export const chartFeature: MockFeature<ChartOptions, ChartOptions> = {
           const matched = PATH.exec(url.pathname)
           if (matched === null || request.method !== 'GET') return undefined
           const org = matched[1] ?? ''
-          if (chart === 'partial' && org === 'club') return failure(500, 'The chart of this org could not be worked out.')
+          if (chart === 'partial' && org === 'club') return failure(403, 'The node does not give the chart of this org to this viewer.')
           const answer = chartOf(org, chart)
           return answer === undefined ? failure(404, 'No such organization.') : json(answer)
         },

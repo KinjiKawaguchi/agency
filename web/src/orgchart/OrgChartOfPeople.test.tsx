@@ -273,8 +273,17 @@ describe('the chart of every org, drawn the same way', () => {
   it('says what waits in a unit, as an org’s own chart does, and nothing for a unit the node says nothing of', async () => {
     renderApp({ path: '/org', node: everyOrg(), enrolled: true })
     const club = await readyOrg('Club')
-    expect(within(within(club).getByRole('region', { name: 'Garden' }).querySelector(':scope > .pc-head') as HTMLElement).getByText('6 requests waiting')).toBeInTheDocument()
+    expect(within(within(club).getByRole('region', { name: 'Garden' }).querySelector(':scope > .pc-head') as HTMLElement).getByText('0 requests waiting')).toBeInTheDocument()
     expect(within(club).getByRole('region', { name: 'Shop' })).not.toHaveTextContent(/waiting/)
+  })
+
+  it('says in each org’s heading what waits for the viewer in its teams, as the other charts do, and that some could not be read when a team could not', async () => {
+    renderApp({ path: '/org', node: everyOrg(), enrolled: true })
+    const bar = async (label: string): Promise<HTMLElement> => (await readyOrg(label)).querySelector('.pc-orgbar') as HTMLElement
+    await waitFor(async () => expect(await bar('Lab')).toHaveTextContent('1 request waits for you'))
+    // Acme's sample chart has teams that the mock node has no view of, and the Club one that cannot be read: a sum of the others would pass for the whole.
+    await waitFor(async () => expect(await bar('Acme')).toHaveTextContent('Some teams could not be read'))
+    await waitFor(async () => expect(await bar('Club')).toHaveTextContent('Some teams could not be read'))
   })
 
   it('opens an org’s own chart from its area', async () => {
@@ -310,6 +319,21 @@ describe('the chart of every org, drawn the same way', () => {
     renderApp({ path: '/org', node: createTestNode({ moreOrgs: true }), enrolled: true })
     expect(await screen.findByRole('group', { name: 'Chart of every organization' })).toBeInTheDocument()
     expect(document.querySelector('.pc-all')).toBeNull()
+  })
+
+  it('is the chart of departments and teams where the node lists the capability but gives the viewer no org’s chart (403 or 404 for every org), and not where it gives one', async () => {
+    const node = everyOrg()
+    const refuse = (status: number) =>
+      createApiClient((request) =>
+        /\/api\/orgs\/[^/]+\/chart$/.test(new URL(request.url, 'http://mock.local').pathname) ? Promise.resolve(new Response(JSON.stringify({ error: 'No.' }), { status, headers: { 'content-type': 'application/json' } })) : node.handle(request),
+      )
+    for (const status of [403, 404]) {
+      const view = renderApp({ path: '/org', node, client: refuse(status), enrolled: true })
+      expect(await screen.findByRole('group', { name: 'Chart of every organization' })).toBeInTheDocument()
+      await waitFor(() => expect(screen.getAllByRole('link').some((link) => link.textContent?.includes('OrganizationAcme'))).toBe(true))
+      expect(document.querySelector('.pc-all')).toBeNull()
+      view.unmount()
+    }
   })
 
   it('reads in Japanese with the owner’s words', async () => {
