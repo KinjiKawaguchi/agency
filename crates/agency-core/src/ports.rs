@@ -569,6 +569,36 @@ pub trait TeamRuntime: Send + Sync {
             message: "the team runtime does not take priorities".into(),
         })
     }
+
+    /// Hands a message the node has checked to the team's runtime, which stores it and puts it into the agent's
+    /// session before it expires (`{}` never means it was read). A runtime that takes no messages (it does not list
+    /// both `message` and `conversation`) answers 404, which is what a runtime that does not implement this answers.
+    async fn message(
+        &self,
+        _team: &HostedTeam,
+        _message: agency_proto::conversation::RuntimeMessage,
+    ) -> Result<(), RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime takes no messages".into(),
+        })
+    }
+
+    /// What became of the messages, and the agents' replies, after the cursor `after`, checked
+    /// (`ConversationFeed::check`): at most `limit` entries, the runtime holding its answer up to `wait_seconds`
+    /// for one. A runtime that takes no messages answers 404.
+    async fn conversation(
+        &self,
+        _team: &HostedTeam,
+        _after: Option<String>,
+        _limit: u32,
+        _wait_seconds: u32,
+    ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime takes no messages".into(),
+        })
+    }
 }
 
 /// Why a team's delivery facts could not be read. The text is plain, and holds no secret and no address:

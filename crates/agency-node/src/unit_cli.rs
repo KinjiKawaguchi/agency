@@ -169,6 +169,7 @@ pub async fn org_shape(node: &Node, args: OrgShape) -> Result<()> {
     let plan = if args.plain {
         reorganize::MovePlan {
             change: Reorganization::default(),
+            people: vec![],
             lines: vec![format!(
                 "Org {org} moves to units with no agent and no head."
             )],
@@ -180,40 +181,12 @@ pub async fn org_shape(node: &Node, args: OrgShape) -> Result<()> {
         println!("{line}");
     }
     confirm(args.yes)?;
-    let doc = reorganize::move_to_units(node, &org, &plan.change)?;
+    let doc = reorganize::move_and_name_agents(node, &org, &plan)?;
     report(format!("Org {} is written in units now", args.org), &doc);
+    if !plan.people.is_empty() {
+        println!("The people of the teams are named in config.json: restart the node so that it counts them.");
+    }
     Ok(())
-}
-
-/// What a file of changes does, one line for each part, for the owner to read before signing.
-fn describe(change: &Reorganization) -> Vec<String> {
-    let mut lines = vec![];
-    for unit in &change.units {
-        lines.push(format!("Unit {}: add or change", unit.id));
-    }
-    for agent in &change.agents {
-        lines.push(format!("Agent {}: add or change", agent.id));
-    }
-    match &change.head {
-        Some(Some(head)) => lines.push(format!("The org's head: {head}")),
-        Some(None) => lines.push("The org's head: the root's person".to_owned()),
-        None => {}
-    }
-    lines.extend(
-        change
-            .remove
-            .units
-            .iter()
-            .map(|id| format!("Unit {id}: remove")),
-    );
-    lines.extend(
-        change
-            .remove
-            .agents
-            .iter()
-            .map(|id| format!("Agent {id}: remove")),
-    );
-    lines
 }
 
 /// The most a file of changes may hold: it is read whole, and an org has at most 200 units and 500 agents.
@@ -232,11 +205,13 @@ pub fn org_apply(node: &Node, args: OrgApply) -> Result<()> {
         .with_context(|| format!("cannot read {}", args.file.display()))?;
     let change: Reorganization = serde_json::from_str(&text)
         .with_context(|| format!("{} is not a list of changes", args.file.display()))?;
-    for line in describe(&change) {
+    let org = id(&args.org)?;
+    let current = node.store().load_org(&org);
+    for line in agency_core::change_plan::describe(&change, current.as_ref().map(|doc| &doc.body)) {
         println!("{line}");
     }
     confirm(args.yes)?;
-    let doc = reorganize::reorganize(node, &id(&args.org)?, &change)?;
+    let doc = reorganize::reorganize(node, &org, &change)?;
     report(format!("Changed org {} in one version", args.org), &doc);
     Ok(())
 }

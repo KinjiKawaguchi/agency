@@ -23,7 +23,7 @@ struct RecentDecisions: View {
                     }
                     Text(entry.title ?? entry.target).font(.subheadline.weight(.semibold)).lineLimit(2).wrapping()
                     if let label = entry.answeredFor { Text(Ja.Recent.answeredFor(label)).font(.footnote).foregroundStyle(.secondary).wrapping() }
-                    if let line = summary(entry) { Text(line).font(.footnote).lineLimit(3).wrapping() }
+                    if let line = entry.summaryWords { Text(line).font(.footnote).lineLimit(3).wrapping() }
                     if let detail = detail(entry.state, now: now) {
                         Text(detail).font(.caption).foregroundStyle(.secondary).wrapping()
                     }
@@ -31,13 +31,6 @@ struct RecentDecisions: View {
                 .card()
             }
         }
-    }
-
-    private func summary(_ entry: DecisionEntry) -> String? {
-        if let label = entry.choiceLabel ?? entry.choice {
-            return [Ja.Recent.chose(label), entry.text].filter { !$0.isEmpty }.joined(separator: " ")
-        }
-        return entry.text.isEmpty ? nil : "\(Ja.Recent.commented) \(entry.text)"
     }
 
     private func detail(_ state: DecisionState, now: Date) -> String? {

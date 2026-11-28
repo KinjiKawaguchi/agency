@@ -12,10 +12,13 @@ struct TicketsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 banner
+                if let failure = store.priorityFailure {
+                    Text(failure).font(.subheadline).foregroundStyle(Theme.danger).wrapping().card()
+                }
                 if store.hasAnswered {
                     Text(Ja.Tickets.lead).font(.subheadline).foregroundStyle(.secondary).wrapping()
                     ForEach(store.orgs) { org in
-                        OrgTicketsView(content: TicketsScreenContent(org), label: store.orgs.count > 1 ? org.label : nil)
+                        OrgTicketsView(content: TicketsScreenContent(org), label: store.orgs.count > 1 ? org.label : nil, store: store)
                     }
                 }
             }
@@ -50,6 +53,7 @@ private struct OrgTicketsView: View {
     let content: TicketsScreenContent
     /// The org's name, said only when the owner has several.
     let label: String?
+    let store: TicketsStore
     @State private var isFinishedOpen = false
 
     var body: some View {
@@ -73,11 +77,11 @@ private struct OrgTicketsView: View {
                 Text(Ja.Tickets.epics).font(.headline)
                 ForEach(content.epicSections) { section in
                     Text(section.title).font(.subheadline.bold())
-                    ForEach(section.lines) { EpicView(epic: $0) }
+                    ForEach(section.lines) { EpicView(epic: $0, store: store) }
                 }
                 if let title = content.finishedTitle {
                     DisclosureGroup(title, isExpanded: $isFinishedOpen) {
-                        ForEach(content.finished) { EpicView(epic: $0) }
+                        ForEach(content.finished) { EpicView(epic: $0, store: store) }
                     }
                 }
             }
@@ -86,7 +90,7 @@ private struct OrgTicketsView: View {
                 ForEach(content.looseSections) { section in
                     Text(section.title).font(.subheadline.bold())
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(section.lines) { TicketView(ticket: $0) }
+                        ForEach(section.lines) { TicketView(ticket: $0, store: store) }
                     }
                     .card()
                 }
@@ -97,17 +101,18 @@ private struct OrgTicketsView: View {
 
 private struct EpicView: View {
     let epic: EpicLine
+    let store: TicketsStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TicketHeader(ticket: epic.ticket, isEpic: true)
+            TicketHeader(ticket: epic.ticket, isEpic: true, store: store)
             Text(([epic.progress] + epic.ticket.facts).joined(separator: "  ")).font(.footnote).foregroundStyle(.secondary).wrapping()
             if epic.children.isEmpty {
                 Text(Ja.Tickets.noChildren).font(.footnote).foregroundStyle(.secondary)
             } else {
                 ForEach(epic.children) { child in
                     Divider()
-                    TicketView(ticket: child)
+                    TicketView(ticket: child, store: store)
                 }
             }
         }
@@ -117,10 +122,11 @@ private struct EpicView: View {
 
 private struct TicketView: View {
     let ticket: TicketLine
+    let store: TicketsStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            TicketHeader(ticket: ticket, isEpic: false)
+            TicketHeader(ticket: ticket, isEpic: false, store: store)
             Text(ticket.facts.joined(separator: "  ")).font(.footnote).foregroundStyle(.secondary).wrapping()
             if !ticket.pullRequests.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
@@ -136,6 +142,7 @@ private struct TicketView: View {
 private struct TicketHeader: View {
     let ticket: TicketLine
     let isEpic: Bool
+    let store: TicketsStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -147,7 +154,27 @@ private struct TicketHeader: View {
                     Text(Ja.Tickets.notHandedOut).font(.caption).foregroundStyle(.secondary)
                 }
             }
+            if store.canPrioritize, ticket.prioritizeWith != nil { PriorityMenu(ticket: ticket, store: store) }
         }
+    }
+}
+
+/// Where the owner sets a ticket's priority: only for a ticket that has a target to set it by, and only on a node that takes priorities. The
+/// pick is signed by this device and kept like any decision (the sending tray); the ticket shows the new value when the node's answer says it.
+private struct PriorityMenu: View {
+    let ticket: TicketLine
+    let store: TicketsStore
+
+    var body: some View {
+        Menu {
+            ForEach(PriorityChoice.allCases) { choice in
+                Button(Ja.Tickets.menuEntry(choice)) { Task { await store.setPriority(choice, of: ticket) } }
+            }
+        } label: {
+            Label(Ja.Tickets.setPriority, systemImage: "flag").font(.caption)
+        }
+        .disabled(store.settingPriority.contains(ticket.id))
+        .accessibilityLabel(Ja.Tickets.pickFor(ticket.title))
     }
 }
 #endif

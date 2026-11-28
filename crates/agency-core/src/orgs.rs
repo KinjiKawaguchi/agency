@@ -186,6 +186,7 @@ pub(crate) fn sign_by(node: &Node, body: OrgDefinition, sign: &RootSigner) -> Re
     let mut body = body;
     body.root.pending = None;
     body.validate().map_err(Error::bad_request)?;
+    refuse_too_large(&body)?;
     refuse_new_hidden_labels(node, &body)?;
     refuse_new_reserved_ids(node, &body)?;
     let org = body.org.clone();
@@ -197,6 +198,21 @@ pub(crate) fn sign_by(node: &Node, body: OrgDefinition, sign: &RootSigner) -> Re
             format!("the root key of {org} did not sign: {why}"),
         )
     })
+}
+
+/// The most bytes a version's definition has, as it travels (`wire::encoded_len`), when this node signs it. Another node reads at most 2 MiB of an
+/// answer, and the versions route answers at least one version, so a larger one could never be read from here. It is
+/// a check on what is written, not part of `validate`: a node takes a version of any size that `validate` takes.
+pub const MAX_VERSION_BYTES: usize = 1536 * 1024;
+
+fn refuse_too_large(body: &OrgDefinition) -> Result<()> {
+    let size = agency_proto::wire::encoded_len(body);
+    if size > MAX_VERSION_BYTES {
+        return Err(Error::bad_request(format!(
+            "the definition would be {size} bytes, and a version is at most {MAX_VERSION_BYTES}, so other nodes can read it"
+        )));
+    }
+    Ok(())
 }
 
 /// Whether this node holds the org's root key: its own root key, or the account key for an org made
@@ -737,8 +753,12 @@ fn receive_first(node: &Node, doc: SignedOrg) -> Result<()> {
 
 /// At most this many versions go in one answer of the versions route; a node further behind asks again.
 pub const VERSIONS_PER_ANSWER: u64 = 20;
+/// The most bytes of encoded versions one answer of the versions route holds (it holds one version, whatever its
+/// size, when the first is larger). Another node reads at most 2 MiB of an answer.
+pub const VERSIONS_ANSWER_BYTES: usize = 1024 * 1024;
 
-/// The versions of an org's definition after `after`, oldest first and at most `VERSIONS_PER_ANSWER`,
+/// The versions of an org's definition after `after`, oldest first, at most `VERSIONS_PER_ANSWER` and at most
+/// `VERSIONS_ANSWER_BYTES` of them encoded but always at least one (a reader asks again from the last it took),
 /// for a member's signed read of `path` (`routes::versions`). They come from this node's history, so a
 /// node that joined later than `after` does not have them all and says so.
 pub fn read_versions(
@@ -756,14 +776,21 @@ pub fn read_versions(
         .body
         .version;
     let last = current.min(after.saturating_add(VERSIONS_PER_ANSWER));
-    let versions = (after.saturating_add(1)..=last)
-        .map(|version| node.store().load_org_version(org, version))
-        .collect::<Option<Vec<_>>>()
-        .ok_or_else(|| {
+    let mut versions = vec![];
+    let mut bytes = 0;
+    for version in after.saturating_add(1)..=last {
+        let doc = node.store().load_org_version(org, version).ok_or_else(|| {
             Error::not_found(format!(
                 "this node does not have every version of {org} after {after}"
             ))
         })?;
+        let size = agency_proto::wire::encoded_len(&doc);
+        if !versions.is_empty() && bytes + size > VERSIONS_ANSWER_BYTES {
+            break;
+        }
+        bytes += size;
+        versions.push(doc);
+    }
     Ok(Versions { versions })
 }
 

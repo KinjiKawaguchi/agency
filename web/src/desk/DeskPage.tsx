@@ -6,7 +6,7 @@ import { SignInExpiredError } from '../api/session'
 import type { Messages } from '../i18n/en'
 import { useTeams } from '../api/queries'
 import { requestKey, teamKey } from '../api/teams'
-import { isPriorityEntry } from '../outbox/entry'
+import { behaviorOf } from '../outbox/kinds'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { failureText } from '../api/failure'
 import { useI18n } from '../i18n'
@@ -58,7 +58,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
   useEffect(() => saveDrafts(drafts), [drafts])
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
-  useEffect(() => outbox.onDiscard((entry) => (isPriorityEntry(entry) ? undefined : setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)))), [outbox])
+  useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).givesDraftBack ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
 
   /** Opens the document; where the paper sits below the pile, brings it into view so the tap visibly does something. */
   const pick = useCallback(
@@ -87,6 +87,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
         const chosenLabel = chosen.choice === undefined ? undefined : item.request.options.find((one) => one.key === chosen.choice)?.text
         // The decision is signed and kept: the request leaves the pile and the next one is open at once, and the tray sends it.
         outbox.enqueue({
+          kind: 'answer',
           id: signed.envelope.body.id,
           org: item.view.org,
           team: item.view.team,

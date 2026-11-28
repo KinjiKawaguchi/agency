@@ -48,7 +48,8 @@ The script refuses a tree that is not at the tag, builds the web client and the 
 
 The macOS binaries are not signed and not notarized. A browser download is quarantined by macOS and will not open until `xattr -d com.apple.quarantine agency` (`gh release download` and `curl` do not quarantine).
 
-7. Keep what the release wrote (its data and the answers its node gave clients): `scripts/release/snapshot-data.sh vX.Y.Z`, in a pull request of its own (see "Keeping what the release wrote" below).
+7. Look at the weight of the web client. In `web/`, `npm run build` prints what each chunk weighs. `totalJsGzip` in `web/budget.json` is a ceiling on all the script with room in it (a feature never moves it), so this is where it is reviewed: when the build says the script is past 90% of it, raise it in a pull request of its own, and say what grew. The script every page loads (`initialJsGzip`) and what each screen loads (`loadGzip`) are held in every pull request and need nothing here.
+8. Keep what the release wrote (its data and the answers its node gave clients): `scripts/release/snapshot-data.sh vX.Y.Z`, in a pull request of its own (see "Keeping what the release wrote" below).
 
 ## Keeping what the release wrote
 

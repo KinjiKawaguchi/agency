@@ -7,7 +7,7 @@ use crate::org::is_hidden_char;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// The most characters a message's text has (a reply's too, `MAX_REPLY_TEXT` in the runtime's feed).
+/// The most characters a message's text has, and a reply's in the runtime's feed (`conversation::ConversationEntry`).
 pub const MAX_TEXT: usize = 4000;
 /// How long after it was written a message is still taken: an instruction that arrives hours late can do the
 /// opposite of what its writer means by then, so a message lives an hour, not an envelope's seven days.
@@ -57,9 +57,10 @@ impl Message {
         {
             return Err("malformed reply id".into());
         }
-        clock::parse(&self.at)
+        // A protocol time: RFC 3339 in UTC, ending in `Z` (fractional seconds allowed), as the harness reads it too.
+        crate::timestamp::Timestamp::parse(&self.at)
             .map(|_| ())
-            .ok_or_else(|| "malformed time".into())
+            .map_err(|_| "malformed time".into())
     }
 
     /// Whether it is older than it can be taken: more than an hour old. One that is too far ahead is not expired
@@ -201,6 +202,15 @@ mod tests {
         let mut late = message("hi");
         late.at = "yesterday".into();
         assert_eq!(late.validate(), Err("malformed time".into()));
+    }
+
+    #[test]
+    fn a_time_is_in_utc_and_may_have_fractional_seconds() {
+        let mut sent = message("hi");
+        sent.at = "2026-11-29T12:00:00.123Z".into();
+        assert_eq!(sent.validate(), Ok(()));
+        sent.at = "2026-11-29T21:00:00+09:00".into();
+        assert_eq!(sent.validate(), Err("malformed time".into()));
     }
 
     #[test]
