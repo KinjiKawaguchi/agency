@@ -108,14 +108,14 @@ struct MessageRow: View {
 
     @ViewBuilder
     private func keptButtons(_ pending: PendingMessage) -> some View {
-        if pending.failure != nil {
+        if pending.canSendAgain || pending.canDiscard {
             HStack(spacing: 8) {
-                Button(Ja.Outbox.sendAgain) { onSendAgain?(pending.id) }
-                if pending.isFinallyRefused { Button(Ja.Outbox.discard, role: .destructive) { onDiscard?(pending.id) } }
+                if pending.canSendAgain { Button(Ja.Outbox.sendAgain) { onSendAgain?(pending.id) } }
+                if pending.canDiscard { Button(Ja.Outbox.discard, role: .destructive) { onDiscard?(pending.id) } }
             }
             .buttonStyle(.bordered)
             .font(.subheadline)
-            if pending.isFinallyRefused {
+            if pending.canDiscard {
                 Text(Ja.Talk.Kept.discardExplain).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).wrapping()
             }
         }

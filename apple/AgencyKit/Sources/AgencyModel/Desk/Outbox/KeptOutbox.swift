@@ -202,8 +202,8 @@ open class KeptOutbox<Item: KeptItem> {
                 took(entry.id)
                 return true
             case .signInEnded: needsSignIn = true
-            case .retry(let reason): failed(entry.id, reason: reason, isFinal: false, status: nil)
-            case .final(let reason): failed(entry.id, reason: reason, isFinal: true, status: Self.status(of: error))
+            case .retry(let reason, let asked): failed(entry.id, reason: reason, isFinal: false, status: nil, asked: asked)
+            case .final(let reason): failed(entry.id, reason: reason, isFinal: true, status: Self.status(of: error), asked: nil)
             }
             return false
         }
@@ -221,9 +221,10 @@ open class KeptOutbox<Item: KeptItem> {
         return nil
     }
 
-    private func failed(_ id: String, reason: String, isFinal: Bool, status: Int?) {
+    private func failed(_ id: String, reason: String, isFinal: Bool, status: Int?, asked: TimeInterval?) {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
-        entries[index].recordFailure(reason: reason, isFinal: isFinal, status: status, retryAt: now().addingTimeInterval(SendFailure.delay(afterAttempts: entries[index].attempts + 1)))
+        let wait = SendFailure.wait(afterAttempts: entries[index].attempts + 1, asked: asked)
+        entries[index].recordFailure(reason: reason, isFinal: isFinal, status: status, retryAt: now().addingTimeInterval(wait))
         persist()
     }
 

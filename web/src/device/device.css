@@ -97,6 +97,10 @@
   font-weight: 600;
 }
 
+.device-claim {
+  margin: 8px 0;
+}
+
 .device-list li {
   display: flex;
   flex-wrap: wrap;

@@ -96,13 +96,13 @@ final class NativeSession {
         }
         keyProblem = problem
         keyUnusable = unusable
-        pairing = signer.map { PairingStore(client: client, key: $0.publicKey, label: deviceLabel) }
+        pairing = signer.map { PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: .hardware) }
         // The decisions kept on this phone until the node has taken them: a device that signed one is not removed while it waits.
         let outbox = DecisionOutbox(storage: FileOutboxStorage(host: homeNode.host), submitter: client)
         devices = signer.map { signer in
             let sender = DeviceChangeSender(poster: client, signer: signer)
             return DevicesStore(
-                source: client, adder: sender, ownKey: signer.publicKey, remover: sender, keptDecisions: { _ in outbox.keptDecisions }
+                source: client, adder: sender, ownKey: signer.publicKey, remover: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
             )
         }
         let ownToken = ownPushToken

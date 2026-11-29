@@ -37,6 +37,10 @@ struct Vectors {
     let messageWithReply: Signed
     let messageP256: P256Signed
     let deviceChange: Signed
+    /// An add that carries the custody of the device, signed by the device `laptop`.
+    let deviceChangeHardware: Signed
+    let deviceChangeBrowser: Signed
+    let deviceChangeFile: Signed
     let org: Signed
     let canonicalCases: [CanonicalCase]
     let p256: P256Vector
@@ -118,6 +122,9 @@ struct Vectors {
                 signer: string(root["messageP256"]!["signer"]), publicKey: string(root["messageP256"]!["publicKey"])
             ),
             deviceChange: signed("deviceChange"),
+            deviceChangeHardware: signed("deviceChangeHardware"),
+            deviceChangeBrowser: signed("deviceChangeBrowser"),
+            deviceChangeFile: signed("deviceChangeFile"),
             org: signed("org"),
             canonicalCases: cases,
             p256: P256Vector(

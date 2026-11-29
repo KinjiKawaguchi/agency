@@ -166,8 +166,7 @@ final class ShellModel {
     /// The app has left the screen: what is due is sent in the time the system gives, and a later run is asked for what still waits.
     func keepSending() {
         guard let session else { return }
-        OutboxBackground.finish(session.desk.outbox)
-        OutboxBackground.finish(session.messageOutbox)
+        OutboxBackground.finish(decisions: session.desk.outbox, messages: session.messageOutbox)
     }
 
     /// The app has left the screen: what it observed of its calls to the home node is reported once.

@@ -77,7 +77,7 @@ public struct OrganizationScreen: View {
                 await talk?.store.refresh()
             }
             .navigationDestination(for: TalkTarget.self) { target in
-                if let talk, let agent = talk.store.agents.first(where: { TalkTarget($0) == target }) {
+                if let talk, let agent = talk.store.agent(org: target.org, team: target.team, talkWith: target.talkWith) {
                     ConversationHost(agent: agent, kit: talk, onSignInAgain: onSignInAgain)
                 } else {
                     Text(Ja.Talk.gone).font(.subheadline).foregroundStyle(.secondary).wrapping().padding(Theme.gutter)

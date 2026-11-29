@@ -5,6 +5,8 @@ public enum DeviceChangeError: Error, Equatable, Sendable {
     case malformedLabel
     case malformedKey
     case malformedTime
+    /// A custody this app does not know: it is never signed.
+    case malformedCustody
 }
 
 /// A change to one person's devices in one org: adding a device, or removing one. A device of that
@@ -16,12 +18,15 @@ public struct DeviceChange: Equatable, Sendable {
         /// The key as the protocol writes it: bare base64 for Ed25519, `p256:` and base64 for P-256.
         public let publicKey: String
         public let addedAt: String
+        /// Where the device's key is kept, as the device that asked said it; `nil` states none (the node counts that as a file).
+        public let custody: Custody?
 
-        public init(id: String, label: String, publicKey: String, addedAt: String) {
+        public init(id: String, label: String, publicKey: String, addedAt: String, custody: Custody? = nil) {
             self.id = id
             self.label = label
             self.publicKey = publicKey
             self.addedAt = addedAt
+            self.custody = custody
         }
     }
 
@@ -52,10 +57,12 @@ public struct DeviceChange: Equatable, Sendable {
         switch operation {
         case .add(let device):
             members.append(.init("op", "add"))
-            members.append(.init("device", .object([
+            var entry: [JSONValue.Member] = [
                 .init("id", .string(device.id)), .init("label", .string(device.label)),
                 .init("publicKey", .string(device.publicKey)), .init("addedAt", .string(device.addedAt)),
-            ])))
+            ]
+            if let custody = device.custody { entry.append(.init("custody", .string(custody.rawValue))) }
+            members.append(.init("device", .object(entry)))
         case .remove(let id):
             members.append(.init("op", "remove"))
             members.append(.init("device", .string(id)))
@@ -78,6 +85,7 @@ public struct DeviceChange: Equatable, Sendable {
             }
             guard (try? DevicePublicKey(string: device.publicKey)) != nil else { throw DeviceChangeError.malformedKey }
             guard Timestamp.date(from: device.addedAt) != nil else { throw DeviceChangeError.malformedTime }
+            guard device.custody != .unknown else { throw DeviceChangeError.malformedCustody }
         case .remove(let id):
             guard DecisionEnvelope.isID(id) else { throw DeviceChangeError.malformedID(field: "device") }
         }

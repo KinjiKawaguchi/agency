@@ -32,6 +32,8 @@ struct Composer: View {
             .font(.body)
             .frame(minHeight: 44, maxHeight: 120)
             .scrollContentBackground(.hidden)
+            // What is typed while Face ID is asked would be cleared with the words that were signed: the field waits, as the button does.
+            .disabled(store.isSigning)
             .padding(4)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline))
