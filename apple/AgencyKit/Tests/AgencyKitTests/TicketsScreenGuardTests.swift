@@ -23,10 +23,10 @@ struct TicketsScreenGuardTests {
 
     /// What the organization screen has to say, each with why.
     static let required: [(code: String, why: String)] = [
-        (".task { await tickets.refresh() }", "the store is read when the tab opens; without it `isAvailable` never turns true and the page is never offered"),
+        (".task { await tickets.refresh() await talk?.store.refresh() }", "the stores are read when the tab opens; without it `isAvailable` never turns true and the page is never offered"),
         ("switch shownPage {", "the page drawn is the one on offer, never the raw choice"),
-        ("ForEach(OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable)", "the switch lists only the pages on offer"),
-        ("OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable)", "the choice falls back to the chart when the tickets are not on offer"),
+        ("ForEach(OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true)", "the switch lists only the pages on offer"),
+        ("OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true)", "the choice falls back to the chart when the tickets are not on offer"),
         ("case .tickets: TicketsPage(store: tickets", "the tickets page draws the store the tab reads"),
     ]
 
@@ -54,7 +54,7 @@ struct TicketsScreenGuardTests {
     func scanSees() {
         let whole = """
         Picker(x, selection: Binding(get: { shownPage }, set: { page = $0 })) {
-            ForEach(OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable), id: \\.self) { Text($0.title) }
+            ForEach(OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true), id: \\.self) { Text($0.title) }
         }
         switch shownPage {
         case .tickets:
@@ -62,11 +62,12 @@ struct TicketsScreenGuardTests {
         }
         .task {
             await tickets.refresh()
+            await talk?.store.refresh()
         }
-        private var shownPage: OrganizationPage { OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable) }
+        private var shownPage: OrganizationPage { OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true) }
         """
         #expect(Self.missing(in: whole).isEmpty)
         #expect(Self.missing(in: whole.replacingOccurrences(of: "await tickets.refresh()", with: "")).count == 1)
-        #expect(Self.missing(in: "// .task { await tickets.refresh() }").count == Self.required.count, "a comment is not the line")
+        #expect(Self.missing(in: "// .task { await tickets.refresh() await talk?.store.refresh() }").count == Self.required.count, "a comment is not the line")
     }
 }

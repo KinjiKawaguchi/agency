@@ -731,6 +731,13 @@ impl DeviceRequestStore for DataDir {
     fn save_device_requests(&self, requests: &[DeviceRequestRecord]) -> Result<()> {
         write_json(&self.0.join("device-requests.json"), requests)
     }
+
+    fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>> {
+        // Not `device-requests.json` itself, which is replaced by a rename: a lock is of the file it was taken on.
+        let path = self.0.join("device-requests.lock");
+        fs::create_dir_all(&self.0).map_err(|error| io_error(&self.0, error))?;
+        crate::org_versions::lock_file(&path, "device-requests.json", wait)
+    }
 }
 
 impl PushStore for DataDir {

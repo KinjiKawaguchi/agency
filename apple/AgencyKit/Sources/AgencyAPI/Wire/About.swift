@@ -45,6 +45,8 @@ public struct About: Decodable, Equatable, Sendable {
         case orgChart
         /// The node takes a message for an AI agent and sends a push when the agent replies (the push kind `reply`).
         case agentMessages
+        /// A device request may state where its key is kept (`custody`), and the org definition lists it (`people[].devices[].custody`).
+        case deviceCustody
     }
 }
 

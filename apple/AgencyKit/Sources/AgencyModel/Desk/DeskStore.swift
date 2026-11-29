@@ -277,6 +277,8 @@ public final class DeskStore {
         switch error {
         case NodeError.http(_, let message?): message
         case NodeError.http(let status, nil): "HTTP \(status)"
+        case NodeError.busy(_, let message?, _): message
+        case NodeError.busy(let status, nil, _): "HTTP \(status)"
         case NodeError.notSignedIn: "Not signed in."
         case NodeError.sessionExpired: "The sign-in has ended."
         case NodeError.unreadable: "The node's answer was not understood."

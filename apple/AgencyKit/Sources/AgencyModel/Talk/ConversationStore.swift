@@ -1,0 +1,260 @@
+import AgencyAPI
+import AgencyProtocol
+import Foundation
+import Observation
+
+/// Where a conversation is read from: the home node's Client API. `NodeClient` is the real one.
+public protocol ConversationSource: Sendable {
+    func conversation(org: String, team: String, talkWith: String) async throws -> ConversationAnswer
+}
+
+extension NodeClient: ConversationSource {}
+
+/// Where the words written for a conversation are kept between launches (a draft per conversation, never for another).
+public protocol TalkDraftStorage: Sendable {
+    func load(_ key: String) -> String
+    func save(_ text: String, for key: String)
+}
+
+/// Kept in memory: for tests, and for an app that does not keep drafts.
+public final class MemoryTalkDrafts: TalkDraftStorage, @unchecked Sendable {
+    private let lock = NSLock()
+    private var drafts: [String: String] = [:]
+
+    public init() {}
+
+    public func load(_ key: String) -> String { lock.withLock { drafts[key] ?? "" } }
+    public func save(_ text: String, for key: String) { lock.withLock { drafts[key] = text.isEmpty ? nil : text } }
+}
+
+/// One line of a conversation as it is drawn: what the node holds, or a message of the owner's that is kept on this device until the node has it.
+public struct ThreadEntry: Identifiable, Equatable, Sendable {
+    public enum Content: Equatable, Sendable {
+        case item(ConversationItem)
+        case kept(PendingMessage)
+    }
+
+    public let content: Content
+
+    public var id: String {
+        switch content {
+        case .item(let item): item.id
+        case .kept(let pending): pending.id
+        }
+    }
+}
+
+/// One conversation with an agent: what was read of it, the owner's words, and what happens when they are sent (#808, part 4). It reads the whole
+/// conversation and is read again soon while a reply is awaited (`pollInterval`). The messages kept on this device that the node has not taken yet are shown
+/// after what it holds, with where they stand. The device signs each message (Face ID, in the app) before it is kept, and nothing is sent from here: the outbox
+/// sends it, again and again, the same signed message.
+@MainActor
+@Observable
+public final class ConversationStore {
+    public enum Loading: Equatable, Sendable {
+        case idle
+        case loading
+        case loaded
+        case failed(String)
+    }
+
+    public let org: String
+    public let team: String
+    public let talkWith: String
+    /// The agent's label as the list gave it, until the conversation says it.
+    public let agentLabel: String
+
+    public private(set) var loading: Loading = .idle
+    public private(set) var needsSignIn = false
+    /// What was last read; `nil` when it was never read.
+    public private(set) var answer: ConversationAnswer?
+    /// Read before, and the last read failed: what is shown is the earlier one, said with a note.
+    public private(set) var isStale = false
+    /// Why the last send was not kept, in words; `nil` when it was kept or none was made.
+    public private(set) var sendFailure: String?
+    public private(set) var isSigning = false
+    /// What the owner has written and not sent. Kept for the conversation, and given back when a kept message is discarded.
+    public var draft: String {
+        didSet { if !MessageBody.isIdentical(draft, oldValue) { drafts.save(draft, for: draftKey) } }
+    }
+
+    @ObservationIgnored private let source: any ConversationSource
+    @ObservationIgnored private let outbox: MessageOutbox
+    @ObservationIgnored private let signer: DeviceMessageSigner?
+    @ObservationIgnored private let drafts: any TalkDraftStorage
+    @ObservationIgnored private let retry: RetryPolicy
+    @ObservationIgnored private let now: @Sendable () -> Date
+
+    /// How soon the screen asks again while a reply is awaited, and when it is quiet.
+    public static let awaitingInterval: TimeInterval = 3
+    public static let quietInterval: TimeInterval = 15
+    /// After this long a delivered message with no reply says so, in words and never as a failure.
+    public static let noReplyAfter: TimeInterval = 24 * 60 * 60
+
+    /// - Parameter signer: signs a message with this device's key. Without it the conversation only reads.
+    public init(
+        org: String, team: String, talkWith: String, agentLabel: String, source: any ConversationSource, outbox: MessageOutbox,
+        signer: DeviceMessageSigner? = nil, drafts: any TalkDraftStorage = MemoryTalkDrafts(), retry: RetryPolicy = .standard,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        self.org = org
+        self.team = team
+        self.talkWith = talkWith
+        self.agentLabel = agentLabel
+        self.source = source
+        self.outbox = outbox
+        self.signer = signer
+        self.drafts = drafts
+        self.retry = retry
+        self.now = now
+        draft = drafts.load("talk:\(org):\(team):\(talkWith)")
+    }
+
+    private var draftKey: String { "talk:\(org):\(team):\(talkWith)" }
+
+    /// The agent's label: the conversation's own once it was read.
+    public var label: String { answer?.label ?? agentLabel }
+
+    // MARK: Reading
+
+    public func refresh() async {
+        let before = loading
+        if answer == nil { loading = .loading }
+        do {
+            let (source, retry, org, team, talkWith) = (source, retry, org, team, talkWith)
+            let read = try await retry.run { try await source.conversation(org: org, team: team, talkWith: talkWith) }
+            answer = read
+            isStale = false
+            needsSignIn = false
+            loading = .loaded
+        } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
+            needsSignIn = true
+            fail(Ja.Desk.signInEnded, before: before)
+        } catch is CancellationError {
+            // A read that was cancelled says nothing: what was there stays.
+            loading = before
+        } catch {
+            fail(DeskStore.reason(error), before: before)
+        }
+    }
+
+    /// A failed read keeps what was read before, said as stale; with nothing before it, the failure is what there is to show.
+    private func fail(_ reason: String, before: Loading) {
+        if answer == nil {
+            loading = .failed(reason)
+        } else {
+            isStale = true
+            loading = before == .loading ? .loaded : before
+        }
+    }
+
+    /// How soon to read again: soon while a reply is awaited (the answer's, or a message kept on this device that has not been taken), and less often when quiet.
+    public var pollInterval: TimeInterval {
+        (answer?.isAwaitingReply == true || !keptMessages.isEmpty) ? Self.awaitingInterval : Self.quietInterval
+    }
+
+    /// Whether the node has read the conversation yet: until it has, the screen says it is being read, never "nothing written".
+    public var isBeingRead: Bool { answer != nil && answer?.readAt == nil }
+
+    // MARK: The thread
+
+    /// The messages kept on this device for this conversation that the conversation does not hold yet: once the node has one, it is shown from the conversation.
+    public var keptMessages: [PendingMessage] {
+        let known = Set((answer?.entries ?? []).map(\.id))
+        return outbox.entries(org: org, team: team, talkWith: talkWith).filter { !known.contains($0.id) }
+    }
+
+    /// What the conversation holds, oldest first, then the messages kept here.
+    public var thread: [ThreadEntry] {
+        (answer?.entries ?? []).map { ThreadEntry(content: .item($0)) } + keptMessages.map { ThreadEntry(content: .kept($0)) }
+    }
+
+    /// Where a message of the owner's stands, in the glossary's words: the node's state for one the node holds (with "no reply yet" for a delivered one that has
+    /// waited a day), and the client's leg for one that is kept here.
+    public func stateLine(of entry: ThreadEntry) -> String? {
+        switch entry.content {
+        case .kept(let pending): return keptLine(pending)
+        case .item(.message(let id, let at, _, let state, let reason)):
+            switch state {
+            case .queued: return Ja.Talk.Message.queued(label)
+            case .expired: return Ja.Talk.Message.expired
+            case .refused: return Ja.Talk.Message.refused(reason)
+            case .unknown: return Ja.Talk.Message.unknown
+            case .delivered:
+                let isAnswered = (answer?.entries ?? []).contains { entry in
+                    switch entry {
+                    case .reply(_, _, _, let answered), .held(_, _, let answered): answered.contains(id)
+                    case .message: false
+                    }
+                }
+                let hasWaitedADay = now().timeIntervalSince(at.date) > Self.noReplyAfter
+                let delivered = Ja.Talk.Message.delivered(label)
+                return isAnswered || !hasWaitedADay ? delivered : "\(delivered)。\(Ja.Talk.noReplyYet)"
+            }
+        case .item: return nil
+        }
+    }
+
+    private func keptLine(_ pending: PendingMessage) -> String {
+        if let failure = pending.failure, failure.isFinal { return Ja.Talk.Kept.failed(failure.reason) }
+        guard pending.failure != nil || pending.nextAttemptAt != nil else { return Ja.Talk.Kept.sending }
+        let seconds = pending.nextAttemptAt.map { Int($0.timeIntervalSince(now()).rounded(.up)) } ?? 0
+        return Ja.Talk.Kept.retrying(nextInSeconds: max(seconds, 0))
+    }
+
+    // MARK: Writing
+
+    /// What is wrong with the words as they stand, or nothing: the screen says why a message cannot be sent before anything is signed.
+    public var textProblem: MessageError? {
+        let trimmed = MessageBody.trimmed(draft)
+        return trimmed.isEmpty ? nil : MessageBody.problem(in: trimmed)
+    }
+
+    public var canSend: Bool {
+        signer != nil && !isSigning && !MessageBody.trimmed(draft).isEmpty && textProblem == nil
+    }
+
+    /// Signs what is written (Face ID, in the app), keeps it in the outbox, empties the composer, and has the outbox send it. A message that could not be signed or kept
+    /// leaves the words where they are, and says why.
+    public func send() async {
+        guard let signer, canSend else { return }
+        sendFailure = nil
+        isSigning = true
+        defer { isSigning = false }
+        do {
+            let signed = try await signer.sign(DraftMessage(org: org, team: team, talkWith: talkWith, agentLabel: label, text: draft))
+            try outbox.keep(PendingMessage(signed: signed, agentLabel: label, createdAt: now()))
+            draft = ""
+        } catch {
+            sendFailure = Self.words(for: error)
+            if case NodeError.sessionExpired = error { needsSignIn = true }
+            return
+        }
+        await outbox.flush()
+        await refresh()
+    }
+
+    /// Lets go of a kept message the node refused for good: its words come back to the composer, in front of what has been written since.
+    @discardableResult
+    public func discard(_ id: String) -> Bool {
+        guard let kept = outbox.entries(org: org, team: team, talkWith: talkWith).first(where: { $0.id == id }), outbox.discard(id) else { return false }
+        draft = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? kept.text : "\(kept.text)\n\n\(draft)"
+        return true
+    }
+
+    /// Sends a kept message again, the same signed message, now.
+    public func sendAgain(_ id: String) async {
+        await outbox.sendAgain(id)
+        await refresh()
+    }
+
+    static func words(for error: Error) -> String {
+        switch error {
+        case MessageError.hiddenCharacter: Ja.Talk.Composer.hidden
+        case MessageError.textTooLong: Ja.Talk.Composer.tooLong
+        case OutboxError.notKept: Ja.Talk.Kept.notKept
+        case NodeError.sessionExpired, NodeError.notSignedIn: Ja.Talk.Composer.signInEnded
+        default: DeskStore.reason(error)
+        }
+    }
+}

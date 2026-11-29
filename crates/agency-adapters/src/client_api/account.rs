@@ -46,8 +46,8 @@ async fn get_session(State(api): Shared) -> Response {
 }
 
 /// What this node is and speaks, so an app can tell whether the node or the app needs an update.
-async fn get_about() -> Response {
-    json_response(StatusCode::OK, &about::this_node())
+async fn get_about(State(api): Shared) -> Response {
+    json_response(StatusCode::OK, &about::for_apps(&api.node))
 }
 
 /// The account and what it reaches; to the node's owner, also their other home nodes, which say where

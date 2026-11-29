@@ -14,6 +14,9 @@ struct AboutTests {
         #expect(about.clientApi == ClientApiRange(current: 3, oldest: 2))
         #expect(about.oldestApp == ["ios": "1.3.0", "macos": "1.2.0", "android": "0.1.0"])
         #expect(about.has(.pushDevice) && about.capabilities.contains("newName"))
+        #expect(!about.has(.deviceCustody))
+        #expect(try decode(#"{"capabilities":["deviceCustody"]}"#).has(.deviceCustody))
+        #expect(About.Capability.deviceCustody.rawValue == "deviceCustody")
     }
 
     @Test("an answer from a node before the range, or without a floor, has none")

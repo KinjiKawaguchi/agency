@@ -23,6 +23,68 @@ struct DeviceWireTests {
         #expect(request.requestedAt.text == "2026-11-24T12:00:00Z")
     }
 
+    @Test("where a device's key is kept is read as the node says it, none when it says none, and a word this app does not know is unknown")
+    func custody() throws {
+        func device(_ custody: String?) throws -> Device {
+            let member = custody.map { #","custody":"\#($0)""# } ?? ""
+            return try JSONDecoder().decode(Device.self, from: Data(#"{"id":"d-1","label":"x","publicKey":"k","addedAt":"2026-11-24T12:00:00Z"\#(member)}"#.utf8))
+        }
+        #expect(try device("hardware").custody == .hardware && device("browser").custody == .browser && device("file").custody == .file)
+        #expect(try device(nil).custody == nil, "a device added before the field has none")
+        #expect(try device("tpm").custody == .unknown)
+        let list = try JSONDecoder().decode(DeviceList.self, from: Fixtures.data("device-list"))
+        #expect(list.orgs[0].devices[0].custody == nil, "the node's own recording has none")
+    }
+
+    @Test("a request says where its key is kept when the node gave it")
+    func requestCustody() throws {
+        func request(_ custody: String?) throws -> DeviceRequest {
+            var object = try #require(JSONSerialization.jsonObject(with: Fixtures.data("device-request")) as? [String: Any])
+            if let custody { object["custody"] = custody }
+            return try JSONDecoder().decode(DeviceRequest.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        #expect(try request("hardware").custody == .hardware && request("tpm").custody == .unknown && request(nil).custody == nil)
+    }
+
+    private func request(via: String?) throws -> DeviceRequest {
+        var object = try #require(JSONSerialization.jsonObject(with: Fixtures.data("device-request")) as? [String: Any])
+        if let via { object["via"] = try JSONSerialization.jsonObject(with: Data(via.utf8), options: .fragmentsAllowed) } else { object["via"] = nil }
+        return try JSONDecoder().decode(DeviceRequest.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    @Test("how a request reached the node is read as the node says it: through Access with an address, through OIDC with a subject, or locally")
+    func via() throws {
+        let access = try #require(try request(via: #"{"kind":"access","email":"alice@example.com"}"#).via)
+        #expect(access.kind == .access && access.email == "alice@example.com" && access.subject == nil)
+        let oidc = try #require(try request(via: #"{"kind":"oidc","subject":"sub-1"}"#).via)
+        #expect(oidc.kind == .oidc && oidc.subject == "sub-1" && oidc.email == nil)
+        let local = try #require(try request(via: #"{"kind":"local"}"#).via)
+        #expect(local.kind == .local && local.email == nil && local.subject == nil)
+    }
+
+    @Test("a request kept before the node wrote it has none, and the node's own list says how each one reached it")
+    func viaMissing() throws {
+        #expect(try request(via: nil).via == nil)
+        let list = try JSONDecoder().decode(DeviceList.self, from: Fixtures.data("device-list"))
+        #expect(list.requests[0].via?.kind == .local)
+    }
+
+    @Test("a kind this app does not know is unknown with no address, and a form it cannot read costs only that field")
+    func viaUnknown() throws {
+        for text in [#"{"kind":"saml","email":"a@example.com","subject":"s"}"#, #"{"email":"a@example.com"}"#, #"{"kind":7}"#, #""local""#, #"[1]"#] {
+            let via = try #require(try request(via: text).via, Comment(rawValue: text))
+            #expect(via.kind == .unknown && via.email == nil && via.subject == nil, Comment(rawValue: text))
+        }
+    }
+
+    @Test("an address on a kind that has none is not read, and what people wrote is shown without its hidden characters")
+    func viaShown() throws {
+        let stray = try #require(try request(via: #"{"kind":"local","email":"a@example.com","subject":"s"}"#).via)
+        #expect(stray.email == nil && stray.subject == nil)
+        let hidden = try #require(try request(via: #"{"kind":"access","email":"al\u202Ece@example.com"}"#).via)
+        #expect(hidden.email == "al?ce@example.com")
+    }
+
     @Test("a renamed required field fails", arguments: ["pairingCode", "deviceId", "publicKey", "requests"])
     func required(field: String) throws {
         let text = try Fixtures.text("device-list").replacingOccurrences(of: "\"\(field)\"", with: "\"renamed\"")

@@ -275,6 +275,20 @@ struct DecisionOutboxTests {
         #expect(!outbox.isSigned(by: "d-2"), "another device of the person signed nothing that is kept")
     }
 
+    @Test("a device's removal waits for the kept decisions it signed, not for another device's, and for all of them when they cannot be read")
+    func keptDecisionsBySigner() throws {
+        let (outbox, _, _) = outbox([])
+        #expect(outbox.keptDecisions(signedBy: "d-1") == .noneKept, "nothing kept")
+        try outbox.keep(decision(1))
+        #expect(outbox.keptDecisions(signedBy: "d-1") == .kept)
+        #expect(outbox.keptDecisions(signedBy: "d-2") == .noneKept, "kept, but not signed by d-2: its removal is not in the way")
+        let storage = MemoryOutboxStorage([decision(1)])
+        storage.failsToRead = true
+        let (unread, _, _) = self.outbox([], storage: storage)
+        #expect(unread.keptDecisions(signedBy: "d-1") == .unreadable)
+        #expect(unread.keptDecisions(signedBy: "d-2") == .unreadable, "what is in the file is not known: no device is known to have signed none of it")
+    }
+
     @Test("a flush that started meanwhile does not let go of what another flush took before that one's desk is read")
     func takenItemsAreEachFlushs() async throws {
         let outbox = DecisionOutbox(storage: MemoryOutboxStorage(), submitter: ScriptedSubmitter([took, took]), now: { clock.now })
@@ -444,6 +458,40 @@ struct DecisionOutboxTests {
         #expect(SendFailure.of(NodeError.notSignedIn) == .signInEnded && SendFailure.of(NodeError.sessionExpired) == .signInEnded)
         #expect(SendFailure.of(NodeError.unreadable("x")) == .taken)
         #expect([1, 2, 3, 4, 5, 9].map(SendFailure.delay(afterAttempts:)) == [5, 15, 60, 300, 300, 300])
+    }
+
+    @Test("a wait the node asked for is carried by the failure, and the reason is the node's words or its status")
+    func busyClassification() {
+        #expect(SendFailure.of(NodeError.busy(status: 503, message: "full", retryAfter: 90)) == .retry(reason: "full", after: 90))
+        #expect(SendFailure.of(NodeError.busy(status: 429, message: nil, retryAfter: 7)) == .retry(reason: "HTTP 429", after: 7))
+        #expect(SendFailure.retry(reason: "x", after: 90) != SendFailure.retry(reason: "x"), "a wait asked for is part of the failure")
+        #expect(DeskStore.reason(NodeError.busy(status: 503, message: "full", retryAfter: 90)) == "full")
+        #expect(DeskStore.reason(NodeError.busy(status: 503, message: nil, retryAfter: 90)) == "HTTP 503")
+    }
+
+    @Test("the wait after a failed try is the node's when it is longer than the backoff, never more than an hour, and the backoff otherwise")
+    func waitAsked() {
+        #expect(SendFailure.wait(afterAttempts: 1, asked: nil) == 5)
+        #expect(SendFailure.wait(afterAttempts: 1, asked: 90) == 90, "longer than the backoff")
+        #expect(SendFailure.wait(afterAttempts: 1, asked: 1) == 5, "shorter: the backoff stands")
+        #expect(SendFailure.wait(afterAttempts: 1, asked: 0) == 5)
+        #expect(SendFailure.wait(afterAttempts: 5, asked: 90) == 300, "the backoff of the fifth try is longer than that")
+        #expect(SendFailure.wait(afterAttempts: 1, asked: 999_999) == 3600, "at most an hour")
+        #expect(SendFailure.longestWait == 3600)
+    }
+
+    @Test("a decision the node could not keep now and asked to wait for is sent again after that wait, and not sooner")
+    func retryAfter() async throws {
+        let (outbox, submitter, _) = outbox([failing(NodeError.busy(status: 503, message: "full", retryAfter: 90)), took])
+        try outbox.keep(decision(1))
+        await outbox.flush()
+        #expect(outbox.entries[0].attempts == 1 && outbox.nextDue == clock.now.addingTimeInterval(90))
+        clock.advance(89)
+        await outbox.flush()
+        #expect(submitter.sent.count == 1, "not before the node's wait is over")
+        clock.advance(1)
+        await outbox.flush()
+        #expect(outbox.entries.isEmpty && submitter.sent.count == 2)
     }
 
     @Test("the entry that is kept is what is sent, field for field")

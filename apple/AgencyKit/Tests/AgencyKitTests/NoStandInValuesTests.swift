@@ -39,6 +39,10 @@ struct NoStandInValuesTests {
             "this device has no key: nothing of the node's",
         Use(file: "Shared/Native/DraftDefaultsStorage.swift", line: "UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: DeskDraft].self, from: $0) } ?? [:]"):
             "the owner's own drafts kept on this device, not the node's",
+        Use(file: "Shared/Native/TalkDraftDefaults.swift", line: "stored[key] ?? \"\""):
+            "the owner's own draft of a message kept on this device, not the node's: no draft is an empty composer",
+        Use(file: "Shared/Native/TalkDraftDefaults.swift", line: "private var stored: [String: String] { UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:] }"):
+            "the owner's own drafts kept on this device, not the node's",
         Use(file: "AgencyKit/Sources/AgencyWidget/WidgetViews.swift", line: "private var count: Int { snapshot?.waitingCount ?? 0 }"):
             "used only after `snapshot == nil` is told apart: the count shows a dash and the lines the name until a snapshot is written",
         Use(file: "AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", line: "store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,"):

@@ -76,14 +76,14 @@ struct SecureEnclaveSigner: DeviceSigner {
         try await signEach([text], reason: reason)[0]
     }
 
-    /// One `LAContext` for all of them: the person confirms once, and the key is used again with what that confirmation allowed.
+    /// One `LAContext` for all of them: the person confirms once, and the key is used again with what that confirmation allowed. No earlier unlock
+    /// stands in for the confirmation: a signature that is asked for shows the sheet.
     func signEach(_ texts: [Data], reason: String) async throws -> [Data] {
         let handle = handle
         // The call waits for the person to confirm, so it runs off the main actor.
         return try await Task.detached(priority: .userInitiated) {
             let context = LAContext()
             context.localizedReason = reason
-            context.touchIDAuthenticationAllowableReuseDuration = 10
             let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: handle, authenticationContext: context)
             return try texts.map { try key.signature(for: $0).rawRepresentation }
         }.value
