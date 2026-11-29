@@ -6,7 +6,7 @@ mod common;
 use agency_adapters::files::DataDir;
 use agency_adapters::memory::{MemoryDelivery, MemoryRootKeys, MemoryRuntime};
 use agency_core::ports::ConfigStore;
-use agency_core::Node;
+use agency_core::{ErrorKind, Node};
 use agency_node::Overrides;
 use agency_proto::Id;
 use common::{alice, id, Running};
@@ -83,6 +83,27 @@ async fn the_nodes_change_survives_a_cli_write_that_follows_it() {
     assert_eq!(file.account.label, "Written by the CLI");
 }
 
+/// How many times a writer below tries, and its first wait between tries, which doubles each time.
+const TRIES: u32 = 8;
+const FIRST_WAIT: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// Trusts `org` through `writer`, trying again on `Unavailable` as a client of the node that serves does with its 503:
+/// that node tries the lock for a couple of seconds only, which a busy machine can use up while the other writer
+/// holds it. Every other error fails, and so do `TRIES` answers of `Unavailable` in a row.
+fn trust_trying_again(writer: &Node, org: &Id) {
+    let mut wait = FIRST_WAIT;
+    for _ in 0..TRIES {
+        match writer.update_config(|config| config.trust(org.clone(), "fingerprint".to_owned())) {
+            Err(error) if error.kind == ErrorKind::Unavailable => {
+                std::thread::sleep(wait);
+                wait *= 2;
+            }
+            written => return written.unwrap(),
+        }
+    }
+    panic!("{org}: the configuration's lock was taken for each of {TRIES} tries");
+}
+
 #[tokio::test]
 async fn writers_in_two_threads_never_lose_each_others_changes() {
     let (alice, _) = alice().await;
@@ -93,9 +114,7 @@ async fn writers_in_two_threads_never_lose_each_others_changes() {
         std::thread::spawn(move || {
             for n in 0..rounds {
                 let org: Id = Id::parse(&format!("{prefix}{n}")).unwrap();
-                writer
-                    .update_config(|config| config.trust(org, "fingerprint".to_owned()))
-                    .unwrap();
+                trust_trying_again(&writer, &org);
             }
         })
     };
