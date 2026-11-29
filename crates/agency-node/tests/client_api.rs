@@ -6,7 +6,8 @@ use agency_core::views::refresh;
 use agency_proto::client::FundingKind;
 use agency_proto::AccountKey;
 use common::access::{
-    access_token, behind_access, EditClaims, AUDIENCE, PUBLIC_HOST, TEAM_DOMAIN, TEST_KEY_N,
+    access_token, access_token_with_header, behind_access, EditClaims, AUDIENCE, PUBLIC_HOST,
+    TEAM_DOMAIN, TEST_KEY_N,
 };
 use common::{
     alice, body, device, get, id, joined_bob, memory_runtime, node_with, post, signed_answer,
@@ -413,7 +414,7 @@ async fn through_access_only_valid_tokens_of_a_known_identity_read_and_only_the_
         );
     }
     let hs256_claims = json!({ "aud": [AUDIENCE], "iss": format!("https://{TEAM_DOMAIN}"), "exp": 1_795_521_600 + 600, "email": "alice@example.com" });
-    let hs256_key = jsonwebtoken::EncodingKey::from_secret(TEST_KEY_N.as_bytes());
+    let hs256_key = jsonwebtoken::EncodingKey::from_secret(TEST_KEY_N.as_bytes()).unwrap();
     let hs256 = jsonwebtoken::encode(
         &jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256),
         &hs256_claims,
@@ -424,6 +425,18 @@ async fn through_access_only_valid_tokens_of_a_known_identity_read_and_only_the_
         via_access(hs256).send().await.unwrap().status(),
         403,
         "HS256 keyed with the public key"
+    );
+    let unknown_crit = access_token_with_header(
+        "alice@example.com",
+        |_| {},
+        |header| {
+            header.crit = Some(vec!["exampleExtension".into()]);
+        },
+    );
+    assert_eq!(
+        via_access(unknown_crit).send().await.unwrap().status(),
+        403,
+        "a critical header extension the node does not know"
     );
     let mut forged = access_token("alice@example.com", |_| {});
     forged.replace_range(forged.len() - 4.., "AAAA");

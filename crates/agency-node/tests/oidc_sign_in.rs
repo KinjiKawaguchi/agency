@@ -263,7 +263,7 @@ async fn a_token_that_fails_any_check_is_refused() {
             ..jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256)
         },
         &json!({ "aud": AUDIENCE, "iss": ISSUER, "exp": T0 + 600, "sub": OWNER_SUBJECT }),
-        &jsonwebtoken::EncodingKey::from_secret(TEST_KEY_N.as_bytes()),
+        &jsonwebtoken::EncodingKey::from_secret(TEST_KEY_N.as_bytes()).unwrap(),
     )
     .unwrap();
     assert_eq!(me(&running, hs256).await, 403, "a token that is not RS256");
