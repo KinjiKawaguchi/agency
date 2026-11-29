@@ -39,6 +39,7 @@ async fn started(alice: &Running) -> AccountKey {
     body.root.pending = Some(PendingRoot {
         public_key: Some(AccountKey::from_seed([0x32; 32]).public()),
         recovery: None,
+        sequencer: None,
     });
     let start = Signed::sign(Kind::Org, body, id("alice"), &words).unwrap();
     orgs::receive(&alice.node, start).await.unwrap();

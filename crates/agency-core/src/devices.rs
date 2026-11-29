@@ -231,8 +231,8 @@ pub async fn accept_device_change(
     // Anyone can send a device change, so the signature is checked before the write lock, which only a
     // change a key of the org signed waits for. The org is read again under the lock.
     signed_device_change(node, org, &signed)?;
-    let _guard = node.write_lock().lock().await;
     let _versions = crate::orgs::hold_versions(node, org)?;
+    let _guard = node.write_lock().lock().await;
     let current = signed_device_change(node, org, &signed)?;
     if !is_root(node, &current) {
         return Err(Error::new(

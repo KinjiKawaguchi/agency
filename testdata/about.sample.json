@@ -38,6 +38,8 @@
     "orgChart",
     "tickets",
     "prioritize",
-    "deviceCustody"
+    "agentMessages",
+    "deviceCustody",
+    "unitKeys"
   ]
 }

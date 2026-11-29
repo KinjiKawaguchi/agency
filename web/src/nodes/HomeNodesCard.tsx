@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useI18n } from '../i18n'
 import { isNativeApp, parseNodeAddress, withNode, withoutNode, withSelfLabel, MAX_NODE_LABEL } from './homeNodes'
 import { useHomeNodes } from './useHomeNodes'
+import '../i18n/areas/devicesPage'
 
 const REASONS = ['empty', 'not-an-address', 'needs-https', 'has-credentials'] as const
 
@@ -17,7 +18,7 @@ export function HomeNodesCard() {
   const [address, setAddress] = useState('') /* stand-in-ok(device): a form the viewer fills in */
   const [problem, setProblem] = useState<(typeof REASONS)[number] | null>(null)
   if (isNativeApp()) return null
-  const text = t.devices.homeNodes
+  const text = t.devicesPage.homeNodes
   const selfOrigin = window.location.origin
 
   const add = (event: FormEvent): void => {
@@ -32,7 +33,7 @@ export function HomeNodesCard() {
 
   return (
     <section className="device-card" aria-labelledby="home-nodes">
-      <h2 className="sub-head" id="home-nodes">{text.title}</h2>
+      <h2 className="sub-head" id="home-nodes">{t.devices.homeNodeTitle}</h2>
       <p className="muted">{text.intro}</p>
       <label className="device-field">
         <span>{text.thisNode}</span>

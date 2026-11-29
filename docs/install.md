@@ -619,6 +619,13 @@ Once the org is in units:
 - `agent-add --org acme --agent app-lead --label "App lead" [--unit app]`, `agent-set` and `agent-remove` change the org's AI agents. An agent has no key, no account and no devices: it signs and answers nothing. One that heads a unit or the org is kept until another head is named.
 - `org-head --org acme --head alice` names the org's head, and `--none` leaves it to the root's person.
 - A head is a person or an agent of the org. It decides nothing: it shows who reports to whom on the org chart.
+- A delegation lets a member sign the changes below a unit with a key of their own, without the root key each time (agency#684):
+  - `sequencer-key-set --org acme` makes the org's sequencer key on the root's node, and names it in a version. The node marks each version a unit's key signs with it, unattended and without the root key. It is kept in a file of its own (`~/.config/agency/sequencer-keys/`, readable by your user only), never in the data directory, an export or a backup. That is the default on Linux only. On macOS the command refuses, because any program of your user could read the file, unless you set `AGENCY_SEQUENCER_KEYS_IN_FILES=1`.
+  - `unit-key-set --org acme --unit dev --account bob --public-key <key> --units 20 --agents 20` delegates `dev` to bob's key. The two numbers are the most units below `dev`, and agents in it, that a version his key signs may have. `unit-key-remove` takes the delegation away in a version.
+  - `unit-key-suspend --org acme --unit dev` makes the root's node mark nothing that key signs, at once and with no version, for a key that may be lost; `unit-key-resume` undoes it.
+  - Removing a member or a unit that a delegation names is refused until the delegation is removed.
+  - On the member's own node, `unit-key-create --org acme --unit dev` makes the key and prints its public key, for `unit-key-set` on the root's node. It is kept as a root key is, and the prompt names the change each time, removals always. In the keychain (`rootKeys: keychain`) each signature asks for your presence. In files it signs without asking, whenever a program of your OS user asks, so the command says so, and on a system other than Linux it refuses unless you set `AGENCY_UNIT_KEYS_IN_FILES=1`.
+  - `unit-apply --org acme --unit dev --file changes.json` then signs a list of changes below `dev` with that key, in the same file format as `org-apply`, and sends it to the root's node. The root's node marks it and sends it out, with no root key and no prompt on its side. If the root's node has a newer version, your node takes it and signs the change again once. A root's node of an older release answers that it does not take it.
 - `dept-add`, `dept-set`, `dept-remove`, `team-add`, `team-dept`, `team-set`, `team-move`, `team-plan` and `team-remove` keep working on both shapes. In units a team may be put under another team (`team-dept --dept <a team's id>`).
 - `org-apply --org acme --file changes.json` applies a list of changes as one version, for a later reorganization: all of it or nothing, so one change the org refuses writes nothing. The file is JSON; a field you leave out stays as it is, and `null` clears it (a new unit or agent needs its `label`; a unit that a harness runs can change its label, parent and head, and `team-move` says where it runs):
 
@@ -782,7 +789,7 @@ The node's answers, in the browser or with `curl`, say what went wrong in their 
 
 ## The team runtime
 
-The node never reads the harness's files. For each team, it runs the team's runtime command (`<scrum> runtime`, with `SCRUM_STATE_DIR` set to the team's state directory) and talks to it in agency-runtime/1; see [protocol.md](protocol.md#agency-runtime1).
+The node never reads the harness's files, except for `agency talk-check` (below), which only reads them. For each team, it runs the team's runtime command (`<scrum> runtime`, with `SCRUM_STATE_DIR` set to the team's state directory) and talks to it in agency-runtime/1; see [protocol.md](protocol.md#agency-runtime1).
 Set up the harness by its own instructions. What the node needs from it:
 
 - A command that answers agency-runtime/1: `describe`, `view`, and `decide`, and `tokenUsage` for the costs screen. Each call must answer within 20 seconds.
@@ -791,3 +798,28 @@ Set up the harness by its own instructions. What the node needs from it:
 - Requests for you leave `to` out or set it to `owner`. In an org where you are the only member, every request is yours. A participant waiting on you has `waitingOn` set to `{ "kind": "person", "person": "owner" }`.
 
 While it runs, the node asks the runtime for the team's view every 30 seconds and each time a page reads the team, so `view` should be cheap.
+
+### Before messages to a team's agents are turned on
+
+`agency talk-check --org acme --team app`, on the team's node and then on your home node, runs the checks to make before the first message to the team's agents, and changes nothing. Each line says `passed`, `FAILED` with what to do, `not here` with where it can be checked, or `by hand` for a step no program can make for you. The command fails when any check fails.
+
+- **The team's `talk`:** left out (hardware keys only), or `["hardware"]`. A `by hand` line says how to stop messages to the team at once. Try that once before the first real message.
+- **By hand, on the live machines:**
+  - restart every member's session after `scrum install`;
+  - one round from the phone (the frame in the agent's session, and the reply back);
+  - a reply holding a made-up token-shaped string, shown as held;
+  - a message from a browser, shown as not delivered with the custody reason;
+  - a message to an agent that is away, shown as expired after an hour.
+- **The root key:** in the keychain, asking for your presence, and not this node's account key. This is checked on the root's node. And **your phone**, added as a `hardware` device, with its pairing code to compare on the phone.
+- **The harness, as this node finds it itself:**
+  - the paths come from the team's `SCRUM_STATE_DIR` (or `~/.claude/scrum`) and `SCRUM_RUNTIME_SOCKET` (or `.runtime.sock` in the harness's package);
+  - `runtime.talk` is read from its `config.json`;
+  - both are compared with what the team's runtime answers (`talkSettings`), so a runtime that answers for another team fails;
+  - a harness too old to answer `talkSettings` fails, and the lines of its `config.json` say `not here` until it answers, since nothing confirms it reads the file as written here.
+  
+  The pins must be this node's trusted root key and the team's owner, org and team, with `custody` left at `["hardware"]`.
+- **The guard:** in each Claude Code `settings.json` the harness installs into (its `claudeConfigDirs`, or `SCRUM_SETTINGS`), the harness's PreToolUse hook names `Edit`, `Write`, `MultiEdit` and `NotebookEdit`.
+- **The harness's package:** where it checks every message. Every file and directory in it is this user's and not writable by the group or others. On a machine whose umask is 002, a fresh clone fails this until you `chmod -R go-w` it. A link out of the package is followed, and a directory it leads to is walked too.
+- **The directories above** the harness's package, its state directory and this node's data directory, up to `/`, both on the path as configured and on the one its links resolve to: each is yours or root's, and none is writable by the group or others unless it has the sticky bit (as `/tmp` does), since whoever can write one can put another directory in its place.
+- **Permissions:** this node's data directory, the harness's state directory, `talk/` and the socket's directory are 0700, and `config.json` and the socket are 0600 (or stricter: only a bit for the group or others fails), each this user's. A link is followed and its target judged. A `talk/` not made yet, or a socket while no runtime server runs, is said rather than failed.
+- **Versions:** this node's release, and every other node of the org's as this node last read it (`agency sync`), with whether each lists `agentMessages`.

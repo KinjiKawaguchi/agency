@@ -8,7 +8,7 @@ import { createMockTelemetry, type KeptSample } from './telemetry'
 import { createMockWebPush, idOf } from './webPush'
 import type { ClaimState } from '../claim/provisional'
 import { createMockClaim, type MockClaimOptions } from './claim'
-import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource } from '../api/clientApi.ts'
+import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, Message, MessageResult, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource } from '../api/clientApi.ts'
 import type { HeldChange } from '../rootchange/changes'
 import { sampleTeamView, type AnswerWith, type TeamView } from '../api/teamview.ts'
 import { createMockDevices, isRefusal } from './devices.ts'
@@ -44,6 +44,8 @@ export interface MockNode {
   telemetry: () => readonly KeptSample[]
   /** The node comes to know how a browser's push service answered: when it last took a notice, and when it last did not. */
   recordPushDelivery: (id: string, delivery: Pick<PushSubscription, 'lastSucceededAt' | 'lastFailure'>) => void
+  /** Messages to agents that were taken, oldest first. */
+  messages: () => readonly Signed<Message>[]
   /** Envelopes that were accepted, oldest first. */
   envelopes: () => readonly Signed<Envelope>[]
   /** Starts the node again: its write token changes, as it does each time the real node starts, and a page that holds the old one is refused. */
@@ -110,6 +112,10 @@ type MockNodeOptions = FeatureOptions & {
   nothingWaiting?: boolean
   /** True for a node that ties a push registration to the device it names (the capability `pushDevice`): it takes `device` on a registration and drops the registrations of a device that is removed. Otherwise a registration that names one is refused as an unknown field, as an older node does. */
   pushDevice?: boolean
+  /** What a message is answered when it is taken: `queued` (202, the default) or `delivered` (200). Needs `conversations`. */
+  messageOutcome?: 'queued' | 'delivered'
+  /** A refusal (409) with this reason for every new message. Needs `conversations`. */
+  refuseMessagesWith?: string
   /** True for a node that takes a priority decision (the capability `prioritize`): the envelope kind `prioritize` answers no request, and the log keeps it. Otherwise the node refuses the kind, as an older node does. */
   prioritize?: boolean
   /** A node with the evaluation also serves where a team's tokens went by work type (`GET /api/orgs/{org}/effort`) and says so with the `effort` capability; `false` makes it a node without it: not listed, and the route answers 404. */
@@ -174,6 +180,7 @@ const ORG_PATH = /^\/api\/orgs\/([^/]+)$/
 const OUTCOMES_PATH = /^\/api\/orgs\/([^/]+)\/outcomes(\/readings|\/observations)?$/
 const EVALUATION_PATH = /^\/api\/orgs\/([^/]+)\/(evaluation|effort)$/
 const TEAM_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/(view|usage|activity|envelopes)$/
+const MESSAGES_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/messages$/
 /** What the mock node says about itself: the capabilities it has by its options, as `testdata/about.sample.json` names them. */
 const aboutOf = (options: FeatureOptions & { webPush?: boolean; pushDevice?: boolean; effort?: boolean; prioritize?: boolean }): About => ({
   node: '0.4.0',
@@ -197,6 +204,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   let writeToken = MOCK_TOKEN
   let readsOfEvaluation = 0
   let accepted: readonly Signed<Envelope>[] = []
+  let sentMessages: readonly Signed<Message>[] = []
   let pushTokenEntries: ReadonlyArray<PushToken> = []
   let log: readonly DecisionEntry[] = options.earlierDecisions === false || options.guest !== undefined ? [] : earlierDecisions(now)
 
@@ -295,6 +303,22 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
       ...log,
     ]
     return json({ outcome, ...(outcome === 'queued' ? { message: 'Its node is not reachable right now.' } : {}) } satisfies DecisionResult)
+  }
+
+  /** `POST .../messages`: the node checks the signed message as the real one does, keeps it, and answers where it is (202 `queued`, or 200 `delivered`). */
+  const sendMessage = async (request: Request, org: string, team: string): Promise<Response> => {
+    const write = await readWrite(request)
+    if (write instanceof Response) return write
+    const body = write.body as { message?: Signed<Message> } | null
+    if (typeof body !== 'object' || body === null || body.message === undefined) return failure(400, 'The message body is malformed.')
+    const refusal = await devices.checkMessage(org, team, body.message)
+    if (refusal !== undefined) return failure(refusal.status, refusal.message)
+    const known = sentMessages.find((one) => one.body.id === body.message?.body.id)
+    if (known !== undefined && JSON.stringify(known) !== JSON.stringify(body.message)) return failure(409, 'Another message was taken under this id.')
+    if (known === undefined && options.refuseMessagesWith !== undefined) return failure(409, options.refuseMessagesWith)
+    if (known === undefined) sentMessages = [...sentMessages, body.message]
+    const outcome = options.messageOutcome ?? 'queued'
+    return json({ outcome } satisfies MessageResult, outcome === 'queued' ? 202 : 200)
   }
 
   const handleTeam = async (request: Request, url: URL, [, org = '', team = '', action = '']: RegExpExecArray): Promise<Response> => {
@@ -448,7 +472,9 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     const reported = telemetry.handle(request, url, () => readWrite(request))
     if (reported !== undefined) return reported
     if (url.pathname.startsWith(DEVICES_PATH)) return handleDevices(request, url)
-    const featured = answerOf(request, url, options, { now })
+    const messagesMatch = MESSAGES_PATH.exec(url.pathname)
+    if (messagesMatch !== null && request.method === 'POST' && options.conversations === true) return sendMessage(request, decodeURIComponent(messagesMatch[1] ?? ''), decodeURIComponent(messagesMatch[2] ?? ''))
+    const featured = answerOf(request, url, { ...options, sentMessages: () => sentMessages, messageOutcome: options.messageOutcome }, { now })
     if (featured !== undefined) return featured
     const orgMatch = ORG_PATH.exec(url.pathname)
     if (request.method === 'GET' && orgMatch) {
@@ -475,6 +501,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     },
     decisions: () => received,
     envelopes: () => accepted,
+    messages: () => sentMessages,
     pushTokens: () => pushTokenEntries.map(({ token, environment, label }) => ({ token, environment, label })),
     pushTokenEntries: () => pushTokenEntries,
     pushSubscriptions: () => webPush.subscriptions(),

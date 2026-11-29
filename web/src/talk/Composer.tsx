@@ -1,0 +1,157 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { conversationsQuery } from '../api/queries'
+import { SignInExpiredError } from '../api/session'
+import { useApi } from '../api/context'
+import { CannotSignError, useDeviceCustody, useSigningState } from '../device/useDecide'
+import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageText'
+import { useSignMessage } from '../device/useSignMessage'
+import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from '../desk/drafts'
+import { useI18n } from '../i18n'
+import { isMessageIn, messageKey } from '../outbox/entry'
+import { useOutbox } from '../outbox/OutboxProvider'
+import { useToast } from '../shared/Toasts'
+import { custodyNote } from './custodyNote'
+import './talk.css'
+import '../i18n/areas/talk'
+
+interface Props {
+  org: string
+  team: string
+  /** The agent's `talkWith`, as the node gave it. */
+  talkWith: string
+  /** The agent's label, as the owner sees it. */
+  label: string
+}
+
+/** What a draft of a conversation is filed under, which no request's draft is. */
+const draftKey = (org: string, team: string, talkWith: string): string => `talk:${org}:${team}:${talkWith}`
+
+/**
+ * Where the owner writes to an agent. The words are kept as a draft on the device (a reload keeps them), trimmed and checked as the node and the harness check
+ * them before anything is signed, and signed by this device when the owner sends: Cmd or Ctrl and Enter, or the button. A plain Enter is a line break, and an Enter
+ * that confirms a Japanese conversion (a key event inside a composition) never sends. What is signed is kept in the outbox until the node has it; a message that is
+ * discarded comes back to the field.
+ */
+export function Composer({ org, team, talkWith, label }: Props) {
+  const { t, fmt } = useI18n()
+  const words = t.talk.composer
+  const outbox = useOutbox()
+  const toast = useToast()
+  const sign = useSignMessage()
+  const signing = useSigningState(org)
+  const custody = useDeviceCustody(org)
+  const api = useApi()
+  const list = useQuery(conversationsQuery(api))
+  const agent = list.data?.agents.find((one) => one.org === org && one.team === team && one.talkWith === talkWith)
+  // The page is offered only once the list is read, so what the list does not say of the agent is something the node did not say (or a list that failed to read).
+  const note = custodyNote(agent, custody)
+  const key = draftKey(org, team, talkWith)
+  const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
+  const [isSigning, setIsSigning] = useState(false)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const text = draftOf(drafts, key).text
+  useEffect(() => saveDrafts(drafts), [drafts])
+  // A message the owner gives up before the node took it comes back to the field, in front of what is there.
+  useEffect(
+    () =>
+      outbox.onDiscard((entry) => {
+        if (!isMessageIn(entry, org, team, talkWith)) return
+        // What comes back is what was signed, not a copy of it.
+        const signedText = entry.signed.body.text
+        setDrafts((now) => {
+          const current = draftOf(now, key).text
+          return withDraft(now, key, { text: current.trim() === '' ? signedText : `${signedText}\n\n${current}` })
+        })
+      }),
+    [outbox, org, team, talkWith, key],
+  )
+
+  const trimmed = text.trim()
+  const problem = messageTextProblem(text)
+  const used = [...trimmed].length
+  const canSend = problem === null && !isSigning && signing === 'ready'
+
+  const send = async (): Promise<void> => {
+    if (!canSend) return
+    setIsSigning(true)
+    try {
+      const signed = await sign({ org, team, to: talkWith, text: trimmed })
+      // Signed and kept: the words leave the field at once, and the outbox sends them, as many times as it takes.
+      outbox.enqueue({
+        kind: 'message',
+        id: signed.body.id,
+        org,
+        team,
+        itemKey: messageKey(org, team, signed.body.id),
+        itemTitle: words.messageTo(label),
+        text: signed.body.text,
+        draft: { text: signed.body.text, choice: null },
+        signed,
+        talkWith,
+        agentLabel: label,
+        createdAt: new Date().toISOString(),
+        attempts: 0,
+        phase: 'sending',
+      })
+      setDrafts((now) => withoutDraft(now, key))
+    } catch (failure) {
+      toast(failureOfSigning(t, failure), 'error')
+    } finally {
+      setIsSigning(false)
+      field.current?.focus()
+    }
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+    // A key event inside a composition confirms a conversion (keyCode 229 on some browsers); it is never a send.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault()
+      void send()
+    }
+  }
+
+  return (
+    <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
+      {note === undefined ? null : (
+        <p className="muted talk-custody" role="note">
+          {note.kind === 'off' ? words.custodyOff : note.kind === 'takes' ? words.custodyTakes(note.takes.map((one) => words.custodyNames[one]), words.custodyNames[note.own]) : note.own === 'file' ? words.custodyFile : words.custodyBrowser}
+        </p>
+      )}
+      {signing === 'unsupported' ? <p className="muted talk-cannot">{words.cannotUnsupported}</p> : null}
+      {signing === 'not-added' ? (
+        <p className="muted talk-cannot">
+          {words.cannotAdd} <Link to="/devices">{t.desk.paper.cannotSign.add}</Link>
+        </p>
+      ) : null}
+      <textarea
+        ref={field}
+        className="talk-field"
+        aria-label={words.field(label)}
+        placeholder={words.placeholder}
+        rows={3}
+        value={text}
+        onChange={(event) => setDrafts((now) => withDraft(now, key, { text: event.target.value }))}
+        onKeyDown={onKeyDown}
+        aria-invalid={problem === 'tooLong' || problem === 'hidden'}
+        aria-describedby="talk-composer-note"
+      />
+      <div className="talk-composer-row" id="talk-composer-note">
+        <span className={`muted talk-count${problem === 'tooLong' ? ' is-over' : ''}`}>{words.count(fmt.integer(used), fmt.integer(MAX_MESSAGE_CHARACTERS))}</span>
+        {problem === 'tooLong' ? <span className="talk-problem" role="alert">{words.tooLong(fmt.integer(MAX_MESSAGE_CHARACTERS))}</span> : null}
+        {problem === 'hidden' ? <span className="talk-problem" role="alert">{words.hidden}</span> : null}
+        <button className="btn primary" type="submit" disabled={!canSend}>
+          {isSigning ? words.sending : words.send}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function failureOfSigning(t: ReturnType<typeof useI18n>['t'], failure: unknown): string {
+  if (failure instanceof SignInExpiredError) return t.app.signInExpired.message
+  if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.talk.composer.cannotUnsupported : t.talk.composer.cannotAdd
+  return t.talk.composer.notSent(failure instanceof Error ? failure.message : String(failure))
+}

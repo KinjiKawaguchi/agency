@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n'
 import type { QueuedCount } from './queuedCount'
+import '../i18n/areas/devicesPage'
 
 interface Props {
   count: QueuedCount
@@ -14,7 +15,7 @@ interface Props {
  */
 export function QueuedDecisions({ count, isThisDevice, label }: Props) {
   const { t } = useI18n()
-  const words = t.devices.remove
+  const words = t.devicesPage.remove
   const { signedByDevice, notRecorded, byOthers, isAtLeast } = count
   if (signedByDevice + notRecorded + byOthers === 0) return null
   if (signedByDevice + byOthers === 0) return <p>{isThisDevice ? words.queuedHere(notRecorded, isAtLeast) : words.queuedOther(notRecorded, isAtLeast, label)}</p>

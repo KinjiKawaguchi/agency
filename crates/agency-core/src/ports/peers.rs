@@ -1,0 +1,164 @@
+//! Other nodes: what this node reads from and sends to the node a team or an org runs on.
+use crate::error::Result;
+use crate::read_auth::ReadAuth;
+use agency_proto::about::About;
+use agency_proto::activity::Activity;
+use agency_proto::effort::Effort;
+use agency_proto::evaluation::Evaluation;
+use agency_proto::org::{SignedOrg, Versions};
+use agency_proto::root_change::RootAnswer;
+use agency_proto::tickets::Tickets;
+use agency_proto::view::FederatedView;
+use agency_proto::{DeviceChange, Envelope, JoinRequest, Signed, TokenUsage};
+use async_trait::async_trait;
+
+/// Why another node did not accept a request.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PeerError {
+    /// The node answered with this HTTP status.
+    Status { status: u16, message: String },
+    /// The node could not be reached, or its answer could not be read.
+    Unreachable(String),
+}
+
+impl std::fmt::Display for PeerError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Status { status, message } => write!(f, "{message} ({status})"),
+            Self::Unreachable(message) => f.write_str(message),
+        }
+    }
+}
+
+/// What a node answered to a read of a team's view.
+#[derive(Clone, Debug)]
+pub enum ViewRead {
+    /// The answer, and the tag the node gave it, when it gave one.
+    Answer {
+        answer: Box<FederatedView>,
+        tag: Option<String>,
+    },
+    /// `304`: the answer the reader holds is still the one.
+    Unchanged,
+}
+
+/// How a request for an org definition proves it may read it.
+#[derive(Clone, Debug)]
+pub enum DefinitionAccess {
+    Signed(ReadAuth),
+    InviteCode(String),
+}
+
+/// Other nodes, over the federation routes (`/fed/v1`). `node` is the other node's origin.
+///
+/// The decorator that times these calls (`TimedPeers` in `agency-adapters`) must forward every method, so a
+/// method added here is added there too.
+#[async_trait]
+pub trait Peers: Send + Sync {
+    /// Reads a team's view. `have` is the tag of the answer the reader holds (`FederatedView::tag`), sent only to a
+    /// node that lists `viewUnchanged`: the node then answers `Unchanged` when it would answer with that.
+    async fn get_view(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+        have: Option<&str>,
+    ) -> Result<ViewRead, PeerError>;
+    async fn get_usage(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<TokenUsage, PeerError>;
+    /// The events of a team's activity after a time, from the node it runs on (`routes::activity`).
+    async fn get_activity(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Activity, PeerError>;
+    /// The reader's own entries of a team's conversations, from the node it runs on.
+    async fn get_conversations(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_proto::conversation::ConversationFeed, PeerError>;
+    /// A team's delivery evaluation, from the node it runs on.
+    async fn get_evaluation(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Evaluation, PeerError>;
+    /// A team's effort by work type, from the node it runs on.
+    async fn get_effort(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Effort, PeerError>;
+    /// A team's tickets, from the node it runs on.
+    async fn get_tickets(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Tickets, PeerError>;
+    /// What another node says about itself (`routes::about`), by a member's signed read.
+    async fn get_about(&self, node: &str, path: &str, auth: &ReadAuth) -> Result<About, PeerError>;
+    async fn get_definition(
+        &self,
+        node: &str,
+        path: &str,
+        access: &DefinitionAccess,
+    ) -> Result<SignedOrg, PeerError>;
+    /// The versions of an org's definition after one, by a signed read of `path` (`routes::versions`).
+    async fn get_versions(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Versions, PeerError>;
+    async fn post_envelope(
+        &self,
+        node: &str,
+        path: &str,
+        envelope: &Signed<Envelope>,
+    ) -> Result<(), PeerError>;
+    async fn post_definition(
+        &self,
+        node: &str,
+        path: &str,
+        doc: &SignedOrg,
+    ) -> Result<(), PeerError>;
+    /// Sends a version a unit's key signed to the root's node, which answers with it marked (agency#684).
+    async fn post_unit_version(
+        &self,
+        node: &str,
+        path: &str,
+        doc: &SignedOrg,
+    ) -> Result<SignedOrg, PeerError>;
+    /// Sends a member's message to an agent to the team's node.
+    async fn post_message(
+        &self,
+        node: &str,
+        path: &str,
+        message: &Signed<agency_proto::Message>,
+    ) -> Result<(), PeerError>;
+    /// Sends a device change to the root's node, which answers with the version it wrote, or holds it.
+    async fn post_device_change(
+        &self,
+        node: &str,
+        path: &str,
+        change: &Signed<DeviceChange>,
+    ) -> Result<RootAnswer, PeerError>;
+    async fn post_join(
+        &self,
+        node: &str,
+        path: &str,
+        request: &Signed<JoinRequest>,
+    ) -> Result<RootAnswer, PeerError>;
+    /// Asks the root's node for a join it holds, by its handle: still pending, or the version that signed it.
+    async fn get_join(&self, node: &str, path: &str) -> Result<RootAnswer, PeerError>;
+}

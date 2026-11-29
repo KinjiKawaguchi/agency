@@ -117,3 +117,53 @@ fn a_list_with_every_team_read_says_so_with_an_empty_unavailable() {
         "an empty list is said, never left out"
     );
 }
+
+#[test]
+fn a_view_answer_keeps_the_custodies_it_knows_and_says_them_only_with_may_message() {
+    use agency_proto::view::FederatedView;
+    use agency_proto::Custody;
+    let text = include_str!("../../../testdata/teamview.sample.json");
+    let mut answer =
+        serde_json::json!({ "view": serde_json::from_str::<serde_json::Value>(text).unwrap() });
+    answer["mayMessage"] = true.into();
+    answer["takesCustody"] = serde_json::json!(["hardware", "quantum", "browser"]);
+    let read: FederatedView = serde_json::from_value(answer.clone()).unwrap();
+    assert_eq!(
+        read.takes_custody,
+        [Custody::Hardware, Custody::Browser],
+        "a custody of a newer release is left out"
+    );
+    read.check_talk().unwrap();
+    answer["mayMessage"] = false.into();
+    let read: FederatedView = serde_json::from_value(answer.clone()).unwrap();
+    assert!(
+        read.check_talk().is_err(),
+        "takesCustody without mayMessage"
+    );
+    answer["mayMessage"] = true.into();
+    answer["takesCustody"] = serde_json::json!(["hardware", "hardware"]);
+    let read: FederatedView = serde_json::from_value(answer).unwrap();
+    assert!(read.check_talk().is_err(), "a custody twice");
+}
+
+#[test]
+fn a_view_answer_names_at_most_two_hundred_agent_parties_with_names_within_the_limits() {
+    use agency_proto::view::{AgentParty, FederatedView};
+    let text = include_str!("../../../testdata/teamview.sample.json");
+    let answer =
+        serde_json::json!({ "view": serde_json::from_str::<serde_json::Value>(text).unwrap() });
+    let mut read: FederatedView = serde_json::from_value(answer).unwrap();
+    let party = |name: String| AgentParty {
+        name,
+        id: agency_proto::Id::parse("lead").unwrap(),
+    };
+    read.agent_parties = (0..200).map(|n| party(format!("a{n}"))).collect();
+    read.check_agent_parties().unwrap();
+    read.agent_parties.push(party("one-more".into()));
+    assert!(read.check_agent_parties().is_err(), "201 entries");
+    read.agent_parties = vec![party("x".repeat(201))];
+    assert!(
+        read.check_agent_parties().is_err(),
+        "a name beyond the limit"
+    );
+}

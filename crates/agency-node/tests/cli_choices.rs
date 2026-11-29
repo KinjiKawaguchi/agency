@@ -317,3 +317,115 @@ fn root_sign_takes_no_answer_from_a_pipe_and_lists_the_key_it_would_sign() {
     assert_eq!(still.len(), 1, "the change still waits");
     assert_eq!(version(), before, "the org's version did not move");
 }
+
+#[test]
+fn status_names_a_team_whose_talk_setting_turned_its_messages_off() {
+    let root = TempDir::new().unwrap();
+    let dir = root.path().join("alice");
+    assert!(init(&dir, "alice", &[]).status.success());
+    let data = DataDir::new(dir.clone());
+    let mut config = config_of(&dir);
+    let team = agency_core::config::HostedTeam::new(
+        id("acme"),
+        id("app"),
+        id("alice"),
+        agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]),
+    )
+    .with_talk_custody(vec![agency_proto::Custody::File]);
+    config.teams = vec![team];
+    data.save_config(&config).unwrap();
+    let output = agency(&dir, &["status"], None);
+    assert!(
+        output.status.success(),
+        "the node opens: {}",
+        text(&output.stderr)
+    );
+    let said = text(&output.stdout);
+    assert!(
+        said.contains("Messages to its agents are off: teams acme/app talk.custody lists file"),
+        "{said}"
+    );
+}
+
+/// A device add held for the root, as a root key that asks for presence holds one, stating `custody`.
+fn held_add(
+    dir: &Path,
+    handle: &str,
+    label: &str,
+    custody: agency_proto::Custody,
+) -> agency_proto::AccountKey {
+    use agency_core::pending_root::{PendingRootChange, RootChange};
+    use agency_proto::{AccountKey, Device, DeviceChange, DeviceOp, Kind, Signed, Timestamp};
+    let key = AccountKey::generate();
+    let now = agency_proto::clock::format(agency_proto::clock::OffsetDateTime::now_utc());
+    let device = Device::new(
+        key.public().device_id(),
+        label.into(),
+        key.public(),
+        Timestamp::parse(&now).unwrap(),
+    )
+    .with_custody(custody);
+    let change = DeviceChange {
+        org: id("acme"),
+        account: id("alice"),
+        op: DeviceOp::Add {
+            device: Box::new(device),
+        },
+        at: Timestamp::parse(&now).unwrap(),
+    };
+    let signed = Signed::sign(Kind::Device, change, id("alice"), &key).unwrap();
+    let held = PendingRootChange {
+        id: handle.into(),
+        org: id("acme"),
+        received_at: now,
+        order: 1,
+        change: RootChange::Device {
+            change: Box::new(signed),
+        },
+        signed_version: None,
+    };
+    let opened = agency_node::open(
+        DataDir::new(dir.to_owned()),
+        agency_node::Overrides::default(),
+    )
+    .unwrap();
+    opened.node.store().put_pending_root(&held).unwrap();
+    key
+}
+
+#[test]
+fn root_sign_names_a_change_it_may_not_sign_and_still_offers_the_rest() {
+    let root = TempDir::new().unwrap();
+    let dir = root.path().join("alice");
+    assert!(init(&dir, "alice", &[]).status.success());
+    let org = agency(
+        &dir,
+        &["org-create", "--org", "acme", "--label", "Acme"],
+        None,
+    );
+    assert!(org.status.success(), "{}", text(&org.stderr));
+    held_add(&dir, "held-phone", "Phone", agency_proto::Custody::Hardware);
+    held_add(&dir, "held-cli", "CLI", agency_proto::Custody::File);
+
+    let output = agency(&dir, &["root-sign"], Some("y\n"));
+    assert!(
+        output.status.success(),
+        "the command does not fail: {}",
+        text(&output.stderr)
+    );
+    let said = text(&output.stdout);
+    assert!(
+        said.contains(
+            "Waits, not signed here: held-phone (it adds or removes a key held apart from files"
+        ),
+        "{said}"
+    );
+    assert!(
+        said.contains("Sign 1 change for acme: add device CLI for alice"),
+        "the rest is still offered: {said}"
+    );
+    assert!(
+        !said.contains("Sign 2 changes"),
+        "the custody change is in no prompt: {said}"
+    );
+}

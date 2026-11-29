@@ -135,6 +135,9 @@ pub async fn status(node: &Node, data: &DataDir) {
             team.runtime.command.join(" "),
             agency_adapters::runtime_releases::say(&releases, &team.org, &team.team)
         );
+        if let Some(problem) = team.talk_problem() {
+            println!("  Messages to its agents are off: {problem}");
+        }
     }
     warn_misplaced(node, |line| println!("{line}"));
     warn_unknown_addressees(node, |line| println!("{line}"));

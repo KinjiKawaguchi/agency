@@ -9,6 +9,7 @@ extension RouteTemplates {
         "GET /api/about",
         "GET /api/claim",
         "GET /api/claims",
+        "GET /api/conversations",
         "GET /api/decisions",
         "GET /api/devices",
         "GET /api/me",
@@ -24,6 +25,7 @@ extension RouteTemplates {
         "GET /api/orgs/{org}/outcomes/readings",
         "GET /api/orgs/{org}/teams/{team}/activity",
         "GET /api/orgs/{org}/teams/{team}/budget",
+        "GET /api/orgs/{org}/teams/{team}/conversations/{target}",
         "GET /api/orgs/{org}/teams/{team}/usage",
         "GET /api/orgs/{org}/teams/{team}/view",
         "GET /api/orgs/{org}/tickets",
@@ -38,6 +40,7 @@ extension RouteTemplates {
         "POST /api/devices/requests",
         "POST /api/orgs/{org}/outcomes/observations",
         "POST /api/orgs/{org}/teams/{team}/envelopes",
+        "POST /api/orgs/{org}/teams/{team}/messages",
         "POST /api/push/subscriptions",
         "POST /api/push/tokens",
     ]

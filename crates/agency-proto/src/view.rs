@@ -318,6 +318,46 @@ pub struct FederatedView {
     /// A request's `to` that names one of these is the reader's to answer. Left out when there is none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answers_for: Vec<AnswersFor>,
+    /// The reader owns the team on that node, so its node takes the reader's messages to the team's agents (left out
+    /// otherwise). The reader's home node cannot work it out, since the owner's runtime name need not be `owner`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub may_message: bool,
+    /// With `mayMessage`: the key custodies a device must have for the team's node to take its messages
+    /// (`talk.custody`, `["hardware"]` unless the team says otherwise). Left out while it takes none: the team's
+    /// setting is wrong, and messages to its agents are off.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "known_custodies"
+    )]
+    pub takes_custody: Vec<crate::org::Custody>,
+    /// The team's participants that are agents of the org (`agents[]` of a definition in units): the runtime name and
+    /// the org agent's id, ordered by name. Left out when there is none. The reader's home node keeps only the entries
+    /// its own copy of the definition lists as agents.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agent_parties: Vec<AgentParty>,
+}
+
+/// A participant of a team that is an agent of the org: its runtime name (a view's person `id`) and the org agent's id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AgentParty {
+    pub name: String,
+    pub id: Id,
+}
+
+/// The custodies a list names that this release knows: a newer node may name one more, which is left out (it is no
+/// custody this release's devices have) rather than making the whole answer unreadable.
+fn known_custodies<'de, D>(deserializer: D) -> Result<Vec<crate::org::Custody>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let named: Vec<serde_json::Value> = Vec::deserialize(deserializer)?;
+    Ok(named
+        .into_iter()
+        .filter_map(|one| serde_json::from_value(one).ok())
+        .collect())
 }
 
 impl FederatedView {
@@ -353,6 +393,31 @@ impl FederatedView {
             "an answersFor name",
             self.answers_for.iter().map(|one| &one.name),
         )
+    }
+
+    /// `agentParties`: at most `limits::PEOPLE` entries, each name within the limits.
+    pub fn check_agent_parties(&self) -> Result<(), String> {
+        at_most("agentParties", &self.agent_parties, limits::PEOPLE)?;
+        names(
+            "an agentParties name",
+            self.agent_parties.iter().map(|one| &one.name),
+        )
+    }
+
+    /// `takesCustody` comes only with `mayMessage`, and names each custody once.
+    pub fn check_talk(&self) -> Result<(), String> {
+        if !self.may_message && !self.takes_custody.is_empty() {
+            return Err("takesCustody without mayMessage".into());
+        }
+        let named = &self.takes_custody;
+        if named
+            .iter()
+            .enumerate()
+            .any(|(at, one)| named[..at].contains(one))
+        {
+            return Err("a custody named twice in takesCustody".into());
+        }
+        Ok(())
     }
 }
 

@@ -7,11 +7,14 @@ use crate::node::Node;
 use crate::orgs::load;
 use agency_proto::clock::{self, OffsetDateTime};
 pub use agency_proto::history::{HistoryEntry, SignatureCheck};
-use agency_proto::org::SignedOrg;
+use agency_proto::org::{verify_successor, SignedOrg, Succession};
 use agency_proto::{Id, Kind};
 
 /// Which key of `before` (or, for the first version, of the version itself) signed `doc`.
 fn signer_of(before: Option<&SignedOrg>, doc: &SignedOrg) -> Option<String> {
+    if let (Some(unit), Some(before)) = (&doc.unit, before) {
+        return unit_signer_of(before, doc, unit);
+    }
     let root = &before.unwrap_or(doc).body.root;
     if doc.verify(Kind::Org, &root.public_key) {
         return Some(format!("root key {}", root.public_key.fingerprint()));
@@ -20,6 +23,24 @@ fn signer_of(before: Option<&SignedOrg>, doc: &SignedOrg) -> Option<String> {
         .as_ref()
         .filter(|key| doc.verify(Kind::Org, key))
         .map(|key| format!("recovery key {}", key.fingerprint()))
+}
+
+/// A version a unit's key signed is read with the whole rule: the key, the mark, and what that key may change.
+fn unit_signer_of(before: &SignedOrg, doc: &SignedOrg, unit: &Id) -> Option<String> {
+    let is_taken = verify_successor(before, doc) == Ok(Succession::Unit { unit: unit.clone() });
+    let delegation = before
+        .body
+        .root
+        .delegations
+        .iter()
+        .find(|one| &one.unit == unit)?;
+    is_taken.then(|| {
+        format!(
+            "{}, with key {} of unit {unit}, marked by the root's node",
+            delegation.account,
+            delegation.public_key.fingerprint()
+        )
+    })
 }
 
 /// The entry of `doc`, given the last version before it that this node keeps (`kept_before`).
