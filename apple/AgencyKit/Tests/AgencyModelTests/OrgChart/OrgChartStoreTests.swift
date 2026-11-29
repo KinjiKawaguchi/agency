@@ -110,18 +110,18 @@ struct OrgChartStoreTests {
     func focusing() async {
         let store = OrgChartStore(source: FakeChart(me: .success(oneOrg)), retry: .never)
         await store.refresh()
-        store.focus(on: "engineering")
+        store.go(to: ChartTarget(org: "acme", focus: .unit("engineering")))
         guard case .top(let kind, let name, let sub) = store.rows[0].content else { Issue.record("no top"); return }
         #expect([kind, name, sub ?? ""] == ["部署", "Engineering", "部長は Alice"])
         #expect(!store.isEmptyDepartment)
-        store.focus(on: "platform")
+        store.go(to: ChartTarget(org: "acme", focus: .unit("platform")))
         #expect(store.rows.count == 2)
-        store.focus(on: nil)
+        store.go(to: ChartTarget(org: "acme"))
         #expect(store.rows.count > 5)
         let many = OrgChartStore(source: FakeChart(me: .success(twoOrgs)), retry: .never)
         await many.refresh()
         many.choose("acme")
-        many.focus(on: "design")
+        many.go(to: ChartTarget(org: "acme", focus: .unit("design")))
         many.choose("lab")
         #expect(many.focus == nil)
     }
@@ -132,7 +132,7 @@ struct OrgChartStoreTests {
         source.set(definition: .success(OrgFixtures.definition(#"{"org":"acme","label":"Acme","departments":[{"id":"empty","label":"Empty","parent":null,"head":null}],"people":[],"teams":[]}"#)), for: "acme")
         let store = OrgChartStore(source: source, retry: .never)
         await store.refresh()
-        store.focus(on: "empty")
+        store.go(to: ChartTarget(org: "acme", focus: .unit("empty")))
         #expect(store.isEmptyDepartment)
     }
 
@@ -464,5 +464,174 @@ struct PeopleChartStoreTests {
         let store = OrgChartStore(source: source, retry: .never)
         await store.refresh()
         #expect(store.needsSignIn)
+    }
+}
+
+// MARK: The chart is one recursive view
+
+@MainActor
+@Suite("The org chart: a tap on a node roots the chart at it")
+struct ChartFocusStoreTests {
+    private let chart = try! OrgChartSample.answer()
+    private let withTeams = try! JSONDecoder().decode(Me.self, from: Data(#"""
+    {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[{"id":"acme","label":"Acme","isRoot":true,"teams":[{"id":"app","label":"App","location":"local","viewer":"owner"}]}]}
+    """#.utf8))
+
+    /// A node that gives the chart in units.
+    private func inUnits(_ me: Me? = nil) -> FakeChart {
+        let source = FakeChart(me: .success(me ?? withTeams))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(chart), for: "acme")
+        return source
+    }
+
+    /// A node that does not: the chart is drawn from the org's definition.
+    private func inDepartments() -> FakeChart {
+        let source = FakeChart(me: .success(withTeams))
+        source.set(about: .success(About(capabilities: [])))
+        return source
+    }
+
+    private func read(_ source: FakeChart) async -> OrgChartStore {
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        return store
+    }
+
+    private func labels(_ store: OrgChartStore) -> [String] { store.crumbs.map(\.label) }
+
+    @Test("in units: the org, then a department, then a team, then back up the breadcrumb, each the root of the same chart")
+    func orgDepartmentTeamBack() async throws {
+        let store = await read(inUnits())
+        #expect(store.focus == nil && store.crumbs.isEmpty && store.drawing?.root.role == .organization && store.title == "Acme の組織")
+
+        store.go(to: ChartTarget(org: "acme", focus: .unit("dev")))
+        #expect(store.drawing?.root.role == .department && store.drawing?.root.label == "Development" && store.title == "Development")
+        #expect(store.drawing?.areas.map(\.id) == ["app", "web"])
+        #expect(labels(store) == ["Acme", "Product", "Development"] && store.crumbs.map(\.isHere) == [false, false, true])
+
+        store.go(to: ChartTarget(org: "acme", focus: .unit("web")))
+        #expect(store.drawing?.root.role == .team && store.drawing?.areas.isEmpty == true)
+        #expect(store.drawing?.orgNodes.map(\.id) == ["web/dev-lead", "web/carol"], "a team's children are its people and its agents")
+        #expect(labels(store) == ["Acme", "Product", "Development", "Web"])
+
+        store.open(try #require(store.crumbs.dropLast().last))
+        #expect(store.focus == .unit("dev") && store.drawing?.root.label == "Development")
+        store.open(try #require(store.crumbs.first))
+        #expect(store.focus == nil && store.crumbs.isEmpty && store.drawing?.root.role == .organization)
+        #expect(store.drawing?.areas.map(\.id) == ["product"], "back at the whole org, the whole chart")
+    }
+
+    @Test("in units a team is a unit: a focus on a team names the unit, and the focus is kept when the chart is read again")
+    func teamIsAUnitAndFocusIsKept() async {
+        let store = await read(inUnits())
+        store.go(to: ChartTarget(org: "acme", focus: .team("web")))
+        #expect(store.drawing?.root.role == .team && store.drawing?.root.label == "Web")
+        await store.refresh()
+        #expect(store.focus == .team("web") && store.drawing?.root.label == "Web" && labels(store).last == "Web")
+    }
+
+    @Test("a node the org does not have says so, draws nothing but the way back, and the way back is the org")
+    func missingInUnits() async {
+        let store = await read(inUnits())
+        store.go(to: ChartTarget(org: "acme", focus: .unit("nowhere")))
+        #expect(store.isFocusMissing && store.drawing == nil && store.title == "Acme の組織")
+        #expect(labels(store) == ["Acme"])
+        store.go(to: ChartTarget(org: "acme"))
+        #expect(!store.isFocusMissing && store.drawing?.root.role == .organization)
+    }
+
+    @Test("a focus asked before the chart is read says nothing is missing, and draws it when it arrives")
+    func focusBeforeTheChart() async {
+        let source = inUnits()
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        source.set(chart: .success(chart), for: "acme")
+        store.go(to: ChartTarget(org: "acme", focus: .unit("app")))
+        await store.refresh()
+        #expect(!store.isFocusMissing && store.drawing?.root.label == "App" && store.drawing?.root.role == .team)
+    }
+
+    @Test("in departments: the org, then a department, then a team, then back; a team's own are its agents under its box")
+    func inDepartmentsOrgDepartmentTeamBack() async throws {
+        let store = await read(inDepartments())
+        #expect(store.chartState == .unavailable && store.focus == nil && store.crumbs.isEmpty)
+
+        store.go(to: ChartTarget(org: "acme", focus: .unit("engineering")))
+        #expect(store.title == "Engineering" && labels(store) == ["Acme", "Engineering"])
+        guard case .top(let kind, let name, _) = store.rows[0].content else { Issue.record("no top"); return }
+        #expect([kind, name] == ["部署", "Engineering"])
+
+        store.go(to: ChartTarget(org: "acme", focus: .team("app")))
+        #expect(store.title == "App" && labels(store) == ["Acme", "Engineering", "App"])
+        guard case .focusedTeam(let team) = store.rows[0].content else { Issue.record("no team at the top"); return }
+        #expect(team.id == "app")
+        let below = Array(store.rows.dropFirst())
+        #expect(!below.isEmpty && below.allSatisfy { if case .agent = $0.content { $0.depth == 1 && $0.target == nil } else { false } })
+        #expect(below.count == team.agents.count)
+
+        store.open(try #require(store.crumbs.dropLast().last))
+        #expect(store.focus == .unit("engineering") && store.drawing == nil)
+        store.open(try #require(store.crumbs.first))
+        #expect(store.focus == nil && store.crumbs.isEmpty && store.rows.count > 5)
+    }
+
+    @Test("in departments a node the org does not have is missing too, a department is not a team, and a team is not a department")
+    func missingInDepartments() async {
+        let store = await read(inDepartments())
+        for missing in [ChartFocus.unit("nowhere"), .team("nowhere"), .team("engineering"), .unit("app")] {
+            store.go(to: ChartTarget(org: "acme", focus: missing))
+            #expect(store.isFocusMissing, "\(missing)")
+            #expect(labels(store) == ["Acme"], "\(missing)")
+        }
+        store.go(to: ChartTarget(org: "acme"))
+        #expect(!store.isFocusMissing)
+    }
+
+    @Test("a row of the chart of every org goes to its node: an org, a department, a team; a person goes nowhere")
+    func rowsHaveTargets() async {
+        let store = await read(inDepartments())
+        let source = FakeChart(me: .success(try! JSONDecoder().decode(Me.self, from: Data(#"""
+        {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[{"id":"acme","label":"Acme","isRoot":true,"teams":[{"id":"app","label":"App","location":"local","viewer":"owner"}]},{"id":"lab","label":"Lab","isRoot":true,"teams":[]}]}
+        """#.utf8))))
+        let all = await read(source)
+        #expect(all.isAll)
+        let targets = all.rows.compactMap(\.target)
+        #expect(targets.contains(ChartTarget(org: "acme")) && targets.contains(ChartTarget(org: "lab")))
+        #expect(targets.contains(ChartTarget(org: "acme", focus: .unit("engineering"))) && targets.contains(ChartTarget(org: "acme", focus: .team("app"))))
+        #expect(all.rows.allSatisfy { row in if case .person = row.content { row.target == nil } else { true } })
+        #expect(store.rows.compactMap(\.target).contains(ChartTarget(org: "acme", focus: .team("app"))))
+
+        all.go(to: ChartTarget(org: "acme", focus: .team("app")))
+        #expect(!all.isAll && all.org?.id == "acme" && all.focus == .team("app"))
+        await all.chartSettled()
+        #expect(labels(all) == ["Acme", "Engineering", "App"], "the choice of org above says which org it is")
+        all.open(all.crumbs[0])
+        #expect(!all.isAll && all.focus == nil && all.crumbs.isEmpty)
+        all.choose(OrgChartStore.all)
+        #expect(all.isAll && all.crumbs.isEmpty)
+    }
+
+    @Test("an org the account does not have is not gone to, and choosing another org leaves the focus behind")
+    func otherOrgs() async {
+        let store = await read(inUnits())
+        store.go(to: ChartTarget(org: "acme", focus: .unit("dev")))
+        store.go(to: ChartTarget(org: "elsewhere", focus: .unit("x")))
+        #expect(store.focus == .unit("dev") && store.org?.id == "acme")
+        store.choose("acme")
+        #expect(store.focus == nil)
+    }
+
+    @Test("folding all below a focus folds what is drawn and keeps what is not, and opening all does the same")
+    func foldingBelowTheFocus() async {
+        let store = await read(inUnits())
+        store.toggleFold("studio")
+        store.go(to: ChartTarget(org: "acme", focus: .unit("dev")))
+        store.foldAll(true)
+        #expect(store.drawing?.isAllFolded == true && store.drawing?.folded == ["app", "web"])
+        store.foldAll(false)
+        #expect(store.drawing?.isNoneFolded == true)
+        store.go(to: ChartTarget(org: "acme"))
+        #expect(store.drawing?.folded == ["studio"], "what was folded outside the focus stays folded")
     }
 }

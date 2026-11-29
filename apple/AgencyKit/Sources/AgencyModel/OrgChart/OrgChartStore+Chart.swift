@@ -25,10 +25,10 @@ extension OrgChartStore {
         return state != .unavailable
     }
 
-    /// The chart of the org drawn, with its units folded as they are.
+    /// The chart of the org drawn, rooted at the focus, with its units folded as they are. `nil` until the chart is read, and for a focus the org does not have.
     public var drawing: ChartDrawing? {
-        guard case .ready(let chart)? = chartState else { return nil }
-        return ChartDrawing(chart, folded: folds[chart.org] ?? [])
+        guard case .ready(let chart)? = chartState, !isFocusMissing else { return nil }
+        return ChartDrawing(chart, folded: folds[chart.org] ?? [], focus: focus?.id)
     }
 
     /// Folds a unit of the org drawn, or opens it when it is folded.
@@ -39,10 +39,12 @@ extension OrgChartStore {
         folds[chart.org] = folded
     }
 
-    /// Folds every unit that has something in it, or opens them all.
+    /// Folds every unit below the root that has something in it, or opens them all. What is not drawn keeps how it was.
     public func foldAll(_ isFolded: Bool) {
-        guard case .ready(let chart)? = chartState else { return }
-        folds[chart.org] = isFolded ? Set(ChartDrawing(chart, folded: []).foldable) : []
+        guard case .ready(let chart)? = chartState, !isFocusMissing else { return }
+        let drawn = Set(ChartDrawing(chart, folded: [], focus: focus?.id).foldable)
+        let before = folds[chart.org] ?? []
+        folds[chart.org] = isFolded ? before.union(drawn) : before.subtracting(drawn)
     }
 
     /// Waits for the read that `choose` started, for a test.

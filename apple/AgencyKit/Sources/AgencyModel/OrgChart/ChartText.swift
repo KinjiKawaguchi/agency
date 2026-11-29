@@ -58,12 +58,22 @@ public struct ChartAreaText: Equatable, Sendable {
     public let summary: String
 
     public init(_ area: ChartArea) {
-        isTeam = area.unit.team != nil
+        self.init(unit: area.unit, head: area.head, runtimeLeadLabel: area.runtimeLeadLabel)
+    }
+
+    /// The unit the chart is rooted at reads as an area does; the org the chart is rooted at has no such text.
+    public init?(_ root: ChartRoot) {
+        guard let unit = root.unit else { return nil }
+        self.init(unit: unit, head: root.head, runtimeLeadLabel: root.runtimeLeadLabel)
+    }
+
+    private init(unit: ChartUnit, head: (role: ChartRole, label: String)?, runtimeLeadLabel: String?) {
+        isTeam = unit.team != nil
         kind = isTeam ? Ja.OrgChart.team : Ja.OrgChart.department
-        head = area.head.map { Ja.OrgChart.People.head($0.role.word, $0.label) } ?? Ja.OrgChart.People.noHead
-        holds = Ja.OrgChart.People.holds(people: area.unit.holds.people, agents: area.unit.holds.agents)
-        waiting = area.unit.waiting.map(Ja.OrgChart.People.waiting)
-        runtimeLead = area.runtimeLeadLabel.map(Ja.OrgChart.People.runtimeLead)
-        summary = [area.unit.label, kind, head, holds, waiting, runtimeLead].compactMap { $0 }.joined(separator: "、")
+        self.head = head.map { Ja.OrgChart.People.head($0.role.word, $0.label) } ?? Ja.OrgChart.People.noHead
+        holds = Ja.OrgChart.People.holds(people: unit.holds.people, agents: unit.holds.agents)
+        waiting = unit.waiting.map(Ja.OrgChart.People.waiting)
+        runtimeLead = runtimeLeadLabel.map(Ja.OrgChart.People.runtimeLead)
+        summary = [unit.label, kind, self.head, holds, waiting, runtimeLead].compactMap { $0 }.joined(separator: "、")
     }
 }
