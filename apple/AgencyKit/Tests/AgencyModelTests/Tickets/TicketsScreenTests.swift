@@ -70,6 +70,10 @@ struct TicketsScreenTests {
         #expect(OrganizationPage.shown(.tickets, isTicketsAvailable: false) == .orgChart)
         #expect(OrganizationPage.shown(.tickets, isTicketsAvailable: true) == .tickets)
         #expect(OrganizationPage.shown(.people, isTicketsAvailable: false) == .people)
+        #expect(OrganizationPage.pages(isTicketsAvailable: true, isTalkAvailable: true) == [.orgChart, .tickets, .people, .talk])
+        #expect(OrganizationPage.pages(isTicketsAvailable: false, isTalkAvailable: true) == [.orgChart, .people, .talk])
+        #expect(OrganizationPage.shown(.talk, isTicketsAvailable: true) == .orgChart, "a talk that is not on offer is not shown")
+        #expect(OrganizationPage.shown(.talk, isTicketsAvailable: false, isTalkAvailable: true) == .talk)
     }
 
     @Test("an org read now has no notice; one read before says when and why it was not read again; one never read says why, and is not empty")
