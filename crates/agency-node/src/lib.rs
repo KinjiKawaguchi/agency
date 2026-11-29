@@ -3,6 +3,7 @@
 //! the web client with its Client API.
 pub mod background;
 pub mod budget;
+pub mod build_info;
 pub mod conversation_reads;
 pub mod export;
 use agency_adapters::access::{
@@ -273,6 +274,9 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         }),
     };
     let node = Arc::new(Node::open(ports, key)?);
+    if let Some(build) = build_info::build() {
+        node.set_build(build);
+    }
     agency_core::connectors::check_units(&node).map_err(anyhow::Error::msg)?;
     Ok(Opened {
         node,
