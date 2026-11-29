@@ -44,6 +44,26 @@ struct PeopleChartSnapshotTests {
         check("people-chart-folded", folded: Set(sample().units.map(\.id)))
     }
 
+    private func checkRooted(_ name: String, at unit: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        let drawing = ChartDrawing(sample(), folded: [], focus: unit)
+        let pages = ChartTeamPages(openPeople: {}, openDesk: {}, openResults: {})
+        for scheme in [ColorScheme.light, .dark] {
+            let result = Snapshot.capture(name, PeopleChartView(drawing: drawing, teamPages: pages, onFocus: { _ in }), scheme: scheme)
+            #expect(!result.png.isEmpty, "\(name) was not drawn", sourceLocation: sourceLocation)
+            #expect(result.size.width == width, "\(name) is \(result.size.width) points wide, the screen is \(width)", sourceLocation: sourceLocation)
+        }
+    }
+
+    @Test("rooted at a department: its own cards, the units in it, no fold button on the root")
+    func rootedAtADepartment() {
+        checkRooted("people-chart-rooted-department", at: "dev")
+    }
+
+    @Test("rooted at a team: its people and agents as cards, and its pages as links on its heading")
+    func rootedAtATeam() {
+        checkRooted("people-chart-rooted-team", at: "web")
+    }
+
     @Test("long names and a deep nesting still fit the screen")
     func stress() {
         let long = "来年度のクラウド基盤をマネージドサービスへ全面的に移行する部門とそのチーム"

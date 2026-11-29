@@ -56,11 +56,30 @@ public struct ChartArea: Equatable, Sendable, Identifiable {
     }
 }
 
-/// What the chart draws, worked out from the node's answer: the org's own area with its nodes, the units as nested areas, and the lines of
-/// "reports to". The node has worked out who reports to whom; this only says where each person and agent is drawn.
+/// The node the chart is rooted at: the org, or the unit it is focused on.
+public struct ChartRoot: Equatable, Sendable {
+    public let role: ChartRole
+    public let label: String
+    /// The focused unit; `nil` when the chart is rooted at the org.
+    public let unit: ChartUnit?
+    /// The head of the focused unit, as the unit says, and who.
+    public let head: (role: ChartRole, label: String)?
+    /// The label of the lead the focused team's runtime names, when it is not the unit's head.
+    public let runtimeLeadLabel: String?
+
+    public static func == (left: ChartRoot, right: ChartRoot) -> Bool {
+        left.role == right.role && left.label == right.label && left.unit == right.unit && left.head?.role == right.head?.role
+            && left.head?.label == right.head?.label && left.runtimeLeadLabel == right.runtimeLeadLabel
+    }
+}
+
+/// What the chart draws, worked out from the node's answer: the root's own area with its nodes, the units as nested areas, and the lines of
+/// "reports to". The node has worked out who reports to whom; this only says where each person and agent is drawn. The root is the org, or the unit
+/// the chart is focused on: it is always open, and what is above it is not drawn.
 public struct ChartDrawing: Equatable, Sendable {
     public let orgLabel: String
-    /// The nodes of the org's own area: its head, and those the org put in no unit.
+    public let root: ChartRoot
+    /// The nodes of the root's own area: its head, and those the org put in no unit (for the org), or who sit in the unit (for a focused unit).
     public let orgNodes: [ChartNode]
     public let areas: [ChartArea]
     /// A line for each node where it sits that reports to someone drawn, to the manager's node in the nearest area above (or its own) in which they are
@@ -83,11 +102,13 @@ public struct ChartDrawing: Equatable, Sendable {
 
     /// - Parameters:
     ///   - folded: the ids of the units drawn folded.
-    public init(_ chart: OrgChartAnswer, folded: Set<String>) {
-        let layout = ChartLayout(chart)
+    ///   - focus: the unit the chart is rooted at; the org when it is `nil` or when the answer does not hold the unit.
+    public init(_ chart: OrgChartAnswer, folded: Set<String>, focus: String? = nil) {
+        let layout = ChartLayout(chart, focus: focus)
         orgLabel = chart.label
-        orgNodes = layout.cards(of: ChartLayout.org)
-        areas = layout.topUnits.map { layout.area($0, depth: 0, folded: folded, visited: []) }
+        root = layout.root
+        orgNodes = layout.cards(of: layout.rootArea)
+        areas = layout.topUnits.map { layout.area($0, depth: 0, folded: folded, visited: [layout.rootArea]) }
         lines = layout.lines(folded: folded)
         foldable = layout.foldable
         self.folded = folded.intersection(layout.foldable)
@@ -104,13 +125,17 @@ private struct ChartLayout {
     static let org = ""
 
     let chart: OrgChartAnswer
+    /// The area the drawing is rooted at: the org's, or a unit's.
+    let rootArea: String
+    /// The root and every area below it.
+    private let subtree: Set<String>
     private let memberByID: [String: ChartMember]
     private let unitByID: [String: ChartUnit]
     private let childrenOf: [String: [ChartUnit]]
     /// The cards of every area, the org's under `org`.
     private let cardsByArea: [String: [ChartNode]]
 
-    init(_ chart: OrgChartAnswer) {
+    init(_ chart: OrgChartAnswer, focus: String? = nil) {
         self.chart = chart
         let members = Dictionary(chart.members.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let units = Dictionary(chart.units.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -123,14 +148,47 @@ private struct ChartLayout {
             cards[areaID] = Self.cards(of: areaID, chart: chart, members: members, units: units)
         }
         cardsByArea = cards
+        let root = focus.flatMap { units[$0] == nil ? nil : $0 } ?? Self.org
+        rootArea = root
+        subtree = Self.below(root, childrenOf: childrenOf, all: [Self.org] + chart.units.map(\.id))
     }
 
-    var topUnits: [ChartUnit] { childrenOf[Self.org] ?? [] }
+    /// The root and every area below it. The org's has every unit, a unit the answer cannot reach from the top included.
+    private static func below(_ root: String, childrenOf: [String: [ChartUnit]], all: [String]) -> Set<String> {
+        guard root != org else { return Set(all) }
+        var found: Set<String> = [root]
+        var pending = [root]
+        while let next = pending.popLast() {
+            for child in childrenOf[next] ?? [] where found.insert(child.id).inserted { pending.append(child.id) }
+        }
+        return found
+    }
+
+    var topUnits: [ChartUnit] { childrenOf[rootArea] ?? [] }
+
+    /// What the drawing is rooted at.
+    var root: ChartRoot {
+        guard rootArea != Self.org, let unit = unitByID[rootArea] else {
+            return ChartRoot(role: .organization, label: chart.label, unit: nil, head: nil, runtimeLeadLabel: nil)
+        }
+        let role: ChartRole = unit.team == nil ? .department : .team
+        return ChartRoot(
+            role: role, label: unit.label, unit: unit, head: unit.head.flatMap { memberByID[$0] }.map { (role, $0.label) },
+            runtimeLeadLabel: runtimeLeadLabel(of: unit)
+        )
+    }
 
     func cards(of area: String) -> [ChartNode] { cardsByArea[area] ?? [] }
 
+    /// The units below the root with something in them to fold: the root is always open.
     var foldable: [String] {
-        chart.units.filter { !(cardsByArea[$0.id] ?? []).isEmpty || !(childrenOf[$0.id] ?? []).isEmpty }.map(\.id)
+        chart.units.filter {
+            subtree.contains($0.id) && $0.id != rootArea && (!(cardsByArea[$0.id] ?? []).isEmpty || !(childrenOf[$0.id] ?? []).isEmpty)
+        }.map(\.id)
+    }
+
+    private func runtimeLeadLabel(of unit: ChartUnit) -> String? {
+        unit.runtimeLead.map { lead in lead.party.flatMap { memberByID[$0]?.label } ?? lead.name }
     }
 
     // MARK: Cards
@@ -166,7 +224,7 @@ private struct ChartLayout {
             unit: unit, depth: depth, isFolded: isFolded,
             isFoldable: !(cardsByArea[unit.id] ?? []).isEmpty || !nested.isEmpty,
             head: unit.head.flatMap { memberByID[$0] }.map { (role, $0.label) },
-            runtimeLeadLabel: unit.runtimeLead.map { lead in lead.party.flatMap { memberByID[$0]?.label } ?? lead.name },
+            runtimeLeadLabel: runtimeLeadLabel(of: unit),
             nodes: isFolded ? [] : cards(of: unit.id),
             children: isFolded ? [] : nested.map { area($0, depth: depth + 1, folded: folded, visited: seen) }
         )
@@ -178,9 +236,10 @@ private struct ChartLayout {
         var cardsOf: [String: [ChartNode]] = [:]
         for (_, cards) in cardsByArea { for card in cards { cardsOf[card.member.id, default: []].append(card) } }
         var result: [ChartLine] = []
-        for areaID in [Self.org] + chart.units.map(\.id) {
+        for areaID in ([Self.org] + chart.units.map(\.id)) where subtree.contains(areaID) {
             for card in cardsByArea[areaID] ?? [] where !card.isCopy {
-                guard let managerID = card.member.reportsTo, let manager = cardsOf[managerID], let target = target(among: manager, from: areaID) else { continue }
+                guard let managerID = card.member.reportsTo, let manager = cardsOf[managerID], let target = target(among: manager, from: areaID),
+                    subtree.contains(area(of: target.id)) else { continue }
                 let (from, to) = (anchor(of: card.id, in: areaID, folded: folded), anchor(of: target.id, in: area(of: target.id), folded: folded))
                 if from != to { result.append(ChartLine(from: from, to: to)) }
             }
@@ -196,7 +255,7 @@ private struct ChartLayout {
         var seen: Set<String> = []
         while let current = at, seen.insert(current).inserted {
             if let found = byArea[current] { return found }
-            at = current == Self.org ? nil : parent(of: current)
+            at = current == rootArea || current == Self.org ? nil : parent(of: current)
         }
         return manager.first { !$0.isCopy }
     }
@@ -212,7 +271,8 @@ private struct ChartLayout {
         var hiding: String?
         var at = areaID
         var seen: Set<String> = []
-        while at != Self.org, seen.insert(at).inserted {
+        // The root is open whatever was folded when it was not the root, so a line below it ends on a card.
+        while at != Self.org, at != rootArea, seen.insert(at).inserted {
             if folded.contains(at) { hiding = at }
             at = parent(of: at)
         }
