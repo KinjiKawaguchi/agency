@@ -74,6 +74,44 @@ final class CountingMessageSigner: DeviceSigner, @unchecked Sendable {
     }
 }
 
+/// This device's key, held back until it is released: the owner has not yet answered Face ID. Once released it signs whoever asks, so a test that wrongly lets a
+/// second call through ends with two signatures and not with a hang.
+final class GatedMessageSigner: DeviceSigner, @unchecked Sendable {
+    let inner: CountingMessageSigner
+    private let lock = NSLock()
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var _arrived = 0
+
+    init(inner: CountingMessageSigner) { self.inner = inner }
+    var publicKey: DevicePublicKey { inner.publicKey }
+    /// How many calls have asked to sign, whether or not they have been let through.
+    var arrived: Int { lock.withLock { _arrived } }
+
+    func sign(_ text: Data, reason: String) async throws -> Data {
+        lock.withLock { _arrived += 1 }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let isLetThrough = lock.withLock { () -> Bool in
+                if isOpen { return true }
+                waiting.append(continuation)
+                return false
+            }
+            if isLetThrough { continuation.resume() }
+        }
+        return try await inner.sign(text, reason: reason)
+    }
+
+    /// The owner says yes: everything waiting is signed, and so is whatever asks later.
+    func release() {
+        let released = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            isOpen = true
+            defer { waiting = [] }
+            return waiting
+        }
+        for continuation in released { continuation.resume() }
+    }
+}
+
 final class TalkClock: @unchecked Sendable {
     private let lock = NSLock()
     /// Ten minutes after the last entry of the node's sample conversation.

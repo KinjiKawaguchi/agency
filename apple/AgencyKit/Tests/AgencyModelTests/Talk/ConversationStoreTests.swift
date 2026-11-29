@@ -21,11 +21,11 @@ struct ConversationStoreTests {
         node.conversationAnswer = .success(sample)
     }
 
-    private func store(signed: Bool = true, drafts: (any TalkDraftStorage)? = nil, talkWith: String = "lead") -> ConversationStore {
+    private func store(signed: Bool = true, key: (any DeviceSigner)? = nil, drafts: (any TalkDraftStorage)? = nil, talkWith: String = "lead") -> ConversationStore {
         let outbox = MessageOutbox(storage: storage, submitter: node, now: { [clock] in clock.now })
         return ConversationStore(
             org: "acme", team: "app", talkWith: talkWith, agentLabel: "Lead", source: node, outbox: outbox,
-            signer: signed ? DeviceMessageSigner(poster: node, signer: signer, randomBytes: { (0..<16).map(UInt8.init) }, clock: { [clock] in clock.now }) : nil,
+            signer: signed ? DeviceMessageSigner(poster: node, signer: key ?? signer, randomBytes: { (0..<16).map(UInt8.init) }, clock: { [clock] in clock.now }) : nil,
             drafts: drafts ?? self.drafts, retry: .never, now: { [clock] in clock.now }
         )
     }
@@ -183,6 +183,24 @@ struct ConversationStoreTests {
         let reading = self.store(signed: false)
         reading.draft = "hello"
         #expect(!reading.canSend)
+    }
+
+    @Test("while a message waits for Face ID a second send does nothing: one prompt, one message")
+    func oneSendAtATime() async {
+        let gate = GatedMessageSigner(inner: signer)
+        let store = store(key: gate)
+        await store.refresh()
+        store.draft = "hello"
+        let first = Task { await store.send() }
+        for _ in 0..<1000 where gate.arrived == 0 { await Task.yield() }
+        #expect(gate.arrived == 1 && store.isSigning && !store.canSend)
+        let second = Task { await store.send() }
+        for _ in 0..<100 { await Task.yield() }
+        gate.release()
+        await first.value
+        await second.value
+        #expect(gate.arrived == 1 && signer.reasons.count == 1)
+        #expect(node.submitted.count == 1 && store.draft.isEmpty && !store.isSigning)
     }
 
     @Test("a message that could not be kept leaves the words in the composer and says why")

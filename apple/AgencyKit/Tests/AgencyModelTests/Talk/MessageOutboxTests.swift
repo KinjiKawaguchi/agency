@@ -52,6 +52,22 @@ struct MessageOutboxTests {
         #expect(outbox.discard(message.id) && outbox.entries.isEmpty)
     }
 
+    @Test("a message the node refused for good is not sent by a later flush, and is sent once more only when the owner asks")
+    func refusedForGoodWaits() async throws {
+        node.submitAnswers = [.failure(NodeError.http(status: 409, message: "only the owner writes"))]
+        let outbox = outbox()
+        let message = pending(1)
+        try outbox.keep(message)
+        await outbox.flush()
+        #expect(outbox.failed.map(\.id) == [message.id] && node.submitted.count == 1)
+        clock.advance(3600)
+        await outbox.flush()
+        await outbox.flush()
+        #expect(node.submitted.count == 1, "a flush leaves a refusal that will not change alone")
+        await outbox.sendAgain(message.id)
+        #expect(node.submitted.map(\.message.id) == [message.id, message.id])
+    }
+
     @Test("a message that cannot be written to the device is not accepted")
     func notKept() {
         let storage = MemoryMessageStorage()
