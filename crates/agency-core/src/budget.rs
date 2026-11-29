@@ -1,51 +1,57 @@
 //! Weekly budget calculation, independent of how team usage is read.
+use crate::client::membership;
+use crate::error::{Error, ErrorKind, Result};
+use crate::node::Node;
+use agency_proto::budget::{BudgetPart, BudgetState, BudgetStatus, OrgBudget};
 use agency_proto::clock::{Duration, OffsetDateTime, UtcOffset};
 use agency_proto::org::OrgDefinition;
-use agency_proto::{Date, Id};
-use serde::Serialize;
+use agency_proto::{Date, Id, Role, TokenUsage};
 use std::collections::BTreeMap;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum BudgetState {
-    Ok,
-    Warning,
-    Over,
-}
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BudgetPart {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cap_usd: Option<u32>,
-    pub spent_usd: f64,
-    pub state: BudgetState,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub partial: bool,
-}
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BudgetStatus {
-    pub week_start: Date,
-    pub team: BudgetPart,
-    pub org: OrgBudget,
-}
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OrgBudget {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cap_usd: Option<u32>,
-    pub spent_usd: f64,
-    pub state: BudgetState,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub partial: bool,
-}
-
+/// The Monday of the week `now` is in, in the node's time zone.
 pub fn week_start(now: OffsetDateTime, offset: UtcOffset) -> Date {
     let day = now.to_offset(offset).date();
     let start = day - Duration::days(day.weekday().number_days_from_monday().into());
     Date::parse(&start.to_string()).unwrap()
 }
-fn state(cap: Option<u32>, spent: f64) -> BudgetState {
+
+/// The calendar day of `now` in the node's time zone.
+pub fn today(now: OffsetDateTime, offset: UtcOffset) -> Date {
+    Date::parse(&now.to_offset(offset).date().to_string())
+        .expect("a calendar date is a valid protocol date")
+}
+
+/// Adds the daily costs reported from the start of this week through today, inclusive.
+///
+/// A runtime's report can reach back to an earlier Sunday when it is asked for seven days on a Monday,
+/// so the caller gives both bounds instead of relying on the number of days it asked for.
+pub fn week_spend(usage: &TokenUsage, start: &Date, today: &Date) -> f64 {
+    usage
+        .by_day
+        .iter()
+        .filter(|day| day.date.as_str() >= start.as_str() && day.date.as_str() <= today.as_str())
+        .flat_map(|day| day.cost_usd.values())
+        .sum()
+}
+
+/// The org's definition, for a read of one team's budget by the node's account: not found when the
+/// account is not a member or the org has no such team, and forbidden for an answerer, who reads no
+/// usage.
+pub fn definition_for_budget(node: &Node, org: &Id, team: &Id) -> Result<OrgDefinition> {
+    let (doc, person) = membership(node, org)?;
+    if person.role == Role::Answerer {
+        return Err(Error::new(
+            ErrorKind::Forbidden,
+            "an answerer does not read the org's budget",
+        ));
+    }
+    match doc.body.team(team) {
+        Some(_) => Ok(doc.body),
+        None => Err(Error::not_found("not found")),
+    }
+}
+
+fn state(cap: Option<u64>, spent: f64) -> BudgetState {
     match cap {
         None => BudgetState::Ok,
         Some(c) if spent >= c as f64 => BudgetState::Over,
@@ -62,11 +68,12 @@ pub fn status(
     let place = doc.team(team)?;
     let cap = place.plan.as_ref().map(|p| p.weekly_budget_usd);
     let team_spent = spends.get(team).and_then(|v| *v).unwrap_or(0.0);
-    let planned: Vec<_> = doc.teams.iter().filter(|t| t.plan.is_some()).collect();
+    let planned: Vec<_> = doc.teams().filter(|t| t.plan.is_some()).collect();
+    // In 64 bits: teams' budgets are 32-bit and their sum is not bounded by it.
     let org_cap = (!planned.is_empty()).then(|| {
         planned
             .iter()
-            .map(|t| t.plan.as_ref().unwrap().weekly_budget_usd)
+            .map(|t| u64::from(t.plan.as_ref().unwrap().weekly_budget_usd))
             .sum()
     });
     let team_partial = !matches!(spends.get(team), Some(Some(_)));
@@ -79,7 +86,7 @@ pub fn status(
         .filter_map(|t| spends.get(&t.id).and_then(|v| *v))
         .sum();
     let org_state = state(org_cap, org_spent);
-    let mut team_state = state(cap, team_spent);
+    let mut team_state = state(cap.map(u64::from), team_spent);
     if org_state == BudgetState::Over {
         team_state = BudgetState::Over;
     }
@@ -152,6 +159,28 @@ mod tests {
             .collect()
     }
     #[test]
+    fn the_orgs_cap_is_a_sum_that_32_bits_cannot_hold() {
+        // Three teams at the most a 32-bit budget can be: a sum in 32 bits wraps in a release build and panics in a
+        // debug one.
+        let big = org(&[
+            ("app", Some(u32::MAX)),
+            ("ops", Some(u32::MAX)),
+            ("web", Some(u32::MAX)),
+        ]);
+        let report = status(&big, start(), &id("app"), &spends(&[("app", Some(1.0))])).unwrap();
+        assert_eq!(report.org.cap_usd, Some(3 * u64::from(u32::MAX)));
+        assert_eq!(report.team.cap_usd, Some(u32::MAX));
+        assert_eq!(report.org.state, BudgetState::Ok);
+        let cap = 3.0 * f64::from(u32::MAX);
+        let near = spends(&[("app", Some(cap * 0.9))]);
+        let warned = status(&big, start(), &id("app"), &near).unwrap();
+        assert_eq!(warned.org.state, BudgetState::Warning);
+        let past = spends(&[("app", Some(cap + 1.0))]);
+        let over = status(&big, start(), &id("app"), &past).unwrap();
+        assert_eq!(over.org.state, BudgetState::Over);
+    }
+
+    #[test]
     fn monday_in_nodes_offset() {
         let n = clock::parse("2026-11-22T15:00:00Z").unwrap();
         assert_eq!(
@@ -202,6 +231,24 @@ mod tests {
         .unwrap();
         assert_eq!(report.org.state, BudgetState::Over);
         assert_eq!(report.team.state, BudgetState::Over);
+    }
+
+    #[test]
+    fn a_team_without_a_plan_is_over_when_its_org_is() {
+        let report = status(
+            &org(&[("app", Some(200)), ("free", None)]),
+            start(),
+            &id("free"),
+            &spends(&[("app", Some(250.0)), ("free", Some(5.0))]),
+        )
+        .unwrap();
+        assert_eq!(report.team.cap_usd, None);
+        assert_eq!(report.org.state, BudgetState::Over);
+        assert_eq!(
+            report.team.state,
+            BudgetState::Over,
+            "whatever its own spend"
+        );
     }
 
     #[test]

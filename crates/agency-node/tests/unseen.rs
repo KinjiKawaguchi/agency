@@ -264,12 +264,12 @@ fn first_device(account: &str, key: &AccountKey) -> DeviceChange {
         org: id("acme"),
         account: id(account),
         op: DeviceOp::Add {
-            device: Box::new(Device {
-                id: key.public().device_id(),
-                label: "Laptop".into(),
-                public_key: key.public(),
-                added_at: Timestamp::parse(T0).unwrap(),
-            }),
+            device: Box::new(Device::new(
+                key.public().device_id(),
+                "Laptop".into(),
+                key.public(),
+                Timestamp::parse(T0).unwrap(),
+            )),
         },
         at: Timestamp::parse(T0).unwrap(),
     }

@@ -3,10 +3,13 @@ import { useI18n } from '../i18n'
 import { Face } from '../people/Face'
 import { Skeleton } from '../shared/Skeleton'
 import type { Team } from '../api/teams'
+import { searchFor } from '../orgchart/focus'
 import type { AgentNode, DepartmentNode, Mine, OrgNode, PersonNode, TeamNode } from './tree'
+import '../i18n/areas/overview'
+import '../i18n/areas/org'
 
 /** The requests that are the viewer's, in the overview's words: the same number in every chart. */
-function Waiting({ count }: { count: Mine }) {
+export function Waiting({ count }: { count: Mine }) {
   const { t } = useI18n()
   if (count === 'loading') return <Skeleton kind="short" />
   if (count === 'unknown') return <span className="oc-wait oc-unread">{t.org.someUnread}</span>
@@ -25,9 +28,6 @@ function OldData({ source }: { source: Team['source'] | undefined }) {
   )
 }
 
-/** How many faces a compact team shows before saying how many more there are. */
-const FACES = 6
-
 export function DepartmentCard({ node, org }: { node: DepartmentNode; org: string }) {
   const { t } = useI18n()
   return (
@@ -40,13 +40,12 @@ export function DepartmentCard({ node, org }: { node: DepartmentNode; org: strin
   )
 }
 
-/** A team of the chart of every org: its signals (waiting on the viewer, stuck, working) and its participants as faces. */
-function CompactTeam({ node }: { node: TeamNode }) {
+/** A team of the chart of every org: its signals (waiting on the viewer, stuck, working) and every agent of it as a face, wrapping onto more lines as the team is large. */
+function CompactTeam({ node, org }: { node: TeamNode; org: string }) {
   const { t } = useI18n()
   const { signals } = node
-  const shown = node.agents.slice(0, FACES)
   return (
-    <Link className={`oc-node team compact${signals === undefined ? '' : ` attention-${signals.attention}`}`} {...destination(node)}>
+    <Link className={`oc-node team compact${signals === undefined ? '' : ` attention-${signals.attention}`}`} to="/org" search={searchFor(org, { team: node.team.id })}>
       <span className="oc-kind">{t.org.kinds.team}</span>
       <span className="oc-name">{node.team.label}</span>
       <OldData source={node.source} />
@@ -62,28 +61,23 @@ function CompactTeam({ node }: { node: TeamNode }) {
           <span className="oc-sub">{signals.participants === 0 ? t.overview.noParticipants : t.overview.working(signals.working, signals.participants)}</span>
         </>
       )}
-      {shown.length === 0 ? null : (
+      {node.agents.length === 0 ? null : (
         <span className="oc-faces">
-          {shown.map((agent) => (
+          {node.agents.map((agent) => (
             <Face key={agent.person.id} label={agent.person.label} kind="agent" state={agent.presence} size="xs" title={`${agent.person.label}: ${agent.person.status}`} />
           ))}
-          {node.agents.length > FACES ? <span className="oc-more">+{node.agents.length - FACES}</span> : null}
         </span>
       )}
     </Link>
   )
 }
 
-/** Where a team's box goes: its requests on the desk when the viewer has some, else the overview. */
-function destination(node: TeamNode): { to: '/desk'; search: { team: string } } | { to: '/overview' } {
-  return node.view !== undefined && node.signals !== undefined && node.signals.mine > 0 ? { to: '/desk', search: { team: `${node.view.org}/${node.view.team}` } } : { to: '/overview' }
-}
-
-export function TeamCard({ node, compact = false }: { node: TeamNode; compact?: boolean }) {
+/** A team's box: a click focuses the team in the chart, as a click on a department's box focuses it. */
+export function TeamCard({ node, org, compact = false }: { node: TeamNode; org: string; compact?: boolean }) {
   const { t } = useI18n()
-  if (compact) return <CompactTeam node={node} />
+  if (compact) return <CompactTeam node={node} org={org} />
   return (
-    <Link className="oc-node team" to="/people">
+    <Link className="oc-node team" to="/org" search={searchFor(org, { team: node.team.id })}>
       <span className="oc-kind">{t.org.kinds.team}</span>
       <span className="oc-name">{node.team.label}</span>
       {node.view === undefined ? (

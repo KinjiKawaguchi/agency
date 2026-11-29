@@ -5,11 +5,14 @@
 use std::path::{Path, PathBuf};
 
 /// The types built through `Type::new` and its `with_*` methods.
-const CONSTRUCTED: [&str; 5] = [
+const CONSTRUCTED: [&str; 8] = [
+    "DeliverySite",
     "HostedTeam",
     "NodeConfig",
+    "OidcConfig",
     "OrgDefinition",
     "Person",
+    "Seat",
     "TeamPlace",
 ];
 
@@ -64,7 +67,19 @@ fn builds_by_hand(line: &str, name: &str) -> bool {
     let is_variant_declaration = line.trim_start().starts_with(&needle)
         && line.trim_end().ends_with("},")
         && line.contains(": String");
-    contains_word(line, &needle) && !is_not_literal && !is_return_type && !is_variant_declaration
+    // A placeholder in a format string (`"Seat {n}"`) is followed by its name or `}`; a literal's brace by a space
+    // or the end of the line.
+    let opens_a_literal = line.match_indices(&needle).any(|(at, _)| {
+        line[at + needle.len()..]
+            .chars()
+            .next()
+            .is_none_or(char::is_whitespace)
+    });
+    contains_word(line, &needle)
+        && opens_a_literal
+        && !is_not_literal
+        && !is_return_type
+        && !is_variant_declaration
 }
 
 #[test]
@@ -78,6 +93,16 @@ fn an_enum_variant_of_the_same_name_is_not_a_literal() {
         builds_by_hand(&qualified, "Person"),
         "a module path is still a literal"
     );
+}
+
+#[test]
+fn a_placeholder_in_a_format_string_is_not_a_literal() {
+    let placeholder = format!("format!(\"Seat{}", " {n}\")");
+    let empty = format!("\"  Seat{}", " {} ({})\"");
+    let literal = format!("let one = Seat{}", " { id, label };");
+    assert!(!builds_by_hand(&placeholder, "Seat"));
+    assert!(!builds_by_hand(&empty, "Seat"));
+    assert!(builds_by_hand(&literal, "Seat"));
 }
 
 #[test]

@@ -5,6 +5,7 @@
 //! in docs/protocol.md.
 use crate::envelope::{EnvelopeKind, Payload};
 use crate::ids::Id;
+use crate::prioritize::PriorityChoice;
 use crate::timestamp::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -47,7 +48,7 @@ impl RuntimeRequest {
 }
 
 /// The operation and its input. `describe`, `view`, and `decide` are required; `tokenUsage`, `activity`,
-/// and `participantMetrics` are optional, and the node calls one only when `Describe::ops` lists it.
+/// `participantMetrics`, `tickets`, and `prioritize` are optional, and the node calls one only when `Describe::ops` lists it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "op", rename_all = "camelCase")]
 #[ts(export)]
@@ -74,6 +75,56 @@ pub enum RuntimeCall {
         #[ts(optional)]
         utc_offset_minutes: Option<i32>,
     },
+    /// Answered with `Tickets`: the epics the team answers for with every child, and its tickets in no epic.
+    Tickets,
+    /// Answered with `TalkSettingsReport` (`talk_settings`): the runtime's own setting for messages to its agents.
+    TalkSettings,
+    /// Answered with `Decided`: sets the board's Priority of the ticket `target` names (a ticket's
+    /// `prioritizeWith`), or clears it. `by` and `byParticipant` are as in `RuntimeDecision`. A priority
+    /// never goes through `Decide`.
+    Prioritize {
+        target: String,
+        priority: PriorityChoice,
+        by: Id,
+        #[serde(
+            default,
+            rename = "byParticipant",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(optional)]
+        by_participant: Option<String>,
+    },
+    /// Answered with `Decided`: the runtime has stored the message and will put it into the agent's session before
+    /// it expires, or report that it did not (`conversation`). It never means "read".
+    Message(Box<crate::conversation::RuntimeMessage>),
+    /// Answered with `ConversationFeed`: at most `limit` (1 to 500) entries after the cursor `after`, oldest first.
+    /// With `waitSeconds` (0 to 15), a runtime that has no entry yet may hold its answer up to that long for one.
+    Conversation {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        after: Option<String>,
+        limit: u32,
+        #[serde(
+            default,
+            rename = "waitSeconds",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(optional)]
+        wait_seconds: Option<u32>,
+    },
+}
+
+impl RuntimeCall {
+    /// A `conversation` call within the contract's ranges: `limit` 1 to `MAX_FEED_LIMIT`, `wait_seconds` at most
+    /// `MAX_WAIT_SECONDS` (none for 0), so that the numbers live in one place.
+    pub fn conversation(after: Option<String>, limit: u32, wait_seconds: u32) -> Self {
+        use crate::conversation::{MAX_FEED_LIMIT, MAX_WAIT_SECONDS};
+        Self::Conversation {
+            after,
+            limit: limit.clamp(1, MAX_FEED_LIMIT),
+            wait_seconds: Some(wait_seconds.min(MAX_WAIT_SECONDS)).filter(|wait| *wait > 0),
+        }
+    }
 }
 
 /// The optional operation name for `RuntimeCall::TokenUsage` in `Describe::ops`.
@@ -82,6 +133,8 @@ pub const TOKEN_USAGE_OP: &str = "tokenUsage";
 pub const ACTIVITY_OP: &str = "activity";
 /// The optional operation name for `RuntimeCall::ParticipantMetrics` in `Describe::ops`.
 pub const PARTICIPANT_METRICS_OP: &str = "participantMetrics";
+/// The optional operation name for `RuntimeCall::Tickets` in `Describe::ops`.
+pub const TICKETS_OP: &str = "tickets";
 
 /// A verified decision, applied by the team runtime.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -119,15 +172,41 @@ pub struct Describe {
     /// Operation names. Unknown names are ignored, so a newer runtime still describes itself.
     pub ops: Vec<String>,
     pub label: String,
+    /// The harness release that runs the team, as a short text. Optional: a runtime without it is read as
+    /// before. Read it through `release`, which leaves out a value beyond `MOST_RELEASE_CHARS`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub version: Option<String>,
 }
 
+/// The most characters of a runtime's `version` that a node takes.
+pub const MOST_RELEASE_CHARS: usize = 64;
+
 impl Describe {
+    /// The harness release the runtime reported, or `None` when it reported none or a text that is empty,
+    /// longer than `MOST_RELEASE_CHARS` characters, or holds a control character or one that reorders or hides
+    /// how a line reads (`is_hidden_char`).
+    pub fn release(&self) -> Option<&str> {
+        self.version.as_deref().filter(|text| {
+            !text.is_empty()
+                && text.chars().count() <= MOST_RELEASE_CHARS
+                && !text.chars().any(crate::org::is_hidden_char)
+        })
+    }
+
     pub fn speaks(&self, version: &str) -> bool {
         self.runtimes.iter().any(|one| one == version)
     }
 
     pub fn supports(&self, op: &str) -> bool {
         self.ops.iter().any(|one| one == op)
+    }
+
+    /// Whether it takes messages to its agents: it lists both `message` and `conversation`. A runtime that lists only
+    /// one of them is a team with no conversations, and its view's `talkWith` is not offered.
+    pub fn takes_messages(&self) -> bool {
+        self.supports(crate::conversation::MESSAGE_OP)
+            && self.supports(crate::conversation::CONVERSATION_OP)
     }
 }
 

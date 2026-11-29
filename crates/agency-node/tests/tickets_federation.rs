@@ -1,0 +1,298 @@
+//! A team's tickets on another node: the signed federation read that only a member of the org can make for
+//! the path it signed, and the owner's route reading a team elsewhere live from its node (docs/protocol.md,
+//! "Tickets" and "Federation routes").
+mod common;
+
+use agency_adapters::memory::MemoryRuntimeState;
+use agency_adapters::peers::read_headers;
+use agency_core::orgs;
+use agency_core::peer_about::PeerAbout;
+use agency_core::read_auth::sign_read;
+use agency_core::tickets::{NODE_GIVES_NONE, NODE_SILENT, NODE_WRONG};
+use agency_proto::about::{About, Capability};
+use agency_proto::clock::{self, Duration};
+use agency_proto::org::TeamPlace;
+use agency_proto::tickets::{OrgTickets, Tickets};
+use agency_proto::{Id, Role};
+use common::{alice, get, id, joined_bob, memory_runtime, node, Running};
+use reqwest::{Client, StatusCode};
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+const SAMPLE: &str = include_str!("../../../testdata/tickets.sample.json");
+const PATH: &str = "/fed/v1/teams/acme/app/tickets";
+
+fn sample() -> Tickets {
+    serde_json::from_str(SAMPLE).unwrap()
+}
+
+fn reports(memory: &Arc<Mutex<MemoryRuntimeState>>) {
+    memory.lock().unwrap().tickets = Some(Ok(sample()));
+}
+
+/// A federation read of alice's team's tickets by `reader`, signed for `signed_path`, sent to `sent`.
+async fn federated(
+    alice: &Running,
+    reader: &Running,
+    account: &Id,
+    signed_path: &str,
+    sent: &str,
+) -> (StatusCode, String) {
+    let auth = sign_read(
+        reader.node.key(),
+        account,
+        "GET",
+        signed_path,
+        reader.node.now(),
+    );
+    let mut request = Client::new().get(format!("{}{sent}", alice.url()));
+    for (name, value) in read_headers(&auth) {
+        request = request.header(name, value);
+    }
+    let response = request.send().await.unwrap();
+    (response.status(), response.text().await.unwrap())
+}
+
+/// What the owner's route on `running` answers.
+async fn org_tickets(running: &Running) -> (StatusCode, Value) {
+    let response = get(running, "/api/orgs/acme/tickets").send().await.unwrap();
+    let status = response.status();
+    (status, response.json().await.unwrap_or(Value::Null))
+}
+
+fn reason_of(answer: &Value, team: &str) -> String {
+    let unavailable = answer["unavailable"].as_array().unwrap();
+    let found = unavailable.iter().find(|one| one["team"] == team);
+    found.unwrap_or_else(|| panic!("{team} is unavailable: {answer}"))["reason"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn a_team_on_another_node_is_read_live_from_its_node() {
+    let (mut alice, memory) = alice().await;
+    reports(&memory);
+    let bob = joined_bob(&alice).await;
+
+    let (status, answer) = org_tickets(&bob).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let tickets: OrgTickets = serde_json::from_value(answer.clone()).unwrap();
+    assert_eq!(tickets.teams, vec![sample()], "alice's runtime's answer");
+    assert!(tickets.unavailable.is_empty(), "{answer}");
+
+    memory.lock().unwrap().tickets = None;
+    let (status, answer) = org_tickets(&bob).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(reason_of(&answer, "app"), NODE_GIVES_NONE);
+
+    alice.stop().await;
+    let (_, answer) = org_tickets(&bob).await;
+    assert_eq!(reason_of(&answer, "app"), NODE_SILENT);
+    assert!(!answer.to_string().contains("127.0.0.1"), "no address");
+}
+
+#[tokio::test]
+async fn a_federation_read_is_a_members_for_the_path_it_signed() {
+    let (alice, memory) = alice().await;
+    reports(&memory);
+    let bob = joined_bob(&alice).await;
+    let bob_id = id("bob");
+
+    let (status, text) = federated(&alice, &bob, &bob_id, PATH, PATH).await;
+    assert_eq!(status, StatusCode::OK, "{text}");
+    assert_eq!(serde_json::from_str::<Tickets>(&text).unwrap(), sample());
+
+    let refused = (StatusCode::NOT_FOUND, r#"{"error":"not found"}"#.to_owned());
+    for (case, signed, sent) in [
+        (
+            "another team's path",
+            "/fed/v1/teams/acme/other/tickets",
+            PATH,
+        ),
+        (
+            "the effort path",
+            "/fed/v1/teams/acme/app/effort?days=14",
+            PATH,
+        ),
+        (
+            "a path with a query",
+            "/fed/v1/teams/acme/app/tickets?x=1",
+            PATH,
+        ),
+    ] {
+        assert_eq!(
+            federated(&alice, &bob, &bob_id, signed, sent).await,
+            refused,
+            "{case}"
+        );
+    }
+    let stranger = node("mallory", memory_runtime().0).await;
+    assert_eq!(
+        federated(&alice, &stranger, &id("mallory"), PATH, PATH).await,
+        refused,
+        "a stranger"
+    );
+    let (status, _) = federated(
+        &alice,
+        &bob,
+        &bob_id,
+        "/fed/v1/teams/acme/nowhere/tickets",
+        "/fed/v1/teams/acme/nowhere/tickets",
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "a team that is not here");
+
+    memory.lock().unwrap().tickets = None;
+    let (status, _) = federated(&alice, &bob, &bob_id, PATH, PATH).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "a runtime that reports none");
+}
+
+#[tokio::test]
+async fn an_answerer_does_not_read_a_teams_tickets() {
+    let (alice, memory) = alice().await;
+    reports(&memory);
+    let carol = node("carol", memory_runtime().0).await;
+    let link =
+        agency_core::invites::invite(&alice.node, &id("acme"), None, Role::Answerer).unwrap();
+    agency_core::invites::join(&carol.node, &link, |_| true)
+        .await
+        .unwrap();
+    let (status, _) = federated(&alice, &carol, &id("carol"), PATH, PATH).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+/// A node that answers every request with `answer` (a status and a body) and counts the requests.
+async fn stub_node(status: StatusCode, body: String) -> (String, Arc<AtomicUsize>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let hits = Arc::new(AtomicUsize::new(0));
+    let counted = hits.clone();
+    let app = axum::Router::new().fallback(move || {
+        let (counted, body) = (counted.clone(), body.clone());
+        async move {
+            counted.fetch_add(1, Ordering::SeqCst);
+            (status, [("content-type", "application/json")], body)
+        }
+    });
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (url, hits)
+}
+
+/// alice's node with a team `ext` on `url`, and `kept` as what alice has kept of that node.
+async fn alice_with_ext(url: &str, kept: Option<(About, Duration)>) -> Running {
+    let (alice, _) = alice().await;
+    orgs::add_team(
+        &alice.node,
+        &id("acme"),
+        TeamPlace::new(id("ext"), "ext", url),
+    )
+    .unwrap();
+    if let Some((about, age)) = kept {
+        let at = clock::format(alice.node.now() - age);
+        let entry = PeerAbout {
+            about: Some(about),
+            read_at: Some(at.clone()),
+            tried_at: at,
+            ..PeerAbout::default()
+        };
+        let abouts = BTreeMap::from([(url.to_owned(), entry)]);
+        alice
+            .node
+            .store()
+            .save_peer_abouts(&id("acme"), &abouts)
+            .unwrap();
+    }
+    alice
+}
+
+fn ext_sample(edit: impl FnOnce(&mut Value)) -> String {
+    let mut tickets: Value = serde_json::from_str(SAMPLE).unwrap();
+    tickets["team"] = "ext".into();
+    edit(&mut tickets);
+    tickets.to_string()
+}
+
+#[tokio::test]
+async fn a_node_read_lately_without_the_capability_is_not_asked_and_its_release_is_named() {
+    let (url, hits) = stub_node(StatusCode::OK, ext_sample(|_| ())).await;
+    let mut about = About::of_release("0.2.0");
+    about
+        .capabilities
+        .retain(|name| name != Capability::Tickets.name());
+    let alice = alice_with_ext(&url, Some((about, Duration::hours(1)))).await;
+
+    let (status, answer) = org_tickets(&alice).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let reason = reason_of(&answer, "ext");
+    assert!(reason.contains("release 0.2.0"), "{reason}");
+    assert!(reason.contains("needs an update"), "{reason}");
+    assert_eq!(hits.load(Ordering::SeqCst), 0, "the route is not called");
+}
+
+#[tokio::test]
+async fn a_node_that_was_not_read_is_asked_and_what_it_says_is_checked_and_made_printable() {
+    let (url, hits) = stub_node(
+        StatusCode::OK,
+        ext_sample(|tickets| tickets["withoutEpic"][0]["title"] = "Pay\u{202E}later".into()),
+    )
+    .await;
+    let alice = alice_with_ext(&url, None).await;
+    let (_, answer) = org_tickets(&alice).await;
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
+    let served = answer["teams"].as_array().unwrap();
+    let ext = served.iter().find(|team| team["team"] == "ext").unwrap();
+    assert_eq!(ext["withoutEpic"][0]["title"], "Pay?later");
+
+    for (what, body) in [
+        ("another team", sample_of_team("other")),
+        ("another org", sample_of_org("elsewhere")),
+        ("a ticket listed twice", twice()),
+    ] {
+        let (url, _) = stub_node(StatusCode::OK, body).await;
+        let alice = alice_with_ext(&url, None).await;
+        let (_, answer) = org_tickets(&alice).await;
+        assert_eq!(reason_of(&answer, "ext"), NODE_WRONG, "{what}");
+    }
+}
+
+fn sample_of_team(team: &str) -> String {
+    let mut tickets: Value = serde_json::from_str(SAMPLE).unwrap();
+    tickets["team"] = team.into();
+    tickets.to_string()
+}
+
+fn sample_of_org(org: &str) -> String {
+    ext_sample(|tickets| tickets["org"] = org.into())
+}
+
+fn twice() -> String {
+    ext_sample(|tickets| {
+        let child = tickets["epics"][0]["children"][0].clone();
+        tickets["withoutEpic"].as_array_mut().unwrap().push(child);
+    })
+}
+
+#[tokio::test]
+async fn a_reader_whose_reads_name_the_node_still_reads_the_tickets_there() {
+    let (alice, memory) = alice().await;
+    reports(&memory);
+    let bob = joined_bob(&alice).await;
+    // Bob's node reads alice's about, learns she lists readAudience, and names her node in its next read: from then on alice's
+    // node takes no read of bob's account that does not name it.
+    agency_core::views::refresh(&bob.node).await.unwrap();
+    agency_core::views::refresh(&bob.node).await.unwrap();
+    assert!(alice
+        .node
+        .store()
+        .bound_readers()
+        .unwrap()
+        .contains(&id("bob")));
+
+    let (status, answer) = org_tickets(&bob).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let tickets: OrgTickets = serde_json::from_value(answer.clone()).unwrap();
+    assert_eq!(tickets.teams, vec![sample()], "read by name: {answer}");
+}

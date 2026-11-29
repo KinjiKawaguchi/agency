@@ -41,10 +41,9 @@ struct SendingTray: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// What was chosen, in the decision log's own sentence, or that it is a comment.
+    /// What was chosen, in the decision log's own sentence, or that it is a comment or a priority.
     private func chosen(_ entry: PendingDecision) -> String? {
-        if entry.isComment { return Ja.Recent.commented }
-        return entry.choiceLabel.map(Ja.Recent.chose)
+        entry.chosenWords
     }
 
     @ViewBuilder
@@ -54,7 +53,7 @@ struct SendingTray: View {
         } else if let failure = entry.failure {
             VStack(alignment: .leading, spacing: 6) {
                 if failure.isFinal {
-                    Text(Ja.Outbox.failed(failure.reason)).font(.footnote).foregroundStyle(Theme.danger).wrapping()
+                    Text(Ja.Outbox.failed(entry.shownReason(of: failure))).font(.footnote).foregroundStyle(Theme.danger).wrapping()
                 } else {
                     // A failure that is tried again has the time of its next try.
                     if let next = entry.nextAttemptAt {

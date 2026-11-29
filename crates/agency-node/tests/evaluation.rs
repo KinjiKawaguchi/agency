@@ -9,7 +9,7 @@ use agency_core::read_auth::sign_read;
 use agency_proto::clock;
 use agency_proto::evaluation::Evaluation;
 use agency_proto::Id;
-use common::{alice, id, joined_bob, memory_runtime, node_with, Running};
+use common::{alice, id, joined_bob, memory_runtime, node_with, read_delivery_on, Running};
 use reqwest::{Client, StatusCode};
 use serde_json::Value;
 
@@ -32,6 +32,7 @@ fn facts() -> DeliveryFacts {
             issue_started_at: Some(at("2026-11-24T06:00:00Z")),
             closes_incident: false,
             work_type: None,
+            board: vec![],
         }],
         runs: vec![MainRun {
             repo: "acme/app".into(),
@@ -39,6 +40,7 @@ fn facts() -> DeliveryFacts {
             finished_at: at("2026-11-24T11:00:00Z"),
             verdict: Verdict::Failed,
         }],
+        age: None,
     }
 }
 
@@ -106,6 +108,15 @@ async fn a_member_reads_the_evaluation_of_a_team_that_has_repositories() {
         ("2026-11-11", "2026-11-24")
     );
     assert_eq!(team.summary.merged.feat, 1);
+    let features = team.summary.new_feature.as_ref().expect("a feature merged");
+    assert_eq!(
+        (
+            features.merged,
+            features.pr_lead_median_seconds,
+            features.issue_lead_median_seconds
+        ),
+        (1, Some(3600), Some(10_800))
+    );
     assert_eq!(team.summary.pr_lead_median_seconds, Some(3600));
     assert_eq!(team.summary.issue_lead_median_seconds, Some(10_800));
     assert_eq!(
@@ -114,11 +125,55 @@ async fn a_member_reads_the_evaluation_of_a_team_that_has_repositories() {
     );
 
     let asked = alice.delivery.0.lock().unwrap().asked.clone();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].0.repos, ["acme/app"]);
+    assert_eq!(asked[0].0.host, None, "github.com is not named");
+    assert_eq!(asked[0].1, at("2026-11-11T00:00:00Z"), "the period's start");
+}
+
+#[tokio::test]
+async fn a_team_with_two_repositories_reports_each_ones_numbers_beside_its_own() {
+    let (alice, _) = alice().await;
+    alice
+        .node
+        .update_config(|config| {
+            let team = config.teams.remove(0);
+            config.teams.insert(
+                0,
+                team.with_delivery(vec!["acme/app".into(), "acme/web".into()]),
+            );
+        })
+        .unwrap();
+    let mut both = facts();
+    let mut in_web = both.pull_requests[0].clone();
+    in_web.repo = "acme/web".into();
+    in_web.number = 7;
+    in_web.title = "fix(web): a crash".into();
+    both.pull_requests.push(in_web);
+    alice.delivery.0.lock().unwrap().facts = Some(Ok(both));
+    let bob = joined_bob(&alice).await;
+
+    let (status, answer) = federated(&alice, &bob, &id("bob"), &path(14), &path(14)).await;
+    assert_eq!(status, 200, "{answer}");
+    let evaluation: Evaluation = serde_json::from_value(answer).unwrap();
+    assert_eq!(evaluation.check(&id("acme"), 14), Ok(()));
+    let team = &evaluation.teams[0];
+    let [app, web] = &team.by_repository[..] else {
+        panic!("two repositories: {:?}", team.by_repository);
+    };
     assert_eq!(
-        asked,
-        [(vec!["acme/app".to_string()], at("2026-11-11T00:00:00Z"))],
-        "the period's start"
+        (app.repo.as_str(), web.repo.as_str()),
+        ("acme/app", "acme/web")
     );
+    assert_eq!((app.summary.merged.feat, app.summary.merged.fix), (1, 0));
+    assert_eq!((web.summary.merged.feat, web.summary.merged.fix), (0, 1));
+    assert_eq!(
+        (app.summary.main_red_seconds, web.summary.main_red_seconds),
+        (3600, 0),
+        "the red run is acme/app's"
+    );
+    assert_eq!(team.summary.merged.feat + team.summary.merged.fix, 2);
+    assert_eq!(team.summary.main_red_seconds, 3600);
 }
 
 const PARTICIPANTS: &str = include_str!("../../../testdata/participantmetrics.sample.json");
@@ -318,6 +373,32 @@ async fn a_team_without_repositories_or_whose_facts_cannot_be_read_is_unavailabl
 }
 
 #[tokio::test]
+async fn a_team_on_a_github_host_of_its_own_is_read_from_that_host() {
+    let (alice, _) = alice().await;
+    read_delivery_on(&alice, "git.example.test");
+    alice.delivery.0.lock().unwrap().facts = Some(Ok(facts()));
+    let bob = joined_bob(&alice).await;
+
+    let (status, answer) = federated(&alice, &bob, &id("bob"), &path(14), &path(14)).await;
+    assert_eq!(status, 200, "{answer}");
+    let asked = alice.delivery.0.lock().unwrap().asked.clone();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].0.host.as_deref(), Some("git.example.test"));
+    assert_eq!(asked[0].0.repos, ["acme/app"]);
+
+    bob.clock.advance(clock::Duration::seconds(1));
+    alice.delivery.0.lock().unwrap().facts = Some(Err(
+        "the GitHub host the team names did not answer the request".into(),
+    ));
+    let (_, answer) = federated(&alice, &bob, &id("bob"), &path(7), &path(7)).await;
+    assert_eq!(
+        answer["unavailable"][0]["reason"],
+        "the GitHub host the team names did not answer the request",
+        "the reason a host could not be read goes to the reader as it is"
+    );
+}
+
+#[tokio::test]
 async fn the_signature_names_the_range_and_only_a_member_reads() {
     let (alice, _) = alice().await;
     configure(&alice);
@@ -457,6 +538,117 @@ async fn the_org_route_works_out_the_teams_of_this_node_and_reads_the_others_fro
     );
 }
 
+/// `configure`, for a team that shares its repository with others and counts only what its board says is its own
+/// (`Team` is `App`).
+fn configure_shared(alice: &Running) {
+    alice
+        .node
+        .update_config(|config| {
+            let at = config
+                .teams
+                .iter()
+                .position(|team| team.team == id("app"))
+                .expect("alice hosts acme/app");
+            let team = config.teams.remove(at);
+            config.teams.insert(
+                at,
+                team.with_delivery(vec!["acme/app".into()])
+                    .with_team_value("Team", "App"),
+            );
+        })
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_team_that_lists_pull_requests_without_a_team_is_read_by_another_node_with_them() {
+    let (alice, _) = alice().await;
+    configure_shared(&alice);
+    // The pull request closes an issue the board gives no `Team` option, so it is counted for no team.
+    alice.delivery.0.lock().unwrap().facts = Some(Ok(facts()));
+    let bob = joined_bob(&alice).await;
+
+    // What the team's own node answers is well formed for any reader, whatever release it runs.
+    let (status, own) = federated(&alice, &bob, &id("bob"), &path(14), &path(14)).await;
+    assert_eq!(status, 200, "{own}");
+    let own: Evaluation = serde_json::from_value(own).unwrap();
+    assert_eq!(own.check(&id("acme"), 14), Ok(()));
+
+    let (status, answer) = client_evaluation(&bob, "?days=7").await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(
+        answer["unavailable"],
+        serde_json::json!([]),
+        "alice's team is read, not refused as an answer that is not what was asked for: {answer}"
+    );
+    let remote: Evaluation = serde_json::from_value(answer).unwrap();
+    assert_eq!(remote.teams.len(), 1);
+    assert_eq!(remote.teams[0].without_team[0].repo, "acme/app");
+    let org_part = remote
+        .without_team
+        .as_ref()
+        .expect("the org's part is worked out here");
+    assert_eq!(org_part.merged.feat, 1);
+    assert_eq!(remote.check(&id("acme"), 7), Ok(()));
+}
+
+/// A node of an earlier release for the team `ext`: it lists the team's pull requests without a team and leaves the
+/// org's part out of its answer.
+async fn node_that_leaves_the_orgs_part_out() -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let mut report: Evaluation =
+        serde_json::from_str(include_str!("../../../testdata/evaluation.sample.json")).unwrap();
+    report.teams.truncate(1);
+    report.teams[0].team = id("ext");
+    report.unavailable.clear();
+    assert!(
+        !report.teams[0].without_team.is_empty(),
+        "the sample's team lists some"
+    );
+    report.without_team = None;
+    let app = axum::Router::new().route(
+        "/fed/v1/teams/{org}/{team}/evaluation",
+        axum::routing::get(move || {
+            let report = report.clone();
+            async move { axum::Json(report) }
+        }),
+    );
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    url
+}
+
+#[tokio::test]
+async fn a_node_that_leaves_the_orgs_part_out_of_a_team_s_answer_is_still_read() {
+    let (alice, _) = alice().await;
+    let place = agency_proto::org::TeamPlace::new(
+        id("ext"),
+        "ext",
+        node_that_leaves_the_orgs_part_out().await,
+    );
+    agency_core::orgs::add_team(&alice.node, &id("acme"), place).unwrap();
+
+    let (status, answer) = client_evaluation(&alice, "?days=14").await;
+    assert_eq!(status, 200, "{answer}");
+    let evaluation: Evaluation = serde_json::from_value(answer).unwrap();
+    // `app` has no repositories on this node and is unavailable; `ext` is read.
+    assert_eq!(
+        evaluation
+            .unavailable
+            .iter()
+            .map(|one| one.team.to_string())
+            .collect::<Vec<_>>(),
+        ["app"],
+        "{evaluation:?}"
+    );
+    assert_eq!(evaluation.teams.len(), 1);
+    assert_eq!(evaluation.teams[0].team, id("ext"));
+    assert!(
+        evaluation.without_team.is_some(),
+        "the org's part is worked out from the team's lists"
+    );
+    assert_eq!(evaluation.check(&id("acme"), 14), Ok(()));
+}
+
 #[tokio::test]
 async fn a_range_that_is_not_allowed_and_an_org_that_is_not_the_accounts_are_refused() {
     let (alice, _) = alice().await;
@@ -518,4 +710,162 @@ async fn a_team_of_this_node_without_repositories_is_listed_as_unavailable_with_
         .as_str()
         .unwrap()
         .contains("no repositories"));
+}
+
+#[tokio::test]
+async fn a_repository_that_is_not_written_owner_name_stops_the_node_and_names_the_setting() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = agency_adapters::files::DataDir::new(dir.path().join("node"));
+    data.create_key().unwrap();
+    let account = agency_core::config::Account {
+        id: id("alice"),
+        label: "ALICE".into(),
+    };
+    for (repos, wanted) in [
+        (
+            vec!["acme"],
+            "teams[0].delivery.repos[0] is not written owner/name",
+        ),
+        (
+            vec!["acme/app", "ACME/app"],
+            "teams[0].delivery.repos[1] names a repository twice",
+        ),
+    ] {
+        let mut config = agency_core::config::NodeConfig::new(
+            "http://127.0.0.1:1",
+            "127.0.0.1:1",
+            account.clone(),
+            "scrum",
+        );
+        config.teams = vec![agency_core::config::HostedTeam::new(
+            id("acme"),
+            id("app"),
+            id("alice"),
+            agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]),
+        )
+        .with_delivery(repos.into_iter().map(String::from).collect())];
+        agency_core::ports::ConfigStore::save_config(&data, &config).unwrap();
+        let error = match agency_node::open(data.clone(), agency_node::Overrides::default()) {
+            Ok(_) => panic!("the node started"),
+            Err(error) => error.to_string(),
+        };
+        assert!(error.contains(wanted), "{error}");
+    }
+}
+
+#[tokio::test]
+async fn a_team_whose_numbers_are_still_being_read_says_so_to_the_asking_node_and_has_them_next_time(
+) {
+    let (runtime, memory) = common::memory_runtime();
+    let alice = common::alice_on(
+        common::node_reading_through_the_cache("alice", runtime).await,
+        &memory,
+    );
+    configure(&alice);
+    {
+        let mut state = alice.delivery.0.lock().unwrap();
+        state.facts = Some(Ok(facts()));
+        // GitHub takes longer than the 5 seconds another node is given (and than the 8 it waits itself).
+        state.delay = std::time::Duration::from_secs(6);
+    }
+    let bob = joined_bob(&alice).await;
+
+    let began = std::time::Instant::now();
+    let (status, answer) = client_evaluation(&bob, "?days=7").await;
+    assert_eq!(status, 200, "{answer}");
+    assert!(
+        began.elapsed() < std::time::Duration::from_secs(8),
+        "it did not wait for GitHub: {:?}",
+        began.elapsed()
+    );
+    let early: Evaluation = serde_json::from_value(answer).unwrap();
+    assert!(early.teams.is_empty());
+    let reason = &early.unavailable[0].reason;
+    assert!(
+        reason.contains("still being read") && !reason.contains("did not answer"),
+        "the team is not one that did not answer: {reason}"
+    );
+    assert_eq!(early.check(&id("acme"), 7), Ok(()));
+
+    // The read went on: the next question finds it, said to be as old as it is.
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    bob.clock.advance(clock::Duration::seconds(1));
+    let (status, answer) = client_evaluation(&bob, "?days=7").await;
+    assert_eq!(status, 200, "{answer}");
+    let later: Evaluation = serde_json::from_value(answer).unwrap();
+    assert!(later.unavailable.is_empty(), "{:?}", later.unavailable);
+    assert_eq!(later.teams[0].summary.merged.feat, 1);
+    assert!(
+        later.teams[0].read_at.is_some(),
+        "and says when it was read"
+    );
+    assert_eq!(later.check(&id("acme"), 7), Ok(()));
+    assert_eq!(
+        alice.delivery.0.lock().unwrap().asked.len(),
+        1,
+        "GitHub was read once for both questions"
+    );
+}
+
+#[tokio::test]
+async fn the_teams_of_an_org_are_read_together_and_not_one_after_the_other() {
+    use agency_core::orgs;
+    use agency_proto::org::TeamPlace;
+    let (runtime, memory) = memory_runtime();
+    let alice = common::alice_on(
+        common::node_reading_through_the_cache("alice", runtime).await,
+        &memory,
+    );
+    // Three teams on three repositories, so that no read is shared: GitHub takes 1.5 seconds for each.
+    for name in ["web", "apple"] {
+        orgs::add_team(
+            &alice.node,
+            &id("acme"),
+            TeamPlace::new(id(name), name, alice.url()),
+        )
+        .unwrap();
+    }
+    alice
+        .node
+        .update_config(|config| {
+            for (index, name) in ["app", "web", "apple"].into_iter().enumerate() {
+                let repo = format!("acme/{name}");
+                let team = match config.teams.iter().position(|one| one.team == id(name)) {
+                    Some(at) => config.teams.remove(at),
+                    None => agency_core::config::HostedTeam::new(
+                        id("acme"),
+                        id(name),
+                        id("alice"),
+                        agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]),
+                    ),
+                };
+                config.teams.insert(index, team.with_delivery(vec![repo]));
+            }
+        })
+        .unwrap();
+    {
+        let mut state = alice.delivery.0.lock().unwrap();
+        state.facts = Some(Ok(facts()));
+        state.delay = std::time::Duration::from_millis(1500);
+    }
+    let began = std::time::Instant::now();
+    let (status, answer) = client_evaluation(&alice, "?days=7").await;
+    assert_eq!(status, 200, "{answer}");
+    let evaluation: Evaluation = serde_json::from_value(answer).unwrap();
+    assert_eq!(evaluation.teams.len(), 3, "{:?}", evaluation.unavailable);
+    let order: Vec<String> = evaluation
+        .teams
+        .iter()
+        .map(|team| team.team.to_string())
+        .collect();
+    assert_eq!(
+        order,
+        ["app", "web", "apple"],
+        "in the order of the definition"
+    );
+    assert!(
+        began.elapsed() < std::time::Duration::from_millis(3200),
+        "three reads of 1.5 seconds together, not one after the other: {:?}",
+        began.elapsed()
+    );
 }

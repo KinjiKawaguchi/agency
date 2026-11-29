@@ -5,12 +5,13 @@ use crate::config::HostedTeam;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::ports::PeerError;
-use crate::read_auth::{sign_for_peer, verify_read_once, ReadAuth};
+use crate::read_auth::{sign_team_read, verify_read_once, ReadAuth};
 use crate::routes;
 use crate::unseen;
 use agency_proto::org::TeamPlace;
-use agency_proto::usage::{valid_days, DEFAULT_USAGE_DAYS, MAX_USAGE_DAYS};
+use agency_proto::usage::{valid_days, DayCost, DEFAULT_USAGE_DAYS, MAX_USAGE_DAYS};
 use agency_proto::{Id, Role, TokenUsage};
+use std::collections::BTreeMap;
 
 pub(crate) fn check_days(days: u32) -> Result<u32> {
     if valid_days(days) {
@@ -46,7 +47,7 @@ async fn runtime_usage(node: &Node, hosted: &HostedTeam, days: u32) -> Result<To
 /// Usage from the node a team runs on, read live. A node that cannot be reached is unavailable.
 async fn remote_usage(node: &Node, org: &Id, place: &TeamPlace, days: u32) -> Result<TokenUsage> {
     let path = routes::usage(org, &place.id, days);
-    let auth = sign_for_peer(node, org, &place.node, &path);
+    let auth = sign_team_read(node, org, place, &path);
     let usage = node
         .peers()
         .get_usage(&place.node, &path, &auth)
@@ -74,7 +75,7 @@ pub async fn team_usage(node: &Node, org: &Id, team: &Id, days: Option<u32>) -> 
     let days = check_days(days.unwrap_or(DEFAULT_USAGE_DAYS))?;
     match node.hosted(org, &place.id) {
         Some(hosted) => runtime_usage(node, &hosted, days).await,
-        None => remote_usage(node, org, place, days).await,
+        None => remote_usage(node, org, &place, days).await,
     }
 }
 
@@ -105,5 +106,29 @@ pub async fn hosted_usage(
             "an answerer does not read the team's usage",
         ));
     }
-    runtime_usage(node, &hosted, check_days(days)?).await
+    let usage = runtime_usage(node, &hosted, check_days(days)?).await?;
+    // An account that only hosts teams reads the cost, for the org's weekly budget its node enforces for its own
+    // teams, and no more: not who spent it, nor how many tokens.
+    Ok(if reader.is_node() {
+        cost_only(usage)
+    } else {
+        usage
+    })
+}
+
+/// `usage` with nothing but what each day cost: the days' costs summed under one name, and no person.
+fn cost_only(usage: TokenUsage) -> TokenUsage {
+    let by_day = usage
+        .by_day
+        .into_iter()
+        .map(|day| DayCost {
+            date: day.date,
+            cost_usd: BTreeMap::from([("total".to_owned(), day.cost_usd.values().sum())]),
+        })
+        .collect();
+    TokenUsage {
+        by_day,
+        by_person: vec![],
+        ..usage
+    }
 }

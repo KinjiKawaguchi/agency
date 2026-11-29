@@ -1,0 +1,169 @@
+#if canImport(SwiftUI) && os(macOS)
+import AgencyAPI
+import AgencyModel
+import AgencyProtocol
+import SwiftUI
+import Testing
+@testable import AgencyUI
+
+/// The talk with agents drawn at phone width: the list, a conversation with its messages and the ones kept on the device, the composer, and the button on
+/// an agent's card. The rule checked is the owner's: nothing is wider than the screen. With `AGENCY_SNAPSHOT_DIR` set, each test leaves a PNG to look at.
+@MainActor
+@Suite("Talk renderings", .serialized)
+struct TalkSnapshotTests {
+    private let width = Snapshot.phoneWidth
+
+    private func expectFits(_ result: Snapshot.Result, _ name: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(!result.png.isEmpty, "\(name) was not drawn", sourceLocation: sourceLocation)
+        #expect(result.size.width == width, "\(name) is \(result.size.width) points wide, the screen is \(width)", sourceLocation: sourceLocation)
+        #expect(result.size.height > 40, sourceLocation: sourceLocation)
+    }
+
+    // MARK: Made-up nodes
+
+    private static let listJSON = #"""
+    {"agents":[
+      {"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","state":"working","orgAgent":"dev-lead","last":{"at":"2026-11-29T12:00:00Z","kind":"reply"},"isAwaitingReply":false,"takesCustody":["hardware"]},
+      {"org":"acme","team":"app","teamLabel":"App","talkWith":"swe-1","label":"来年度のクラウド基盤をマネージドサービスへ全面的に移行する担当","state":"away","last":{"at":"2026-11-28T09:30:00Z","kind":"message"},"isAwaitingReply":true,"takesCustody":["hardware"]},
+      {"org":"acme","team":"web","teamLabel":"Web","talkWith":"qa","label":"QA","isAwaitingReply":false,"takesCustody":[]}
+    ],"unavailable":[{"org":"acme","team":"docs"}]}
+    """#
+
+    private static let conversationJSON = #"""
+    {"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","state":"away","readAt":"2026-11-29T12:05:00Z","isAwaitingReply":true,"entries":[
+      {"kind":"message","id":"m-1","at":"2026-11-27T09:00:00Z","text":"Where are we on the sign-in page?","state":"delivered"},
+      {"kind":"reply","id":"r-1","at":"2026-11-27T09:02:00Z","text":"Two of three screens are done.\nThe last one waits for the design.","inReplyTo":["m-1"]},
+      {"kind":"message","id":"m-2","at":"2026-11-29T11:00:00Z","text":"Can you start the third one now?","state":"queued"},
+      {"kind":"held","id":"r-2","at":"2026-11-29T11:30:00Z","inReplyTo":["m-2"]},
+      {"kind":"message","id":"m-3","at":"2026-11-29T11:40:00Z","text":"Please check the build.","state":"refused","reason":"only the owner writes"}
+    ]}
+    """#
+
+    private struct ListSource: TalkSource {
+        let list: ConversationList
+        func me() async throws -> Me {
+            try JSONDecoder().decode(Me.self, from: Data(#"{"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[]}"#.utf8))
+        }
+        func about() async throws -> About { About(capabilities: ["agentMessages"]) }
+        func conversations() async throws -> ConversationList { list }
+    }
+
+    private struct OneConversation: ConversationSource {
+        let answer: ConversationAnswer
+        func conversation(org: String, team: String, talkWith: String) async throws -> ConversationAnswer { answer }
+    }
+
+    private struct Nobody: MessageSubmitter {
+        func submit(_ message: SignedMessage, org: String, team: String) async throws -> MessageResult { throw NodeError.unreadable("offline") }
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, _ json: String) -> T { try! JSONDecoder().decode(type, from: Data(json.utf8)) }
+
+    private func list() -> ConversationList { decode(ConversationList.self, Self.listJSON) }
+
+    private func pending(_ id: String, _ text: String, failure: (reason: String, isFinal: Bool)? = nil) -> PendingMessage {
+        let body = MessageBody(id: id, org: "acme", team: "app", to: "lead", text: text, account: "alice", at: "2026-11-29T11:50:00Z")
+        var kept = PendingMessage(signed: SignedMessage(message: body, signer: "d-1", signature: "c2ln"), agentLabel: "Lead", createdAt: Date(timeIntervalSince1970: 1_795_953_000))
+        if let failure { kept.recordFailure(reason: failure.reason, isFinal: failure.isFinal, retryAt: failure.isFinal ? nil : Date().addingTimeInterval(90)) }
+        return kept
+    }
+
+    private func conversation(keeping kept: [PendingMessage] = [], draft: String = "") async throws -> ConversationStore {
+        let outbox = MessageOutbox(storage: MemoryMessageStorage(), submitter: Nobody())
+        for message in kept { try outbox.keep(message) }
+        let store = ConversationStore(
+            org: "acme", team: "app", talkWith: "lead", agentLabel: "Lead", source: OneConversation(answer: decode(ConversationAnswer.self, Self.conversationJSON)),
+            outbox: outbox, drafts: MemoryTalkDrafts(), retry: .never
+        )
+        await store.refresh()
+        store.draft = draft
+        return store
+    }
+
+    // MARK: The list
+
+    @Test("the list: a name that is long, a team that was not read, an agent with no state, one awaiting a reply")
+    func theList() async {
+        let store = TalkStore(source: ListSource(list: list()), retry: .never)
+        await store.refresh()
+        for scheme in [ColorScheme.light, .dark] {
+            let view = TalkContent(store: store, onOpen: { _ in })
+            expectFits(Snapshot.capture("talk-list", view, scheme: scheme), "the list")
+        }
+    }
+
+    @Test("a list of nobody says that no agent takes messages, and an unread team stops it saying so")
+    func nobody() async {
+        let empty = TalkStore(source: ListSource(list: ConversationList(agents: [], unavailable: [])), retry: .never)
+        await empty.refresh()
+        #expect(empty.saysNobodyTakesMessages)
+        expectFits(Snapshot.capture("talk-list-empty", TalkContent(store: empty, onOpen: { _ in })), "the empty list")
+        let unread = TalkStore(source: ListSource(list: ConversationList(agents: [], unavailable: [UnreadTeam(org: "acme", team: "docs")])), retry: .never)
+        await unread.refresh()
+        #expect(!unread.saysNobodyTakesMessages)
+    }
+
+    // MARK: A conversation
+
+    @Test("a conversation: the owner's messages with where each stands, a reply, a held one, and what is kept on the device")
+    func theThread() async throws {
+        let kept = [
+            pending("k-1", "Sending now"),
+            pending("k-2", "Tried and failed, tries again", failure: ("the node is not reachable", false)),
+            pending("k-3", "Refused for good", failure: ("the key is not accepted", true)),
+        ]
+        let store = try await conversation(keeping: kept)
+        for scheme in [ColorScheme.light, .dark] {
+            let view = VStack(alignment: .leading, spacing: 0) {
+                ConversationThread(store: store, onSendAgain: { _ in }, onDiscard: { _ in })
+                Composer(store: store, access: .allowed)
+            }
+            expectFits(Snapshot.capture("talk-conversation", view, scheme: scheme), "the conversation")
+        }
+        let lines = store.thread.compactMap { store.stateLine(of: $0) }
+        #expect(lines.contains(Ja.Talk.Message.queued("Lead")) && lines.contains(Ja.Talk.Message.refused("only the owner writes")))
+        #expect(lines.contains(Ja.Talk.Kept.sending) && lines.contains(Ja.Talk.Kept.failed("the key is not accepted")))
+    }
+
+    @Test("the composer says why words cannot be sent, and why none can be written")
+    func theComposer() async throws {
+        let hidden = try await conversation(draft: "hello\u{202E}")
+        expectFits(Snapshot.capture("talk-composer-hidden", Composer(store: hidden, access: .allowed)), "the composer with hidden characters")
+        #expect(hidden.textProblem?.composerWords == Ja.Talk.Composer.hidden && !hidden.canSend)
+        let off = try await conversation()
+        for access in [TalkAccess.off, .notFromThisDevice, .noKey] {
+            expectFits(Snapshot.capture("talk-composer-\(access)", Composer(store: off, access: access)), "the composer when \(access)")
+        }
+    }
+
+    // MARK: The button on a card
+
+    @Test("only an agent the list names as the org's agent has \"Talk to\", and only where they sit")
+    func cardButton() throws {
+        let chart = try OrgChartSampleFile.answer()
+        let agents = list().agents
+        let entry = TalkEntry(agents: agents, open: { _ in })
+        #expect(entry.target(orgAgent: "dev-lead", in: "acme") == TalkTarget(org: "acme", team: "app", talkWith: "lead"))
+        #expect(entry.target(orgAgent: "dev-lead", in: "other") == nil, "another org's agent of the same name is not this one")
+        #expect(entry.target(orgAgent: "app-lead", in: "acme") == nil, "no entry in the list, no button")
+        #expect(entry.target(org: "acme", team: "app", talkWith: "swe-1") == TalkTarget(org: "acme", team: "app", talkWith: "swe-1"))
+        #expect(entry.target(org: "acme", team: "web", talkWith: "swe-1") == nil && entry.target(org: "acme", team: "app", talkWith: nil) == nil)
+        let talking = ChartTalking(entry: entry, org: "acme")
+        let drawing = ChartDrawing(chart, folded: [])
+        let talkable = drawing.allNodes.filter { talking.target(for: $0) != nil }
+        #expect(talkable.map(\.member.id) == ["dev-lead"] && talkable.allSatisfy { !$0.isCopy })
+        let person = OrgChartAnswer(org: "acme", label: "Acme", version: 1, units: [], members: [ChartMember(id: "dev-lead", label: "Dev Lead", kind: .person)], shape: 2)
+        #expect(ChartDrawing(person, folded: []).allNodes.allSatisfy { talking.target(for: $0) == nil }, "a person is not offered a conversation, whatever their id")
+        expectFits(Snapshot.capture("talk-chart-card", PeopleChartView(drawing: drawing, talking: talking)), "the chart with a button on an agent's card")
+    }
+}
+
+/// The node's own sample of the org chart answer, for the cards of the chart.
+private enum OrgChartSampleFile {
+    static func answer(from file: String = #filePath) throws -> OrgChartAnswer {
+        var url = URL(fileURLWithPath: file)
+        for _ in 0..<5 { url.deleteLastPathComponent() }
+        return try JSONDecoder().decode(OrgChartAnswer.self, from: Data(contentsOf: url.appendingPathComponent("testdata/orgchart.sample.json")))
+    }
+}
+#endif

@@ -28,6 +28,15 @@ public struct PersonStatus: Decodable, Equatable, Sendable {
     public let waitingOn: WaitingOn?
     @Shown public private(set) var status: String
     public let holding: [String]
+    /// The target a message to this participant names, as the team's runtime gives it, for an agent only. Read it through `talkTarget`.
+    public let talkWith: String?
+
+    /// The `talkWith` a client may offer and a message may name: only an agent's, and only one that fits the rule. A runtime's other value is not
+    /// offered, never repaired.
+    public var talkTarget: String? {
+        guard kind == .agent, let talkWith, MessageBody.isTalkWith(talkWith) else { return nil }
+        return talkWith
+    }
 }
 
 /// Who has to act before this person can continue.

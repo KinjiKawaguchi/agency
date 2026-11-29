@@ -11,6 +11,14 @@ struct Vectors {
         let signer: String
     }
 
+    /// A document signed by the P-256 device: its canonical JSON and the signature.
+    struct P256Signed {
+        let canonical: String
+        let signature: Data
+        let signer: String
+        let publicKey: String
+    }
+
     /// A value and the exact canonical text it must encode to.
     struct CanonicalCase {
         let name: String
@@ -24,7 +32,15 @@ struct Vectors {
     let fingerprint: String
     let envelope: Signed
     let commentEnvelope: Signed
+    let prioritizeEnvelope: Signed
+    let message: Signed
+    let messageWithReply: Signed
+    let messageP256: P256Signed
     let deviceChange: Signed
+    /// An add that carries the custody of the device, signed by the device `laptop`.
+    let deviceChangeHardware: Signed
+    let deviceChangeBrowser: Signed
+    let deviceChangeFile: Signed
     let org: Signed
     let canonicalCases: [CanonicalCase]
     let p256: P256Vector
@@ -98,7 +114,17 @@ struct Vectors {
             fingerprint: string(root["fingerprint"]),
             envelope: signed("envelope"),
             commentEnvelope: signed("commentEnvelope"),
+            prioritizeEnvelope: signed("prioritizeEnvelope"),
+            message: signed("message"),
+            messageWithReply: signed("messageWithReply"),
+            messageP256: P256Signed(
+                canonical: string(root["messageP256"]!["canonical"]), signature: Data(base64Encoded: string(root["messageP256"]!["signature"]))!,
+                signer: string(root["messageP256"]!["signer"]), publicKey: string(root["messageP256"]!["publicKey"])
+            ),
             deviceChange: signed("deviceChange"),
+            deviceChangeHardware: signed("deviceChangeHardware"),
+            deviceChangeBrowser: signed("deviceChangeBrowser"),
+            deviceChangeFile: signed("deviceChangeFile"),
             org: signed("org"),
             canonicalCases: cases,
             p256: P256Vector(

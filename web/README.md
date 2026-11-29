@@ -9,6 +9,7 @@ npm test         # component and unit tests
                  # as if it were another day or zone: AGENCY_TEST_NOW=2026-11-28T12:00:00Z TZ=Asia/Tokyo npm test
 npm run build    # type-check and production build
 npm run e2e      # build, then drive the built client in headless Chromium against the mock node
+npm run e2e:nodes # the same browser against real nodes the tests start (needs the built node: AGENCY_BIN)
 ```
 
 ## Deciding without waiting (`src/outbox/`)
@@ -46,7 +47,7 @@ Writes must carry the page's token: the served `index.html` has `<meta name="age
 
 ## Language and theme
 
-All user-visible text is in `src/i18n/en.ts`; `ja.ts` implements the same `Messages` type, so a missing key fails type-checking. Add a locale by adding a catalog and listing it in `src/i18n/locale.ts`. The locale comes from `?lang=`, then the stored choice, then the browser.
+All user-visible text is in `src/i18n/en/`, one module per area of the app; `src/i18n/ja/` implements the same `Messages` type with the same modules, so a missing key fails type-checking. The words of an area are loaded with the code that reads them, so that the script every page loads holds only the frame's: a file that reads `t.<area>` of a screen that loads on demand imports `src/i18n/areas/<area>.ts` (`words.test.ts` checks it), and a new area is a pair of files in `en/` and `ja/`, a module in `areas/`, and a line in `LAZY_AREAS` (`registry.ts`) or in `areas/core.ts`. `src/perf/firstLoad.test.ts` holds what else the first load may take of a screen's folder. Add a locale by adding a catalog and listing it in `src/i18n/locale.ts`. The locale comes from `?lang=`, then the stored choice, then the browser.
 
 Colors are tokens in `src/theme/tokens.css`, each a `light-dark()` pair. The theme comes from `?theme=light|dark`, then the stored choice, then the system.
 
@@ -54,9 +55,19 @@ Colors are tokens in `src/theme/tokens.css`, each a `light-dark()` pair. The the
 
 Files are grouped by feature: `api/`, `desk/`, `people/`, `markdown/`, `i18n/`, `theme/`, `mock/`, `app/`.
 
+## Weight (`budget.json`, `src/perf/budget.ts`)
+
+`npm run build` weighs what the browser downloads (gzip) and fails when it is over `budget.json`. The budget holds what a person waits for, which is what one page loads, so a feature that adds a screen does not move it:
+
+- `initialJsGzip` and `initialCssGzip`: what every page loads before anything is drawn. Strict: a change that makes it heavier says so here, in the same pull request.
+- `loadGzip` and `loadDefaultGzip`: what loading one lazy chunk takes, which is the chunk and the lazy chunks it imports (`npm run build` prints the number in its last column), by the chunk's name; `loadDefaultGzip` for one that is not named. A new screen is held to its own limit and never to the weight of the other screens. Name a chunk only when its weight is meant to be more (`Markdown`).
+- `totalJsGzip`: a ceiling on all the script, with room on purpose, so that no feature has to move it. It is looked at when a release is made (`docs/releasing.md`); the build notes when the script is past 90% of it.
+
 ## End-to-end tests
 
 `e2e/` runs the built client (`vite preview` with the mock node) in headless Chromium with Playwright. It covers the decision flow, the other screens, language and theme, and takes a screenshot of every screen in light and dark at desktop and phone width into `e2e-screenshots/`. CI runs it on every pull request and keeps the screenshots as the `web-screenshots` artifact.
+
+`e2e-nodes/` runs the same browser against real nodes: `harness.ts` makes a throwaway data directory and a port for each (`agency init`, `org-create`, `team-add`, `agency serve`), `fake-scrum.mjs` stands in for the harness's runtime (agency-runtime/1; a test arranges what it lists in files and reads what it was told), and the browser is added as a device the way a person does it: it asks, and `agency device-add` runs under `script` (Linux, util-linux) so that it gets the terminal it takes a `y` from. It needs the built node, with the client embedded: `npm run build`, then `cargo build -p agency-node`, and `AGENCY_BIN` set to the `agency` it made (default `../target/debug/agency`). `playwright.nodes.config.ts` is its config; CI runs it as the `e2e-nodes` job.
 
 - The preview server sends the same security headers as the node (a Content-Security-Policy with `script-src 'self'` and `style-src 'self'`), so a change that needs an inline script or style fails here instead of in the owner's browser.
 - The mock node keeps its state in memory, so each test starts it over with `POST /__mock/reset` (options: `usage=1`, `siteError=<reason>`, `outcome=queued`; the decision log starts with four earlier decisions, one in each state).

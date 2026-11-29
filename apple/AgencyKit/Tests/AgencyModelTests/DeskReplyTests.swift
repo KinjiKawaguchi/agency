@@ -246,7 +246,7 @@ struct UnknownKindRequestTests {
     func shown() throws {
         let item = try item()
         #expect(item.request.kind == .unknown && item.isMine && item.group == .unrecognized)
-        #expect(Ja.Desk.kind(.unknown) == "依頼" && Ja.Desk.group(.unrecognized) == "このアプリが知らない種類の依頼")
+        #expect(Ja.Desk.kind(.unknown) == "リクエスト" && Ja.Desk.group(.unrecognized) == "このアプリが知らない種類のリクエスト")
     }
 
     @Test("when the node says how to answer it in a way the app knows, it is answered as any request is")
@@ -255,6 +255,13 @@ struct UnknownKindRequestTests {
         #expect(item.isAnswerableHere)
         let decision = try item.prepare(.answer("The blue one"))
         #expect(decision.answerWith == AnswerWith(kind: .answer, target: "r-future") && decision.text == "The blue one")
+    }
+
+    @Test("a request that names a priority as its answer is not one the app answers: a priority answers no request")
+    func priorityIsNoAnswer() throws {
+        let item = try item(answerKind: "prioritize")
+        #expect(!item.isAnswerableHere)
+        #expect(throws: DeskReplyError.cannotAnswerHere) { try item.prepare(.answer("x")) }
     }
 
     @Test("when the way to answer it is one the app cannot make, nothing is offered and nothing is sent")

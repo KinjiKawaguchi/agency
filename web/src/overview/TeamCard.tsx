@@ -11,6 +11,8 @@ import { useI18n } from '../i18n'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { TeamFailed } from '../shared/TeamFailed'
 import { summarize } from './summary'
+import '../i18n/areas/overview'
+import '../i18n/areas/people'
 
 const USAGE_DAYS = 7
 

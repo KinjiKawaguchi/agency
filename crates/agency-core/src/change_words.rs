@@ -3,14 +3,23 @@
 //! version makes is named, or at least counted by kind: a prompt that leaves a change out teaches the owner
 //! that it signs only what it says. A member taking a seat (or anything else into its `formerly`, which
 //! moves to it what was addressed there) is always named, whatever else the version does.
-use agency_proto::org::{printable, Person, Role};
+use agency_proto::org::{printable, Person, Role, Root};
 use agency_proto::{Id, OrgDefinition};
 
-/// The most changes named one by one; the rest are counted by kind. Claims are named whatever their number.
+/// The most changes named one by one; the rest are counted by kind. Claims, removals and any change to a team are
+/// named whatever their number: a long list of changes cannot hide the one that takes something away.
 const MOST_NAMED: usize = 4;
 
 /// The kind of a member taking or giving up an id in its `formerly`: never only counted.
 const CLAIM: &str = "claim";
+
+/// Whether the prompt names `change` whatever else the version does: a claim, any change to a team (a harness's
+/// place and its head), and the removal of anything but a seat, which a claim already names.
+fn is_always_named(change: &Change) -> bool {
+    change.kind == CLAIM
+        || change.kind == "team"
+        || (change.kind != "seat" && change.words.starts_with("remove "))
+}
 
 /// One change: its kind ("member", "device", "team", ...) and its words.
 struct Change {
@@ -54,7 +63,9 @@ fn compare<T: PartialEq>(
 fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
     for person in &after.people {
         let Some(old) = before.people.iter().find(|one| one.id == person.id) else {
-            let role = if person.role == Role::Answerer {
+            let role = if person.is_node() {
+                " as an account that only hosts teams"
+            } else if person.role == Role::Answerer {
                 " as answerer"
             } else {
                 ""
@@ -82,7 +93,15 @@ fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
             changes.push(change("member", format!("make {} {role}", person.id)));
         }
         let named_before = changes.len();
-        if (&old.label, &old.department) != (&person.label, &person.department) {
+        if old.is_node() != person.is_node() {
+            let what = if person.is_node() {
+                "an account that only hosts teams"
+            } else {
+                "a person"
+            };
+            changes.push(change("member", format!("make {} {what}", person.id)));
+        }
+        if (&old.label, before.unit_of(old)) != (&person.label, after.unit_of(person)) {
             changes.push(change("member", format!("change member {}", person.id)));
         }
         // Any other signed field of a member (one added later, too) is still said.
@@ -176,9 +195,58 @@ fn root_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec
     if old.account != new.account {
         changes.push(change("root", format!("make {} the root", new.account)));
     }
+    unit_key_changes(old, new, changes);
+}
+
+/// The org's sequencer key and its delegations (agency#684), which only the root sets.
+fn unit_key_changes(old: &Root, new: &Root, changes: &mut Vec<Change>) {
+    let sequencer = match (&old.sequencer, &new.sequencer) {
+        (None, Some(_)) => Some("set the sequencer key"),
+        (Some(_), None) => Some("remove the sequencer key"),
+        (Some(before), Some(after)) if before != after => Some("replace the sequencer key"),
+        _ => None,
+    };
+    if let Some(words) = sequencer {
+        changes.push(change("root", words.into()));
+    }
+    for one in &new.delegations {
+        if old.delegations.contains(one) {
+            continue;
+        }
+        let words = format!(
+            "set the key of unit {} for {} (units {}, agents {})",
+            one.unit, one.account, one.units, one.agents
+        );
+        changes.push(change("root", words));
+    }
+    for one in &old.delegations {
+        if new.delegations.iter().all(|kept| kept.unit != one.unit) {
+            changes.push(change(
+                "root",
+                format!("remove the key of unit {}", one.unit),
+            ));
+        }
+    }
 }
 
 fn all_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Change> {
+    // The version that moves an org to units is said once, and whatever else differs from the lift of the version
+    // before it (which every node refuses) is said against that lift, so the move is not every department and team
+    // removed and added again.
+    if !before.is_in_units() && after.is_in_units() {
+        if let Ok(mut lifted) = agency_proto::org_units::lift(before) {
+            lifted.version = before.version;
+            lifted.prev = before.prev.clone();
+            lifted.at = before.at.clone();
+            let mut changes = vec![change("org", "move the org to units".to_owned())];
+            changes.extend(same_shape_changes(&lifted, after));
+            return changes;
+        }
+    }
+    same_shape_changes(before, after)
+}
+
+fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Change> {
     let mut changes = vec![];
     if before.label != after.label {
         let words = format!("rename the org to {}", printable(&after.label));
@@ -188,16 +256,16 @@ fn all_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Change> {
     member_changes(before, after, &mut changes);
     compare(
         "department",
-        &before.departments,
-        &after.departments,
+        &before.groups().collect::<Vec<_>>(),
+        &after.groups().collect::<Vec<_>>(),
         |one| &one.id,
         |one| &one.label,
         &mut changes,
     );
     compare(
         "team",
-        &before.teams,
-        &after.teams,
+        &before.teams().collect::<Vec<_>>(),
+        &after.teams().collect::<Vec<_>>(),
         |one| &one.id,
         |one| &one.label,
         &mut changes,
@@ -226,6 +294,15 @@ fn all_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Change> {
         |one| &one.label,
         &mut changes,
     );
+    compare(
+        "agent",
+        before.agents(),
+        after.agents(),
+        |one| &one.id,
+        |one| &one.label,
+        &mut changes,
+    );
+    head_changes(before, after, &mut changes);
     let revoked = after
         .revoked
         .iter()
@@ -235,6 +312,51 @@ fn all_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Change> {
         changes.push(change("revoked key", format!("revoke {revoked} key(s)")));
     }
     changes
+}
+
+/// Who heads a team, and the org, where the words of a department's change do not say it: a team's head is the
+/// unit's, in a definition written in units.
+fn head_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
+    let named = |head: &Option<Id>| {
+        head.as_ref()
+            .map_or("no one".to_owned(), |one| one.to_string())
+    };
+    for unit in after.units().filter(|unit| unit.team.is_some()) {
+        let has_another_head = before
+            .units()
+            .any(|old| old.id == unit.id && old.team.is_some() && old.head != unit.head);
+        if has_another_head {
+            let words = format!("make {} the head of team {}", named(&unit.head), unit.id);
+            changes.push(change("team", words));
+        }
+    }
+    if before.head() != after.head() {
+        let head = after.head().cloned();
+        changes.push(change(
+            "org",
+            format!("make {} the org's head", named(&head)),
+        ));
+    }
+}
+
+/// Every change from `before` to `after` in words, one each, none left out: what an audit of the org lists
+/// (`audit`). A change these words do not know yet is said as such, never left unsaid.
+pub fn every_change(before: &OrgDefinition, after: &OrgDefinition) -> Vec<String> {
+    let changes: Vec<String> = all_changes(before, after)
+        .into_iter()
+        .map(|one| one.words)
+        .collect();
+    if !changes.is_empty() {
+        return changes;
+    }
+    let mut same_place = after.clone();
+    same_place.version = before.version;
+    same_place.prev = before.prev.clone();
+    same_place.at = before.at.clone();
+    if &same_place == before {
+        return vec![];
+    }
+    vec!["change something these words do not name".to_owned()]
 }
 
 /// The changes from `before` to `after`, for org `after.org`: up to `MOST_NAMED` named one by one, and the
@@ -257,7 +379,7 @@ pub fn describe(before: Option<&OrgDefinition>, after: &OrgDefinition) -> String
         return format!("{org}: sign the next version, which changes nothing else");
     }
     let (claims, others): (Vec<&Change>, Vec<&Change>) =
-        changes.iter().partition(|one| one.kind == CLAIM);
+        changes.iter().partition(|one| is_always_named(one));
     let shown = others.len().min(MOST_NAMED);
     let named: Vec<&str> = claims
         .iter()
@@ -293,6 +415,22 @@ mod tests {
     }
 
     #[test]
+    fn every_change_says_a_change_no_words_name_and_says_nothing_for_none() {
+        let mut before = org();
+        before.revoked = vec![AccountKey::from_seed([2; 32]).public()];
+        let mut after = before.clone();
+        after.version = 2;
+        after.revoked.clear();
+        assert_eq!(
+            every_change(&before, &after),
+            ["change something these words do not name"]
+        );
+        let mut same = before.clone();
+        same.version = 2;
+        assert!(every_change(&before, &same).is_empty());
+    }
+
+    #[test]
     fn a_change_no_words_name_is_still_said() {
         let mut before = org();
         before.revoked = vec![AccountKey::from_seed([2; 32]).public()];
@@ -313,12 +451,11 @@ mod tests {
     fn with_seats(count: usize) -> OrgDefinition {
         let mut before = org();
         before.seats = (0..count)
-            .map(|n| agency_proto::seat::Seat {
-                id: Id::parse(&format!("seat-{n}")).unwrap(),
-                label: format!("Seat {n}"),
-                department: None,
-                ask_about: vec![],
-                relays: vec![],
+            .map(|n| {
+                agency_proto::seat::Seat::new(
+                    Id::parse(&format!("seat-{n}")).unwrap(),
+                    format!("Seat {n}"),
+                )
             })
             .collect();
         let bob = AccountKey::from_seed([3; 32]).public();
@@ -349,6 +486,51 @@ mod tests {
         assert!(
             said.contains("and 2 other changes: seat"),
             "the seats gone are counted: {said}"
+        );
+    }
+
+    #[test]
+    fn a_removal_and_a_change_to_a_team_are_named_however_long_the_list_of_changes() {
+        let departments = (0..8)
+            .map(|n| agency_proto::org::Department {
+                id: Id::parse(&format!("u{n}")).unwrap(),
+                label: format!("U{n}"),
+                parent: None,
+                head: None,
+            })
+            .collect();
+        let shape_one = org().with_departments(departments).with_teams(vec![
+            agency_proto::org::TeamPlace::new(
+                Id::parse("app").unwrap(),
+                "App",
+                "https://a.example",
+            ),
+        ]);
+        let before = agency_proto::org_units::lift(&shape_one).unwrap();
+        // Seven changes to departments, which are counted past the fourth, and one more change that is not.
+        let seven = |edit: &dyn Fn(&mut OrgDefinition)| {
+            let mut after = before.clone();
+            after.version = 2;
+            for unit in after.units_mut().iter_mut().take(7) {
+                unit.label = format!("{} again", unit.label);
+            }
+            edit(&mut after);
+            describe(Some(&before), &after)
+        };
+        let said = seven(&|_| {});
+        assert!(
+            said.contains("and 3 other changes: department"),
+            "plain changes are counted: {said}"
+        );
+        let said = seven(&|after| after.units_mut().retain(|unit| unit.id.as_str() != "u7"));
+        assert!(
+            said.contains("remove department u7"),
+            "a removal is named: {said}"
+        );
+        let said = seven(&|after| after.units_mut()[8].head = Some(Id::parse("alice").unwrap()));
+        assert!(
+            said.contains("make alice the head of team app"),
+            "a change to a team is named: {said}"
         );
     }
 
@@ -384,5 +566,82 @@ mod tests {
         let said = describe(Some(&before), &after);
         assert!(said.contains("carol takes seat seat-0 (Seat 0)"), "{said}");
         assert!(said.contains("add member carol (Carol)"), "{said}");
+    }
+
+    /// acme with a department `dev` holding the team `app`, and the root's person in `dev`.
+    fn with_a_team() -> OrgDefinition {
+        use agency_proto::org::{Department, TeamPlace};
+        let id = |raw: &str| Id::parse(raw).unwrap();
+        let key = AccountKey::from_seed([1; 32]).public();
+        let body = org().with_departments(vec![Department {
+            id: id("dev"),
+            label: "Dev".into(),
+            parent: None,
+            head: None,
+        }]);
+        let alice = body.person_in(
+            Person::new(id("alice"), "Alice", id("alice"), key),
+            Some(id("dev")),
+        );
+        body.with_people(vec![alice])
+            .with_teams(vec![TeamPlace::new(
+                id("app"),
+                "App",
+                "https://one.example.com",
+            )
+            .with_department(Some(id("dev")))])
+    }
+
+    fn moved(before: &OrgDefinition) -> OrgDefinition {
+        let mut after = agency_proto::org_units::lift(before).unwrap();
+        after.version = before.version + 1;
+        after
+    }
+
+    #[test]
+    fn the_move_to_units_is_said_once_and_nothing_else_is() {
+        let before = with_a_team();
+        assert_eq!(
+            every_change(&before, &moved(&before)),
+            ["move the org to units"]
+        );
+        assert_eq!(
+            describe(Some(&before), &moved(&before)),
+            "acme: move the org to units"
+        );
+    }
+
+    #[test]
+    fn what_else_a_move_would_change_is_said_against_the_lift() {
+        let before = with_a_team();
+        let mut after = moved(&before);
+        after.label = "Acme Inc".into();
+        assert_eq!(
+            every_change(&before, &after),
+            ["move the org to units", "rename the org to Acme Inc"]
+        );
+    }
+
+    #[test]
+    fn agents_and_heads_in_units_are_said() {
+        use agency_proto::org_units::Agent;
+        let id = |raw: &str| Id::parse(raw).unwrap();
+        let before = moved(&with_a_team());
+        let mut after = before
+            .clone()
+            .with_agents(vec![Agent::new(id("lead"), "Lead", Some(id("dev")))])
+            .with_head(Some(id("lead")));
+        after.units_mut()[1].head = Some(id("lead"));
+        after.version += 1;
+        let said = every_change(&before, &after);
+        assert_eq!(
+            said,
+            [
+                "add agent lead (Lead)",
+                "make lead the head of team app",
+                "make lead the org's head"
+            ],
+            "{said:?}"
+        );
     }
 }

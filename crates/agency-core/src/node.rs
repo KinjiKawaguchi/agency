@@ -1,15 +1,15 @@
 //! A node's shared state: its configuration, its account key, and the ports its use cases use.
 use crate::config::{HostedTeam, NodeConfig};
-use crate::error::Result;
+use crate::error::{Error, ErrorKind, Result};
 use crate::ports::{
-    Clock, DeliverySource, FundingSource, Journal, Notifier, Peers, Random, RootKeys, Store,
-    TeamRuntime, WriteLock,
+    Clock, DeliverySource, FundingSource, Journal, Notifier, OutboxBell, Peers, Random, RootKeys,
+    Store, TeamRuntime, WriteLock,
 };
 use agency_proto::clock::{self, OffsetDateTime};
 use agency_proto::{AccountKey, Id};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock};
 
 pub struct Ports {
     pub store: Arc<dyn Store>,
@@ -23,6 +23,7 @@ pub struct Ports {
     pub notifier: Arc<dyn Notifier>,
     pub journal: Arc<dyn Journal>,
     pub root_keys: Arc<dyn RootKeys>,
+    pub sequencer_keys: Arc<dyn crate::ports::SequencerKeys>,
 }
 
 pub struct Node {
@@ -31,16 +32,51 @@ pub struct Node {
     config: RwLock<NodeConfig>,
     /// The signed reads accepted recently, with when they were signed (see `accept_read_once`).
     reads: Mutex<HashMap<String, OffsetDateTime>>,
+    /// Rung when a parcel is queued for the background (see `set_outbox_bell`).
+    bell: OnceLock<Arc<dyn OutboxBell>>,
+    /// The commit this node's binary was built from, when the build knew it (see `set_build`).
+    build: OnceLock<agency_proto::about::Build>,
+    /// Held while a decision is checked against what the node already kept and queued, so that two sends
+    /// of one envelope keep one parcel. Never held across an await.
+    intake: Mutex<()>,
     /// Serializes the writes of the accounts that read bound (`change_bound_readers`).
     bound_readers_lock: Mutex<()>,
     /// Whether the owner has been told that the file of those accounts cannot be read.
     is_unreadable_said: AtomicBool,
+    /// Whether the owner has been told that the file of the origins this node has had cannot be read.
+    is_own_origins_unreadable_said: AtomicBool,
+    /// When each other node (by its origin as the node writes it) last answered this node, other than to a read of a
+    /// team's view: a replica waiting for such a node is read at the next pass (`views`). Kept in memory only, and
+    /// never written to a replica, so it cannot overwrite what a read saved.
+    answers: Mutex<HashMap<String, OffsetDateTime>>,
+    /// When each delegation's key asked the mark path, in the last hour (agency#684): counted in memory only, since a
+    /// restart losing them costs the key no more than another hour's requests.
+    unit_requests: Mutex<HashMap<(Id, Id), Vec<OffsetDateTime>>>,
+    /// Whether this node answers requests (`agency serve`): it then never waits on the lock of an org's versions,
+    /// which a command of the CLI may hold across a presence prompt (see `orgs::hold_versions`).
+    is_serving: AtomicBool,
+}
+
+/// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
+fn answer_key(origin: &str) -> String {
+    agency_proto::client::home_node_origin(origin).unwrap_or_else(|| origin.to_owned())
 }
 
 /// What the journal says of a file of the accounts that read bound which cannot be read.
 fn unreadable_line(error: &crate::error::Error) -> String {
     format!(
         "bound-readers.json cannot be read ({error}); it is left as it is, and reads that name no node are taken as before until it is mended or removed"
+    )
+}
+
+/// How many of the origins the node has been configured with are kept: the most recent. A node is renamed
+/// rarely, and a version of the org that names an origin older than these is read as naming another node.
+pub const MOST_OWN_ORIGINS: usize = 20;
+
+/// What the journal and `agency status` say of the file of the origins this node has had when it cannot be read.
+pub fn own_origins_unreadable_line(error: &crate::error::Error) -> String {
+    format!(
+        "own-origins.json cannot be read ({error}); it is left as it is, and only the origin this node is configured with now is read as its own until it is mended or removed"
     )
 }
 
@@ -52,14 +88,90 @@ impl Node {
     /// `key` is this node's account key; it never leaves the node.
     pub fn open(ports: Ports, key: AccountKey) -> Result<Self> {
         let config = ports.store.load_config()?;
-        Ok(Self {
+        let node = Self {
             ports,
             key,
             config: RwLock::new(config),
             reads: Mutex::default(),
+            bell: OnceLock::new(),
+            build: OnceLock::new(),
+            intake: Mutex::new(()),
             bound_readers_lock: Mutex::default(),
             is_unreadable_said: AtomicBool::new(false),
-        })
+            is_own_origins_unreadable_said: AtomicBool::new(false),
+            answers: Mutex::default(),
+            unit_requests: Mutex::default(),
+            is_serving: AtomicBool::new(false),
+        };
+        node.remember_own_origin()?;
+        Ok(node)
+    }
+
+    /// Adds the origin this node is configured with now to those it has been configured with (kept: see
+    /// `own_origins`). A `url` that is no origin a client could use is not kept.
+    fn remember_own_origin(&self) -> Result<()> {
+        let Some(origin) = agency_proto::client::home_node_origin(&self.url()) else {
+            return Ok(());
+        };
+        let Ok(mut kept) = self.store().own_origins() else {
+            // Left as it is, never written over; `own_origins` says so.
+            return Ok(());
+        };
+        if kept.contains(&origin) {
+            return Ok(());
+        }
+        kept.push(origin);
+        let start = kept.len().saturating_sub(MOST_OWN_ORIGINS);
+        self.store().save_own_origins(&kept[start..])
+    }
+
+    /// The origins this node has been configured with, as `home_node_origin` writes them: the ones kept at each
+    /// start, and the one it is configured with now. A team's place that names any of them is this node, so a
+    /// version that only renames the node's own origin moves no team.
+    pub fn own_origins(&self) -> Vec<String> {
+        let mut origins = self.store().own_origins().unwrap_or_else(|error| {
+            if !self
+                .is_own_origins_unreadable_said
+                .swap(true, Ordering::Relaxed)
+            {
+                self.journal()
+                    .warn("federation", &own_origins_unreadable_line(&error));
+            }
+            vec![]
+        });
+        if let Some(now) = agency_proto::client::home_node_origin(&self.url()) {
+            if !origins.contains(&now) {
+                origins.push(now);
+            }
+        }
+        origins
+    }
+
+    /// Sets what is rung when a parcel is queued. Set once, by the process that delivers the outbox.
+    pub fn set_outbox_bell(&self, bell: Arc<dyn OutboxBell>) {
+        let _ = self.bell.set(bell);
+    }
+
+    /// Tells the node which commit its binary was built from, for the Client API's about answer. Set once, at start.
+    pub fn set_build(&self, build: agency_proto::about::Build) {
+        let _ = self.build.set(build);
+    }
+
+    /// The commit this node was built from, when it is known.
+    pub fn build(&self) -> Option<&agency_proto::about::Build> {
+        self.build.get()
+    }
+
+    pub(crate) fn ring_outbox_bell(&self) {
+        if let Some(bell) = self.bell.get() {
+            bell.ring();
+        }
+    }
+
+    pub(crate) fn intake(&self) -> MutexGuard<'_, ()> {
+        self.intake
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Accepts a valid signed read once. A signed read is good for `SKEW_SECONDS` either way of its
@@ -130,6 +242,25 @@ impl Node {
         }
     }
 
+    /// Notes that the node at `origin` has just answered this node.
+    pub(crate) fn note_answer(&self, origin: &str) {
+        let key = answer_key(origin);
+        let mut answers = self
+            .answers
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        answers.insert(key, self.now());
+    }
+
+    /// When the node at `origin` last answered this node, other than to a read of a team's view.
+    pub(crate) fn answered_at(&self, origin: &str) -> Option<OffsetDateTime> {
+        let answers = self
+            .answers
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        answers.get(&answer_key(origin)).copied()
+    }
+
     pub fn store(&self) -> &dyn Store {
         self.ports.store.as_ref()
     }
@@ -166,6 +297,21 @@ impl Node {
         self.ports.root_keys.as_ref()
     }
 
+    /// Marks this node as the one that answers requests: from now on a writer of a version is refused at once
+    /// (503) while a command holds the org's versions, instead of waiting for it.
+    pub fn serves(&self) {
+        self.is_serving
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub(crate) fn is_serving(&self) -> bool {
+        self.is_serving.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub(crate) fn sequencer_keys(&self) -> &dyn crate::ports::SequencerKeys {
+        self.ports.sequencer_keys.as_ref()
+    }
+
     pub(crate) fn write_lock(&self) -> &dyn WriteLock {
         self.ports.lock.as_ref()
     }
@@ -195,14 +341,42 @@ impl Node {
             .unwrap_or_else(|poisoned| poisoned.into_inner().clone())
     }
 
-    /// Edits the configuration and saves it.
+    /// Edits the configuration and saves it. The edit is made to the file as it is now, under the lock of the
+    /// configuration, and not to this node's copy in memory: a change that another process made to the file (a command
+    /// of the CLI, while this node serves) is kept, and this node takes it up with its own.
+    /// Counts a request of the mark path by the key of `unit` of `org`: false when it asked `limit` times in the last
+    /// hour already.
+    pub(crate) fn take_unit_request(&self, org: &Id, unit: &Id, limit: usize) -> bool {
+        let now = self.now();
+        let mut all = self
+            .unit_requests
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let asked = all.entry((org.clone(), unit.clone())).or_default();
+        asked.retain(|at| (now - *at).whole_seconds() < 60 * 60);
+        if asked.len() >= limit {
+            return false;
+        }
+        asked.push(now);
+        true
+    }
+
     pub fn update_config(&self, edit: impl FnOnce(&mut NodeConfig)) -> Result<()> {
-        let mut guard = self
+        // A command of the CLI waits for another one; the node that serves never stalls on a holder that is alive.
+        let Some(_file) = self.ports.store.lock_config(!self.is_serving())? else {
+            return Err(Error::new(
+                ErrorKind::Unavailable,
+                "the configuration is being changed by a command on this node; try again in a moment",
+            ));
+        };
+        let mut fresh = self.ports.store.load_config()?;
+        edit(&mut fresh);
+        self.ports.store.save_config(&fresh)?;
+        *self
             .config
             .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        edit(&mut guard);
-        self.ports.store.save_config(&guard)
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = fresh;
+        self.remember_own_origin()
     }
 
     /// The team, if this node serves it: it is in the node's own hosted-team configuration, and in the

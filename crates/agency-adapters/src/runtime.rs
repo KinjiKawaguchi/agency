@@ -1,17 +1,27 @@
 //! Team runtimes run as commands over agency-runtime/1 (docs/protocol.md). The node never reads or writes
 //! a runtime's files; it runs the team's configured command once per call, without a shell.
 use crate::activity_window::Window;
+use crate::metrics::{Recorder, SeriesKey};
+use crate::runtime_releases::ReleaseLog;
 use crate::swr::{ReadCounts, Run, Swr};
 use crate::Log;
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::ports::TeamRuntime;
+use agency_core::talk_check::TalkSetup;
 use agency_core::views::check_view;
 use agency_proto::activity::{Activity, MAX_LIMIT};
 use agency_proto::clock;
+use agency_proto::conversation::{ConversationFeed, RuntimeMessage, MAX_FEED_LIMIT};
+use agency_proto::envelope::EnvelopeKind;
+use agency_proto::metrics::SeriesKind;
 use agency_proto::participant_metrics::ParticipantMetrics;
+use agency_proto::prioritize::{PriorityChoice, PRIORITIZE_OP};
 use agency_proto::runtime::{
-    Decided, Describe, RuntimeError, ACTIVITY_OP, PARTICIPANT_METRICS_OP, TOKEN_USAGE_OP,
+    Decided, Describe, RuntimeError, ACTIVITY_OP, PARTICIPANT_METRICS_OP, TICKETS_OP,
+    TOKEN_USAGE_OP,
 };
+use agency_proto::talk_settings::TALK_SETTINGS_OP;
+use agency_proto::tickets::Tickets;
 use agency_proto::{
     Id, RuntimeCall, RuntimeDecision, RuntimeRequest, RuntimeResponse, TeamView, Timestamp,
     TokenUsage, RUNTIME_VERSION,
@@ -22,7 +32,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const TIMEOUT: Duration = Duration::from_secs(20);
+/// How long one run of a team's runtime command is waited for.
+pub const TIMEOUT: Duration = Duration::from_secs(20);
+const TIMEOUT_MESSAGE: &str = "the team runtime did not answer within 20 seconds";
 
 fn unavailable(message: impl Into<String>) -> RuntimeError {
     RuntimeError {
@@ -61,7 +73,7 @@ async fn call<T: DeserializeOwned>(
     }
     let output = tokio::time::timeout(TIMEOUT, child.wait_with_output())
         .await
-        .map_err(|_| unavailable("the team runtime did not answer within 20 seconds"))?
+        .map_err(|_| unavailable(TIMEOUT_MESSAGE))?
         .map_err(|error| unavailable(format!("the team runtime failed: {error}")))?;
     match serde_json::from_slice::<RuntimeResponse<T>>(&output.stdout) {
         Ok(RuntimeResponse::Result(result)) => Ok(result),
@@ -100,6 +112,12 @@ pub const ACTIVITY_KEPT: Duration = Duration::from_secs(10);
 /// A shared activity read starts this long before the first reader's `since`, so readers whose `since`
 /// differ a little (the default is an hour before each read) can share it.
 const ACTIVITY_MARGIN_MINUTES: i64 = 5;
+/// How long a team's tickets are served as they are. The runtime reads its board and several
+/// repositories to answer, and a board changes slowly.
+pub const TICKETS_KEPT: Duration = Duration::from_secs(60);
+/// How long old tickets are still served at once while they are refreshed, and how long a runtime that
+/// fails is covered by its last good answer.
+pub const TICKETS_STALE: Duration = Duration::from_secs(300);
 
 type Team = (Id, Id);
 type Slot<T> = Arc<tokio::sync::Mutex<Option<(Instant, u32, Result<T, RuntimeError>)>>>;
@@ -165,9 +183,15 @@ struct Inner {
     participants: Shared<ParticipantMetrics>,
     /// A window of a team's activity, cut for each reader (see `Window`).
     activity: Swr<Window>,
+    /// A team's tickets, checked and printable.
+    tickets: Swr<Tickets>,
     /// Each team's last failure, or `None` after it last answered. Teams not called yet are absent.
     health: Mutex<HashMap<(Id, Id), Option<String>>>,
     log: Log,
+    /// Where the calls to the team's command are timed (the `call` series `runtime decide`).
+    recorder: Option<Recorder>,
+    /// Where the release each runtime says it is, in `describe`, is noted for `agency status`.
+    releases: Option<ReleaseLog>,
 }
 
 /// Runs each hosted team's command. Remembers the description of each team that described
@@ -196,8 +220,11 @@ impl CommandRuntime {
             usage: Shared::new(USAGE_KEPT),
             participants: Shared::new(USAGE_KEPT),
             activity: Swr::new(ACTIVITY_KEPT, MAX_STALE),
+            tickets: Swr::new(TICKETS_KEPT, TICKETS_STALE),
             health: Mutex::default(),
             log,
+            recorder: None,
+            releases: None,
         };
         Self {
             inner: Arc::new(inner),
@@ -207,6 +234,20 @@ impl CommandRuntime {
     /// The state, for a setting made before the runtime is used (nothing else holds it yet).
     fn configuring(&mut self) -> &mut Inner {
         Arc::get_mut(&mut self.inner).expect("a runtime is set up before it is used")
+    }
+
+    /// Times each delivery of a decision to the team's command into `recorder`, as the `call` series
+    /// `runtime decide`: `ok` when the runtime answered (a 4xx refusal is an answer), `timeout` when it
+    /// did not answer in time, `error` otherwise.
+    pub fn recording(mut self, recorder: Recorder) -> Self {
+        self.configuring().recorder = Some(recorder);
+        self
+    }
+
+    /// Notes into `releases` the release that each team's runtime says it is when `describe` is read.
+    pub fn reporting_releases(mut self, releases: ReleaseLog) -> Self {
+        self.configuring().releases = Some(releases);
+        self
     }
 
     /// How long a view is served as it is, and how long usage is reused (`VIEW_KEPT` and `USAGE_KEPT`
@@ -222,6 +263,13 @@ impl CommandRuntime {
     /// How long an activity read is served as it is (`ACTIVITY_KEPT` unless set here).
     pub fn keeping_activity(mut self, activity: Duration) -> Self {
         self.configuring().activity = Swr::new(activity, MAX_STALE);
+        self
+    }
+
+    /// How long tickets are served as they are, and how long old ones are still served while they are
+    /// refreshed (`TICKETS_KEPT` and `TICKETS_STALE` unless set here).
+    pub fn keeping_tickets(mut self, fresh: Duration, stale: Duration) -> Self {
+        self.configuring().tickets = Swr::new(fresh, stale);
         self
     }
 
@@ -242,9 +290,30 @@ impl CommandRuntime {
     pub fn activity_reads(&self) -> ReadCounts {
         self.inner.activity.counts()
     }
+
+    /// The same for tickets reads.
+    pub fn tickets_reads(&self) -> ReadCounts {
+        self.inner.tickets.counts()
+    }
 }
 
 impl Inner {
+    fn record_call<T>(&self, name: &str, started: Instant, result: &Result<T, RuntimeError>) {
+        let Some(recorder) = &self.recorder else {
+            return;
+        };
+        let status = match result {
+            Ok(_) => "ok",
+            Err(error) if error.message == TIMEOUT_MESSAGE => "timeout",
+            Err(error) if error.status >= 500 => "error",
+            Err(_) => "ok",
+        };
+        recorder.record(
+            SeriesKey::new(SeriesKind::Call, name, status),
+            started.elapsed(),
+        );
+    }
+
     /// One run of the team's view, checked.
     async fn run_view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         let result = async {
@@ -278,6 +347,48 @@ impl Inner {
                 limit,
             };
             call(&team.runtime, &request(team, call_with)).await
+        };
+        let result = run.await;
+        self.observe(team, &result);
+        result
+    }
+
+    /// Whether `describe` lists the message ops, and the runtime's `talkSettings` when it lists that op: never cached,
+    /// since `agency talk-check` asks it once, as it is now.
+    async fn run_talk_setup(&self, team: &HostedTeam) -> Result<TalkSetup, RuntimeError> {
+        let run = async {
+            let described = self.ensure_described(team).await?;
+            let report = if described.supports(TALK_SETTINGS_OP) {
+                Some(call(&team.runtime, &request(team, RuntimeCall::TalkSettings)).await?)
+            } else {
+                None
+            };
+            Ok(TalkSetup {
+                takes_messages: described.takes_messages(),
+                report,
+            })
+        };
+        let result = run.await;
+        self.observe(team, &result);
+        result
+    }
+
+    /// One run of the team's `tickets` op, if the runtime lists it (404 without running the command
+    /// otherwise): checked as the team's own answer and made printable before it is kept.
+    async fn run_tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError> {
+        let run = async {
+            if !self.ensure_described(team).await?.supports(TICKETS_OP) {
+                return Err(RuntimeError {
+                    status: 404,
+                    message: "the team runtime does not report tickets".into(),
+                });
+            }
+            let tickets: Tickets =
+                call(&team.runtime, &request(team, RuntimeCall::Tickets)).await?;
+            tickets
+                .check(&team.org, &team.team)
+                .map_err(|message| unavailable(format!("the team runtime {message}")))?;
+            Ok(tickets.printable())
         };
         let result = run.await;
         self.observe(team, &result);
@@ -333,6 +444,9 @@ impl Inner {
         }
         let description: Describe =
             call(&team.runtime, &request(team, RuntimeCall::Describe)).await?;
+        if let Some(releases) = &self.releases {
+            releases.note(&team.org, &team.team, &description);
+        }
         if !description.speaks(RUNTIME_VERSION) {
             return Err(unavailable(format!(
                 "the team runtime does not speak {RUNTIME_VERSION}"
@@ -351,6 +465,14 @@ fn view_run(inner: &Arc<Inner>, team: &HostedTeam) -> Run<TeamView> {
     Arc::new(move || {
         let (inner, team) = (inner.clone(), team.clone());
         Box::pin(async move { inner.run_view(&team).await })
+    })
+}
+
+fn tickets_run(inner: &Arc<Inner>, team: &HostedTeam) -> Run<Tickets> {
+    let (inner, team) = (inner.clone(), team.clone());
+    Arc::new(move || {
+        let (inner, team) = (inner.clone(), team.clone());
+        Box::pin(async move { inner.run_tickets(&team).await })
     })
 }
 
@@ -389,6 +511,14 @@ impl TeamRuntime for CommandRuntime {
         team: &HostedTeam,
         decision: RuntimeDecision,
     ) -> Result<(), RuntimeError> {
+        if decision.kind == EnvelopeKind::Prioritize {
+            // A priority has an op of its own; a harness reads `decide` only for answers and judgments.
+            return Err(RuntimeError {
+                status: 400,
+                message: "a priority is not a decision of `decide`".into(),
+            });
+        }
+        let started = Instant::now();
         let result = async {
             self.inner.ensure_described(team).await?;
             let _: Decided = call(
@@ -403,6 +533,7 @@ impl TeamRuntime for CommandRuntime {
             .views
             .invalidate_and_refresh(team, view_run(&self.inner, team));
         self.inner.observe(team, &result);
+        self.inner.record_call("runtime decide", started, &result);
         result
     }
 
@@ -486,5 +617,124 @@ impl TeamRuntime for CommandRuntime {
             Some(answer) => Ok(answer),
             None => self.inner.read_activity(team, since, limit).await,
         }
+    }
+
+    /// Called only if the runtime listed `prioritize` in `describe`; otherwise 404 without running the command.
+    /// The team's kept tickets are dropped and read again, whatever the answer, as `decide` does for views.
+    async fn prioritize(
+        &self,
+        team: &HostedTeam,
+        target: &str,
+        priority: PriorityChoice,
+        by: &Id,
+        by_participant: Option<&str>,
+    ) -> Result<(), RuntimeError> {
+        let started = Instant::now();
+        let result = async {
+            if !self
+                .inner
+                .ensure_described(team)
+                .await?
+                .supports(PRIORITIZE_OP)
+            {
+                return Err(RuntimeError {
+                    status: 404,
+                    message: "the team runtime does not take priorities".into(),
+                });
+            }
+            let call_with = RuntimeCall::Prioritize {
+                target: target.to_owned(),
+                priority,
+                by: by.clone(),
+                by_participant: by_participant.map(str::to_owned),
+            };
+            let _: Decided = call(&team.runtime, &request(team, call_with)).await?;
+            Ok(())
+        }
+        .await;
+        self.inner
+            .tickets
+            .invalidate_and_refresh(team, tickets_run(&self.inner, team));
+        self.inner.observe(team, &result);
+        self.inner
+            .record_call("runtime prioritize", started, &result);
+        result
+    }
+
+    /// Asked at each call, for `agency talk-check`: a `talkSettings` answer only when `describe` lists the op.
+    async fn talk_setup(&self, team: &HostedTeam) -> Result<TalkSetup, RuntimeError> {
+        self.inner.run_talk_setup(team).await
+    }
+
+    /// Called only if the runtime listed `tickets` in `describe`; otherwise 404. Served from memory and
+    /// refreshed in the background (see `Swr`); an answer of another team or beyond the limits is refused.
+    async fn tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError> {
+        self.inner
+            .tickets
+            .get(team, tickets_run(&self.inner, team))
+            .await
+    }
+
+    /// Called only if the runtime lists both `message` and `conversation` in `describe`; otherwise 404 without
+    /// running the command. The node's timing wrapper (`metrics::calls`) times it, as it times `tickets`.
+    async fn message(
+        &self,
+        team: &HostedTeam,
+        message: RuntimeMessage,
+    ) -> Result<(), RuntimeError> {
+        let result = async {
+            self.takes_messages(team).await?;
+            let call_with = RuntimeCall::Message(Box::new(message));
+            let _: Decided = call(&team.runtime, &request(team, call_with)).await?;
+            Ok(())
+        }
+        .await;
+        self.inner.observe(team, &result);
+        result
+    }
+
+    /// Called only if the runtime lists both ops; otherwise 404. The answer is checked before anything of it is
+    /// passed on: one that fails is a 503, whole, with no word of the runtime's text.
+    async fn conversation(
+        &self,
+        team: &HostedTeam,
+        after: Option<String>,
+        limit: u32,
+        wait_seconds: u32,
+    ) -> Result<ConversationFeed, RuntimeError> {
+        let result = async {
+            self.takes_messages(team).await?;
+            // The limit the call is made with is the one the answer is checked against.
+            let limit = limit.clamp(1, MAX_FEED_LIMIT);
+            let call_with = RuntimeCall::conversation(after, limit, wait_seconds);
+            let feed: ConversationFeed = call(&team.runtime, &request(team, call_with)).await?;
+            // The reason names the runtime's own ids and kinds, so it is not passed on: a caller is told only that
+            // the answer was malformed.
+            feed.check(&team.org, &team.team, limit)
+                .map_err(|_| RuntimeError {
+                    status: 503,
+                    message: MALFORMED_CONVERSATION.into(),
+                })?;
+            Ok(feed)
+        }
+        .await;
+        self.inner.observe(team, &result);
+        result
+    }
+}
+
+/// What a caller is told of a `conversation` answer that does not check out: nothing of the runtime's words.
+pub const MALFORMED_CONVERSATION: &str = "the team runtime answered a malformed conversation";
+
+impl CommandRuntime {
+    /// Whether the team's runtime takes messages; a 404 that names it when it does not.
+    async fn takes_messages(&self, team: &HostedTeam) -> Result<(), RuntimeError> {
+        if self.inner.ensure_described(team).await?.takes_messages() {
+            return Ok(());
+        }
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime takes no messages".into(),
+        })
     }
 }

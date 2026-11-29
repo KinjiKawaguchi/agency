@@ -3,6 +3,7 @@
 // as the real node does, so the client's signing is exercised end to end.
 import type { Device, DeviceChange, DeviceList, DeviceRequest, Envelope, Signed } from '../api/clientApi.ts'
 import { fromBase64 } from '../device/bytes.ts'
+import { claimOf, custodyOf, waitsForRoot } from '../device/custody.ts'
 import type { Json } from '../device/canonical.ts'
 import { deviceIdOf, pairingCodeOf, publicKeyBytes } from '../device/fingerprint.ts'
 import { signedText, type SignedKind } from '../device/signing.ts'
@@ -10,6 +11,8 @@ import { timestampOf } from '../device/time.ts'
 
 const DAY = 24 * 60 * 60_000
 const MAX_AGE = 7 * DAY
+/** A message is good for an hour, not a week (docs/protocol.md, "Messages to agents"). */
+const MESSAGE_MAX_AGE = 60 * 60_000
 const MAX_AHEAD = 5 * 60_000
 const MAX_REQUESTS = 10
 const MAX_LABEL = 80
@@ -30,10 +33,12 @@ export interface MockDevices {
   deviceIds: () => ReadonlySet<string>
   /** Keeps a request to add a device, as `POST /api/devices/requests` does. */
   request: (body: unknown) => Promise<DeviceRequest | Refusal>
-  /** Applies a change signed by one of the account's devices. */
-  change: (body: unknown) => Promise<Refusal | undefined>
+  /** Applies a change signed by one of the account's devices, or says the root's node holds it: an add of a key that ranks above the one that signed it. */
+  change: (body: unknown) => Promise<Refusal | 'held' | undefined>
   /** Checks that the envelope is the account's, fresh, and signed by a device its org holds. */
   checkEnvelope: (org: string, team: string, signed: unknown) => Promise<Refusal | undefined>
+  /** Checks that the message is the account's, fresh (an hour), for this team, and signed under the message kind by a device its org holds. */
+  checkMessage: (org: string, team: string, signed: unknown) => Promise<Refusal | undefined>
   /** What `agency device-add` does on the node's terminal: adds the first device, after the codes were compared. */
   addFromTerminal: (pairingCode: string) => boolean
 }
@@ -50,9 +55,9 @@ async function verifies(device: Device, kind: SignedKind, signed: Signed<Record<
   }
 }
 
-const isFresh = (at: unknown, now: number): boolean => typeof at === 'string' && Date.parse(at) >= now - MAX_AGE && Date.parse(at) <= now + MAX_AHEAD
+const isFresh = (at: unknown, now: number, maxAge: number = MAX_AGE): boolean => typeof at === 'string' && Date.parse(at) >= now - maxAge && Date.parse(at) <= now + MAX_AHEAD
 
-export function createMockDevices(orgs: readonly string[], account: string, initial: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey'>> = []): MockDevices {
+export function createMockDevices(orgs: readonly string[], account: string, initial: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'>> = []): MockDevices {
   const seeded: readonly Device[] = initial.map((one) => ({ ...one, addedAt: timestampOf(new Date()) }))
   let devices = new Map<string, readonly Device[]>(orgs.map((org) => [org, seeded]))
   let requests: readonly DeviceRequest[] = []
@@ -64,6 +69,9 @@ export function createMockDevices(orgs: readonly string[], account: string, init
   const request: MockDevices['request'] = async (body) => {
     if (typeof body !== 'object' || body === null || !('label' in body) || !('publicKey' in body) || typeof body.label !== 'string' || typeof body.publicKey !== 'string') return refuse(400, 'The request is malformed.')
     const label = body.label.trim()
+    // As the node: a custody is one of the three words, and a request that says none is a `file` key.
+    const custody = 'custody' in body ? body.custody : undefined
+    if (custody !== undefined && claimOf({ custody: custody as never }).status !== 'claims') return refuse(400, 'Unknown custody.')
     if (label.length < 1 || label.length > MAX_LABEL) return refuse(400, 'The label is 1 to 80 characters.')
     let code: string
     try {
@@ -74,7 +82,7 @@ export function createMockDevices(orgs: readonly string[], account: string, init
     const existing = requests.find((one) => one.publicKey === body.publicKey)
     if (existing !== undefined) return existing
     if (requests.length >= MAX_REQUESTS) return refuse(429, 'Too many requests are waiting.')
-    const asked: DeviceRequest = { label, publicKey: body.publicKey, deviceId: deviceIdOf(code), pairingCode: code, requestedAt: timestampOf(new Date()) }
+    const asked: DeviceRequest = { label, publicKey: body.publicKey, deviceId: deviceIdOf(code), pairingCode: code, requestedAt: timestampOf(new Date()), ...(custody === undefined ? {} : { custody: custody as DeviceRequest['custody'] }) }
     requests = [...requests, asked]
     return asked
   }
@@ -91,6 +99,8 @@ export function createMockDevices(orgs: readonly string[], account: string, init
     if (op === 'add') {
       const device = (body.body as { device: Device }).device
       if ((devices.get(org) ?? []).some((one) => one.id === device.id || one.publicKey === device.publicKey)) return refuse(409, 'That device is already added.')
+      // The root's node holds an add of a key that ranks above the key that signed it, for its owner to sign: nothing is added.
+      if (device.custody !== undefined && claimOf(device).status === 'claims' && waitsForRoot(custodyOf(signer), device.custody)) return 'held'
       add(org, device)
       requests = requests.filter((one) => one.publicKey !== device.publicKey)
       return undefined
@@ -114,10 +124,20 @@ export function createMockDevices(orgs: readonly string[], account: string, init
     return isFresh(envelope.at, Date.now()) ? undefined : refuse(400, 'The envelope is too old or from the future.')
   }
 
+  const checkMessage: MockDevices['checkMessage'] = async (org, team, signed) => {
+    if (!isSigned(signed)) return refuse(400, 'The message is malformed.')
+    const message = signed.body as { account?: unknown; org?: unknown; team?: unknown; at?: unknown }
+    if (message.account !== account) return refuse(403, 'That is not this node’s account.')
+    if (message.org !== org || message.team !== team) return refuse(400, 'The message is for another team.')
+    const signer = holder(org, signed.signer)
+    if (signer === undefined || !(await verifies(signer, 'message', signed))) return refuse(401, 'The device signature does not match.')
+    return isFresh(message.at, Date.now(), MESSAGE_MAX_AGE) ? undefined : refuse(400, 'The message is too old or from the future.')
+  }
+
   const addFromTerminal: MockDevices['addFromTerminal'] = (pairingCode) => {
     const asked = requests.find((one) => one.pairingCode === pairingCode)
     if (asked === undefined) return false
-    const device: Device = { id: asked.deviceId, label: asked.label, publicKey: asked.publicKey, addedAt: timestampOf(new Date()) }
+    const device: Device = { id: asked.deviceId, label: asked.label, publicKey: asked.publicKey, addedAt: timestampOf(new Date()), ...(asked.custody === undefined ? {} : { custody: asked.custody }) }
     for (const org of orgs) if (!(devices.get(org) ?? []).some((one) => one.publicKey === device.publicKey)) add(org, device)
     requests = requests.filter((one) => one !== asked)
     return true
@@ -125,7 +145,7 @@ export function createMockDevices(orgs: readonly string[], account: string, init
 
   const deviceIds: MockDevices['deviceIds'] = () => new Set([...devices.values()].flatMap((held) => held.map((one) => one.id)))
 
-  return { list, deviceIds, request, change, checkEnvelope, addFromTerminal }
+  return { list, deviceIds, request, change, checkEnvelope, checkMessage, addFromTerminal }
 }
 
 export type { DeviceChange }

@@ -2,13 +2,25 @@
 //! here, on the node's terminal, after the person compares pairing codes. Later devices are added by
 //! one of the person's devices: from a client, or here with the CLI device once it is added.
 use agency_adapters::files::DataDir;
-use agency_core::devices::{add_device, pending_requests, request_device, Added, DeviceSigner};
+use agency_core::devices::{
+    add_device_kept, pending_requests, request_device, Added, DeviceSigner,
+};
 use agency_core::Node;
-use agency_proto::client::{DeviceChangeOutcome, DeviceRequestInput};
+use agency_proto::client::{DeviceChangeOutcome, DeviceRequest, DeviceRequestInput};
 use agency_proto::org::printable;
-use agency_proto::{AccountKey, Id, PublicKey};
+use agency_proto::{AccountKey, Id};
 use anyhow::{bail, Result};
-use std::io::Write;
+use clap::Args;
+
+/// Adds a device that asked through the web client, after you compare its pairing code. With --cli,
+/// adds this terminal's own device, which `decide` signs with. The account key adds only your first
+/// device; later ones are added from one of your devices.
+#[derive(Args)]
+pub struct DeviceAdd {
+    /// Adds the CLI device (its key stays in the data directory)
+    #[arg(long)]
+    cli: bool,
+}
 
 /// The CLI device's key and id. Without one, the CLI cannot decide.
 pub struct CliDevice {
@@ -39,13 +51,6 @@ impl CliDevice {
     }
 }
 
-fn ask(question: &str) -> bool {
-    print!("{question} [y/N] ");
-    let _ = std::io::stdout().flush();
-    let mut answer = String::new();
-    std::io::stdin().read_line(&mut answer).is_ok() && answer.trim().eq_ignore_ascii_case("y")
-}
-
 fn describe(label: &str, outcome: DeviceChangeOutcome, message: Option<String>) -> String {
     match outcome {
         DeviceChangeOutcome::Applied => format!("{label} added (this node holds the root key)"),
@@ -61,16 +66,11 @@ fn describe(label: &str, outcome: DeviceChangeOutcome, message: Option<String>) 
     }
 }
 
-/// Adds a device in every org the account belongs to, and says what happened in each. Returns whether
-/// some org needs one of the account's other devices to add it.
-async fn add_and_report(
-    node: &Node,
-    label: &str,
-    key: &PublicKey,
-    cli: Option<&DeviceSigner<'_>>,
-) -> bool {
+/// Says what adding the device `label` did in each org. Returns whether some org needs one of the account's other
+/// devices to add it.
+fn report(label: &str, added: Vec<(Id, Added)>) -> bool {
     let mut needs_device = false;
-    for (org, outcome) in add_device(node, label, key, cli).await {
+    for (org, outcome) in added {
         match outcome {
             Added::Done(result) => {
                 println!(
@@ -93,6 +93,18 @@ async fn add_and_report(
     needs_device
 }
 
+/// Refuses an answer for the CLI device's request that does not say its key is in a file, so that the person
+/// is never asked to approve the CLI device under another custody.
+fn check_file_custody(request: &DeviceRequest) -> Result<()> {
+    if request.custody == Some(agency_proto::Custody::File) {
+        return Ok(());
+    }
+    bail!(
+        "the request for the CLI device (pairing code {}) does not say its key is in a file; do not approve it",
+        request.pairing_code
+    )
+}
+
 /// `agency device-add --cli`: makes the CLI device's key if needed and adds it.
 async fn add_cli_device(node: &Node, data: &DataDir) -> Result<()> {
     let key = match data.load_device_key()? {
@@ -105,12 +117,23 @@ async fn add_cli_device(node: &Node, data: &DataDir) -> Result<()> {
         public.device_id(),
         public.pairing_code()
     );
-    if add_and_report(node, "CLI", &public, None).await {
+    // The CLI keeps its key in a file, and says so.
+    let added = add_device_kept(
+        node,
+        "CLI",
+        &public,
+        Some(agency_proto::Custody::File),
+        None,
+    )
+    .await;
+    if report("CLI", added) {
         let input = DeviceRequestInput {
             label: "CLI".into(),
             public_key: public.clone(),
+            custody: Some(agency_proto::Custody::File),
         };
-        request_device(node, input)?;
+        let request = request_device(node, input)?;
+        check_file_custody(&request)?;
         println!(
             "Asked to be added: approve the CLI device (pairing code {}) from one of your devices",
             public.pairing_code()
@@ -135,8 +158,11 @@ async fn add_requested_device(node: &Node, data: &DataDir) -> Result<()> {
             agency_proto::org::printable(&request.label),
             request.pairing_code
         );
-        if ask(&question) {
-            add_and_report(node, &request.label, &request.public_key, signer.as_ref()).await;
+        if crate::prompt::confirm(&question) {
+            report(
+                &request.label,
+                agency_core::devices::add_requested_device(node, request, signer.as_ref()).await,
+            );
         }
     }
     Ok(())
@@ -153,11 +179,42 @@ fn say_which_node(node: &Node, data: &DataDir) {
     );
 }
 
-pub async fn device_add(node: &Node, data: &DataDir, is_cli: bool) -> Result<()> {
+pub async fn device_add(node: &Node, data: &DataDir, args: DeviceAdd) -> Result<()> {
     say_which_node(node, data);
-    if is_cli {
+    if args.cli {
         add_cli_device(node, data).await
     } else {
         add_requested_device(node, data).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::{Custody, Timestamp};
+
+    fn answered(custody: Option<Custody>) -> DeviceRequest {
+        let public_key = AccountKey::generate().public();
+        DeviceRequest {
+            device_id: public_key.device_id(),
+            pairing_code: public_key.pairing_code(),
+            label: "CLI".into(),
+            public_key,
+            requested_at: Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+            custody,
+            via: None,
+        }
+    }
+
+    #[test]
+    fn the_cli_device_is_asked_for_only_as_a_file_key() {
+        assert!(check_file_custody(&answered(Some(Custody::File))).is_ok());
+        for other in [None, Some(Custody::Browser), Some(Custody::Hardware)] {
+            let refused = check_file_custody(&answered(other)).unwrap_err();
+            assert!(
+                refused.to_string().contains("do not approve it"),
+                "{other:?}"
+            );
+        }
     }
 }

@@ -1,3 +1,5 @@
+import AgencyAPI
+import AgencyProtocol
 import Foundation
 
 extension Ja {
@@ -21,18 +23,52 @@ extension Ja {
         public static let nowhereToAdd = "追加できる組織がありません。この端末が追加されている組織が必要です。"
         public static let accountUnknown = "アカウントを読めませんでした。"
         public static let codeMismatch = "ノードが示したコードが、この端末の鍵から計算したコードと違います。追加しないでください。"
-        public static let malformedRequest = "この依頼の鍵が正しくありません。追加しないでください。"
+        public static let malformedRequest = "このリクエストの鍵が正しくありません。追加しないでください。"
+        /// Where a key is kept, as a person says it.
+        public static func custodyName(_ custody: Custody) -> String {
+            switch custody {
+            case .hardware: "ハードウェア"
+            case .browser: "ブラウザ"
+            case .file: "ファイル"
+            case .unknown: "不明"
+            }
+        }
+
+        /// What a device that asked to be added says of where its key is kept, told as its word and never as a fact: nothing here can check it,
+        /// and the pairing code is the check that ties the request to the device in the person's hand.
+        public static func custodyClaim(_ custody: Custody?) -> String {
+            switch custody {
+            case nil: "この端末は、鍵の保管場所を知らせていません。ファイルの鍵として扱います。"
+            case .unknown?: "この端末は、このアプリが知らない鍵の保管場所を知らせました。このアプリでは承認できません。"
+            case .some(let known): "この端末は、鍵を「\(custodyName(known))」に保管していると言っています。Agency にはこれを確かめられません。"
+            }
+        }
+
+        /// How the request reached the node, as the node said it; a claim beside the pairing code, never a fact about the device.
+        public static func via(_ via: RequestVia?) -> String {
+            guard let via else { return "このリクエストがどう届いたかは、記録されていません。" }
+            return switch via.kind {
+            case .access:
+                via.email.map { "このリクエストは、Access のサインイン（\($0)）で届きました。" } ?? "このリクエストは、Access のサインインで届きました。"
+            case .oidc:
+                via.subject.map { "このリクエストは、OIDC のサインイン（\($0)）で届きました。" } ?? "このリクエストは、OIDC のサインインで届きました。"
+            case .local: "このリクエストは、ノードのある端末から、サインインなしで直接届きました。"
+            case .unknown: "このリクエストがどう届いたかは、このアプリが知らない形です。"
+            }
+        }
+
+        public static let unknownCustody = "追加を求めた端末が知らせた鍵の保管場所を、このアプリは知りません。アプリを更新してから、もう一度承認してください。"
 
         public static func addedAs(_ id: String) -> String { "端末 ID は \(id) です。" }
         public static func addedOn(_ when: String) -> String { "\(when)に追加" }
-        public static func requestedAt(_ when: String) -> String { "\(when)に依頼" }
+        public static func requestedAt(_ when: String) -> String { "\(when)にリクエスト" }
         public static func codeOf(_ label: String) -> String { "\(label) の照合コード" }
         public static func inOrgs(_ orgs: String) -> String { "組織: \(orgs)" }
         public static func confirmed(_ label: String) -> String { "\(label) を追加しました。" }
         public static func confirmFailed(_ reason: String) -> String { "追加できませんでした: \(reason)" }
         public static func listFailed(_ reason: String) -> String { "端末の一覧を読めませんでした: \(reason)" }
         public static func faceIDReason(_ label: String) -> String { "端末を追加する: \(label)" }
-        /// Removing one of the person's devices, in the web's words (`devices.remove` in `ja.ts`, agency#442) with this phone's own sentence for the
+        /// Removing one of the person's devices, in the web's words (`devices.remove` in `ja/devices.ts`, agency#442) with this phone's own sentence for the
         /// device in use: its key cannot be added again, and the way back is a new key made in the settings.
         public enum Remove {
             public static let button = "削除"
@@ -44,9 +80,12 @@ extension Ja {
             public static func fromOrgs(_ orgs: String) -> String { "\(orgs) から削除されます。" }
             public static let thisDevice = "いま使っている端末です。削除すると、この端末はこの鍵では署名できなくなり、この鍵をもう一度追加することもできません。そのあと端末は新しい鍵を作り、それは新しい端末として追加する必要があります。"
             /// Said after this device's own removal took effect and it made a new key: the removed key cannot sign, and the new one is not added yet.
-            public static let thisDeviceRemoved = "この端末を削除しました。この端末は新しい鍵を作りました。まだ追加されていません。また決めるには、この画面で追加を依頼してください。"
-            /// Said instead of the confirmation when this device is the one to remove and decisions signed with its key wait to be sent.
-            public static let keptDecisions = "まだ送れていない決定がこの端末に残っています。この端末を削除すると、この鍵で署名したそれらの決定はすべて無効になります。送り終えてから削除してください。"
+            public static let thisDeviceRemoved = "この端末を削除しました。この端末は新しい鍵を作りました。まだ追加されていません。また決めるには、この画面で追加をリクエストしてください。"
+            /// Said instead of the confirmation when the decisions kept on this phone cannot be read now, so that nothing is known of which device
+            /// signed them: there is nothing to send or discard, and the cause is said.
+            public static let keptDecisionsUnreadable = "このアプリに残した決定を、いま読めないため、端末を削除できません。端末のロックを解除し、アプリを開き直してから、もう一度削除してください。"
+            /// Said instead of the confirmation when decisions signed with the key of the device to remove still wait to be sent.
+            public static let keptDecisions = "まだ届いていない決定が残っています。削除する端末の鍵で署名したものは、削除するとすべて無効になります。送るか破棄してから削除してください。"
             /// Said when the list the node gave just before the removal is not the one the person confirmed.
             public static let listChanged = "端末の一覧が、確認したときと変わっていました。一覧を読み直したので、もう一度確認してください。"
             public static func keyNotMade(_ reason: String) -> String { "端末は削除しましたが、この端末は新しい鍵を作れませんでした: \(reason)" }
@@ -63,7 +102,7 @@ extension Ja {
             public static let cannotHere = "この端末は、ここでは削除できません。一覧を読み直してください。"
             /// Said when the root's node holds the removal for its owner to sign: the same sentence as for an approval, with its own verb.
             public static func pendingRoot(command: String) -> String {
-                "ここでは削除を依頼しました。ルート鍵のノードが署名すると有効になります。そのノードで \(command) を実行してください。"
+                "ここでは削除をリクエストしました。組織のルートキーのノードが署名すると有効になります。そのノードで \(command) を実行してください。"
             }
             public static func faceIDReason(_ label: String) -> String { "端末を削除する: \(label)" }
         }

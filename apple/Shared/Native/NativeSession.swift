@@ -21,6 +21,8 @@ final class NativeSession {
     /// Whether APNs takes the notices the node sends this phone, read from the node's list of the owner's tokens.
     let pushDelivery: PushDeliveryStore
     private(set) var signInProblem: String?
+    /// Whether this app and the home node still fit each other, once the node has said what it serves.
+    private(set) var compatibility: NodeCompatibility = .compatible
 
     /// The client of the home node, for the screens that read from it.
     @ObservationIgnored let client: NodeClient
@@ -29,7 +31,7 @@ final class NativeSession {
     @ObservationIgnored private var registeredPush: RegisteredPush?
     /// This phone's push token, once Apple has given it one: what `pushDelivery` looks for among the node's listed tokens.
     @ObservationIgnored private let ownPushToken = PushTokenBox()
-    /// What the home node said of itself, once it has: whether it takes `device` in a registration.
+    /// What the home node said of itself, once it has: what it serves, and whether it takes `device` in a registration.
     @ObservationIgnored private var nodeAbout: About?
     /// Whether the home node took the kinds of push the owner chose; `false` for a node that sends requests only.
     /// Whether the home node sends the kinds the owner chose, or `nil` until it has answered the registration.
@@ -46,6 +48,18 @@ final class NativeSession {
     let orgChart: OrgChartStore
     /// The owner's numbers for what each org measures: offered only when the node lets the owner read them.
     let outcomes: OutcomesStore
+    /// The owner's screen of all the work: read from the node at each refresh, and nothing of it kept on the device.
+    let tickets: TicketsStore
+    /// The agents the owner may talk to, read from the same client; offered only once the node has let the owner read them.
+    let talk: TalkStore
+    /// The messages to agents signed on this phone that the node has not taken yet.
+    let messageOutbox: MessageOutbox
+    /// Signs a message with this phone's key; `nil` when this phone has no key, and a conversation then only reads.
+    let messageSigner: DeviceMessageSigner?
+    /// Where what was written to an agent and not sent is kept.
+    let talkDrafts: any TalkDraftStorage
+    /// What the app observed of its calls to this home node, for the node to show beside its own timing.
+    let telemetry: ClientTelemetry
     /// What is new since the last read, as banners.
     let news: NewsStore
     /// What the widgets show, written after the desk is read.
@@ -62,8 +76,14 @@ final class NativeSession {
     ///     screens the viewer had are then not closed while the node is asked again.
     init(homeNode: HomeNodeURL, tokens: AccessTokenStore, signIn: AccessSignInFlow, deviceLabel: String, key: KeyLoad, standing: Standing = .loading) {
         self.signIn = signIn
+        // Every call to the home node is timed on its way out and back; what is seen goes to `telemetry`, made below, through a tap that
+        // starts empty because the telemetry needs the client that this transport is for.
+        let tap = TelemetryTap()
+        let transport = URLSessionTransport(homeNode: homeNode)
         let client = NodeClient(
-            transport: URLSessionTransport(homeNode: homeNode), accessToken: { tokens.current()?.value }, clientIdentity: ClientIdentity.current()
+            transport: ClientTelemetry.reports(from: Self.platform)
+                ? TimedTransport(transport) { sample in Task { @MainActor in tap.telemetry?.record(sample) } } : transport,
+            accessToken: { tokens.current()?.value }, clientIdentity: ClientIdentity.current()
         )
         self.client = client
         let signer: (any DeviceSigner)?
@@ -76,10 +96,14 @@ final class NativeSession {
         }
         keyProblem = problem
         keyUnusable = unusable
-        pairing = signer.map { PairingStore(client: client, key: $0.publicKey, label: deviceLabel) }
+        pairing = signer.map { PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: .hardware) }
+        // The decisions kept on this phone until the node has taken them: a device that signed one is not removed while it waits.
+        let outbox = DecisionOutbox(storage: FileOutboxStorage(host: homeNode.host), submitter: client)
         devices = signer.map { signer in
             let sender = DeviceChangeSender(poster: client, signer: signer)
-            return DevicesStore(source: client, adder: sender, ownKey: signer.publicKey, remover: sender)
+            return DevicesStore(
+                source: client, adder: sender, ownKey: signer.publicKey, remover: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
+            )
         }
         let ownToken = ownPushToken
         pushDelivery = PushDeliveryStore(source: client, ownToken: { ownToken.value })
@@ -89,21 +113,30 @@ final class NativeSession {
         let cache = SnapshotCache(source: client)
         self.cache = cache
         let cached = CachedSource(cache: cache, client: client)
+        // The one signer of decisions: the desk's, and the screen of all the work's picks of a priority (which, with no key, only reads).
+        let deviceSigner: (any DeskSigner)? = signer.map { DeviceDecisionSigner(poster: client, signer: $0, sent: sent) }
         desk = DeskStore(
             source: cached,
-            signer: signer.map { DeviceDecisionSigner(poster: client, signer: $0, sent: sent) as any DeskSigner }
-                ?? NoKeySigner(message: unusable == nil ? Ja.Key.noKey(.platform) : Ja.Key.Unusable.cannotDecide),
-            outbox: DecisionOutbox(storage: FileOutboxStorage(host: homeNode.host), submitter: client),
+            signer: deviceSigner ?? NoKeySigner(message: unusable == nil ? Ja.Key.noKey(.platform) : Ja.Key.Unusable.cannotDecide),
+            outbox: outbox,
             storage: DraftDefaultsStorage(host: homeNode.host),
             afterSend: { await cache.invalidate() },
             standing: standing
         )
+        let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
+        tap.telemetry = telemetry
+        self.telemetry = telemetry
         overview = OverviewStore(source: cached)
         people = PeopleStore(source: cache)
         costs = CostsStore(source: cached)
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
+        tickets = TicketsStore(source: client, signer: deviceSigner, outbox: outbox)
+        talk = TalkStore(source: client)
+        messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)
+        messageSigner = signer.map { DeviceMessageSigner(poster: client, signer: $0) }
+        talkDrafts = TalkDraftDefaults(host: homeNode.host)
         let pairing = pairing
         let ownKey = signer?.publicKey.string ?? ""
         let news = NewsStore(source: CachedNewsSource(cache: cache, client: client)) {
@@ -118,6 +151,15 @@ final class NativeSession {
         )
     }
 
+    /// The platform this app was built for.
+    private static var platform: ClientIdentity.Platform {
+        #if os(macOS)
+        .macos
+        #else
+        .ios
+        #endif
+    }
+
     /// Runs the Access sign-in again (the session ended, or there is no token yet) and reads the desk.
     func signInAgain() async {
         signInProblem = nil
@@ -125,6 +167,7 @@ final class NativeSession {
         case .signedIn:
             // What was decided while the sign-in was over goes now.
             await desk.outbox.signInRan()
+            await messageOutbox.signInRan()
             await desk.refresh()
             await pairing?.refresh()
             // A member the node hosts has the desk and the devices: the owner's screens are not offered, and what they read would be refused.
@@ -134,6 +177,7 @@ final class NativeSession {
             await costs.refresh()
             await evaluation.refresh()
             await orgChart.refresh()
+            await talk.refresh()
         case .canceled:
             break
         case .unavailable:
@@ -150,6 +194,15 @@ final class NativeSession {
         guard let me = try? await cache.me() else { return }
         widgets.preferences.nodeSays(hidesTitles: me.hidesTitles)
         widgets.publish(items: desk.items)
+    }
+
+    /// Compares what the home node serves with this app's Client API version and own version, and keeps the answer for the desk to say. A node
+    /// that cannot be read now is judged at the next desk read.
+    func checkNodeVersion() async {
+        await readAbout()
+        compatibility = NodeCompatibility.judge(
+            about: nodeAbout, clientApi: ClientApi.spoken, appVersion: ClientIdentity.currentVersion(), platform: ClientIdentity.platform
+        )
     }
 
     /// What the node says of itself, read until it has answered: a node that has no such route (404) has no capabilities, once and for good,
@@ -194,6 +247,12 @@ final class NativeSession {
             // Tried again at the next change or the next launch.
         }
     }
+}
+
+/// A place for the telemetry, which is made after the client whose transport reports to it.
+@MainActor
+private final class TelemetryTap {
+    var telemetry: ClientTelemetry?
 }
 
 /// A place for this phone's push token, which `NativeSession` learns after it has built what asks for it.

@@ -2,6 +2,7 @@ import type { LatencySeries } from '../api/metricsApi'
 import { useI18n } from '../i18n'
 import { inNodeReads, readsOverBudget, verdictOf } from './latency'
 import { useBoundText } from './useBound'
+import '../i18n/areas/metrics'
 
 /** In-node reads against the node's budget: one verdict, and the reads that break it. Drawn only when the node names a budget. */
 export function BudgetCard({ series, budgetMs }: { series: readonly LatencySeries[]; budgetMs: number }) {

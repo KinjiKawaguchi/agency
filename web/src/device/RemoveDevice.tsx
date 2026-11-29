@@ -2,16 +2,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useApi } from '../api/context'
 import type { Device, DeviceList } from '../api/clientApi'
-import { DEVICES_KEY, decisionsQuery, devicesQuery, meQuery } from '../api/queries'
+import { allDecisionsQuery, DEVICES_KEY, devicesQuery, meQuery } from '../api/queries'
 import { useI18n } from '../i18n'
+import type { OutboxEntry } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { answerOf } from '../rootchange/changes'
 import { useToast } from '../shared/Toasts'
 import { signChange } from './changes'
 import type { DeviceKey } from './deviceKey'
 import { pairingCodeOf } from './fingerprint'
+import { QueuedDecisions } from './QueuedDecisions'
+import { queuedCount } from './queuedCount'
 import { isRemovable, removalPlanOf, removeChangeFor, type RemovalPlan } from './removal'
 import { useReplaceDeviceKey } from './useDeviceKey'
+import '../i18n/areas/devicesPage'
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
@@ -28,7 +32,7 @@ interface Props {
  */
 export function RemoveDevice({ device, list, ownKey }: Props) {
   const { t } = useI18n()
-  const words = t.devices.remove
+  const words = t.devicesPage.remove
   const plan = removalPlanOf(list, device.publicKey, ownKey.publicKey)
   const [isAsking, setAsking] = useState(false)
   const [told, setTold] = useState<readonly string[]>([]) /* stand-in-ok(device): what this click was told by the node, kept in this row */
@@ -60,12 +64,13 @@ export function RemoveDevice({ device, list, ownKey }: Props) {
  * How many decisions kept in this browser for sending were signed by the device being removed (only this browser's own device ever signed
  * one here): its key is revoked by the removal, so they could never be taken (docs/protocol.md, "Devices": a removal takes effect for envelopes still waiting too).
  */
-export const keptBy = (plan: RemovalPlan, entries: ReadonlyArray<{ envelope: { signer: string } }>): number =>
-  entries.filter((entry) => plan.orgs.some((one) => one.deviceId === entry.envelope.signer)).length
+export const keptBy = (plan: RemovalPlan, entries: readonly OutboxEntry[]): number =>
+  // A message is not counted: it is good for an hour only, and one that was refused is written again as a new message, signed again.
+  entries.filter((entry) => entry.kind !== 'message' && plan.orgs.some((one) => one.deviceId === entry.envelope.signer)).length
 
 function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'device' | 'ownKey'> & { plan: RemovalPlan; onDone: (messages: readonly string[]) => void; onCancel: () => void }) {
   const { t } = useI18n()
-  const words = t.devices.remove
+  const words = t.devicesPage.remove
   const api = useApi()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -73,14 +78,13 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
   const replaceKey = useReplaceDeviceKey()
   const isRemoved = useRef(false)
   // What the node holds for a team that has not taken it yet ("Saved, not delivered"): a decision signed by the device being removed is
-  // refused when the node tries again. The log does not say which device signed which, so the confirmation says how many there are.
-  const log = useQuery(decisionsQuery(api))
-  const queued = log.data === undefined ? undefined : log.data.entries.filter((entry) => entry.state.kind === 'queued').length
+  // refused when the node tries again. The log entry names the signing device, so the confirmation counts only those.
+  const log = useQuery(allDecisionsQuery(api))
   const code = useQuery({ queryKey: ['pairing-code', device.publicKey], queryFn: () => pairingCodeOf(device.publicKey), staleTime: Infinity })
   const pendingWords = `${words.pendingRoot[0]}agency root-sign${words.pendingRoot[1]}`
   const remove = useMutation({
     mutationFn: async () => {
-      if (me.data === undefined) throw new Error(t.devices.accountUnknown)
+      if (me.data === undefined) throw new Error(t.devicesPage.accountUnknown)
       const fresh = removalPlanOf(await queryClient.fetchQuery({ ...devicesQuery(api), staleTime: 0 }), device.publicKey, ownKey.publicKey)
       // Already gone from every org that listed it: nothing is left to sign.
       if (fresh.orgs.length === 0) {
@@ -118,7 +122,7 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
       {plan.orgs.length > 1 ? <p>{words.fromOrgs(plan.orgs.map((one) => one.org).join(', '))}</p> : null}
       {plan.isThisDevice ? <p className="device-invalid">{words.thisDevice}</p> : null}
       {plan.unsignedIn.length > 0 ? <p className="muted">{words.stillIn(plan.unsignedIn.join(', '))}</p> : null}
-      {queued === undefined || queued === 0 ? null : <p>{plan.isThisDevice ? words.queuedHere(queued) : words.queuedOther(queued, device.label)}</p>}
+      {log.data === undefined ? null : <QueuedDecisions count={queuedCount(log.data.entries, plan.orgs)} isThisDevice={plan.isThisDevice} label={device.label} />}
       <div className="device-remove-actions">
         <button className="btn primary" type="button" disabled={remove.isPending || me.data === undefined || code.data === undefined} onClick={() => remove.mutate()}>
           {remove.isPending ? words.removing : words.confirm}

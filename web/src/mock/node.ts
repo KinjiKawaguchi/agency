@@ -1,15 +1,19 @@
 // An in-memory stand-in for a home node's Client API. The same implementation serves the dev server
 // (through `vite/mock-node-plugin.ts`) and the component tests (through an injected `fetch`).
+import { STILL_READING } from '../api/stillReading.ts'
 import { sampleReadings } from '../api/outcomesSamples'
 import { createMockOutcomes } from './outcomes'
 import { metricsAnswer, type MetricsVariant } from './metrics'
+import { createMockTelemetry, type KeptSample } from './telemetry'
 import { createMockWebPush, idOf } from './webPush'
 import type { ClaimState } from '../claim/provisional'
 import { createMockClaim, type MockClaimOptions } from './claim'
-import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource } from '../api/clientApi.ts'
+import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, Message, MessageResult, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource } from '../api/clientApi.ts'
 import type { HeldChange } from '../rootchange/changes'
 import { sampleTeamView, type AnswerWith, type TeamView } from '../api/teamview.ts'
 import { createMockDevices, isRefusal } from './devices.ts'
+import { answerOf, capabilitiesOf, type FeatureOptions } from './features/index.ts'
+import { failure, json } from './features/feature.ts'
 import { answererView, isRefusedToGuest, type MockGuest } from './guest.ts'
 import type { MeWithGuest } from '../guest/provisional.ts'
 import { activityFor, MAX_EVENTS } from './activity.ts'
@@ -36,8 +40,12 @@ export interface MockNode {
   pushTokenEntries: () => ReadonlyArray<PushToken>
   /** The browsers subscribed through Web Push so far. */
   pushSubscriptions: () => readonly PushSubscription[]
+  /** The samples of how long a client's calls took, as the node kept them from the reports it took (`POST /api/telemetry`). */
+  telemetry: () => readonly KeptSample[]
   /** The node comes to know how a browser's push service answered: when it last took a notice, and when it last did not. */
   recordPushDelivery: (id: string, delivery: Pick<PushSubscription, 'lastSucceededAt' | 'lastFailure'>) => void
+  /** Messages to agents that were taken, oldest first. */
+  messages: () => readonly Signed<Message>[]
   /** Envelopes that were accepted, oldest first. */
   envelopes: () => readonly Signed<Envelope>[]
   /** Starts the node again: its write token changes, as it does each time the real node starts, and a page that holds the old one is refused. */
@@ -55,7 +63,7 @@ export interface MockNode {
 /** What the root's node says to the person who approved here, when it holds the change for its owner's `agency root-sign`. */
 export const PENDING_ROOT_MESSAGE = 'Approved here; it takes effect once the root key\'s node signs it: run `agency root-sign` there.'
 
-interface MockNodeOptions {
+type MockNodeOptions = FeatureOptions & {
   /** Requests of the sample that are addressed to a seat or an external party the viewer answers for (request id → whom it is for), as `TeamSnapshot.relayedFor` says; the node, not the client, says it again in the decision log. */
   relayedFor?: Readonly<Record<string, { id: string; label: string }>>
   /** Makes a device change answer `pending`, as when the root's node holds it for its owner to sign: the device is not added. */
@@ -70,7 +78,7 @@ interface MockNodeOptions {
   view?: TeamView
   /** When set, the node answers every call with this status, to exercise error paths. */
   failWith?: number
-  /** Adds the orgs Lab and Club, with a stuck team, a stale copy, a busy team, and one that cannot be read. */
+  /** Adds the orgs Lab and Club, with a stuck team, a stale copy, a large team, and one that cannot be read. */
   moreOrgs?: boolean
   /** Makes the `site` team a stale copy that could not be refreshed for this reason. */
   siteError?: string
@@ -86,6 +94,8 @@ interface MockNodeOptions {
   evaluationFailsWith?: number
   /** A team the evaluation routes leave out, naming it in `unavailable` with a reason, as the node does for a team that cannot answer. */
   evaluationUnavailableTeam?: string
+  /** With `evaluationUnavailableTeam`: the number of answers that list it as still being read from GitHub, as a node does while it reads for the first time; it answers with the team after them. */
+  evaluationStillReading?: number
   /** Serves the activity feed (the live screen). Off by default, as the real node does not serve it yet and answers 404. */
   activity?: boolean
   /** Makes only the activity calls fail with this status. */
@@ -93,7 +103,7 @@ interface MockNodeOptions {
   /** The time the feed is cut at: the clock by default, so that the feed goes on as the screen stays open. */
   activityClock?: () => number
   /** Devices the account already has in its org, so a test can decide without going through adding one. */
-  devices?: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey'>>
+  devices?: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'>>
   /** The orgs that list the account's devices, where it is more than the one org (each lists the same devices). */
   deviceOrgs?: readonly string[]
   /** False to leave out the node's own command for approving a device, as the node does for anyone but its owner. */
@@ -102,6 +112,14 @@ interface MockNodeOptions {
   nothingWaiting?: boolean
   /** True for a node that ties a push registration to the device it names (the capability `pushDevice`): it takes `device` on a registration and drops the registrations of a device that is removed. Otherwise a registration that names one is refused as an unknown field, as an older node does. */
   pushDevice?: boolean
+  /** What a message is answered when it is taken: `queued` (202, the default) or `delivered` (200). Needs `conversations`. */
+  messageOutcome?: 'queued' | 'delivered'
+  /** A refusal (409) with this reason for every new message. Needs `conversations`. */
+  refuseMessagesWith?: string
+  /** True for a node that takes a priority decision (the capability `prioritize`): the envelope kind `prioritize` answers no request, and the log keeps it. Otherwise the node refuses the kind, as an older node does. */
+  prioritize?: boolean
+  /** A node with the evaluation also serves where a team's tokens went by work type (`GET /api/orgs/{org}/effort`) and says so with the `effort` capability; `false` makes it a node without it: not listed, and the route answers 404. */
+  effort?: boolean
   /** True for a node with Web Push: it gives its key and keeps a subscription for each browser. Otherwise those routes answer 404, as a node without `webPush`. */
   webPush?: boolean
   /** With `webPush`: every browser's push service has refused the last notice it was sent. */
@@ -148,11 +166,6 @@ function shiftTimes<T>(value: T, delta: number): T {
   return value
 }
 
-const json = (body: unknown, status = 200): Response =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-
-const failure = (status: number, message: string): Response => json({ error: message }, status)
-
 const MINUTE = 60_000
 
 /** Where an expired session is sent: another origin, as the access login is. */
@@ -167,11 +180,12 @@ const ORG_PATH = /^\/api\/orgs\/([^/]+)$/
 const OUTCOMES_PATH = /^\/api\/orgs\/([^/]+)\/outcomes(\/readings|\/observations)?$/
 const EVALUATION_PATH = /^\/api\/orgs\/([^/]+)\/(evaluation|effort)$/
 const TEAM_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/(view|usage|activity|envelopes)$/
+const MESSAGES_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/messages$/
 /** What the mock node says about itself: the capabilities it has by its options, as `testdata/about.sample.json` names them. */
-const aboutOf = (options: { webPush?: boolean; pushDevice?: boolean }): About => ({
+const aboutOf = (options: FeatureOptions & { webPush?: boolean; pushDevice?: boolean; effort?: boolean; prioritize?: boolean }): About => ({
   node: '0.4.0',
   contracts: { federation: [1], signedText: [1], runtime: [1], clientApi: { current: 1, oldest: 1 } },
-  capabilities: [...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : [])],
+  capabilities: [...capabilitiesOf(options), ...(options.effort === true ? ['effort'] : []), ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : []), ...(options.prioritize === true ? ['prioritize'] : [])],
 })
 
 const DEVICES_PATH = '/api/devices'
@@ -188,7 +202,9 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   let received: readonly DecisionAnswer[] = []
   let isSignInExpired = false
   let writeToken = MOCK_TOKEN
+  let readsOfEvaluation = 0
   let accepted: readonly Signed<Envelope>[] = []
+  let sentMessages: readonly Signed<Message>[] = []
   let pushTokenEntries: ReadonlyArray<PushToken> = []
   let log: readonly DecisionEntry[] = options.earlierDecisions === false || options.guest !== undefined ? [] : earlierDecisions(now)
 
@@ -245,6 +261,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   }
 
   const outcomes = createMockOutcomes(now)
+  const telemetry = createMockTelemetry()
   const webPush = createMockWebPush(() => now.toISOString(), options.webPushFailing === true, options.pushDevice === true ? () => devices.deviceIds() : undefined)
 
   /** The node's own account, with the devices it holds: the signed routes check against them. */
@@ -265,25 +282,43 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     for (const [field, text] of [['title', notes.title], ['choiceLabel', notes.choiceLabel]] as const) {
       if (text !== undefined && [...text.trim()].length > MAX_NOTE) return failure(400, `${field} is at most ${MAX_NOTE} characters`)
     }
-    const reply = await accept(view, { id: signed.body.id, kind, target, text: payload.text, ...(payload.choice === undefined ? {} : { choice: payload.choice }), ...(notes.title === undefined ? {} : { title: notes.title }), ...(notes.choiceLabel === undefined ? {} : { choiceLabel: notes.choiceLabel }) })
+    const reply = await accept(view, { id: signed.body.id, signer: signed.signer, kind, target, text: payload.text, ...(payload.choice === undefined ? {} : { choice: payload.choice }), ...(notes.title === undefined ? {} : { title: notes.title }), ...(notes.choiceLabel === undefined ? {} : { choiceLabel: notes.choiceLabel }) })
     if (reply.ok) accepted = [...accepted, signed]
     return reply
   }
 
-  const accept = async (view: TeamView, body: AnswerWith & { id?: string; text: string; choice?: string; choiceLabel?: string; title?: string }): Promise<Response> => {
-    const target = view.requests.find((one) => one.answerWith.kind === body.kind && one.answerWith.target === body.target)
-    if (target === undefined) return failure(404, 'That request is not open.')
-    received = [...received, { org: view.org, team: view.team, answerWith: target.answerWith, title: body.title ?? '', text: body.text, ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel })}]
-    views = new Map([...views, [teamKey(view.org, view.team), { ...view, requests: view.requests.filter((one) => one !== target) }]])
+  const accept = async (view: TeamView, body: AnswerWith & { id?: string; signer?: string; text: string; choice?: string; choiceLabel?: string; title?: string }): Promise<Response> => {
+    // A priority answers no request: the node keeps it in its log and the team's runtime writes the board.
+    if (body.kind === 'prioritize' && options.prioritize !== true) return failure(400, 'malformed body')
+    const target = body.kind === 'prioritize' ? undefined : view.requests.find((one) => one.answerWith.kind === body.kind && one.answerWith.target === body.target)
+    if (target === undefined && body.kind !== 'prioritize') return failure(404, 'That request is not open.')
+    received = [...received, { org: view.org, team: view.team, answerWith: target?.answerWith ?? { kind: body.kind, target: body.target }, title: body.title ?? '', text: body.text, ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel })}]
+    if (target !== undefined) views = new Map([...views, [teamKey(view.org, view.team), { ...view, requests: view.requests.filter((one) => one !== target) }]])
     const outcome = options.outcome ?? 'applied'
     const state: DecisionEntry['state'] =
       outcome === 'queued' ? { kind: 'queued', attempts: 0, nextAt: new Date(now.getTime() + 5 * MINUTE).toISOString() } : { kind: outcome === 'applied' ? 'applied' : 'delivered' }
     log = [
       // The log names a decision by its envelope's id, as the real node does.
-      { id: body.id ?? `e-${log.length + 1}`, org: view.org, team: view.team, kind: body.kind, target: body.target, text: body.text, decidedAt: new Date().toISOString(), state, ...(body.title === undefined ? {} : { title: body.title }), ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel }), ...(options.relayedFor?.[target.id] === undefined ? {} : { relayedFor: options.relayedFor[target.id] }) },
+      { id: body.id ?? `e-${log.length + 1}`, org: view.org, team: view.team, kind: body.kind, target: body.target, text: body.text, ...(body.signer === undefined ? {} : { signer: body.signer }), decidedAt: new Date().toISOString(), state, ...(body.title === undefined ? {} : { title: body.title }), ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel }), ...(target === undefined || options.relayedFor?.[target.id] === undefined ? {} : { relayedFor: options.relayedFor[target.id] }) },
       ...log,
     ]
     return json({ outcome, ...(outcome === 'queued' ? { message: 'Its node is not reachable right now.' } : {}) } satisfies DecisionResult)
+  }
+
+  /** `POST .../messages`: the node checks the signed message as the real one does, keeps it, and answers where it is (202 `queued`, or 200 `delivered`). */
+  const sendMessage = async (request: Request, org: string, team: string): Promise<Response> => {
+    const write = await readWrite(request)
+    if (write instanceof Response) return write
+    const body = write.body as { message?: Signed<Message> } | null
+    if (typeof body !== 'object' || body === null || body.message === undefined) return failure(400, 'The message body is malformed.')
+    const refusal = await devices.checkMessage(org, team, body.message)
+    if (refusal !== undefined) return failure(refusal.status, refusal.message)
+    const known = sentMessages.find((one) => one.body.id === body.message?.body.id)
+    if (known !== undefined && JSON.stringify(known) !== JSON.stringify(body.message)) return failure(409, 'Another message was taken under this id.')
+    if (known === undefined && options.refuseMessagesWith !== undefined) return failure(409, options.refuseMessagesWith)
+    if (known === undefined) sentMessages = [...sentMessages, body.message]
+    const outcome = options.messageOutcome ?? 'queued'
+    return json({ outcome } satisfies MessageResult, outcome === 'queued' ? 202 : 200)
   }
 
   const handleTeam = async (request: Request, url: URL, [, org = '', team = '', action = '']: RegExpExecArray): Promise<Response> => {
@@ -318,10 +353,12 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     const days = Number(url.searchParams.get('days') ?? 14)
     if (!Number.isInteger(days) || days < 1 || days > 90) return failure(400, 'days must be between 1 and 90.')
     const all = known.teams.map((team) => team.id)
-    const left = options.evaluationUnavailableTeam
+    const stillReading = options.evaluationUnavailableTeam !== undefined && options.evaluationStillReading !== undefined && route === 'evaluation' && readsOfEvaluation++ < options.evaluationStillReading
+    const left = options.evaluationUnavailableTeam === undefined || (options.evaluationStillReading !== undefined && !stillReading) ? undefined : options.evaluationUnavailableTeam
     const teams = all.filter((team) => team !== left)
+    if (route === 'effort' && options.effort === false) return failure(404, 'No such route.')
     const report = route === 'effort' ? effortReport(org, teams, days, now) : evaluationReport(org, teams, days, now, options.participants === true)
-    return json(left !== undefined && all.includes(left) ? { ...report, unavailable: [{ team: left, reason: 'Its node did not answer.' }] } : report)
+    return json(left !== undefined && all.includes(left) ? { ...report, unavailable: [{ team: left, reason: stillReading ? STILL_READING : 'Its node did not answer.' }] } : report)
   }
 
   /** The owner's measurements of the node itself: 1 to 30 days, and nothing for anyone else. */
@@ -387,6 +424,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     if (url.pathname === `${DEVICES_PATH}/changes`) {
       if (options.pendingRoot === true) return json({ outcome: 'pending', message: PENDING_ROOT_MESSAGE })
       const refusal = await devices.change(write.body)
+      if (refusal === 'held') return json({ outcome: 'pending', message: PENDING_ROOT_MESSAGE })
       if (refusal === undefined) {
         // A node that ties registrations to devices drops the ones that name a device that is no longer the account's.
         const body = (write.body as { body?: { op?: string } } | null)?.body
@@ -409,7 +447,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     if (options.guest !== undefined && isRefusedToGuest(url.pathname)) return failure(403, 'Not for a hosted member.')
     if (request.method === 'GET' && url.pathname === '/api/me') return json({ ...me, orgs: me.orgs.map((org): OrgRef => (recoveries[org.id] === undefined ? org : { ...org, recovery: recoveries[org.id] })), ...(rootChanges.length === 0 ? {} : { rootChanges }) })
     if (request.method === 'GET' && url.pathname === '/api/session') return json({ writeToken, now: new Date().toISOString() } satisfies Session)
-    if (request.method === 'GET' && url.pathname === '/api/about') return json(aboutOf(options))
+    if (request.method === 'GET' && url.pathname === '/api/about') return json(aboutOf({ ...options, effort: options.evaluation === true && options.effort !== false }))
     if (request.method === 'GET' && url.pathname === DECISIONS_PATH) {
       if (options.decisionLogFailsWith !== undefined) return failure(options.decisionLogFailsWith, 'The decision log could not be read.')
       const limit = Number(url.searchParams.get('limit') ?? DEFAULT_LIMIT)
@@ -431,7 +469,13 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
       const answered = webPush.handle(request, url, () => readWrite(request))
       if (answered !== undefined) return answered
     }
+    const reported = telemetry.handle(request, url, () => readWrite(request))
+    if (reported !== undefined) return reported
     if (url.pathname.startsWith(DEVICES_PATH)) return handleDevices(request, url)
+    const messagesMatch = MESSAGES_PATH.exec(url.pathname)
+    if (messagesMatch !== null && request.method === 'POST' && options.conversations === true) return sendMessage(request, decodeURIComponent(messagesMatch[1] ?? ''), decodeURIComponent(messagesMatch[2] ?? ''))
+    const featured = answerOf(request, url, { ...options, sentMessages: () => sentMessages, messageOutcome: options.messageOutcome }, { now })
+    if (featured !== undefined) return featured
     const orgMatch = ORG_PATH.exec(url.pathname)
     if (request.method === 'GET' && orgMatch) {
       const extra = options.moreOrgs === true ? MORE_ORGS.find((org) => org.id === orgMatch[1]) : undefined
@@ -457,9 +501,11 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     },
     decisions: () => received,
     envelopes: () => accepted,
+    messages: () => sentMessages,
     pushTokens: () => pushTokenEntries.map(({ token, environment, label }) => ({ token, environment, label })),
     pushTokenEntries: () => pushTokenEntries,
     pushSubscriptions: () => webPush.subscriptions(),
+    telemetry: telemetry.kept,
     recordPushDelivery: webPush.recordDelivery,
     addDeviceFromTerminal: devices.addFromTerminal,
     signRootChanges: () => {

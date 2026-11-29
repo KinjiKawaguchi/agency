@@ -20,6 +20,8 @@ public enum DeviceChangeSenderError: Error, Equatable, LocalizedError, Sendable 
     case codeMismatch
     /// No org holds both this device and lacks the new one.
     case nowhereToAdd
+    /// The device that asked states a custody this app does not know: it cannot vouch for it, so it adds nothing.
+    case unknownCustody
     /// The removal is one the client does not make: the person's last device in an org, or no org this device can sign for.
     case nowhereToRemove
 
@@ -28,6 +30,7 @@ public enum DeviceChangeSenderError: Error, Equatable, LocalizedError, Sendable 
         case .malformedRequest: Ja.Devices.malformedRequest
         case .codeMismatch: Ja.Devices.codeMismatch
         case .nowhereToAdd: Ja.Devices.nowhereToAdd
+        case .unknownCustody: Ja.Devices.unknownCustody
         case .nowhereToRemove: Ja.Devices.Remove.cannotHere
         }
     }
@@ -54,7 +57,15 @@ public struct DeviceChangeSender: Sendable {
     /// - Returns: what the node answered for each org, in the order they were added.
     /// - Throws: `DeviceChangePartlyAnswered` when a change fails after an earlier one was answered; the failure itself otherwise.
     public func add(_ request: DeviceRequest) async throws -> [DeviceChangeResult] {
+        try await add(request, lowering: nil)
+    }
+
+    /// - Parameter lowering: a custody lower than the one the device asked for, which is signed instead; one that is not lower is ignored.
+    public func add(_ request: DeviceRequest, lowering: Custody?) async throws -> [DeviceChangeResult] {
         let key = try verified(request)
+        // What the device said of where its key is kept is signed as it said it, or lower, never higher; a word this app does not know is no
+        // word it can vouch for. The node holds the add for the root's presence when this device keeps its own key less well (docs/protocol.md).
+        let custody = try CustodyRule.toSign(requested: request.custody, lowered: lowering)
         _ = try await poster.refreshSession()
         let me = try await poster.me()
         let list = try await poster.devices()
@@ -68,7 +79,7 @@ public struct DeviceChangeSender: Sendable {
             let now = Timestamp.string(from: await poster.nodeNow())
             let change = DeviceChange(
                 org: target.org, account: me.account.id,
-                operation: .add(.init(id: request.deviceId, label: request.rawLabel, publicKey: key.string, addedAt: now)), at: now
+                operation: .add(.init(id: request.deviceId, label: request.rawLabel, publicKey: key.string, addedAt: now, custody: custody)), at: now
             )
             try change.validate()
             let text = try signedText(kind: .device, body: change.json)

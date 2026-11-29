@@ -132,6 +132,8 @@ struct RequestCard: View {
                 Text(Ja.Devices.requestedAt(Ago.text(from: request.requestedAt.date, now: now))).font(.footnote).foregroundStyle(.secondary)
             }
             CodeView(code: request.pairingCode, caption: Ja.Devices.codeOf(request.label))
+            Text(request.custodyClaim).font(.footnote).foregroundStyle(.secondary).wrapping()
+            Text(request.viaWords).font(.footnote).foregroundStyle(.secondary).wrapping()
             Text(Ja.Devices.compare).font(.footnote).foregroundStyle(Theme.warning).wrapping()
             if let held {
                 // Not a success and not a refusal: the change waits for the root key's owner.

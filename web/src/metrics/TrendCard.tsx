@@ -4,6 +4,7 @@ import { groupName } from './groupName'
 import { HourChart } from './HourChart'
 import { groupsOf as tableOrderOf } from './latency'
 import { hasHours, hoursBetween, trendFor } from './trend'
+import '../i18n/areas/metrics'
 
 interface TrendCardProps {
   series: readonly LatencySeries[]

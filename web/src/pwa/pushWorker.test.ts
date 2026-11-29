@@ -46,7 +46,7 @@ describe('a notice pushed by the node', () => {
   it('says only what kind it is when the node left the text out, in the viewer’s language', async () => {
     const hidden = { agency: request.agency, badge: 1 }
     expect((await pushed(payload(hidden))).shown[0]).toMatchObject({ title: 'Agency', options: { body: 'A request is waiting for you', tag: 'request/acme/app/r-1' } })
-    expect((await pushed(payload(hidden), [], 'ja-JP')).shown[0]).toMatchObject({ title: 'Agency', options: { body: 'あなたを待っている依頼があります' } })
+    expect((await pushed(payload(hidden), [], 'ja-JP')).shown[0]).toMatchObject({ title: 'Agency', options: { body: 'あなたを待っているリクエストがあります' } })
   })
 
   it('words a device and a refused decision by kind, with the node’s label after it, and tags them as the page does', async () => {
@@ -54,6 +54,45 @@ describe('a notice pushed by the node', () => {
     expect(device).toMatchObject({ title: 'Agency', options: { body: 'Device “Pixel” is waiting to be added', tag: 'device', data: { url: '/devices' } } })
     const decision = (await pushed(payload({ agency: { type: 'decision', org: 'acme', team: 'app', id: 'dec-1' } }))).shown[0]
     expect(decision).toMatchObject({ title: 'Agency', options: { body: 'A decision was refused', tag: 'decision/dec-1', data: { url: '/desk' } } })
+  })
+
+  it('words an agent’s reply by the label the node gave, in both languages, tags it by its conversation and opens that conversation', async () => {
+    const reply = { type: 'reply', org: 'acme', team: 'app', talkWith: 'lead' }
+    expect((await pushed(payload({ agency: reply, detail: 'Lead' }))).shown[0]).toEqual({
+      title: 'Agency',
+      options: { body: 'AI agent \u201cLead\u201d replied', icon: '/icons/icon-192.png', tag: 'reply/acme/app/lead', data: { url: '/talk/acme/app/lead' } },
+    })
+    expect((await pushed(payload({ agency: reply, detail: 'Lead' }), [], 'ja-JP')).shown[0]?.options.body).toBe('AI エージェント\u300cLead\u300dが返信しました')
+    // Under `hideTitles` the node leaves the label out: only what kind it is.
+    expect((await pushed(payload({ agency: reply }))).shown[0]?.options.body).toBe('An AI agent replied')
+    expect((await pushed(payload({ agency: reply }), [], 'ja-JP')).shown[0]?.options.body).toBe('AI エージェントが返信しました')
+  })
+
+  it('shows the notice the node’s own sample of a reply makes: its label when it has one, only the kind when it hides it', async () => {
+    const sample = JSON.parse(readFileSync(join(process.cwd(), '..', 'testdata', 'push-reply.sample.json'), 'utf8')) as { named: { webPush: unknown }; hidden: { webPush: unknown } }
+    expect((await pushed(payload(sample.named.webPush))).shown[0]).toEqual({
+      title: 'Agency',
+      options: { body: 'AI agent \u201cLead\u201d replied', icon: '/icons/icon-192.png', tag: 'reply/acme/app/lead', data: { url: '/talk/acme/app/lead' } },
+    })
+    expect((await pushed(payload(sample.hidden.webPush), [], 'ja-JP')).shown[0]?.options).toMatchObject({ body: 'AI エージェントが返信しました', tag: 'reply/acme/app/lead', data: { url: '/talk/acme/app/lead' } })
+  })
+
+  it('shows nothing of a reply’s text, even when a payload carries some, and shortens a long label as any', async () => {
+    const reply = { type: 'reply', org: 'acme', team: 'app', talkWith: 'lead' }
+    const shown = (await pushed(payload({ agency: reply, detail: 'Lead', text: 'The secret plan', body: 'The secret plan', title: 'The secret plan', reply: 'The secret plan' }))).shown[0]
+    expect(JSON.stringify(shown)).not.toContain('secret')
+    expect((await pushed(payload({ agency: reply, detail: 'L'.repeat(500) }))).shown[0]?.options.body).toBe(`AI agent \u201c${'L'.repeat(240)}\u201d replied`)
+    expect((await pushed(payload({ agency: reply, detail: 'Le\u202Ead' }))).shown[0]?.options.body).toBe('AI agent \u201cLe?ad\u201d replied')
+  })
+
+  it('leads to the Talk list, with no tag, when an identifier of a reply is not a plain one', async () => {
+    for (const bad of ['a/b', 'a:b', '../x', 'a b', '', '.', '..', 'x'.repeat(201), 7]) {
+      for (const field of ['org', 'team', 'talkWith']) {
+        const worker = await pushed(payload({ agency: { type: 'reply', org: 'acme', team: 'app', talkWith: 'lead', [field]: bad } }))
+        expect(worker.shown[0]?.options.data.url, `${field} ${String(bad)}`).toBe('/talk')
+        expect(worker.shown[0]?.options.tag, `${field} ${String(bad)}`).toBeUndefined()
+      }
+    }
   })
 
   it('is shown as a plain notification when it is not one the app knows, and never fails', async () => {
@@ -92,6 +131,24 @@ describe('a notice pushed by the node', () => {
       expect(await body({ type: 'device' }, { detail: 'Pixel' }), `${language} named device`).toBe(named(phone.get('PUSH_DEVICE_WAITING'), 'Pixel'))
       expect(await body({ type: 'decision', org: 'acme', team: 'app', id: 'd-1' }), `${language} decision`).toBe(phone.get('PUSH_DECISION_REFUSED_NO_TITLE'))
       expect(await body({ type: 'decision', org: 'acme', team: 'app', id: 'd-1' }, { detail: 'Ship it' }), `${language} named decision`).toBe(named(phone.get('PUSH_DECISION_REFUSED'), 'Ship it'))
+    }
+  })
+
+  // The words of an agent's reply, as the apps fixed them (`PUSH_AGENT_REPLIED`, with the label; `PUSH_AGENT_REPLIED_HIDDEN`, without). The
+  // iPhone's own strings file is compared with these once it has the keys (agency#837); until then the words are held here, character for character.
+  it('words an agent’s reply as the apps’ alert does: the same characters, and the iPhone’s strings when it has them', async () => {
+    const wanted = {
+      en: { named: 'AI agent \u201cLead\u201d replied', hidden: 'An AI agent replied' },
+      ja: { named: 'AI エージェント\u300cLead\u300dが返信しました', hidden: 'AI エージェントが返信しました' },
+    }
+    for (const [language, tag] of [['en', 'en-US'], ['ja', 'ja-JP']] as const) {
+      const reply = { type: 'reply', org: 'acme', team: 'app', talkWith: 'lead' }
+      expect((await pushed(payload({ agency: reply, detail: 'Lead' }), [], tag)).shown[0]?.options.body, `${language} named`).toBe(wanted[language].named)
+      expect((await pushed(payload({ agency: reply }), [], tag)).shown[0]?.options.body, `${language} hidden`).toBe(wanted[language].hidden)
+      const text = readFileSync(join(process.cwd(), '..', 'apple', 'Shared', `${language}.lproj`, 'Localizable.strings'), 'utf8')
+      const phone = new Map([...text.matchAll(/^"([A-Z_]+)" = "(.*)";$/gm)].map((found) => [found[1] ?? '', found[2] ?? '']))
+      if (phone.has('PUSH_AGENT_REPLIED')) expect((phone.get('PUSH_AGENT_REPLIED') ?? '').replace('%@', 'Lead'), `${language} iPhone named`).toBe(wanted[language].named)
+      if (phone.has('PUSH_AGENT_REPLIED_HIDDEN')) expect(phone.get('PUSH_AGENT_REPLIED_HIDDEN'), `${language} iPhone hidden`).toBe(wanted[language].hidden)
     }
   })
 
@@ -204,7 +261,7 @@ describe('a recovery of an org that was started', () => {
   })
 
   it('says it in Japanese', async () => {
-    expect((await pushed(payload(recovery), [], 'ja-JP')).shown[0]).toMatchObject({ title: 'Agency', options: { body: 'acme のルート鍵の回復が始まりました。机で確認してください。', tag: 'recovery/acme' } })
+    expect((await pushed(payload(recovery), [], 'ja-JP')).shown[0]).toMatchObject({ title: 'Agency', options: { body: 'acme のルートキーの回復が始まりました。机で確認してください。', tag: 'recovery/acme' } })
   })
 
   it('carries the times, in the viewer’s locale, when the node gives them', async () => {
@@ -212,7 +269,7 @@ describe('a recovery of an org that was started', () => {
     const offset = { agency: { ...recovery.agency, finishesAt: '2026-12-04T18:30:00.5+09:00' }, badge: 0 }
     expect((await pushed(payload(offset), [], 'en-US')).shown[0]?.options.body).toBe(`A recovery of acme was started. It takes effect at ${shownAt(FINISH, 'en-US')}. Open the desk to see it.`)
     expect((await pushed(payload(timed), [], 'en-US')).shown[0]?.options.body).toBe(`A recovery of acme was started at ${shownAt(START, 'en-US')}. It takes effect at ${shownAt(FINISH, 'en-US')}. Open the desk to see it.`)
-    expect((await pushed(payload(timed), [], 'ja-JP')).shown[0]?.options.body).toBe(`acme のルート鍵の回復が始まりました（${shownAt(START, 'ja-JP')}）。${shownAt(FINISH, 'ja-JP')} に有効になります。机で確認してください。`)
+    expect((await pushed(payload(timed), [], 'ja-JP')).shown[0]?.options.body).toBe(`acme のルートキーの回復が始まりました（${shownAt(START, 'ja-JP')}）。${shownAt(FINISH, 'ja-JP')} に有効になります。机で確認してください。`)
   })
 
   it('leaves out a time that is not one, and says the one that is', async () => {
@@ -247,12 +304,12 @@ describe('a change that waits for the root key', () => {
     const many = { agency: { ...held.agency, waiting: 3 }, badge: 0 }
     expect((await pushed(payload({ agency: { ...held.agency, waiting: 9999 }, badge: 0 }))).shown[0]?.options.body).toContain('9999 changes to acme wait')
     expect((await pushed(payload(many))).shown[0]?.options.body).toBe('3 changes to acme wait for the root key’s signature. Open the desk to see them.')
-    expect((await pushed(payload(many), [], 'ja-JP')).shown[0]?.options.body).toBe('acme の変更 3 件が、ルート鍵の署名を待っています。机で確認してください。')
+    expect((await pushed(payload(many), [], 'ja-JP')).shown[0]?.options.body).toBe('acme の変更 3 件が、組織のルートキーの署名を待っています。机で確認してください。')
     for (const bad of [0, -2, 1.5, '3', null, 1e21, 10_000, 10_000_000]) expect((await pushed(payload({ agency: { ...held.agency, waiting: bad }, badge: 0 }))).shown[0]?.options.body, String(bad)).toBe('A change to acme waits for the root key’s signature. Open the desk to see it.')
   })
 
   it('says it in Japanese', async () => {
-    expect((await pushed(payload(held), [], 'ja-JP')).shown[0]).toMatchObject({ title: 'Agency', options: { body: 'acme の変更が、ルート鍵の署名を待っています。机で確認してください。', tag: 'root/0123456789abcdef' } })
+    expect((await pushed(payload(held), [], 'ja-JP')).shown[0]).toMatchObject({ title: 'Agency', options: { body: 'acme の変更が、組織のルートキーの署名を待っています。机で確認してください。', tag: 'root/0123456789abcdef' } })
   })
 
   it('names no org, and has no tag, when the identifiers are not plain ones', async () => {

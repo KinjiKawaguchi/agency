@@ -52,6 +52,30 @@ pub struct About {
     /// sets no floor, which is always the case until a breaking Client API change needs one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oldest_app: Option<BTreeMap<String, String>>,
+    /// The commit the node was built from. Only the Client API's answer carries it, and only when the build knew it;
+    /// the federation answer never does, so a peer learns the release and not the exact commit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<Build>,
+}
+
+/// The commit a node's binary was built from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Build {
+    /// The short commit, as git writes it.
+    pub commit: String,
+    /// Whether the tree had changes that were not committed when the node was built.
+    pub dirty: bool,
+}
+
+impl Build {
+    pub fn new(commit: impl Into<String>, is_dirty: bool) -> Self {
+        Self {
+            commit: commit.into(),
+            dirty: is_dirty,
+        }
+    }
 }
 
 /// The most a node keeps of another node's `About`: this many versions of a contract, capabilities, and
@@ -74,6 +98,7 @@ impl About {
         ];
         let floor = self.oldest_app.iter().flatten();
         if !is_text(&self.node)
+            || self.build.as_ref().is_some_and(|one| !is_text(&one.commit))
             || versions.iter().any(|list| list.len() > MAX_ENTRIES)
             || self.capabilities.len() > MAX_ENTRIES
             || !self.capabilities.iter().all(|name| is_text(name))
@@ -109,6 +134,7 @@ impl About {
                 .map(|one| one.name().to_owned())
                 .collect(),
             oldest_app: None,
+            build: None,
         }
     }
 
@@ -120,77 +146,68 @@ impl About {
     }
 }
 
-/// An optional feature, or an optional field of a signed document that older nodes refuse. Names start at
-/// what came after the first release: every node has what the first release had. The meaning of each is in
-/// docs/compatibility.md ("Discovery"), and a test keeps that table and this list the same.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Capability {
-    /// `teams[].plan` in the org definition.
-    OrgPlan,
-    /// `teams[].plan.aims` in the org definition.
-    OrgAims,
-    /// `kpis` in the org definition.
-    OrgKpis,
-    /// `root.recovery` and `root.pending` in the org definition: the recovery key and a started recovery.
-    OrgRecovery,
-    /// `seats` in the org definition: places in the org that no one has taken yet, and the seats a member
-    /// took (`people[].formerly`, `people[].askAbout`).
-    OrgSeats,
-    /// `externals` in the org definition: people the org works with who never take a seat.
-    OrgExternals,
-    /// `people[].hostedBy` in the org definition: members with no node of their own, hosted by the root's
-    /// node, whose `publicKey` is left out.
-    HostedMembers,
-    /// A browser's Web Push subscriptions and the notices sent to them.
-    WebPush,
-    /// A team's activity feed.
-    Activity,
-    /// The owner's numbers and the readings of them.
-    Outcomes,
-    /// `device` in a push registration (an APNs token or a Web Push subscription), and the registrations
-    /// dropped with the device they name.
-    PushDevice,
-    /// Where a team's tokens went, by work type: `GET /api/orgs/<org>/effort` and the federation read of it.
-    Effort,
-    /// A signed read that names the node it is made for (`x-agency-audience`, `agency/v2/read`).
-    ReadAudience,
+/// Declares `Capability`, `Capability::ALL` and `Capability::name()` from one line for each capability: its type
+/// name, its wire name and what it is. Adding a capability is one line here (and its row in docs/compatibility.md,
+/// which a test holds to these lines); the order is the order a node lists them in.
+macro_rules! capabilities {
+    (
+        $(#[$meta:meta])*
+        $($variant:ident $wire:literal $doc:literal;)*
+    ) => {
+        $(#[$meta])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+        pub enum Capability {
+            $(
+                #[doc = $doc]
+                $variant,
+            )*
+        }
+
+        impl Capability {
+            pub const ALL: [Capability; [$(Capability::$variant),*].len()] =
+                [$(Capability::$variant),*];
+
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Capability::$variant => $wire,)*
+                }
+            }
+        }
+    };
+}
+
+capabilities! {
+    /// An optional feature, or an optional field of a signed document that older nodes refuse. Names start at
+    /// what came after the first release: every node has what the first release had. The meaning of each is in
+    /// docs/compatibility.md ("Discovery"), and a test keeps that table and this list the same.
+    OrgPlan "orgPlan" "`teams[].plan` in the org definition.";
+    OrgAims "orgAims" "`teams[].plan.aims` in the org definition.";
+    OrgKpis "orgKpis" "`kpis` in the org definition.";
+    OrgRecovery "orgRecovery" "`root.recovery` and `root.pending` in the org definition: the recovery key and a started recovery.";
+    OrgSeats "orgSeats" "`seats` in the org definition: places in the org that no one has taken yet, and the seats a member took (`people[].formerly`, `people[].askAbout`).";
+    OrgExternals "orgExternals" "`externals` in the org definition: people the org works with who never take a seat.";
+    HostedMembers "hostedMembers" "`people[].hostedBy` in the org definition: members with no node of their own, hosted by the root's node, whose `publicKey` is left out.";
+    WebPush "webPush" "A browser's Web Push subscriptions and the notices sent to them.";
+    Activity "activity" "A team's activity feed.";
+    Outcomes "outcomes" "The owner's numbers and the readings of them.";
+    PushDevice "pushDevice" "`device` in a push registration (an APNs token or a Web Push subscription), and the registrations dropped with the device they name.";
+    Effort "effort" "Where a team's tokens went, by work type: `GET /api/orgs/<org>/effort` and the federation read of it.";
+    ReadAudience "readAudience" "A signed read that names the node it is made for (`x-agency-audience`, `agency/v2/read`).";
+    Budget "budget" "A team's weekly budget status: `GET /api/orgs/<org>/teams/<team>/budget`.";
+    History "history" "An org's change history for its owner: `GET /api/orgs/<org>/history`, the entries `agency audit --json` prints.";
+    Members "members" "The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`.";
+    ClaimLinks "claimLinks" "A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim`.";
+    ViewUnchanged "viewUnchanged" "A team's view read with a tag (`ETag`, `If-None-Match`): `304` with no body when it did not change.";
+    UnitShape "unitShape" "The org definition written in units (`shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind`, `seats[].unit`), and the version that moves an org to it.";
+    OrgChart "orgChart" "The org's chart, worked out by the node: `GET /api/orgs/<org>/chart`.";
+    Tickets "tickets" "A team's tickets: `GET /api/orgs/<org>/tickets` and the federation read of it.";
+    Prioritize "prioritize" "A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op.";
+    AgentMessages "agentMessages" "Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations`), and the push kind `reply`.";
+    DeviceCustody "deviceCustody" "`people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`).";
+    UnitKeys "unitKeys" "A unit's own key (`root.delegations`) and the org's sequencer key (`root.sequencer`): a version signed by a unit's key for the changes below its unit, and marked by the root's node.";
 }
 
 impl Capability {
-    pub const ALL: [Capability; 13] = [
-        Capability::OrgPlan,
-        Capability::OrgAims,
-        Capability::OrgKpis,
-        Capability::OrgRecovery,
-        Capability::OrgSeats,
-        Capability::OrgExternals,
-        Capability::HostedMembers,
-        Capability::WebPush,
-        Capability::Activity,
-        Capability::Outcomes,
-        Capability::PushDevice,
-        Capability::Effort,
-        Capability::ReadAudience,
-    ];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Capability::OrgPlan => "orgPlan",
-            Capability::OrgAims => "orgAims",
-            Capability::OrgKpis => "orgKpis",
-            Capability::OrgRecovery => "orgRecovery",
-            Capability::OrgSeats => "orgSeats",
-            Capability::OrgExternals => "orgExternals",
-            Capability::HostedMembers => "hostedMembers",
-            Capability::WebPush => "webPush",
-            Capability::Activity => "activity",
-            Capability::Outcomes => "outcomes",
-            Capability::PushDevice => "pushDevice",
-            Capability::Effort => "effort",
-            Capability::ReadAudience => "readAudience",
-        }
-    }
-
     /// The capability a name stands for, or `None` for one this release does not know.
     pub fn parse(raw: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|one| one.name() == raw)
@@ -199,11 +216,12 @@ impl Capability {
     /// The capabilities a reader needs to read `definition`: one for each optional field it carries. A
     /// node refuses a version with a field it does not know, so the root checks these before signing.
     pub fn used_by(definition: &OrgDefinition) -> BTreeSet<Capability> {
-        let plans = definition
-            .teams
-            .iter()
-            .filter_map(|team| team.plan.as_ref());
+        let plans: Vec<crate::org::TeamPlan> =
+            definition.teams().filter_map(|team| team.plan).collect();
         let mut used = BTreeSet::new();
+        if definition.is_in_units() {
+            used.insert(Capability::UnitShape);
+        }
         for plan in plans {
             used.insert(Capability::OrgPlan);
             if !plan.aims.is_empty() {
@@ -214,6 +232,9 @@ impl Capability {
             used.insert(Capability::OrgKpis);
         }
         let root = &definition.root;
+        if root.sequencer.is_some() || !root.delegations.is_empty() {
+            used.insert(Capability::UnitKeys);
+        }
         if root.recovery.is_some() || root.pending.is_some() {
             used.insert(Capability::OrgRecovery);
         }
@@ -225,6 +246,11 @@ impl Capability {
         }
         if definition.people.iter().any(|one| one.hosted_by.is_some()) {
             used.insert(Capability::HostedMembers);
+        }
+        let has_custody =
+            |one: &crate::org::Person| one.devices.iter().any(|device| device.custody.is_some());
+        if definition.people.iter().any(has_custody) {
+            used.insert(Capability::DeviceCustody);
         }
         let took_a_seat =
             |one: &crate::org::Person| !one.formerly.is_empty() || !one.ask_about.is_empty();
@@ -289,6 +315,7 @@ mod tests {
         ("root.pending.recovery", Capability::OrgRecovery),
         ("externals", Capability::OrgExternals),
         ("people[].hostedBy", Capability::HostedMembers),
+        ("people[].devices[].custody", Capability::DeviceCustody),
         ("externals[].askAbout", Capability::OrgExternals),
         ("externals[].id", Capability::OrgExternals),
         ("externals[].label", Capability::OrgExternals),
@@ -308,6 +335,41 @@ mod tests {
         ("kpis[].kind", Capability::OrgKpis),
         ("kpis[].label", Capability::OrgKpis),
         ("kpis[].unit", Capability::OrgKpis),
+        ("root.sequencer", Capability::UnitKeys),
+        ("root.pending.sequencer", Capability::UnitKeys),
+        ("root.delegations", Capability::UnitKeys),
+        ("root.delegations[].unit", Capability::UnitKeys),
+        ("root.delegations[].account", Capability::UnitKeys),
+        ("root.delegations[].publicKey", Capability::UnitKeys),
+        ("root.delegations[].units", Capability::UnitKeys),
+        ("root.delegations[].agents", Capability::UnitKeys),
+        ("shape", Capability::UnitShape),
+        ("head", Capability::UnitShape),
+        ("units", Capability::UnitShape),
+        ("units[].id", Capability::UnitShape),
+        ("units[].label", Capability::UnitShape),
+        ("units[].parent", Capability::UnitShape),
+        ("units[].head", Capability::UnitShape),
+        ("units[].team", Capability::UnitShape),
+        ("units[].team.node", Capability::UnitShape),
+        ("units[].plan", Capability::UnitShape),
+        ("units[].plan.aims", Capability::UnitShape),
+        ("units[].plan.aims[].epic", Capability::UnitShape),
+        ("units[].plan.aims[].kpi", Capability::UnitShape),
+        ("units[].plan.allocation", Capability::UnitShape),
+        ("units[].plan.allocation.debt", Capability::UnitShape),
+        ("units[].plan.allocation.improvement", Capability::UnitShape),
+        ("units[].plan.allocation.incident", Capability::UnitShape),
+        ("units[].plan.allocation.maintenance", Capability::UnitShape),
+        ("units[].plan.allocation.newFeature", Capability::UnitShape),
+        ("units[].plan.weeklyBudgetUsd", Capability::UnitShape),
+        ("agents", Capability::UnitShape),
+        ("agents[].id", Capability::UnitShape),
+        ("agents[].label", Capability::UnitShape),
+        ("agents[].unit", Capability::UnitShape),
+        ("people[].unit", Capability::UnitShape),
+        ("people[].kind", Capability::UnitShape),
+        ("seats[].unit", Capability::UnitShape),
         ("teams[].plan", Capability::OrgPlan),
         ("teams[].plan.aims", Capability::OrgAims),
         ("teams[].plan.aims[].epic", Capability::OrgAims),
@@ -370,6 +432,28 @@ mod tests {
         }
     }
 
+    /// The sample file is what `About::of_release` writes, so that adding a capability never edits it by hand.
+    /// `AGENCY_WRITE_FIXTURES=1` writes the file instead of comparing.
+    #[test]
+    fn the_sample_file_is_what_a_release_writes() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../testdata/about.sample.json"
+        );
+        let written = format!(
+            "{}\n",
+            serde_json::to_string_pretty(&About::of_release("0.3.0")).unwrap()
+        );
+        if std::env::var("AGENCY_WRITE_FIXTURES").is_ok_and(|value| value == "1") {
+            std::fs::write(path, &written).unwrap();
+            return;
+        }
+        assert!(
+            std::fs::read_to_string(path).unwrap() == written,
+            "testdata/about.sample.json is out of date; run AGENCY_WRITE_FIXTURES=1 cargo test -p agency-proto --lib about and commit the file"
+        );
+    }
+
     #[test]
     fn the_sample_is_what_a_release_says_and_has_no_floor_for_apps() {
         let sample: About = serde_json::from_str(SAMPLE).unwrap();
@@ -394,6 +478,32 @@ mod tests {
         assert_eq!(Capability::parse("someFutureThing"), None);
         assert_eq!(read.contracts.federation, [1, 2]);
         assert_eq!(read.oldest_app.unwrap()["ios"], "0.4.0");
+    }
+
+    #[test]
+    fn the_build_is_left_out_when_unknown_and_read_back_when_told() {
+        let sample = About::of_release("0.5.0");
+        assert!(serde_json::to_value(&sample)
+            .unwrap()
+            .get("build")
+            .is_none());
+        let mut told = About::of_release("0.5.0");
+        told.build = Some(Build::new("1a2b3c4d5", true));
+        let wire = serde_json::to_value(&told).unwrap();
+        assert_eq!(
+            wire["build"],
+            json!({ "commit": "1a2b3c4d5", "dirty": true })
+        );
+        assert_eq!(serde_json::from_value::<About>(wire).unwrap(), told);
+        let refused = |commit: &str| {
+            let mut about = About::of_release("0.5.0");
+            about.build = Some(Build::new(commit, false));
+            about.check().is_err()
+        };
+        assert!(refused(""));
+        assert!(refused("a\nb"));
+        assert!(refused(&"a".repeat(MAX_TEXT + 1)));
+        assert!(!refused("1a2b3c4d5"));
     }
 
     #[test]

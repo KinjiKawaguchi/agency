@@ -24,6 +24,7 @@ const PROPERTIES = [
   'text-align', 'text-decoration-line', 'text-transform', 'text-overflow', 'white-space', 'overflow-wrap', 'word-break', 'vertical-align',
   'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'order', 'align-items', 'align-self', 'align-content', 'justify-content', 'justify-items', 'gap', 'row-gap', 'column-gap',
   'overflow-x', 'overflow-y', 'list-style-type', 'list-style-position', 'content',
+  'fill', 'stroke', 'stroke-width',
 ] as const
 
 const styleText = (computed: CSSStyleDeclaration): string =>
@@ -39,7 +40,10 @@ export const browserPseudoStyle: PseudoStyle = (element, pseudo) => {
   return content === '' || content === 'none' || content === 'normal' ? undefined : styleText(computed)
 }
 
-/** A copy of `source` with its computed style inline all the way down, and its pseudo-elements as elements. */
+/** An element with this attribute is drawn on the page and left out of the downloaded image: a control, which does nothing on a picture. */
+export const NOT_IN_IMAGE = 'data-not-in-image'
+
+/** A copy of `source` with its computed style inline all the way down, and its pseudo-elements as elements, without what is not in the image. */
 function inlineCopy(source: Element, pseudoStyle: PseudoStyle): Element {
   const copy = source.cloneNode(false) as Element
   copy.setAttribute('style', styleText(getComputedStyle(source)))
@@ -47,6 +51,7 @@ function inlineCopy(source: Element, pseudoStyle: PseudoStyle): Element {
   const before = pseudoStyle(source, '::before')
   if (before !== undefined) copy.appendChild(pseudoElement(source.ownerDocument, before))
   for (const child of Array.from(source.childNodes)) {
+    if (child.nodeType === 1 && (child as Element).hasAttribute(NOT_IN_IMAGE)) continue
     copy.appendChild(child.nodeType === 1 ? inlineCopy(child as Element, pseudoStyle) : child.cloneNode(true))
   }
   const after = pseudoStyle(source, '::after')

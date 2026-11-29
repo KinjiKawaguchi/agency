@@ -7,16 +7,17 @@ import { isRetryable, RETRY_DELAYS_MS, retryDelayFor } from '../api/retry'
  * again after `delays`, and stays "loading" meanwhile, so a screen shows its skeleton and not a failure the
  * next try would clear. `meta.retryDelays` carries the same delays to the reads that retry on their own,
  * which the team views do so that a team that keeps failing is shown as that, in its place.
- * `devicesPollMs` is for tests: it replaces how often the device list is read, so that a test of the polling need not wait for the real one.
+ * `devicesPollMs` and `evaluationReadingMs` are for tests: they replace how often the device list is read, and how soon a team that is still being read is asked again,
+ * so that a test of either need not wait for the real one.
  */
-export function createQueryClient(delays: readonly number[] = RETRY_DELAYS_MS, { devicesPollMs }: { devicesPollMs?: number } = {}): QueryClient {
+export function createQueryClient(delays: readonly number[] = RETRY_DELAYS_MS, { devicesPollMs, evaluationReadingMs }: { devicesPollMs?: number; evaluationReadingMs?: number } = {}): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
         retry: (failureCount, error) => failureCount < delays.length && isRetryable(error),
         retryDelay: (failureCount) => retryDelayFor(delays, failureCount),
         refetchOnWindowFocus: true,
-        meta: { retryDelays: delays, ...(devicesPollMs === undefined ? {} : { devicesPollMs }) },
+        meta: { retryDelays: delays, ...(devicesPollMs === undefined ? {} : { devicesPollMs }), ...(evaluationReadingMs === undefined ? {} : { evaluationReadingMs }) },
       },
     },
   })

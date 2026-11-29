@@ -1,10 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
+import type { DecisionEntry } from '../api/clientApi'
 import { useApi } from '../api/context'
-import { DECISIONS_KEY, decisionsQuery, meQuery, TEAM_KEY } from '../api/queries'
+import { decisionsQuery, meQuery, TEAM_KEY, TICKETS_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
-import { afterFailure, classify, dueEntries, nextDueAt, sendAgain, type OutboxEntry } from './entry'
+import { afterFailure, classify, dueEntries, nextDueAt, priorityKey, sendAgain, type OutboxEntry } from './entry'
+import { behaviorOf } from './kinds'
 import { loadOutbox, OUTBOX_STORAGE_KEY, saveOutbox } from './storage'
 
 /** How many decisions are on their way at once. */
@@ -31,6 +33,9 @@ const OutboxContext = createContext<Outbox>(NONE)
 
 /** The decisions in flight, and what is kept off the pile. Outside a provider there are none (a page that never decides). */
 export const useOutbox = (): Outbox => useContext(OutboxContext)
+
+/** What a decision of the log is about, as the desk keys it: a request, or, for a priority, the ticket (a key of its own, which no request has). */
+const itemKeyOf = (entry: DecisionEntry): string => (entry.kind === 'prioritize' ? priorityKey(entry.org, entry.team, entry.target) : `${entry.org}:${entry.team}:${entry.target}`)
 
 const failureOf = (error: unknown): Parameters<typeof classify>[0] => {
   if (error instanceof SignInExpiredError) return { message: error.message, isSignIn: true }
@@ -108,12 +113,12 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
     async (entry: OutboxEntry) => {
       inFlight.current.add(entry.id)
       try {
-        await api.decideSigned(entry.org, entry.team, { envelope: entry.envelope, ...(entry.title === undefined ? {} : { title: entry.title }), ...(entry.choiceLabel === undefined ? {} : { choiceLabel: entry.choiceLabel }) })
+        await behaviorOf(entry).send(api, entry)
         // The node has it: the entry is done at once. The request stays off the pile until what the node says of it has been read, so that it does
         // not come back for the moment between (a slow team node makes that moment long).
         update(entry.id, () => undefined)
         setSettling((keys) => new Set([...keys, entry.itemKey]))
-        void Promise.all([queryClient.invalidateQueries({ queryKey: DECISIONS_KEY }), queryClient.invalidateQueries({ queryKey: TEAM_KEY })]).finally(() => setSettling((keys) => new Set([...keys].filter((key) => key !== entry.itemKey))))
+        void Promise.all(behaviorOf(entry).invalidates().map((queryKey) => queryClient.invalidateQueries({ queryKey }))).finally(() => setSettling((keys) => new Set([...keys].filter((key) => key !== entry.itemKey))))
       } catch (error) {
         update(entry.id, (current) => afterFailure(current, classify(failureOf(error)), now()))
       } finally {
@@ -140,7 +145,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
   const me = useQuery(meQuery(api))
   const log = useQuery({ ...decisionsQuery(api), enabled: me.data !== undefined, refetchInterval: hasPending ? WATCH_MS : decisionsQuery(api).refetchInterval })
   const queuedKeys = useMemo(
-    () => new Set((log.data?.entries ?? [] /* stand-in-ok(optional): before the log has been read nothing is known to be queued; the entries kept here hide their own requests */).flatMap((entry) => (entry.state.kind === 'queued' ? [`${entry.org}:${entry.team}:${entry.target}`] : []))),
+    () => new Set((log.data?.entries ?? [] /* stand-in-ok(optional): before the log has been read nothing is known to be queued; the entries kept here hide their own requests */).flatMap((entry) => (entry.state.kind === 'queued' ? [itemKeyOf(entry)] : []))),
     [log.data],
   )
   const hiddenKeys = useMemo(() => new Set([...entries.map((entry) => entry.itemKey), ...settling, ...queuedKeys]), [entries, queuedKeys, settling])
@@ -148,7 +153,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
   // A decision that was queued at the node and is not any more has ended: the team's view says what became of its request.
   const wasQueued = useRef<ReadonlySet<string>>(new Set())
   useEffect(() => {
-    if ([...wasQueued.current].some((key) => !queuedKeys.has(key))) void queryClient.invalidateQueries({ queryKey: TEAM_KEY })
+    if ([...wasQueued.current].some((key) => !queuedKeys.has(key))) void Promise.all([queryClient.invalidateQueries({ queryKey: TEAM_KEY }), queryClient.invalidateQueries({ queryKey: TICKETS_KEY })])
     wasQueued.current = queuedKeys
   }, [queryClient, queuedKeys])
 

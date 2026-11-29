@@ -8,11 +8,11 @@ use agency_proto::Id;
 use anyhow::Result;
 use clap::Args;
 
-fn id(raw: &str) -> Result<Id> {
+pub(crate) fn id(raw: &str) -> Result<Id> {
     Id::parse(raw).map_err(anyhow::Error::msg)
 }
 
-fn optional(raw: Option<&str>) -> Result<Option<Id>> {
+pub(crate) fn optional(raw: Option<&str>) -> Result<Option<Id>> {
     raw.map(id).transpose()
 }
 
@@ -79,11 +79,11 @@ pub struct TeamDept {
     none: bool,
 }
 
-fn report(what: String, doc: &SignedOrg) {
+pub(crate) fn report(what: String, doc: &SignedOrg) {
     println!("{what} (version {})", doc.body.version);
 }
 
-fn cleared_or(is_cleared: bool, value: Option<&str>) -> Result<Option<Option<Id>>> {
+pub(crate) fn cleared_or(is_cleared: bool, value: Option<&str>) -> Result<Option<Option<Id>>> {
     if is_cleared {
         return Ok(Some(None));
     }
@@ -144,14 +144,12 @@ pub fn team_dept(node: &Node, args: TeamDept) -> Result<()> {
 
 /// The lines `agency status` shows for an org's departments, parents first.
 pub fn department_lines(body: &agency_proto::OrgDefinition) -> Vec<String> {
-    body.departments
-        .iter()
+    body.groups()
         .map(|department| {
-            let teams: Vec<&str> = body
-                .teams
-                .iter()
+            let teams: Vec<String> = body
+                .teams()
                 .filter(|team| team.department.as_ref() == Some(&department.id))
-                .map(|team| team.id.as_str())
+                .map(|team| team.id.to_string())
                 .collect();
             format!(
                 "  Department {} ({}), under {}, head {}, teams: {}",
@@ -187,7 +185,7 @@ pub struct TeamPlanArgs {
     debt: Option<u32>,
     #[arg(long, required_unless_present = "none")]
     incident: Option<u32>,
-    /// The weekly spend the org intends, in whole US dollars at API prices
+    /// The weekly spend the org intends, in whole US dollars at API prices (at most 1000000)
     #[arg(long, required_unless_present = "none")]
     weekly_budget_usd: Option<u32>,
     #[arg(long)]
@@ -222,15 +220,14 @@ pub fn team_plan(node: &Node, args: TeamPlanArgs) -> Result<()> {
 /// The lines `agency status` shows for the teams that have a plan.
 pub fn plan_lines(body: &agency_proto::OrgDefinition) -> Vec<String> {
     let planned = body
-        .teams
-        .iter()
-        .filter_map(|team| team.plan.as_ref().map(|plan| (team, plan)));
+        .teams()
+        .filter_map(|team| team.plan.map(|plan| (team.id, plan)));
     planned
         .map(|(team, plan)| {
             let share = &plan.allocation;
             format!(
                 "  Plan for team {}: new features {}%, improvement {}%, maintenance {}%, debt {}%, incidents {}%, {} USD a week",
-                team.id,
+                team,
                 share.new_feature,
                 share.improvement,
                 share.maintenance,

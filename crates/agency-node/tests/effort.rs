@@ -9,7 +9,7 @@ use agency_core::read_auth::sign_read;
 use agency_proto::clock;
 use agency_proto::effort::Effort;
 use agency_proto::Id;
-use common::{alice, id, joined_bob, memory_runtime, node_with, Running};
+use common::{alice, id, joined_bob, memory_runtime, node_with, read_delivery_on, Running};
 use reqwest::{Client, StatusCode};
 use serde_json::Value;
 
@@ -32,6 +32,7 @@ fn merged(number: u64, title: &str, merged_at: &str) -> MergedPullRequest {
         issue_started_at: None,
         closes_incident: false,
         work_type: None,
+        board: vec![],
     }
 }
 
@@ -44,6 +45,7 @@ fn facts() -> DeliveryFacts {
             merged(101, "feat(web): add a screen", "2026-11-24T09:00:00Z"),
         ],
         runs: vec![],
+        age: None,
     }
 }
 
@@ -109,6 +111,21 @@ async fn alice_with_everything() -> Running {
     alice.delivery.0.lock().unwrap().facts = Some(Ok(facts()));
     memory.lock().unwrap().usage = Some(serde_json::from_str(USAGE).unwrap());
     alice
+}
+
+#[tokio::test]
+async fn a_team_on_a_github_host_of_its_own_has_its_effort_read_from_that_host() {
+    let (alice, memory) = alice().await;
+    read_delivery_on(&alice, "git.example.test");
+    alice.delivery.0.lock().unwrap().facts = Some(Ok(facts()));
+    memory.lock().unwrap().usage = Some(serde_json::from_str(USAGE).unwrap());
+    let bob = joined_bob(&alice).await;
+
+    let (status, answer) = federated(&alice, &bob, &id("bob"), &path(14), &path(14)).await;
+    assert_eq!(status, 200, "{answer}");
+    let asked = alice.delivery.0.lock().unwrap().asked.clone();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].0.host.as_deref(), Some("git.example.test"));
 }
 
 #[tokio::test]
@@ -323,4 +340,25 @@ async fn a_range_that_is_not_allowed_and_an_org_that_is_not_the_accounts_are_ref
     let copy = alice.node.store().load_org(&id("acme")).unwrap();
     carol.node.store().save_org(&copy).unwrap();
     assert_eq!(client_effort(&carol, "").await.0, 404);
+}
+
+#[tokio::test]
+async fn a_reader_whose_reads_name_the_node_still_reads_the_effort_there() {
+    let alice = alice_with_everything().await;
+    let bob = joined_bob(&alice).await;
+    // Bob's node reads alice's about, learns she lists readAudience, and names her node in its next read: from then on alice's
+    // node takes no read of bob's account that does not name it.
+    agency_core::views::refresh(&bob.node).await.unwrap();
+    agency_core::views::refresh(&bob.node).await.unwrap();
+    assert!(alice
+        .node
+        .store()
+        .bound_readers()
+        .unwrap()
+        .contains(&id("bob")));
+
+    let (status, answer) = client_effort(&bob, "?days=7").await;
+    assert_eq!(status, 200, "{answer}");
+    let remote: Effort = serde_json::from_value(answer.clone()).unwrap();
+    assert_eq!(remote.teams.len(), 1, "read by name: {answer}");
 }

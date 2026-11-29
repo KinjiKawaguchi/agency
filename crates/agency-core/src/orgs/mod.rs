@@ -1,0 +1,34 @@
+//! Org definitions. The node with the root key signs each new version and sends it, through the outbox,
+//! to the nodes of the org's teams. Other nodes accept only the next version of the one they have, or a
+//! first copy signed by a root key they trust.
+
+mod lifecycle;
+mod placement;
+mod publish;
+mod receive;
+mod sign;
+
+pub use lifecycle::{add_team, amend, create, move_team, rotate_root};
+pub(crate) use lifecycle::{amend_with_held, hold_versions, VersionsHeld};
+pub use placement::{
+    addressees_that_sign_nothing, misplaced_teams, teams_owned_by_node_accounts,
+    unknown_addressees, Misplaced, UnknownAddressee,
+};
+pub(crate) use publish::publish;
+pub use receive::{
+    catch_up, read_definition, read_versions, receive, recovery_takes_effect,
+    VERSIONS_ANSWER_BYTES, VERSIONS_PER_ANSWER,
+};
+pub use sign::{is_root, MAX_VERSION_BYTES};
+pub(crate) use sign::{refuse_new_hidden_labels, refuse_new_reserved_ids, sign, sign_by};
+
+use crate::error::{Error, Result};
+use crate::node::Node;
+use agency_proto::org::SignedOrg;
+use agency_proto::Id;
+
+pub(crate) fn load(node: &Node, org: &Id) -> Result<SignedOrg> {
+    node.store()
+        .load_org(org)
+        .ok_or_else(|| Error::not_found(format!("no definition of org {org}")))
+}

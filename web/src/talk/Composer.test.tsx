@@ -1,0 +1,321 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createApiClient } from '../api/client'
+import { MAX_MESSAGE_CHARACTERS } from '../device/messageText'
+import { OUTBOX_STORAGE_KEY } from '../outbox/storage'
+import sample from '../../../testdata/conversation.client.sample.json' with { type: 'json' }
+import { renderApp } from '../test/render'
+import { createTestNode } from '../test/testDevice'
+
+const PATH = '/talk/acme/app/lead'
+const field = () => screen.findByRole('textbox', { name: 'Message to Lead' })
+const send = () => screen.getByRole('button', { name: 'Send' })
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const isSend = (request: Request) => request.method === 'POST' && new URL(request.url, 'http://mock.local').pathname.endsWith('/messages')
+
+describe('writing to an agent', () => {
+  beforeEach(() => window.sessionStorage.clear())
+
+  it('signs what is written as a message to the agent by its target and keeps it until the node has it, then shows it in the conversation as the node says', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ conversations: true })
+    renderApp({ path: PATH, node, enrolled: true })
+    await user.type(await field(), '  Where are we on the pull request?  ')
+    await user.click(send())
+    await waitFor(() => expect(node.messages()).toHaveLength(1))
+    const [sent] = node.messages()
+    expect(sent?.body).toMatchObject({ org: 'acme', team: 'app', to: 'lead', text: 'Where are we on the pull request?' })
+    expect(sent?.body.id).toMatch(/^[0-9a-f]{32}$/)
+    expect(sent?.body).not.toHaveProperty('inReplyTo')
+    const mine = await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Where are we on the pull request?')
+    await waitFor(() => expect(mine.closest('li')).toHaveTextContent('Waiting for Lead'))
+    expect(await field()).toHaveValue('')
+  })
+
+  it('sends with Cmd or Ctrl and Enter, never with a plain Enter, and never with the Enter that confirms a conversion', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ conversations: true })
+    renderApp({ path: PATH, node, enrolled: true })
+    const box = await field()
+    await user.type(box, 'one{Enter}two')
+    expect(box).toHaveValue('one\ntwo')
+    expect(node.messages()).toHaveLength(0)
+    // A key event inside a composition is the Enter of a conversion, whatever else is pressed.
+    fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, isComposing: true })
+    fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, keyCode: 229 })
+    // A send that was wrongly started shows at once: the button says it is signing and is disabled, whatever the signing takes after that.
+    expect(send()).toBeEnabled()
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(node.messages()).toHaveLength(0)
+    expect(box).toHaveValue('one\ntwo')
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(node.messages()).toHaveLength(1))
+    expect(node.messages()[0]?.body.text).toBe('one\ntwo')
+    await user.type(await field(), 'three')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(node.messages()).toHaveLength(2))
+  })
+
+  it('refuses what the node and the harness would refuse, before anything is signed, and says why', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ conversations: true })
+    renderApp({ path: PATH, node, enrolled: true })
+    const box = await field()
+    expect(send()).toBeDisabled()
+    await user.type(box, 'hello')
+    expect(send()).toBeEnabled()
+    await user.clear(box)
+    fireEvent.change(box, { target: { value: `abc${String.fromCharCode(0x202e)}def` } })
+    expect(await screen.findByText(/cannot be sent/)).toBeInTheDocument()
+    expect(send()).toBeDisabled()
+    fireEvent.change(box, { target: { value: 'a'.repeat(MAX_MESSAGE_CHARACTERS + 1) } })
+    expect(await screen.findByText('A message is at most 4,000 characters.')).toBeInTheDocument()
+    expect(send()).toBeDisabled()
+    fireEvent.change(box, { target: { value: 'a'.repeat(MAX_MESSAGE_CHARACTERS) } })
+    expect(send()).toBeEnabled()
+    expect(node.messages()).toHaveLength(0)
+  })
+
+  it('keeps what is written for the conversation across a reload, and not for another', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ conversations: true })
+    const first = renderApp({ path: PATH, node, enrolled: true })
+    await user.type(await field(), 'half a thought')
+    first.unmount()
+    renderApp({ path: PATH, node, enrolled: true })
+    expect(await field()).toHaveValue('half a thought')
+  })
+
+  it('keeps a message the node did not take, shows it in the conversation and the tray, sends the same signed message again, and shows it as the node says once taken', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ conversations: true })
+    const bodies: string[] = []
+    let isDown = true
+    const client = createApiClient(async (request) => {
+      if (isSend(request)) {
+        bodies.push(await request.clone().text())
+        if (isDown) return json({ error: 'The node could not keep it.' }, 503)
+      }
+      return node.handle(request)
+    })
+    renderApp({ path: PATH, node, client, enrolled: true })
+    await user.type(await field(), 'Please pause the deploy.')
+    await user.click(send())
+    // In the conversation, where it stands, and in the tray, where it can be sent again or discarded.
+    const inThread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
+    const mine = await inThread.findByText('Please pause the deploy.')
+    await waitFor(() => expect(mine.closest('li')).toHaveTextContent(/Not sent yet/))
+    expect(screen.getByRole('region', { name: 'Sending messages' })).toHaveTextContent(/Not sent yet/)
+    expect(node.messages()).toHaveLength(0)
+    isDown = false
+    await user.click(screen.getByRole('button', { name: /^Send again/ }))
+    await waitFor(() => expect(node.messages()).toHaveLength(1))
+    expect(bodies.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(bodies).size).toBe(1)
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Please pause the deploy.').closest('li')).toHaveTextContent('Waiting for Lead'))
+  })
+
+  it('takes any 2xx as taken, also an outcome this page does not know', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ conversations: true })
+    const client = createApiClient(async (request) => (isSend(request) ? json({ outcome: 'teleported' }, 200) : node.handle(request)))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    await user.type(await field(), 'Hello there')
+    await user.click(send())
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument())
+    expect(await field()).toHaveValue('')
+    expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument()
+  })
+
+  it('treats the node’s limit on waiting messages (503 with Retry-After) as a moment to wait: it is kept and tried again after the wait, with no error', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ conversations: true })
+    let sends = 0
+    const client = createApiClient(async (request) => {
+      if (!isSend(request)) return node.handle(request)
+      sends += 1
+      return sends === 1 ? new Response(JSON.stringify({ error: 'too many messages wait for this team' }), { status: 503, headers: { 'content-type': 'application/json', 'retry-after': '5' } }) : node.handle(request)
+    })
+    renderApp({ path: PATH, node, client, enrolled: true })
+    await user.type(await field(), 'One more')
+    await user.click(send())
+    const inThread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
+    const mine = await inThread.findByText('One more')
+    await waitFor(() => expect(mine.closest('li')).toHaveTextContent(/Not sent yet. Next try/))
+    expect(screen.queryByText(/^Not sent: /)).not.toBeInTheDocument()
+    const kept = JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]') as Array<{ nextAt: string }>
+    expect(Date.parse(kept[0]?.nextAt ?? '') - Date.now()).toBeGreaterThanOrEqual(4_000)
+    expect(await field()).toHaveValue('')
+  })
+
+  it('makes no call for conversations or messages to a node that does not list the capability', async () => {
+    const node = createTestNode({})
+    const paths: string[] = []
+    const client = createApiClient(async (request) => {
+      paths.push(`${request.method} ${new URL(request.url, 'http://mock.local').pathname}`)
+      return node.handle(request)
+    })
+    renderApp({ path: PATH, node, client, enrolled: true })
+    expect(await screen.findByText('This node does not offer conversations with agents.')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Message to Lead' })).not.toBeInTheDocument()
+    expect(paths.filter((path) => /conversations|messages/.test(path))).toEqual([])
+  })
+
+  it('stops for a refusal with the node’s reason, and gives the words back to the field when it is discarded', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ conversations: true, refuseMessagesWith: 'only the owner of this team writes to its agents' })
+    renderApp({ path: PATH, node, enrolled: true })
+    await user.type(await field(), 'Please look at #12')
+    await user.click(send())
+    expect(await screen.findAllByText(/Not sent: only the owner of this team writes to its agents/)).not.toHaveLength(0)
+    expect(await field()).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: /^Discard/ }))
+    expect(await field()).toHaveValue('Please look at #12')
+    expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
+  })
+
+  it('shows the reason of a refusal as the node said it, with each character that reorders text as ?, in the conversation and the tray', async () => {
+    const user = userEvent.setup()
+    const rlo = String.fromCharCode(0x202e)
+    const node = createTestNode({ conversations: true, refuseMessagesWith: `only the ${rlo}owner writes` })
+    renderApp({ path: PATH, node, enrolled: true })
+    await user.type(await field(), 'Hello')
+    await user.click(send())
+    expect(await screen.findAllByText(/Not sent: only the \?owner writes/)).not.toHaveLength(0)
+    expect(document.body.textContent ?? '').not.toContain(rlo)
+  })
+
+  it('puts a discarded message in front of what has been written since', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ conversations: true, refuseMessagesWith: 'refused' })
+    renderApp({ path: PATH, node, enrolled: true })
+    await user.type(await field(), 'first')
+    await user.click(send())
+    await screen.findAllByText(/Not sent: refused/)
+    await user.type(await field(), 'second')
+    await user.click(screen.getByRole('button', { name: /^Discard/ }))
+    expect(await field()).toHaveValue('first\n\nsecond')
+  })
+
+  describe('with two agents', () => {
+    const other = { ...sample, talkWith: 'swe-1', label: 'SWE 1', entries: [] }
+    const node = () => createTestNode({ conversations: true, conversationAnswers: { conversations: [sample, other] } })
+
+    it('keeps what is written for one agent out of the field of another', async () => {
+      const user = userEvent.setup()
+      const first = renderApp({ path: PATH, node: node(), enrolled: true })
+      await user.type(await field(), 'for the lead')
+      first.unmount()
+      renderApp({ path: '/talk/acme/app/swe-1', node: node(), enrolled: true })
+      expect(await screen.findByRole('textbox', { name: 'Message to SWE 1' })).toHaveValue('')
+    })
+
+    it('shows a kept message in the conversation of its own agent only', async () => {
+      const id = 'abababababababababababababababab'
+      const signed = { body: { id, org: 'acme', team: 'app', to: 'swe-1', text: 'for the other one', account: 'alice', at: '2026-11-29T12:00:00Z' }, signer: 'x', signature: 'sig' }
+      window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([{ kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to SWE 1', text: 'for the other one', draft: { text: 'for the other one', choice: null }, signed, talkWith: 'swe-1', agentLabel: 'SWE 1', createdAt: '2026-11-29T12:00:00Z', attempts: 1, phase: 'failed', reason: 'refused' }]))
+      renderApp({ path: PATH, node: node(), enrolled: true })
+      const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
+      expect(await thread.findByText('Where are we on the sign-in page?')).toBeInTheDocument()
+      expect(thread.queryByText('for the other one')).not.toBeInTheDocument()
+      window.localStorage.removeItem(OUTBOX_STORAGE_KEY)
+    })
+  })
+
+  it('shows a kept message once the node has it in the conversation, and not a second time from the outbox', async () => {
+    const id = 'a0b1c2d3e4f5061728394a5b6c7d8e9f'
+    const signed = { body: { id, org: 'acme', team: 'app', to: 'lead', text: 'Where are we on the sign-in page?', account: 'alice', at: '2026-11-29T12:00:00Z' }, signer: 'x', signature: 'sig' }
+    window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([{ kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: 'Where are we on the sign-in page?', draft: { text: 'Where are we on the sign-in page?', choice: null }, signed, talkWith: 'lead', agentLabel: 'Lead', createdAt: '2026-11-29T12:00:00Z', attempts: 1, phase: 'failed', reason: 'refused' }]))
+    renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+    const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
+    expect(await thread.findAllByText('Where are we on the sign-in page?')).toHaveLength(1)
+    window.localStorage.removeItem(OUTBOX_STORAGE_KEY)
+  })
+
+  describe('where this device keeps its key', () => {
+    const lead = (takesCustody?: readonly string[]) => ({
+      org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'Lead', isAwaitingReply: false,
+      ...(takesCustody === undefined ? {} : { takesCustody }),
+    })
+    const listing = (...agents: unknown[]) => ({ conversationAnswers: { list: { agents, unavailable: [] } } })
+
+    it('names what the team takes, before anything is typed, when this device’s key is not one of them: a device that said nothing counts as a file', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('This team takes messages only from a key kept in hardware. This device’s key is kept in a file')
+      expect(screen.getByRole('textbox', { name: 'Message to Lead' })).toHaveValue('')
+    })
+
+    it('names every custody the team takes', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, ...listing(lead(['hardware', 'browser'])) }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('only from a key kept in hardware or a browser profile. This device’s key is kept in a file')
+    })
+
+    it('says nothing when the team takes this device’s custody', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'browser', ...listing(lead(['browser'])) }), enrolled: true })
+      await field()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+      expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    })
+
+    it('takes the custodies of this agent’s team and not of another team’s agent with the same target', async () => {
+      const elsewhere = { ...lead(['file']), team: 'web' }
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, ...listing(elsewhere, lead(['hardware'])) }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('only from a key kept in hardware.')
+    })
+
+    it('says nothing for a hardware key when the list has no word of the agent', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware', ...listing() }), enrolled: true })
+      await field()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+      expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    })
+
+    it('says nothing for a key kept in hardware', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware' }), enrolled: true })
+      await field()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+      expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    })
+
+    it('says that messages to the team are off when the node names no custody it takes, whatever the device’s key is kept in', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware', ...listing(lead()) }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('Messages to this team are off')
+    })
+
+    it('says the general thing for a key that is not in hardware when the list has no word of the agent', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, ...listing() }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('This device keeps its key in a file.')
+    })
+
+    it('says the general thing for a browser key when the list has no word of the agent', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'browser', ...listing() }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('This browser keeps its key in its profile.')
+    })
+
+    it('still lets the owner write: the note warns, it does not stop', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true })
+      renderApp({ path: PATH, node, enrolled: true })
+      await screen.findByRole('note')
+      await user.type(await field(), 'Hello')
+      await user.click(send())
+      await waitFor(() => expect(node.messages()).toHaveLength(1))
+    })
+  })
+
+  it('cannot write from a browser whose device the org does not have, and says so', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ conversations: true })
+    renderApp({ path: PATH, node, enrolled: false })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Conversation with Lead' })).toBeInTheDocument()
+    expect(await screen.findByText(/Add this device to write to an agent/)).toBeInTheDocument()
+    // A key the org does not hold has no custody to warn of: the way to add it is said instead.
+    expect(screen.queryByText(/keeps its key/)).not.toBeInTheDocument()
+    await user.type(await field(), 'hello')
+    expect(send()).toBeDisabled()
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(node.messages()).toHaveLength(0)
+  })
+})

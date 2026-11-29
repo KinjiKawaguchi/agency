@@ -24,6 +24,7 @@ use std::sync::{Arc, Mutex};
 const SAMPLE_USAGE: &str = include_str!("../../../testdata/tokenusage.sample.json");
 const SAMPLE_PARTICIPANTS: &str = include_str!("../../../testdata/participantmetrics.sample.json");
 const SAMPLE_ACTIVITY: &str = include_str!("../../../testdata/activity.sample.json");
+const SAMPLE_TICKETS: &str = include_str!("../../../testdata/tickets.sample.json");
 /// Fixed ports, so the node URLs inside the answers (and the signed documents that hold them) repeat.
 const ALICE_PORT: u16 = 7701;
 const BOB_PORT: u16 = 7702;
@@ -48,9 +49,18 @@ async fn read(running: &Running, path: &str) -> Value {
 }
 
 async fn write(running: &Running, path: &str, input: &Value) -> Value {
+    write_answered(running, path, input, StatusCode::OK).await
+}
+
+async fn write_answered(
+    running: &Running,
+    path: &str,
+    input: &Value,
+    expected: StatusCode,
+) -> Value {
     let request = post(running, path, input).header("x-agency-token", TOKEN);
     let (status, answer) = body(request.send().await.unwrap()).await;
-    assert_eq!(status, StatusCode::OK, "{path}: {answer}");
+    assert_eq!(status, expected, "{path}: {answer}");
     answer
 }
 
@@ -63,19 +73,14 @@ fn waiting_person(id: &str, on: &str) -> Value {
 /// is written (`p256:` and the uncompressed point).
 fn p256_public(byte: u8) -> PublicKey {
     let key = p256::ecdsa::SigningKey::from_slice(&[byte; 32]).unwrap();
-    let point = key.verifying_key().to_encoded_point(false);
+    let point = key.verifying_key().to_sec1_point(false);
     PublicKey::try_from(format!("p256:{}", STANDARD.encode(point.as_bytes()))).unwrap()
 }
 
 /// A device change that adds `key` to `account`'s devices, signed by the device `signer`.
 fn signed_add(account: &str, label: &str, key: &PublicKey, signer: &AccountKey) -> Value {
     let at = Timestamp::parse(T0).unwrap();
-    let device = Device {
-        id: key.device_id(),
-        label: label.into(),
-        public_key: key.clone(),
-        added_at: at.clone(),
-    };
+    let device = Device::new(key.device_id(), label.into(), key.clone(), at.clone());
     let change = DeviceChange {
         org: id("acme"),
         account: id(account),
@@ -212,6 +217,7 @@ async fn nodes() -> (Running, Running, Arc<Mutex<MemoryRuntimeState>>) {
         let activity: agency_proto::activity::Activity =
             serde_json::from_str(SAMPLE_ACTIVITY).unwrap();
         state.activity = Some(activity.events);
+        state.tickets = Some(Ok(serde_json::from_str(SAMPLE_TICKETS).unwrap()));
         state.people = [("backend", "owner"), ("frontend", "reviewer")]
             .map(|(id, on)| serde_json::from_value(waiting_person(id, on)).unwrap())
             .into();
@@ -236,7 +242,13 @@ async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
     };
     decide_as(alice, &key, "r-2", comment).await.unwrap();
     let envelope = signed_answer(alice, &key, "r-2", "b");
-    let decided = write(alice, ENVELOPES, &json!({ "envelope": envelope })).await;
+    let envelope_id = envelope.body.id.as_str().to_owned();
+    let input = json!({ "envelope": envelope });
+    let kept = write_answered(alice, ENVELOPES, &input, StatusCode::ACCEPTED).await;
+    assert_eq!(kept, json!({ "outcome": "queued" }));
+    agency_core::outbox::deliver_due(&alice.node).await.unwrap();
+    let decided = write(alice, ENVELOPES, &input).await;
+    let entry = read(alice, &format!("/api/decisions/{}", envelope_id)).await;
     let phone = AccountKey::from_seed([10; 32]).public();
     let request = json!({ "label": "iPhone", "publicKey": phone });
     let requested = write(alice, "/api/devices/requests", &request).await;
@@ -275,6 +287,7 @@ async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
         ),
         ("decision-log", read(alice, "/api/decisions").await),
         ("decision-result", decided),
+        ("decision-entry", entry),
         ("device-list", read(alice, "/api/devices").await),
         ("device-request", requested),
         ("push-token", registered),
@@ -291,11 +304,73 @@ async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
             )
             .await,
         ),
+        ("tickets", read(alice, "/api/orgs/acme/tickets").await),
         ("error", error),
     ];
     answers.extend(alice_device_changes(alice, bob, &key).await);
     answers.push(("evaluation", evaluation_answer(alice).await));
+    answers.push(("org-members", org_members_answer(alice).await));
+    answers.push(("org-chart", read(alice, "/api/orgs/acme/chart").await));
     answers
+}
+
+/// alice's `/api/orgs/acme/members` once the org has a hosted member with a sign-in, an open seat, an external
+/// party and a change that waits for the root key, besides the members and the devices the other answers made.
+async fn org_members_answer(alice: &Running) -> Value {
+    use agency_core::pending_root::{PendingRootChange, RootChange};
+    use agency_proto::org::Person;
+    use agency_proto::seat::{External, Seat};
+    let laptop = AccountKey::from_seed([0x81; 32]);
+    let device = Device::new(
+        laptop.public().device_id(),
+        "Laptop".into(),
+        laptop.public(),
+        Timestamp::parse(T0).unwrap(),
+    );
+    agency_core::orgs::amend(&alice.node, &id("acme"), |definition| {
+        definition
+            .people
+            .push(Person::hosted(id("carol"), "Carol", vec![device]));
+        definition.seats.push(
+            Seat::new(id("dan"), "Dan (finance)")
+                .with_ask_about(vec!["invoices".into()])
+                .with_relays(vec![id("bob")]),
+        );
+        definition.externals.push(External {
+            id: id("erin"),
+            label: "Erin (outside counsel)".into(),
+            ask_about: vec!["contracts".into()],
+            relays: vec![id("alice")],
+        });
+        Ok(())
+    })
+    .unwrap();
+    agency_core::guests::keep(
+        &alice.node,
+        &agency_core::guests::Guest::new("carol@example.com", id("acme"), id("carol")),
+    )
+    .unwrap();
+    let removal = DeviceChange {
+        org: id("acme"),
+        account: id("carol"),
+        op: DeviceOp::Remove {
+            device: laptop.public().device_id(),
+        },
+        at: Timestamp::parse(T0).unwrap(),
+    };
+    let signed = Signed::sign(Kind::Device, removal, laptop.public().device_id(), &laptop).unwrap();
+    let held = PendingRootChange {
+        id: "held-device-removal".into(),
+        org: id("acme"),
+        received_at: T0.into(),
+        order: 0,
+        change: RootChange::Device {
+            change: Box::new(signed),
+        },
+        signed_version: None,
+    };
+    alice.node.store().put_pending_root(&held).unwrap();
+    read(alice, "/api/orgs/acme/members").await
 }
 
 /// alice's `/api/orgs/acme/evaluation` for a team that reads two repositories: three pull requests
@@ -318,6 +393,7 @@ async fn evaluation_answer(alice: &Running) -> Value {
                 issue_started_at: started.map(at),
                 closes_incident: false,
                 work_type: None,
+                board: vec![],
             }
         };
     let run = |commit: &str, finished: &str, verdict| MainRun {
@@ -354,6 +430,7 @@ async fn evaluation_answer(alice: &Running) -> Value {
             run("a1", "2026-11-23T15:00:00Z", Verdict::Failed),
             run("a2", "2026-11-23T16:00:00Z", Verdict::Passed),
         ],
+        age: None,
     };
     alice.delivery.0.lock().unwrap().facts = Some(Ok(facts));
     alice
@@ -382,12 +459,11 @@ async fn bob_answers(alice: &mut Running, bob: &Running) -> Answers {
     let added = agency_core::devices::add_device(&bob.node, "Laptop", &key.public(), None).await;
     assert_eq!(added.len(), 1, "{added:?}");
     alice.stop().await;
-    let queued = write(
-        bob,
-        ENVELOPES,
-        &json!({ "envelope": signed_answer(bob, &key, "r-1", "b") }),
-    )
-    .await;
+    let input = json!({ "envelope": signed_answer(bob, &key, "r-1", "b") });
+    let kept = write_answered(bob, ENVELOPES, &input, StatusCode::ACCEPTED).await;
+    assert_eq!(kept, json!({ "outcome": "queued" }));
+    agency_core::outbox::deliver_due(&bob.node).await.unwrap();
+    let queued = write_answered(bob, ENVELOPES, &input, StatusCode::ACCEPTED).await;
     assert_eq!(queued["outcome"], "queued", "{queued}");
     let phone = AccountKey::from_seed([13; 32]).public();
     let change = signed_add("bob", "iPhone", &phone, &key);
@@ -397,6 +473,7 @@ async fn bob_answers(alice: &mut Running, bob: &Running) -> Answers {
         ("device-change-result-queued", change_queued),
         ("team-snapshot-replica", replica),
         ("me-member", me),
+        ("decision-result-kept", kept),
         ("decision-result-queued", queued),
         ("decision-log-member", read(bob, "/api/decisions").await),
     ]
@@ -407,6 +484,47 @@ async fn the_client_fixtures_are_what_the_node_answers() {
     let (mut alice, bob, _memory) = nodes().await;
     let mut answers = alice_answers(&alice, &bob).await;
     answers.extend(bob_answers(&mut alice, &bob).await);
+    // Last, since it moves the org to units, which the other nodes do not take yet: what a client that reads only
+    // departments and teams is served of it, and the chart it gives.
+    alice.start().await; // bob's answers stopped it, to see what a node that is down gives
+    let team = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .body
+        .teams()
+        .next()
+        .unwrap();
+    // An account that only hosts teams: put_org_in_units marks a member whose id ends in `-node` as one.
+    let host = AccountKey::from_seed([0x21; 32]).public();
+    agency_core::orgs::amend(&alice.node, &id("acme"), |body| {
+        let host = agency_proto::Person::new(id("host-node"), "Host", id("host-node"), host);
+        body.people.push(host);
+        Ok(())
+    })
+    .unwrap();
+    common::put_org_in_units(
+        &alice,
+        json!([
+            { "id": "product", "label": "Product", "head": "alice" },
+            { "id": "app", "label": team.label, "parent": "product", "head": "app-lead",
+              "team": { "node": team.node } },
+            { "id": "studio", "label": "Studio", "parent": "product" },
+        ]),
+        json!([{ "id": "app-lead", "label": "App lead", "unit": "app" }]),
+        &[("alice", "product"), ("bob", "app")],
+        "studio",
+    );
+    answers.push(("org-in-units", read(&alice, "/api/orgs/acme").await));
+    answers.push((
+        "org-members-in-units",
+        read(&alice, "/api/orgs/acme/members").await,
+    ));
+    answers.push((
+        "org-chart-in-units",
+        read(&alice, "/api/orgs/acme/chart").await,
+    ));
     let dir = fixture_dir();
     let is_writing = std::env::var("AGENCY_WRITE_FIXTURES").is_ok_and(|value| value == "1");
     if is_writing {

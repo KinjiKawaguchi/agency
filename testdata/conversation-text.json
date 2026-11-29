@@ -1,0 +1,131 @@
+{
+  "about": "Texts of a message to an agent and of an agent's reply (docs/protocol.md, \"Messages to agents\"). Every node and the harness must take each of `taken` and refuse each of `refused`. A text is 1 to `maxCharacters` characters (a reply's limit is the same), which the samples do not spell out. A text that looks like a command or the harness's frame is taken here: the harness quotes it (it is not the node's to refuse).",
+  "maxCharacters": 4000,
+  "taken": [
+    "Where are we on the sign-in page?",
+    "first line\nsecond line",
+    "a\ttab",
+    "\u65e5\u672c\u8a9e\u306e\u30e1\u30c3\u30bb\u30fc\u30b8\u3067\u3059\u3002",
+    "\u7d75\u6587\u5b57 \ud83d\udc4d \u3082\u4f7f\u3048\u308b",
+    "a family \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 joined by zero-width joiners",
+    "| a line that looks quoted",
+    "/clear",
+    "!ls",
+    "# not a heading for the CLI",
+    "[Agency message 0123] a line that looks like the frame"
+  ],
+  "refused": [
+    {
+      "text": "",
+      "why": "empty"
+    },
+    {
+      "text": " \n\t ",
+      "why": "only white space"
+    },
+    {
+      "text": "a\u0000b",
+      "why": "NUL (C0)"
+    },
+    {
+      "text": "a\u0007b",
+      "why": "BEL (C0)"
+    },
+    {
+      "text": "a\u001b[31mb",
+      "why": "ESC, an escape sequence (C0)"
+    },
+    {
+      "text": "a\rb",
+      "why": "carriage return (C0)"
+    },
+    {
+      "text": "a\u000bb",
+      "why": "vertical tab (C0)"
+    },
+    {
+      "text": "a\fb",
+      "why": "form feed (C0)"
+    },
+    {
+      "text": "a\u007fb",
+      "why": "DEL"
+    },
+    {
+      "text": "a\u0085b",
+      "why": "NEL (C1)"
+    },
+    {
+      "text": "a\u009bb",
+      "why": "CSI (C1)"
+    },
+    {
+      "text": "a\u00adb",
+      "why": "soft hyphen"
+    },
+    {
+      "text": "a\u061cb",
+      "why": "Arabic letter mark"
+    },
+    {
+      "text": "a\u180eb",
+      "why": "Mongolian vowel separator"
+    },
+    {
+      "text": "a\u200bb",
+      "why": "zero-width space"
+    },
+    {
+      "text": "a\u200eb",
+      "why": "left-to-right mark"
+    },
+    {
+      "text": "a\u200fb",
+      "why": "right-to-left mark"
+    },
+    {
+      "text": "a\u2028b",
+      "why": "line separator"
+    },
+    {
+      "text": "a\u2029b",
+      "why": "paragraph separator"
+    },
+    {
+      "text": "a\u202ab",
+      "why": "left-to-right embedding"
+    },
+    {
+      "text": "a\u202eb",
+      "why": "right-to-left override"
+    },
+    {
+      "text": "a\u2060b",
+      "why": "word joiner"
+    },
+    {
+      "text": "a\u2066b",
+      "why": "left-to-right isolate"
+    },
+    {
+      "text": "a\u206fb",
+      "why": "nominal digit shapes"
+    },
+    {
+      "text": "a\ufeffb",
+      "why": "byte order mark"
+    },
+    {
+      "text": "a\ufff9b",
+      "why": "interlinear annotation anchor"
+    },
+    {
+      "text": "a\ufffbb",
+      "why": "interlinear annotation terminator"
+    },
+    {
+      "text": "a\udb40\udc01b",
+      "why": "language tag"
+    }
+  ]
+}

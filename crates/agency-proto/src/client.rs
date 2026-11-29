@@ -432,9 +432,15 @@ pub struct SignedDecisionInput {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
+#[ts(optional_fields)]
 pub struct DeviceRequestInput {
     pub label: String,
     pub public_key: PublicKey,
+    /// Where the asking device keeps its key: the iPhone and Mac apps `hardware`, a browser `browser`. The device that
+    /// approves it signs this into the change, and an approver of a lower rank is held for the root (key custody,
+    /// docs/protocol.md "Devices"). Left out by a client that says nothing, which is a `file` key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custody: Option<crate::org::Custody>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -447,6 +453,30 @@ pub struct DeviceRequest {
     pub device_id: Id,
     pub pairing_code: String,
     pub requested_at: Timestamp,
+    /// Where the asking device says it keeps its key, as it asked; the approver sees it before it signs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub custody: Option<crate::org::Custody>,
+    /// How the request reached the node, as the node admitted it: never from anything the request says. Left out for a
+    /// request kept before the node recorded it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub via: Option<RequestVia>,
+}
+
+/// How a device request reached its home node. A direct local request (no sign-in, on the node's machine) is the one a
+/// process of the node's OS user can make, so a screen says it plainly. A kind a client does not know is shown as
+/// unknown.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[ts(export)]
+pub enum RequestVia {
+    /// Through Cloudflare Access, signed in with this email (lowercased).
+    Access { email: String },
+    /// Through the configured OIDC provider, as this subject.
+    Oidc { subject: String },
+    /// A direct local request on the node's machine.
+    Local,
 }
 
 /// The account's devices in each org it belongs to, and the devices waiting to be added.
@@ -521,7 +551,7 @@ pub enum PushEnvironment {
 }
 
 /// What a push notification is about: a request that waits for the owner, a device that asks to be
-/// added, or a decision of the owner's that the team's node refused.
+/// added, a decision of the owner's that the team's node refused, or an agent's reply to the owner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -535,6 +565,8 @@ pub enum PushEvent {
     /// A change someone asked the root to sign waits for the owner's `agency root-sign`. A token that asks
     /// for `device` gets it too: a device to approve is the usual case.
     Root,
+    /// An agent replied to the owner in a conversation. The notice names the agent, never the reply's text.
+    Reply,
 }
 
 /// What a token gets when it names no kinds (what a token got before kinds existed).

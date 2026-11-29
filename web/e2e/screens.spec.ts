@@ -54,9 +54,10 @@ test('org chart: departments, teams, agents, and focusing on one department', as
   await expect(chart.getByRole('link', { name: /Backend/ })).toContainText('Waiting for your answer')
   await engineering.click()
   await expect(page).toHaveURL(/unit=engineering/)
-  await expect(page.getByRole('link', { name: 'Back to the whole organization' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Engineering' })).toBeVisible()
   await expect(chart.getByText('Design', { exact: true })).toHaveCount(0)
-  await page.getByRole('link', { name: 'Back to the whole organization' }).click()
+  // The way back up is the breadcrumb: the org is the step above the department.
+  await page.getByRole('navigation', { name: 'Where you are in the chart' }).getByRole('link', { name: 'Acme' }).click()
   await expect(chart.getByRole('link', { name: /Design/ }).first()).toBeVisible()
 })
 
@@ -114,10 +115,10 @@ test('costs: token use by day and by person when the node serves it', async ({ p
 test('switches the language and keeps it across a reload', async ({ page }) => {
   await page.goto('/desk')
   await page.getByRole('combobox', { name: 'Language' }).selectOption('ja')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('参加者 1 人があなたの返事を待っています。')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('メンバー 1 人があなたの返事を待っています。')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja')
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('参加者 1 人があなたの返事を待っています。')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('メンバー 1 人があなたの返事を待っています。')
 })
 
 test('follows the theme the viewer picks', async ({ page }) => {

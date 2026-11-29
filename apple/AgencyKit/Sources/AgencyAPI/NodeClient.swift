@@ -1,6 +1,25 @@
 import AgencyProtocol
 import Foundation
 
+/// A message to an agent signed by one of the owner's devices, as the node takes it.
+public struct SignedMessage: Codable, Sendable, Equatable {
+    public let message: MessageBody
+    /// The id of the signing device.
+    public let signer: String
+    /// The signature in standard base64.
+    public let signature: String
+
+    public init(message: MessageBody, signer: String, signature: String) {
+        self.message = message
+        self.signer = signer
+        self.signature = signature
+    }
+
+    var json: JSONValue {
+        .object([.init("message", .object([.init("body", message.json), .init("signer", .string(signer)), .init("signature", .string(signature))]))])
+    }
+}
+
 /// A decision to send: the signed envelope and the notes the decision log keeps.
 public struct SignedDecision: Sendable {
     public let envelope: DecisionEnvelope
@@ -103,6 +122,18 @@ public actor NodeClient {
         try await get("/api/metrics?days=\(days)" + (hourBuckets ? "&hourBuckets=1" : ""))
     }
 
+    /// Where this week's spend of a team stands against its plan's weekly budget, as the node works it out. A node without the capability
+    /// `budget` answers 404; an answerer of the org is told 403.
+    public func budget(org: String, team: String) async throws -> BudgetStatus {
+        try await get("/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/budget")
+    }
+
+    /// Tells the node what this app observed of its own calls (`POST /api/telemetry`, "Metrics" in `docs/protocol.md`). Owner only: anyone else
+    /// is told 403, and a node without the route 404 (405 for one that has the path and not the method).
+    public func reportTelemetry(_ report: TelemetryReport) async throws -> TelemetryAnswer {
+        try await write("POST", "/api/telemetry", body: try report.body)
+    }
+
     /// Where each team of an org spent its tokens over the last `days` days (1 to 90), by work type.
     public func effort(org: String, days: Int) async throws -> Effort {
         try await get("/api/orgs/\(Self.segment(org))/effort?days=\(days)")
@@ -122,6 +153,30 @@ public actor NodeClient {
     /// What the org intends for each of its teams, from its definition. A team without a valid plan has none here.
     public func orgPlans(org: String) async throws -> OrgPlans {
         try await get("/api/orgs/\(Self.segment(org))")
+    }
+
+    /// The org's chart of people and agents in units, as the node works it out. A node without the capability `orgChart` answers 404.
+    public func orgChart(org: String) async throws -> OrgChartAnswer {
+        try await get("/api/orgs/\(Self.segment(org))/chart")
+    }
+
+    /// The owner's tickets of an org: every team's epics with their children and its tickets in no epic, and the teams that have none here.
+    /// The owner's alone (403 for anyone else, 404 for an org that is not theirs); a node without the capability `tickets` answers 404.
+    public func orgTickets(org: String) async throws -> OrgTicketsAnswer {
+        try await get("/api/orgs/\(Self.segment(org))/tickets")
+    }
+
+    /// The agents the account may talk to, and the teams whose agents the node could not read. The team's owner's alone (403 for anyone else);
+    /// a node without the capability `agentMessages` answers 404.
+    public func conversations() async throws -> ConversationList {
+        try await get("/api/conversations")
+    }
+
+    /// One conversation with an agent, `talkWith` being the target the list gave. 403 for anyone but the team's owner, 404 for an agent the team does not
+    /// offer. A target a path could resolve (`.`, `..`) is never made into a request: the node has no such conversation.
+    public func conversation(org: String, team: String, talkWith: String) async throws -> ConversationAnswer {
+        guard MessageBody.isTalkWith(talkWith) else { throw NodeError.http(status: 404, message: "No such conversation.") }
+        return try await get("/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/conversations/\(Self.segment(talkWith))")
     }
 
     /// The org's definition: its departments, members and the teams placed in them.
@@ -150,10 +205,20 @@ public actor NodeClient {
         return try await write("POST", "/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/envelopes", body: body)
     }
 
+    /// Sends a message to an agent, signed by one of this person's devices: the node keeps it (202 `queued`) and carries it on; the same signed message again is
+    /// safe (202 `queued`, or 200 `delivered` once the team took it). The message's time must come from `nodeNow()`: it is good for an hour.
+    public func submit(_ message: SignedMessage, org: String, team: String) async throws -> MessageResult {
+        let body = Data(try CanonicalJSON.encode(message.json).utf8)
+        return try await write("POST", "/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/messages", body: body)
+    }
+
     /// Asks the node to add this device. `label` is 1 to 80 characters. The answer carries the pairing
     /// code to show; an existing device (or the node's terminal) adds it after the person compares codes.
-    public func requestDevice(label: String, publicKey: String) async throws -> DeviceRequest {
-        let body = Data(try CanonicalJSON.encode(.object([.init("label", .string(label)), .init("publicKey", .string(publicKey))])).utf8)
+    /// `custody` says where the key is kept; it is left out when `nil`, and only a node that lists `deviceCustody` takes it.
+    public func requestDevice(label: String, publicKey: String, custody: Custody? = nil) async throws -> DeviceRequest {
+        var members: [JSONValue.Member] = [.init("label", .string(label)), .init("publicKey", .string(publicKey))]
+        if let custody { members.append(.init("custody", .string(custody.rawValue))) }
+        let body = Data(try CanonicalJSON.encode(.object(members)).utf8)
         return try await write("POST", "/api/devices/requests", body: body)
     }
 
@@ -289,8 +354,24 @@ public actor NodeClient {
         case 200..<300:
             return response
         default:
-            throw NodeError.http(status: response.status, message: Self.refusalText(response))
+            throw Self.failure(response, isWrite: request.method != "GET")
         }
+    }
+
+    /// The error a failed answer comes to. A write that failed in a way another try may mend, and that said how long to wait, carries the wait:
+    /// the apps' kept decisions are sent again after it. A read is asked again by `RetryPolicy`, whatever the node says, so it carries none.
+    static func failure(_ response: HTTPResponse, isWrite: Bool) -> NodeError {
+        let message = refusalText(response)
+        guard isWrite, NodeError.isBusy(status: response.status), let wait = retryAfter(response) else {
+            return .http(status: response.status, message: message)
+        }
+        return .busy(status: response.status, message: message, retryAfter: wait)
+    }
+
+    /// `Retry-After` as whole seconds. A date, a sign, a fraction or nothing is no wait: the node's own backoff stands.
+    static func retryAfter(_ response: HTTPResponse) -> TimeInterval? {
+        guard let raw = response.headers["retry-after"], !raw.isEmpty, raw.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return TimeInterval(raw)
     }
 
     private func decode<Answer: Decodable>(_ response: HTTPResponse) throws -> Answer {

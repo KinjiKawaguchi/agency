@@ -1,3 +1,7 @@
+import { useMembersAccess } from '../members/useMembersAccess'
+import { useHistoryAccess } from '../history/useHistoryAccess'
+import { useTalkAccess } from '../talk/useTalkAccess'
+import { useTicketsAccess } from '../tickets/useTicketsAccess'
 import { useOutcomesAccess } from '../outcomes/useOutcomesAccess'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -23,7 +27,7 @@ const THEME_LABELS = (t: ReturnType<typeof useI18n>['t']): Record<Theme, string>
   dark: t.settings.themeDark,
 })
 
-type PagePath = '/desk' | '/overview' | '/org' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/devices'
+type PagePath = '/desk' | '/overview' | '/org' | '/tickets' | '/talk' | '/members' | '/history' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/devices'
 
 interface Group {
   key: 'desk' | 'overview' | 'organization' | 'results' | 'devices'
@@ -33,9 +37,9 @@ interface Group {
 }
 
 /** The main menu has one entry per group, so a phone shows four; a group of several pages lists them in a menu of its own. */
-const DESK: Group = { key: 'desk', label: (t) => t.nav.desk, pages: [{ to: '/desk', label: (t) => t.nav.desk }] }
+const DESK: Group = { key: 'desk', label: (t) => t.nav.desk, pages: [{ to: '/desk', label: (t) => t.nav.desk }, { to: '/talk', label: (t) => t.nav.talk }] }
 
-/** A member the node hosts has two entries: their decisions, and their devices. */
+/** A member the node hosts has two entries: their decisions, and their devices. (Talk is in the decisions' group, and the node never offers it to them.) */
 const GUEST_GROUPS: readonly Group[] = [DESK, { key: 'devices', label: (t) => t.nav.devices, pages: [{ to: '/devices', label: (t) => t.nav.devices }] }]
 
 const GROUPS: readonly Group[] = [
@@ -46,6 +50,9 @@ const GROUPS: readonly Group[] = [
     label: (t) => t.nav.organization,
     pages: [
       { to: '/org', label: (t) => t.nav.org },
+      { to: '/tickets', label: (t) => t.nav.tickets },
+      { to: '/members', label: (t) => t.nav.members },
+      { to: '/history', label: (t) => t.nav.history },
       { to: '/people', label: (t) => t.nav.people },
     ],
   },
@@ -87,8 +94,20 @@ export function AppBar() {
   const themeLabels = THEME_LABELS(t)
   const path = useRouterState({ select: (state) => state.location.pathname })
   const outcomes = useOutcomesAccess()
-  // The owner's page is in the menu only once the owner's read has answered: no entry while it is read, and none for anyone else.
-  const pagesOf = (group: Group): Group['pages'] => group.pages.filter((page) => page.to !== '/outcomes' /* shown-ok(route): a path */ || outcomes.status === 'available')
+  const members = useMembersAccess()
+  const history = useHistoryAccess()
+  const tickets = useTicketsAccess()
+  const talk = useTalkAccess()
+  // An owner's page is in the menu only once the owner's read has answered: no entry while it is read, and none for anyone else.
+  const isShown = (page: PagePath): boolean => {
+    if (page === '/outcomes') return outcomes.status === 'available'
+    if (page === '/members') return members.status === 'available'
+    if (page === '/history') return history.status === 'available'
+    if (page === '/tickets') return tickets.status === 'available'
+    if (page === '/talk') return talk.status === 'available'
+    return true
+  }
+  const pagesOf = (group: Group): Group['pages'] => group.pages.filter((page) => isShown(page.to /* shown-ok(route): a path */))
   // Until the node has said who the viewer is, no entry is shown: a guest is not offered the owner's pages for a moment.
   const groups = standing.status === 'guest' ? GUEST_GROUPS : standing.status === 'loading' ? [] : GROUPS
   const current = groups.find((group) => pagesOf(group).some((page) => isOn(path, page.to /* shown-ok(route): a path */)))
@@ -104,7 +123,7 @@ export function AppBar() {
           <span className="brand-seal" aria-hidden="true" />
           {t.app.name}
         </Link>
-        {nodeName === undefined ? null : <Link className="node-chip" to="/devices" title={t.devices.homeNodes.title}>{nodeName}</Link>}
+        {nodeName === undefined ? null : <Link className="node-chip" to="/devices" title={t.devices.homeNodeTitle}>{nodeName}</Link>}
         <nav className="mainnav" aria-label={t.nav.label}>
           {groups.map((group) => (
             <Link key={group.key} to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'} aria-current={group === current ? 'page' : undefined}>

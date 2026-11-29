@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 
 fn phone_key() -> (SigningKey, PublicKey) {
     let key = SigningKey::from_slice(&[0x0b; 32]).unwrap();
-    let point = key.verifying_key().to_encoded_point(false);
+    let point = key.verifying_key().to_sec1_point(false);
     let public =
         PublicKey::try_from(format!("p256:{}", STANDARD.encode(point.as_bytes()))).unwrap();
     (key, public)
@@ -47,6 +47,8 @@ fn signed_comment(key: &SigningKey, device: &PublicKey, target: &str) -> Signed<
         body,
         signer: device.device_id(),
         signature: STANDARD.encode(signature.to_bytes()),
+        unit: None,
+        sequence: None,
     }
 }
 
@@ -76,9 +78,10 @@ async fn a_phone_with_a_p256_key_is_added_and_decides() {
     let (status, result) = send(&alice, ENVELOPES, &json!({ "envelope": envelope })).await;
     assert_eq!(
         (status, &result["outcome"]),
-        (StatusCode::OK, &json!("applied")),
+        (StatusCode::ACCEPTED, &json!("queued")),
         "{result}"
     );
+    agency_core::outbox::deliver_due(&alice.node).await.unwrap();
     let applied = memory.lock().unwrap().applied.clone();
     assert_eq!(applied.len(), 1);
     assert_eq!(applied[0].by, id("alice"));

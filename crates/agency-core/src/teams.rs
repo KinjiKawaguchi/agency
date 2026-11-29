@@ -16,19 +16,15 @@ fn not_in_org(team: &Id, org: &Id) -> Error {
 /// definition's own check (`validate`).
 pub fn set_label(node: &Node, org: &Id, team: &Id, label: String) -> Result<SignedOrg> {
     amend(node, org, |body| {
-        let place = body
-            .teams
-            .iter_mut()
-            .find(|place| &place.id == team)
-            .ok_or_else(|| not_in_org(team, org))?;
+        let place = body.team(team).ok_or_else(|| not_in_org(team, org))?;
         if place.label == label {
             return Err(Error::new(
                 ErrorKind::Conflict,
                 format!("team {team} already has that label"),
             ));
         }
-        place.label = label;
-        Ok(())
+        body.put_team(place.with_label(label))
+            .map_err(Error::bad_request)
     })
 }
 
@@ -45,9 +41,7 @@ pub fn remove(node: &Node, org: &Id, team: &Id) -> Result<SignedOrg> {
         ));
     }
     amend(node, org, |body| {
-        let before = body.teams.len();
-        body.teams.retain(|place| &place.id != team);
-        if body.teams.len() == before {
+        if !body.drop_team(team) {
             return Err(not_in_org(team, org));
         }
         Ok(())

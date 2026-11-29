@@ -43,6 +43,20 @@ pub struct PersonStatus {
     pub status: String,
     /// The item references of the work items assigned to them.
     pub holding: Vec<String>,
+    /// The target a message to this participant names, given by a runtime that can put a message into its session:
+    /// for an agent only. Read it through `talk_target`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talk_with: Option<String>,
+}
+
+impl PersonStatus {
+    /// The `talkWith` a client may offer and a message may name: only an agent's, and only one that fits the rule
+    /// (`message::is_talk_with`). A runtime's other value is not offered, never repaired.
+    pub fn talk_target(&self) -> Option<&str> {
+        self.talk_with
+            .as_deref()
+            .filter(|target| self.kind == PersonKind::Agent && crate::message::is_talk_with(target))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -304,6 +318,59 @@ pub struct FederatedView {
     /// A request's `to` that names one of these is the reader's to answer. Left out when there is none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answers_for: Vec<AnswersFor>,
+    /// The reader owns the team on that node, so its node takes the reader's messages to the team's agents (left out
+    /// otherwise). The reader's home node cannot work it out, since the owner's runtime name need not be `owner`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub may_message: bool,
+    /// With `mayMessage`: the key custodies a device must have for the team's node to take its messages
+    /// (`talk.custody`, `["hardware"]` unless the team says otherwise). Left out while it takes none: the team's
+    /// setting is wrong, and messages to its agents are off.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "known_custodies"
+    )]
+    pub takes_custody: Vec<crate::org::Custody>,
+    /// The team's participants that are agents of the org (`agents[]` of a definition in units): the runtime name and
+    /// the org agent's id, ordered by name. Left out when there is none. The reader's home node keeps only the entries
+    /// its own copy of the definition lists as agents.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agent_parties: Vec<AgentParty>,
+}
+
+/// A participant of a team that is an agent of the org: its runtime name (a view's person `id`) and the org agent's id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AgentParty {
+    pub name: String,
+    pub id: Id,
+}
+
+/// The custodies a list names that this release knows: a newer node may name one more, which is left out (it is no
+/// custody this release's devices have) rather than making the whole answer unreadable.
+fn known_custodies<'de, D>(deserializer: D) -> Result<Vec<crate::org::Custody>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let named: Vec<serde_json::Value> = Vec::deserialize(deserializer)?;
+    Ok(named
+        .into_iter()
+        .filter_map(|one| serde_json::from_value(one).ok())
+        .collect())
+}
+
+impl FederatedView {
+    /// The tag of this answer (`ETag`): the SHA-256, as 64 lower-case hex characters, of the answer's canonical JSON
+    /// without the view's `generatedAt`, which the team's runtime sets again every time it makes the view and says
+    /// nothing of what changed. A reader that holds the tag and finds it is still the answer's has the answer.
+    pub fn tag(&self) -> String {
+        let mut value = serde_json::to_value(self).unwrap_or_default();
+        if let Some(view) = value.get_mut("view").and_then(|view| view.as_object_mut()) {
+            view.remove("generatedAt");
+        }
+        crate::digest::sha256_hex(crate::canonical::canonical(&value).as_bytes())
+    }
 }
 
 /// A seat or an external party that the reader of a team answers for: the name the team's runtime knows
@@ -326,6 +393,31 @@ impl FederatedView {
             "an answersFor name",
             self.answers_for.iter().map(|one| &one.name),
         )
+    }
+
+    /// `agentParties`: at most `limits::PEOPLE` entries, each name within the limits.
+    pub fn check_agent_parties(&self) -> Result<(), String> {
+        at_most("agentParties", &self.agent_parties, limits::PEOPLE)?;
+        names(
+            "an agentParties name",
+            self.agent_parties.iter().map(|one| &one.name),
+        )
+    }
+
+    /// `takesCustody` comes only with `mayMessage`, and names each custody once.
+    pub fn check_talk(&self) -> Result<(), String> {
+        if !self.may_message && !self.takes_custody.is_empty() {
+            return Err("takesCustody without mayMessage".into());
+        }
+        let named = &self.takes_custody;
+        if named
+            .iter()
+            .enumerate()
+            .any(|(at, one)| named[..at].contains(one))
+        {
+            return Err("a custody named twice in takesCustody".into());
+        }
+        Ok(())
     }
 }
 
@@ -377,6 +469,7 @@ impl PersonStatus {
         within("a person's status", &self.status, limits::LINE)?;
         at_most("a person's holding", &self.holding, limits::LIST)?;
         names("a held item", &self.holding)?;
+        names("a talkWith", &self.talk_with)?;
         match &self.waiting_on {
             Some(WaitingOn::Person { person }) => within("waitingOn", person, limits::NAME),
             _ => Ok(()),
@@ -386,6 +479,9 @@ impl PersonStatus {
 
 impl Request {
     fn check_limits(&self) -> Result<(), String> {
+        if self.answer_with.kind == EnvelopeKind::Prioritize {
+            return Err("a request is answered with an answer or a judge".into());
+        }
         let optional = [&self.to, &self.issue].into_iter().flatten();
         names(
             "a request's name",

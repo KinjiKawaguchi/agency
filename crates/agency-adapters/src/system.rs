@@ -1,5 +1,5 @@
 //! The real clock, the operating system's randomness, and an async write lock.
-use agency_core::ports::{Clock, Random, WriteLock};
+use agency_core::ports::{Clock, OutboxBell, Random, WriteLock};
 use agency_proto::clock::{OffsetDateTime, UtcOffset};
 use async_trait::async_trait;
 use std::sync::Mutex;
@@ -57,6 +57,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_operating_system_gives_fresh_random_bytes() {
+        let (first, second) = (OsRandom.bytes16(), OsRandom.bytes16());
+        assert_ne!(first, second, "two draws are never the same");
+        assert_ne!(first, [0u8; 16], "a draw is not all zeros");
+    }
+
+    #[test]
     fn reads_the_offset_date_prints() {
         let hours = |h: i8, m: i8| UtcOffset::from_hms(h, m, 0).unwrap();
         assert_eq!(parse_offset("+0900"), Some(hours(9, 0)));
@@ -73,7 +80,7 @@ pub struct OsRandom;
 impl Random for OsRandom {
     fn bytes16(&self) -> [u8; 16] {
         let mut bytes = [0u8; 16];
-        rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut bytes);
+        getrandom::fill(&mut bytes).expect("the operating system gives random bytes");
         bytes
     }
 }
@@ -85,5 +92,23 @@ pub struct TokioWriteLock(tokio::sync::Mutex<()>);
 impl WriteLock for TokioWriteLock {
     async fn lock(&self) -> Box<dyn Send + '_> {
         Box::new(self.0.lock().await)
+    }
+}
+
+/// Wakes the task that delivers the outbox when a parcel is queued. A ring while nothing waits is kept
+/// for the next wait, so it is never lost.
+#[derive(Default)]
+pub struct OutboxWake(tokio::sync::Notify);
+
+impl OutboxBell for OutboxWake {
+    fn ring(&self) {
+        self.0.notify_one();
+    }
+}
+
+impl OutboxWake {
+    /// Returns when the bell rings, or after `at_most`, whichever is first.
+    pub async fn wait(&self, at_most: std::time::Duration) {
+        let _ = tokio::time::timeout(at_most, self.0.notified()).await;
     }
 }

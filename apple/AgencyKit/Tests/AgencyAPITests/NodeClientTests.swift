@@ -141,6 +141,47 @@ struct NodeClientTests {
         await #expect(throws: NodeError.http(status: 502, message: nil)) { try await client(other).me() }
     }
 
+    private func submitting(_ status: Int, retryAfter: String?) async -> Error? {
+        let headers = retryAfter.map { ["retry-after": $0] } ?? [:]
+        let transport = ScriptedTransport([
+            ("GET /api/session", json(session)),
+            ("POST /api/orgs/acme/teams/app/envelopes", HTTPResponse(status: status, body: Data(#"{"error":"busy"}"#.utf8), headers: headers)),
+        ])
+        do {
+            _ = try await client(transport).submit(decision, org: "acme", team: "app")
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    @Test("a decision the node could not take now and that says how long to wait carries the wait, in whole seconds")
+    func retryAfterOfAWrite() async {
+        for status in [408, 425, 429, 500, 503, 599] {
+            let error = await submitting(status, retryAfter: "90")
+            #expect(error as? NodeError == .busy(status: status, message: "busy", retryAfter: 90), Comment(rawValue: "\(status)"))
+        }
+        #expect(await submitting(503, retryAfter: "0") as? NodeError == .busy(status: 503, message: "busy", retryAfter: 0), "a wait of none is a wait")
+        #expect(await submitting(503, retryAfter: "3600") as? NodeError == .busy(status: 503, message: "busy", retryAfter: 3600))
+    }
+
+    @Test("what is no whole number of seconds is no wait, and a refusal says none whatever the header")
+    func retryAfterRefused() async {
+        for raw in ["Wed, 21 Oct 2026 07:28:00 GMT", "-5", "1.5", "", "abc", " 5", "5 ", "+5", "1e3", "inf", "nan", "0x10"] {
+            #expect(await submitting(503, retryAfter: raw) as? NodeError == .http(status: 503, message: "busy"), Comment(rawValue: raw))
+        }
+        #expect(await submitting(503, retryAfter: nil) as? NodeError == .http(status: 503, message: "busy"), "no header, no wait")
+        for status in [400, 401, 403, 404, 409] {
+            #expect(await submitting(status, retryAfter: "90") as? NodeError == .http(status: status, message: "busy"), Comment(rawValue: "\(status)"))
+        }
+    }
+
+    @Test("a read is asked again by the policy that reads, so a wait the node names is not carried by it")
+    func retryAfterOfARead() async {
+        let transport = ScriptedTransport([("GET /api/me", HTTPResponse(status: 503, body: Data(#"{"error":"busy"}"#.utf8), headers: ["retry-after": "90"]))])
+        await #expect(throws: NodeError.http(status: 503, message: "busy")) { try await client(transport).me() }
+    }
+
     @Test("an answer that is not the documented shape is unreadable, not a crash")
     func unreadable() async {
         let transport = ScriptedTransport([("GET /api/me", json("{\"account\":1}"))])
@@ -237,6 +278,20 @@ struct NodeClientTests {
         #expect(transport.requests.first?.headers["x-agency-token"] == nil)
     }
 
+    @Test("a device request says where its key is kept when it is given one, and says nothing of it otherwise")
+    func deviceRequestCustody() async throws {
+        let transport = ScriptedTransport([
+            ("GET /api/session", json(session)),
+            ("POST /api/devices/requests", fixture("device-request")),
+            ("POST /api/devices/requests", fixture("device-request")),
+        ])
+        let node = client(transport)
+        _ = try await node.requestDevice(label: "iPhone", publicKey: "p256:AAAA", custody: .hardware)
+        _ = try await node.requestDevice(label: "iPhone", publicKey: "p256:AAAA")
+        let bodies = transport.requests.filter { $0.method == "POST" }.map { String(decoding: $0.body ?? Data(), as: UTF8.self) }
+        #expect(bodies == [#"{"custody":"hardware","label":"iPhone","publicKey":"p256:AAAA"}"#, #"{"label":"iPhone","publicKey":"p256:AAAA"}"#])
+    }
+
     @Test("the node's measurements are asked for with the buckets of each hour only when the reader wants them")
     func metricsQuery() async throws {
         let answer = #"{"from":"2026-11-24T10:00:00Z","until":"2026-11-24T12:00:00Z","generatedAt":"2026-11-24T11:30:00Z","series":[]}"#
@@ -325,6 +380,14 @@ struct NodeClientTests {
     func pushTokenWithoutEvents() throws {
         let text = #"{"environment":"production","label":"iPhone","registeredAt":"2026-11-24T12:00:00Z","token":"ab12"}"#
         #expect(try JSONDecoder().decode(RegisteredPushToken.self, from: Data(text.utf8)).events == nil)
+    }
+
+    @Test("the owner's tickets are read at the org's own route, the org a segment of its own")
+    func orgTickets() async throws {
+        let transport = ScriptedTransport([("GET /api/orgs/a%2Fb/tickets", fixture("tickets"))])
+        let answer = try await client(transport).orgTickets(org: "a/b")
+        #expect(transport.requests.first?.path == "/api/orgs/a%2Fb/tickets" && transport.requests.first?.method == "GET")
+        #expect(answer.org == "acme")
     }
 
     @Test("an id from the node never adds a segment or a query to the path")

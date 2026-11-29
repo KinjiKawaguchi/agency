@@ -6,6 +6,7 @@ import { niceMax } from '../evaluation/series'
 import { useI18n } from '../i18n'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { costByDay } from './costByDay'
+import '../i18n/areas/outcomes'
 
 interface Props {
   org: string

@@ -91,6 +91,8 @@ enum HomeNodeSecrets {
         }
         DraftDefaultsStorage.forget(host: host)
         FileOutboxStorage.forget(host: host)
+        FileMessageOutboxStorage.forget(host: host)
+        TalkDraftDefaults.forget(host: host)
         NotificationDefaultsStorage.forget(host: host)
         WidgetDefaultsStorage.forget(host: host)
     }

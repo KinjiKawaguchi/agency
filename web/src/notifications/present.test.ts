@@ -1,3 +1,4 @@
+import type { ConversationAnswer } from '../api/conversationAnswers'
 import type { DecisionLog, DeviceList } from '../api/clientApi'
 import { sampleTeamView } from '../api/teamview'
 import { en } from '../i18n/en'
@@ -68,9 +69,9 @@ describe('what the viewer is told', () => {
     const person = sampleTeamView.people[1]!
     const at = (kind: NoticeEvent['kind'], key: string, count = 1): string[] => noticesFor(Array.from({ length: count }, (_, index) => e(kind, count === 1 ? key : `${key}-${index}`)), lookups, ja, on).map((one) => one.message)
     expect(at('request', `request:acme/app/${request.id}`)).toEqual([`${sampleTeamView.label}: 「${request.title}」があなたを待っています`])
-    expect(at('request', 'request:acme/app/r', 3)).toEqual(['3 件の依頼があなたを待っています'])
+    expect(at('request', 'request:acme/app/r', 3)).toEqual(['3 件のリクエストがあなたを待っています'])
     expect(at('participant', `participant:acme/app/${person.id}`)).toEqual([`${person.label} があなたの返事を待っています`])
-    expect(at('participant', 'participant:acme/app/p', 2)).toEqual(['参加者 2 人があなたの返事を待っています'])
+    expect(at('participant', 'participant:acme/app/p', 2)).toEqual(['メンバー 2 人があなたの返事を待っています'])
     expect(at('blocked', `blocked:acme/app/${blockedItem.ref}`)).toEqual([`${sampleTeamView.label}: 「${blockedItem.title}」が止まりました (${ja.people.blockedReasons[blockedItem.blocked!.reason]})`])
     expect(at('blocked', 'blocked:acme/app/x', 2)).toEqual(['2 件の仕事が止まりました'])
     expect(at('device', 'device:k1')).toEqual(['端末「Phone」が追加を待っています'])
@@ -144,7 +145,7 @@ describe('what a notice says when no title may leave the page', () => {
     expect(noticesFor([events[0]!], lookups, en, on)[0]?.plain).toBe('A request is waiting for you')
     expect(noticesFor([events[3]!], lookups, en, on)[0]?.plain).toBe('A device is waiting to be added')
     expect(noticesFor([events[4]!], lookups, en, on)[0]?.plain).toBe('A decision was refused')
-    expect(noticesFor([events[0]!], lookups, ja, on)[0]?.plain).toBe('あなたを待っている依頼があります')
+    expect(noticesFor([events[0]!], lookups, ja, on)[0]?.plain).toBe('あなたを待っているリクエストがあります')
     expect(noticesFor([events[3]!], lookups, ja, on)[0]?.plain).toBe('端末が追加を待っています')
     expect(noticesFor([events[4]!], lookups, ja, on)[0]?.plain).toBe('決定が断られました')
   })
@@ -153,5 +154,47 @@ describe('what a notice says when no title may leave the page', () => {
     const several = noticesFor([e('request', 'request:acme/app/r-1'), e('request', 'request:acme/app/r-2')], lookups, en, on)[0]
     expect(several?.plain).toBe('2 requests now wait for you.')
     expect(several?.plain).toBe(several?.message)
+  })
+})
+
+describe('an agent’s reply, as a notice', () => {
+  const conversation = (talkWith: string, label: string, replies: string[]): ConversationAnswer => ({
+    org: 'acme',
+    team: 'app',
+    teamLabel: 'App',
+    talkWith,
+    label,
+    isAwaitingReply: false,
+    entries: replies.map((id) => ({ kind: 'reply' as const, id, at: '2026-11-29T12:05:00Z', text: 'A text that is never in a notice', inReplyTo: [] })),
+  })
+  const lookups = { teams: [], devices: undefined, decisions: undefined, conversations: [conversation('lead', 'Lead', ['p-1']), conversation('swe-1', 'SWE 1', ['p-2', 'p-3'])] }
+  const events = (...ids: string[]) => ids.map((id) => ({ kind: 'reply' as const, key: `reply:acme/app/${id}` }))
+  const notices = (some: ReturnType<typeof events>, onConversation?: { org: string; team: string; talkWith: string }) => noticesFor(some, lookups, en, { onDevices: false, onConversation })
+
+  it('names the agent by its label, tags the notice by its conversation and leads there; the text is nowhere in it', () => {
+    expect(notices(events('p-1'))).toEqual([
+      { tone: 'info', target: { to: '/talk', conversation: { org: 'acme', team: 'app', talkWith: 'lead' } }, tag: 'reply/acme/app/lead', message: 'AI agent “Lead” replied', plain: 'An AI agent replied' },
+    ])
+    expect(JSON.stringify(notices(events('p-1')))).not.toContain('never in a notice')
+  })
+
+  it('counts replies from more than one, and leads to the Talk list with no tag', () => {
+    expect(notices(events('p-1', 'p-2'))).toEqual([{ tone: 'info', target: { to: '/talk' }, message: '2 AI agents replied', plain: 'An AI agent replied' }])
+  })
+
+  it('counts the agents that replied, not their replies: one agent that replied twice is named and its conversation is opened', () => {
+    expect(notices(events('p-2', 'p-3'))).toEqual([
+      { tone: 'info', target: { to: '/talk', conversation: { org: 'acme', team: 'app', talkWith: 'swe-1' } }, tag: 'reply/acme/app/swe-1', message: 'AI agent “SWE 1” replied', plain: 'An AI agent replied' },
+    ])
+    expect(notices(events('p-1', 'p-2', 'p-3'))).toEqual([{ tone: 'info', target: { to: '/talk' }, message: '2 AI agents replied', plain: 'An AI agent replied' }])
+  })
+
+  it('tells nothing of a reply in the conversation that is open, and tells the others', () => {
+    expect(notices(events('p-1'), { org: 'acme', team: 'app', talkWith: 'lead' })).toEqual([])
+    expect(notices(events('p-1', 'p-2'), { org: 'acme', team: 'app', talkWith: 'lead' })).toMatchObject([{ message: 'AI agent “SWE 1” replied', tag: 'reply/acme/app/swe-1' }])
+  })
+
+  it('says it in Japanese with the same words as the push', () => {
+    expect(noticesFor(events('p-1'), lookups, ja, { onDevices: false })[0]).toMatchObject({ message: 'AI エージェント「Lead」が返信しました', plain: 'AI エージェントが返信しました' })
   })
 })

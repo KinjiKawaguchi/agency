@@ -3,6 +3,8 @@ import { useI18n } from '../i18n'
 import { formatKpiChange, formatKpiValue, isWrittenAsZero } from './format'
 import { movementOf } from './movement'
 import { refusalOf } from './refusal'
+import '../i18n/areas/outcomes'
+import '../i18n/areas/evaluation'
 
 /** A change over its baseline as a percent with its sign; a ratio that is written as 0% has none. */
 function signedRatio(ratio: number, percent: (value: number) => string): string {

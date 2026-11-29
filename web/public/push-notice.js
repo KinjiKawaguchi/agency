@@ -5,7 +5,9 @@
 // `detail` (the device's label, the decision's title). Text is there only when the node allows it (`hideTitles` leaves it
 // out); without it the notification says only what kind it is, and nothing is added to it. A recovery of an org that was
 // started (`type: "recovery"`, `org`, and `startedAt`, `finishesAt` when the node gives them) and a held root change (`type:
-// "root"`, `org`, `id`, `waiting`) are worded here, in the viewer's language, and lead to the desk.
+// "root"`, `org`, `id`, `waiting`) are worded here, in the viewer's language, and lead to the desk. An agent's reply (`type: "reply"`,
+// `org`, `team`, `talkWith`, and the agent's label as `detail` when the node allows it) is worded here too and leads to its conversation:
+// the payload never carries the reply's text, and nothing here reads one.
 ;(function (scope) {
   /** A plain identifier: letters, digits, `.`, `_`, `-`. Anything else is never used to make an address or a tag. */
   const PLAIN = /^[A-Za-z0-9._-]{1,200}$/
@@ -22,18 +24,20 @@
       request: 'A request is waiting for you',
       device: (label) => (label === undefined ? 'A device is waiting to be added' : 'Device \u201c' + label + '\u201d is waiting to be added'),
       decision: (title) => (title === undefined ? 'A decision was refused' : 'The decision on \u201c' + title + '\u201d was refused'),
+      reply: (label) => (label === undefined ? 'An AI agent replied' : 'AI agent \u201c' + label + '\u201d replied'),
       recovery: (org, at) =>
         (org === undefined ? 'A recovery of an org was started' : 'A recovery of ' + org + ' was started') + (at.started ? ' at ' + at.started : '') + '. ' + (at.finishes ? 'It takes effect at ' + at.finishes + '. ' : '') + 'Open the desk to see it.',
       root: (org, n) => (n > 1 ? n + ' changes' : 'A change') + (org === undefined ? '' : ' to ' + org) + (n > 1 ? ' wait' : ' waits') + ' for the root key\u2019s signature. Open the desk to see ' + (n > 1 ? 'them' : 'it') + '.',
     },
     ja: {
       app: 'Agency',
-      request: 'あなたを待っている依頼があります',
+      request: 'あなたを待っているリクエストがあります',
       device: (label) => (label === undefined ? '端末が追加を待っています' : '端末\u300c' + label + '\u300d\u304c追加を待っています'),
       decision: (title) => (title === undefined ? '決定が断られました' : '\u300c' + title + '\u300d\u306e決定は断られました'),
+      reply: (label) => (label === undefined ? 'AI エージェントが返信しました' : 'AI エージェント\u300c' + label + '\u300dが返信しました'),
       recovery: (org, at) =>
-        (org === undefined ? '組織のルート鍵の回復が始まりました' : org + ' のルート鍵の回復が始まりました') + (at.started ? '（' + at.started + '）' : '') + '。' + (at.finishes ? at.finishes + ' に有効になります。' : '') + '机で確認してください。',
-      root: (org, n) => (org === undefined ? '' : org + ' の') + '変更' + (n > 1 ? ' ' + n + ' 件が' : 'が') + '、ルート鍵の署名を待っています。机で確認してください。',
+        (org === undefined ? '組織のルートキーの回復が始まりました' : org + ' のルートキーの回復が始まりました') + (at.started ? '（' + at.started + '）' : '') + '。' + (at.finishes ? at.finishes + ' に有効になります。' : '') + '机で確認してください。',
+      root: (org, n) => (org === undefined ? '' : org + ' の') + '変更' + (n > 1 ? ' ' + n + ' 件が' : 'が') + '、組織のルートキーの署名を待っています。机で確認してください。',
     },
   }
 
@@ -71,19 +75,19 @@
     return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : undefined
   }
 
-  /** `request` unless the payload says `device`, `decision`, `recovery` or `root`; a type it does not know gives nothing. */
+  /** `request` unless the payload says `device`, `decision`, `recovery`, `root` or `reply`; a type it does not know gives nothing. */
   function kindOf(payload) {
     const agency = payload.agency
     if (typeof agency !== 'object' || agency === null) return undefined
     if (agency.type === undefined) return 'request'
-    const known = ['device', 'decision', 'recovery', 'root']
+    const known = ['device', 'decision', 'recovery', 'root', 'reply']
     return known.includes(agency.type) ? agency.type : undefined
   }
 
   /**
    * Names what the notice is about, so that a browser replaces one notification with another about the same thing
    * (the page's own and this one, for one event): `request/<org>/<team>/<id>`, `decision/<id>`, `device`. The same
-   * strings the page uses (src/notifications/present.ts), and `recovery/<org>`. No tag when an identifier is not a plain one.
+   * strings the page uses (src/notifications/present.ts), `recovery/<org>`, and `reply/<org>/<team>/<talkWith>`. No tag when an identifier is not a plain one.
    */
   function tagOf(payload) {
     const agency = payload.agency
@@ -96,6 +100,8 @@
         return isPlain(agency.org) ? 'recovery/' + agency.org : undefined
       case 'root':
         return isPlain(agency.id) ? 'root/' + agency.id : undefined
+      case 'reply':
+        return isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.talkWith) ? 'reply/' + agency.org + '/' + agency.team + '/' + agency.talkWith : undefined
       case 'request':
         return isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.request) ? 'request/' + agency.org + '/' + agency.team + '/' + agency.request : undefined
       default:
@@ -112,6 +118,8 @@
     const kind = kindOf(payload)
     if (kind === 'device') return '/devices'
     const agency = payload.agency
+    // A reply opens its conversation, by the target the node names the agent by; without a plain one the Talk list.
+    if (kind === 'reply') return isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.talkWith) ? '/talk/' + encodeURIComponent(agency.org) + '/' + encodeURIComponent(agency.team) + '/' + encodeURIComponent(agency.talkWith) : '/talk'
     if (kind === 'request' && isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.request)) {
       return '/desk?item=' + encodeURIComponent(agency.org + ':' + agency.team + ':' + agency.request)
     }
@@ -143,6 +151,7 @@
       return { title: words.app, body: words.recovery(org, at), tag, url }
     }
     if (kind === 'root') return { title: words.app, body: words.root(org, payload.agency.waiting >= 2 && payload.agency.waiting <= 9999 && Number.isInteger(payload.agency.waiting) ? payload.agency.waiting : 1), tag, url }
+    // The agent's label arrives as `detail` and is left out when the node hides titles. A reply's text is never in a payload, and is never read here.
     return { title: words.app, body: words[kind](cut(payload.detail, BODY_CHARS)), tag, url }
   }
 

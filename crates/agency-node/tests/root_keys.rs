@@ -307,7 +307,7 @@ async fn the_prompt_names_a_key_swap_a_role_and_counts_what_it_does_not_name() {
     .unwrap();
     orgs::amend(&alice.node, &id("acme"), |body| {
         for raw in ["a", "b", "c", "d", "e"] {
-            body.departments.push(department(raw));
+            body.departments_mut().push(department(raw));
         }
         Ok(())
     })
@@ -321,4 +321,52 @@ async fn the_prompt_names_a_key_swap_a_role_and_counts_what_it_does_not_name() {
         prompts[1],
         "acme: add department a (a), add department b (b), add department c (c), add department d (d), and 1 other changes: department"
     );
+}
+
+#[tokio::test]
+async fn a_custody_hold_is_not_signed_with_an_account_key_root_even_where_the_keychain_asks_presence(
+) {
+    let running = node("alice", memory_runtime().0).await;
+    org_with_the_account_key_as_root(&running);
+    running.root_keys.ask_presence(true);
+    let phone = agency_proto::AccountKey::generate();
+    let now = agency_proto::Timestamp::parse(&running.node.now_text()).unwrap();
+    let device = agency_proto::Device::new(
+        phone.public().device_id(),
+        "iPhone".into(),
+        phone.public(),
+        now.clone(),
+    )
+    .with_custody(agency_proto::Custody::Hardware);
+    let change = agency_proto::DeviceChange {
+        org: id("legacy"),
+        account: id("alice"),
+        op: agency_proto::DeviceOp::Add {
+            device: Box::new(device),
+        },
+        at: now,
+    };
+    let signed = Signed::sign(Kind::Device, change, id("alice"), running.node.key()).unwrap();
+    let result = agency_core::devices::submit_device_change(&running.node, signed)
+        .await
+        .unwrap();
+    assert_eq!(
+        result.outcome,
+        agency_proto::client::DeviceChangeOutcome::Pending,
+        "{result:?}"
+    );
+    let ids: Vec<String> = agency_core::pending_root::waiting(&running.node)
+        .unwrap()
+        .into_iter()
+        .map(|one| one.id)
+        .collect();
+    let run = agency_core::pending_root::sign_held(&running.node, &id("legacy"), &ids)
+        .await
+        .unwrap();
+    assert!(
+        run.signed.is_empty(),
+        "the account key signs without the keychain's prompt"
+    );
+    assert_eq!(run.waiting.len(), 1);
+    assert!(running.root_keys.prompts().is_empty());
 }

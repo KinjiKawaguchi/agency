@@ -8,6 +8,8 @@ import { useI18n } from '../i18n'
 import { useToast } from '../shared/Toasts'
 import { formatKpiValue } from './format'
 import { checkNumber, type Problem } from './numberInput'
+import '../i18n/areas/outcomes'
+import '../i18n/areas/evaluation'
 
 interface Props {
   org: string

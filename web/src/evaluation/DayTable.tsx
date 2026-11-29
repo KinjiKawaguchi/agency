@@ -2,6 +2,7 @@ import type { DayEvaluation } from '../api/evaluationApi'
 import { useI18n } from '../i18n'
 import { formatDuration } from './duration'
 import { allMerged } from './series'
+import '../i18n/areas/evaluation'
 
 /** The same days as the charts, in figures: for anyone who cannot tell the colors apart, and to copy from. */
 export function DayTable({ team, rows }: { team: string; rows: readonly DayEvaluation[] }) {

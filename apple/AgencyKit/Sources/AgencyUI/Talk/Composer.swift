@@ -1,0 +1,58 @@
+#if canImport(SwiftUI)
+import AgencyModel
+import SwiftUI
+
+/// The words to write to an agent: a field of several lines, a send button and a count against the limit. A line feed is typed with Return and the
+/// message is sent with Command-Return (or the button), so that the Return that confirms a Japanese conversion never sends. The words are checked
+/// as the node checks them before anything is signed, and a refusal is told in words under the field.
+struct Composer: View {
+    @Bindable var store: ConversationStore
+    let access: TalkAccess
+
+    var body: some View {
+        if let words = access.words {
+            Text(words).font(.subheadline).foregroundStyle(.secondary).wrapping().padding(Theme.gutter)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                if let failure = store.sendFailure { Text(failure).font(.footnote).foregroundStyle(Theme.danger).wrapping() }
+                if let words = store.textProblem?.composerWords { Text(words).font(.footnote).foregroundStyle(Theme.danger).wrapping() }
+                HStack(alignment: .bottom, spacing: 8) {
+                    field
+                    sendButton
+                }
+                Text("\(JaFormat.integer(store.characterCount)) / \(JaFormat.integer(ConversationStore.characterLimit)) \(Ja.Talk.Composer.characters)")
+                    .font(.caption).foregroundStyle(store.characterCount > ConversationStore.characterLimit ? Theme.danger : .secondary)
+            }
+            .padding(Theme.gutter)
+        }
+    }
+
+    private var field: some View {
+        TextEditor(text: $store.draft)
+            .font(.body)
+            .frame(minHeight: 44, maxHeight: 120)
+            .scrollContentBackground(.hidden)
+            // What is typed while Face ID is asked would be cleared with the words that were signed: the field waits, as the button does.
+            .disabled(store.isSigning)
+            .padding(4)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline))
+            .overlay(alignment: .topLeading) {
+                if store.draft.isEmpty {
+                    Text(Ja.Talk.Composer.field(store.label)).font(.body).foregroundStyle(.secondary).padding(.horizontal, 9).padding(.vertical, 12)
+                        .allowsHitTesting(false)
+                }
+            }
+            .accessibilityLabel(Ja.Talk.Composer.field(store.label))
+    }
+
+    private var sendButton: some View {
+        Button { Task { await store.send() } } label: {
+            if store.isSigning { ProgressView() } else { Text(Ja.Talk.Composer.send) }
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(!store.canSend)
+        .keyboardShortcut(.return, modifiers: .command)
+    }
+}
+#endif

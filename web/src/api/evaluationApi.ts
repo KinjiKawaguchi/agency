@@ -12,10 +12,14 @@ export type { Effort } from '../../../bindings/Effort'
 export type { Evaluation } from '../../../bindings/Evaluation'
 export type { EvaluationSummary } from '../../../bindings/EvaluationSummary'
 export type { MergedCounts, WorkType }
+export type { NewFeatureSummary } from '../../../bindings/NewFeatureSummary'
 export type { ParticipantEvaluation } from '../../../bindings/ParticipantEvaluation'
+export type { RepositoryEvaluation } from '../../../bindings/RepositoryEvaluation'
 export type { TeamEffort } from '../../../bindings/TeamEffort'
 export type { TeamEvaluation } from '../../../bindings/TeamEvaluation'
+export type { OrgWithoutTeam } from '../../../bindings/OrgWithoutTeam'
 export type { TeamUnavailable } from '../../../bindings/TeamUnavailable'
+export type { WithoutTeamRepository } from '../../../bindings/WithoutTeamRepository'
 export type { TypeUsage } from '../../../bindings/TypeUsage'
 
 /** The Conventional Commits type of a pull request's title, as the node counts them; anything else is `other`. */

@@ -32,6 +32,8 @@ public struct OrgChartScreen: View {
 /// The org chart without a navigation stack around it, so that a screen with several pages can hold it.
 struct OrgChartPage: View {
     let store: OrgChartStore
+    /// "Talk to" on the card of an agent the node says may be written to; `nil` offers none.
+    var talk: TalkEntry?
     let onOpenDesk: () -> Void
     let onOpenOverview: () -> Void
     let onSignInAgain: () -> Void
@@ -45,6 +47,7 @@ struct OrgChartPage: View {
                         title: store.title, orgs: store.orgs, isAll: store.isAll, selected: store.org?.id,
                         rows: store.rows, isFocused: store.focus != nil, isEmptyDepartment: store.isEmptyDepartment,
                         isOrgUnavailable: store.isOrgUnavailable, isOrgLoading: store.isOrgLoading,
+                        chart: store.chartState, drawing: store.drawing, talk: talk, onToggleFold: { store.toggleFold($0) }, onFoldAll: { store.foldAll($0) },
                         onChoose: { store.choose($0) }, onFocus: { store.focus(on: $0) }, onWhole: { store.focus(on: nil) },
                         onOpenTeam: { node in (node.signals?.mine ?? 0) > 0 ? onOpenDesk() : onOpenOverview() },
                         onTryAgain: { Task { await store.refresh() } }
@@ -84,6 +87,12 @@ struct OrgChartContent: View {
     var isEmptyDepartment = false
     var isOrgUnavailable = false
     var isOrgLoading = false
+    /// What is known of the chart of people and agents of the org drawn; `nil` when every org is drawn.
+    var chart: OrgChartStore.ChartState?
+    var drawing: ChartDrawing?
+    var talk: TalkEntry?
+    var onToggleFold: ((String) -> Void)?
+    var onFoldAll: ((Bool) -> Void)?
     var onChoose: ((String) -> Void)?
     var onFocus: ((String) -> Void)?
     var onWhole: (() -> Void)?
@@ -103,11 +112,26 @@ struct OrgChartContent: View {
                 } else if isOrgLoading {
                     ForEach(0..<3, id: \.self) { _ in SkeletonCard() }
                 }
+                peopleChart
                 ForEach(rows) { row in
                     OrgChartRowView(row: row, onChooseOrg: onChoose, onFocus: onFocus, onOpenTeam: onOpenTeam)
                 }
                 if isEmptyDepartment { Text(Ja.OrgChart.emptyDepartment).font(.subheadline).foregroundStyle(.secondary).wrapping() }
             }
+        }
+    }
+
+    /// The chart of people and agents: loading until the node answers, and its failure when it fails; a node without it is drawn from the rows.
+    @ViewBuilder
+    private var peopleChart: some View {
+        switch chart {
+        case .loading: ForEach(0..<3, id: \.self) { _ in SkeletonCard() }
+        case .failed(let reason): FailedRegion(what: Ja.OrgChart.title, why: reason, onTryAgain: onTryAgain)
+        case .ready:
+            if let drawing {
+                PeopleChartView(drawing: drawing, talking: talk.flatMap { entry in selected.map { ChartTalking(entry: entry, org: $0) } }, onToggleFold: onToggleFold, onFoldAll: onFoldAll)
+            }
+        case .unavailable, nil: EmptyView()
         }
     }
 

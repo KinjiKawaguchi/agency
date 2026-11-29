@@ -2,6 +2,7 @@ import type { EvaluationSummary } from '../api/evaluationApi'
 import { useI18n } from '../i18n'
 import { formatDuration } from './duration'
 import { allMerged } from './series'
+import '../i18n/areas/evaluation'
 
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -26,6 +27,8 @@ export function SummaryTiles({ summary, days }: { summary: EvaluationSummary; da
   return (
     <div className="ev-tiles">
       <Tile label={text.features} value={fmt.integer(summary.merged.feat)} note={text.perDay(oneDecimal(summary.merged.feat / days))} />
+      <Tile label={text.featurePrLead} {...lead(summary.newFeature?.prLeadMedianSeconds, summary.newFeature?.prLeadP90Seconds)} />
+      <Tile label={text.featureIssueLead} {...lead(summary.newFeature?.issueLeadMedianSeconds, summary.newFeature?.issueLeadP90Seconds)} />
       <Tile label={text.merged} value={fmt.integer(merged)} note={text.perDay(oneDecimal(merged / days))} />
       <Tile label={text.prLead} {...lead(summary.prLeadMedianSeconds, summary.prLeadP90Seconds)} />
       <Tile label={text.issueLead} {...lead(summary.issueLeadMedianSeconds, summary.issueLeadP90Seconds)} />

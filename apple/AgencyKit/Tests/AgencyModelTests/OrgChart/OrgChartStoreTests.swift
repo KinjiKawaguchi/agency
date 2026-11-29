@@ -8,8 +8,34 @@ private final class FakeChart: OrgChartSource, @unchecked Sendable {
     private var meAnswer: Result<Me, Error>
     private var definitions: [String: Result<OrgDefinition, Error>] = [:]
     private var snapshots: [String: Result<TeamSnapshot, Error>] = [:]
+    private var aboutAnswer: Result<About, Error> = .success(About(capabilities: []))
+    private var charts: [String: Result<OrgChartAnswer, Error>] = [:]
+    private var _chartCalls = 0
+    private var _aboutCalls = 0
+    private var heldChart: CheckedContinuation<Void, Never>?
+    private var holdsNextChart = false
 
     init(me: Result<Me, Error>) { meAnswer = me }
+
+    var chartCalls: Int { lock.withLock { _chartCalls } }
+    var aboutCalls: Int { lock.withLock { _aboutCalls } }
+    func set(about: Result<About, Error>) { lock.withLock { aboutAnswer = about } }
+    func set(chart: Result<OrgChartAnswer, Error>, for org: String) { lock.withLock { charts[org] = chart } }
+    /// The next chart read waits until `releaseChart()`, and answers with what is set when it is let go.
+    func holdNextChart() { lock.withLock { holdsNextChart = true } }
+    func releaseChart() { lock.withLock { let waiting = heldChart; heldChart = nil; return waiting }?.resume() }
+
+    func about() async throws -> About {
+        try lock.withLock { _aboutCalls += 1; return try aboutAnswer.get() }
+    }
+
+    func orgChart(org: String) async throws -> OrgChartAnswer {
+        let holds = lock.withLock { _chartCalls += 1; let hold = holdsNextChart; holdsNextChart = false; return hold }
+        // What a read answers is what was set when it started; a held one answers with that, however late it finishes.
+        let answer = lock.withLock { charts[org] }
+        if holds { await withCheckedContinuation { continuation in lock.withLock { heldChart = continuation } } }
+        return try (answer ?? .failure(NodeError.http(status: 404, message: nil))).get()
+    }
 
     func set(me: Result<Me, Error>) { lock.withLock { meAnswer = me } }
     func set(definition: Result<OrgDefinition, Error>, for org: String) { lock.withLock { definitions[org] = definition } }
@@ -86,7 +112,7 @@ struct OrgChartStoreTests {
         await store.refresh()
         store.focus(on: "engineering")
         guard case .top(let kind, let name, let sub) = store.rows[0].content else { Issue.record("no top"); return }
-        #expect([kind, name, sub ?? ""] == ["部署", "Engineering", "長は Alice"])
+        #expect([kind, name, sub ?? ""] == ["部署", "Engineering", "部長は Alice"])
         #expect(!store.isEmptyDepartment)
         store.focus(on: "platform")
         #expect(store.rows.count == 2)
@@ -205,8 +231,8 @@ struct TeamBoxTextTests {
     @Test("a team waiting on the viewer says how many requests, in the overview's words, and how many work")
     func waiting() {
         let text = TeamBoxText(node: node(Teams.team()))
-        #expect(text.waiting == "あなたを待っている依頼 \(Teams.team().mine.count) 件")
-        #expect(text.working == "参加者 4 人のうち 2 人が作業中")
+        #expect(text.waiting == "あなたを待っているリクエスト \(Teams.team().mine.count) 件")
+        #expect(text.working == "メンバー 4 人のうち 2 人が作業中")
         #expect(text.tag == nil)
         #expect(text.unavailable == nil)
         #expect(text.oldData == nil)
@@ -218,7 +244,7 @@ struct TeamBoxTextTests {
         #expect(TeamBoxText(node: node(stuck)).tag == "止まっている")
         let idle = OverviewTeams.team(people: [OverviewTeams.person("a", "idle", status: "Nothing in Next")])
         #expect(TeamBoxText(node: node(idle)).tag == "動いていない")
-        #expect(TeamBoxText(node: node(OverviewTeams.team())).working == "参加者の報告がありません。")
+        #expect(TeamBoxText(node: node(OverviewTeams.team())).working == "メンバーの報告がありません。")
     }
 
     @Test("a copy that could not be renewed carries the old-data mark, and a team that is loading says nothing is wrong")
@@ -239,5 +265,204 @@ struct TeamBoxTextTests {
         #expect(text.faces.count == 6)
         #expect(text.more == "+3")
         #expect(TeamBoxText(node: node(OverviewTeams.team(people: [OverviewTeams.person("a", "idle")]))).more == nil)
+    }
+}
+
+// MARK: The chart of people and agents
+
+@MainActor
+@Suite("The org chart: people and agents in units")
+struct PeopleChartStoreTests {
+    private let chart = try! OrgChartSample.answer()
+    private let oneOrg = try! JSONDecoder().decode(Me.self, from: Data(#"""
+    {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[{"id":"acme","label":"Acme","isRoot":true,"teams":[]}]}
+    """#.utf8))
+
+    private func fake(capabilities: [String] = ["orgChart"]) -> FakeChart {
+        let source = FakeChart(me: .success(oneOrg))
+        source.set(about: .success(About(capabilities: capabilities)))
+        source.set(chart: .success(chart), for: "acme")
+        return source
+    }
+
+    @Test("a node that lists orgChart is asked for the chart, and its answer is what is drawn, not the org's definition")
+    func drawn() async {
+        let store = OrgChartStore(source: fake(), retry: .never)
+        await store.refresh()
+        #expect(store.chartState == .ready(chart) && store.usesChart)
+        #expect(store.rows.isEmpty, "the chart of the definition is not drawn beside it")
+        #expect(store.drawing?.areas.map(\.id) == ["product"])
+    }
+
+    /// An org whose teams the account reads, so that the definition's chart has agents to show.
+    private let withTeams = try! JSONDecoder().decode(Me.self, from: Data(#"""
+    {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[{"id":"acme","label":"Acme","isRoot":true,"teams":[{"id":"app","label":"App","location":"local","viewer":"owner"}]}]}
+    """#.utf8))
+
+    private func answer(shape: Int?) -> OrgChartAnswer {
+        OrgChartAnswer(org: "acme", label: "Acme", version: 1, head: "alice", units: chart.units, members: chart.members, shape: shape)
+    }
+
+    private func facesOfTeams(_ store: OrgChartStore) -> [Int] {
+        store.rows.compactMap { row in
+            if case .team(let node) = row.content { node.agents.count } else { nil }
+        }
+    }
+
+    @Test("an org the node says is in units (shape 2) is drawn from the chart, and nothing of the definition's chart beside it")
+    func shapeTwo() async {
+        let source = fake()
+        source.set(chart: .success(answer(shape: 2)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.usesChart && store.drawing != nil && store.rows.isEmpty)
+    }
+
+    @Test("an org the node says is in departments (shape 1) is drawn from the definition, with the agents of each team as faces")
+    func shapeOne() async {
+        let source = FakeChart(me: .success(withTeams))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(answer(shape: 1)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.chartState == .unavailable && !store.usesChart && store.drawing == nil)
+        #expect(facesOfTeams(store).contains { $0 > 0 }, "a team of the definition shows its agents")
+    }
+
+    @Test("a node that does not say the shape of the org, as an older node does not, is drawn from the definition")
+    func shapeMissing() async {
+        let source = FakeChart(me: .success(withTeams))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(answer(shape: nil)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.chartState == .unavailable && !store.usesChart && store.drawing == nil)
+        #expect(facesOfTeams(store).contains { $0 > 0 }, "a team of the definition shows its agents")
+    }
+
+    @Test("a shape the app does not know is not the units: the definition is drawn")
+    func shapeUnknown() async {
+        let source = fake()
+        source.set(chart: .success(answer(shape: 3)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.chartState == .unavailable && !store.rows.isEmpty)
+    }
+
+    @Test("choosing an org whose chart has not been asked is loading at once, and the definition's chart is not drawn in its place")
+    func loading() async {
+        let twoOrgs = try! JSONDecoder().decode(Me.self, from: Data(#"""
+        {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[
+        {"id":"acme","label":"Acme","isRoot":true,"teams":[]},{"id":"beta","label":"Beta","isRoot":true,"teams":[]}]}
+        """#.utf8))
+        let source = FakeChart(me: .success(twoOrgs))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(chart), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.isAll && store.chartState == nil)
+        store.choose("acme")
+        #expect(store.chartState == .loading && store.usesChart && store.rows.isEmpty)
+        await store.chartSettled()
+        #expect(store.chartState == .ready(chart))
+    }
+
+    @Test("a node without the capability is drawn from the definition, and is never asked for the chart")
+    func withoutCapability() async {
+        let source = fake(capabilities: ["budget"])
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.chartState == .unavailable && !store.usesChart)
+        #expect(!store.rows.isEmpty)
+        #expect(source.chartCalls == 0)
+    }
+
+    @Test("a node without /api/about, or one that answers 404 for the chart, is drawn from the definition too")
+    func withoutRoutes() async {
+        let noAbout = fake()
+        noAbout.set(about: .failure(NodeError.http(status: 404, message: nil)))
+        let first = OrgChartStore(source: noAbout, retry: .never)
+        await first.refresh()
+        #expect(first.chartState == .unavailable && !first.rows.isEmpty)
+        let noRoute = fake()
+        noRoute.set(chart: .failure(NodeError.http(status: 404, message: nil)), for: "acme")
+        let second = OrgChartStore(source: noRoute, retry: .never)
+        await second.refresh()
+        #expect(second.chartState == .unavailable && !second.rows.isEmpty)
+    }
+
+    @Test("a chart that cannot be read is a failure on its own, with nothing drawn from the definition, and a chart that was read stays")
+    func failure() async {
+        let source = fake()
+        source.set(chart: .failure(NodeError.http(status: 500, message: "boom")), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        guard case .failed? = store.chartState else { Issue.record("not failed: \(String(describing: store.chartState))"); return }
+        #expect(store.rows.isEmpty && store.drawing == nil)
+        source.set(chart: .success(chart), for: "acme")
+        await store.refresh()
+        #expect(store.chartState == .ready(chart))
+        source.set(chart: .failure(NodeError.http(status: 500, message: "boom")), for: "acme")
+        await store.refresh()
+        #expect(store.chartState == .ready(chart), "a read that fails after an answer keeps the answer")
+    }
+
+    @Test("what the node says of itself is asked once, not at every read")
+    func aboutOnce() async {
+        let source = fake()
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        await store.refresh()
+        #expect(source.aboutCalls == 1 && source.chartCalls == 2)
+    }
+
+    @Test("a unit is folded and opened by tapping it, every unit is open at first, and all can be folded or opened at once")
+    func folding() async {
+        let store = OrgChartStore(source: fake(), retry: .never)
+        await store.refresh()
+        func isFolded(_ id: String) -> Bool? {
+            func find(_ areas: [ChartArea]) -> Bool? {
+                for area in areas { if area.id == id { return area.isFolded }; if let inside = find(area.children) { return inside } }
+                return nil
+            }
+            return find(store.drawing?.areas ?? [])
+        }
+        #expect(isFolded("web") == false && isFolded("dev") == false)
+        store.toggleFold("web")
+        #expect(isFolded("web") == true)
+        store.toggleFold("dev")
+        #expect(isFolded("dev") == true && isFolded("web") == nil)
+        store.toggleFold("dev")
+        #expect(isFolded("dev") == false && isFolded("web") == true, "the fold is kept as it was left")
+        store.foldAll(true)
+        #expect(store.drawing?.isAllFolded == true && isFolded("product") == true)
+        store.foldAll(false)
+        #expect(store.drawing?.isNoneFolded == true)
+    }
+
+    @Test("an older read that finishes after a newer one says nothing")
+    func staleRead() async {
+        let source = fake()
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        let newer = OrgChartAnswer(org: "acme", label: "Acme", version: 15, head: "alice", units: chart.units, members: chart.members, shape: 2)
+        source.holdNextChart()
+        store.choose("acme")
+        while source.chartCalls < 2 { await Task.yield() }
+        source.set(chart: .success(newer), for: "acme")
+        await store.refresh()
+        #expect(store.chartState == .ready(newer))
+        source.releaseChart()
+        await store.chartSettled()
+        #expect(store.chartState == .ready(newer), "the held read, started first, is older than the one that has answered")
+    }
+
+    @Test("an ended sign-in while the chart is asked for asks for a new sign-in")
+    func signInEnded() async {
+        let source = fake()
+        source.set(chart: .failure(NodeError.sessionExpired), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.needsSignIn)
     }
 }

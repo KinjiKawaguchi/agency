@@ -265,6 +265,8 @@ public final class DeskStore {
     /// The owner lets go of a decision the node refused for good: the item returns to the pile with what they typed and picked.
     public func discardDecision(_ id: String) {
         guard let entry = outbox.entries.first(where: { $0.id == id }), outbox.discard(id) else { return }
+        // A priority is no request of the pile: there is nothing to give back.
+        guard !entry.isPriority else { return }
         drafts[entry.itemID] = DeskDraft(text: entry.text, optionKey: entry.choice)
         storage.save(drafts)
     }
@@ -275,6 +277,8 @@ public final class DeskStore {
         switch error {
         case NodeError.http(_, let message?): message
         case NodeError.http(let status, nil): "HTTP \(status)"
+        case NodeError.busy(_, let message?, _): message
+        case NodeError.busy(let status, nil, _): "HTTP \(status)"
         case NodeError.notSignedIn: "Not signed in."
         case NodeError.sessionExpired: "The sign-in has ended."
         case NodeError.unreadable: "The node's answer was not understood."

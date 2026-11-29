@@ -42,8 +42,9 @@ async fn the_root_builds_departments_and_places_teams_in_them() {
 
     let now = body(&alice);
     assert_eq!(now.version, before + 4, "one signed version per change");
-    assert_eq!(now.departments[0].head, Some(id("alice")));
-    assert_eq!(now.departments[1].parent, Some(id("dev")));
+    let departments: Vec<_> = now.groups().collect();
+    assert_eq!(departments[0].head, Some(id("alice")));
+    assert_eq!(departments[1].parent, Some(id("dev")));
     let team_of = |team: &str| now.team(&id(team)).unwrap().department.clone();
     assert_eq!(
         (team_of("app"), team_of("web")),
@@ -56,7 +57,7 @@ async fn the_root_builds_departments_and_places_teams_in_them() {
         ..Change::default()
     };
     departments::change(&alice.node, &org, &id("dev"), renamed).unwrap();
-    let dev = body(&alice).departments[0].clone();
+    let dev = body(&alice).groups().next().unwrap();
     assert_eq!((dev.label.as_str(), dev.head), ("Agency development", None));
 
     departments::place_team(&alice.node, &org, &id("app"), None).unwrap();
@@ -158,7 +159,7 @@ async fn departments_stay_a_tree_with_real_links() {
 
     departments::remove(&alice.node, &org, &id("clients")).unwrap();
     departments::remove(&alice.node, &org, &id("dev")).unwrap();
-    assert!(body(&alice).departments.is_empty());
+    assert!(body(&alice).groups().next().is_none());
 }
 
 #[tokio::test]
@@ -214,4 +215,47 @@ async fn the_root_states_a_plan_for_a_team() {
 
     departments::plan_team(&alice.node, &org, &app, None).unwrap();
     assert_eq!(body(&alice).team(&app).unwrap().plan, None);
+}
+
+#[tokio::test]
+async fn a_plan_is_held_to_the_most_a_team_may_state_but_a_version_already_signed_is_not() {
+    use agency_proto::org::MAX_WEEKLY_BUDGET_USD;
+    let (alice, _) = alice().await;
+    let (org, app) = (id("acme"), id("app"));
+    let shares = [40, 20, 20, 15, 5];
+
+    let version = body(&alice).version;
+    let over = plan(shares, MAX_WEEKLY_BUDGET_USD + 1);
+    let refused = departments::plan_team(&alice.node, &org, &app, Some(over)).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::BadRequest);
+    assert!(
+        refused.to_string().contains("the most a plan states"),
+        "{refused}"
+    );
+    assert_eq!(body(&alice).version, version, "nothing was signed");
+
+    let at_the_most = plan(shares, MAX_WEEKLY_BUDGET_USD);
+    departments::plan_team(&alice.node, &org, &app, Some(at_the_most)).unwrap();
+
+    // A version signed by an earlier release may state more, and every node must go on taking it: `validate`
+    // has no bound, only the writing command has.
+    let huge = plan(shares, u32::MAX);
+    agency_core::orgs::amend(&alice.node, &org, |body| {
+        body.teams_mut()
+            .iter_mut()
+            .find(|place| place.id == app)
+            .expect("the org has the team")
+            .plan = Some(huge.clone());
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(
+        body(&alice)
+            .team(&app)
+            .unwrap()
+            .plan
+            .unwrap()
+            .weekly_budget_usd,
+        u32::MAX
+    );
 }

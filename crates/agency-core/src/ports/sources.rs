@@ -1,0 +1,50 @@
+//! Where numbers come from outside the node: a team's delivery (its repositories) and the funding sources' usage.
+use crate::config::{DeliverySite, FundingConfig};
+use crate::delivery::DeliveryFacts;
+use crate::error::Result;
+use agency_proto::client::UsageWindow;
+use agency_proto::clock::OffsetDateTime;
+use agency_proto::Timestamp;
+use async_trait::async_trait;
+
+/// Why a team's delivery facts could not be read. The text is plain, and holds no secret and no address:
+/// it goes to clients.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeliveryError(pub String);
+
+/// Reads the facts a team's delivery numbers are worked out from (GitHub, through the machine's `gh`).
+#[async_trait]
+pub trait DeliverySource: Send + Sync {
+    /// The pull requests of the repositories `site` names, on the host it names, merged since `since`,
+    /// and the runs of CI on their default branches from about then on, enough to tell what state each
+    /// branch was in at `since`.
+    async fn facts(
+        &self,
+        site: &DeliverySite,
+        since: OffsetDateTime,
+    ) -> Result<DeliveryFacts, DeliveryError>;
+
+    /// `facts`, waiting at most `wait` for a read that has to be made: a source that keeps what it read answers
+    /// from that, as old as it is (`DeliveryFacts::read_at`), and goes on reading in the background; when nothing
+    /// is kept it fails with [`STILL_BEING_READ`] after `wait`, and the read goes on for the next question. A
+    /// source that keeps nothing waits for the read, as `facts` does.
+    async fn facts_within(
+        &self,
+        site: &DeliverySite,
+        since: OffsetDateTime,
+        wait: std::time::Duration,
+    ) -> Result<DeliveryFacts, DeliveryError> {
+        let _ = wait;
+        self.facts(site, since).await
+    }
+}
+
+/// Why a read of GitHub that is still under way failed: nothing is wrong, the numbers are not there yet.
+pub const STILL_BEING_READ: &str =
+    "the numbers are still being read from GitHub; ask again in a moment";
+
+/// Reads how much of a funding source has been used.
+pub trait FundingSource: Send + Sync {
+    /// The windows that could be read and when; nothing when the usage is unknown.
+    fn usage(&self, source: &FundingConfig) -> (Vec<UsageWindow>, Option<Timestamp>);
+}

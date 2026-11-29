@@ -2,6 +2,7 @@ import type { ParticipantEvaluation } from '../api/evaluationApi'
 import { useI18n } from '../i18n'
 import { printable } from '../shared/printable'
 import { formatDuration } from './duration'
+import '../i18n/areas/evaluation'
 
 interface Props {
   participants: readonly ParticipantEvaluation[]

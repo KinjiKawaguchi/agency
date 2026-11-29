@@ -44,6 +44,8 @@ interface Options {
   retryDelays?: readonly number[]
   /** How often the device list is read, instead of the real one, for a test of its polling. */
   devicesPollMs?: number
+  /** How soon the evaluation asks again for a team the node is still reading, instead of the real wait. */
+  evaluationReadingMs?: number
   /** What Web Push uses of the browser: a stand-in, as jsdom has no push service. */
   webPushBrowser?: WebPushBrowser
 }
@@ -87,7 +89,7 @@ export function renderApp(options: Options = {}): RenderResult & { node: MockNod
   const create = isEnrolled ? createTestNode : createMockNode
   const node = options.node ?? create({ ...(options.failWith === undefined ? {} : { failWith: options.failWith }), ...(options.view === undefined ? {} : { view: options.view }), ...(options.siteError === undefined ? {} : { siteError: options.siteError }), ...(options.usage === undefined ? {} : { usage: options.usage }), ...(options.evaluation === undefined ? {} : { evaluation: options.evaluation }), ...(options.evaluationFailsWith === undefined ? {} : { evaluationFailsWith: options.evaluationFailsWith }), ...(options.evaluationUnavailableTeam === undefined ? {} : { evaluationUnavailableTeam: options.evaluationUnavailableTeam }), ...(options.activity === undefined ? {} : { activity: options.activity }), ...(options.activityFailsWith === undefined ? {} : { activityFailsWith: options.activityFailsWith }), ...(options.activityClock === undefined ? {} : { activityClock: options.activityClock }), ...(options.moreOrgs === undefined ? {} : { moreOrgs: options.moreOrgs }), ...(options.usageFailsWith === undefined ? {} : { usageFailsWith: options.usageFailsWith }), ...(options.refuseDecisionsWith === undefined ? {} : { refuseDecisionsWith: options.refuseDecisionsWith }), ...(options.outcome === undefined ? {} : { outcome: options.outcome }), ...(options.earlierDecisions === undefined ? {} : { earlierDecisions: options.earlierDecisions }), ...(options.pushTokensFailWith === undefined ? {} : { pushTokensFailWith: options.pushTokensFailWith }), ...(options.nothingWaiting === undefined ? {} : { nothingWaiting: options.nothingWaiting }), ...(options.decisionLogFailsWith === undefined ? {} : { decisionLogFailsWith: options.decisionLogFailsWith }) })
   const history = createMemoryHistory({ initialEntries: [options.path ?? '/desk'] })
-  const queryClient = createQueryClient(options.retryDelays ?? [0, 0], options.devicesPollMs === undefined ? {} : { devicesPollMs: options.devicesPollMs })
+  const queryClient = createQueryClient(options.retryDelays ?? [0, 0], { ...(options.devicesPollMs === undefined ? {} : { devicesPollMs: options.devicesPollMs }), ...(options.evaluationReadingMs === undefined ? {} : { evaluationReadingMs: options.evaluationReadingMs }) })
   lastQueryClient = queryClient
   const result = render(<App client={options.client ?? createApiClient((request) => node.handle(request))} history={history} locale={options.locale ?? 'en'} keyStore={options.keyStore ?? (isEnrolled ? testKeyStore() : memoryKeyStore())} queryClient={queryClient} {...(options.webPushBrowser === undefined ? {} : { webPushBrowser: options.webPushBrowser })} />)
   return { ...result, node, history }

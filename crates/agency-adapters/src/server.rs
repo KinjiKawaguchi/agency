@@ -14,6 +14,7 @@ use agency_core::orgs::{read_definition, read_versions, receive};
 use agency_core::pending_root::join_answer;
 use agency_core::read_auth::ReadAuth;
 use agency_core::routes;
+use agency_core::tickets::hosted_tickets;
 use agency_core::unseen;
 use agency_core::usage::hosted_usage;
 use agency_core::views::hosted_view;
@@ -23,7 +24,7 @@ use agency_proto::root_change::RootAnswer;
 use agency_proto::{DeviceChange, Envelope, Id, JoinRequest, Signed};
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
-use axum::http::{HeaderMap, Method, StatusCode, Uri};
+use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -42,6 +43,10 @@ pub struct Fed {
 type Shared = State<Arc<Fed>>;
 
 const BODY_LIMIT: usize = 256 * 1024;
+/// The body limit of a pushed definition: the largest version the root's node signs (`orgs::MAX_VERSION_BYTES`) and
+/// room for its signature and the JSON around it, so that every version the root's node signs can be pushed. Every
+/// other federation route keeps `BODY_LIMIT`.
+const DEFINITION_BODY_LIMIT: usize = agency_core::orgs::MAX_VERSION_BYTES + 64 * 1024;
 
 pub fn status_of(kind: ErrorKind) -> StatusCode {
     match kind {
@@ -50,6 +55,8 @@ pub fn status_of(kind: ErrorKind) -> StatusCode {
         ErrorKind::Forbidden => StatusCode::FORBIDDEN,
         ErrorKind::NotFound => StatusCode::NOT_FOUND,
         ErrorKind::Conflict => StatusCode::CONFLICT,
+        ErrorKind::Gone => StatusCode::GONE,
+        ErrorKind::TooMany => StatusCode::TOO_MANY_REQUESTS,
         ErrorKind::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
         ErrorKind::Internal => StatusCode::INTERNAL_SERVER_ERROR,
     }
@@ -72,11 +79,22 @@ fn respond<T: Serialize>(
     }
     match result {
         Ok(body) => Json(body).into_response(),
-        Err(error) => (
-            status_of(error.kind),
-            Json(json!({ "error": error.message })),
-        )
-            .into_response(),
+        Err(error) => {
+            let is_busy = error.kind == ErrorKind::Unavailable;
+            let mut response = (
+                status_of(error.kind),
+                Json(json!({ "error": error.message })),
+            )
+                .into_response();
+            // A node that cannot take it now (a command holds the org's versions): the asker tries again soon.
+            if is_busy {
+                response.headers_mut().insert(
+                    axum::http::header::RETRY_AFTER,
+                    axum::http::HeaderValue::from_static("2"),
+                );
+            }
+            response
+        }
     }
 }
 
@@ -185,6 +203,24 @@ async fn post_definition(
     respond(&fed, &method, &uri, result)
 }
 
+/// A version a unit's key signed, for the root's node to mark and send out (agency#684): answered with the marked
+/// version. The signature is checked before anything else and before the lock, so a version no delegation signed is
+/// refused as an unknown org is.
+async fn post_unit_version(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path(org): Path<String>,
+    bytes: Bytes,
+) -> Response {
+    let result = (|| {
+        let org = parse_id(&org)?;
+        let doc: SignedOrg = parse_body(&bytes)?;
+        agency_core::unit_versions::mark(&fed.node, &org, doc)
+    })();
+    respond(&fed, &method, &uri, result)
+}
+
 async fn post_join(
     State(fed): Shared,
     method: Method,
@@ -254,7 +290,45 @@ async fn get_view(
         let (org, team) = (parse_id(&org)?, parse_id(&team)?);
         hosted_view(&fed.node, &org, &team, &read_auth(&headers), uri.path()).await
     };
-    respond(&fed, &method, &uri, result.await)
+    // Authenticated and shown to be a member first: only then is a tag compared, so a tag tells nothing to a stranger.
+    match result.await {
+        Ok(view) => {
+            let tag = view.tag();
+            let etag = format!("\"{tag}\"");
+            let Ok(etag) = HeaderValue::from_str(&etag) else {
+                return respond(&fed, &method, &uri, Ok(view));
+            };
+            if holds_tag(&headers, &tag) {
+                return (
+                    StatusCode::NOT_MODIFIED,
+                    [
+                        (header::ETAG, etag),
+                        (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+                    ],
+                )
+                    .into_response();
+            }
+            let mut response = respond(&fed, &method, &uri, Ok(view));
+            response.headers_mut().insert(header::ETAG, etag);
+            response
+        }
+        Err(error) => respond::<()>(&fed, &method, &uri, Err(error)),
+    }
+}
+
+/// Whether the request's `If-None-Match` names `tag`: one of its comma-separated entity tags, with or without quotes
+/// or a weak mark, equals it. `*` is not taken for a match: the reader sends a tag it holds.
+fn holds_tag(headers: &HeaderMap, tag: &str) -> bool {
+    headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| {
+            value.split(',').any(|one| {
+                let one = one.trim();
+                let one = one.strip_prefix("W/").unwrap_or(one);
+                one.trim_matches('"') == tag
+            })
+        })
 }
 
 /// The token usage of a team on this node, for a signed read by a member of its org. The signature
@@ -324,6 +398,22 @@ async fn get_evaluation(
     respond(&fed, &method, &uri, result.await)
 }
 
+/// The tickets of a team on this node, for a signed read by a member of its org. The signature covers the
+/// path, which has no query.
+async fn get_tickets(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path((org, team)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let result = async {
+        let (org, team) = (parse_id(&org)?, parse_id(&team)?);
+        hosted_tickets(&fed.node, &org, &team, &read_auth(&headers)).await
+    };
+    respond(&fed, &method, &uri, result.await)
+}
+
 /// The effort of a team on this node, for a signed read by a member of its org. The signature covers the
 /// path with its `days` query.
 async fn get_effort(
@@ -364,6 +454,58 @@ async fn post_envelope(
     respond(&fed, &method, &uri, result)
 }
 
+/// A member's message to an agent of a team on this node, from the member's home node: checked by the team's node
+/// before its runtime sees a word (`conversations::accept_message`), refused like an unknown team until its signature is.
+async fn post_message(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path((org, team)): Path<(String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let result = async {
+        let (org, team) = (parse_id(&org)?, parse_id(&team)?);
+        let signed: Signed<agency_proto::Message> = parse_body(&bytes)?;
+        agency_core::conversations::accept_message(&fed.node, &org, &team, signed).await
+    };
+    let result = result.await.map(|accepted| match accepted {
+        Accepted::Applied => json!({ "taken": true }),
+        Accepted::Duplicate => json!({ "duplicate": true }),
+    });
+    respond(&fed, &method, &uri, result)
+}
+
+/// A member's own conversation entries of a team on this node, for their home node: a signed read whose signature covers
+/// the path with its `after` and `limit`.
+async fn get_conversations(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path((org, team)): Path<(String, String)>,
+    Query(query): Query<HashMap<String, String>>,
+    headers: HeaderMap,
+) -> Response {
+    let result = (|| {
+        let (org, team) = (parse_id(&org)?, parse_id(&team)?);
+        let received = uri
+            .path_and_query()
+            .map_or_else(|| uri.path(), |one| one.as_str());
+        let asked = agency_core::conversations::FeedAsked {
+            after: query.get("after").map(String::as_str),
+            limit: query.get("limit").map(String::as_str),
+            received,
+        };
+        agency_core::conversations::member_feed(
+            &fed.node,
+            &org,
+            &team,
+            &asked,
+            &read_auth(&headers),
+        )
+    })();
+    respond(&fed, &method, &uri, result)
+}
+
 /// The federation routes, logging hidden refusals to the node's standard error.
 pub fn router(node: Arc<Node>) -> Router {
     router_with_log(node, RefusalLog::to_stderr())
@@ -374,7 +516,15 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
     Router::new()
         .route(
             "/fed/v1/orgs/{org}/definition",
-            get(get_definition).post(post_definition),
+            get(get_definition)
+                .post(post_definition)
+                .layer(DefaultBodyLimit::max(DEFINITION_BODY_LIMIT)),
+        )
+        .route(
+            "/fed/v1/orgs/{org}/unit-versions",
+            post(post_unit_version).layer(DefaultBodyLimit::max(
+                agency_core::unit_versions::MAX_MARKED_BYTES + 64 * 1024,
+            )),
         )
         .route("/fed/v1/orgs/{org}/about", get(get_about))
         .route("/fed/v1/orgs/{org}/versions", get(get_versions))
@@ -386,7 +536,13 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
         .route("/fed/v1/teams/{org}/{team}/activity", get(get_activity))
         .route("/fed/v1/teams/{org}/{team}/evaluation", get(get_evaluation))
         .route("/fed/v1/teams/{org}/{team}/effort", get(get_effort))
+        .route("/fed/v1/teams/{org}/{team}/tickets", get(get_tickets))
         .route("/fed/v1/teams/{org}/{team}/envelopes", post(post_envelope))
+        .route("/fed/v1/teams/{org}/{team}/messages", post(post_message))
+        .route(
+            "/fed/v1/teams/{org}/{team}/conversations",
+            get(get_conversations),
+        )
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(Arc::new(Fed { node, refusals }))
 }

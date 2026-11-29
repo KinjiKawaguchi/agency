@@ -131,7 +131,11 @@
 }
 
 .mate-go {
+  display: inline-flex;
+  align-items: center;
   align-self: flex-start;
+  min-width: 24px;
+  min-height: 24px;
   margin-top: 8px;
   color: var(--seal);
   font-size: 13px;
@@ -282,5 +286,10 @@
 
   .work-row {
     padding: 12px 14px;
+  }
+
+  .mate-go {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

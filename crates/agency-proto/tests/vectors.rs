@@ -1,0 +1,104 @@
+//! The test vectors: `testdata/vectors.json` is what the protocol's code makes of the fixed keys and values here
+//! (`AGENCY_WRITE_VECTORS=1` writes it again; CI fails when an existing entry changes).
+use agency_proto::canonical::canonical_of;
+use agency_proto::{
+    AccountKey, Device, DeviceChange, DeviceOp, EnvelopeId, Kind, Signed, Timestamp,
+};
+mod common;
+use common::device_vectors::*;
+use common::org_vectors::*;
+use common::read_vectors::*;
+use common::unit_key_vectors::unit_keys_vectors;
+use common::*;
+
+#[test]
+fn vectors_match_testdata() {
+    let key = AccountKey::from_seed([7u8; 32]);
+    let device_key = AccountKey::from_seed([9u8; 32]);
+    let mut body = envelope(AT);
+    body.id = EnvelopeId::try_from("00112233445566778899aabbccddeeff".to_owned()).unwrap();
+    let signed = Signed::sign(Kind::Envelope, body.clone(), id("laptop"), &device_key).unwrap();
+    let org = genesis(&key);
+    let first_device = DeviceChange {
+        org: id("acme"),
+        account: id("alice"),
+        op: DeviceOp::Add {
+            device: Box::new(Device::new(
+                id("laptop"),
+                "Laptop".into(),
+                device_key.public(),
+                Timestamp::parse(AT).unwrap(),
+            )),
+        },
+        at: Timestamp::parse(AT).unwrap(),
+    };
+    let change = Signed::sign(Kind::Device, first_device.clone(), id("alice"), &key).unwrap();
+    let comment = comment_envelope();
+    let signed_comment =
+        Signed::sign(Kind::Envelope, comment.clone(), id("laptop"), &device_key).unwrap();
+    let (moved_to_units, in_units) = org_units_vectors(&key, &org);
+    let prioritize = prioritize_envelope();
+    let signed_prioritize = Signed::sign(
+        Kind::Envelope,
+        prioritize.clone(),
+        id("laptop"),
+        &device_key,
+    )
+    .unwrap();
+    let message = message();
+    let signed_message =
+        Signed::sign(Kind::Message, message.clone(), id("laptop"), &device_key).unwrap();
+    let answering = message_with_reply();
+    let signed_answering =
+        Signed::sign(Kind::Message, answering.clone(), id("laptop"), &device_key).unwrap();
+    let actual = serde_json::json!({
+        "seed": "0707070707070707070707070707070707070707070707070707070707070707",
+        "publicKey": key.public().encoded(),
+        "fingerprint": key.public().fingerprint(),
+        "device": {
+            "seed": "0909090909090909090909090909090909090909090909090909090909090909",
+            "publicKey": device_key.public().encoded(),
+            "pairingCode": device_key.public().pairing_code(),
+        },
+        "envelope": { "canonical": canonical_of(&body).unwrap(), "signer": "laptop", "signature": signed.signature },
+        "deviceChange": { "canonical": canonical_of(&first_device).unwrap(), "signer": "alice", "signature": change.signature },
+        "org": { "canonical": canonical_of(&org.body).unwrap(), "signature": org.signature, "digest": org.digest() },
+        "commentEnvelope": { "canonical": canonical_of(&comment).unwrap(), "signer": "laptop", "signature": signed_comment.signature },
+        "prioritizeEnvelope": { "canonical": canonical_of(&prioritize).unwrap(), "signer": "laptop", "signature": signed_prioritize.signature },
+        "canonical": canonical_cases(),
+        "p256Device": p256_device(&canonical_of(&comment).unwrap()),
+        "orgWithPlan": org_with_plan(&key, &org),
+        "orgWithSeats": org_with_seats(&key, &org),
+        "orgWithClaimedSeat": org_with_a_claimed_seat(&key, &org),
+        "orgWithHostedMember": org_with_hosted_member(&key, &org),
+        "orgWithDeviceCustody": org_with_device_custody(&key, &org),
+        "rootRotation": root_rotation(&key, &org),
+        "rootRecovery": root_recovery(&key, &org),
+        "orgWithOutcomes": org_with_outcomes(&key, &org),
+        "deviceChangeP256": device_change_p256(),
+        "deviceChangeHardware": device_change_with_custody(agency_proto::Custody::Hardware),
+        "deviceChangeBrowser": device_change_with_custody(agency_proto::Custody::Browser),
+        "deviceChangeFile": device_change_with_custody(agency_proto::Custody::File),
+        "signedRead": signed_read(&key),
+        "viewTag": view_tag_vector(),
+        "orgMovedToUnits": moved_to_units,
+        "orgInUnits": in_units,
+        "richOrgMovedToUnits": rich_org_moved_to_units(&key, &org),
+        "orgShapeChangesRefused": refused_shape_changes(&key, &org),
+        "orgMovedToUnitsWithAgents": moved_with_agents_vector(&key, &org),
+        "message": { "canonical": canonical_of(&message).unwrap(), "signer": "laptop", "signature": signed_message.signature },
+        "messageP256": message_p256(&message),
+        "messageWithReply": { "canonical": canonical_of(&answering).unwrap(), "signer": "laptop", "signature": signed_answering.signature },
+        "unitKeys": unit_keys_vectors(&key, &org),
+    });
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
+    if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {
+        std::fs::write(path, serde_json::to_string_pretty(&actual).unwrap() + "\n").unwrap();
+    }
+    let expected: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(path)
+            .expect("testdata/vectors.json is missing (write it with AGENCY_WRITE_VECTORS=1)"),
+    )
+    .unwrap();
+    assert_eq!(actual, expected);
+}
