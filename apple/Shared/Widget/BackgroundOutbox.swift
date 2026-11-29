@@ -32,13 +32,17 @@ enum BackgroundOutbox {
         var retries: [Date] = []
         for node in nodes {
             let storage = FileOutboxStorage(host: node.host)
+            let messageStorage = FileMessageOutboxStorage(host: node.host)
             let tokens = AccessTokenStore(host: node.host)
-            guard let kept = try? storage.load(), !kept.isEmpty, tokens.current() != nil else { continue }
+            let hasDecisions = (try? storage.load())?.isEmpty == false
+            let hasMessages = (try? messageStorage.load())?.isEmpty == false
+            guard hasDecisions || hasMessages, tokens.current() != nil else { continue }
             let client = NodeClient(
                 transport: URLSessionTransport(homeNode: node), accessToken: { tokens.current()?.value }, clientIdentity: ClientIdentity.current()
             )
-            let result = await BackgroundSending.run(storage: storage, submitter: client)
-            retries.append(contentsOf: [result.retryAt].compactMap { $0 })
+            // What is kept for the node, the decisions and the messages to agents, is sent in one run: the system asks for one later run for both.
+            if hasDecisions { retries.append(contentsOf: [await BackgroundSending.run(storage: storage, submitter: client).retryAt].compactMap { $0 }) }
+            if hasMessages { retries.append(contentsOf: [await BackgroundSending.runMessages(storage: messageStorage, submitter: client)].compactMap { $0 }) }
         }
         return retries
     }

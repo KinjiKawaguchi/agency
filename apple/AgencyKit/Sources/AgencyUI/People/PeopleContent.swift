@@ -7,6 +7,7 @@ import SwiftUI
 struct TeamSectionView: View {
     let section: PeopleSection
     let now: Date
+    var talk: TalkEntry?
     var onOpenDesk: (() -> Void)?
 
     var body: some View {
@@ -16,7 +17,13 @@ struct TeamSectionView: View {
             if let notice = ReplicaNotice.text(for: section.team, now: now) {
                 Text(notice).font(.footnote).foregroundStyle(.secondary).wrapping()
             }
-            ForEach(section.cards) { ParticipantCardView(card: $0, onOpenDesk: onOpenDesk) }
+            ForEach(section.cards) { card in
+                ParticipantCardView(
+                    card: card, onOpenDesk: onOpenDesk,
+                    talkTarget: talk?.target(org: section.team.view.org, team: section.team.view.team, talkWith: card.person.talkTarget),
+                    onTalk: talk?.open
+                )
+            }
             WorkSection(doing: section.doing, blocked: section.blocked)
             EpicSection(epics: section.epics)
         }
@@ -29,6 +36,7 @@ struct PeopleContent: View {
     let sections: [PeopleSection]
     let failures: [String: String]
     let now: Date
+    var talk: TalkEntry?
     var onOpenDesk: (() -> Void)?
     var onTryAgain: (() -> Void)?
 
@@ -40,7 +48,7 @@ struct PeopleContent: View {
             ForEach(failures.sorted { $0.key < $1.key }, id: \.key) { team, reason in
                 FailedRegion(what: Ja.People.team(team), why: reason, onTryAgain: onTryAgain)
             }
-            ForEach(sections) { TeamSectionView(section: $0, now: now, onOpenDesk: onOpenDesk) }
+            ForEach(sections) { TeamSectionView(section: $0, now: now, talk: talk, onOpenDesk: onOpenDesk) }
         }
     }
 }

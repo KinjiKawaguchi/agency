@@ -7,6 +7,8 @@ import SwiftUI
 /// reports to another. A head of several areas is drawn in each of them.
 struct PeopleChartView: View {
     let drawing: ChartDrawing
+    /// How a card reaches a conversation with its agent; `nil` offers none.
+    var talking: ChartTalking?
     var onToggleFold: ((String) -> Void)?
     var onFoldAll: ((Bool) -> Void)?
 
@@ -24,8 +26,8 @@ struct PeopleChartView: View {
                 if drawing.isEmpty {
                     Text(Ja.OrgChart.People.empty).font(.subheadline).foregroundStyle(.secondary).wrapping()
                 }
-                ForEach(drawing.orgNodes) { ChartNodeView(node: $0) }
-                ForEach(drawing.areas) { ChartAreaView(area: $0, onToggleFold: onToggleFold) }
+                ForEach(drawing.orgNodes) { ChartNodeView(node: $0, talking: talking) }
+                ForEach(drawing.areas) { ChartAreaView(area: $0, talking: talking, onToggleFold: onToggleFold) }
             }
         }
         .padding(.leading, Self.gutter)
@@ -48,6 +50,7 @@ struct PeopleChartView: View {
 /// An area: the unit's header (its kind and name, its head, what it holds and what waits in it) and, unless it is folded, its nodes and the areas in it.
 struct ChartAreaView: View {
     let area: ChartArea
+    var talking: ChartTalking?
     var onToggleFold: ((String) -> Void)?
 
     var body: some View {
@@ -55,9 +58,9 @@ struct ChartAreaView: View {
         VStack(alignment: .leading, spacing: 8) {
             header(text)
             if !area.isFolded {
-                ForEach(area.nodes) { ChartNodeView(node: $0) }
+                ForEach(area.nodes) { ChartNodeView(node: $0, talking: talking) }
                 // A nested area holds areas of its own: the view names itself through a type that hides the recursion.
-                AnyView(ForEach(area.children) { ChartAreaView(area: $0, onToggleFold: onToggleFold) })
+                AnyView(ForEach(area.children) { ChartAreaView(area: $0, talking: talking, onToggleFold: onToggleFold) })
             }
         }
         .padding(10)
@@ -105,6 +108,7 @@ struct ChartAreaView: View {
 /// does not see the line.
 struct ChartNodeView: View {
     let node: ChartNode
+    var talking: ChartTalking?
 
     var body: some View {
         let text = ChartNodeText(node)
@@ -115,6 +119,9 @@ struct ChartNodeView: View {
                 if let role = text.role { Text(role).font(.caption).foregroundStyle(node.role == nil ? Color.secondary : Color.accentColor) }
                 if let also = text.alsoHeads { Tag(text: also, color: .secondary) }
                 ForEach(text.notes, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary).wrapping() }
+                if let target = talking?.target(for: node), let talking {
+                    TalkToButton(agentLabel: node.member.label) { talking.entry.open(target) }.padding(.top, 2)
+                }
             }
         }
         .padding(8)
@@ -125,8 +132,20 @@ struct ChartNodeView: View {
         .background(GeometryReader { geometry in
             Color.clear.preference(key: ChartFrames.self, value: [ChartDrawing.card(node.id): geometry.frame(in: .named(ChartFrames.space))])
         })
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: talking?.target(for: node) == nil ? .ignore : .contain)
         .accessibilityLabel(text.summary(of: node))
+    }
+}
+
+/// The way from the cards of one org's chart to a conversation: only an agent the node's list names as the org's agent has the button, and a copy of a head
+/// drawn in another area has none (the one where they sit has it).
+struct ChartTalking {
+    let entry: TalkEntry
+    let org: String
+
+    func target(for node: ChartNode) -> TalkTarget? {
+        guard node.member.kind == .agent, !node.isCopy else { return nil }
+        return entry.target(orgAgent: node.member.id, in: org)
     }
 }
 

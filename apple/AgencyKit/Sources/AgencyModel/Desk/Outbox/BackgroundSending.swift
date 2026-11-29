@@ -21,4 +21,20 @@ public enum BackgroundSending {
         await outbox.flush()
         return Result(decided: outbox.decidedItemIDs, retryAt: outbox.retryAt)
     }
+
+    /// Sends every message to an agent that is due from `storage`, once, and says when to try again (as `Result.retryAt` does for decisions). The messages
+    /// were signed when they were written, so nothing here needs the device key or a screen.
+    public static func runMessages(
+        storage: any MessageOutboxStorage, submitter: any MessageSubmitter, now: @escaping @Sendable () -> Date = { Date() }
+    ) async -> Date? {
+        let outbox = MessageOutbox(storage: storage, submitter: submitter, now: now)
+        await outbox.flush()
+        return outbox.retryAt
+    }
+
+    /// The one later run to ask the system for: the earliest of the dates the decisions and the messages want. The system holds one request, and a new one
+    /// replaces the pending one, so each is not asked for alone.
+    public static func earliest(_ dates: Date?...) -> Date? {
+        dates.compactMap { $0 }.min()
+    }
 }

@@ -9,6 +9,9 @@ extension Ja {
 
         public static let title = "話しかけられる AI エージェント"
         public static let menu = "会話"
+        public static let talkTo = "話しかける"
+        public static let gone = "この AI エージェントとの会話は、いまは開けません。"
+        public static func talkToAgent(_ label: String) -> String { "\(label)に話しかける" }
         public static let unavailable = "このノードは AI エージェントとの会話に対応していません。"
         public static let empty = "メッセージを受け取る AI エージェントはまだありません。チームのハーネスを、メッセージを受け取る設定にしてください。"
         public static let teamsMissing = "次のチームは読み取れなかったため、その AI エージェントは一覧にありません:"
@@ -59,6 +62,10 @@ extension Ja {
         }
 
         public enum Composer {
+            public static let off = "このチームの設定では、メッセージを受け付けていません。"
+            public static let notFromThisDevice = "このチームのノードは、この端末の鍵の保管方法からのメッセージを受け付けません。"
+            public static let noKey = "この端末には署名する鍵がないため、メッセージを送れません。"
+            public static let characters = "文字"
             public static func field(_ agent: String) -> String { "\(agent)へのメッセージ" }
             public static let send = "送信"
             public static let tooLong = "メッセージは 4,000 文字までです。"

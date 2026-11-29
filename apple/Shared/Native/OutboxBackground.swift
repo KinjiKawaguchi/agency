@@ -13,28 +13,33 @@ import UIKit
 enum OutboxBackground {
     /// The app has left the screen: sends what is due while the system allows, and asks for a later run for what still waits. It starts
     /// at once, in the call that learns the scene has left, because the system's time is asked for before the app is suspended.
-    static func finish(_ outbox: DecisionOutbox) {
-        guard outbox.hasSignedEntries else { return }
+    static func finish(decisions: DecisionOutbox, messages: MessageOutbox) {
+        guard decisions.hasSignedEntries || messages.hasSignedEntries else { return }
         #if os(iOS)
         let time = SystemTime()
         let flush = Task {
-            await outbox.flush()
-            scheduleLater(for: outbox)
+            await decisions.flush()
+            await messages.flush()
+            scheduleLater(decisions: decisions, messages: messages)
             time.end()
         }
         time.begin("agency.outbox") {
             // The system's time is up: the send is cut short, a later run is asked for, and the time is given back before this returns, or
             // the system ends the app.
             flush.cancel()
-            scheduleLater(for: outbox)
+            scheduleLater(decisions: decisions, messages: messages)
         }
         #else
-        Task { await outbox.flush() }
+        Task {
+            await decisions.flush()
+            await messages.flush()
+        }
         #endif
     }
 
-    private static func scheduleLater(for outbox: DecisionOutbox) {
-        if let retryAt = outbox.retryAt { schedule(at: retryAt) }
+    /// One request for a later run, at the earlier of the dates the two kept things want: the system holds one, and a new request replaces the pending one.
+    private static func scheduleLater(decisions: DecisionOutbox, messages: MessageOutbox) {
+        if let retryAt = BackgroundSending.earliest(decisions.retryAt, messages.retryAt) { schedule(at: retryAt) }
     }
 
     // MARK: A later run
