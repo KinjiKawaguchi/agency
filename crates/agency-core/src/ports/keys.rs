@@ -36,6 +36,18 @@ pub trait SequencerKeys: Send + Sync {
         key: &PublicKey,
         message: &[u8],
     ) -> std::result::Result<String, String>;
+    /// Removes `key`, a sequencer key of `org` kept here and named by no version: the one a new key replaced, or
+    /// one made for a version that was not written. Removing a key that is not here is not an error.
+    fn remove(&self, org: &Id, key: &PublicKey) -> std::result::Result<(), String>;
+    /// Whether `sign` can read the key now without anybody answering a question, so that a mark finds out before
+    /// it takes the org's versions. A store that never asks has nothing to check.
+    fn check_readable(&self, _org: &Id, _key: &PublicKey) -> std::result::Result<(), String> {
+        Ok(())
+    }
+    /// What a node adds to "this node keeps no sequencer key" when its store can say where else the key may be.
+    fn absence_hint(&self) -> String {
+        String::new()
+    }
 }
 
 pub trait RootKeys: Send + Sync {

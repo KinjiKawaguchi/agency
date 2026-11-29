@@ -4,7 +4,7 @@
 //! joiner checks the root key on the last version it signed, and the history names the unit's key.
 mod common;
 
-use agency_core::ports::UnitMark;
+use agency_core::ports::{SequencerKeys, UnitMark};
 use agency_core::{
     audit, invites, members, orgs, unit_delegations, unit_versions, units, ErrorKind,
 };
@@ -449,6 +449,146 @@ async fn a_hidden_character_or_a_reserved_name_is_refused_and_nothing_is_marked(
     assert!(answer.to_string().contains("reserves"), "{answer}");
     assert_eq!(current(&alice), before);
     assert_eq!(alice.sequencer_keys.signed(), 0);
+}
+
+#[tokio::test]
+async fn a_sequencer_key_that_cannot_be_read_fails_the_mark_and_holds_nothing() {
+    let (alice, _bob) = delegated().await;
+    let before = current(&alice);
+    alice
+        .sequencer_keys
+        .set_unreadable(Some("interaction is not allowed"));
+    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+    assert!(
+        answer.to_string().contains("interaction is not allowed"),
+        "{answer}"
+    );
+    assert_eq!(current(&alice), before, "nothing kept");
+    // The same again at once: the lock was never held, so it is the key that is refused and not the org's versions.
+    let (again, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_eq!(again, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+    assert!(
+        answer.to_string().contains("interaction is not allowed"),
+        "{answer}"
+    );
+    alice.sequencer_keys.set_unreadable(None);
+    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+}
+
+#[tokio::test]
+async fn a_key_found_unreadable_is_refused_before_the_orgs_versions_are_taken() {
+    let (alice, _bob) = delegated().await;
+    /// Lets the waiting signature go when the test ends, however it ends: a failed assertion must not leave a thread waiting.
+    struct Release(std::sync::Arc<agency_adapters::memory::MemorySequencerKeys>);
+    impl Drop for Release {
+        fn drop(&mut self) {
+            self.0.release_signing();
+        }
+    }
+    let _release = Release(alice.sequencer_keys.clone());
+    alice.sequencer_keys.hold_signing();
+    let (node, first) = (alice.node.clone(), signed_by(&alice, &unit_key(), add_web));
+    let marking = tokio::task::spawn_blocking(move || unit_versions::mark(&node, &acme(), first));
+    // The first mark is in its signature, so it holds the org's versions.
+    for _ in 0..1000 {
+        if alice.sequencer_keys.waiting() == 1 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert_eq!(
+        alice.sequencer_keys.waiting(),
+        1,
+        "the first mark is signing"
+    );
+    alice
+        .sequencer_keys
+        .set_unreadable(Some("interaction is not allowed"));
+    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_eq!(
+        status,
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "the key is refused, and the org's versions are not waited for: {answer}"
+    );
+    assert!(
+        answer.to_string().contains("interaction is not allowed"),
+        "{answer}"
+    );
+    alice.sequencer_keys.release_signing();
+    marking.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn a_sequencer_key_that_is_not_here_says_where_it_may_be() {
+    let (alice, _bob) = delegated().await;
+    let kept = current(&alice).body.root.sequencer.unwrap();
+    alice
+        .sequencer_keys
+        .set_absence_hint("; look in the file store");
+    alice.sequencer_keys.remove(&acme(), &kept).unwrap();
+    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+    assert!(
+        answer
+            .to_string()
+            .contains("keeps no sequencer key of org acme; look in the file store"),
+        "{answer}"
+    );
+}
+
+#[tokio::test]
+async fn a_key_that_fails_to_sign_after_it_was_read_releases_the_lock() {
+    let (alice, _bob) = delegated().await;
+    alice
+        .sequencer_keys
+        .set_sign_failure(Some("the keychain went away"));
+    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+    assert!(
+        answer.to_string().contains("the keychain went away"),
+        "{answer}"
+    );
+    let (again, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_ne!(
+        again,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "the lock was released: {answer}"
+    );
+    alice.sequencer_keys.set_sign_failure(None);
+    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+}
+
+#[tokio::test]
+async fn setting_the_sequencer_key_again_keeps_only_the_second() {
+    let (alice, _bob) = delegated().await;
+    assert_eq!(alice.sequencer_keys.count(), 1);
+    let first = current(&alice).body.root.sequencer.unwrap();
+    let signed = unit_delegations::set_sequencer_key(&alice.node, &acme()).unwrap();
+    let second = signed.body.root.sequencer.unwrap();
+    assert_ne!(first, second);
+    assert_eq!(
+        alice.sequencer_keys.count(),
+        1,
+        "only the key a version names"
+    );
+    assert!(alice.sequencer_keys.holds(&acme(), &second));
+    assert!(!alice.sequencer_keys.holds(&acme(), &first));
+}
+
+#[tokio::test]
+async fn a_version_that_is_not_written_leaves_no_new_sequencer_key() {
+    let (alice, _bob) = delegated().await;
+    let kept = current(&alice).body.root.sequencer.unwrap();
+    alice.root_keys.refuse(true);
+    unit_delegations::set_sequencer_key(&alice.node, &acme()).unwrap_err();
+    assert_eq!(alice.sequencer_keys.count(), 1, "the new key was removed");
+    assert!(
+        alice.sequencer_keys.holds(&acme(), &kept),
+        "the old one still signs"
+    );
 }
 
 #[tokio::test]

@@ -72,6 +72,9 @@ pub async fn status(node: &Node, data: &DataDir) {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
+        if let Some(problem) = agency_core::unit_versions::sequencer_problem(node, &doc) {
+            println!("  Versions a unit's key signs are not marked: {problem}.");
+        }
         let held = agency_core::pending_root::waiting(node)
             .unwrap_or_default()
             .into_iter()
