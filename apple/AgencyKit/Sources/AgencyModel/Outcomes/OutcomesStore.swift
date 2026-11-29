@@ -229,6 +229,9 @@ public final class OutcomesStore {
             return .failed(Ja.Outcomes.Enter.forbidden)
         } catch NodeError.http(let status, let message) where status < 500 {
             return .failed(Ja.Outcomes.Enter.refused(message ?? "HTTP \(status)"))
+        } catch NodeError.busy(let status, let message, _) where status < 500 {
+            // Too many requests or a timeout that said how long to wait: the number was not taken, and the node says so like any other refusal.
+            return .failed(Ja.Outcomes.Enter.refused(message ?? "HTTP \(status)"))
         } catch {
             return .failed(DeskStore.reason(error))
         }
