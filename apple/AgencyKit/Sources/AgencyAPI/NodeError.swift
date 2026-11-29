@@ -7,6 +7,14 @@ public enum NodeError: Error, Equatable, Sendable {
     case sessionExpired
     /// The node answered with an error status. `message` is the node's own text when it sent one.
     case http(status: Int, message: String?)
+    /// A write that failed in a way another try may mend (`isBusy(status:)`) and that said how long to wait (`Retry-After`, whole seconds).
+    case busy(status: Int, message: String?, retryAfter: TimeInterval)
     /// The answer is not what the client API documents.
     case unreadable(String)
+
+    /// A status that says the request did not get to be judged: a timeout, too many requests, the node or what is behind it busy or down.
+    /// Another try may change it; any other 4xx is an answer.
+    public static func isBusy(status: Int) -> Bool {
+        status == 408 || status == 425 || status == 429 || (500...599).contains(status)
+    }
 }

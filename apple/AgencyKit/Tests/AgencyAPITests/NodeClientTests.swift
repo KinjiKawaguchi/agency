@@ -141,6 +141,47 @@ struct NodeClientTests {
         await #expect(throws: NodeError.http(status: 502, message: nil)) { try await client(other).me() }
     }
 
+    private func submitting(_ status: Int, retryAfter: String?) async -> Error? {
+        let headers = retryAfter.map { ["retry-after": $0] } ?? [:]
+        let transport = ScriptedTransport([
+            ("GET /api/session", json(session)),
+            ("POST /api/orgs/acme/teams/app/envelopes", HTTPResponse(status: status, body: Data(#"{"error":"busy"}"#.utf8), headers: headers)),
+        ])
+        do {
+            _ = try await client(transport).submit(decision, org: "acme", team: "app")
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    @Test("a decision the node could not take now and that says how long to wait carries the wait, in whole seconds")
+    func retryAfterOfAWrite() async {
+        for status in [408, 425, 429, 500, 503, 599] {
+            let error = await submitting(status, retryAfter: "90")
+            #expect(error as? NodeError == .busy(status: status, message: "busy", retryAfter: 90), Comment(rawValue: "\(status)"))
+        }
+        #expect(await submitting(503, retryAfter: "0") as? NodeError == .busy(status: 503, message: "busy", retryAfter: 0), "a wait of none is a wait")
+        #expect(await submitting(503, retryAfter: "3600") as? NodeError == .busy(status: 503, message: "busy", retryAfter: 3600))
+    }
+
+    @Test("what is no whole number of seconds is no wait, and a refusal says none whatever the header")
+    func retryAfterRefused() async {
+        for raw in ["Wed, 21 Oct 2026 07:28:00 GMT", "-5", "1.5", "", "abc", " 5", "5 ", "+5", "1e3"] {
+            #expect(await submitting(503, retryAfter: raw) as? NodeError == .http(status: 503, message: "busy"), Comment(rawValue: raw))
+        }
+        #expect(await submitting(503, retryAfter: nil) as? NodeError == .http(status: 503, message: "busy"), "no header, no wait")
+        for status in [400, 401, 403, 404, 409] {
+            #expect(await submitting(status, retryAfter: "90") as? NodeError == .http(status: status, message: "busy"), Comment(rawValue: "\(status)"))
+        }
+    }
+
+    @Test("a read is asked again by the policy that reads, so a wait the node names is not carried by it")
+    func retryAfterOfARead() async {
+        let transport = ScriptedTransport([("GET /api/me", HTTPResponse(status: 503, body: Data(#"{"error":"busy"}"#.utf8), headers: ["retry-after": "90"]))])
+        await #expect(throws: NodeError.http(status: 503, message: "busy")) { try await client(transport).me() }
+    }
+
     @Test("an answer that is not the documented shape is unreadable, not a crash")
     func unreadable() async {
         let transport = ScriptedTransport([("GET /api/me", json("{\"account\":1}"))])
