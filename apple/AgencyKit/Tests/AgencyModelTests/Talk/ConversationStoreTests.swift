@@ -218,6 +218,23 @@ struct ConversationStoreTests {
         #expect(store.draft == "hello, and another thing", "the words put there meanwhile are not cleared with the ones signed")
     }
 
+    @Test("a space or a line feed put in the composer while Face ID is asked is not words: the composer is cleared, so that a second press does not send the same message again")
+    func blankSpaceTypedWhileSigning() async {
+        for typed in ["hello ", " hello", "hello\n", "\n hello \t"] {
+            let gate = GatedMessageSigner(inner: signer)
+            let store = store(key: gate)
+            await store.refresh()
+            store.draft = "hello"
+            let sending = Task { await store.send() }
+            for _ in 0..<1000 where gate.arrived == 0 { await Task.yield() }
+            store.draft = typed
+            gate.release()
+            await sending.value
+            #expect(store.draft.isEmpty, "\(typed.debugDescription) is only blank space around what was signed")
+            #expect(!store.canSend, "nothing is left to send again")
+        }
+    }
+
     @Test("a kept message cannot be discarded while another is signed, and can be once it is kept")
     func discardWaitsForSigning() async throws {
         node.submitAnswers = [.failure(NodeError.http(status: 409, message: "only the owner writes"))]
