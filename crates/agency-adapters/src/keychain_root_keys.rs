@@ -13,6 +13,42 @@ pub const SERVICE: &str = "agency root key";
 /// How an error of an unattended read begins when the keychain would have asked the owner before giving the item.
 pub const WOULD_ASK: &str = "the keychain would ask";
 
+/// Counts the sections of a process that switch one thing off, which stays off until the last of them ends: the
+/// keychain's questions are one setting of the whole process, and a section that ended while another still ran would
+/// put them back on under it.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) struct Nesting {
+    depth: std::sync::Mutex<usize>,
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+impl Nesting {
+    pub(crate) const fn new() -> Self {
+        Self {
+            depth: std::sync::Mutex::new(0),
+        }
+    }
+
+    /// Enters a section: `off` runs when it is the first, and a section whose `off` failed is not entered.
+    pub(crate) fn enter(&self, off: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+        let mut depth = self.depth.lock().unwrap();
+        if *depth == 0 {
+            off()?;
+        }
+        *depth += 1;
+        Ok(())
+    }
+
+    /// Ends a section: `on` runs when it was the last.
+    pub(crate) fn leave(&self, on: impl FnOnce()) {
+        let mut depth = self.depth.lock().unwrap();
+        *depth = depth.saturating_sub(1);
+        if *depth == 0 {
+            on();
+        }
+    }
+}
+
 /// Where the seeds are kept: the login keychain, or a stand-in in tests.
 pub trait SecretStore: Send + Sync {
     fn put(&self, name: &str, secret: &[u8]) -> Result<(), String>;
@@ -135,7 +171,7 @@ impl RootKeys for KeychainRootKeys {
 
 #[cfg(target_os = "macos")]
 pub(crate) mod macos {
-    use super::{Presence, SecretStore, WOULD_ASK};
+    use super::{Nesting, Presence, SecretStore, WOULD_ASK};
     use block2::RcBlock;
     use objc2::runtime::Bool;
     use objc2_foundation::{NSError, NSString};
@@ -146,6 +182,7 @@ pub(crate) mod macos {
         delete_generic_password, get_generic_password, set_generic_password,
     };
     use std::sync::mpsc;
+    use std::sync::Mutex;
     use std::time::Duration;
 
     /// `errSecItemNotFound`: the keychain answered, and holds no such item.
@@ -183,19 +220,41 @@ pub(crate) mod macos {
         }
     }
 
+    /// The keychain's questions are off in this process while any `Quiet` lives, and on again when the last one ends.
+    static NO_QUESTIONS: Nesting = Nesting::new();
+    static HELD: Mutex<Option<KeychainUserInteractionLock>> = Mutex::new(None);
+
+    /// A section in which the keychain asks nobody anything.
+    pub(super) struct Quiet;
+
+    impl Quiet {
+        pub(super) fn begin() -> Result<Self, String> {
+            NO_QUESTIONS.enter(|| {
+                let lock = SecKeychain::disable_user_interaction().map_err(|error| {
+                    format!("the keychain's question could not be turned off: {error}")
+                })?;
+                *HELD.lock().unwrap() = Some(lock);
+                Ok(())
+            })?;
+            Ok(Self)
+        }
+    }
+
+    impl Drop for Quiet {
+        fn drop(&mut self) {
+            // Dropping the lock puts the questions back.
+            NO_QUESTIONS.leave(|| drop(HELD.lock().unwrap().take()));
+        }
+    }
+
     impl LoginKeychain {
-        /// For the length of a read or a removal: user interaction is off when this keychain never asks, and on again
-        /// when the returned lock drops. It is a setting of this process, so what another store that may ask does in
-        /// the same moment would fail instead of asking.
-        fn quiet(&self) -> Result<Option<KeychainUserInteractionLock>, String> {
+        /// For the length of a read or a removal when this keychain never asks. It is a setting of this process, so what
+        /// another store that may ask does in the same moment would fail instead of asking.
+        fn quiet(&self) -> Result<Option<Quiet>, String> {
             if self.is_asking_allowed {
                 return Ok(None);
             }
-            SecKeychain::disable_user_interaction()
-                .map(Some)
-                .map_err(|error| {
-                    format!("the keychain's question could not be turned off: {error}")
-                })
+            Quiet::begin().map(Some)
         }
     }
 
@@ -452,6 +511,52 @@ mod tests {
             fake.0.lock().unwrap().prompts.is_empty(),
             "no prompt before the keychain answers"
         );
+    }
+
+    #[test]
+    fn a_setting_stays_off_until_the_last_section_ends() {
+        use std::cell::Cell;
+        let nesting = Nesting::new();
+        let (offs, ons) = (Cell::new(0), Cell::new(0));
+        let off = || {
+            offs.set(offs.get() + 1);
+            Ok(())
+        };
+        nesting.enter(off).unwrap();
+        nesting.enter(off).unwrap();
+        assert_eq!(offs.get(), 1, "it is switched off once, by the first");
+        nesting.leave(|| ons.set(ons.get() + 1));
+        assert_eq!(ons.get(), 0, "one section is still in it");
+        nesting.leave(|| ons.set(ons.get() + 1));
+        assert_eq!(ons.get(), 1, "the last puts it back");
+        nesting.enter(off).unwrap();
+        assert_eq!(offs.get(), 2, "and the next section switches it off again");
+    }
+
+    #[test]
+    fn a_section_that_could_not_switch_it_off_is_not_entered() {
+        let nesting = Nesting::new();
+        assert!(nesting.enter(|| Err("no".into())).is_err());
+        let ons = std::cell::Cell::new(0);
+        nesting.enter(|| Ok(())).unwrap();
+        nesting.leave(|| ons.set(ons.get() + 1));
+        assert_eq!(ons.get(), 1, "the failed one left nothing to end");
+    }
+
+    /// Questions of the keychain are a setting of this process: overlapping quiet reads keep them off until the last one ends.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn overlapping_quiet_reads_keep_the_keychains_questions_off_until_the_last_ends() {
+        use security_framework::os::macos::keychain::SecKeychain;
+        let allowed = || SecKeychain::user_interaction_allowed().unwrap();
+        assert!(allowed());
+        let first = macos::Quiet::begin().unwrap();
+        let second = macos::Quiet::begin().unwrap();
+        assert!(!allowed());
+        drop(first);
+        assert!(!allowed(), "the second is still reading");
+        drop(second);
+        assert!(allowed(), "the last one puts the questions back");
     }
 
     /// Against the real login keychain, by hand: `cargo test -p agency-adapters -- --ignored
