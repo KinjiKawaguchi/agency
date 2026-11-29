@@ -217,7 +217,7 @@ async fn a_token_signed_another_way_than_rs256_is_refused() {
     let hs256 = jsonwebtoken::encode(
         &header,
         &claims,
-        &jsonwebtoken::EncodingKey::from_secret(TEST_KEY_N.as_bytes()),
+        &jsonwebtoken::EncodingKey::from_secret(TEST_KEY_N.as_bytes()).unwrap(),
     )
     .unwrap();
     assert_eq!(
