@@ -154,6 +154,12 @@ pub trait OutboxBell: Send + Sync {
 pub trait DeviceRequestStore {
     fn device_requests(&self) -> Vec<DeviceRequestRecord>;
     fn save_device_requests(&self, requests: &[DeviceRequestRecord]) -> Result<()>;
+    /// Held, for this process and every other one on this data directory, until the guard is dropped: a writer of the
+    /// requests takes it before it reads them and keeps it until it has written them back, so that two requests made
+    /// at once (a command of the CLI, the node that serves) are both kept. With `wait` it blocks until the holder lets
+    /// go (a command of the CLI); without, it tries for a couple of seconds and answers `None` while another still
+    /// holds it (the node that serves, which never stalls on a holder that is alive).
+    fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
 }
 
 /// The owner's registered APNs device tokens, and the requests already notified.

@@ -164,6 +164,14 @@ pub fn request_device_as(
     if input.public_key == node.key().public() {
         return Err(Error::bad_request("the account key cannot be a device key"));
     }
+    // From reading the requests to writing them back: a command of the CLI waits for another one, and the node that
+    // serves never stalls on a holder that is alive.
+    let Some(_requests) = node.store().lock_device_requests(!node.is_serving())? else {
+        return Err(Error::new(
+            ErrorKind::Unavailable,
+            "the device requests are being changed by a command on this node; try again in a moment",
+        ));
+    };
     let own = open_requests(node, &scope);
     let first = own.iter().find(|one| one.public_key == input.public_key);
     let record = DeviceRequestRecord {
