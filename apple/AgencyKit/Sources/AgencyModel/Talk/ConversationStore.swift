@@ -214,17 +214,19 @@ public final class ConversationStore {
         signer != nil && !isSigning && !MessageBody.trimmed(draft).isEmpty && textProblem == nil
     }
 
-    /// Signs what is written (Face ID, in the app), keeps it in the outbox, empties the composer, and has the outbox send it. A message that could not be signed or kept
-    /// leaves the words where they are, and says why.
+    /// Signs what is written (Face ID, in the app), keeps it in the outbox, empties the composer when it still holds what was signed, and has the outbox send it.
+    /// A message that could not be signed or kept leaves the words where they are, and says why.
     public func send() async {
         guard let signer, canSend else { return }
         sendFailure = nil
         isSigning = true
         defer { isSigning = false }
+        let written = draft
         do {
-            let signed = try await signer.sign(DraftMessage(org: org, team: team, talkWith: talkWith, agentLabel: label, text: draft))
+            let signed = try await signer.sign(DraftMessage(org: org, team: team, talkWith: talkWith, agentLabel: label, text: written))
             try outbox.keep(PendingMessage(signed: signed, agentLabel: label, createdAt: now()))
-            draft = ""
+            // Words that were put in the composer while Face ID was asked are the owner's, not the signed ones: they stay.
+            if MessageBody.isIdentical(draft, written) { draft = "" }
         } catch {
             sendFailure = Self.words(for: error)
             if case NodeError.sessionExpired = error { needsSignIn = true }
@@ -234,10 +236,11 @@ public final class ConversationStore {
         await refresh()
     }
 
-    /// Lets go of a kept message the node refused for good: its words come back to the composer, in front of what has been written since.
+    /// Lets go of a kept message the node refused for good: its words come back to the composer, in front of what has been written since. Not while a message
+    /// is being signed: the composer is the one that is signed, and words put in front of it would be sent with it or cleared with it.
     @discardableResult
     public func discard(_ id: String) -> Bool {
-        guard let kept = outbox.entries(org: org, team: team, talkWith: talkWith).first(where: { $0.id == id }), outbox.discard(id) else { return false }
+        guard !isSigning, let kept = outbox.entries(org: org, team: team, talkWith: talkWith).first(where: { $0.id == id }), outbox.discard(id) else { return false }
         draft = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? kept.text : "\(kept.text)\n\n\(draft)"
         return true
     }
