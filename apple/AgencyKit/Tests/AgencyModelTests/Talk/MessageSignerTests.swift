@@ -22,6 +22,13 @@ struct MessageSignerTests {
         DeviceMessageSigner(poster: node, signer: signer, randomBytes: { (0..<16).map(UInt8.init) }, clock: clock)
     }
 
+    @Test("the message signer says where its key is kept as the key's signer says it: a key in memory is a file's, the enclave's is hardware's")
+    func saysTheSignersCustody() throws {
+        #expect(make().custody == .hardware)
+        let inMemory = DeviceMessageSigner(poster: node, signer: try SoftwareP256Signer(rawPrivateKey: Data(repeating: 7, count: 32)), randomBytes: { (0..<16).map(UInt8.init) })
+        #expect(inMemory.custody == .file)
+    }
+
     @Test("a message is made from the draft: the words trimmed, an id from the randomness, the node's time and the account, and signed by this device under the message kind")
     func signsTheDraft() async throws {
         let signed = try await make().sign(draft(inReplyTo: "r-7f3a"))

@@ -1,4 +1,5 @@
 import AgencyAPI
+import AgencyProtocol
 import Foundation
 
 extension TalkStore {
@@ -20,9 +21,9 @@ extension PendingMessage {
 }
 
 extension TalkAccess {
-    /// Whether the owner may write to `agent` from this phone: without a key nothing is signed, and otherwise the team's node decides by the custody of
-    /// the key.
-    public static func resolve(_ agent: TalkableAgent, hasKey: Bool, deviceCustody: KeyCustody) -> TalkAccess {
-        hasKey ? TalkAccess(agent, deviceCustody: deviceCustody) : .noKey
+    /// Whether the owner may write to `agent` from this phone: without a key (`nil` custody) nothing is signed, and otherwise the team's node decides by the
+    /// custody of the key.
+    public static func resolve(_ agent: TalkableAgent, deviceCustody: Custody?) -> TalkAccess {
+        deviceCustody.map { TalkAccess(agent, deviceCustody: $0) } ?? .noKey
     }
 }

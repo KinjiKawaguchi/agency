@@ -108,6 +108,7 @@ private final class RemovalPoster: DeviceChangePoster, @unchecked Sendable {
 }
 
 private final class ReasonSigner: DeviceSigner, @unchecked Sendable {
+    var custody: Custody { .hardware }
     private let lock = NSLock()
     private var _reasons: [String] = []
     var publicKey: DevicePublicKey { Keys.own.publicKey }

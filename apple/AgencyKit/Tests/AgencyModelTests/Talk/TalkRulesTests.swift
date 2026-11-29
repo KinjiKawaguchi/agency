@@ -58,9 +58,11 @@ struct TalkRulesTests {
     func access() throws {
         let takes = try JSONDecoder().decode(TalkableAgent.self, from: Data(agentJSON(team: "app", talkWith: "lead").utf8))
         let browser = try JSONDecoder().decode(TalkableAgent.self, from: Data(agentJSON(team: "app", talkWith: "lead", custody: #"["browser"]"#).utf8))
-        #expect(TalkAccess.resolve(takes, hasKey: false, deviceCustody: .hardware) == .noKey)
-        #expect(TalkAccess.resolve(takes, hasKey: true, deviceCustody: .hardware) == .allowed)
-        #expect(TalkAccess.resolve(browser, hasKey: true, deviceCustody: .hardware) == .notFromThisDevice)
+        #expect(TalkAccess.resolve(takes, deviceCustody: nil) == .noKey)
+        #expect(TalkAccess.resolve(takes, deviceCustody: .hardware) == .allowed)
+        #expect(TalkAccess.resolve(browser, deviceCustody: .hardware) == .notFromThisDevice)
+        #expect(TalkAccess.resolve(takes, deviceCustody: .file) == .notFromThisDevice, "the key's own custody decides, not the word hardware")
+        #expect(TalkAccess.resolve(takes, deviceCustody: .unknown) == .notFromThisDevice)
     }
 
     // MARK: A run with no window

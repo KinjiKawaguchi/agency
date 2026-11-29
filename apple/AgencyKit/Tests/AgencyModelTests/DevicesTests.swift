@@ -92,6 +92,7 @@ private final class FakePoster: DeviceChangePoster, @unchecked Sendable {
 }
 
 private final class RecordingSigner: DeviceSigner, @unchecked Sendable {
+    var custody: Custody { .hardware }
     let inner = try! SoftwareP256Signer(rawPrivateKey: Data(repeating: 0x0b, count: 32))
     private let lock = NSLock()
     private var _reasons: [String] = []

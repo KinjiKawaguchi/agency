@@ -75,6 +75,10 @@ public protocol DeviceSigner: Sendable {
     /// This device's public key as the protocol writes it (`p256:...`).
     var publicKey: DevicePublicKey { get }
 
+    /// Where this key is kept, which is what the device says of it when it asks to be added and what a team's node orders it by. It is the signer's
+    /// to say: nothing else claims `hardware` for a key.
+    var custody: Custody { get }
+
     /// Signs `text`. `reason` is what the person is shown when they are asked to confirm.
     /// - Returns: the 64 raw bytes of the signature.
     func sign(_ text: Data, reason: String) async throws -> Data
@@ -108,6 +112,9 @@ public struct SoftwareP256Signer: DeviceSigner {
     public init(rawPrivateKey: Data) throws {
         self.init(key: try P256.Signing.PrivateKey(rawRepresentation: rawPrivateKey))
     }
+
+    /// A key in memory is no more than a file's: it makes no claim of hardware.
+    public var custody: Custody { .file }
 
     public func sign(_ text: Data, reason: String) async throws -> Data {
         try P256.Signing.PrivateKey(rawRepresentation: rawPrivateKey).signature(for: text).rawRepresentation
