@@ -74,6 +74,8 @@ struct ShownLabelsGuardTests {
             "shown where the entry is decoded (`@ShownText` of `ConversationItem.Candidate`)",
         "AgencyKit/Sources/AgencyAPI/NodeError.swift:NodeError.case http.message":
             "shown where the error is made from a refusal (`NodeClient.refusalText`); the other places that make one pass the app's own words",
+        "AgencyKit/Sources/AgencyAPI/NodeError.swift:NodeError.case busy.message":
+            "shown where the error is made from a refusal (`NodeClient.refusalText`), the same text `http` carries",
     ]
 
     private static let sentBack: [String: (twin: String, why: String)] = [

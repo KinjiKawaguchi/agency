@@ -460,6 +460,40 @@ struct DecisionOutboxTests {
         #expect([1, 2, 3, 4, 5, 9].map(SendFailure.delay(afterAttempts:)) == [5, 15, 60, 300, 300, 300])
     }
 
+    @Test("a wait the node asked for is carried by the failure, and the reason is the node's words or its status")
+    func busyClassification() {
+        #expect(SendFailure.of(NodeError.busy(status: 503, message: "full", retryAfter: 90)) == .retry(reason: "full", after: 90))
+        #expect(SendFailure.of(NodeError.busy(status: 429, message: nil, retryAfter: 7)) == .retry(reason: "HTTP 429", after: 7))
+        #expect(SendFailure.retry(reason: "x", after: 90) != SendFailure.retry(reason: "x"), "a wait asked for is part of the failure")
+        #expect(DeskStore.reason(NodeError.busy(status: 503, message: "full", retryAfter: 90)) == "full")
+        #expect(DeskStore.reason(NodeError.busy(status: 503, message: nil, retryAfter: 90)) == "HTTP 503")
+    }
+
+    @Test("the wait after a failed try is the node's when it is longer than the backoff, never more than an hour, and the backoff otherwise")
+    func waitAsked() {
+        #expect(SendFailure.wait(afterAttempts: 1, asked: nil) == 5)
+        #expect(SendFailure.wait(afterAttempts: 1, asked: 90) == 90, "longer than the backoff")
+        #expect(SendFailure.wait(afterAttempts: 1, asked: 1) == 5, "shorter: the backoff stands")
+        #expect(SendFailure.wait(afterAttempts: 1, asked: 0) == 5)
+        #expect(SendFailure.wait(afterAttempts: 5, asked: 90) == 300, "the backoff of the fifth try is longer than that")
+        #expect(SendFailure.wait(afterAttempts: 1, asked: 999_999) == 3600, "at most an hour")
+        #expect(SendFailure.longestWait == 3600)
+    }
+
+    @Test("a decision the node could not keep now and asked to wait for is sent again after that wait, and not sooner")
+    func retryAfter() async throws {
+        let (outbox, submitter, _) = outbox([failing(NodeError.busy(status: 503, message: "full", retryAfter: 90)), took])
+        try outbox.keep(decision(1))
+        await outbox.flush()
+        #expect(outbox.entries[0].attempts == 1 && outbox.nextDue == clock.now.addingTimeInterval(90))
+        clock.advance(89)
+        await outbox.flush()
+        #expect(submitter.sent.count == 1, "not before the node's wait is over")
+        clock.advance(1)
+        await outbox.flush()
+        #expect(outbox.entries.isEmpty && submitter.sent.count == 2)
+    }
+
     @Test("the entry that is kept is what is sent, field for field")
     func roundTrip() throws {
         let entry = decision(1)

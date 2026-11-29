@@ -354,8 +354,24 @@ public actor NodeClient {
         case 200..<300:
             return response
         default:
-            throw NodeError.http(status: response.status, message: Self.refusalText(response))
+            throw Self.failure(response, isWrite: request.method != "GET")
         }
+    }
+
+    /// The error a failed answer comes to. A write that failed in a way another try may mend, and that said how long to wait, carries the wait:
+    /// the apps' kept decisions are sent again after it. A read is asked again by `RetryPolicy`, whatever the node says, so it carries none.
+    static func failure(_ response: HTTPResponse, isWrite: Bool) -> NodeError {
+        let message = refusalText(response)
+        guard isWrite, NodeError.isBusy(status: response.status), let wait = retryAfter(response) else {
+            return .http(status: response.status, message: message)
+        }
+        return .busy(status: response.status, message: message, retryAfter: wait)
+    }
+
+    /// `Retry-After` as whole seconds. A date, a sign, a fraction or nothing is no wait: the node's own backoff stands.
+    static func retryAfter(_ response: HTTPResponse) -> TimeInterval? {
+        guard let raw = response.headers["retry-after"], !raw.isEmpty, raw.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return TimeInterval(raw)
     }
 
     private func decode<Answer: Decodable>(_ response: HTTPResponse) throws -> Answer {

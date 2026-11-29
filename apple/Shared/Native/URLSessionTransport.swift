@@ -31,7 +31,9 @@ final class URLSessionTransport: NSObject, HTTPTransport, URLSessionTaskDelegate
         for (name, value) in request.headers { urlRequest.setValue(value, forHTTPHeaderField: name) }
         let (data, response) = try await session.data(for: urlRequest)
         guard let http = response as? HTTPURLResponse else { throw NodeError.unreadable("not an HTTP answer") }
-        return HTTPResponse(status: http.statusCode, body: data)
+        var headers: [String: String] = [:]
+        if let wait = http.value(forHTTPHeaderField: "Retry-After") { headers["retry-after"] = wait }
+        return HTTPResponse(status: http.statusCode, body: data, headers: headers)
     }
 
     func urlSession(
