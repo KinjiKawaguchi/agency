@@ -41,7 +41,7 @@ use std::path::{Path, PathBuf};
 #[derive(Parser)]
 #[command(
     name = "agency",
-    version,
+    version = agency_node::build_info::VERSION_LINE,
     about = "Agency's node: runs organizations of AI agents and people across many machines"
 )]
 struct Cli {

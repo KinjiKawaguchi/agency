@@ -933,13 +933,15 @@ A web view in the iOS app cannot use passkeys for the Access team domain, so the
 What a node says about itself, so that an app or another node can check what it speaks before relying on something new. The rules for what may change, and what each contract's rollout is, are in [compatibility.md](compatibility.md); this is the wire shape.
 
 ```
-About        { node: string, contracts: Contracts, capabilities: string[], oldestApp?: { [platform]: string } }
+About        { node: string, contracts: Contracts, capabilities: string[], oldestApp?: { [platform]: string }, build?: Build }
+Build        { commit: string, dirty: boolean }
 Contracts    { federation: number[], signedText: number[], runtime: number[], clientApi: { current: number, oldest: number } }
 ```
 
 - `node` is the node's release, `MAJOR.MINOR.PATCH`. `contracts` lists, for each contract, the versions this release speaks (two at once during an overlap); `clientApi` is the version it serves and the oldest it still serves.
 - `capabilities` are **strings**, so that a reader ignores a name it does not know (a newer node may list one). The names this release knows, and what each means, are in the table of compatibility.md ("Capabilities"); they start at what came after the first release. A test fails when an optional field is added to the org definition without one.
 - `oldestApp` (per platform, `ios` or `macos`) is the oldest app version the node serves, and is **absent while the node sets no floor**, which is until a breaking Client API change needs one. `GET /api/about` may carry it; the federation answer never does.
+- `build` is the short commit the node's binary was built from (`commit`, as git writes it) and whether the tree had uncommitted changes (`dirty`). It is **absent when the build did not know its commit**. `GET /api/about` may carry it; the federation answer never does, so a peer learns the release and not the exact commit.
 - Readers ignore fields they do not know in an `About`. A node keeps an answer only within limits: at most 64 entries in a list (versions of a contract, capabilities, platforms) and at most 64 characters, without control characters, in any text of it.
 - A node keeps what it reads of each of the org's other nodes in `about/<org>.json` of its data directory, with when it read it and, if the last try failed, why (see compatibility.md, "Discovery", for when it reads again).
 - `GET /api/about` is admitted like any Client API read. `GET /fed/v1/orgs/<org>/about` is a member's signed read of the org (checked as in "Signed reads", against that org's members, which is why the path names the org), so a stranger cannot learn a node's version. The shared sample is `testdata/about.sample.json`.
