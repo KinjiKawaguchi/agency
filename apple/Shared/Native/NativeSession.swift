@@ -117,7 +117,7 @@ final class NativeSession {
         let deviceSigner: (any DeskSigner)? = signer.map { DeviceDecisionSigner(poster: client, signer: $0, sent: sent) }
         desk = DeskStore(
             source: cached,
-            signer: deviceSigner ?? NoKeySigner(),
+            signer: deviceSigner ?? NoKeySigner(message: unusable == nil ? Ja.Key.noKey(.platform) : Ja.Key.Unusable.cannotDecide),
             outbox: outbox,
             storage: DraftDefaultsStorage(host: homeNode.host),
             afterSend: { await cache.invalidate() },
@@ -273,11 +273,15 @@ private struct RegisteredPush: Equatable {
 
 /// Stands in for the signer when this phone has no key: the desk can be read and nothing can be decided.
 private struct NoKeySigner: DeskSigner {
+    /// Why nothing can be decided: there is no key to make, or the stored key cannot be used now.
+    let message: String
+
     func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
-        throw NoKeyError()
+        throw NoKeyError(message: message)
     }
 }
 
 private struct NoKeyError: Error, LocalizedError {
-    var errorDescription: String? { Ja.Key.noKey(.platform) }
+    let message: String
+    var errorDescription: String? { message }
 }
