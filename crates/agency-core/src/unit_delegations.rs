@@ -8,17 +8,31 @@ use agency_proto::unit_keys::Delegation;
 use agency_proto::Id;
 
 /// Makes a new sequencer key on this node and names it in a version: the key the root's node marks unit-signed
-/// versions with from then on. A key named before is replaced, and its file stays until the owner removes it.
+/// versions with from then on. The key named before is removed once the new version is written, and the new key is
+/// removed when the version is not, so that this node keeps only the key a version names.
 pub fn set_sequencer_key(node: &Node, org: &Id) -> Result<SignedOrg> {
     root_only(node, org)?;
-    let key = node
-        .sequencer_keys()
+    let keys = node.sequencer_keys();
+    let key = keys
         .create(org)
         .map_err(|reason| Error::new(ErrorKind::Conflict, reason))?;
-    amend(node, org, |body| {
-        body.root.sequencer = Some(key);
+    let mut replaced = None;
+    let written = amend(node, org, |body| {
+        replaced = body.root.sequencer.replace(key.clone());
         Ok(())
-    })
+    });
+    match &written {
+        // A key that cannot be removed now stays: it names nothing, and the next set tries the key it names.
+        Ok(_) => {
+            if let Some(old) = replaced {
+                let _ = keys.remove(org, &old);
+            }
+        }
+        Err(_) => {
+            let _ = keys.remove(org, &key);
+        }
+    }
+    written
 }
 
 /// Gives the key in `delegation` its unit, or changes the delegation that unit has.

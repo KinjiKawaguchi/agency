@@ -82,11 +82,32 @@ impl SequencerKeys for FileSequencerKeys {
     fn sign(&self, org: &Id, key: &PublicKey, message: &[u8]) -> Result<String, String> {
         Ok(self.keys.read(org, key)?.sign(message))
     }
+
+    fn remove(&self, org: &Id, key: &PublicKey) -> Result<(), String> {
+        RootKeys::forget(&self.keys, org, key)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_removed_key_is_gone_and_another_stays() {
+        let dir =
+            std::env::temp_dir().join(format!("agency-sequencer-remove-{}", std::process::id()));
+        let org = Id::parse("acme").unwrap();
+        let keys = FileSequencerKeys::new(&dir, true);
+        let (old, new) = (keys.create(&org).unwrap(), keys.create(&org).unwrap());
+        keys.remove(&org, &old).unwrap();
+        assert!(!keys.holds(&org, &old) && keys.holds(&org, &new));
+        assert_eq!(
+            keys.remove(&org, &old),
+            Ok(()),
+            "nothing to remove is no error"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn only_one_asks_for_files() {

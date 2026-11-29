@@ -3,7 +3,8 @@
 //! with them without asking anyone: this store has no presence prompt, and reads a seed only to sign. The
 //! keychain lets only the binary that made an item read it without its own prompt, so another program of the same
 //! OS user (a script, `security`) gets that prompt, which a file's mode cannot give.
-use crate::keychain_root_keys::{name, SecretStore};
+use crate::keychain_root_keys::{name, SecretStore, WOULD_ASK};
+use crate::sequencer_keys::IN_FILES_SETTING;
 use agency_core::ports::SequencerKeys;
 use agency_proto::{AccountKey, Id, PublicKey};
 
@@ -19,12 +20,41 @@ impl KeychainSequencerKeys {
         Self { store }
     }
 
-    /// The login keychain.
+    /// The login keychain, read without ever asking: the node reads the key on its own, from a handler that holds an
+    /// org's versions, and a question on the owner's screen would keep them held until somebody answered it.
     #[cfg(target_os = "macos")]
     pub fn login() -> Self {
         Self::new(Box::new(
-            crate::keychain_root_keys::macos::LoginKeychain::under(SERVICE),
+            crate::keychain_root_keys::macos::LoginKeychain::unattended_under(SERVICE),
         ))
+    }
+
+    /// The key's seed, read only if the keychain gives it without asking, and only if it is the key asked for.
+    fn read(&self, org: &Id, key: &PublicKey) -> Result<AccountKey, String> {
+        if !self.store.has(&name(org, key))? {
+            return Err(format!(
+                "no sequencer key of {org} with fingerprint {}",
+                key.fingerprint()
+            ));
+        }
+        let raw = self.store.get(&name(org, key)).map_err(|why| {
+            if why.starts_with(WOULD_ASK) {
+                format!(
+                    "{why}; it asks again whenever the program was rebuilt or updated since it made the key: \
+                     run `agency sequencer-key-set --org {org}` again, which makes a key this program made itself"
+                )
+            } else {
+                why
+            }
+        })?;
+        let text = String::from_utf8(raw)
+            .map_err(|_| "the keychain item is not a sequencer key".to_owned())?;
+        let secret = AccountKey::from_encoded(text.trim())
+            .ok_or("the keychain item is not a sequencer key")?;
+        if &secret.public() != key {
+            return Err("the keychain item holds another key".into());
+        }
+        Ok(secret)
     }
 }
 
@@ -44,21 +74,21 @@ impl SequencerKeys for KeychainSequencerKeys {
     }
 
     fn sign(&self, org: &Id, key: &PublicKey, message: &[u8]) -> Result<String, String> {
-        if !self.store.has(&name(org, key))? {
-            return Err(format!(
-                "no sequencer key of {org} with fingerprint {}",
-                key.fingerprint()
-            ));
-        }
-        let raw = self.store.get(&name(org, key))?;
-        let text = String::from_utf8(raw)
-            .map_err(|_| "the keychain item is not a sequencer key".to_owned())?;
-        let secret = AccountKey::from_encoded(text.trim())
-            .ok_or("the keychain item is not a sequencer key")?;
-        if &secret.public() != key {
-            return Err("the keychain item holds another key".into());
-        }
-        Ok(secret.sign(message))
+        Ok(self.read(org, key)?.sign(message))
+    }
+
+    fn remove(&self, org: &Id, key: &PublicKey) -> Result<(), String> {
+        self.store.delete(&name(org, key))
+    }
+
+    fn check_readable(&self, org: &Id, key: &PublicKey) -> Result<(), String> {
+        self.read(org, key).map(|_| ())
+    }
+
+    fn absence_hint(&self) -> String {
+        format!(
+            "; a key made with {IN_FILES_SETTING}=1 is kept in a file, which this node reads only when it runs with {IN_FILES_SETTING}=1 again"
+        )
     }
 }
 
@@ -150,6 +180,26 @@ mod tests {
         }
     }
 
+    /// A keychain that would ask the owner before it gives the item, and was told not to: `has` answers, `get` says why not.
+    struct WouldAsk(Service);
+
+    impl SecretStore for WouldAsk {
+        fn put(&self, item: &str, secret: &[u8]) -> Result<(), String> {
+            self.0.put(item, secret)
+        }
+        fn has(&self, item: &str) -> Result<bool, String> {
+            self.0.has(item)
+        }
+        fn get(&self, _: &str) -> Result<Vec<u8>, String> {
+            Err(format!(
+                "{WOULD_ASK} before giving this program the key (User interaction is not allowed.)"
+            ))
+        }
+        fn delete(&self, item: &str) -> Result<(), String> {
+            self.0.delete(item)
+        }
+    }
+
     struct Yes;
     impl Presence for Yes {
         fn confirm(&self, _: &str) -> Result<(), String> {
@@ -234,9 +284,92 @@ mod tests {
     }
 
     #[test]
+    fn a_key_the_keychain_would_ask_for_fails_at_once_and_says_what_mends_it() {
+        let keychain = Keychain::default();
+        let keys = KeychainSequencerKeys::new(Box::new(WouldAsk(keychain.under(SERVICE))));
+        let key = keys.create(&acme()).unwrap();
+        assert!(keys.holds(&acme(), &key), "finding the key asks nothing");
+        for why in [
+            keys.check_readable(&acme(), &key).unwrap_err(),
+            keys.sign(&acme(), &key, b"mark").unwrap_err(),
+        ] {
+            assert!(why.contains("interaction is not allowed"), "{why}");
+            assert!(
+                why.contains("agency sequencer-key-set --org acme"),
+                "it says what to do: {why}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_key_is_readable_when_the_keychain_gives_it_without_asking() {
+        let keychain = Keychain::default();
+        let keys = KeychainSequencerKeys::new(Box::new(keychain.under(SERVICE)));
+        let key = keys.create(&acme()).unwrap();
+        assert_eq!(keys.check_readable(&acme(), &key), Ok(()));
+        assert!(keys
+            .check_readable(&acme(), &AccountKey::generate().public())
+            .is_err());
+    }
+
+    #[test]
+    fn a_removed_key_is_gone_and_another_is_not_touched() {
+        let keychain = Keychain::default();
+        let keys = KeychainSequencerKeys::new(Box::new(keychain.under(SERVICE)));
+        let (old, new) = (keys.create(&acme()).unwrap(), keys.create(&acme()).unwrap());
+        keys.remove(&acme(), &old).unwrap();
+        assert!(!keys.holds(&acme(), &old) && keys.holds(&acme(), &new));
+        assert_eq!(
+            keys.remove(&acme(), &old),
+            Ok(()),
+            "nothing to remove is no error"
+        );
+    }
+
+    #[test]
+    fn a_missing_key_says_where_a_key_made_in_a_file_is_found() {
+        let keys = KeychainSequencerKeys::new(Box::new(Keychain::default().under(SERVICE)));
+        assert!(keys.absence_hint().contains(IN_FILES_SETTING));
+    }
+
+    #[test]
     fn the_services_are_two_names() {
         assert_ne!(SERVICE, keychain_root_keys::SERVICE);
         assert_eq!(SERVICE, "agency sequencer key");
+    }
+
+    /// By hand, on a Mac, with two builds of this test program: what the keychain does for a key another build made
+    /// (as after an update). Set `AGENCY_KEYCHAIN_PROBE` to `make` (makes a key and writes its name to the file
+    /// `AGENCY_KEYCHAIN_PROBE_FILE`), `probe` (says what finding the key and reading it do, and how long they take;
+    /// give it a time limit, in case the keychain does ask) or `clean` (removes the key), each run by the build the
+    /// phase names.
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore]
+    fn the_login_keychain_for_a_key_another_build_made() {
+        let (Ok(phase), Ok(file)) = (
+            std::env::var("AGENCY_KEYCHAIN_PROBE"),
+            std::env::var("AGENCY_KEYCHAIN_PROBE_FILE"),
+        ) else {
+            return;
+        };
+        let keys = KeychainSequencerKeys::login();
+        let read_key = || {
+            PublicKey::try_from(std::fs::read_to_string(&file).unwrap().trim().to_owned()).unwrap()
+        };
+        match phase.as_str() {
+            "make" => std::fs::write(&file, keys.create(&acme()).unwrap().encoded()).unwrap(),
+            "probe" => {
+                let key = read_key();
+                let started = std::time::Instant::now();
+                println!("holds: {}", keys.holds(&acme(), &key));
+                println!("after holds: {:?}", started.elapsed());
+                println!("check_readable: {:?}", keys.check_readable(&acme(), &key));
+                println!("after check_readable: {:?}", started.elapsed());
+            }
+            "clean" => keys.remove(&acme(), &read_key()).unwrap(),
+            other => panic!("AGENCY_KEYCHAIN_PROBE is make, probe or clean, not {other}"),
+        }
     }
 
     /// Against the real login keychain, by hand, on a Mac: `cargo test -p agency-adapters --
@@ -256,6 +389,11 @@ mod tests {
         assert!(keys.holds(&org, &key));
         let signature = keys.sign(&org, &key, b"mark").unwrap();
         assert!(key.verify(b"mark", &signature));
+        assert!(
+            security_framework::os::macos::keychain::SecKeychain::user_interaction_allowed()
+                .unwrap(),
+            "the read that must not ask puts the keychain's questions back when it ends"
+        );
         LoginKeychain::under(SERVICE)
             .delete(&name(&org, &key))
             .unwrap();

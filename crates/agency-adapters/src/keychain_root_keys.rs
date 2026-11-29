@@ -10,6 +10,9 @@ use agency_proto::{AccountKey, Id, PublicKey};
 /// The keychain service the items are kept under; each item's account is `<org>/<fingerprint>`.
 pub const SERVICE: &str = "agency root key";
 
+/// How an error of an unattended read begins when the keychain would have asked the owner before giving the item.
+pub const WOULD_ASK: &str = "the keychain would ask";
+
 /// Where the seeds are kept: the login keychain, or a stand-in in tests.
 pub trait SecretStore: Send + Sync {
     fn put(&self, name: &str, secret: &[u8]) -> Result<(), String>;
@@ -132,12 +135,13 @@ impl RootKeys for KeychainRootKeys {
 
 #[cfg(target_os = "macos")]
 pub(crate) mod macos {
-    use super::{Presence, SecretStore};
+    use super::{Presence, SecretStore, WOULD_ASK};
     use block2::RcBlock;
     use objc2::runtime::Bool;
     use objc2_foundation::{NSError, NSString};
     use objc2_local_authentication::{LAContext, LAPolicy};
     use security_framework::item::{ItemClass, ItemSearchOptions};
+    use security_framework::os::macos::keychain::{KeychainUserInteractionLock, SecKeychain};
     use security_framework::passwords::{
         delete_generic_password, get_generic_password, set_generic_password,
     };
@@ -146,16 +150,52 @@ pub(crate) mod macos {
 
     /// `errSecItemNotFound`: the keychain answered, and holds no such item.
     const ITEM_NOT_FOUND: i32 = -25300;
+    /// `errSecInteractionNotAllowed`: the keychain would have asked the owner, and was told not to.
+    const INTERACTION_NOT_ALLOWED: i32 = -25308;
+    /// `errSecAuthFailed`: what a read that would have asked answers, when the question is switched off, for an item
+    /// another build of the program made (measured on a Mac, with two builds).
+    const AUTH_FAILED: i32 = -25293;
 
     /// The login keychain's generic passwords of one service: a store of root keys and a store of sequencer keys
     /// are told apart by it, so an item of one is never found as an item of the other.
     pub struct LoginKeychain {
         service: &'static str,
+        is_asking_allowed: bool,
     }
 
     impl LoginKeychain {
+        /// A keychain that may ask the owner before it gives an item (as it does the first time a rebuilt or updated
+        /// program reads an item an older one made): for what a person is at the machine for.
         pub const fn under(service: &'static str) -> Self {
-            Self { service }
+            Self {
+                service,
+                is_asking_allowed: true,
+            }
+        }
+
+        /// A keychain that never puts its question on the owner's screen or waits for an answer: a read that would
+        /// ask fails at once with an error that begins `WOULD_ASK`. For what the node reads on its own.
+        pub const fn unattended_under(service: &'static str) -> Self {
+            Self {
+                service,
+                is_asking_allowed: false,
+            }
+        }
+    }
+
+    impl LoginKeychain {
+        /// For the length of a read or a removal: user interaction is off when this keychain never asks, and on again
+        /// when the returned lock drops. It is a setting of this process, so what another store that may ask does in
+        /// the same moment would fail instead of asking.
+        fn quiet(&self) -> Result<Option<KeychainUserInteractionLock>, String> {
+            if self.is_asking_allowed {
+                return Ok(None);
+            }
+            SecKeychain::disable_user_interaction()
+                .map(Some)
+                .map_err(|error| {
+                    format!("the keychain's question could not be turned off: {error}")
+                })
         }
     }
 
@@ -186,12 +226,22 @@ pub(crate) mod macos {
         }
 
         fn get(&self, name: &str) -> Result<Vec<u8>, String> {
+            let _quiet = self.quiet()?;
             get_generic_password(self.service, name).map_err(|error| {
-                format!("the keychain did not give the key (was its question refused?): {error}")
+                let would_ask = error.code() == INTERACTION_NOT_ALLOWED
+                    || (!self.is_asking_allowed && error.code() == AUTH_FAILED);
+                if would_ask {
+                    format!(
+                        "{WOULD_ASK} before giving this program the key, and this read waits for nobody ({error})"
+                    )
+                } else {
+                    format!("the keychain did not give the key (was its question refused?): {error}")
+                }
             })
         }
 
         fn delete(&self, name: &str) -> Result<(), String> {
+            let _quiet = self.quiet()?;
             match delete_generic_password(self.service, name) {
                 Ok(()) => Ok(()),
                 Err(error) if error.code() == ITEM_NOT_FOUND => Ok(()),
