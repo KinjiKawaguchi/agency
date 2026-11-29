@@ -21,11 +21,11 @@ struct ConversationStoreTests {
         node.conversationAnswer = .success(sample)
     }
 
-    private func store(signed: Bool = true, key: (any DeviceSigner)? = nil, drafts: (any TalkDraftStorage)? = nil, talkWith: String = "lead") -> ConversationStore {
+    private func store(signed: Bool = true, key: (any DeviceSigner)? = nil, drafts: (any TalkDraftStorage)? = nil, talkWith: String = "lead", idSeed: UInt8 = 0) -> ConversationStore {
         let outbox = MessageOutbox(storage: storage, submitter: node, now: { [clock] in clock.now })
         return ConversationStore(
             org: "acme", team: "app", talkWith: talkWith, agentLabel: "Lead", source: node, outbox: outbox,
-            signer: signed ? DeviceMessageSigner(poster: node, signer: key ?? signer, randomBytes: { (0..<16).map(UInt8.init) }, clock: { [clock] in clock.now }) : nil,
+            signer: signed ? DeviceMessageSigner(poster: node, signer: key ?? signer, randomBytes: { (0..<16).map { UInt8($0) &+ idSeed } }, clock: { [clock] in clock.now }) : nil,
             drafts: drafts ?? self.drafts, retry: .never, now: { [clock] in clock.now }
         )
     }
@@ -201,6 +201,44 @@ struct ConversationStoreTests {
         await second.value
         #expect(gate.arrived == 1 && signer.reasons.count == 1)
         #expect(node.submitted.count == 1 && store.draft.isEmpty && !store.isSigning)
+    }
+
+    @Test("words put in the composer while Face ID is asked stay: only what was signed is cleared, and only when the composer still holds it")
+    func wordsTypedWhileSigning() async {
+        let gate = GatedMessageSigner(inner: signer)
+        let store = store(key: gate)
+        await store.refresh()
+        store.draft = "hello"
+        let sending = Task { await store.send() }
+        for _ in 0..<1000 where gate.arrived == 0 { await Task.yield() }
+        store.draft = "hello, and another thing"
+        gate.release()
+        await sending.value
+        #expect(node.submitted.map(\.message.text) == ["hello"], "what was signed is what was in the composer when it was asked")
+        #expect(store.draft == "hello, and another thing", "the words put there meanwhile are not cleared with the ones signed")
+    }
+
+    @Test("a kept message cannot be discarded while another is signed, and can be once it is kept")
+    func discardWaitsForSigning() async throws {
+        node.submitAnswers = [.failure(NodeError.http(status: 409, message: "only the owner writes"))]
+        let first = store()
+        await first.refresh()
+        first.draft = "first"
+        await first.send()
+        let refused = try #require(first.keptMessages.first)
+        #expect(refused.isFinallyRefused)
+        // The same kept messages, and a key that waits for the owner's face.
+        let gate = GatedMessageSigner(inner: signer)
+        let store = store(key: gate, idSeed: 100)
+        await store.refresh()
+        store.draft = "next"
+        let sending = Task { await store.send() }
+        for _ in 0..<1000 where gate.arrived == 0 { await Task.yield() }
+        #expect(!store.discard(refused.id) && store.keptMessages.map(\.id) == [refused.id] && store.draft == "next", "nothing is let go of or put in front of the words that are signed")
+        gate.release()
+        await sending.value
+        let discarded = store.discard(refused.id)
+        #expect(discarded && store.draft == "first", Comment(rawValue: "once the message is kept, the discard works: \(discarded) draft=\(store.draft.debugDescription)"))
     }
 
     @Test("a message that could not be kept leaves the words in the composer and says why")
