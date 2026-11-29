@@ -30,7 +30,8 @@ pub struct KeychainRootKeys {
     presence: Box<dyn Presence>,
 }
 
-fn name(org: &Id, key: &PublicKey) -> String {
+/// The name of a key's item in the keychain; the sequencer keys' items are named the same, under a service of their own.
+pub(crate) fn name(org: &Id, key: &PublicKey) -> String {
     format!("{org}/{}", key.fingerprint())
 }
 
@@ -42,7 +43,10 @@ impl KeychainRootKeys {
     /// The login keychain, with Touch ID or the login password before each signature.
     #[cfg(target_os = "macos")]
     pub fn login() -> Self {
-        Self::new(Box::new(macos::LoginKeychain), Box::new(macos::DeviceOwner))
+        Self::new(
+            Box::new(macos::LoginKeychain::under(SERVICE)),
+            Box::new(macos::DeviceOwner),
+        )
     }
 }
 
@@ -127,8 +131,8 @@ impl RootKeys for KeychainRootKeys {
 }
 
 #[cfg(target_os = "macos")]
-mod macos {
-    use super::{Presence, SecretStore, SERVICE};
+pub(crate) mod macos {
+    use super::{Presence, SecretStore};
     use block2::RcBlock;
     use objc2::runtime::Bool;
     use objc2_foundation::{NSError, NSString};
@@ -143,19 +147,29 @@ mod macos {
     /// `errSecItemNotFound`: the keychain answered, and holds no such item.
     const ITEM_NOT_FOUND: i32 = -25300;
 
-    pub struct LoginKeychain;
+    /// The login keychain's generic passwords of one service: a store of root keys and a store of sequencer keys
+    /// are told apart by it, so an item of one is never found as an item of the other.
+    pub struct LoginKeychain {
+        service: &'static str,
+    }
+
+    impl LoginKeychain {
+        pub const fn under(service: &'static str) -> Self {
+            Self { service }
+        }
+    }
 
     impl SecretStore for LoginKeychain {
         fn put(&self, name: &str, secret: &[u8]) -> Result<(), String> {
-            set_generic_password(SERVICE, name, secret)
-                .map_err(|error| format!("the keychain did not keep the root key: {error}"))
+            set_generic_password(self.service, name, secret)
+                .map_err(|error| format!("the keychain did not keep the key: {error}"))
         }
 
         fn has(&self, name: &str) -> Result<bool, String> {
             let mut search = ItemSearchOptions::new();
             search
                 .class(ItemClass::generic_password())
-                .service(SERVICE)
+                .service(self.service)
                 .account(name)
                 .load_attributes(true)
                 .skip_authenticated_items(true)
@@ -172,18 +186,16 @@ mod macos {
         }
 
         fn get(&self, name: &str) -> Result<Vec<u8>, String> {
-            get_generic_password(SERVICE, name).map_err(|error| {
-                format!(
-                    "the keychain did not give the root key (was its question refused?): {error}"
-                )
+            get_generic_password(self.service, name).map_err(|error| {
+                format!("the keychain did not give the key (was its question refused?): {error}")
             })
         }
 
         fn delete(&self, name: &str) -> Result<(), String> {
-            match delete_generic_password(SERVICE, name) {
+            match delete_generic_password(self.service, name) {
                 Ok(()) => Ok(()),
                 Err(error) if error.code() == ITEM_NOT_FOUND => Ok(()),
-                Err(error) => Err(format!("the keychain did not remove the root key: {error}")),
+                Err(error) => Err(format!("the keychain did not remove the key: {error}")),
             }
         }
     }
@@ -398,7 +410,7 @@ mod tests {
     #[test]
     #[ignore]
     fn the_login_keychain_keeps_finds_and_forgets_an_item() {
-        let keychain = macos::LoginKeychain;
+        let keychain = macos::LoginKeychain::under(SERVICE);
         let name = format!("test/{}", AccountKey::generate().public().fingerprint());
         assert_eq!(keychain.has(&name), Ok(false));
         keychain.put(&name, b"seed").unwrap();

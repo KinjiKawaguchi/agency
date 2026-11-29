@@ -3,16 +3,38 @@
 //! other way round. The mark path is their only reader, and signs with them without asking anyone. They are never in
 //! the data directory, so no export or backup of it carries them.
 //!
-//! A file keeps other OS users out, not another program of the same OS user. So it is the default only on Linux;
-//! elsewhere a key is made in a file only when `AGENCY_SEQUENCER_KEYS_IN_FILES=1` says so (the macOS keychain item is
-//! agency#884).
+//! A file keeps other OS users out, not another program of the same OS user. So it is the default only on Linux. On
+//! macOS the default is an item of the login keychain (`keychain_sequencer_keys`), which the keychain lets only the
+//! binary that made it read without its own question; a file is made there only when
+//! `AGENCY_SEQUENCER_KEYS_IN_FILES=1` says so. Elsewhere a key is made in a file only on that setting too.
 use crate::root_keys::FileRootKeys;
 use agency_core::ports::{RootKeys, SequencerKeys};
 use agency_proto::{Id, PublicKey};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// The setting that allows the file store where it is not the default.
 pub const IN_FILES_SETTING: &str = "AGENCY_SEQUENCER_KEYS_IN_FILES";
+
+/// Whether the setting asks for files.
+fn is_files_setting_on() -> bool {
+    is_files_value(std::env::var_os(IN_FILES_SETTING).as_deref())
+}
+
+/// Only `1` asks for files: nothing else a person might write there turns a key kept by the system into a file.
+fn is_files_value(value: Option<&std::ffi::OsStr>) -> bool {
+    value.is_some_and(|value| value == "1")
+}
+
+/// Where this system keeps the sequencer keys unless told otherwise: the login keychain on macOS, unless the
+/// setting asks for files; files everywhere else.
+pub fn default_store() -> Arc<dyn SequencerKeys> {
+    #[cfg(target_os = "macos")]
+    if !is_files_setting_on() {
+        return Arc::new(crate::keychain_sequencer_keys::KeychainSequencerKeys::login());
+    }
+    Arc::new(FileSequencerKeys::at_default_dir())
+}
 
 pub struct FileSequencerKeys {
     keys: FileRootKeys,
@@ -30,8 +52,7 @@ impl FileSequencerKeys {
 
     /// Keys next to the root keys' directory, made there by default on Linux only.
     pub fn at_default_dir() -> Self {
-        let is_creating_allowed = cfg!(target_os = "linux")
-            || std::env::var_os(IN_FILES_SETTING).is_some_and(|value| value == "1");
+        let is_creating_allowed = cfg!(target_os = "linux") || is_files_setting_on();
         let keys = match FileRootKeys::default_dir() {
             Ok(dir) => FileRootKeys::new(dir.with_file_name("sequencer-keys")),
             Err(_) => FileRootKeys::at_default_dir(),
@@ -66,6 +87,16 @@ impl SequencerKeys for FileSequencerKeys {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_one_asks_for_files() {
+        use std::ffi::OsStr;
+        assert!(is_files_value(Some(OsStr::new("1"))));
+        for other in ["0", "", "true", "yes", "11", " 1"] {
+            assert!(!is_files_value(Some(OsStr::new(other))), "{other:?}");
+        }
+        assert!(!is_files_value(None));
+    }
 
     #[test]
     fn a_key_is_made_only_where_files_are_allowed() {

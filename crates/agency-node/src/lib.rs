@@ -63,7 +63,7 @@ pub struct Overrides {
     pub launch: Option<Launch>,
     /// Where the org root keys this node holds are kept (default: files outside the data directory).
     pub root_keys: Option<Arc<dyn RootKeys>>,
-    /// Where the orgs' sequencer keys are kept (default: files of their own, apart from the root keys).
+    /// Where the orgs' sequencer keys are kept (default: the login keychain on macOS, files of their own elsewhere, apart from the root keys).
     pub sequencer_keys: Option<Arc<dyn agency_core::ports::SequencerKeys>>,
 }
 
@@ -269,9 +269,9 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
             Some(root_keys) => root_keys,
             None => root_keys(config.root_keys)?,
         },
-        sequencer_keys: overrides.sequencer_keys.unwrap_or_else(|| {
-            Arc::new(agency_adapters::sequencer_keys::FileSequencerKeys::at_default_dir())
-        }),
+        sequencer_keys: overrides
+            .sequencer_keys
+            .unwrap_or_else(agency_adapters::sequencer_keys::default_store),
     };
     let node = Arc::new(Node::open(ports, key)?);
     if let Some(build) = build_info::build() {
