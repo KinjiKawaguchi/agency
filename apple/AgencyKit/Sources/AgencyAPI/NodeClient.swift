@@ -2,7 +2,7 @@ import AgencyProtocol
 import Foundation
 
 /// A message to an agent signed by one of the owner's devices, as the node takes it.
-public struct SignedMessage: Sendable, Equatable {
+public struct SignedMessage: Codable, Sendable, Equatable {
     public let message: MessageBody
     /// The id of the signing device.
     public let signer: String
