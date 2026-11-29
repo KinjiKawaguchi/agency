@@ -49,14 +49,14 @@ public final class PairingStore {
     @ObservationIgnored private let client: any PairingClient
     @ObservationIgnored private let key: DevicePublicKey
     @ObservationIgnored private let label: String
-    @ObservationIgnored private let custody: Custody
+    @ObservationIgnored private let custody: DeviceKeyCustody
 
     /// - Parameters:
     ///   - key: this phone's public key.
     ///   - label: what the other devices show for this one, such as `iPhone` (never the name the owner gave the phone).
-    ///   - custody: where the key is kept, which the request says when the node takes it. The app's own keys are made only in the Secure Enclave,
-    ///     so the apps say `hardware`.
-    public init(client: any PairingClient, key: DevicePublicKey, label: String, custody: Custody) {
+    ///   - custody: where the key is kept, as its signer says it, which the request says when the node takes it and the claim is of this key. The
+    ///     app's own keys are made only in the Secure Enclave, so the apps say `hardware`, and only a claim made from the enclave's key can.
+    public init(client: any PairingClient, key: DevicePublicKey, label: String, custody: DeviceKeyCustody) {
         self.client = client
         self.key = key
         self.label = label
@@ -121,11 +121,12 @@ public final class PairingStore {
     }
 
     /// The custody the request says: this key's, when the node lists `deviceCustody` (an older node refuses a request with a field it does not
-    /// know), none when it does not. A node that cannot say now is not taken for one that lacks it: the request fails and is asked again, so
-    /// that a phone is never added with its custody left out by chance.
+    /// know), none when it does not, and none for a claim that is of another key than this one. A node that cannot say now is not taken for one that
+    /// lacks it: the request fails and is asked again, so that a phone is never added with its custody left out by chance.
     private func statedCustody() async throws -> Custody? {
+        guard custody.covers(key) else { return nil }
         do {
-            return try await client.about().has(.deviceCustody) ? custody : nil
+            return try await client.about().has(.deviceCustody) ? custody.word : nil
         } catch NodeError.http(404, _) {
             return nil
         }

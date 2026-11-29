@@ -1,9 +1,10 @@
 import Foundation
 import Testing
 
-/// The apps' keys are made only in the Secure Enclave, so the app says `hardware` when it asks to be added (agency#853). Which custody the app
-/// states is chosen where the pairing is made, in the app target, where no test reaches it; a pairing made with another custody (or a store
-/// whose custody is a stand-in) passes every other test, so the source is read here.
+/// The apps' keys are made only in the Secure Enclave, so the app says `hardware` when it asks to be added (agency#853). `hardware` can be made only from a
+/// key of the Secure Enclave (`DeviceKeyCustody.hardware(of:)`, agency#1040), which the compiler holds to: no other signer and no literal can claim it. What
+/// is left is in the app target, where no test reaches it, so the source is read here: that the pairing is made with the signer's claim, that the claim is
+/// of the key that signs, and that the test seam that makes any claim is not in the app.
 @Suite("The app says hardware when it asks to be added")
 struct DeviceCustodyGuardTests {
     private static func root(from file: String = #filePath) -> URL {
@@ -18,54 +19,74 @@ struct DeviceCustodyGuardTests {
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
     }
 
-    @Test("the pairing store of the app is made with the custody its signer says, and the app names none itself")
+    @Test("the pairing store of the app is made with the claim its signer says, with the key the signer signs with")
     func wired() throws {
         let text = try String(contentsOf: Self.root().appendingPathComponent("Shared/Native/NativeSession.swift"), encoding: .utf8)
         let code = Self.code(of: text)
         #expect(code.contains("PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: $0.custody)"))
-        #expect(!code.contains("custody: .hardware"), "a literal would claim hardware for whatever signer the session was given")
     }
 
     private static let enclave = "Shared/Native/SecureEnclaveSigner.swift"
 
-    /// A type that is a signer of the device's key: declared with `DeviceSigner` among what it conforms to, in its own declaration or an extension.
-    private static let signerDeclaration = try! NSRegularExpression(pattern: #"\b(?:(?:struct|class|enum|actor|extension)\s+[\w.]+\s*(?:<[^{]*?>)?\s*:[^{]*\bDeviceSigner\b|extension\s+DeviceSigner\b)"#)
+    /// What the compiler does not guarantee about the enclave's claim: that it is made from the key the signer signs with. A signer that holds an enclave key
+    /// and signs with another would still say `hardware`, and a claim is of one key (`covers`), so the public key and the claim have to come from the same one.
+    private static let enclaveInit = "init(handle: Data) throws { let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: handle) self.handle = handle publicKey = try DevicePublicKey(p256X963: key.publicKey.x963Representation) custody = .hardware(of: key) }"
 
-    /// The sources of a signer that is not the Secure Enclave's and still says `hardware`, however it spells it: a signer is what claims where its key is kept,
-    /// and `hardware` is for the enclave's alone.
-    static func hardwareClaims(in sources: [(path: String, code: String)]) -> [String] {
-        sources.filter { source in
-            let range = NSRange(source.code.startIndex..., in: source.code)
-            return source.path != enclave && signerDeclaration.firstMatch(in: source.code, range: range) != nil && source.code.contains("hardware")
-        }.map(\.path)
-    }
-
-    @Test("the Secure Enclave's signer says hardware, and no other signer of the app or the package says it")
-    func onlyTheEnclaveSaysHardware() throws {
+    @Test("the Secure Enclave's signer makes its claim and its public key from the same key, and makes the claim once")
+    func claimIsOfTheSigningKey() throws {
         let sources = SignatureSheetGuardTests.sources()
         let enclaveCode = try #require(sources.first { $0.path == Self.enclave }?.code)
-        #expect(enclaveCode.contains("var custody: Custody { .hardware }"))
-        let key = try #require(sources.first { $0.path == "AgencyKit/Sources/AgencyProtocol/DeviceKey.swift" }?.code)
-        #expect(key.contains("public var custody: Custody { .file }"), "a key in memory is a file's")
-        #expect(Self.hardwareClaims(in: sources).isEmpty, Comment(rawValue: "a signer other than the enclave's says hardware: \(Self.hardwareClaims(in: sources))"))
+        #expect(enclaveCode.contains(Self.enclaveInit))
+        #expect(enclaveCode.components(separatedBy: ".hardware(of:").count == 2, "one claim, made in the initializer")
     }
 
-    @Test("the scan sees a signer elsewhere that says hardware in any spelling, and not the enclave's, a comment, or a type that is no signer")
-    func hardwareScanSees() {
+    /// The seam that lets tests make any claim. Across modules the compiler refuses it to a source that does not write the import; inside `AgencyProtocol` an SPI
+    /// declaration is visible without one, so the call is looked for as well as the import, and the import by `_spi` alone, whatever is written around it
+    /// (spaces inside the parentheses, another name), and the call by the bare word `claiming`, whatever is written around it (a space before the parenthesis,
+    /// a reference to the function): the declaration is the only place the word is written in the sources. The seam always names a key, so even a call could not make a claim of
+    /// `hardware` that covers every key; none is made outside the file that declares it.
+    private static let seams = ["_spi", "claiming"]
+    private static let seamFile = "AgencyKit/Sources/AgencyProtocol/DeviceKeyCustody.swift"
+
+    static func seamUsers(in sources: [(path: String, code: String)]) -> [String] {
+        sources.filter { source in source.path != seamFile && seams.contains { source.code.contains($0) } }.map(\.path)
+    }
+
+    /// Sources that read what is internal to a module: an app is built without it, and a test of the app's code reaches only what the app shows.
+    static func testableUsers(in sources: [(path: String, code: String)]) -> [String] {
+        sources.filter { $0.code.contains("@testable import") }.map(\.path)
+    }
+
+    @Test("no source of the app or the package uses the test seam that makes any claim, by its import or by a call")
+    func noSeamInTheApp() {
+        let sources = SignatureSheetGuardTests.sources()
+        #expect(sources.contains { $0.path == Self.seamFile && $0.code.contains("@_spi(Testing)") && $0.code.contains("claiming(") }, "the seam is where the scan expects it")
+        #expect(Self.seamUsers(in: sources).isEmpty, Comment(rawValue: "a source uses the test seam: \(Self.seamUsers(in: sources))"))
+    }
+
+    @Test("no source of the app or the package imports a module with `@testable`")
+    func noTestableInTheApp() {
+        let sources = SignatureSheetGuardTests.sources()
+        #expect(sources.count > 50, "the scan reads the sources")
+        #expect(Self.testableUsers(in: sources).isEmpty, Comment(rawValue: "a source imports with @testable: \(Self.testableUsers(in: sources))"))
+    }
+
+    @Test("the scans see a source that imports the seam, or calls it from inside the package, or imports with @testable, and not a comment or the declaring file")
+    func scansSee() {
         func code(_ text: String) -> String { TicketsScreenGuardTests.code(text) }
-        let claim = "struct Other: DeviceSigner { var custody: Custody { return .hardware } }"
-        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code(claim))]) == ["Shared/Other.swift"])
-        #expect(Self.hardwareClaims(in: [("AgencyKit/Sources/X.swift", code("extension Thing: Sendable, DeviceSigner {\n let custody = Custody.hardware\n}"))]) == ["AgencyKit/Sources/X.swift"])
-        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code("final class A: DeviceSigner, @unchecked Sendable { var custody: Custody { Custody(rawValue: \"hardware\")! } }"))]) == ["Shared/Other.swift"])
-        #expect(Self.hardwareClaims(in: [("Shared/Generic.swift", code("struct GenericSigner<Inner: Sendable>: DeviceSigner { var custody: Custody { .hardware } }"))]) == ["Shared/Generic.swift"], "a generic signer")
-        #expect(Self.hardwareClaims(in: [("Shared/Generic.swift", code("final class Box<A: Sendable & Equatable, B>: DeviceSigner, @unchecked Sendable { let custody = Custody.hardware }"))]) == ["Shared/Generic.swift"], "with several parameters and constraints")
-        #expect(Self.hardwareClaims(in: [("Shared/Generic.swift", code("extension Box: DeviceSigner where Inner == Int { var custody: Custody { .hardware } }"))]) == ["Shared/Generic.swift"], "an extension with a where clause")
-        #expect(Self.hardwareClaims(in: [("Shared/Default.swift", code("extension DeviceSigner { var custody: Custody { .hardware } }"))]) == ["Shared/Default.swift"], "a default for every signer, in a file that declares none")
-        #expect(Self.hardwareClaims(in: [("Shared/Default.swift", code("extension Outer.Inner: DeviceSigner { var custody: Custody { .hardware } }"))]) == ["Shared/Default.swift"], "a qualified name")
-        #expect(Self.hardwareClaims(in: [("Shared/Default.swift", code("extension DeviceSignerCache { var kind: Custody { .hardware } }"))]).isEmpty, "a type whose name only begins like the protocol's")
-        #expect(Self.hardwareClaims(in: [(Self.enclave, code(claim))]).isEmpty, "the enclave's signer is the one that may")
-        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code("// struct Other: DeviceSigner { return .hardware }"))]).isEmpty)
-        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code("struct Label { var kind: Custody { .hardware } }"))]).isEmpty, "a type that is no signer may name it (the words, the rules)")
+        #expect(Self.seamUsers(in: [("Shared/Other.swift", code("@_spi(Testing) import AgencyProtocol"))]) == ["Shared/Other.swift"])
+        #expect(Self.seamUsers(in: [("Shared/Other.swift", code("@_spi( Testing ) import AgencyProtocol"))]) == ["Shared/Other.swift"], "spaces inside the parentheses")
+        #expect(Self.seamUsers(in: [("Shared/Other.swift", code("@_spi (Other) import AgencyProtocol"))]) == ["Shared/Other.swift"], "another name, a space before the parenthesis")
+        let inside = "AgencyKit/Sources/AgencyProtocol/Other.swift"
+        #expect(Self.seamUsers(in: [(inside, code("struct S: DeviceSigner { var custody: DeviceKeyCustody { .claiming(.hardware, of: publicKey) } }"))]) == [inside], "a call from inside the module needs no import")
+        #expect(Self.seamUsers(in: [(inside, code("extension DeviceKeyCustody { static var any: Self { claiming(.hardware, of: key) } }"))]) == [inside], "a call without the dot")
+        #expect(Self.seamUsers(in: [(inside, code("let made = DeviceKeyCustody.claiming (.hardware, of: key)"))]) == [inside], "a space before the parenthesis")
+        #expect(Self.seamUsers(in: [(inside, code("let make = DeviceKeyCustody.claiming\nlet claim = make(.hardware, key)"))]) == [inside], "a reference to the function, called later")
+        #expect(Self.seamUsers(in: [(Self.seamFile, code("@_spi(Testing)\npublic static func claiming(_ word: Custody, of key: DevicePublicKey)"))]).isEmpty)
+        #expect(Self.seamUsers(in: [("Shared/Other.swift", code("// @_spi(Testing) import AgencyProtocol\n// .claiming(.hardware, of: key)"))]).isEmpty)
+        #expect(Self.seamUsers(in: [(Self.seamFile, code("@_spi( Testing )\npublic static func claiming(_ word: Custody, of key: DevicePublicKey)"))]).isEmpty, "the declaring file may write it any way")
+        #expect(Self.testableUsers(in: [("Shared/Other.swift", code("@testable import AgencyModel"))]) == ["Shared/Other.swift"])
+        #expect(Self.testableUsers(in: [("Shared/Other.swift", code("// @testable import AgencyModel\nimport AgencyModel"))]).isEmpty)
     }
 
     @Test("the only signer the app makes is the Secure Enclave's, so that `hardware` is true")
@@ -87,11 +108,5 @@ struct DeviceCustodyGuardTests {
         #expect(claimLine.lowerBound < compare.lowerBound, "and before the sentence that says to compare the codes")
         let viaLine = try #require(code.range(of: "Text(request.viaWords)"))
         #expect(viaLine.lowerBound > claimLine.lowerBound && viaLine.lowerBound < compare.lowerBound, "how it arrived is said with the claim, before the codes are compared")
-    }
-
-    @Test("the scan sees a pairing made with a literal custody, and a comment is not one")
-    func scanSees() {
-        #expect(Self.code(of: "PairingStore(client: client, key: k, label: l, custody: .hardware)").contains("custody: .hardware"))
-        #expect(!Self.code(of: "// custody: .hardware").contains("custody: .hardware"))
     }
 }

@@ -1,5 +1,5 @@
 @testable import AgencyAPI
-import AgencyProtocol
+@_spi(Testing) import AgencyProtocol
 @testable import AgencyModel
 import Foundation
 import Testing
@@ -92,7 +92,7 @@ private final class FakePoster: DeviceChangePoster, @unchecked Sendable {
 }
 
 private final class RecordingSigner: DeviceSigner, @unchecked Sendable {
-    var custody: Custody { .hardware }
+    var custody: DeviceKeyCustody { .claiming(.hardware, of: publicKey) }
     let inner = try! SoftwareP256Signer(rawPrivateKey: Data(repeating: 0x0b, count: 32))
     private let lock = NSLock()
     private var _reasons: [String] = []

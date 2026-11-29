@@ -1,5 +1,5 @@
 @testable import AgencyAPI
-import AgencyProtocol
+@_spi(Testing) import AgencyProtocol
 @testable import AgencyModel
 import Foundation
 
@@ -60,7 +60,7 @@ extension MessageResult {
 
 /// This device's key, counting what it was asked to sign for.
 final class CountingMessageSigner: DeviceSigner, @unchecked Sendable {
-    var custody: Custody { .hardware }
+    var custody: DeviceKeyCustody { .claiming(.hardware, of: publicKey) }
     let inner: SoftwareP256Signer
     private let lock = NSLock()
     private var _reasons: [String] = []
@@ -78,7 +78,7 @@ final class CountingMessageSigner: DeviceSigner, @unchecked Sendable {
 /// This device's key, held back until it is released: the owner has not yet answered Face ID. Once released it signs whoever asks, so a test that wrongly lets a
 /// second call through ends with two signatures and not with a hang.
 final class GatedMessageSigner: DeviceSigner, @unchecked Sendable {
-    var custody: Custody { .hardware }
+    var custody: DeviceKeyCustody { .claiming(.hardware, of: publicKey) }
     let inner: CountingMessageSigner
     private let lock = NSLock()
     private var isOpen = false

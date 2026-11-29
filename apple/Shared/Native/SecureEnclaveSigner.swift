@@ -41,8 +41,9 @@ struct SecureEnclaveSigner: DeviceSigner {
     private let handle: Data
     let publicKey: DevicePublicKey
 
-    /// The key was made inside the Secure Enclave, of the iPhone and of the Mac app alike, and no process can read it.
-    var custody: Custody { .hardware }
+    /// The key was made inside the Secure Enclave, of the iPhone and of the Mac app alike, and no process can read it. The claim is made from the very key
+    /// this signer signs with (`init(handle:)`), the only way to make `hardware`.
+    let custody: DeviceKeyCustody
 
     /// Makes a key for the home node `host` and keeps its handle. It never replaces a handle that is kept: the Keychain refuses to add one
     /// where there is one (`KeychainStore.add`), and what to do about a key that exists and cannot be used is the person's to choose.
@@ -74,6 +75,7 @@ struct SecureEnclaveSigner: DeviceSigner {
         let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: handle)
         self.handle = handle
         publicKey = try DevicePublicKey(p256X963: key.publicKey.x963Representation)
+        custody = .hardware(of: key)
     }
 
     func sign(_ text: Data, reason: String) async throws -> Data {

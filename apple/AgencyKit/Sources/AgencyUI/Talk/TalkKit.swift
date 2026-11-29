@@ -14,10 +14,10 @@ public struct TalkKit {
     /// Makes the store of one conversation, for the agent the list holds.
     public let conversation: @MainActor (TalkableAgent) -> ConversationStore
 
-    public init(store: TalkStore, outbox: MessageOutbox, deviceCustody: Custody?, conversation: @escaping @MainActor (TalkableAgent) -> ConversationStore) {
+    public init(store: TalkStore, outbox: MessageOutbox, deviceCustody: DeviceKeyCustody?, conversation: @escaping @MainActor (TalkableAgent) -> ConversationStore) {
         self.store = store
         self.outbox = outbox
-        self.deviceCustody = deviceCustody
+        self.deviceCustody = deviceCustody?.word
         self.conversation = conversation
     }
 

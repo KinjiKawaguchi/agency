@@ -1,6 +1,6 @@
 @testable import AgencyAPI
 @testable import AgencyModel
-import AgencyProtocol
+@_spi(Testing) import AgencyProtocol
 import Foundation
 import Testing
 
@@ -108,7 +108,7 @@ private final class RemovalPoster: DeviceChangePoster, @unchecked Sendable {
 }
 
 private final class ReasonSigner: DeviceSigner, @unchecked Sendable {
-    var custody: Custody { .hardware }
+    var custody: DeviceKeyCustody { .claiming(.hardware, of: publicKey) }
     private let lock = NSLock()
     private var _reasons: [String] = []
     var publicKey: DevicePublicKey { Keys.own.publicKey }
