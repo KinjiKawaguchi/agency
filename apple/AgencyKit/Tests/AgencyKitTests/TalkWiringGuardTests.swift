@@ -7,10 +7,14 @@ import Testing
 /// draft on a phone that forgot the node, and nothing else fails, so the source is read here, as `TicketsScreenGuardTests` does.
 @Suite("The app wires the talk with agents")
 struct TalkWiringGuardTests {
-    private static func read(_ path: String, from file: String = #filePath) throws -> String {
+    private static func rootURL(from file: String = #filePath) -> URL {
         var url = URL(fileURLWithPath: file)
         for _ in 0..<4 { url.deleteLastPathComponent() }
-        return TicketsScreenGuardTests.code(try String(contentsOf: url.appendingPathComponent(path), encoding: .utf8))
+        return url
+    }
+
+    private static func read(_ path: String) throws -> String {
+        TicketsScreenGuardTests.code(try String(contentsOf: rootURL().appendingPathComponent(path), encoding: .utf8))
     }
 
     /// What each file has to say, each with why.
@@ -22,21 +26,29 @@ struct TalkWiringGuardTests {
         ("Shared/Native/NativeSession.swift", "await talk.refresh()", "the list is read again after the sign-in"),
         ("Shared/Shell/ShellModel.swift", "await messages.flush()", "the kept messages are sent while the app is in front"),
         ("Shared/Shell/ShellModel.swift", "OutboxBackground.finish(decisions: session.desk.outbox, messages: session.messageOutbox)", "what is due is sent in the time the system gives when the app leaves, the decisions and the messages in one call"),
-        ("Shared/Native/OutboxBackground.swift", "await messages.flush()", "the messages are sent in the time the system gives"),
+        ("Shared/Native/OutboxBackground.swift", "guard decisions.hasSignedEntries || messages.hasSignedEntries else { return }", "a message kept with no decision kept is sent when the app leaves"),
+        ("Shared/Native/OutboxBackground.swift", "await decisions.flush() await messages.flush() scheduleLater(decisions: decisions, messages: messages) time.end()", "the messages are sent in the time the system gives, where the app is suspended (the iPhone's branch)"),
+        ("Shared/Native/OutboxBackground.swift", "Task { await decisions.flush() await messages.flush() }", "and where it is not (the Mac's branch)"),
         ("Shared/Native/OutboxBackground.swift", "BackgroundSending.earliest(decisions.retryAt, messages.retryAt)", "one later run is asked for, at the earlier of the two dates: a second request would replace the decisions' pending one"),
         ("Shared/Widget/BackgroundOutbox.swift", "BackgroundSending.runMessages(storage: messageStorage, submitter: client)", "the run the system wakes the app for sends the kept messages too"),
+        ("Shared/Widget/BackgroundOutbox.swift", "guard hasDecisions || hasMessages, tokens.current() != nil else { continue }", "a node with messages kept and no decision is sent to"),
+        ("Shared/Widget/BackgroundOutbox.swift", "let hasMessages = (try? messageStorage.load())?.isEmpty == false", "what is kept as messages is read from its own file"),
+        ("Shared/Widget/BackgroundOutbox.swift", "if hasMessages { retries.append(", "the messages are sent when there are any"),
+        ("Shared/Widget/BackgroundOutbox.swift", "if hasDecisions { retries.append(", "the decisions are sent when there are any"),
         ("Shared/Shell/ShellScreen.swift", "talk: talkKit", "the organization screen is given the talk"),
         ("Shared/HomeNodeStore.swift", "FileMessageOutboxStorage.forget(host: host)", "a forgotten node leaves no message on the phone"),
         ("Shared/HomeNodeStore.swift", "TalkDraftDefaults.forget(host: host)", "a forgotten node leaves no draft on the phone"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "if let words = access.words", "a phone the node refuses gets the reason and no composer"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", ".keyboardShortcut(.return, modifiers: .command)", "Command-Return sends; a plain Return is a line feed, and is the Return that confirms a Japanese conversion"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "Button { Task { await store.send() } }", "the button sends"),
-        ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "if let failure = store.sendFailure", "why a message was not kept is said"),
-        ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "store.textProblem?.composerWords", "why the words cannot be signed is said before anything is signed"),
+        ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "if let failure = store.sendFailure {", "why a message was not kept is said"),
+        ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "if let words = store.textProblem?.composerWords {", "why the words cannot be signed is said before anything is signed"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "Button(Ja.Desk.signInAgain, action: onSignInAgain)", "a conversation whose sign-in ended can run it again"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "await store.sendAgain(id)", "send again sends the same signed message"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "store.discard($0)", "discard lets go of the message"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "TalkAccess.resolve(agent, hasKey: kit.hasKey, deviceCustody: .hardware)", "the composer is by the key and the node's custody"),
+        ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "Text(verbatim: text).font(.body).foregroundStyle(isHeld", "a reply is drawn as plain text: never read as Markdown, so that no link in it is drawn or tappable"),
+        ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "agentBubble(text: Ja.Talk.held, time: at.date, isHeld: true)", "a held reply says in words that it was held"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "if pending.canSendAgain { Button(Ja.Outbox.sendAgain) { onSendAgain?(pending.id) } }", "send again for a message that was tried"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "if pending.canDiscard { Button(Ja.Outbox.discard, role: .destructive) { onDiscard?(pending.id) } }", "discard only for one refused for good"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Button { onOpen(TalkTarget(agent)) }", "a row opens its own agent's conversation"),
@@ -67,6 +79,31 @@ struct TalkWiringGuardTests {
         var files: [String: String] = [:]
         for path in Set(Self.required.map(\.file)) { files[path] = try Self.read(path) }
         #expect(Self.missing(in: files).isEmpty, Comment(rawValue: Self.missing(in: files).joined(separator: "\n")))
+    }
+
+    /// What no source of the talk screens may hold: a reply is the agent's own words, shown as plain text. A string that is read as Markdown draws a link
+    /// in it and makes it tappable, and a key is looked up in the app's strings instead of shown as it is.
+    static let forbidden = ["LocalizedStringKey", "AttributedString(markdown", "Text(.init("]
+
+    static func hasForbidden(_ code: String) -> [String] { forbidden.filter { code.contains($0) } }
+
+    @Test("no source of the talk screens reads words as Markdown or as a localized key")
+    func plainText() throws {
+        let directory = Self.rootURL().appendingPathComponent("AgencyKit/Sources/AgencyUI/Talk")
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "swift" }
+        #expect(files.count >= 5, "the scan reads the talk screens")
+        for file in files {
+            let found = Self.hasForbidden(TicketsScreenGuardTests.code(try String(contentsOf: file, encoding: .utf8)))
+            #expect(found.isEmpty, Comment(rawValue: "\(file.lastPathComponent) holds \(found)"))
+        }
+    }
+
+    @Test("the scan of forbidden words sees them, and not a comment about them")
+    func plainTextScanSees() {
+        #expect(Self.hasForbidden(TicketsScreenGuardTests.code("Text(LocalizedStringKey(text))")) == ["LocalizedStringKey"])
+        #expect(Self.hasForbidden(TicketsScreenGuardTests.code("let a = try AttributedString(markdown: text)")) == ["AttributedString(markdown"])
+        #expect(Self.hasForbidden(TicketsScreenGuardTests.code("Text(.init(text))")) == ["Text(.init("])
+        #expect(Self.hasForbidden(TicketsScreenGuardTests.code("// Text(LocalizedStringKey(text))\nText(verbatim: text)")).isEmpty)
     }
 
     @Test("the scan sees a file that misses a line, and not a line in a comment")
