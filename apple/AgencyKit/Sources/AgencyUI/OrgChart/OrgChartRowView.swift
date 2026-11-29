@@ -7,8 +7,8 @@ import SwiftUI
 /// web draws on a phone.
 struct OrgChartRowView: View {
     let row: OrgChartRow
-    /// The pages of the team the chart is focused on, on its box; `nil` offers none.
-    var teamPages: ChartTeamPages?
+    /// The screens linked from the box of the team the chart is focused on; `nil` offers none.
+    var screenLinks: ChartScreenLinks?
     /// Roots the chart at the node of a row that is one.
     var onGo: ((ChartTarget) -> Void)?
 
@@ -43,11 +43,11 @@ struct OrgChartRowView: View {
         return { onGo(target) }
     }
 
-    /// The team the chart is rooted at: its box, and its own pages as links under it.
+    /// The team the chart is rooted at: its box, and the links to the screens under it.
     private func focusedTeam(_ node: TeamNode) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             TeamBox(node: node, onOpen: nil)
-            if let teamPages { ChartTeamPagesView(pages: teamPages) }
+            if let screenLinks { ChartScreenLinksView(links: screenLinks) }
         }
     }
 

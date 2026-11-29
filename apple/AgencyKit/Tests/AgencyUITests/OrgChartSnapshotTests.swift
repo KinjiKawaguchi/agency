@@ -107,7 +107,7 @@ struct OrgChartSnapshotTests {
     @Test("a team in focus: its box, its pages as links and its agents under it, with the way back, fit the screen in light and dark")
     func focusedTeam() {
         let focused = OrgTreeBuilder.oneOrg(definition, teams: teams, viewerAccount: "alice", focus: .team("app"))
-        let pages = ChartTeamPages(openPeople: {}, openDesk: {}, openResults: {})
+        let pages = ChartScreenLinks(openPeople: {}, openDesk: {}, openResults: {})
         let view = OrgChartContent(
             title: "App", orgs: [orgRef("acme", "Acme"), orgRef("lab", "Lab")], isAll: false, selected: "acme",
             rows: OrgChartRow.oneOrg(label: "Acme", orgID: "acme", tree: focused),
@@ -116,7 +116,7 @@ struct OrgChartSnapshotTests {
                 ChartCrumb(label: "Engineering", target: ChartTarget(org: "acme", focus: .unit("engineering")), isHere: false),
                 ChartCrumb(label: "App", target: ChartTarget(org: "acme", focus: .team("app")), isHere: true),
             ],
-            teamPages: pages, onGo: { _ in }
+            screenLinks: pages, onGo: { _ in }
         )
         for scheme in [ColorScheme.light, .dark] {
             expectFits(Snapshot.capture("orgchart-focused-team", view, scheme: scheme), "a focused team (\(scheme))")

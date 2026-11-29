@@ -9,8 +9,8 @@ struct PeopleChartView: View {
     let drawing: ChartDrawing
     /// How a card reaches a conversation with its agent; `nil` offers none.
     var talking: ChartTalking?
-    /// The pages of the team the chart is rooted at; `nil` offers none.
-    var teamPages: ChartTeamPages?
+    /// The screens linked from the heading of the team the chart is rooted at; `nil` offers none.
+    var screenLinks: ChartScreenLinks?
     var onToggleFold: ((String) -> Void)?
     var onFoldAll: ((Bool) -> Void)?
     /// Roots the chart at a unit.
@@ -38,7 +38,7 @@ struct PeopleChartView: View {
         }
     }
 
-    /// What the chart is rooted at: the org, or the unit it is focused on, which is always open and has no fold button. A team's own pages are links here.
+    /// What the chart is rooted at: the org, or the unit it is focused on, which is always open and has no fold button. The screens a team is reached from are links here.
     @ViewBuilder
     private var rootHeading: some View {
         if let text = ChartAreaText(drawing.root) {
@@ -51,9 +51,9 @@ struct PeopleChartView: View {
                 Text(text.holds).font(.caption).foregroundStyle(.secondary).wrapping()
                 if let waiting = text.waiting { Text(waiting).font(.footnote.weight(.semibold)).foregroundStyle(Color.accentColor).wrapping() }
                 if let lead = text.runtimeLead { Text(lead).font(.caption).foregroundStyle(Theme.warning).wrapping() }
-                if text.isTeam, let teamPages { ChartTeamPagesView(pages: teamPages).padding(.top, 4) }
+                if text.isTeam, let screenLinks { ChartScreenLinksView(links: screenLinks).padding(.top, 4) }
             }
-            .accessibilityElement(children: text.isTeam && teamPages != nil ? .contain : .ignore)
+            .accessibilityElement(children: text.isTeam && screenLinks != nil ? .contain : .ignore)
             .accessibilityLabel(text.summary)
         } else {
             HStack(spacing: 6) {

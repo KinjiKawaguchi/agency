@@ -6,7 +6,7 @@ public struct OrgChartRow: Equatable, Sendable, Identifiable {
     public enum Content: Equatable, Sendable {
         /// The box at the top: the account (every org), the org, or the focused department.
         case top(kind: String, name: String, sub: String?)
-        /// The box at the top when the chart is focused on a team: the team's box, whose own pages are links on it.
+        /// The box at the top when the chart is focused on a team: the team's box, with the links to the screens on it.
         case focusedTeam(TeamNode)
         case org(OrgNode)
         case department(DepartmentNode)

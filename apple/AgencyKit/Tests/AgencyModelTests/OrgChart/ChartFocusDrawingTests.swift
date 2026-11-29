@@ -88,6 +88,14 @@ struct ChartFocusDrawingTests {
         #expect(ChartDrawing(answer, folded: [], focus: "x").lines.isEmpty)
     }
 
+    @Test("the links from a team's heading say that they open all of a screen, as the apps' desk and results have no team or org to scope to")
+    func screenLinkWords() {
+        #expect(Ja.OrgChart.everything(Ja.Tabs.people) == "メンバーの作業状況（すべて）")
+        #expect(Ja.OrgChart.everything(Ja.Tabs.desk) == "あなた宛てのリクエスト（すべて）")
+        #expect(Ja.OrgChart.everything(Ja.Tabs.results) == "成果（すべて）")
+        #expect(!Ja.OrgChart.screenLinks.contains("このチームの"), "the group does not call them the team's pages")
+    }
+
     @Test("the way from the top to a unit is its parents, as the answer holds them, and a unit it does not hold has none")
     func steps() {
         #expect(chart.steps(to: "app-ios")?.map(\.label) == ["Product", "Development", "App", "App for iPhone"])

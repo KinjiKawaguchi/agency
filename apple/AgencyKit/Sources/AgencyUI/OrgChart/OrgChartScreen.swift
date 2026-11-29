@@ -6,7 +6,7 @@ import SwiftUI
 /// The org chart on its own: every org of the account under the account, or one org.
 public struct OrgChartScreen: View {
     private let store: OrgChartStore
-    private let pages: ChartTeamPages
+    private let links: ChartScreenLinks
     private let onSignInAgain: () -> Void
 
     /// - Parameters:
@@ -19,13 +19,13 @@ public struct OrgChartScreen: View {
         onSignInAgain: @escaping () -> Void
     ) {
         self.store = store
-        pages = ChartTeamPages(openPeople: onOpenPeople, openDesk: onOpenDesk, openResults: onOpenResults)
+        links = ChartScreenLinks(openPeople: onOpenPeople, openDesk: onOpenDesk, openResults: onOpenResults)
         self.onSignInAgain = onSignInAgain
     }
 
     public var body: some View {
         NavigationStack {
-            OrgChartPage(store: store, teamPages: pages, onSignInAgain: onSignInAgain)
+            OrgChartPage(store: store, screenLinks: links, onSignInAgain: onSignInAgain)
                 .navigationTitle(Ja.OrgChart.title)
         }
     }
@@ -36,8 +36,8 @@ struct OrgChartPage: View {
     let store: OrgChartStore
     /// "Talk to" on the card of an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
-    /// Where the pages of the team the chart is focused on are.
-    let teamPages: ChartTeamPages
+    /// The screens linked from the heading of the team the chart is focused on.
+    let screenLinks: ChartScreenLinks
     let onSignInAgain: () -> Void
 
     var body: some View {
@@ -49,7 +49,7 @@ struct OrgChartPage: View {
                         title: store.title, orgs: store.orgs, isAll: store.isAll, selected: store.org?.id,
                         rows: store.rows, crumbs: store.crumbs, isFocusMissing: store.isFocusMissing, isEmptyDepartment: store.isEmptyDepartment,
                         isOrgUnavailable: store.isOrgUnavailable, isOrgLoading: store.isOrgLoading,
-                        chart: store.chartState, drawing: store.drawing, talk: talk, teamPages: teamPages,
+                        chart: store.chartState, drawing: store.drawing, talk: talk, screenLinks: screenLinks,
                         onToggleFold: { store.toggleFold($0) }, onFoldAll: { store.foldAll($0) },
                         onChoose: { store.choose($0) }, onGo: { store.go(to: $0) }, onOpenCrumb: { store.open($0) },
                         onTryAgain: { Task { await store.refresh() } }
@@ -95,8 +95,8 @@ struct OrgChartContent: View {
     var chart: OrgChartStore.ChartState?
     var drawing: ChartDrawing?
     var talk: TalkEntry?
-    /// The pages of the team the chart is focused on; `nil` offers none.
-    var teamPages: ChartTeamPages?
+    /// The screens linked from the heading of the team the chart is focused on; `nil` offers none.
+    var screenLinks: ChartScreenLinks?
     var onToggleFold: ((String) -> Void)?
     var onFoldAll: ((Bool) -> Void)?
     var onChoose: ((String) -> Void)?
@@ -123,7 +123,7 @@ struct OrgChartContent: View {
                 } else {
                     peopleChart
                     ForEach(rows) { row in
-                        OrgChartRowView(row: row, teamPages: teamPages, onGo: onGo)
+                        OrgChartRowView(row: row, screenLinks: screenLinks, onGo: onGo)
                     }
                     if isEmptyDepartment { Text(Ja.OrgChart.emptyDepartment).font(.subheadline).foregroundStyle(.secondary).wrapping() }
                 }
@@ -140,7 +140,7 @@ struct OrgChartContent: View {
         case .ready:
             if let drawing {
                 PeopleChartView(
-                    drawing: drawing, talking: talk.flatMap { entry in selected.map { ChartTalking(entry: entry, org: $0) } }, teamPages: teamPages,
+                    drawing: drawing, talking: talk.flatMap { entry in selected.map { ChartTalking(entry: entry, org: $0) } }, screenLinks: screenLinks,
                     onToggleFold: onToggleFold, onFoldAll: onFoldAll,
                     onFocus: onGo.flatMap { go in selected.map { org in { go(ChartTarget(org: org, focus: .unit($0))) } } }
                 )

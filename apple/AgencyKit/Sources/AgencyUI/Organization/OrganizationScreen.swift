@@ -48,9 +48,9 @@ public struct OrganizationScreen: View {
         return talk.entry { conversations.append($0) }
     }
 
-    /// The pages of the team the chart is focused on: the participants are another page of this screen, the others are other screens.
-    private var teamPages: ChartTeamPages {
-        ChartTeamPages(openPeople: { page = .people }, openDesk: onOpenDesk, openResults: onOpenResults)
+    /// The screens linked from the heading of the team the chart is focused on: the participants are another page of this screen, the others are other screens. None is scoped to the team.
+    private var screenLinks: ChartScreenLinks {
+        ChartScreenLinks(openPeople: { page = .people }, openDesk: onOpenDesk, openResults: onOpenResults)
     }
 
     public var body: some View {
@@ -66,7 +66,7 @@ public struct OrganizationScreen: View {
                 .padding(.vertical, 8)
                 switch shownPage {
                 case .orgChart:
-                    OrgChartPage(store: orgChart, talk: talkEntry, teamPages: teamPages, onSignInAgain: onSignInAgain)
+                    OrgChartPage(store: orgChart, talk: talkEntry, screenLinks: screenLinks, onSignInAgain: onSignInAgain)
                 case .tickets:
                     TicketsPage(store: tickets, onSignInAgain: onSignInAgain)
                 case .people:

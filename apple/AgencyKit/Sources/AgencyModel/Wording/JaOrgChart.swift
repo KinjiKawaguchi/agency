@@ -10,7 +10,8 @@ extension Ja {
         public static let orgUnavailable = "読み込めません"
         public static let whole = "組織全体に戻る"
         public static let crumbs = "この図の中の位置"
-        public static let teamPages = "このチームのページ"
+        /// What the links on the focused team's heading are called for a reader that does not see them: they are not scoped to the team.
+        public static let screenLinks = "ほかの画面（チームでは絞りません）"
         public static let noSuchFocus = "これはこの組織にありません。"
         public static let noHead = "部長はいません"
         public static let you = "あなた"
@@ -25,6 +26,8 @@ extension Ja {
         public static let team = "チーム"
         public static let member = "組織のメンバー"
 
+        /// A screen linked from a team's heading, named for what it shows: all of it, not the team's.
+        public static func everything(_ screen: String) -> String { "\(screen)（すべて）" }
         public static func orgTitle(_ label: String) -> String { "\(label) の組織" }
         public static func ledBy(_ name: String) -> String { "部長は \(name)" }
         public static func moreAgents(_ count: Int) -> String { "+\(count)" }
