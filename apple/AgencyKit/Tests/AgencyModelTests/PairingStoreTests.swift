@@ -9,7 +9,9 @@ private final class FakeClient: PairingClient, @unchecked Sendable {
     var list: Result<DeviceList, Error>
     var requestAnswer: Result<DeviceRequest, Error>
     private var _requests: [(label: String, key: String)] = []
+    private var _custodies: [Custody?] = []
     private var _lists = 0
+    var about: Result<About, Error> = .success(About(capabilities: []))
     var gate: CheckedContinuation<Void, Never>?
     var holdsRequest = false
 
@@ -19,11 +21,14 @@ private final class FakeClient: PairingClient, @unchecked Sendable {
     }
 
     var requests: [(label: String, key: String)] { lock.withLock { _requests } }
+    /// What each request said of the key's custody, in order.
+    var custodies: [Custody?] { lock.withLock { _custodies } }
     var lists: Int { lock.withLock { _lists } }
 
     func devices() async throws -> DeviceList { try lock.withLock { _lists += 1; return try list.get() } }
-    func requestDevice(label: String, publicKey: String) async throws -> DeviceRequest {
-        lock.withLock { _requests.append((label, publicKey)) }
+    func about() async throws -> About { try about.get() }
+    func requestDevice(label: String, publicKey: String, custody: Custody?) async throws -> DeviceRequest {
+        lock.withLock { _requests.append((label, publicKey)); _custodies.append(custody) }
         if lock.withLock({ holdsRequest }) {
             await withCheckedContinuation { continuation in lock.withLock { gate = continuation } }
         }
@@ -48,7 +53,36 @@ struct PairingStoreTests {
     }
 
     private func store(_ client: FakeClient) -> PairingStore {
-        PairingStore(client: client, key: key, label: "iPhone")
+        PairingStore(client: client, key: key, label: "iPhone", custody: .hardware)
+    }
+
+    @Test("a node that lists deviceCustody is told this key is kept in hardware, and one that does not is asked as before")
+    func statesCustody() async {
+        let listing = FakeClient(list: list())
+        listing.about = .success(About(capabilities: ["pushDevice", "deviceCustody"]))
+        await store(listing).requestAdd()
+        #expect(listing.custodies == [.hardware])
+        let older = FakeClient(list: list())
+        older.about = .success(About(capabilities: ["pushDevice"]))
+        await store(older).requestAdd()
+        #expect(older.custodies == [nil], "an older node refuses a field it does not know: none is said")
+        let without = FakeClient(list: list())
+        without.about = .failure(NodeError.http(status: 404, message: nil))
+        await store(without).requestAdd()
+        #expect(without.custodies == [nil], "a node with no about route lists nothing")
+    }
+
+    @Test("a node that cannot say what it lists now is not asked to add the phone, so the custody is never left out by chance")
+    func aboutFails() async {
+        let client = FakeClient(list: list())
+        client.about = .failure(NodeError.http(status: 503, message: "busy"))
+        let store = store(client)
+        await store.requestAdd()
+        #expect(client.requests.isEmpty, "no request was made")
+        #expect(store.status == .failed("busy"))
+        client.about = .success(About(capabilities: ["deviceCustody"]))
+        await store.requestAdd()
+        #expect(client.custodies == [.hardware], "asked again, it says hardware")
     }
 
     @Test("the code shown is this key's, computed as the node does")

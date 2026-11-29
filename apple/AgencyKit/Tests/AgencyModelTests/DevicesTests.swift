@@ -122,6 +122,105 @@ struct DeviceChangeSenderTests {
         #expect(newKey.pairingCode == key.fingerprint.pairingCode)
     }
 
+    private func requestStating(custody: String?) throws -> DeviceRequest {
+        var object = try #require(JSONSerialization.jsonObject(with: Fixture.data("device-request")) as? [String: Any])
+        if let custody { object["custody"] = custody }
+        return try JSONDecoder().decode(DeviceRequest.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    private func added(by poster: FakePoster) throws -> DeviceChange.NewDevice {
+        guard case .add(let device) = try #require(poster.submitted.first).change.operation else { throw DeviceChangeSenderError.malformedRequest }
+        return device
+    }
+
+    @Test("a device that says where its key is kept is added with that custody signed in, whichever it is", arguments: [Custody.hardware, .browser, .file])
+    func signsTheStatedCustody(custody: Custody) async throws {
+        let poster = FakePoster(devices: devices(#"{"org":"acme","devices":[\#(device("d-a652124afda7", own, label: "iPhone"))]}"#))
+        _ = try await sender(poster).add(try requestStating(custody: custody.rawValue))
+        #expect(try added(by: poster).custody == custody)
+        let body = String(decoding: try CanonicalJSON.encode(try #require(poster.submitted.first).change.json).utf8, as: UTF8.self)
+        #expect(body.contains(#""custody":"\#(custody.rawValue)""#), "it is in the signed body, inside the device")
+    }
+
+    @Test("the approver may lower what the device asked for and never raise it: the custody signed is the lower of the two", arguments: [
+        (Custody.hardware, Custody?.none, Custody?.some(.hardware)),
+        (.hardware, .hardware, .hardware), (.hardware, .browser, .browser), (.hardware, .file, .file),
+        (.browser, nil, .browser), (.browser, .browser, .browser), (.browser, .file, .file), (.browser, .hardware, .browser),
+        (.file, nil, .file), (.file, .file, .file), (.file, .browser, .file), (.file, .hardware, .file),
+    ] as [(Custody, Custody?, Custody?)])
+    func lowersNeverRaises(requested: Custody, lowered: Custody?, signed: Custody?) throws {
+        #expect(try CustodyRule.toSign(requested: requested, lowered: lowered) == signed)
+    }
+
+    @Test("a request that said nothing is signed with no custody, whatever the approver would lower it to or raise it to")
+    func nothingRequested() throws {
+        for lowered in [nil, Custody.file, .browser, .hardware] {
+            #expect(try CustodyRule.toSign(requested: nil, lowered: lowered) == nil, "a custody is never made up for a device that said none")
+        }
+    }
+
+    @Test("a word this app does not know is refused whether the device asked for it or the approver chose it")
+    func unknownRefused() {
+        #expect(throws: DeviceChangeSenderError.unknownCustody) { try CustodyRule.toSign(requested: .unknown) }
+        #expect(throws: DeviceChangeSenderError.unknownCustody) { try CustodyRule.toSign(requested: .hardware, lowered: .unknown) }
+        #expect(throws: DeviceChangeSenderError.unknownCustody) { try CustodyRule.toSign(requested: nil, lowered: .unknown) }
+    }
+
+    @Test("an approver that lowers a claim signs the lower custody, and one that asks for more than was claimed signs what was claimed")
+    func senderLowers() async throws {
+        let lowered = FakePoster(devices: devices(#"{"org":"acme","devices":[\#(device("d-a652124afda7", own, label: "iPhone"))]}"#))
+        _ = try await sender(lowered).add(try requestStating(custody: "hardware"), lowering: .browser)
+        #expect(try added(by: lowered).custody == .browser)
+        let raised = FakePoster(devices: devices(#"{"org":"acme","devices":[\#(device("d-a652124afda7", own, label: "iPhone"))]}"#))
+        _ = try await sender(raised).add(try requestStating(custody: "browser"), lowering: .hardware)
+        #expect(try added(by: raised).custody == .browser, "a request that claimed a browser is never signed as hardware")
+    }
+
+    @Test("the approver is told what the device says of its key as its word, which Agency cannot check, and when it said nothing")
+    func claimWords() throws {
+        #expect(try requestStating(custody: "hardware").custodyClaim == "この端末は、鍵を「ハードウェア」に保管していると言っています。Agency にはこれを確かめられません。")
+        #expect(try requestStating(custody: "browser").custodyClaim == "この端末は、鍵を「ブラウザ」に保管していると言っています。Agency にはこれを確かめられません。")
+        #expect(try requestStating(custody: "file").custodyClaim == "この端末は、鍵を「ファイル」に保管していると言っています。Agency にはこれを確かめられません。")
+        #expect(try requestStating(custody: nil).custodyClaim == "この端末は、鍵の保管場所を知らせていません。ファイルの鍵として扱います。")
+        #expect(try requestStating(custody: "tpm").custodyClaim == "この端末は、このアプリが知らない鍵の保管場所を知らせました。このアプリでは承認できません。")
+        #expect([Custody.hardware, .browser, .file].map(Ja.Devices.custodyName) == ["ハードウェア", "ブラウザ", "ファイル"])
+    }
+
+    private func requestVia(_ via: String?) throws -> DeviceRequest {
+        var object = try #require(JSONSerialization.jsonObject(with: Fixture.data("device-request")) as? [String: Any])
+        if let via { object["via"] = try JSONSerialization.jsonObject(with: Data(via.utf8)) } else { object["via"] = nil }
+        return try JSONDecoder().decode(DeviceRequest.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    @Test("the approver is told how the request reached the node, plainly for a local one, and when the node did not record it")
+    func viaWords() throws {
+        #expect(try requestVia(#"{"kind":"access","email":"alice@example.com"}"#).viaWords == "このリクエストは、Access のサインイン（alice@example.com）で届きました。")
+        #expect(try requestVia(#"{"kind":"oidc","subject":"sub-1"}"#).viaWords == "このリクエストは、OIDC のサインイン（sub-1）で届きました。")
+        #expect(try requestVia(#"{"kind":"local"}"#).viaWords == "このリクエストは、ノードのある端末から、サインインなしで直接届きました。")
+        #expect(try requestVia(nil).viaWords == "このリクエストがどう届いたかは、記録されていません。")
+        #expect(try requestVia(#"{"kind":"saml","email":"x@example.com"}"#).viaWords == "このリクエストがどう届いたかは、このアプリが知らない形です。", "no address of a kind it does not know")
+        #expect(try requestVia(#"{"kind":"access"}"#).viaWords == "このリクエストは、Access のサインインで届きました。", "an address that is not there is not made up")
+        #expect(try requestVia(#"{"kind":"oidc"}"#).viaWords == "このリクエストは、OIDC のサインインで届きました。")
+    }
+
+    @Test("a device that says nothing is added with no custody: the node counts it as a file, and this app does not make one up")
+    func signsNoCustodyForNone() async throws {
+        let poster = FakePoster(devices: devices(#"{"org":"acme","devices":[\#(device("d-a652124afda7", own, label: "iPhone"))]}"#))
+        _ = try await sender(poster).add(try requestStating(custody: nil))
+        #expect(try added(by: poster).custody == nil)
+        let body = String(decoding: try CanonicalJSON.encode(try #require(poster.submitted.first).change.json).utf8, as: UTF8.self)
+        #expect(!body.contains("custody"))
+    }
+
+    @Test("a custody this app does not know is not signed: the add is refused before anyone is asked for Face ID, and nothing is sent")
+    func refusesAnUnknownCustody() async throws {
+        let poster = FakePoster(devices: devices(#"{"org":"acme","devices":[\#(device("d-a652124afda7", own, label: "iPhone"))]}"#))
+        await #expect(throws: DeviceChangeSenderError.unknownCustody) { _ = try await sender(poster).add(try requestStating(custody: "tpm")) }
+        #expect(poster.submitted.isEmpty && signer.reasons.isEmpty, "nothing was signed or sent")
+        #expect(Ja.Devices.unknownCustody == "追加を求めた端末が知らせた鍵の保管場所を、このアプリは知りません。アプリを更新してから、もう一度承認してください。")
+        #expect(DeviceChangeSenderError.unknownCustody.errorDescription == Ja.Devices.unknownCustody)
+    }
+
     @Test("what is signed is the label the node gave, never the shown one: the request is added with its label as it was written, and the person is asked about the shown one")
     func signsTheRawLabel() async throws {
         let raw = "iPhone\u{202E} of Erin"

@@ -214,8 +214,11 @@ public actor NodeClient {
 
     /// Asks the node to add this device. `label` is 1 to 80 characters. The answer carries the pairing
     /// code to show; an existing device (or the node's terminal) adds it after the person compares codes.
-    public func requestDevice(label: String, publicKey: String) async throws -> DeviceRequest {
-        let body = Data(try CanonicalJSON.encode(.object([.init("label", .string(label)), .init("publicKey", .string(publicKey))])).utf8)
+    /// `custody` says where the key is kept; it is left out when `nil`, and only a node that lists `deviceCustody` takes it.
+    public func requestDevice(label: String, publicKey: String, custody: Custody? = nil) async throws -> DeviceRequest {
+        var members: [JSONValue.Member] = [.init("label", .string(label)), .init("publicKey", .string(publicKey))]
+        if let custody { members.append(.init("custody", .string(custody.rawValue))) }
+        let body = Data(try CanonicalJSON.encode(.object(members)).utf8)
         return try await write("POST", "/api/devices/requests", body: body)
     }
 

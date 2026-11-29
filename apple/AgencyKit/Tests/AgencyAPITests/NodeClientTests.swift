@@ -237,6 +237,20 @@ struct NodeClientTests {
         #expect(transport.requests.first?.headers["x-agency-token"] == nil)
     }
 
+    @Test("a device request says where its key is kept when it is given one, and says nothing of it otherwise")
+    func deviceRequestCustody() async throws {
+        let transport = ScriptedTransport([
+            ("GET /api/session", json(session)),
+            ("POST /api/devices/requests", fixture("device-request")),
+            ("POST /api/devices/requests", fixture("device-request")),
+        ])
+        let node = client(transport)
+        _ = try await node.requestDevice(label: "iPhone", publicKey: "p256:AAAA", custody: .hardware)
+        _ = try await node.requestDevice(label: "iPhone", publicKey: "p256:AAAA")
+        let bodies = transport.requests.filter { $0.method == "POST" }.map { String(decoding: $0.body ?? Data(), as: UTF8.self) }
+        #expect(bodies == [#"{"custody":"hardware","label":"iPhone","publicKey":"p256:AAAA"}"#, #"{"label":"iPhone","publicKey":"p256:AAAA"}"#])
+    }
+
     @Test("the node's measurements are asked for with the buckets of each hour only when the reader wants them")
     func metricsQuery() async throws {
         let answer = #"{"from":"2026-11-24T10:00:00Z","until":"2026-11-24T12:00:00Z","generatedAt":"2026-11-24T11:30:00Z","series":[]}"#

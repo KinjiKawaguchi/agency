@@ -109,6 +109,32 @@ struct DeviceChangeTests {
         #expect((try? DevicePublicKey(string: device.publicKey)) != nil)
     }
 
+    @Test("a custody is a member of the device, its keys in the order the node sorts them, and none is written when none is stated")
+    func custodyBody() throws {
+        let withCustody = DeviceChange(
+            org: "acme", account: "alice",
+            operation: .add(.init(id: "d-a652124afda7", label: "iPhone", publicKey: key, addedAt: at, custody: .hardware)), at: at
+        )
+        let text = try CanonicalJSON.encode(withCustody.json)
+        #expect(text.contains(#""device":{"addedAt":"2026-11-24T12:00:00Z","custody":"hardware","id":"d-a652124afda7","label":"iPhone","publicKey":"#))
+        #expect(try !CanonicalJSON.encode(add().json).contains("custody"), "a device that states none is signed as before")
+        try withCustody.validate()
+        for custody in [Custody.hardware, .browser, .file] {
+            let change = DeviceChange(org: "acme", account: "alice", operation: .add(.init(id: "d-a652124afda7", label: "iPhone", publicKey: key, addedAt: at, custody: custody)), at: at)
+            try change.validate()
+            #expect(try CanonicalJSON.encode(change.json).contains(#""custody":"\#(custody.rawValue)""#))
+        }
+    }
+
+    @Test("a custody this app does not know is never signed")
+    func unknownCustody() {
+        let change = DeviceChange(
+            org: "acme", account: "alice",
+            operation: .add(.init(id: "d-a652124afda7", label: "iPhone", publicKey: key, addedAt: at, custody: .unknown)), at: at
+        )
+        #expect(throws: DeviceChangeError.malformedCustody) { try change.validate() }
+    }
+
     @Test("a removal by bare id encodes to the node's canonical text, and its signature verifies")
     func removeVector() throws {
         let vector = vectors.deviceChangeRemove
