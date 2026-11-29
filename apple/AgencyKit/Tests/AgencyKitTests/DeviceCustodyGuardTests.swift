@@ -29,7 +29,7 @@ struct DeviceCustodyGuardTests {
     private static let enclave = "Shared/Native/SecureEnclaveSigner.swift"
 
     /// A type that is a signer of the device's key: declared with `DeviceSigner` among what it conforms to, in its own declaration or an extension.
-    private static let signerDeclaration = try! NSRegularExpression(pattern: #"\b(?:struct|class|enum|actor|extension)\s+\w+\s*(?:<[^{]*?>)?\s*:[^{]*\bDeviceSigner\b"#)
+    private static let signerDeclaration = try! NSRegularExpression(pattern: #"\b(?:(?:struct|class|enum|actor|extension)\s+[\w.]+\s*(?:<[^{]*?>)?\s*:[^{]*\bDeviceSigner\b|extension\s+DeviceSigner\b)"#)
 
     /// The sources of a signer that is not the Secure Enclave's and still says `hardware`, however it spells it: a signer is what claims where its key is kept,
     /// and `hardware` is for the enclave's alone.
@@ -60,6 +60,9 @@ struct DeviceCustodyGuardTests {
         #expect(Self.hardwareClaims(in: [("Shared/Generic.swift", code("struct GenericSigner<Inner: Sendable>: DeviceSigner { var custody: Custody { .hardware } }"))]) == ["Shared/Generic.swift"], "a generic signer")
         #expect(Self.hardwareClaims(in: [("Shared/Generic.swift", code("final class Box<A: Sendable & Equatable, B>: DeviceSigner, @unchecked Sendable { let custody = Custody.hardware }"))]) == ["Shared/Generic.swift"], "with several parameters and constraints")
         #expect(Self.hardwareClaims(in: [("Shared/Generic.swift", code("extension Box: DeviceSigner where Inner == Int { var custody: Custody { .hardware } }"))]) == ["Shared/Generic.swift"], "an extension with a where clause")
+        #expect(Self.hardwareClaims(in: [("Shared/Default.swift", code("extension DeviceSigner { var custody: Custody { .hardware } }"))]) == ["Shared/Default.swift"], "a default for every signer, in a file that declares none")
+        #expect(Self.hardwareClaims(in: [("Shared/Default.swift", code("extension Outer.Inner: DeviceSigner { var custody: Custody { .hardware } }"))]) == ["Shared/Default.swift"], "a qualified name")
+        #expect(Self.hardwareClaims(in: [("Shared/Default.swift", code("extension DeviceSignerCache { var kind: Custody { .hardware } }"))]).isEmpty, "a type whose name only begins like the protocol's")
         #expect(Self.hardwareClaims(in: [(Self.enclave, code(claim))]).isEmpty, "the enclave's signer is the one that may")
         #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code("// struct Other: DeviceSigner { return .hardware }"))]).isEmpty)
         #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code("struct Label { var kind: Custody { .hardware } }"))]).isEmpty, "a type that is no signer may name it (the words, the rules)")
