@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { startTalkingNode, type TestNode } from './harness'
+import { askWithoutStatingCustody, startTalkingNode, type TestNode } from './harness'
 
-// A message the team does not take is said so, never lost (RED-77): the team takes messages only from keys in hardware, the browser's key is not one,
-// so the node answers the send with 202 and then the team refuses it. The conversation shows it as not delivered, with the node's reason, and the
+// A message the team does not take is said so, never lost (RED-77): the team takes messages only from keys in hardware, and this browser's key is added as
+// one that states nothing (a `file` key), so the node answers the send with 202 and then the team refuses it. The conversation shows it as not delivered, with the node's reason, and the
 // agent's runtime is never handed it.
 //
 // It runs once a node lists `agentMessages` (#824), serves the conversations (#823's Client API) and keeps a local team's refusal (#936).
@@ -17,11 +17,11 @@ test.afterAll(async () => {
 })
 
 test('a message from a key the team does not take is shown as not delivered, with why, and never reaches the agent', async ({ page }) => {
+  await askWithoutStatingCustody(page)
   await page.goto(`${node.url}/devices`)
   await page.getByRole('button', { name: 'Add this device' }).click()
   const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
   expect(await node.approveDevice()).toContain(code)
-  await node.signHeld()
   await page.reload()
   await expect(page.getByText(/This device is added\./)).toBeVisible()
 
