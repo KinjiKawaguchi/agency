@@ -9,6 +9,7 @@ use common::device_vectors::*;
 use common::org_vectors::*;
 use common::read_vectors::*;
 use common::unit_key_vectors::unit_keys_vectors;
+use common::weak_key_vectors::weak_keys_vectors;
 use common::*;
 
 #[test]
@@ -90,6 +91,7 @@ fn vectors_match_testdata() {
         "messageP256": message_p256(&message),
         "messageWithReply": { "canonical": canonical_of(&answering).unwrap(), "signer": "laptop", "signature": signed_answering.signature },
         "unitKeys": unit_keys_vectors(&key, &org),
+        "weakKeys": weak_keys_vectors(),
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {

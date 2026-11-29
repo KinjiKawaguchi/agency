@@ -3,7 +3,7 @@
 //! SHA-256), so a phone can keep it in hardware that only does P-256.
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fmt;
@@ -65,15 +65,16 @@ impl PublicKey {
             .expect("d- and 12 hex characters is an id")
     }
 
-    /// Checks a signature in standard base64: Ed25519 (64 bytes), or for P-256 ECDSA with SHA-256 over
-    /// the message as 64 bytes `r` then `s`.
+    /// Checks a signature in standard base64: Ed25519 (64 bytes, checked strictly: a signature whose `R` or whose
+    /// key is of small order, or whose `s` is not reduced, is refused), or for P-256 ECDSA with SHA-256 over the
+    /// message as 64 bytes `r` then `s`.
     pub fn verify(&self, message: &[u8], signature: &str) -> bool {
         let Ok(bytes) = STANDARD.decode(signature) else {
             return false;
         };
         match &self.0 {
             Key::Ed25519(key) => Signature::from_slice(&bytes)
-                .is_ok_and(|signature| key.verify(message, &signature).is_ok()),
+                .is_ok_and(|signature| key.verify_strict(message, &signature).is_ok()),
             Key::P256(point) => verify_p256(point, message, &bytes),
         }
     }
@@ -120,10 +121,27 @@ impl TryFrom<String> for PublicKey {
         let array: [u8; 32] = bytes
             .try_into()
             .map_err(|_| "a public key is 32 bytes".to_owned())?;
-        VerifyingKey::from_bytes(&array)
-            .map(|key| Self(Key::Ed25519(key)))
-            .map_err(|_| "not a valid public key".to_owned())
+        let key =
+            VerifyingKey::from_bytes(&array).map_err(|_| "not a valid public key".to_owned())?;
+        if key.is_weak() {
+            return Err(WEAK_KEY.to_owned());
+        }
+        Ok(Self(Key::Ed25519(key)))
     }
+}
+
+/// Why a key of small order is refused: no node reads one.
+const WEAK_KEY: &str = "a weak public key (a point of small order) is refused";
+
+/// Whether `raw` is the text of an Ed25519 public key of small order, which no node reads (`PublicKey` refuses it).
+/// A text that is no key at all is not weak: this finds the keys a node of an older release took, in what it kept.
+pub fn is_weak_encoding(raw: &str) -> bool {
+    STANDARD
+        .decode(raw.as_bytes())
+        .ok()
+        .and_then(|bytes| <[u8; 32]>::try_from(bytes).ok())
+        .and_then(|array| VerifyingKey::from_bytes(&array).ok())
+        .is_some_and(|key| key.is_weak())
 }
 
 impl From<PublicKey> for String {
@@ -186,6 +204,31 @@ impl fmt::Debug for AccountKey {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The identity point, which has order 1.
+    fn identity() -> VerifyingKey {
+        let mut bytes = [0u8; 32];
+        bytes[0] = 1;
+        VerifyingKey::from_bytes(&bytes).unwrap()
+    }
+
+    #[test]
+    fn a_signature_for_a_key_of_small_order_is_never_taken() {
+        use ed25519_dalek::Verifier;
+        let forged = {
+            let mut bytes = [0u8; 64];
+            bytes[0] = 1;
+            Signature::from_bytes(&bytes)
+        };
+        // The check that is not strict takes this signature; the strict one is the one `verify` makes.
+        assert!(identity().verify(b"any message", &forged).is_ok());
+        let weak = PublicKey(Key::Ed25519(identity()));
+        assert!(!weak.verify(b"any message", &STANDARD.encode(forged.to_bytes())));
+        assert!(
+            PublicKey::try_from(weak.encoded()).is_err(),
+            "and the key is not read"
+        );
+    }
 
     #[test]
     fn round_trips_and_rejects_other_keys() {

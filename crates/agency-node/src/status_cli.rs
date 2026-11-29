@@ -26,6 +26,9 @@ pub async fn status(node: &Node, data: &DataDir) {
     if let Err(error) = node.store().own_origins() {
         println!("{}", agency_core::node::own_origins_unreadable_line(&error));
     }
+    for line in agency_adapters::weak_keys::lines(data.root()) {
+        println!("{line}");
+    }
     let waiting = agency_core::claims::pending(node).len();
     if waiting > 0 {
         println!("Claims waiting for you: {waiting} (agency claims)");

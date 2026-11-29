@@ -29,6 +29,7 @@ pub async fn serve(opened: agency_node::Opened) -> Result<()> {
         "start",
         &format!("node running: {} (listening on {listen})", node.url()),
     );
+    opened.warn_of_weak_keys();
     warn_misplaced(&node, |line| logger.warn("placement", &line));
     warn_unknown_addressees(&node, |line| logger.warn("placement", &line));
     for line in agency_core::client::home_nodes(&node.config()).1 {
