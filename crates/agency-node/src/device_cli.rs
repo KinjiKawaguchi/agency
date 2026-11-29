@@ -6,7 +6,7 @@ use agency_core::devices::{
     add_device_kept, pending_requests, request_device, Added, DeviceSigner,
 };
 use agency_core::Node;
-use agency_proto::client::{DeviceChangeOutcome, DeviceRequestInput};
+use agency_proto::client::{DeviceChangeOutcome, DeviceRequest, DeviceRequestInput};
 use agency_proto::org::printable;
 use agency_proto::{AccountKey, Id};
 use anyhow::{bail, Result};
@@ -93,6 +93,18 @@ fn report(label: &str, added: Vec<(Id, Added)>) -> bool {
     needs_device
 }
 
+/// Refuses an answer for the CLI device's request that does not say its key is in a file, so that the person
+/// is never asked to approve the CLI device under another custody.
+fn check_file_custody(request: &DeviceRequest) -> Result<()> {
+    if request.custody == Some(agency_proto::Custody::File) {
+        return Ok(());
+    }
+    bail!(
+        "the request for the CLI device (pairing code {}) does not say its key is in a file; do not approve it",
+        request.pairing_code
+    )
+}
+
 /// `agency device-add --cli`: makes the CLI device's key if needed and adds it.
 async fn add_cli_device(node: &Node, data: &DataDir) -> Result<()> {
     let key = match data.load_device_key()? {
@@ -120,7 +132,8 @@ async fn add_cli_device(node: &Node, data: &DataDir) -> Result<()> {
             public_key: public.clone(),
             custody: Some(agency_proto::Custody::File),
         };
-        request_device(node, input)?;
+        let request = request_device(node, input)?;
+        check_file_custody(&request)?;
         println!(
             "Asked to be added: approve the CLI device (pairing code {}) from one of your devices",
             public.pairing_code()
@@ -172,5 +185,36 @@ pub async fn device_add(node: &Node, data: &DataDir, args: DeviceAdd) -> Result<
         add_cli_device(node, data).await
     } else {
         add_requested_device(node, data).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::{Custody, Timestamp};
+
+    fn answered(custody: Option<Custody>) -> DeviceRequest {
+        let public_key = AccountKey::generate().public();
+        DeviceRequest {
+            device_id: public_key.device_id(),
+            pairing_code: public_key.pairing_code(),
+            label: "CLI".into(),
+            public_key,
+            requested_at: Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+            custody,
+            via: None,
+        }
+    }
+
+    #[test]
+    fn the_cli_device_is_asked_for_only_as_a_file_key() {
+        assert!(check_file_custody(&answered(Some(Custody::File))).is_ok());
+        for other in [None, Some(Custody::Browser), Some(Custody::Hardware)] {
+            let refused = check_file_custody(&answered(other)).unwrap_err();
+            assert!(
+                refused.to_string().contains("do not approve it"),
+                "{other:?}"
+            );
+        }
     }
 }
