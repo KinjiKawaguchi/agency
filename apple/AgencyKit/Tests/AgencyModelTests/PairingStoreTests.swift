@@ -53,7 +53,7 @@ struct PairingStoreTests {
     }
 
     private func store(_ client: FakeClient) -> PairingStore {
-        PairingStore(client: client, key: key, label: "iPhone", custody: .claiming(.hardware))
+        PairingStore(client: client, key: key, label: "iPhone", custody: .claiming(.hardware, of: key))
     }
 
     @Test("a node that lists deviceCustody is told this key is kept in hardware, and one that does not is asked as before")
@@ -72,13 +72,12 @@ struct PairingStoreTests {
         #expect(without.custodies == [nil], "a node with no about route lists nothing")
     }
 
-    @Test("only a claim of the key that asks is said: one made from another key than this phone's says nothing, one of no key in particular is this phone's")
+    @Test("only a claim of the key that asks is said: one made from another key than this phone's says nothing, one of no key in particular (a file's) is this phone's")
     func claimOfAnotherKey() async {
         let other = try! SoftwareP256Signer(rawPrivateKey: Data(repeating: 0x0c, count: 32)).publicKey
         let cases: [(DeviceKeyCustody, [Custody?])] = [
             (.claiming(.hardware, of: key), [.hardware]),
             (.claiming(.hardware, of: other), [nil]),
-            (.claiming(.hardware), [.hardware]),
             (.file, [.file]),
         ]
         for (claim, said) in cases {

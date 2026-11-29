@@ -43,7 +43,7 @@ private final class Clock: @unchecked Sendable {
 }
 
 private final class CountingSigner: DeviceSigner, @unchecked Sendable {
-    var custody: DeviceKeyCustody { .claiming(.hardware) }
+    var custody: DeviceKeyCustody { .claiming(.hardware, of: publicKey) }
     let inner: SoftwareP256Signer
     private let lock = NSLock()
     private var _reasons: [String] = []

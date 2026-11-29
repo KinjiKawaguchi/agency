@@ -41,7 +41,7 @@ struct DeviceKeyCustodyTests {
     @Test("two claims are the same only when the word and the key are")
     func equality() {
         #expect(DeviceKeyCustody.claiming(.hardware, of: software.publicKey) != .claiming(.hardware, of: another.publicKey))
-        #expect(DeviceKeyCustody.claiming(.hardware, of: software.publicKey) != .claiming(.hardware))
-        #expect(DeviceKeyCustody.claiming(.file) == .file)
+        #expect(DeviceKeyCustody.claiming(.file, of: software.publicKey) != .file, "a claim of a key is not a claim of none")
+        #expect(DeviceKeyCustody.claiming(.hardware, of: software.publicKey) == .claiming(.hardware, of: software.publicKey))
     }
 }

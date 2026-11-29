@@ -40,27 +40,50 @@ struct DeviceCustodyGuardTests {
         #expect(enclaveCode.components(separatedBy: ".hardware(of:").count == 2, "one claim, made in the initializer")
     }
 
-    /// The seam that lets tests make any claim. The compiler refuses it to a source that does not import it, so a source that does is the only way left.
-    private static let seam = "@_spi(Testing)"
+    /// The seam that lets tests make any claim. Across modules the compiler refuses it to a source that does not write the import; inside `AgencyProtocol` an SPI
+    /// declaration is visible without one, so the call is looked for as well as the import, and the import by `_spi` alone, whatever is written around it
+    /// (spaces inside the parentheses, another name). The seam always names a key, so even a call could not make a claim of
+    /// `hardware` that covers every key; none is made outside the file that declares it.
+    private static let seams = ["_spi", "claiming("]
     private static let seamFile = "AgencyKit/Sources/AgencyProtocol/DeviceKeyCustody.swift"
 
     static func seamUsers(in sources: [(path: String, code: String)]) -> [String] {
-        sources.filter { $0.path != seamFile && $0.code.contains(seam) }.map(\.path)
+        sources.filter { source in source.path != seamFile && seams.contains { source.code.contains($0) } }.map(\.path)
     }
 
-    @Test("no source of the app or the package uses the test seam that makes any claim")
+    /// Sources that read what is internal to a module: an app is built without it, and a test of the app's code reaches only what the app shows.
+    static func testableUsers(in sources: [(path: String, code: String)]) -> [String] {
+        sources.filter { $0.code.contains("@testable import") }.map(\.path)
+    }
+
+    @Test("no source of the app or the package uses the test seam that makes any claim, by its import or by a call")
     func noSeamInTheApp() {
         let sources = SignatureSheetGuardTests.sources()
-        #expect(sources.contains { $0.path == Self.seamFile && $0.code.contains(Self.seam) }, "the seam is where the scan expects it")
+        #expect(sources.contains { $0.path == Self.seamFile && $0.code.contains("@_spi(Testing)") && $0.code.contains("claiming(") }, "the seam is where the scan expects it")
         #expect(Self.seamUsers(in: sources).isEmpty, Comment(rawValue: "a source uses the test seam: \(Self.seamUsers(in: sources))"))
     }
 
-    @Test("the scan of the seam sees a source that imports it, and not the file that declares it or a comment")
-    func seamScanSees() {
+    @Test("no source of the app or the package imports a module with `@testable`")
+    func noTestableInTheApp() {
+        let sources = SignatureSheetGuardTests.sources()
+        #expect(sources.count > 50, "the scan reads the sources")
+        #expect(Self.testableUsers(in: sources).isEmpty, Comment(rawValue: "a source imports with @testable: \(Self.testableUsers(in: sources))"))
+    }
+
+    @Test("the scans see a source that imports the seam, or calls it from inside the package, or imports with @testable, and not a comment or the declaring file")
+    func scansSee() {
         func code(_ text: String) -> String { TicketsScreenGuardTests.code(text) }
         #expect(Self.seamUsers(in: [("Shared/Other.swift", code("@_spi(Testing) import AgencyProtocol"))]) == ["Shared/Other.swift"])
-        #expect(Self.seamUsers(in: [(Self.seamFile, code("@_spi(Testing)\npublic static func claiming"))]).isEmpty)
-        #expect(Self.seamUsers(in: [("Shared/Other.swift", code("// @_spi(Testing) import AgencyProtocol"))]).isEmpty)
+        #expect(Self.seamUsers(in: [("Shared/Other.swift", code("@_spi( Testing ) import AgencyProtocol"))]) == ["Shared/Other.swift"], "spaces inside the parentheses")
+        #expect(Self.seamUsers(in: [("Shared/Other.swift", code("@_spi (Other) import AgencyProtocol"))]) == ["Shared/Other.swift"], "another name, a space before the parenthesis")
+        let inside = "AgencyKit/Sources/AgencyProtocol/Other.swift"
+        #expect(Self.seamUsers(in: [(inside, code("struct S: DeviceSigner { var custody: DeviceKeyCustody { .claiming(.hardware, of: publicKey) } }"))]) == [inside], "a call from inside the module needs no import")
+        #expect(Self.seamUsers(in: [(inside, code("extension DeviceKeyCustody { static var any: Self { claiming(.hardware, of: key) } }"))]) == [inside], "a call without the dot")
+        #expect(Self.seamUsers(in: [(Self.seamFile, code("@_spi(Testing)\npublic static func claiming(_ word: Custody, of key: DevicePublicKey)"))]).isEmpty)
+        #expect(Self.seamUsers(in: [("Shared/Other.swift", code("// @_spi(Testing) import AgencyProtocol\n// .claiming(.hardware, of: key)"))]).isEmpty)
+        #expect(Self.seamUsers(in: [(Self.seamFile, code("@_spi( Testing )\npublic static func claiming(_ word: Custody, of key: DevicePublicKey)"))]).isEmpty, "the declaring file may write it any way")
+        #expect(Self.testableUsers(in: [("Shared/Other.swift", code("@testable import AgencyModel"))]) == ["Shared/Other.swift"])
+        #expect(Self.testableUsers(in: [("Shared/Other.swift", code("// @testable import AgencyModel\nimport AgencyModel"))]).isEmpty)
     }
 
     @Test("the only signer the app makes is the Secure Enclave's, so that `hardware` is true")

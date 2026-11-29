@@ -21,6 +21,8 @@ struct TalkKitTests {
         func submit(_ message: SignedMessage, org: String, team: String) async throws -> MessageResult { throw NodeError.unreadable("offline") }
     }
 
+    private let key = try! SoftwareP256Signer(rawPrivateKey: Data(repeating: 0x0b, count: 32)).publicKey
+
     private func kit(_ claim: DeviceKeyCustody?) -> TalkKit {
         TalkKit(
             store: TalkStore(source: NoList(), retry: .never), outbox: MessageOutbox(storage: MemoryMessageStorage(), submitter: Nobody()),
@@ -30,7 +32,7 @@ struct TalkKitTests {
 
     @Test("the kit says the word of the claim it is given, and none without a key")
     func saysTheClaimsWord() {
-        #expect(kit(.claiming(.hardware)).deviceCustody == .hardware)
+        #expect(kit(.claiming(.hardware, of: key)).deviceCustody == .hardware)
         #expect(kit(.file).deviceCustody == .file)
         #expect(kit(.browser).deviceCustody == .browser)
         #expect(kit(nil).deviceCustody == nil)
