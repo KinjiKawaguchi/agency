@@ -94,7 +94,7 @@ final class NativeSession {
         devices = signer.map { signer in
             let sender = DeviceChangeSender(poster: client, signer: signer)
             return DevicesStore(
-                source: client, adder: sender, ownKey: signer.publicKey, remover: sender, keptDecisions: { _ in outbox.keptDecisions }
+                source: client, adder: sender, ownKey: signer.publicKey, remover: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
             )
         }
         let ownToken = ownPushToken
