@@ -1,22 +1,23 @@
 #if canImport(SwiftUI)
 import AgencyAPI
 import AgencyModel
+import AgencyProtocol
 import SwiftUI
 
-/// What the screens of the talk with agents need from the app: the list the node gave, the kept messages, whether this phone has a key to sign them with
-/// and how a conversation is made.
+/// What the screens of the talk with agents need from the app: the list the node gave, the kept messages, where the key this phone signs them with is kept
+/// (none: no key) and how a conversation is made.
 public struct TalkKit {
     public let store: TalkStore
     public let outbox: MessageOutbox
-    /// Whether this phone can sign: without a key a conversation only reads.
-    public let hasKey: Bool
+    /// Where this phone's key is kept, as the signer says it; `nil` without a key, and a conversation then only reads.
+    public let deviceCustody: Custody?
     /// Makes the store of one conversation, for the agent the list holds.
     public let conversation: @MainActor (TalkableAgent) -> ConversationStore
 
-    public init(store: TalkStore, outbox: MessageOutbox, hasKey: Bool, conversation: @escaping @MainActor (TalkableAgent) -> ConversationStore) {
+    public init(store: TalkStore, outbox: MessageOutbox, deviceCustody: Custody?, conversation: @escaping @MainActor (TalkableAgent) -> ConversationStore) {
         self.store = store
         self.outbox = outbox
-        self.hasKey = hasKey
+        self.deviceCustody = deviceCustody
         self.conversation = conversation
     }
 

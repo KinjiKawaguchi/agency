@@ -18,10 +18,54 @@ struct DeviceCustodyGuardTests {
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
     }
 
-    @Test("the pairing store of the app is made with the hardware custody")
+    @Test("the pairing store of the app is made with the custody its signer says, and the app names none itself")
     func wired() throws {
         let text = try String(contentsOf: Self.root().appendingPathComponent("Shared/Native/NativeSession.swift"), encoding: .utf8)
-        #expect(Self.code(of: text).contains("PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: .hardware)"))
+        let code = Self.code(of: text)
+        #expect(code.contains("PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: $0.custody)"))
+        #expect(!code.contains("custody: .hardware"), "a literal would claim hardware for whatever signer the session was given")
+    }
+
+    private static let enclave = "Shared/Native/SecureEnclaveSigner.swift"
+
+    /// A type that is a signer of the device's key: declared with `DeviceSigner` among what it conforms to, in its own declaration or an extension.
+    private static let signerDeclaration = try! NSRegularExpression(pattern: #"\b(?:(?:struct|class|enum|actor|extension)\s+[\w.]+\s*(?:<[^{]*?>)?\s*:[^{]*\bDeviceSigner\b|extension\s+DeviceSigner\b)"#)
+
+    /// The sources of a signer that is not the Secure Enclave's and still says `hardware`, however it spells it: a signer is what claims where its key is kept,
+    /// and `hardware` is for the enclave's alone.
+    static func hardwareClaims(in sources: [(path: String, code: String)]) -> [String] {
+        sources.filter { source in
+            let range = NSRange(source.code.startIndex..., in: source.code)
+            return source.path != enclave && signerDeclaration.firstMatch(in: source.code, range: range) != nil && source.code.contains("hardware")
+        }.map(\.path)
+    }
+
+    @Test("the Secure Enclave's signer says hardware, and no other signer of the app or the package says it")
+    func onlyTheEnclaveSaysHardware() throws {
+        let sources = SignatureSheetGuardTests.sources()
+        let enclaveCode = try #require(sources.first { $0.path == Self.enclave }?.code)
+        #expect(enclaveCode.contains("var custody: Custody { .hardware }"))
+        let key = try #require(sources.first { $0.path == "AgencyKit/Sources/AgencyProtocol/DeviceKey.swift" }?.code)
+        #expect(key.contains("public var custody: Custody { .file }"), "a key in memory is a file's")
+        #expect(Self.hardwareClaims(in: sources).isEmpty, Comment(rawValue: "a signer other than the enclave's says hardware: \(Self.hardwareClaims(in: sources))"))
+    }
+
+    @Test("the scan sees a signer elsewhere that says hardware in any spelling, and not the enclave's, a comment, or a type that is no signer")
+    func hardwareScanSees() {
+        func code(_ text: String) -> String { TicketsScreenGuardTests.code(text) }
+        let claim = "struct Other: DeviceSigner { var custody: Custody { return .hardware } }"
+        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code(claim))]) == ["Shared/Other.swift"])
+        #expect(Self.hardwareClaims(in: [("AgencyKit/Sources/X.swift", code("extension Thing: Sendable, DeviceSigner {\n let custody = Custody.hardware\n}"))]) == ["AgencyKit/Sources/X.swift"])
+        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code("final class A: DeviceSigner, @unchecked Sendable { var custody: Custody { Custody(rawValue: \"hardware\")! } }"))]) == ["Shared/Other.swift"])
+        #expect(Self.hardwareClaims(in: [("Shared/Generic.swift", code("struct GenericSigner<Inner: Sendable>: DeviceSigner { var custody: Custody { .hardware } }"))]) == ["Shared/Generic.swift"], "a generic signer")
+        #expect(Self.hardwareClaims(in: [("Shared/Generic.swift", code("final class Box<A: Sendable & Equatable, B>: DeviceSigner, @unchecked Sendable { let custody = Custody.hardware }"))]) == ["Shared/Generic.swift"], "with several parameters and constraints")
+        #expect(Self.hardwareClaims(in: [("Shared/Generic.swift", code("extension Box: DeviceSigner where Inner == Int { var custody: Custody { .hardware } }"))]) == ["Shared/Generic.swift"], "an extension with a where clause")
+        #expect(Self.hardwareClaims(in: [("Shared/Default.swift", code("extension DeviceSigner { var custody: Custody { .hardware } }"))]) == ["Shared/Default.swift"], "a default for every signer, in a file that declares none")
+        #expect(Self.hardwareClaims(in: [("Shared/Default.swift", code("extension Outer.Inner: DeviceSigner { var custody: Custody { .hardware } }"))]) == ["Shared/Default.swift"], "a qualified name")
+        #expect(Self.hardwareClaims(in: [("Shared/Default.swift", code("extension DeviceSignerCache { var kind: Custody { .hardware } }"))]).isEmpty, "a type whose name only begins like the protocol's")
+        #expect(Self.hardwareClaims(in: [(Self.enclave, code(claim))]).isEmpty, "the enclave's signer is the one that may")
+        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code("// struct Other: DeviceSigner { return .hardware }"))]).isEmpty)
+        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code("struct Label { var kind: Custody { .hardware } }"))]).isEmpty, "a type that is no signer may name it (the words, the rules)")
     }
 
     @Test("the only signer the app makes is the Secure Enclave's, so that `hardware` is true")
@@ -45,9 +89,9 @@ struct DeviceCustodyGuardTests {
         #expect(viaLine.lowerBound > claimLine.lowerBound && viaLine.lowerBound < compare.lowerBound, "how it arrived is said with the claim, before the codes are compared")
     }
 
-    @Test("the scan sees a pairing made with another custody, and a comment is not one")
+    @Test("the scan sees a pairing made with a literal custody, and a comment is not one")
     func scanSees() {
-        #expect(!Self.code(of: "PairingStore(client: client, key: k, label: l, custody: .file)").contains("custody: .hardware"))
+        #expect(Self.code(of: "PairingStore(client: client, key: k, label: l, custody: .hardware)").contains("custody: .hardware"))
         #expect(!Self.code(of: "// custody: .hardware").contains("custody: .hardware"))
     }
 }

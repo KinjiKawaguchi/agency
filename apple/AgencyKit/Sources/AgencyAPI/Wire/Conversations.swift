@@ -53,7 +53,7 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
     public let isAwaitingReply: Bool
     /// The key custodies a device must have for the team's node to take its messages, so that the app says before anyone writes whether this device can. Empty when
     /// the node names none: the team's setting is wrong and messages to its agents are off. A custody this app does not know (a newer release's) is left out.
-    public let takesCustody: [KeyCustody]
+    public let takesCustody: [Custody]
 
     public var id: String { "\(org)/\(team)/\(talkWith)" }
 
@@ -71,12 +71,12 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
         last = try container.decodeIfPresent(LastEntry.self, forKey: .last)
         isAwaitingReply = try container.decode(Bool.self, forKey: .isAwaitingReply)
         let named = try container.decodeIfPresent([String].self, forKey: .takesCustody) ?? []
-        takesCustody = named.compactMap(KeyCustody.init(rawValue:))
+        takesCustody = named.compactMap(Custody.init(rawValue:)).filter { $0 != .unknown }
     }
 
     public init(
         org: String, team: String, teamLabel: String, talkWith: String, label: String, state: PersonStatus.State? = nil,
-        orgAgent: String? = nil, last: LastEntry? = nil, isAwaitingReply: Bool, takesCustody: [KeyCustody] = []
+        orgAgent: String? = nil, last: LastEntry? = nil, isAwaitingReply: Bool, takesCustody: [Custody] = []
     ) {
         self.org = org
         self.team = team

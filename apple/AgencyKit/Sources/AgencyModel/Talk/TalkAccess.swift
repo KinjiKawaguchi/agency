@@ -13,7 +13,7 @@ public enum TalkAccess: Equatable, Sendable {
     /// This phone has no key to sign with: a conversation only reads.
     case noKey
 
-    public init(_ agent: TalkableAgent, deviceCustody: KeyCustody) {
+    public init(_ agent: TalkableAgent, deviceCustody: Custody) {
         if agent.takesCustody.isEmpty {
             self = .off
         } else {

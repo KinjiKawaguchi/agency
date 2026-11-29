@@ -38,6 +38,9 @@ public struct DeviceMessageSigner: Sendable {
     private let randomBytes: @Sendable () -> [UInt8]
     private let context: SigningContext
 
+    /// Where the key that signs the messages is kept, as the key's signer says it.
+    public var custody: Custody { signer.custody }
+
     public init(
         poster: any MessagePoster, signer: any DeviceSigner,
         randomBytes: @escaping @Sendable () -> [UInt8] = { (0..<16).map { _ in UInt8.random(in: .min ... .max) } },

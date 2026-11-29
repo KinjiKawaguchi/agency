@@ -28,11 +28,12 @@ struct ConversationWireTests {
 
     @Test("the custodies a team takes are read in the node's words, a newer release's custody is left out, and none named is none")
     func takesCustody() throws {
-        func custodies(_ field: String) throws -> [KeyCustody] {
+        func custodies(_ field: String) throws -> [Custody] {
             try list(#"{"agents":[\#(agent("lead", extra: field))],"unavailable":[]}"#).agents[0].takesCustody
         }
         #expect(try custodies(#","takesCustody":["hardware","browser"]"#) == [.hardware, .browser])
         #expect(try custodies(#","takesCustody":["hardware","quantum"]"#) == [.hardware])
+        #expect(try custodies(#","takesCustody":["unknown","file"]"#) == [.file], "the word the app keeps for what it does not know is not one the node names")
         #expect(try custodies(#","takesCustody":["file"]"#) == [.file])
         #expect(try custodies("").isEmpty, "a team that takes none leaves the field out")
         #expect(try custodies(#","takesCustody":[]"#).isEmpty)

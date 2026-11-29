@@ -37,7 +37,7 @@ struct ShellScreen: View {
     /// The talk with agents: the list the node gave, the kept messages, and how a conversation is made with this phone's key.
     private var talkKit: TalkKit {
         let (client, outbox, signer, drafts) = (session.client, session.messageOutbox, session.messageSigner, session.talkDrafts)
-        return TalkKit(store: session.talk, outbox: outbox, hasKey: signer != nil) { agent in
+        return TalkKit(store: session.talk, outbox: outbox, deviceCustody: signer?.custody) { agent in
             ConversationStore(
                 org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,
                 drafts: drafts
