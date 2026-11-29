@@ -7,6 +7,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { Page } from '@playwright/test'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -102,31 +103,41 @@ export class TestNode {
       : []
   }
 
-  /** Starts `agency serve` and waits until the Client API answers. */
-  async serve(): Promise<void> {
+  /**
+   * Starts `agency serve` and waits until the Client API answers, for `answerWithinMs` at most. A node that stops at start or does not answer is
+   * stopped and its directories removed before this throws: no test receives it, so nothing else would stop it.
+   */
+  async serve(answerWithinMs = 20_000): Promise<void> {
     const child = spawn(agencyBinary(), ['serve', '--dir', this.dir], { stdio: ['ignore', 'pipe', 'pipe'], env: this.env })
     child.stdout.on('data', (chunk) => (this.output += String(chunk)))
     child.stderr.on('data', (chunk) => (this.output += String(chunk)))
     this.serving = child
-    const stopAt = Date.now() + 20_000
+    const stopAt = Date.now() + answerWithinMs
     for (;;) {
-      if (child.exitCode !== null) throw new Error(`the node ${this.spec.account} stopped at start: ${this.output}`)
+      if (child.exitCode !== null) throw new Error(`the node ${this.spec.account} stopped at start: ${await this.stop()}`)
       try {
-        if ((await fetch(`${this.url}/api/me`)).ok) return
+        // Each try waits a moment only: something on the port that never answers holds no try longer.
+        if ((await fetch(`${this.url}/api/me`, { signal: AbortSignal.timeout(1_000) })).ok) return
       } catch {
-        // Not listening yet.
+        // Not listening yet, or not answering.
       }
-      if (Date.now() > stopAt) throw new Error(`the node ${this.spec.account} did not answer in 20 seconds: ${this.output}`)
+      if (Date.now() > stopAt) throw new Error(`the node ${this.spec.account} did not answer in ${answerWithinMs} ms: ${await this.stop()}`)
       await new Promise((wait) => setTimeout(wait, 100))
     }
   }
 
-  /** Stops the node and removes its directories; what it printed is kept for a failure to show. */
+  /**
+   * Stops the node and removes its directories; what it printed is kept for a failure to show. A node that does not stop within a few seconds of
+   * the interrupt is killed.
+   */
   async stop(): Promise<string> {
     const child = this.serving
-    if (child !== undefined && child.exitCode === null) {
+    if (child !== undefined && child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise((done) => child.once('exit', done))
       child.kill('SIGINT')
-      await new Promise((done) => (child.exitCode !== null ? done(undefined) : child.once('exit', done)))
+      const killer = setTimeout(() => child.kill('SIGKILL'), STOP_WITHIN_MS)
+      await exited
+      clearTimeout(killer)
     }
     rmSync(this.root, { recursive: true, force: true })
     return this.output
@@ -149,20 +160,8 @@ export class TestNode {
   }
 
   /** Runs one of the node's commands under a pseudo-terminal, typing `y` at each `[y/N]` it asks. */
-  private async atTerminal(command: string, ...args: string[]): Promise<string> {
-    const line = [agencyBinary(), command, '--dir', this.dir, ...args].join(' ')
-    const run = spawn('script', ['-qec', line, '/dev/null'], { stdio: ['pipe', 'pipe', 'pipe'], env: this.env })
-    let text = ''
-    let answered = 0
-    run.stdout.on('data', (chunk) => {
-      text += String(chunk)
-      const asked = text.match(/\[y\/N\] /g)?.length ?? 0
-      for (; answered < asked; answered += 1) run.stdin.write('y\n')
-    })
-    run.stderr.on('data', (chunk) => (text += String(chunk)))
-    const status = await new Promise<number | null>((done) => run.once('exit', done))
-    if (status !== 0) throw new Error(`agency ${command} failed (${status}): ${text}`)
-    return text
+  private atTerminal(command: string, ...args: string[]): Promise<string> {
+    return atTerminal([agencyBinary(), command, '--dir', this.dir, ...args].join(' '), this.env)
   }
 
   /** Lets the team's agents take messages from devices of these custodies (`talk.custody` of the team in the node's configuration). Before `serve`. */
@@ -174,12 +173,73 @@ export class TestNode {
   }
 }
 
+/** How long a node has to stop after the interrupt before it is killed. */
+const STOP_WITHIN_MS = 5_000
+
+/** How long a command at the terminal has to finish: one that asks nothing it expects, or hangs, fails the test instead of the whole run. */
+export const TERMINAL_WITHIN_MS = 30_000
+
+/**
+ * Runs `line` under `script`, which gives it a pseudo-terminal (Linux, util-linux), typing `y` at each `[y/N]` it asks. A command that has not
+ * finished within `withinMs` is killed, and the call fails with what it printed.
+ */
+export async function atTerminal(line: string, env: NodeJS.ProcessEnv, withinMs = TERMINAL_WITHIN_MS): Promise<string> {
+  const run = spawn('script', ['-qec', line, '/dev/null'], { stdio: ['pipe', 'pipe', 'pipe'], env, detached: true })
+  let text = ''
+  let answered = 0
+  run.stdout.on('data', (chunk) => {
+    text += String(chunk)
+    const asked = text.match(/\[y\/N\] /g)?.length ?? 0
+    for (; answered < asked; answered += 1) run.stdin.write('y\n')
+  })
+  run.stderr.on('data', (chunk) => (text += String(chunk)))
+  let isTimedOut = false
+  // The whole group: `script` and the command it runs under the pseudo-terminal.
+  const timer = setTimeout(() => {
+    isTimedOut = true
+    if (run.pid !== undefined) process.kill(-run.pid, 'SIGKILL')
+  }, withinMs)
+  const status = await new Promise<number | null>((done) => run.once('exit', done))
+  clearTimeout(timer)
+  if (isTimedOut) throw new Error(`\`${line}\` did not finish in ${withinMs} ms: ${text}`)
+  if (status !== 0) throw new Error(`\`${line}\` failed (${status}): ${text}`)
+  return text
+}
+
+/** Runs `steps` on a node just made, and stops it (removing its directories) when a step throws: no test receives it, so nothing else would. */
+async function setUp(node: TestNode, steps: () => Promise<void>): Promise<TestNode> {
+  try {
+    await steps()
+    return node
+  } catch (error) {
+    await node.stop()
+    throw error
+  }
+}
+
+/**
+ * Makes the browser ask to be added as it did before it stated where its key is kept: the request leaves out `custody`, so the device counts as a
+ * `file` key. A browser that states `browser` is added only with the root key's presence (docs/protocol.md, "Key custody"), which a node of this
+ * harness, whose root key is in a file, does not give: `agency root-sign` there says so. A run that needs a device able to decide, and not the
+ * hold, asks this way before it clicks "Add this device".
+ */
+export async function askWithoutStatingCustody(page: Page): Promise<void> {
+  await page.route('**/api/devices/requests', async (route) => {
+    const request = route.request()
+    if (request.method() !== 'POST') return route.continue()
+    const stated = Object.entries(request.postDataJSON() as Record<string, unknown>).filter(([name]) => name !== 'custody')
+    return route.continue({ postData: JSON.stringify(Object.fromEntries(stated)) })
+  })
+}
+
 /** An agent of the team that takes messages: a participant of the view with its `talkWith`, and how it answers. */
 export interface TalkingAgent {
   talkWith: string
   label: string
   /** What the agent answers to each message, and how many seconds after it was handed over. */
   reply: { text: string; afterSeconds?: number }
+  /** The custodies of the keys the team takes messages from (`talk.custody`): a phone's and a browser's unless a run says otherwise. */
+  custody?: readonly string[]
 }
 
 /**
@@ -188,10 +248,11 @@ export interface TalkingAgent {
  */
 export async function startNode(spec: NodeSpec, arranged: Record<string, unknown> = {}, org = 'acme', team = 'app', port?: number): Promise<TestNode> {
   const node = TestNode.create(spec, port ?? (await freePort()))
-  node.createOrg(org, 'Acme', team, 'App')
-  for (const [name, value] of Object.entries(arranged)) node.arrange(name, value)
-  await node.serve()
-  return node
+  return setUp(node, async () => {
+    node.createOrg(org, 'Acme', team, 'App')
+    for (const [name, value] of Object.entries(arranged)) node.arrange(name, value)
+    await node.serve()
+  })
 }
 
 /**
@@ -200,11 +261,12 @@ export async function startNode(spec: NodeSpec, arranged: Record<string, unknown
  */
 export async function startTalkingNode(spec: NodeSpec, agent: TalkingAgent, port?: number, org = 'acme', team = 'app'): Promise<TestNode> {
   const node = TestNode.create(spec, port ?? (await nodePort()))
-  node.createOrg(org, 'Acme', team, 'App')
-  node.setTalkCustody(org, team, ['hardware', 'browser'])
-  const participant = { id: agent.talkWith, label: agent.label, kind: 'agent', role: 'lead', state: 'idle', status: 'Waiting for work', holding: [], talkWith: agent.talkWith }
-  node.arrange('people.json', [participant])
-  node.arrange('reply.json', agent.reply)
-  await node.serve()
-  return node
+  return setUp(node, async () => {
+    node.createOrg(org, 'Acme', team, 'App')
+    node.setTalkCustody(org, team, agent.custody ?? ['hardware', 'browser'])
+    const participant = { id: agent.talkWith, label: agent.label, kind: 'agent', role: 'lead', state: 'idle', status: 'Waiting for work', holding: [], talkWith: agent.talkWith }
+    node.arrange('people.json', [participant])
+    node.arrange('reply.json', agent.reply)
+    await node.serve()
+  })
 }

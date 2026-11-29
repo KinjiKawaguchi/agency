@@ -309,25 +309,29 @@ describe('a device list that stays current while the screen is open', () => {
       return Math.min(...intervals.filter((one): one is number => typeof one === 'number'))
     }
 
+    /**
+     * Waits until the page has put its readers on the list, then until they ask for `ms`. It looks only at how the queries are set, so it waits for
+     * nothing the node answers and for no real time: a poll that took a while to come would not move it.
+     */
+    const pollsEvery = (ms: number): Promise<void> => waitFor(() => expect(shortestPoll()).toBe(ms))
+
     it('reads it every 4 seconds while the devices screen is open', async () => {
       renderApp({ path: '/devices', node: createTestNode(), enrolled: true })
-      await screen.findByText('No device is waiting to be added.')
-      expect(shortestPoll()).toBe(DEVICES_LIVE_MS)
+      await pollsEvery(DEVICES_LIVE_MS)
       expect(DEVICES_LIVE_MS).toBe(4_000)
     })
 
     it('reads it every 4 seconds on the other screens only while this device is not added, and every 30 seconds once it is', async () => {
       renderApp({ path: '/overview', node: createMockNode(), enrolled: false })
-      await screen.findByRole('heading', { level: 1, name: 'Overview' })
       await screen.findByText('This device is not added yet. To decide or comment, it has to be added.')
-      expect(shortestPoll()).toBe(DEVICES_LIVE_MS)
+      await pollsEvery(DEVICES_LIVE_MS)
     })
 
     it('reads it every 30 seconds on the other screens once this device is added', async () => {
       renderApp({ path: '/overview', node: createTestNode(), enrolled: true })
-      await screen.findByRole('heading', { level: 1, name: 'Overview' })
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      expect(shortestPoll()).toBe(POLL_MS)
+      // The notice's reader asks for 30 seconds until the list is read, so the wait is for the list: after it, a device that is added stays at 30.
+      await waitFor(() => expect(currentQueryClient().getQueryData(DEVICES_KEY)).toBeDefined())
+      await pollsEvery(POLL_MS)
     })
   })
 })

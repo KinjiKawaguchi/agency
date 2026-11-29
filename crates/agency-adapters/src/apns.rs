@@ -222,6 +222,24 @@ pub fn payload(notice: &Notice, node: Option<&str>) -> Value {
                 json!({ "type": "root", "org": org, "id": id, "waiting": waiting }),
             )
         }
+        NoticeKind::Reply {
+            org,
+            team,
+            talk_with,
+            label,
+            ..
+        } => (
+            localized(
+                "PUSH_AGENT_REPLIED",
+                "PUSH_AGENT_REPLIED_HIDDEN",
+                label.as_ref(),
+            ),
+            crate::web_push::identified(
+                json!({ "type": "reply", "org": org, "team": team }),
+                "talkWith",
+                talk_with,
+            ),
+        ),
     };
     let mut aps = json!({
         "alert": alert,

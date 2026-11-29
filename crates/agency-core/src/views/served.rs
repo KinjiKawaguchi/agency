@@ -63,12 +63,16 @@ pub async fn hosted_view(
         true => hosted.talk_custody().unwrap_or_default(),
         false => vec![],
     };
+    let agent_parties = definition.map_or_else(Vec::new, |definition| {
+        super::parties::agent_parties(definition, &hosted)
+    });
     Ok(FederatedView {
         view,
         viewer: viewer_name(&hosted, &reader.id),
         answers_for,
         may_message,
         takes_custody,
+        agent_parties,
     })
 }
 

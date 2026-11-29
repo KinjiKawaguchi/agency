@@ -51,6 +51,21 @@ describe('the switch for notifications with the app closed', () => {
     expect(screen.getByText(/The node tells this browser when something is new, with the page closed/)).toBeInTheDocument()
   })
 
+  it('asks to hear an agent’s replies only of a node that lists `agentMessages`, which an older node would refuse', async () => {
+    for (const [what, options, events] of [
+      ['a node with conversations', { webPush: true, conversations: true }, ['request', 'root', 'reply']],
+      ['a node without them', { webPush: true }, ['request', 'root']],
+    ] as const) {
+      const node = createTestNode(options)
+      const user = userEvent.setup()
+      const view = renderApp({ path: '/devices', node, enrolled: true, webPushBrowser: fakePushBrowser().browser })
+      await user.click(await screen.findByRole('button', { name: TURN_ON }))
+      await screen.findByRole('button', { name: TURN_OFF })
+      expect(node.pushSubscriptions()[0]?.events, what).toEqual(events)
+      view.unmount()
+    }
+  })
+
   it('does not ask again for a permission it has, and turns off at the node and at the browser', async () => {
     const push = fakePushBrowser({ permission: 'granted' })
     const node = createTestNode({ webPush: true })

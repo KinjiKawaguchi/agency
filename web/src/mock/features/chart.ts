@@ -13,10 +13,10 @@ export interface ChartOptions {
 }
 
 /**
- * What the mock node's charts are. Every one but the last two says the org is in units (`shape` 2). `shape1` is the sample's chart with `shape` 1, as a node says it for an org
+ * What the mock node's charts are. Every one but the last two says the org is in units (`shape` 2). `shape1` is the sample's chart with `shape` 1, `shape3` the same with a shape of a later release, as a node says it for an org
  * written with departments and teams; `noShape` is the same with no `shape` at all, as a node that does not say it answers.
  */
-export type ChartMode = 'sample' | 'large' | 'partial' | 'shape1' | 'noShape'
+export type ChartMode = 'sample' | 'large' | 'partial' | 'shape1' | 'shape3' | 'noShape'
 
 const PATH = /^\/api\/orgs\/([^/]+)\/chart$/
 
@@ -112,7 +112,7 @@ export function chartOf(org: string, which: ChartMode): OrgChart | undefined {
   const chart = org === sample.org ? (which === 'large' ? largeChart() : (sample as OrgChart)) : MORE_CHARTS[org]
   if (chart === undefined) return undefined
   const { shape: _said, ...unsaid } = chart
-  return which === 'noShape' ? unsaid : { ...unsaid, shape: which === 'shape1' ? 1 : 2 }
+  return which === 'noShape' ? unsaid : { ...unsaid, shape: which === 'shape1' ? 1 : which === 'shape3' ? 3 : 2 }
 }
 
 export const chartFeature: MockFeature<ChartOptions, ChartOptions> = {
@@ -131,7 +131,7 @@ export const chartFeature: MockFeature<ChartOptions, ChartOptions> = {
   isOwnerRoute: (pathname) => PATH.test(pathname),
   fromQuery: (query) => {
     const asked = query?.get('chart')
-    return asked === '1' ? { chart: 'sample' } : asked === 'large' || asked === 'partial' || asked === 'shape1' || asked === 'noShape' ? { chart: asked } : {}
+    return asked === '1' ? { chart: 'sample' } : asked === 'large' || asked === 'partial' || asked === 'shape1' || asked === 'shape3' || asked === 'noShape' ? { chart: asked } : {}
   },
   toQuery: ({ chart }) => (chart === undefined ? [] : [['chart', chart === 'sample' ? '1' : chart]]),
 }

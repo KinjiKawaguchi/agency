@@ -78,6 +78,14 @@ impl Peers for FakePeers {
     async fn get_activity(&self, _: &str, _: &str, _: &ReadAuth) -> Result<Activity, PeerError> {
         self.fail().await
     }
+    async fn get_conversations(
+        &self,
+        _: &str,
+        _: &str,
+        _: &ReadAuth,
+    ) -> Result<agency_proto::conversation::ConversationFeed, PeerError> {
+        self.fail().await
+    }
     async fn get_evaluation(
         &self,
         _: &str,
@@ -273,6 +281,12 @@ impl TeamRuntime for FakeRuntime {
         _: &Timestamp,
         _: u32,
     ) -> Result<Activity, RuntimeError> {
+        self.fail().await
+    }
+    async fn talk_setup(
+        &self,
+        _: &HostedTeam,
+    ) -> Result<agency_core::talk_check::TalkSetup, RuntimeError> {
         self.fail().await
     }
     async fn tickets(&self, _: &HostedTeam) -> Result<Tickets, RuntimeError> {

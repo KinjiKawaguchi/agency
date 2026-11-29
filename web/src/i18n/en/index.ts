@@ -9,6 +9,7 @@ import { people } from './people'
 import { org } from './org'
 import { costs } from './costs'
 import { devices } from './devices'
+import { devicesPage } from './devicesPage'
 import { desk } from './desk'
 import { members } from './members'
 import { history } from './history'
@@ -18,6 +19,7 @@ import { chart } from './chart'
 import { outcomes } from './outcomes'
 import { metrics } from './metrics'
 import { evaluation } from './evaluation'
+import { deviceCustody } from './deviceCustody'
 import { live } from './live'
 import { install } from './install'
 
@@ -36,6 +38,7 @@ export const en = {
   org,
   costs,
   devices,
+  devicesPage,
   desk,
   members,
   history,
@@ -45,6 +48,7 @@ export const en = {
   outcomes,
   metrics,
   evaluation,
+  deviceCustody,
   loading,
   live,
   install,
