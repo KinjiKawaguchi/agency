@@ -11,6 +11,7 @@ struct SettingsSheet: View {
     let notifications: NotificationPreferencesStore
     let widgets: WidgetPreferencesStore
     let nodeSendsPushKinds: Bool?
+    let pushKinds: [PushKind]
     let onSwitchHomeNode: (HomeNodeURL) -> Void
     let onStopPush: (HomeNodeURL) async -> Bool
     let onChangeHomeNode: () -> Void
@@ -24,7 +25,7 @@ struct SettingsSheet: View {
         NavigationStack {
             Form {
                 HomeNodeSwitcherSections(homeNode: homeNode, nodes: nodes, onSwitch: onSwitchHomeNode, onStopPush: onStopPush)
-                NotificationSettingsSections(store: notifications, nodeSendsKinds: nodeSendsPushKinds)
+                NotificationSettingsSections(store: notifications, nodeSendsKinds: nodeSendsPushKinds, pushKinds: pushKinds)
                 widgetSection
                 Section(footer: Text(Ja.Key.resetExplain(.platform))) {
                     Button(Ja.Device.reset, role: .destructive) { confirmsReset = true }

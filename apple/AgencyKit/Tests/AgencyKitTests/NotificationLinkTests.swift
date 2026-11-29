@@ -22,6 +22,28 @@ struct NotificationLinkTests {
         #expect(NotificationLink(userInfo: payload(["type": "decision", "org": "acme", "team": "app", "id": "dc-1"])) == .decision(org: "acme", team: "app", id: "dc-1"))
     }
 
+    @Test("a reply payload names the conversation by the org, the team and the agent's route key, and nothing else of it")
+    func reply() {
+        let keys: [String: Any] = ["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]
+        #expect(NotificationLink(userInfo: payload(keys)) == .reply(org: "acme", team: "app", talkWith: "reviewer"))
+        #expect(NotificationLink.reply(org: "acme", team: "app", talkWith: "reviewer").org == "acme")
+        // The reply's words are never in a push; if one carried some, they are not read.
+        var withText = keys
+        withText["text"] = "the answer"
+        withText["body"] = "the answer"
+        #expect(NotificationLink(userInfo: payload(withText)) == .reply(org: "acme", team: "app", talkWith: "reviewer"))
+    }
+
+    @Test("a reply that does not name its conversation by identifiers this app takes opens the list of conversations, and no other screen", arguments: [
+        ["type": "reply"], ["type": "reply", "org": "acme", "team": "app"], ["type": "reply", "org": "acme", "talkWith": "reviewer"],
+        ["type": "reply", "org": "a b", "team": "app", "talkWith": "reviewer"], ["type": "reply", "org": "acme", "team": "app", "talkWith": "../x"],
+        ["type": "reply", "org": "acme", "team": "app", "talkWith": String(repeating: "a", count: 201)],
+    ])
+    func replyWithoutAConversation(keys: [String: String]) {
+        #expect(NotificationLink(userInfo: payload(keys)) == .replies)
+        #expect(NotificationLink.replies.org == nil)
+    }
+
     @Test("a recovery payload names the org, and a missing or odd one gives no link")
     func recovery() {
         #expect(NotificationLink(userInfo: payload(["type": "recovery", "org": "acme"])) == .recovery(org: "acme"))

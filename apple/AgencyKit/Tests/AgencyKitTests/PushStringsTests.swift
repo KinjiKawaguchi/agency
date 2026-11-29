@@ -10,6 +10,7 @@ struct PushStringsTests {
         "PUSH_DEVICE_WAITING": 1, "PUSH_DEVICE_WAITING_NO_LABEL": 0,
         "PUSH_DECISION_REFUSED": 1, "PUSH_DECISION_REFUSED_NO_TITLE": 0,
         "PUSH_REQUEST_WAITING_HIDDEN": 0,
+        "PUSH_AGENT_REPLIED": 1, "PUSH_AGENT_REPLIED_HIDDEN": 0,
     ]
 
     private func entries(_ language: String) throws -> [String: String] {

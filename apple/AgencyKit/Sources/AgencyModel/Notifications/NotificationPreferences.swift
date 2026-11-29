@@ -1,3 +1,4 @@
+import AgencyAPI
 import Foundation
 
 /// The kinds of notification the node sends to a closed app. A subset of the kinds of news: a participant
@@ -6,18 +7,35 @@ public enum PushKind: String, CaseIterable, Comparable, Sendable {
     case request
     case device
     case decision
+    /// An AI agent replied to a message: sent only by a node that lists `agentMessages`, and never with the reply's text.
+    case reply
 
     public static func < (left: PushKind, right: PushKind) -> Bool { left.sortOrder < right.sortOrder }
 
     private var sortOrder: Int { Self.allCases.firstIndex(of: self) ?? 0 }
 
-    /// The kind of news this is the push for.
-    public var eventKind: EventKind {
+    /// The kind of news this is the push for; none for a reply, which makes no banner of its own yet.
+    public var eventKind: EventKind? {
         switch self {
         case .request: .request
         case .device: .device
         case .decision: .decision
+        case .reply: nil
         }
+    }
+
+    /// Whether the node sends this kind: a reply only when it lists `agentMessages`, since an older node refuses a kind it does not know (400)
+    /// and a registration is never made for what the node cannot send.
+    public func isOffered(by about: About?) -> Bool {
+        switch self {
+        case .reply: about?.has(.agentMessages) == true
+        case .request, .device, .decision: true
+        }
+    }
+
+    /// The kinds the node sends, in the fixed order.
+    public static func offered(by about: About?) -> [PushKind] {
+        allCases.filter { $0.isOffered(by: about) }
     }
 }
 
@@ -36,6 +54,11 @@ public struct NotificationPreferences: Equatable, Sendable {
 
     /// The `events` the push token is registered with, in a fixed order: what the node sends this phone.
     public var pushEventNames: [String] { pushKinds.sorted().map(\.rawValue) }
+
+    /// The `events` to register with a node that says `about` of itself: the kinds wanted that it sends, in the fixed order.
+    public func pushEventNames(offeredBy about: About?) -> [String] {
+        pushKinds.filter { $0.isOffered(by: about) }.sorted().map(\.rawValue)
+    }
 }
 
 extension NotificationPreferences: Codable {
