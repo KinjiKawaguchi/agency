@@ -34,13 +34,16 @@ fn put_weak_key(running: &Running, file: &str, key: &str, with: &str) -> String 
 async fn an_org_file_with_a_weak_key_is_not_read_is_left_as_it_is_and_status_names_it() {
     let (alice, _) = alice().await;
     assert!(
-        !status_of(&alice).contains("weak public key"),
+        !status_of(&alice).contains("holds a public key this node does not read"),
         "a node with no weak key says nothing"
     );
     alice.warn_of_weak_keys();
     let log =
         || std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl")).unwrap_or_default();
-    assert!(!log().contains("weak public key"), "nothing to say yet");
+    assert!(
+        !log().contains("holds a public key this node does not read"),
+        "nothing to say yet"
+    );
     let key = alice.node.key().public().encoded();
     let written = put_weak_key(&alice, "orgs/acme.json", &key, IDENTITY);
 
@@ -49,9 +52,19 @@ async fn an_org_file_with_a_weak_key_is_not_read_is_left_as_it_is_and_status_nam
     assert!(data.orgs().is_empty());
     let status = status_of(&alice);
     assert!(
-        status.contains("orgs/acme.json holds a weak public key"),
+        status.contains("orgs/acme.json holds a public key this node does not read"),
         "{status}"
     );
+    let org_line = status
+        .lines()
+        .find(|line| line.starts_with("orgs/acme.json "))
+        .unwrap();
+    assert!(org_line.contains("must not be removed"), "{org_line}");
+    assert!(
+        !org_line.contains("Remove the file") && !org_line.contains("or remove"),
+        "an org's own file is never to be removed: {org_line}"
+    );
+    assert!(org_line.contains("new version"), "{org_line}");
     assert_eq!(
         std::fs::read_to_string(alice.data_dir().join("orgs/acme.json")).unwrap(),
         written,
@@ -59,7 +72,7 @@ async fn an_org_file_with_a_weak_key_is_not_read_is_left_as_it_is_and_status_nam
     );
     alice.warn_of_weak_keys();
     assert!(
-        log().contains("orgs/acme.json holds a weak public key"),
+        log().contains("orgs/acme.json holds a public key this node does not read"),
         "the start of serve says it in the log: {}",
         log()
     );
@@ -81,8 +94,12 @@ async fn a_request_file_with_a_weak_key_is_not_read_and_status_names_it() {
     assert!(DataDir::new(alice.data_dir()).device_requests().is_empty());
     let status = status_of(&alice);
     assert!(
-        status.contains("device-requests.json holds a weak public key"),
+        status.contains("device-requests.json holds a public key this node does not read"),
         "{status}"
+    );
+    assert!(
+        status.contains("Remove the file"),
+        "a request can be removed: {status}"
     );
 }
 
@@ -104,5 +121,19 @@ async fn files_that_hold_no_key_of_small_order_and_the_logs_are_not_named() {
         format!("{{\"said\": \"{IDENTITY}\"}}"),
     )
     .unwrap();
-    assert!(!status_of(&alice).contains("weak public key"));
+    assert!(!status_of(&alice).contains("holds a public key this node does not read"));
+}
+
+#[tokio::test]
+async fn a_key_written_otherwise_than_as_its_canonical_text_is_named_too() {
+    let (alice, _) = alice().await;
+    // The point with y = p + 3, which the curve's decoder takes and the node does not.
+    let not_canonical = "8P///////////////////////////////////////38=";
+    let key = alice.node.key().public().encoded();
+    put_weak_key(&alice, "orgs/acme.json", &key, not_canonical);
+    let status = status_of(&alice);
+    assert!(
+        status.contains("orgs/acme.json holds a public key this node does not read"),
+        "{status}"
+    );
 }

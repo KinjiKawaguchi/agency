@@ -52,6 +52,19 @@ pub const WEAK_ENCODINGS: [(&str, &str); 11] = [
     ),
 ];
 
+/// Points of the curve that are not of small order, written with a `y` that is not reduced (`p + k`): the decoder
+/// takes them, and a node reads none, since a point has one text.
+pub const NOT_CANONICAL: [(&str, &str); 2] = [
+    (
+        "y is p + 3",
+        "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    ),
+    (
+        "y is p + 18",
+        "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    ),
+];
+
 pub fn hex_to_bytes(hex: &str) -> Vec<u8> {
     (0..hex.len() / 2)
         .map(|at| u8::from_str_radix(&hex[2 * at..2 * at + 2], 16).unwrap())
@@ -63,11 +76,12 @@ pub fn text_of(hex: &str) -> String {
     STANDARD.encode(hex_to_bytes(hex))
 }
 
-/// The vectors: each weak key's text, which no node reads.
+/// The vectors: each weak key's text, which no node reads, and the texts of other points that it does not read either.
 pub fn weak_keys_vectors() -> serde_json::Value {
-    let keys: Vec<serde_json::Value> = WEAK_ENCODINGS
-        .iter()
-        .map(|(what, hex)| serde_json::json!({ "what": what, "publicKey": text_of(hex) }))
-        .collect();
-    serde_json::json!({ "keys": keys })
+    let list = |all: &[(&str, &str)]| -> Vec<serde_json::Value> {
+        all.iter()
+            .map(|(what, hex)| serde_json::json!({ "what": what, "publicKey": text_of(hex) }))
+            .collect()
+    };
+    serde_json::json!({ "keys": list(&WEAK_ENCODINGS), "notCanonical": list(&NOT_CANONICAL) })
 }

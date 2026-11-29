@@ -126,6 +126,11 @@ impl TryFrom<String> for PublicKey {
         if key.is_weak() {
             return Err(WEAK_KEY.to_owned());
         }
+        // The curve's decoder takes a `y` that is not reduced (`p + 3`) as the point of `y`, which would give a point
+        // a second text and a second fingerprint: only the text the point is written as is read.
+        if key.to_edwards().compress().to_bytes() != array {
+            return Err("a public key is written as its canonical 32 bytes".to_owned());
+        }
         Ok(Self(Key::Ed25519(key)))
     }
 }
@@ -133,15 +138,18 @@ impl TryFrom<String> for PublicKey {
 /// Why a key of small order is refused: no node reads one.
 const WEAK_KEY: &str = "a weak public key (a point of small order) is refused";
 
-/// Whether `raw` is the text of an Ed25519 public key of small order, which no node reads (`PublicKey` refuses it).
-/// A text that is no key at all is not weak: this finds the keys a node of an older release took, in what it kept.
-pub fn is_weak_encoding(raw: &str) -> bool {
+/// Whether `raw` is the text of an Ed25519 public key that no node reads: a point of small order, or a point written
+/// otherwise than as its canonical bytes. A text that is no key at all is not one: this finds the keys a node of an
+/// older release took, in what it kept.
+pub fn is_refused_encoding(raw: &str) -> bool {
     STANDARD
         .decode(raw.as_bytes())
         .ok()
         .and_then(|bytes| <[u8; 32]>::try_from(bytes).ok())
-        .and_then(|array| VerifyingKey::from_bytes(&array).ok())
-        .is_some_and(|key| key.is_weak())
+        .is_some_and(|array| {
+            VerifyingKey::from_bytes(&array)
+                .is_ok_and(|key| key.is_weak() || key.to_edwards().compress().to_bytes() != array)
+        })
 }
 
 impl From<PublicKey> for String {

@@ -3,9 +3,9 @@
 //! never taken.
 mod common;
 
-use agency_proto::keys::is_weak_encoding;
+use agency_proto::keys::is_refused_encoding;
 use agency_proto::{AccountKey, PublicKey};
-use common::weak_key_vectors::{text_of, WEAK_ENCODINGS};
+use common::weak_key_vectors::{text_of, NOT_CANONICAL, WEAK_ENCODINGS};
 use common::*;
 use serde_json::{json, Value};
 
@@ -20,13 +20,25 @@ fn every_weak_encoding_is_refused_as_a_key_and_found_as_weak() {
     for (what, text) in weak() {
         let refused = PublicKey::try_from(text.clone()).unwrap_err();
         assert!(refused.contains("weak"), "{what}: {refused}");
-        assert!(is_weak_encoding(&text), "{what}");
+        assert!(is_refused_encoding(&text), "{what}");
     }
     let honest = AccountKey::from_seed([1; 32]).public().encoded();
     assert!(PublicKey::try_from(honest.clone()).is_ok());
-    assert!(!is_weak_encoding(&honest));
+    assert!(!is_refused_encoding(&honest));
     for other in ["", "not base64", "AAAA", "p256:AAAA"] {
-        assert!(!is_weak_encoding(other), "{other:?} is no key at all");
+        assert!(!is_refused_encoding(other), "{other:?} is no key at all");
+    }
+}
+
+#[test]
+fn a_point_written_with_a_y_that_is_not_reduced_is_not_read_as_a_second_text_of_a_key() {
+    for (what, hex) in NOT_CANONICAL {
+        let refused = PublicKey::try_from(text_of(hex)).unwrap_err();
+        assert!(refused.contains("canonical"), "{what}: {refused}");
+        assert!(
+            is_refused_encoding(&text_of(hex)),
+            "{what}: found in what a node kept"
+        );
     }
 }
 
