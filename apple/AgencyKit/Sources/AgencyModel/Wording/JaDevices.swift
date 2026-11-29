@@ -1,3 +1,5 @@
+import AgencyAPI
+import AgencyProtocol
 import Foundation
 
 extension Ja {
@@ -22,6 +24,40 @@ extension Ja {
         public static let accountUnknown = "アカウントを読めませんでした。"
         public static let codeMismatch = "ノードが示したコードが、この端末の鍵から計算したコードと違います。追加しないでください。"
         public static let malformedRequest = "このリクエストの鍵が正しくありません。追加しないでください。"
+        /// Where a key is kept, as a person says it.
+        public static func custodyName(_ custody: Custody) -> String {
+            switch custody {
+            case .hardware: "ハードウェア"
+            case .browser: "ブラウザ"
+            case .file: "ファイル"
+            case .unknown: "不明"
+            }
+        }
+
+        /// What a device that asked to be added says of where its key is kept, told as its word and never as a fact: nothing here can check it,
+        /// and the pairing code is the check that ties the request to the device in the person's hand.
+        public static func custodyClaim(_ custody: Custody?) -> String {
+            switch custody {
+            case nil: "この端末は、鍵の保管場所を知らせていません。ファイルの鍵として扱います。"
+            case .unknown?: "この端末は、このアプリが知らない鍵の保管場所を知らせました。このアプリでは承認できません。"
+            case .some(let known): "この端末は、鍵を「\(custodyName(known))」に保管していると言っています。Agency にはこれを確かめられません。"
+            }
+        }
+
+        /// How the request reached the node, as the node said it; a claim beside the pairing code, never a fact about the device.
+        public static func via(_ via: RequestVia?) -> String {
+            guard let via else { return "このリクエストがどう届いたかは、記録されていません。" }
+            return switch via.kind {
+            case .access:
+                via.email.map { "このリクエストは、Access のサインイン（\($0)）で届きました。" } ?? "このリクエストは、Access のサインインで届きました。"
+            case .oidc:
+                via.subject.map { "このリクエストは、OIDC のサインイン（\($0)）で届きました。" } ?? "このリクエストは、OIDC のサインインで届きました。"
+            case .local: "このリクエストは、ノードのある端末から、サインインなしで直接届きました。"
+            case .unknown: "このリクエストがどう届いたかは、このアプリが知らない形です。"
+            }
+        }
+
+        public static let unknownCustody = "追加を求めた端末が知らせた鍵の保管場所を、このアプリは知りません。アプリを更新してから、もう一度承認してください。"
 
         public static func addedAs(_ id: String) -> String { "端末 ID は \(id) です。" }
         public static func addedOn(_ when: String) -> String { "\(when)に追加" }

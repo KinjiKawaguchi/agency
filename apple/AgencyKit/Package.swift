@@ -27,7 +27,7 @@ let package = Package(
         .testTarget(name: "AgencyWidgetTests", dependencies: ["AgencyWidget", "AgencyKit"]),
         .target(name: "AgencyModel", dependencies: ["AgencyKit", "AgencyAPI", "AgencyProtocol", "AgencyWidget"]),
         .target(name: "AgencyUI", dependencies: ["AgencyModel", "AgencyAPI", "AgencyProtocol"]),
-        .testTarget(name: "AgencyUITests", dependencies: ["AgencyUI", "AgencyModel", "AgencyAPI", "AgencyWidget"]),
+        .testTarget(name: "AgencyUITests", dependencies: ["AgencyUI", "AgencyModel", "AgencyAPI", "AgencyProtocol", "AgencyWidget"]),
         .testTarget(name: "AgencyModelTests", dependencies: ["AgencyModel", "AgencyAPI", "AgencyProtocol"]),
         .testTarget(name: "AgencyAPITests", dependencies: ["AgencyAPI", "AgencyProtocol"]),
         .testTarget(name: "AgencyProtocolTests", dependencies: ["AgencyProtocol", .product(name: "Crypto", package: "swift-crypto")]),

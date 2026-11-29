@@ -1,3 +1,4 @@
+@testable import AgencyAPI
 @testable import AgencyModel
 import Foundation
 import Testing
@@ -18,14 +19,30 @@ struct NotificationPreferencesTests {
     @Test("every kind starts on, and the push kinds are named as the node names them, in a fixed order")
     func standard() {
         #expect(NotificationPreferences.standard.bannerKinds == Set(EventKind.allCases))
-        #expect(NotificationPreferences.standard.pushEventNames == ["request", "device", "decision"])
+        #expect(NotificationPreferences.standard.pushEventNames == ["request", "device", "decision", "reply"])
         #expect(NotificationPreferences(bannerKinds: [], pushKinds: [.decision, .request]).pushEventNames == ["request", "decision"])
         #expect(NotificationPreferences(bannerKinds: [], pushKinds: []).pushEventNames == [])
     }
 
-    @Test("a push kind is the push for the kind of news of the same name")
+    @Test("a push kind is the push for the kind of news of the same name, and a reply has no banner of its own yet")
     func eventKinds() {
-        #expect(PushKind.allCases.map(\.eventKind.name) == PushKind.allCases.map(\.rawValue))
+        let withBanner = PushKind.allCases.filter { $0 != .reply }
+        #expect(withBanner.map { $0.eventKind?.name } == withBanner.map(\.rawValue))
+        #expect(PushKind.reply.eventKind == nil)
+    }
+
+    @Test("a reply is registered only toward a node that lists agentMessages, and the other kinds always")
+    func repliesOnlyWhereTheNodeSendsThem() {
+        let all = NotificationPreferences.standard
+        #expect(all.pushEventNames(offeredBy: About(capabilities: ["agentMessages"])) == ["request", "device", "decision", "reply"])
+        #expect(all.pushEventNames(offeredBy: About(capabilities: ["pushDevice"])) == ["request", "device", "decision"])
+        #expect(all.pushEventNames(offeredBy: nil) == ["request", "device", "decision"], "a node that has not said is not sent a kind it may refuse")
+        #expect(NotificationPreferences(bannerKinds: [], pushKinds: [.reply]).pushEventNames(offeredBy: About(capabilities: [])) == [])
+        #expect(NotificationPreferences(bannerKinds: [], pushKinds: [.request]).pushEventNames(offeredBy: About(capabilities: ["agentMessages"])) == ["request"], "one the owner turned off is not asked for")
+        #expect(PushKind.offered(by: About(capabilities: ["agentMessages"])) == PushKind.allCases)
+        #expect(PushKind.offered(by: nil) == [.request, .device, .decision])
+        #expect(About.Capability.agentMessages.rawValue == "agentMessages")
+        #expect(Ja.NotificationSettings.title(of: PushKind.reply) == "AI エージェントが返信したとき")
     }
 
     @Test("it is written as names, and what is read back is the same")
@@ -69,7 +86,7 @@ struct NotificationPreferencesStoreTests {
         store.setBanner(.blocked, isOn: false)
         store.setPush(.device, isOn: false)
         #expect(store.preferences.bannerKinds == Set(EventKind.allCases).subtracting([.blocked]))
-        #expect(store.preferences.pushKinds == [.request, .decision])
+        #expect(store.preferences.pushKinds == [.request, .decision, .reply])
         #expect(storage.load() == store.preferences)
         #expect(storage.saveCount == 2)
         #expect(told.count == 2 && told.last == store.preferences)

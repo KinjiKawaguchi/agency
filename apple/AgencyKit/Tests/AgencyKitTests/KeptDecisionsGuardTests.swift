@@ -28,13 +28,14 @@ struct KeptDecisionsGuardTests {
     func wired() throws {
         let text = try String(contentsOf: Self.root().appendingPathComponent("Shared/Native/NativeSession.swift"), encoding: .utf8)
         let body = try #require(Self.hook(in: text), "the devices store is made without `keptDecisions:`")
-        #expect(body.contains("outbox.keptDecisions"), "the hook does not ask the outbox: \(body)")
+        #expect(body.contains("outbox.keptDecisions(signedBy: $0)"), "the hook does not ask the outbox for the device it is given: \(body)")
     }
 
     @Test("the scan sees a hook that does not ask the outbox, and one that does")
     func scanSees() {
         #expect(Self.hook(in: "DevicesStore(source: c, keptDecisions: { _ in .noneKept })") == " _ in .noneKept ")
-        #expect(Self.hook(in: "DevicesStore(\n    source: c, keptDecisions: { _ in outbox.keptDecisions }\n)")?.contains("outbox.keptDecisions") == true)
+        #expect(Self.hook(in: "DevicesStore(\n    source: c, keptDecisions: { outbox.keptDecisions(signedBy: $0) }\n)")?.contains("outbox.keptDecisions(signedBy: $0)") == true)
+        #expect(Self.hook(in: "DevicesStore(source: c, keptDecisions: { _ in outbox.keptDecisions })")?.contains("signedBy") == false, "a hook that ignores the device")
         #expect(Self.hook(in: "DevicesStore(source: c)") == nil, "no hook at all")
         #expect(Self.hook(in: "// DevicesStore(keptDecisions: { outbox.keptDecisions })\nDevicesStore(source: c)") == nil, "a comment is not a hook")
     }

@@ -22,6 +22,10 @@ public final class ShellRouter {
     public var organizationPage: OrganizationPage = .orgChart
     /// The desk item to open on the desk (`<org>:<team>:<request>`), until the desk has taken it.
     public var openItemID: String?
+    /// The conversation with an AI agent a tapped reply names, until the screen of conversations has taken it.
+    public var openConversation: ConversationRoute?
+    /// A tapped reply that names no conversation asks for the list of conversations, until the screen of conversations has taken it.
+    public var isConversationListRequested = false
 
     /// - Parameter standing: what the node says the viewer is; until it has said, the owner's screens are not offered.
     public init(standing: Standing = .loading) {
@@ -58,6 +62,23 @@ public final class ShellRouter {
             tab = .devices
         case .decision, .recovery, .root:
             tab = .desk
+        case .reply(let org, let team, let talkWith):
+            openConversation = ConversationRoute(org: org, team: team, talkWith: talkWith)
+        case .replies:
+            isConversationListRequested = true
         }
+    }
+}
+
+/// A conversation with an AI agent, as a notification names it: the org and the team the agent is of, and its route key (`talkWith`).
+public struct ConversationRoute: Equatable, Sendable {
+    public let org: String
+    public let team: String
+    public let talkWith: String
+
+    public init(org: String, team: String, talkWith: String) {
+        self.org = org
+        self.team = team
+        self.talkWith = talkWith
     }
 }

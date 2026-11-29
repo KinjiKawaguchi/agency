@@ -4,7 +4,9 @@ import Foundation
 ///
 /// A request's payload has no `type` (`{ "agency": { "org", "team", "request" } }`); the others name it:
 /// `{ "agency": { "type": "device" } }`, `{ "agency": { "type": "decision", "org", "team", "id" } }` and
-/// `{ "agency": { "type": "recovery", "org" } }` and `{ "agency": { "type": "root", "org", "id" } }`.
+/// `{ "agency": { "type": "recovery", "org" } }` and `{ "agency": { "type": "root", "org", "id" } }`, and a reply of an AI agent,
+/// `{ "agency": { "type": "reply", "org", "team", "talkWith" } }`: it names a conversation by plain identifiers and never carries the reply's
+/// text, which the conversation reads from the node.
 public enum NotificationLink: Equatable, Sendable {
     case request(RequestLink)
     /// A device asks to be added: the devices screen.
@@ -15,6 +17,10 @@ public enum NotificationLink: Equatable, Sendable {
     case recovery(org: String)
     /// A change someone asked the root key to sign is held for the owner: the desk, where the item for what waits is.
     case root(org: String)
+    /// An AI agent replied: the conversation with it, by the org, the team and the route key of the agent (`talkWith`).
+    case reply(org: String, team: String, talkWith: String)
+    /// A reply whose conversation the payload does not name by identifiers this app takes: the list of conversations.
+    case replies
 
     /// The org the notification is about, when it names one.
     public var org: String? {
@@ -23,7 +29,8 @@ public enum NotificationLink: Equatable, Sendable {
         case .decision(let org, _, _): org
         case .recovery(let org): org
         case .root(let org): org
-        case .devices: nil
+        case .reply(let org, _, _): org
+        case .devices, .replies: nil
         }
     }
 
@@ -49,6 +56,16 @@ public enum NotificationLink: Equatable, Sendable {
             // The held change's handle (`id`) is the node's; the desk shows what waits, so only the org is kept.
             guard let org = RequestLink.identifier(keys["org"]) else { return nil }
             self = .root(org: org)
+        case let type as String where type == "reply":
+            // A reply names its conversation by plain identifiers; a payload that names none of them, or an odd one, opens the list, which is
+            // one screen whatever the payload says.
+            guard let org = RequestLink.identifier(keys["org"]), let team = RequestLink.identifier(keys["team"]),
+                  let talkWith = RequestLink.identifier(keys["talkWith"])
+            else {
+                self = .replies
+                return
+            }
+            self = .reply(org: org, team: team, talkWith: talkWith)
         default:
             return nil
         }

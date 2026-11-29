@@ -52,6 +52,30 @@ pub struct About {
     /// sets no floor, which is always the case until a breaking Client API change needs one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oldest_app: Option<BTreeMap<String, String>>,
+    /// The commit the node was built from. Only the Client API's answer carries it, and only when the build knew it;
+    /// the federation answer never does, so a peer learns the release and not the exact commit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<Build>,
+}
+
+/// The commit a node's binary was built from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Build {
+    /// The short commit, as git writes it.
+    pub commit: String,
+    /// Whether the tree had changes that were not committed when the node was built.
+    pub dirty: bool,
+}
+
+impl Build {
+    pub fn new(commit: impl Into<String>, is_dirty: bool) -> Self {
+        Self {
+            commit: commit.into(),
+            dirty: is_dirty,
+        }
+    }
 }
 
 /// The most a node keeps of another node's `About`: this many versions of a contract, capabilities, and
@@ -74,6 +98,7 @@ impl About {
         ];
         let floor = self.oldest_app.iter().flatten();
         if !is_text(&self.node)
+            || self.build.as_ref().is_some_and(|one| !is_text(&one.commit))
             || versions.iter().any(|list| list.len() > MAX_ENTRIES)
             || self.capabilities.len() > MAX_ENTRIES
             || !self.capabilities.iter().all(|name| is_text(name))
@@ -109,6 +134,7 @@ impl About {
                 .map(|one| one.name().to_owned())
                 .collect(),
             oldest_app: None,
+            build: None,
         }
     }
 
@@ -452,6 +478,32 @@ mod tests {
         assert_eq!(Capability::parse("someFutureThing"), None);
         assert_eq!(read.contracts.federation, [1, 2]);
         assert_eq!(read.oldest_app.unwrap()["ios"], "0.4.0");
+    }
+
+    #[test]
+    fn the_build_is_left_out_when_unknown_and_read_back_when_told() {
+        let sample = About::of_release("0.5.0");
+        assert!(serde_json::to_value(&sample)
+            .unwrap()
+            .get("build")
+            .is_none());
+        let mut told = About::of_release("0.5.0");
+        told.build = Some(Build::new("1a2b3c4d5", true));
+        let wire = serde_json::to_value(&told).unwrap();
+        assert_eq!(
+            wire["build"],
+            json!({ "commit": "1a2b3c4d5", "dirty": true })
+        );
+        assert_eq!(serde_json::from_value::<About>(wire).unwrap(), told);
+        let refused = |commit: &str| {
+            let mut about = About::of_release("0.5.0");
+            about.build = Some(Build::new(commit, false));
+            about.check().is_err()
+        };
+        assert!(refused(""));
+        assert!(refused("a\nb"));
+        assert!(refused(&"a".repeat(MAX_TEXT + 1)));
+        assert!(!refused("1a2b3c4d5"));
     }
 
     #[test]

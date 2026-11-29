@@ -16,6 +16,15 @@ pub fn this_node() -> About {
     About::of_release(NODE_VERSION)
 }
 
+/// What this node tells an app: `this_node`, and the commit it was built from when the build knew it. Only the
+/// Client API says it; the federation answer (`of_node`) does not, so a peer never learns the exact commit.
+pub fn for_apps(node: &Node) -> About {
+    About {
+        build: node.build().cloned(),
+        ..this_node()
+    }
+}
+
 /// What the node at `url` says: `this_node`, without `readAudience` when `url` is no node origin, because other
 /// nodes name a node by the id of its origin and could then not make a read that this node takes.
 pub fn of_node(url: &str) -> About {

@@ -8,6 +8,9 @@ struct ParticipantCardView: View {
     let card: ParticipantCard
     /// Opens the desk. `nil` draws the line without a button, for renderings.
     var onOpenDesk: (() -> Void)?
+    /// The conversation with this agent, when the node says it may be written to; the button is drawn only then.
+    var talkTarget: TalkTarget?
+    var onTalk: ((TalkTarget) -> Void)?
     @State private var isExpanded = false
 
     var body: some View {
@@ -24,6 +27,7 @@ struct ParticipantCardView: View {
                 if card.presence == .needsYou, let onOpenDesk {
                     Button(Ja.People.openDecisions, action: onOpenDesk).font(.subheadline.weight(.semibold))
                 }
+                if let talkTarget, let onTalk { TalkToButton(agentLabel: card.person.label) { onTalk(talkTarget) }.padding(.top, 2) }
             }
         }
         .card()

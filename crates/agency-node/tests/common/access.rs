@@ -30,11 +30,21 @@ impl CertSource for TestCerts {
 
 /// A token for `email`, valid around T0 unless `edit` changes the claims.
 pub fn access_token(email: &str, edit: impl FnOnce(&mut Value)) -> String {
+    access_token_with_header(email, edit, |_| {})
+}
+
+/// `access_token`, with `edit_header` changing the header after the key id is set.
+pub fn access_token_with_header(
+    email: &str,
+    edit: impl FnOnce(&mut Value),
+    edit_header: impl FnOnce(&mut jsonwebtoken::Header),
+) -> String {
     let t0 = 1_795_521_600; // 2026-11-24T12:00:00Z
     let mut claims = json!({ "aud": [AUDIENCE], "iss": format!("https://{TEAM_DOMAIN}"), "exp": t0 + 600, "nbf": t0 - 60, "email": email });
     edit(&mut claims);
     let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::RS256);
     header.kid = Some("k1".into());
+    edit_header(&mut header);
     jsonwebtoken::encode(
         &header,
         &claims,

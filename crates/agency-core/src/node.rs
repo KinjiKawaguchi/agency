@@ -34,6 +34,8 @@ pub struct Node {
     reads: Mutex<HashMap<String, OffsetDateTime>>,
     /// Rung when a parcel is queued for the background (see `set_outbox_bell`).
     bell: OnceLock<Arc<dyn OutboxBell>>,
+    /// The commit this node's binary was built from, when the build knew it (see `set_build`).
+    build: OnceLock<agency_proto::about::Build>,
     /// Held while a decision is checked against what the node already kept and queued, so that two sends
     /// of one envelope keep one parcel. Never held across an await.
     intake: Mutex<()>,
@@ -92,6 +94,7 @@ impl Node {
             config: RwLock::new(config),
             reads: Mutex::default(),
             bell: OnceLock::new(),
+            build: OnceLock::new(),
             intake: Mutex::new(()),
             bound_readers_lock: Mutex::default(),
             is_unreadable_said: AtomicBool::new(false),
@@ -147,6 +150,16 @@ impl Node {
     /// Sets what is rung when a parcel is queued. Set once, by the process that delivers the outbox.
     pub fn set_outbox_bell(&self, bell: Arc<dyn OutboxBell>) {
         let _ = self.bell.set(bell);
+    }
+
+    /// Tells the node which commit its binary was built from, for the Client API's about answer. Set once, at start.
+    pub fn set_build(&self, build: agency_proto::about::Build) {
+        let _ = self.build.set(build);
+    }
+
+    /// The commit this node was built from, when it is known.
+    pub fn build(&self) -> Option<&agency_proto::about::Build> {
+        self.build.get()
     }
 
     pub(crate) fn ring_outbox_bell(&self) {

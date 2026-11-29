@@ -36,7 +36,8 @@ async fn an_app_reads_the_release_the_contracts_and_the_capabilities() {
     let (status, answer) = body(get(&alice, "/api/about").send().await.unwrap()).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
     let about: About = serde_json::from_value(answer.clone()).unwrap();
-    assert_eq!(about, this_node());
+    assert_eq!(about, agency_core::about::for_apps(&alice.node));
+    assert_eq!(about.build, agency_node::build_info::build());
     assert_eq!(about.node, NODE_VERSION);
     assert_eq!(about.contracts.federation, [1]);
     assert_eq!(about.contracts.client_api.current, 1);
@@ -63,6 +64,10 @@ async fn a_member_reads_it_by_a_signed_read_of_the_org() {
     assert!(
         answer.get("oldestApp").is_none(),
         "the federation answer has no oldestApp"
+    );
+    assert!(
+        answer.get("build").is_none(),
+        "the federation answer never says which commit the node was built from: {answer}"
     );
 }
 
