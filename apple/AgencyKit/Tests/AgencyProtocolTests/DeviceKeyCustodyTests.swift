@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@_spi(Testing) import AgencyProtocol
+import AgencyProtocol
 
 @Suite("What a signer says of where its key is kept")
 struct DeviceKeyCustodyTests {

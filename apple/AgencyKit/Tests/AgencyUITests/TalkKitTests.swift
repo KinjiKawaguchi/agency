@@ -1,7 +1,7 @@
 #if canImport(SwiftUI)
 import AgencyAPI
 import AgencyModel
-@_spi(Testing) import AgencyProtocol
+import AgencyProtocol
 import Foundation
 import Testing
 @testable import AgencyUI
