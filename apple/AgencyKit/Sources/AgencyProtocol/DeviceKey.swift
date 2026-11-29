@@ -4,6 +4,10 @@ import Foundation
 public enum DeviceKeyError: Error, Equatable, Sendable {
     case malformedKey
     case malformedSignature
+    /// An Ed25519 key of small order: "a weak public key (a point of small order) is refused", as the node says it.
+    case weakKey
+    /// An Ed25519 text that is not the canonical encoding of its point: "a public key is written as its canonical 32 bytes".
+    case notCanonical
 }
 
 /// A device's public key as the protocol writes it: Ed25519 keys are the bare base64 of their 32
@@ -29,6 +33,7 @@ public enum DevicePublicKey: Equatable, Sendable {
             guard let bytes = Data(base64Encoded: string), bytes.count == 32, bytes.base64EncodedString() == string else {
                 throw DeviceKeyError.malformedKey
             }
+            try Ed25519Points.check(bytes)
             self = .ed25519(bytes)
         }
     }
