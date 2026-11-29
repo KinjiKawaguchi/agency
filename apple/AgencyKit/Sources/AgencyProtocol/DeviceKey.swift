@@ -60,6 +60,10 @@ public enum DevicePublicKey: Equatable, Sendable {
 
     /// Whether `signature` is this key's signature over `text`. A P-256 signature is ECDSA with SHA-256,
     /// as 64 raw bytes (`r` then `s`); an Ed25519 one is the usual 64 bytes.
+    ///
+    /// An Ed25519 signature is checked by CryptoKit's `isValidSignature`, which is not the strict check a node makes (`docs/protocol.md`: `s` reduced, and
+    /// neither the key nor `R` of small order): it does not refuse an `R` of small order. That is safe here because a key of small order is never read
+    /// (`init(string:)`), so no signature is verified with one.
     public func verifies(_ signature: Data, over text: Data) -> Bool {
         switch self {
         case .ed25519(let bytes):
