@@ -61,7 +61,7 @@ struct ConversationHost: View {
     init(agent: TalkableAgent, kit: TalkKit, onSignInAgain: @escaping () -> Void) {
         _store = State(initialValue: kit.conversation(agent))
         self.kit = kit
-        access = TalkAccess.resolve(agent, hasKey: kit.hasKey, deviceCustody: .hardware)
+        access = TalkAccess.resolve(agent, deviceCustody: kit.deviceCustody)
         self.onSignInAgain = onSignInAgain
     }
 

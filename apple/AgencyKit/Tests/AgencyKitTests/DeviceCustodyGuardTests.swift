@@ -18,10 +18,24 @@ struct DeviceCustodyGuardTests {
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
     }
 
-    @Test("the pairing store of the app is made with the hardware custody")
+    @Test("the pairing store of the app is made with the custody its signer says, and the app names none itself")
     func wired() throws {
         let text = try String(contentsOf: Self.root().appendingPathComponent("Shared/Native/NativeSession.swift"), encoding: .utf8)
-        #expect(Self.code(of: text).contains("PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: .hardware)"))
+        let code = Self.code(of: text)
+        #expect(code.contains("PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: $0.custody)"))
+        #expect(!code.contains("custody: .hardware"), "a literal would claim hardware for whatever signer the session was given")
+    }
+
+    @Test("the Secure Enclave's signer says hardware, and no other signer of the app or the package does")
+    func onlyTheEnclaveSaysHardware() throws {
+        let enclave = try String(contentsOf: Self.root().appendingPathComponent("Shared/Native/SecureEnclaveSigner.swift"), encoding: .utf8)
+        #expect(Self.code(of: enclave).contains("var custody: Custody { .hardware }"))
+        let others = ["AgencyKit/Sources/AgencyProtocol/DeviceKey.swift"]
+        for path in others {
+            let text = try String(contentsOf: Self.root().appendingPathComponent(path), encoding: .utf8)
+            #expect(!Self.code(of: text).contains("var custody: Custody { .hardware }"), "\(path) claims hardware for a key in memory")
+            #expect(Self.code(of: text).contains("public var custody: Custody { .file }"), "\(path): a key in memory is a file's")
+        }
     }
 
     @Test("the only signer the app makes is the Secure Enclave's, so that `hardware` is true")
@@ -45,9 +59,9 @@ struct DeviceCustodyGuardTests {
         #expect(viaLine.lowerBound > claimLine.lowerBound && viaLine.lowerBound < compare.lowerBound, "how it arrived is said with the claim, before the codes are compared")
     }
 
-    @Test("the scan sees a pairing made with another custody, and a comment is not one")
+    @Test("the scan sees a pairing made with a literal custody, and a comment is not one")
     func scanSees() {
-        #expect(!Self.code(of: "PairingStore(client: client, key: k, label: l, custody: .file)").contains("custody: .hardware"))
+        #expect(Self.code(of: "PairingStore(client: client, key: k, label: l, custody: .hardware)").contains("custody: .hardware"))
         #expect(!Self.code(of: "// custody: .hardware").contains("custody: .hardware"))
     }
 }

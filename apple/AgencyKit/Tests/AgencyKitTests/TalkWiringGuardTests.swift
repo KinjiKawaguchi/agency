@@ -36,6 +36,7 @@ struct TalkWiringGuardTests {
         ("Shared/Widget/BackgroundOutbox.swift", "if hasMessages { retries.append(", "the messages are sent when there are any"),
         ("Shared/Widget/BackgroundOutbox.swift", "if hasDecisions { retries.append(", "the decisions are sent when there are any"),
         ("Shared/Shell/ShellScreen.swift", "talk: talkKit", "the organization screen is given the talk"),
+        ("Shared/Shell/ShellScreen.swift", "deviceCustody: signer?.custody", "the talk knows where the phone's key is kept from the signer, and that it has none when there is no signer"),
         ("Shared/HomeNodeStore.swift", "FileMessageOutboxStorage.forget(host: host)", "a forgotten node leaves no message on the phone"),
         ("Shared/HomeNodeStore.swift", "TalkDraftDefaults.forget(host: host)", "a forgotten node leaves no draft on the phone"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "if let words = access.words", "a phone the node refuses gets the reason and no composer"),
@@ -46,7 +47,7 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "Button(Ja.Desk.signInAgain, action: onSignInAgain)", "a conversation whose sign-in ended can run it again"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "await store.sendAgain(id)", "send again sends the same signed message"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "store.discard($0)", "discard lets go of the message"),
-        ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "TalkAccess.resolve(agent, hasKey: kit.hasKey, deviceCustody: .hardware)", "the composer is by the key and the node's custody"),
+        ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "TalkAccess.resolve(agent, deviceCustody: kit.deviceCustody)", "the composer is by the key and the node's custody"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "Text(verbatim: text).font(.body).foregroundStyle(isHeld", "a reply is drawn as plain text: never read as Markdown, so that no link in it is drawn or tappable"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "agentBubble(text: Ja.Talk.held, time: at.date, isHeld: true)", "a held reply says in words that it was held"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "MessageRow(entry: entry, line: store.stateLine(of: entry), isBusy: store.isSigning,", "the thread's buttons know that a message is being signed"),
@@ -117,6 +118,6 @@ struct TalkWiringGuardTests {
         #expect(Self.missing(in: without).count == 1)
         var commented = complete
         commented["Shared/Shell/ShellScreen.swift"] = TicketsScreenGuardTests.code("// talk: talkKit")
-        #expect(Self.missing(in: commented).count == 1)
+        #expect(Self.missing(in: commented).count == Self.required.filter { $0.file == "Shared/Shell/ShellScreen.swift" }.count, "a comment is none of the lines of the file")
     }
 }

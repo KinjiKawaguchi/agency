@@ -96,7 +96,7 @@ final class NativeSession {
         }
         keyProblem = problem
         keyUnusable = unusable
-        pairing = signer.map { PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: .hardware) }
+        pairing = signer.map { PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: $0.custody) }
         // The decisions kept on this phone until the node has taken them: a device that signed one is not removed while it waits.
         let outbox = DecisionOutbox(storage: FileOutboxStorage(host: homeNode.host), submitter: client)
         devices = signer.map { signer in
