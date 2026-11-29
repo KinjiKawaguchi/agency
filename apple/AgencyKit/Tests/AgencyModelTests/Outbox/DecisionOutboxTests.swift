@@ -275,6 +275,20 @@ struct DecisionOutboxTests {
         #expect(!outbox.isSigned(by: "d-2"), "another device of the person signed nothing that is kept")
     }
 
+    @Test("a device's removal waits for the kept decisions it signed, not for another device's, and for all of them when they cannot be read")
+    func keptDecisionsBySigner() throws {
+        let (outbox, _, _) = outbox([])
+        #expect(outbox.keptDecisions(signedBy: "d-1") == .noneKept, "nothing kept")
+        try outbox.keep(decision(1))
+        #expect(outbox.keptDecisions(signedBy: "d-1") == .kept)
+        #expect(outbox.keptDecisions(signedBy: "d-2") == .noneKept, "kept, but not signed by d-2: its removal is not in the way")
+        let storage = MemoryOutboxStorage([decision(1)])
+        storage.failsToRead = true
+        let (unread, _, _) = self.outbox([], storage: storage)
+        #expect(unread.keptDecisions(signedBy: "d-1") == .unreadable)
+        #expect(unread.keptDecisions(signedBy: "d-2") == .unreadable, "what is in the file is not known: no device is known to have signed none of it")
+    }
+
     @Test("a flush that started meanwhile does not let go of what another flush took before that one's desk is read")
     func takenItemsAreEachFlushs() async throws {
         let outbox = DecisionOutbox(storage: MemoryOutboxStorage(), submitter: ScriptedSubmitter([took, took]), now: { clock.now })
