@@ -38,10 +38,9 @@ public struct DeviceKeyCustody: Equatable, Sendable {
     }
 
     /// A claim of any word, of a key, for the tests of what is done with a claim (the signers they use say what the app's says). It always names a key, so
-    /// that a claim of `hardware` cannot be made that covers every key, even here. No source of the app or the package but this file calls it
-    /// (`DeviceCustodyGuardTests`): inside this module an SPI declaration is visible without an import.
-    @_spi(Testing)
-    public static func claiming(_ word: Custody, of key: DevicePublicKey) -> DeviceKeyCustody {
+    /// that a claim of `hardware` cannot be made that covers every key, even here. `package` access: the app's targets are outside the package, so the
+    /// compiler refuses them the call; no source of the package but this file calls it either (`DeviceCustodyGuardTests`), and the tests do.
+    package static func claiming(_ word: Custody, of key: DevicePublicKey) -> DeviceKeyCustody {
         DeviceKeyCustody(word: word, key: key)
     }
 }

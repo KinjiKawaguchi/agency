@@ -1,5 +1,5 @@
 @testable import AgencyAPI
-@_spi(Testing) import AgencyProtocol
+import AgencyProtocol
 @testable import AgencyModel
 import Foundation
 import Testing
