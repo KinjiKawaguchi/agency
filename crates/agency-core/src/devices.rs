@@ -117,6 +117,20 @@ fn to_request(record: DeviceRequestRecord) -> Result<DeviceRequest> {
     })
 }
 
+/// The lower of two stated custodies: none (a request that states none is a file key) below `File`, below
+/// `Browser`, below `Hardware`, so the result does not depend on which request came first.
+fn lower_custody(
+    waiting: Option<agency_proto::Custody>,
+    new: Option<agency_proto::Custody>,
+) -> Option<agency_proto::Custody> {
+    let rank = |custody: Option<agency_proto::Custody>| custody.map_or(0, |one| one.rank() + 1);
+    if rank(new) < rank(waiting) {
+        new
+    } else {
+        waiting
+    }
+}
+
 fn is_label(label: &str) -> bool {
     agency_proto::org::label_ok_to_write(label)
 }
@@ -134,7 +148,8 @@ pub fn request_device(node: &Node, input: DeviceRequestInput) -> Result<DeviceRe
 
 /// `request_device` for the account the caller acts as: the node's own, or the hosted member a guest is.
 /// Each has its own requests, at most `MAX_REQUESTS` for an hour, and never sees another's. A new request
-/// for a key that already waits keeps the first request's custody and via.
+/// for a key that already waits in the same scope keeps the first request's via and the lower of the two
+/// custodies (`lower_custody`).
 pub fn request_device_as(
     node: &Node,
     caller: &crate::guests::Caller,
@@ -156,7 +171,9 @@ pub fn request_device_as(
         public_key: input.public_key,
         requested_at: node.now_text(),
         guest: scope.clone(),
-        custody: first.map_or(input.custody, |first| first.custody),
+        custody: first.map_or(input.custody, |first| {
+            lower_custody(first.custody, input.custody)
+        }),
         via: first.map_or(via, |first| first.via.clone()),
     };
     let elsewhere = node

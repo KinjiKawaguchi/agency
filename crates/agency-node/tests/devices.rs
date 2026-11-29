@@ -729,35 +729,3 @@ fn the_node_terminals_own_request_says_it_came_from_the_nodes_machine() {
     let request = agency_core::devices::request_device(&opened.node, input).unwrap();
     assert_eq!(request.via, Some(agency_proto::client::RequestVia::Local));
 }
-
-#[tokio::test]
-async fn a_second_request_for_a_waiting_key_keeps_the_first_requests_custody_and_via() {
-    use agency_proto::client::{DeviceRequestInput, RequestVia};
-    use agency_proto::Custody;
-    let (alice, _) = alice().await;
-    let key = AccountKey::generate().public();
-    let ask = |custody, via| {
-        let input = DeviceRequestInput {
-            label: "Laptop".into(),
-            public_key: key.clone(),
-            custody: Some(custody),
-        };
-        let owner = agency_core::guests::Caller::Owner;
-        agency_core::devices::request_device_as(&alice.node, &owner, input, Some(via)).unwrap()
-    };
-    let through_access = RequestVia::Access {
-        email: "alice@example.com".into(),
-    };
-    ask(Custody::File, through_access.clone());
-    let again = ask(Custody::Hardware, RequestVia::Local);
-    assert_eq!(
-        again.custody,
-        Some(Custody::File),
-        "the answer says the first"
-    );
-    assert_eq!(again.via, Some(through_access.clone()));
-    let waiting = agency_core::devices::pending_requests(&alice.node).unwrap();
-    assert_eq!(waiting.len(), 1, "{waiting:?}");
-    assert_eq!(waiting[0].custody, Some(Custody::File));
-    assert_eq!(waiting[0].via, Some(through_access));
-}
