@@ -259,4 +259,62 @@ mod tests {
         assert!(key_of(&list.join(" ")).is_err(), "two words swapped");
         assert!(key_of(&words.split(' ').take(23).collect::<Vec<_>>().join(" ")).is_err());
     }
+
+    /// The seeds `[byte; 32]` and the 24 words the BIP-39 English list gives them (the standard test vectors of the
+    /// specification for 256 bits of entropy). Words written down once must give the same key whatever the version of
+    /// the library that reads them, so these are fixed text and not made by the code under test.
+    const PHRASES: [(u8, &str); 4] = [
+        (
+            0x00,
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon \
+             abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art",
+        ),
+        (
+            0x7f,
+            "legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth useful \
+             legal winner thank year wave sausage worth title",
+        ),
+        (
+            0x80,
+            "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic \
+             avoid letter advice cage absurd amount doctor acoustic bless",
+        ),
+        (
+            0xff,
+            "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote",
+        ),
+    ];
+
+    #[test]
+    fn fixed_words_give_the_same_seed_and_a_seed_gives_the_same_words() {
+        for (byte, phrase) in PHRASES {
+            let key = AccountKey::from_seed([byte; 32]);
+            assert_eq!(
+                words_of(&key).unwrap().join(" "),
+                phrase,
+                "words of {byte:#x}"
+            );
+            let read = key_of(phrase).unwrap();
+            assert_eq!(read.seed(), [byte; 32], "seed of {byte:#x}");
+            assert_eq!(read.public(), key.public(), "key of {byte:#x}");
+        }
+    }
+
+    #[test]
+    fn the_checksum_the_list_and_the_length_of_fixed_words_are_enforced() {
+        let (_, phrase) = PHRASES[0];
+        let wrong_checksum = phrase.replace(" art", " abandon");
+        assert!(
+            key_of(&wrong_checksum).is_err(),
+            "the last word carries a checksum"
+        );
+        let not_on_the_list = phrase.replace(" art", " arty");
+        assert!(
+            key_of(&not_on_the_list).is_err(),
+            "a word that is not in the list"
+        );
+        // A valid 12-word phrase of the specification: a 128-bit seed is not a recovery key.
+        let twelve = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        assert!(key_of(twelve).is_err(), "12 words");
+    }
 }
