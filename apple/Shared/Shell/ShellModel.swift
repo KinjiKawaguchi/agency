@@ -149,21 +149,25 @@ final class ShellModel {
     /// Sends what was decided and the node has not yet taken, while the app is in front: now, and again whenever a failed send is due, at
     /// the latest every 30 seconds.
     func watchOutbox() async {
-        guard let outbox = session?.desk.outbox else { return }
+        guard let session else { return }
+        let (outbox, messages) = (session.desk.outbox, session.messageOutbox)
         // Another run (a wake that sent some while the app was suspended) may have changed what is kept.
         outbox.reload()
+        messages.reload()
         while !Task.isCancelled {
             await outbox.flush()
+            await messages.flush()
             var seconds = 30.0
-            if let due = outbox.nextDue { seconds = min(max(1, due.timeIntervalSinceNow), 30) }
+            if let due = [outbox.nextDue, messages.nextDue].compactMap({ $0 }).min() { seconds = min(max(1, due.timeIntervalSinceNow), 30) }
             try? await Task.sleep(for: .seconds(seconds))
         }
     }
 
     /// The app has left the screen: what is due is sent in the time the system gives, and a later run is asked for what still waits.
     func keepSending() {
-        guard let outbox = session?.desk.outbox else { return }
-        OutboxBackground.finish(outbox)
+        guard let session else { return }
+        OutboxBackground.finish(session.desk.outbox)
+        OutboxBackground.finish(session.messageOutbox)
     }
 
     /// The app has left the screen: what it observed of its calls to the home node is reported once.

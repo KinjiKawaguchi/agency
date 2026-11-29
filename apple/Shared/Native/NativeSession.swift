@@ -50,6 +50,14 @@ final class NativeSession {
     let outcomes: OutcomesStore
     /// The owner's screen of all the work: read from the node at each refresh, and nothing of it kept on the device.
     let tickets: TicketsStore
+    /// The agents the owner may talk to, read from the same client; offered only once the node has let the owner read them.
+    let talk: TalkStore
+    /// The messages to agents signed on this phone that the node has not taken yet.
+    let messageOutbox: MessageOutbox
+    /// Signs a message with this phone's key; `nil` when this phone has no key, and a conversation then only reads.
+    let messageSigner: DeviceMessageSigner?
+    /// Where what was written to an agent and not sent is kept.
+    let talkDrafts: any TalkDraftStorage
     /// What the app observed of its calls to this home node, for the node to show beside its own timing.
     let telemetry: ClientTelemetry
     /// What is new since the last read, as banners.
@@ -125,6 +133,10 @@ final class NativeSession {
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
         tickets = TicketsStore(source: client, signer: deviceSigner, outbox: outbox)
+        talk = TalkStore(source: client)
+        messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)
+        messageSigner = signer.map { DeviceMessageSigner(poster: client, signer: $0) }
+        talkDrafts = TalkDraftDefaults(host: homeNode.host)
         let pairing = pairing
         let ownKey = signer?.publicKey.string ?? ""
         let news = NewsStore(source: CachedNewsSource(cache: cache, client: client)) {
@@ -155,6 +167,7 @@ final class NativeSession {
         case .signedIn:
             // What was decided while the sign-in was over goes now.
             await desk.outbox.signInRan()
+            await messageOutbox.signInRan()
             await desk.refresh()
             await pairing?.refresh()
             // A member the node hosts has the desk and the devices: the owner's screens are not offered, and what they read would be refused.
@@ -164,6 +177,7 @@ final class NativeSession {
             await costs.refresh()
             await evaluation.refresh()
             await orgChart.refresh()
+            await talk.refresh()
         case .canceled:
             break
         case .unavailable:

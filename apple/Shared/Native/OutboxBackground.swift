@@ -13,7 +13,7 @@ import UIKit
 enum OutboxBackground {
     /// The app has left the screen: sends what is due while the system allows, and asks for a later run for what still waits. It starts
     /// at once, in the call that learns the scene has left, because the system's time is asked for before the app is suspended.
-    static func finish(_ outbox: DecisionOutbox) {
+    static func finish<Item: KeptItem>(_ outbox: KeptOutbox<Item>) {
         guard outbox.hasSignedEntries else { return }
         #if os(iOS)
         let time = SystemTime()
@@ -33,7 +33,7 @@ enum OutboxBackground {
         #endif
     }
 
-    private static func scheduleLater(for outbox: DecisionOutbox) {
+    private static func scheduleLater<Item: KeptItem>(for outbox: KeptOutbox<Item>) {
         if let retryAt = outbox.retryAt { schedule(at: retryAt) }
     }
 

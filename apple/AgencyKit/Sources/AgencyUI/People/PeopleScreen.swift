@@ -28,6 +28,8 @@ public struct PeopleScreen: View {
 /// The participants and work without a navigation stack around them, so that a screen with several pages can hold them.
 struct PeoplePage: View {
     let store: PeopleStore
+    /// "Talk to" on the card of an agent the node says may be written to; `nil` offers none.
+    var talk: TalkEntry?
     let onOpenDesk: () -> Void
     let onSignInAgain: () -> Void
 
@@ -36,7 +38,7 @@ struct PeoplePage: View {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 banner
                 if store.hasAnswered || !store.sections.isEmpty {
-                    PeopleContent(sections: store.sections, failures: store.failures, now: Date(), onOpenDesk: onOpenDesk,
+                    PeopleContent(sections: store.sections, failures: store.failures, now: Date(), talk: talk, onOpenDesk: onOpenDesk,
                                   onTryAgain: { Task { await store.refresh() } })
                 }
             }

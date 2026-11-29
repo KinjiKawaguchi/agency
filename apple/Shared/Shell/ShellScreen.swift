@@ -1,3 +1,4 @@
+import AgencyAPI
 import AgencyModel
 import AgencyUI
 import SwiftUI
@@ -19,7 +20,7 @@ struct ShellScreen: View {
             OverviewScreen(store: session.overview, onOpenDesk: { model.router.tab = .desk }, onSignInAgain: signInAgain)
         case .organization:
             OrganizationScreen(
-                orgChart: session.orgChart, people: session.people, tickets: session.tickets, page: Bindable(model.router).organizationPage,
+                orgChart: session.orgChart, people: session.people, tickets: session.tickets, talk: talkKit, page: Bindable(model.router).organizationPage,
                 onOpenDesk: { model.router.tab = .desk }, onOpenOverview: { model.router.tab = .overview }, onSignInAgain: signInAgain
             )
         case .results:
@@ -28,6 +29,17 @@ struct ShellScreen: View {
             DevicesScreen(
                 store: session.devices, pairing: session.pairing, notice: devicesNotice,
                 noticeIsFailure: !(model.hasRenewedKeyAfterRemoval && session.keyProblem == nil), pushDelivery: session.pushDelivery
+            )
+        }
+    }
+
+    /// The talk with agents: the list the node gave, the kept messages, and how a conversation is made with this phone's key.
+    private var talkKit: TalkKit {
+        let (client, outbox, signer, drafts) = (session.client, session.messageOutbox, session.messageSigner, session.talkDrafts)
+        return TalkKit(store: session.talk, outbox: outbox, hasKey: signer != nil) { agent in
+            ConversationStore(
+                org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,
+                drafts: drafts
             )
         }
     }

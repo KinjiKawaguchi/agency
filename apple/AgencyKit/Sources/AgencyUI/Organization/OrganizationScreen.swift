@@ -8,24 +8,29 @@ public struct OrganizationScreen: View {
     private let orgChart: OrgChartStore
     private let people: PeopleStore
     private let tickets: TicketsStore
+    private let talk: TalkKit?
     private let onOpenDesk: () -> Void
     private let onOpenOverview: () -> Void
     private let onSignInAgain: () -> Void
     @Binding private var page: OrganizationPage
+    /// The conversation opened from a card or from the list, on top of the page.
+    @State private var conversations: [TalkTarget] = []
 
     /// - Parameters:
     ///   - tickets: the owner's screen of all the work; its page is offered only when the node lets the owner read it.
+    ///   - talk: the talk with agents; `nil` draws no page of it and no "Talk to" on a card.
     ///   - page: the page shown; the shell sets it, for a banner that leads to the participants.
     ///   - onOpenDesk: shows the desk, for a team or a participant that waits on the viewer.
     ///   - onOpenOverview: shows the overview, for a team the chart opens.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
-        orgChart: OrgChartStore, people: PeopleStore, tickets: TicketsStore, page: Binding<OrganizationPage>, onOpenDesk: @escaping () -> Void,
+        orgChart: OrgChartStore, people: PeopleStore, tickets: TicketsStore, talk: TalkKit? = nil, page: Binding<OrganizationPage>, onOpenDesk: @escaping () -> Void,
         onOpenOverview: @escaping () -> Void, onSignInAgain: @escaping () -> Void
     ) {
         self.orgChart = orgChart
         self.people = people
         self.tickets = tickets
+        self.talk = talk
         _page = page
         self.onOpenDesk = onOpenDesk
         self.onOpenOverview = onOpenOverview
@@ -33,29 +38,51 @@ public struct OrganizationScreen: View {
     }
 
     /// The page drawn, and the one the switch shows selected: the chosen one when it is on offer, else the org chart.
-    private var shownPage: OrganizationPage { OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable) }
+    private var shownPage: OrganizationPage {
+        OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true)
+    }
+
+    /// What a card needs to offer "Talk to": nothing without the talk, or until the node has let the owner read the agents.
+    private var talkEntry: TalkEntry? {
+        guard let talk, talk.store.isAvailable else { return nil }
+        return talk.entry { conversations.append($0) }
+    }
 
     public var body: some View {
-        NavigationStack {
+        NavigationStack(path: $conversations) {
             VStack(spacing: 0) {
                 Picker(Ja.Tabs.organization, selection: Binding(get: { shownPage }, set: { page = $0 })) {
-                    ForEach(OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable), id: \.self) { Text($0.title).tag($0) }
+                    ForEach(OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true), id: \.self) {
+                        Text($0.title).tag($0)
+                    }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, Theme.gutter)
                 .padding(.vertical, 8)
                 switch shownPage {
                 case .orgChart:
-                    OrgChartPage(store: orgChart, onOpenDesk: onOpenDesk, onOpenOverview: onOpenOverview, onSignInAgain: onSignInAgain)
+                    OrgChartPage(store: orgChart, talk: talkEntry, onOpenDesk: onOpenDesk, onOpenOverview: onOpenOverview, onSignInAgain: onSignInAgain)
                 case .tickets:
                     TicketsPage(store: tickets, onSignInAgain: onSignInAgain)
                 case .people:
-                    PeoplePage(store: people, onOpenDesk: onOpenDesk, onSignInAgain: onSignInAgain)
+                    PeoplePage(store: people, talk: talkEntry, onOpenDesk: onOpenDesk, onSignInAgain: onSignInAgain)
+                case .talk:
+                    if let talk { TalkPage(store: talk.store, onOpen: { conversations.append($0) }, onSignInAgain: onSignInAgain) }
                 }
             }
             .navigationTitle(Ja.Tabs.organization)
-            // Whether the tickets page is offered is known only after the node has answered the owner.
-            .task { await tickets.refresh() }
+            // Whether the tickets page and the talk are offered is known only after the node has answered the owner.
+            .task {
+                await tickets.refresh()
+                await talk?.store.refresh()
+            }
+            .navigationDestination(for: TalkTarget.self) { target in
+                if let talk, let agent = talk.store.agents.first(where: { TalkTarget($0) == target }) {
+                    ConversationHost(agent: agent, kit: talk, onSignInAgain: onSignInAgain)
+                } else {
+                    Text(Ja.Talk.gone).font(.subheadline).foregroundStyle(.secondary).wrapping().padding(Theme.gutter)
+                }
+            }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
