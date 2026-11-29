@@ -204,6 +204,9 @@ final class NativeSession {
         }
     }
 
+    /// The kinds of push the node sends, for the settings: a reply only when it lists `agentMessages`.
+    var offeredPushKinds: [PushKind] { PushKind.offered(by: nodeAbout) }
+
     /// Tells the node this phone's push token and the kinds of notification the owner wants, once the desk can be
     /// read. Registering a known token only updates it, so a change of the kinds is told the same way.
     func registerPush(_ registration: PushRegistration) async {
@@ -216,7 +219,7 @@ final class NativeSession {
         case .withoutDevice: device = nil
         case .withDevice(let id): device = id
         }
-        let state = RegisteredPush(registration: registration, events: notifications.preferences.pushEventNames, device: device)
+        let state = RegisteredPush(registration: registration, events: notifications.preferences.pushEventNames(offeredBy: nodeAbout), device: device)
         guard state != registeredPush else { return }
         do {
             let outcome = try await PushRegistrar(poster: client).register(

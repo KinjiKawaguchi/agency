@@ -49,6 +49,14 @@ struct PushNoticeTests {
         #expect(PushNotice.body(userInfo: withLabel, language: "en", timeZone: tokyo)?.contains("Carol") == false)
     }
 
+    @Test("a reply is worded by the system from its alert and never from the payload: a text in it is not read into any words")
+    func replyHasNoWordsFromHere() {
+        let keys: [String: Any] = ["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer", "text": "the answer", "body": "the answer", "title": "x"]
+        #expect(body(keys) == nil)
+        #expect(body(keys, "en-US") == nil)
+        #expect(body(["type": "reply", "text": "the answer"]) == nil)
+    }
+
     @Test("the other kinds, a payload that is not ours, and a type the app does not know get no words from here")
     func others() {
         for keys in [["org": "acme", "team": "app", "request": "r-1"], ["type": "device"], ["type": "decision", "org": "acme", "team": "app", "id": "d-1"], ["type": "future"]] as [[String: Any]] {

@@ -30,6 +30,29 @@ struct ShellRouterTests {
         #expect(router.tab == .desk && router.openItemID == nil)
     }
 
+    @Test("a push for a reply names the conversation to open, and opens no request on the desk")
+    func replyPush() throws {
+        let router = ShellRouter(standing: .member)
+        router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
+        #expect(router.openConversation == ConversationRoute(org: "acme", team: "app", talkWith: "reviewer"))
+        #expect(router.openItemID == nil && !router.isConversationListRequested)
+    }
+
+    @Test("a push for a reply that names no conversation asks for the list, and names none")
+    func replyListPush() throws {
+        let router = ShellRouter(standing: .member)
+        router.open(try link(["type": "reply"]))
+        #expect(router.isConversationListRequested && router.openConversation == nil && router.openItemID == nil)
+    }
+
+    @Test("a push that is not a reply leaves the conversations alone")
+    func otherPushNoConversation() throws {
+        let router = ShellRouter(standing: .member)
+        router.open(try link(["type": "root", "org": "acme", "id": "h-1"]))
+        router.open(try link(["org": "acme", "team": "app", "request": "r-1"]))
+        #expect(router.openConversation == nil && !router.isConversationListRequested)
+    }
+
     @Test("a banner for a request opens that request on the desk, from any screen")
     func requestBanner() {
         let router = ShellRouter(standing: .member)

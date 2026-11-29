@@ -75,6 +75,7 @@ private struct ShellChrome: ViewModifier {
                         notifications: session.notifications,
                         widgets: session.widgets.preferences,
                         nodeSendsPushKinds: session.nodeSendsPushKinds,
+                        pushKinds: session.offeredPushKinds,
                         onSwitchHomeNode: model.switchHomeNode(to:),
                         onStopPush: model.stopPush(at:),
                         onChangeHomeNode: model.leave,

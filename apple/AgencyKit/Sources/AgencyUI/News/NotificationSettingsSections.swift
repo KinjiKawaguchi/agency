@@ -7,13 +7,16 @@ import SwiftUI
 public struct NotificationSettingsSections: View {
     private let store: NotificationPreferencesStore
     private let nodeSendsKinds: Bool?
+    private let pushKinds: [PushKind]
 
     /// - Parameter nodeSendsKinds: `false` when the home node is older than kinds and sends requests only; the
     ///   other kinds cannot be turned on then, and the screen says why. `nil` while the node has not said: the screen
     ///   claims nothing about the node.
-    public init(store: NotificationPreferencesStore, nodeSendsKinds: Bool? = nil) {
+    ///   - pushKinds: the kinds of push the node sends (`PushKind.offered(by:)`), each a switch.
+    public init(store: NotificationPreferencesStore, nodeSendsKinds: Bool? = nil, pushKinds: [PushKind] = PushKind.offered(by: nil)) {
         self.store = store
         self.nodeSendsKinds = nodeSendsKinds
+        self.pushKinds = pushKinds
     }
 
     public var body: some View {
@@ -30,7 +33,7 @@ public struct NotificationSettingsSections: View {
             Text(Ja.NotificationSettings.appOpenFooter)
         }
         Section {
-            ForEach(PushKind.allCases, id: \.self) { kind in
+            ForEach(pushKinds, id: \.self) { kind in
                 Toggle(
                     Ja.NotificationSettings.title(of: kind),
                     isOn: Binding(get: { store.preferences.pushKinds.contains(kind) }, set: { store.setPush(kind, isOn: $0) })
