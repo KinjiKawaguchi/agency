@@ -33,7 +33,7 @@ enum OrgFixtures {
 @Suite("Org tree")
 struct OrgTreeTests {
     private let teams = [OrgFixtures.app]
-    private func tree(_ focus: String? = nil, teams: [Team]? = nil) -> OneOrgTree {
+    private func tree(_ focus: ChartFocus? = nil, teams: [Team]? = nil) -> OneOrgTree {
         OrgTreeBuilder.oneOrg(OrgFixtures.acme, teams: teams ?? self.teams, viewerAccount: "alice", focus: focus)
     }
 
@@ -117,12 +117,33 @@ struct OrgTreeTests {
 
     @Test("focuses on one department and what is below it, and shows the whole org when the focus is unknown")
     func focus() {
-        let focused = tree("engineering")
-        #expect(focused.focus?.id == "engineering")
+        let focused = tree(.unit("engineering"))
+        #expect(focused.department?.id == "engineering")
         #expect(kinds(focused.children) == ["department", "team", "person"])
-        #expect(tree("nowhere").focus == nil)
-        #expect(department(tree("platform").children, "platform") == nil)
-        #expect(tree("platform").focus?.id == "platform")
+        #expect(tree(.unit("nowhere")).focus == nil)
+        #expect(department(tree(.unit("platform")).children, "platform") == nil)
+        #expect(tree(.unit("platform")).department?.id == "platform")
+    }
+
+    @Test("focuses on a team: it is the top, its own children are its agents, and the way down to it is the departments above it")
+    func focusOnTeam() {
+        let focused = tree(.team("app"))
+        #expect(focused.team?.id == "app" && focused.department == nil)
+        #expect(focused.children.isEmpty, "a team's own are its agents, drawn under its box")
+        #expect(focused.team?.agents.isEmpty == false)
+        #expect(focused.path == [ChartStep(focus: .unit("engineering"), label: "Engineering"), ChartStep(focus: .team("app"), label: "App")])
+        #expect(!focused.isMissing)
+    }
+
+    @Test("the way down to a department is the departments above it, and a node the org does not have is missing and draws the whole org")
+    func path() {
+        #expect(tree(.unit("platform")).path.map(\.label) == ["Engineering", "Platform"])
+        #expect(tree(.unit("design")).path.map(\.focus) == [.unit("design")])
+        #expect(tree().path.isEmpty && !tree().isMissing)
+        for missing in [ChartFocus.unit("nowhere"), .team("nowhere"), .unit("app"), .team("engineering")] {
+            let drawn = tree(missing)
+            #expect(drawn.isMissing && drawn.focus == nil && drawn.path.isEmpty && !drawn.children.isEmpty, "\(missing)")
+        }
     }
 
     @Test("leaves out departments that cannot be reached from the top, such as a loop of parents")

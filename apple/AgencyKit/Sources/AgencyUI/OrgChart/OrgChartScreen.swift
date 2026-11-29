@@ -6,24 +6,26 @@ import SwiftUI
 /// The org chart on its own: every org of the account under the account, or one org.
 public struct OrgChartScreen: View {
     private let store: OrgChartStore
-    private let onOpenDesk: () -> Void
-    private let onOpenOverview: () -> Void
+    private let links: ChartScreenLinks
     private let onSignInAgain: () -> Void
 
     /// - Parameters:
-    ///   - onOpenDesk: shows the desk, for a team with requests waiting on the viewer.
-    ///   - onOpenOverview: shows the overview, for any other team.
+    ///   - onOpenPeople: shows the participants and their work, a link on the heading of the team the chart is focused on.
+    ///   - onOpenDesk: shows the requests waiting on the viewer, the same.
+    ///   - onOpenResults: shows the results, the same.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
-    public init(store: OrgChartStore, onOpenDesk: @escaping () -> Void, onOpenOverview: @escaping () -> Void, onSignInAgain: @escaping () -> Void) {
+    public init(
+        store: OrgChartStore, onOpenPeople: @escaping () -> Void, onOpenDesk: @escaping () -> Void, onOpenResults: @escaping () -> Void,
+        onSignInAgain: @escaping () -> Void
+    ) {
         self.store = store
-        self.onOpenDesk = onOpenDesk
-        self.onOpenOverview = onOpenOverview
+        links = ChartScreenLinks(openPeople: onOpenPeople, openDesk: onOpenDesk, openResults: onOpenResults)
         self.onSignInAgain = onSignInAgain
     }
 
     public var body: some View {
         NavigationStack {
-            OrgChartPage(store: store, onOpenDesk: onOpenDesk, onOpenOverview: onOpenOverview, onSignInAgain: onSignInAgain)
+            OrgChartPage(store: store, screenLinks: links, onSignInAgain: onSignInAgain)
                 .navigationTitle(Ja.OrgChart.title)
         }
     }
@@ -34,8 +36,8 @@ struct OrgChartPage: View {
     let store: OrgChartStore
     /// "Talk to" on the card of an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
-    let onOpenDesk: () -> Void
-    let onOpenOverview: () -> Void
+    /// The screens linked from the heading of the team the chart is focused on.
+    let screenLinks: ChartScreenLinks
     let onSignInAgain: () -> Void
 
     var body: some View {
@@ -45,11 +47,11 @@ struct OrgChartPage: View {
                 if store.hasAnswered || !store.rows.isEmpty || !store.orgs.isEmpty {
                     OrgChartContent(
                         title: store.title, orgs: store.orgs, isAll: store.isAll, selected: store.org?.id,
-                        rows: store.rows, isFocused: store.focus != nil, isEmptyDepartment: store.isEmptyDepartment,
+                        rows: store.rows, crumbs: store.crumbs, isFocusMissing: store.isFocusMissing, isEmptyDepartment: store.isEmptyDepartment,
                         isOrgUnavailable: store.isOrgUnavailable, isOrgLoading: store.isOrgLoading,
-                        chart: store.chartState, drawing: store.drawing, talk: talk, onToggleFold: { store.toggleFold($0) }, onFoldAll: { store.foldAll($0) },
-                        onChoose: { store.choose($0) }, onFocus: { store.focus(on: $0) }, onWhole: { store.focus(on: nil) },
-                        onOpenTeam: { node in (node.signals?.mine ?? 0) > 0 ? onOpenDesk() : onOpenOverview() },
+                        chart: store.chartState, drawing: store.drawing, talk: talk, screenLinks: screenLinks,
+                        onToggleFold: { store.toggleFold($0) }, onFoldAll: { store.foldAll($0) },
+                        onChoose: { store.choose($0) }, onGo: { store.go(to: $0) }, onOpenCrumb: { store.open($0) },
                         onTryAgain: { Task { await store.refresh() } }
                     )
                 }
@@ -83,7 +85,9 @@ struct OrgChartContent: View {
     let isAll: Bool
     let selected: String?
     let rows: [OrgChartRow]
-    var isFocused = false
+    /// Where the viewer is in the chart, when it is rooted at a node.
+    var crumbs: [ChartCrumb] = []
+    var isFocusMissing = false
     var isEmptyDepartment = false
     var isOrgUnavailable = false
     var isOrgLoading = false
@@ -91,12 +95,14 @@ struct OrgChartContent: View {
     var chart: OrgChartStore.ChartState?
     var drawing: ChartDrawing?
     var talk: TalkEntry?
+    /// The screens linked from the heading of the team the chart is focused on; `nil` offers none.
+    var screenLinks: ChartScreenLinks?
     var onToggleFold: ((String) -> Void)?
     var onFoldAll: ((Bool) -> Void)?
     var onChoose: ((String) -> Void)?
-    var onFocus: ((String) -> Void)?
-    var onWhole: (() -> Void)?
-    var onOpenTeam: ((TeamNode) -> Void)?
+    /// Roots the chart at a node: an org, a department or unit, or a team.
+    var onGo: ((ChartTarget) -> Void)?
+    var onOpenCrumb: ((ChartCrumb) -> Void)?
     var onTryAgain: (() -> Void)?
 
     var body: some View {
@@ -106,17 +112,21 @@ struct OrgChartContent: View {
                 Text(Ja.OrgChart.noOrgs).font(.subheadline).foregroundStyle(.secondary).wrapping()
             } else {
                 choice
-                if isFocused { Button(Ja.OrgChart.whole) { onWhole?() }.font(.subheadline) }
+                if !crumbs.isEmpty { ChartCrumbsView(crumbs: crumbs, onOpen: onOpenCrumb) }
                 if isOrgUnavailable {
                     FailedRegion(what: Ja.OrgChart.title, why: Ja.OrgChart.orgUnavailable, onTryAgain: onTryAgain)
                 } else if isOrgLoading {
                     ForEach(0..<3, id: \.self) { _ in SkeletonCard() }
                 }
-                peopleChart
-                ForEach(rows) { row in
-                    OrgChartRowView(row: row, onChooseOrg: onChoose, onFocus: onFocus, onOpenTeam: onOpenTeam)
+                if isFocusMissing {
+                    ChartNoSuchFocusView { selected.map { onGo?(ChartTarget(org: $0)) } }
+                } else {
+                    peopleChart
+                    ForEach(rows) { row in
+                        OrgChartRowView(row: row, screenLinks: screenLinks, onGo: onGo)
+                    }
+                    if isEmptyDepartment { Text(Ja.OrgChart.emptyDepartment).font(.subheadline).foregroundStyle(.secondary).wrapping() }
                 }
-                if isEmptyDepartment { Text(Ja.OrgChart.emptyDepartment).font(.subheadline).foregroundStyle(.secondary).wrapping() }
             }
         }
     }
@@ -129,7 +139,11 @@ struct OrgChartContent: View {
         case .failed(let reason): FailedRegion(what: Ja.OrgChart.title, why: reason, onTryAgain: onTryAgain)
         case .ready:
             if let drawing {
-                PeopleChartView(drawing: drawing, talking: talk.flatMap { entry in selected.map { ChartTalking(entry: entry, org: $0) } }, onToggleFold: onToggleFold, onFoldAll: onFoldAll)
+                PeopleChartView(
+                    drawing: drawing, talking: talk.flatMap { entry in selected.map { ChartTalking(entry: entry, org: $0) } }, screenLinks: screenLinks,
+                    onToggleFold: onToggleFold, onFoldAll: onFoldAll,
+                    onFocus: onGo.flatMap { go in selected.map { org in { go(ChartTarget(org: org, focus: .unit($0))) } } }
+                )
             }
         case .unavailable, nil: EmptyView()
         }

@@ -91,22 +91,55 @@ struct OrgChartSnapshotTests {
             rows: OrgChartRow.oneOrg(label: "Acme", orgID: "acme", tree: whole)
         )
         expectFits(Snapshot.capture("orgchart-one", view), "one org's chart")
-        let focused = OrgTreeBuilder.oneOrg(definition, teams: teams, viewerAccount: "alice", focus: "platform")
+        let focused = OrgTreeBuilder.oneOrg(definition, teams: teams, viewerAccount: "alice", focus: .unit("platform"))
         let focusedView = OrgChartContent(
             title: Ja.OrgChart.orgTitle("Acme"), orgs: [orgRef("acme", "Acme")], isAll: false, selected: "acme",
-            rows: OrgChartRow.oneOrg(label: "Acme", orgID: "acme", tree: focused), isFocused: true
+            rows: OrgChartRow.oneOrg(label: "Acme", orgID: "acme", tree: focused),
+            crumbs: [
+                ChartCrumb(label: "Acme", target: ChartTarget(org: "acme"), isHere: false),
+                ChartCrumb(label: "Engineering", target: ChartTarget(org: "acme", focus: .unit("engineering")), isHere: false),
+                ChartCrumb(label: "Platform", target: ChartTarget(org: "acme", focus: .unit("platform")), isHere: true),
+            ]
         )
         expectFits(Snapshot.capture("orgchart-focused", focusedView), "a focused department")
+    }
+
+    @Test("a team in focus: its box, its pages as links and its agents under it, with the way back, fit the screen in light and dark")
+    func focusedTeam() {
+        let focused = OrgTreeBuilder.oneOrg(definition, teams: teams, viewerAccount: "alice", focus: .team("app"))
+        let pages = ChartScreenLinks(openPeople: {}, openDesk: {}, openResults: {})
+        let view = OrgChartContent(
+            title: "App", orgs: [orgRef("acme", "Acme"), orgRef("lab", "Lab")], isAll: false, selected: "acme",
+            rows: OrgChartRow.oneOrg(label: "Acme", orgID: "acme", tree: focused),
+            crumbs: [
+                ChartCrumb(label: "Acme", target: ChartTarget(org: "acme"), isHere: false),
+                ChartCrumb(label: "Engineering", target: ChartTarget(org: "acme", focus: .unit("engineering")), isHere: false),
+                ChartCrumb(label: "App", target: ChartTarget(org: "acme", focus: .team("app")), isHere: true),
+            ],
+            screenLinks: pages, onGo: { _ in }
+        )
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("orgchart-focused-team", view, scheme: scheme), "a focused team (\(scheme))")
+        }
+    }
+
+    @Test("a node the org does not have says so, with the way back, and fits the screen")
+    func missingFocus() {
+        let view = OrgChartContent(
+            title: "Acme", orgs: [orgRef("acme", "Acme")], isAll: false, selected: "acme", rows: [],
+            crumbs: [ChartCrumb(label: "Acme", target: ChartTarget(org: "acme"), isHere: true)], isFocusMissing: true, onGo: { _ in }
+        )
+        expectFits(Snapshot.capture("orgchart-missing-focus", view), "a focus the org does not have")
     }
 
     @Test("an empty department, an org that cannot be read and an account with no org fit the screen")
     func edges() {
         let empty = OrgTreeBuilder.oneOrg(
             try! JSONDecoder().decode(OrgDefinition.self, from: Data(#"{"org":"acme","label":"Acme","departments":[{"id":"e","label":"Empty","parent":null,"head":null}],"people":[],"teams":[]}"#.utf8)),
-            teams: [], viewerAccount: "alice", focus: "e"
+            teams: [], viewerAccount: "alice", focus: .unit("e")
         )
         let view = VStack(alignment: .leading, spacing: 24) {
-            OrgChartContent(title: "Acme", orgs: [orgRef("acme", "Acme")], isAll: false, selected: "acme", rows: OrgChartRow.oneOrg(label: "Acme", orgID: "acme", tree: empty), isFocused: true, isEmptyDepartment: true)
+            OrgChartContent(title: "Acme", orgs: [orgRef("acme", "Acme")], isAll: false, selected: "acme", rows: OrgChartRow.oneOrg(label: "Acme", orgID: "acme", tree: empty), isEmptyDepartment: true)
             OrgChartContent(title: "Acme", orgs: [orgRef("acme", "Acme")], isAll: false, selected: "acme", rows: [], isOrgUnavailable: true)
             OrgChartContent(title: "Acme", orgs: [orgRef("acme", "Acme")], isAll: false, selected: "acme", rows: [], isOrgLoading: true)
             OrgChartContent(title: Ja.OrgChart.title, orgs: [], isAll: false, selected: nil, rows: [])

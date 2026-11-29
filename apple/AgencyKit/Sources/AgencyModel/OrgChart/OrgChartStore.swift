@@ -37,8 +37,8 @@ public final class OrgChartStore {
     public private(set) var orgs: [OrgRef] = []
     /// What was chosen: `all`, or an org's id. Several orgs and no choice draws every one.
     public private(set) var selection: String?
-    /// The department the one-org chart is focused on.
-    public private(set) var focus: String?
+    /// The node the one-org chart is rooted at; `nil` for the org itself.
+    public internal(set) var focus: ChartFocus?
 
     @ObservationIgnored let source: any OrgChartSource
     @ObservationIgnored let retry: RetryPolicy
@@ -71,7 +71,8 @@ public final class OrgChartStore {
     public var org: OrgRef? { orgs.first { $0.id == selection } ?? orgs.first }
 
     public var title: String {
-        isAll ? Ja.OrgChart.allTitle : org.map { Ja.OrgChart.orgTitle($0.label) } ?? Ja.OrgChart.title
+        if let focusLabel { return focusLabel }
+        return isAll ? Ja.OrgChart.allTitle : org.map { Ja.OrgChart.orgTitle($0.label) } ?? Ja.OrgChart.title
     }
 
     private var inputs: [OrgInput] {
@@ -79,7 +80,7 @@ public final class OrgChartStore {
     }
 
     /// The chart of the one org drawn, when its definition has been read.
-    private var tree: OneOrgTree? {
+    var tree: OneOrgTree? {
         guard let account, let org, let definition = definitions[org.id] else { return nil }
         return OrgTreeBuilder.oneOrg(definition, teams: Array(teams.values), viewerAccount: account.id, focus: focus, loading: teamsLoading)
     }
@@ -96,7 +97,7 @@ public final class OrgChartStore {
     }
 
     /// The one org's chart is focused on a department and it has nobody in it.
-    public var isEmptyDepartment: Bool { tree.map { $0.focus != nil && $0.children.isEmpty } ?? false }
+    public var isEmptyDepartment: Bool { tree.map { $0.department != nil && $0.children.isEmpty } ?? false }
 
     /// The org's definition could not be read, and none was read before: the chart of one org has nothing to draw.
     public var isOrgUnavailable: Bool { !isAll && org.map { definitionFailed.contains($0.id) && definitions[$0.id] == nil } == true }
@@ -113,11 +114,6 @@ public final class OrgChartStore {
         selection = value
         focus = nil
         startReadingChart()
-    }
-
-    /// Focuses the chart of one org on a department and what is below it; `nil` goes back to the whole org.
-    public func focus(on department: String?) {
-        focus = department
     }
 
     // MARK: Reading

@@ -7,9 +7,10 @@ import SwiftUI
 /// web draws on a phone.
 struct OrgChartRowView: View {
     let row: OrgChartRow
-    var onChooseOrg: ((String) -> Void)?
-    var onFocus: ((String) -> Void)?
-    var onOpenTeam: ((TeamNode) -> Void)?
+    /// The screens linked from the box of the team the chart is focused on; `nil` offers none.
+    var screenLinks: ChartScreenLinks?
+    /// Roots the chart at the node of a row that is one.
+    var onGo: ((ChartTarget) -> Void)?
 
     /// How far a level is indented, and the deepest level that indents further.
     private static let step: CGFloat = 14
@@ -29,9 +30,38 @@ struct OrgChartRowView: View {
         case .top(let kind, let name, let sub): top(kind, name, sub)
         case .org(let node): org(node)
         case .department(let node): department(node)
-        case .team(let node): TeamBox(node: node, onOpen: onOpenTeam)
+        case .focusedTeam(let node): focusedTeam(node)
+        case .team(let node): TeamBox(node: node, onOpen: go)
         case .person(let node): person(node)
+        case .agent(let node): agent(node)
         }
+    }
+
+    /// What a tap on the row does: roots the chart at the node it draws. A row that is no node, or a drawing without the way to, has none.
+    private var go: (() -> Void)? {
+        guard let target = row.target, let onGo else { return nil }
+        return { onGo(target) }
+    }
+
+    /// The team the chart is rooted at: its box, and the links to the screens under it.
+    private func focusedTeam(_ node: TeamNode) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TeamBox(node: node, onOpen: nil)
+            if let screenLinks { ChartScreenLinksView(links: screenLinks) }
+        }
+    }
+
+    private func agent(_ node: AgentNode) -> some View {
+        HStack(spacing: Theme.spacing) {
+            Face(label: node.person.label, kind: .agent, presence: node.presence, size: .small)
+            VStack(alignment: .leading, spacing: 2) {
+                ExpandableTitle(text: node.person.label)
+                Text([Ja.OrgChart.People.agent, node.isLead ? Ja.OrgChart.People.teamHead : nil].compactMap { $0 }.joined(separator: "、"))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .card()
+        .accessibilityElement(children: .combine)
     }
 
     private func box<Body: View>(_ kind: String, _ name: String, @ViewBuilder _ rest: () -> Body) -> some View {
@@ -61,7 +91,7 @@ struct OrgChartRowView: View {
             }
             waiting(node.mine)
         }
-        return Tappable(action: onChooseOrg.map { choose in { choose(node.id) } }) { content }
+        return Tappable(action: go) { content }
     }
 
     private func department(_ node: DepartmentNode) -> some View {
@@ -69,7 +99,7 @@ struct OrgChartRowView: View {
             Text(node.head.map { Ja.OrgChart.ledBy($0.label) } ?? Ja.OrgChart.noHead).font(.footnote).foregroundStyle(.secondary).wrapping()
             waiting(node.mine)
         }
-        return Tappable(action: onFocus.map { focus in { focus(node.id) } }) { content }
+        return Tappable(action: go) { content }
     }
 
     private func person(_ node: PersonNode) -> some View {
@@ -103,7 +133,7 @@ struct Tappable<Content: View>: View {
 /// A team of the chart: its signals (waiting on the viewer, stuck, working) and its participants as faces.
 struct TeamBox: View {
     let node: TeamNode
-    var onOpen: ((TeamNode) -> Void)?
+    var onOpen: (() -> Void)?
 
     var body: some View {
         let text = TeamBoxText(node: node)
@@ -126,7 +156,7 @@ struct TeamBox: View {
         .overlay(alignment: .leading) {
             if node.signals?.mine ?? 0 > 0 { Rectangle().fill(Color.accentColor).frame(width: 4).clipShape(RoundedRectangle(cornerRadius: 2)).padding(.vertical, 1) }
         }
-        return Tappable(action: onOpen.map { open in { open(node) } }) { content }
+        return Tappable(action: onOpen) { content }
     }
 
     @ViewBuilder

@@ -74,12 +74,32 @@ public struct OrgNode: Equatable, Sendable, Identifiable {
     public var id: String { org.id }
 }
 
-/// The chart of one org, optionally focused on a department.
+/// The chart of one org, optionally focused on a department or a team.
 public struct OneOrgTree: Equatable, Sendable {
-    /// The department the chart is focused on, or `nil` for the whole organization.
-    public let focus: DepartmentNode?
-    /// What hangs directly under the top box.
+    /// What the chart is focused on.
+    public enum Focus: Equatable, Sendable {
+        case department(DepartmentNode)
+        case team(TeamNode)
+    }
+
+    /// The department or the team the chart is focused on, or `nil` for the whole organization.
+    public let focus: Focus?
+    /// What hangs directly under the top box: a department's departments, teams and members. A team's own are its agents, drawn under its box.
     public let children: [UnitChild]
+    /// The way from the org down to the focus: the departments above it, then it; none when the chart is not focused.
+    public let path: [ChartStep]
+    /// A focus was asked for that the org does not have: the whole org is what is left to draw.
+    public let isMissing: Bool
+
+    /// The department the chart is focused on.
+    public var department: DepartmentNode? {
+        if case .department(let node)? = focus { node } else { nil }
+    }
+
+    /// The team the chart is focused on.
+    public var team: TeamNode? {
+        if case .team(let node)? = focus { node } else { nil }
+    }
 }
 
 /// An org's definition and whether reading it failed.
@@ -140,11 +160,42 @@ public enum OrgTreeBuilder {
         return nil
     }
 
-    /// The chart of an org, optionally focused on one department and everything below it.
-    public static func oneOrg(_ definition: OrgDefinition, teams: [Team], viewerAccount: String, focus focusID: String? = nil, loading: Loading = []) -> OneOrgTree {
+    private static func findTeam(_ children: [UnitChild], id: String) -> TeamNode? {
+        for child in children {
+            switch child {
+            case .team(let node) where node.id == id: return node
+            case .department(let node): if let inside = findTeam(node.children, id: id) { return inside }
+            default: continue
+            }
+        }
+        return nil
+    }
+
+    /// The departments from the top down to `id`, each as a step. A parent the definition does not hold ends the way.
+    private static func departments(to id: String?, in definition: OrgDefinition) -> [ChartStep] {
+        var way: [ChartStep] = []
+        var at = id
+        while let current = at, let department = definition.departments.first(where: { $0.id == current }), way.count <= definition.departments.count {
+            way.insert(ChartStep(focus: .unit(department.id), label: department.label), at: 0)
+            at = department.parent
+        }
+        return way
+    }
+
+    /// The chart of an org, optionally focused on one department or one team and everything below it.
+    public static func oneOrg(_ definition: OrgDefinition, teams: [Team], viewerAccount: String, focus: ChartFocus? = nil, loading: Loading = []) -> OneOrgTree {
         let whole = children(of: nil, definition, teams: teams, viewerAccount: viewerAccount, loading: loading)
-        let focus = focusID.flatMap { findDepartment(whole, id: $0) }
-        return OneOrgTree(focus: focus, children: focus?.children ?? whole)
+        switch focus {
+        case .none:
+            return OneOrgTree(focus: nil, children: whole, path: [], isMissing: false)
+        case .team(let id)?:
+            guard let team = findTeam(whole, id: id) else { return OneOrgTree(focus: nil, children: whole, path: [], isMissing: true) }
+            let above = departments(to: team.place.department, in: definition)
+            return OneOrgTree(focus: .team(team), children: [], path: above + [ChartStep(focus: .team(id), label: team.place.label)], isMissing: false)
+        case .unit(let id)?:
+            guard let department = findDepartment(whole, id: id) else { return OneOrgTree(focus: nil, children: whole, path: [], isMissing: true) }
+            return OneOrgTree(focus: .department(department), children: department.children, path: departments(to: id, in: definition), isMissing: false)
+        }
     }
 
     /// Every org of the account side by side, each with its departments, teams and members, and the signals of the overview.

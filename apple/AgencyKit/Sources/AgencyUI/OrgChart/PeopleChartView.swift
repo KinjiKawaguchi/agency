@@ -9,8 +9,12 @@ struct PeopleChartView: View {
     let drawing: ChartDrawing
     /// How a card reaches a conversation with its agent; `nil` offers none.
     var talking: ChartTalking?
+    /// The screens linked from the heading of the team the chart is rooted at; `nil` offers none.
+    var screenLinks: ChartScreenLinks?
     var onToggleFold: ((String) -> Void)?
     var onFoldAll: ((Bool) -> Void)?
+    /// Roots the chart at a unit.
+    var onFocus: ((String) -> Void)?
 
     /// The room to the left of the nodes for the lines of "reports to".
     private static let gutter: CGFloat = 22
@@ -19,21 +23,43 @@ struct PeopleChartView: View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             if !drawing.foldable.isEmpty, let onFoldAll { folding(onFoldAll) }
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Text(Ja.OrgChart.organization).font(.caption).foregroundStyle(.secondary)
-                    Text(drawing.orgLabel).font(.headline).wrapping()
-                }
+                rootHeading
                 if drawing.isEmpty {
                     Text(Ja.OrgChart.People.empty).font(.subheadline).foregroundStyle(.secondary).wrapping()
                 }
                 ForEach(drawing.orgNodes) { ChartNodeView(node: $0, talking: talking) }
-                ForEach(drawing.areas) { ChartAreaView(area: $0, talking: talking, onToggleFold: onToggleFold) }
+                ForEach(drawing.areas) { ChartAreaView(area: $0, talking: talking, onToggleFold: onToggleFold, onFocus: onFocus) }
             }
         }
         .padding(.leading, Self.gutter)
         .coordinateSpace(name: ChartFrames.space)
         .backgroundPreferenceValue(ChartFrames.self) { frames in
             ChartLinesView(lines: drawing.lines, frames: frames)
+        }
+    }
+
+    /// What the chart is rooted at: the org, or the unit it is focused on, which is always open and has no fold button. The screens a team is reached from are links here.
+    @ViewBuilder
+    private var rootHeading: some View {
+        if let text = ChartAreaText(drawing.root) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Tag(text: text.kind, color: .secondary)
+                    Text(drawing.root.label).font(.headline).wrapping()
+                }
+                Text(text.head).font(.caption).foregroundStyle(.secondary).wrapping()
+                Text(text.holds).font(.caption).foregroundStyle(.secondary).wrapping()
+                if let waiting = text.waiting { Text(waiting).font(.footnote.weight(.semibold)).foregroundStyle(Color.accentColor).wrapping() }
+                if let lead = text.runtimeLead { Text(lead).font(.caption).foregroundStyle(Theme.warning).wrapping() }
+                if text.isTeam, let screenLinks { ChartScreenLinksView(links: screenLinks).padding(.top, 4) }
+            }
+            .accessibilityElement(children: text.isTeam && screenLinks != nil ? .contain : .ignore)
+            .accessibilityLabel(text.summary)
+        } else {
+            HStack(spacing: 6) {
+                Text(Ja.OrgChart.organization).font(.caption).foregroundStyle(.secondary)
+                Text(drawing.orgLabel).font(.headline).wrapping()
+            }
         }
     }
 
@@ -52,6 +78,7 @@ struct ChartAreaView: View {
     let area: ChartArea
     var talking: ChartTalking?
     var onToggleFold: ((String) -> Void)?
+    var onFocus: ((String) -> Void)?
 
     var body: some View {
         let text = ChartAreaText(area)
@@ -60,7 +87,7 @@ struct ChartAreaView: View {
             if !area.isFolded {
                 ForEach(area.nodes) { ChartNodeView(node: $0, talking: talking) }
                 // A nested area holds areas of its own: the view names itself through a type that hides the recursion.
-                AnyView(ForEach(area.children) { ChartAreaView(area: $0, talking: talking, onToggleFold: onToggleFold) })
+                AnyView(ForEach(area.children) { ChartAreaView(area: $0, talking: talking, onToggleFold: onToggleFold, onFocus: onFocus) })
             }
         }
         .padding(10)
@@ -69,38 +96,53 @@ struct ChartAreaView: View {
         .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: text.isTeam ? [] : [4, 3])))
     }
 
-    @ViewBuilder
+    /// The header: the chevron folds the unit, and the rest roots the chart at it.
     private func header(_ text: ChartAreaText) -> some View {
-        if area.isFoldable {
-            Button { onToggleFold?(area.unit.id) } label: { headerContent(text) }
-                .buttonStyle(.plain)
-                .accessibilityLabel(text.summary)
-                .accessibilityHint(area.isFolded ? Ja.OrgChart.People.unfold(area.unit.label) : Ja.OrgChart.People.fold(area.unit.label))
-        } else {
-            headerContent(text).accessibilityElement(children: .ignore).accessibilityLabel(text.summary)
-        }
-    }
-
-    private func headerContent(_ text: ChartAreaText) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: area.isFolded ? "chevron.right" : "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                .frame(width: 12).padding(.top, 4).opacity(area.isFoldable ? 1 : 0)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Tag(text: text.kind, color: .secondary)
-                    Text(area.unit.label).font(.headline).multilineTextAlignment(.leading).wrapping()
-                }
-                Text(text.head).font(.caption).foregroundStyle(.secondary).wrapping()
-                Text(text.holds).font(.caption).foregroundStyle(.secondary).wrapping()
-                if let waiting = text.waiting { Text(waiting).font(.footnote.weight(.semibold)).foregroundStyle(Color.accentColor).wrapping() }
-                if let lead = text.runtimeLead { Text(lead).font(.caption).foregroundStyle(Theme.warning).wrapping() }
-            }
+        HStack(alignment: .top, spacing: 0) {
+            foldButton
+            focusLink(text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
         .background(GeometryReader { geometry in
             Color.clear.preference(key: ChartFrames.self, value: [ChartDrawing.header(area.unit.id): geometry.frame(in: .named(ChartFrames.space))])
         })
+    }
+
+    /// The chevron, a target of its own: a unit with nothing in it has none, and keeps the room.
+    @ViewBuilder
+    private var foldButton: some View {
+        let chevron = Image(systemName: area.isFolded ? "chevron.right" : "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+            .frame(width: 32, height: 44)
+        if area.isFoldable {
+            Button { onToggleFold?(area.unit.id) } label: { chevron.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(area.isFolded ? Ja.OrgChart.People.unfold(area.unit.label) : Ja.OrgChart.People.fold(area.unit.label))
+        } else {
+            chevron.opacity(0).accessibilityHidden(true)
+        }
+    }
+
+    /// What the unit is and holds; a tap roots the chart at it. A drawing without the way to do so (a rendering) shows it as it is.
+    @ViewBuilder
+    private func focusLink(_ text: ChartAreaText) -> some View {
+        let content = VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Tag(text: text.kind, color: .secondary)
+                Text(area.unit.label).font(.headline).multilineTextAlignment(.leading).wrapping()
+            }
+            Text(text.head).font(.caption).foregroundStyle(.secondary).wrapping()
+            Text(text.holds).font(.caption).foregroundStyle(.secondary).wrapping()
+            if let waiting = text.waiting { Text(waiting).font(.footnote.weight(.semibold)).foregroundStyle(Color.accentColor).wrapping() }
+            if let lead = text.runtimeLead { Text(lead).font(.caption).foregroundStyle(Theme.warning).wrapping() }
+        }
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        if let onFocus {
+            Button { onFocus(area.unit.id) } label: { content }.buttonStyle(.plain).accessibilityLabel(text.summary)
+        } else {
+            content.accessibilityElement(children: .ignore).accessibilityLabel(text.summary)
+        }
     }
 }
 
