@@ -40,6 +40,9 @@ struct ReplyPushGuardTests {
         #expect(chrome.contains("pushKinds: session.offeredPushKinds"), "the settings sheet is given what the node sends")
         let sheet = try source("Shared/Native/SettingsSheet.swift")
         #expect(sheet.contains("NotificationSettingsSections(store: notifications, nodeSendsKinds: nodeSendsPushKinds, pushKinds: pushKinds)"))
+        let sections = try source("AgencyKit/Sources/AgencyUI/News/NotificationSettingsSections.swift")
+        #expect(sections.contains("ForEach(pushKinds, id: \\.self)"), "the switches are the kinds the node sends")
+        #expect(!sections.contains("PushKind.allCases"), "no kind is drawn that the node does not send")
     }
 
     @Test("the scan sees an extension that reads a text field, and a comment is not one")

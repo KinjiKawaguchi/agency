@@ -33,16 +33,20 @@ struct ShellRouterTests {
     @Test("a push for a reply names the conversation to open, and opens no request on the desk")
     func replyPush() throws {
         let router = ShellRouter(standing: .member)
+        router.tab = .results
         router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
         #expect(router.openConversation == ConversationRoute(org: "acme", team: "app", talkWith: "reviewer"))
         #expect(router.openItemID == nil && !router.isConversationListRequested)
+        #expect(router.tab != .desk, "a reply is not a request: it does not take the app to the desk")
     }
 
     @Test("a push for a reply that names no conversation asks for the list, and names none")
     func replyListPush() throws {
         let router = ShellRouter(standing: .member)
+        router.tab = .results
         router.open(try link(["type": "reply"]))
         #expect(router.isConversationListRequested && router.openConversation == nil && router.openItemID == nil)
+        #expect(router.tab != .desk, "asking for the list does not take the app to the desk")
     }
 
     @Test("a push that is not a reply leaves the conversations alone")
