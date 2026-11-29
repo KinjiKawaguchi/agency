@@ -169,6 +169,16 @@ impl<P: Peers> Peers for TimedPeers<P> {
         self.call("peer get_activity", node, read).await
     }
 
+    async fn get_conversations(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_proto::conversation::ConversationFeed, PeerError> {
+        let read = self.inner.get_conversations(node, path, auth);
+        self.call("peer get_conversations", node, read).await
+    }
+
     async fn get_evaluation(
         &self,
         node: &str,
@@ -264,6 +274,16 @@ impl<P: Peers> Peers for TimedPeers<P> {
     ) -> Result<(), PeerError> {
         let send = self.inner.post_definition(node, path, doc);
         self.call("peer post_definition", node, send).await
+    }
+
+    async fn post_unit_version(
+        &self,
+        node: &str,
+        path: &str,
+        doc: &SignedOrg,
+    ) -> Result<SignedOrg, PeerError> {
+        let send = self.inner.post_unit_version(node, path, doc);
+        self.call("peer post_unit_version", node, send).await
     }
 
     async fn post_device_change(
@@ -378,6 +398,14 @@ impl TeamRuntime for TimedRuntime {
 
     async fn tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError> {
         self.call("runtime tickets", self.inner.tickets(team)).await
+    }
+
+    async fn talk_setup(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_core::talk_check::TalkSetup, RuntimeError> {
+        self.call("runtime talkSettings", self.inner.talk_setup(team))
+            .await
     }
 
     async fn prioritize(

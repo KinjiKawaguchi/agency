@@ -213,6 +213,15 @@ impl Peers for HttpPeers {
         self.get_signed(node, path, auth).await
     }
 
+    async fn get_conversations(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_proto::conversation::ConversationFeed, PeerError> {
+        self.get_signed(node, path, auth).await
+    }
+
     async fn get_about(&self, node: &str, path: &str, auth: &ReadAuth) -> Result<About, PeerError> {
         self.get_signed(node, path, auth).await
     }
@@ -302,6 +311,15 @@ impl Peers for HttpPeers {
     ) -> Result<(), PeerError> {
         let _: serde_json::Value = self.post(node, path, doc).await?;
         Ok(())
+    }
+
+    async fn post_unit_version(
+        &self,
+        node: &str,
+        path: &str,
+        doc: &SignedOrg,
+    ) -> Result<SignedOrg, PeerError> {
+        self.post::<_, SignedOrg>(node, path, doc).await
     }
 
     async fn post_device_change(

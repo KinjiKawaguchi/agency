@@ -275,22 +275,39 @@ fn staleness(
     }
 }
 
+/// What a sweep leaves: the parcels still to deliver, the refusals it made, and the messages for a team on this node
+/// that expired, which the conversation is told of under the team's write lock (`conversations::refused_here`).
+struct Swept {
+    kept: Vec<Parcel>,
+    refused: Vec<Outcome>,
+    expired_here: Vec<agency_proto::Message>,
+}
+
 /// Settles the parcels that are of no use any more, and answers the others, and the refusals made.
-fn sweep(node: &Node, parcels: Vec<Parcel>) -> Result<(Vec<Parcel>, Vec<Outcome>)> {
+fn sweep(node: &Node, parcels: Vec<Parcel>) -> Result<Swept> {
     let newest = newest_waiting(&parcels);
-    let (mut kept, mut refused) = (vec![], vec![]);
+    let mut swept = Swept {
+        kept: vec![],
+        refused: vec![],
+        expired_here: vec![],
+    };
     for parcel in parcels {
         match staleness(node, &parcel, &newest) {
             Some(Stale::Expired) => {
                 let outcome = Outcome::Refused(EXPIRED_REASON.to_owned());
                 settle(node, &parcel, &outcome)?;
-                refused.push(outcome);
+                if let (ParcelBody::Message(signed), true) =
+                    (&parcel.body, is_applied_here(node, &parcel))
+                {
+                    swept.expired_here.push(signed.body.clone());
+                }
+                swept.refused.push(outcome);
             }
             Some(Stale::Superseded) => node.store().remove_parcel(&parcel.id)?,
-            None => kept.push(parcel),
+            None => swept.kept.push(parcel),
         }
     }
-    Ok((kept, refused))
+    Ok(swept)
 }
 
 /// How many receiving nodes are delivered to at once. A node that does not answer holds one of these for its
@@ -345,7 +362,21 @@ fn org_of(parcel: &Parcel) -> Option<&agency_proto::Id> {
 /// The parcels for one node, oldest first: each that is due is delivered, until one finds the node unreachable.
 /// A version that is not due yet holds back the later versions of its org, which the node could take only after it.
 async fn deliver_in_order(node: &Node, parcels: Vec<Parcel>) -> Result<Vec<Outcome>> {
-    let (mut parcels, mut outcomes) = sweep(node, parcels)?;
+    let Swept {
+        kept: mut parcels,
+        refused: mut outcomes,
+        expired_here,
+    } = sweep(node, parcels)?;
+    for message in expired_here {
+        // The expiry stands whether or not it could be written down: the parcel is settled.
+        let _ = crate::conversations::refused_here(
+            node,
+            &message,
+            crate::conversations::MessageState::Expired,
+            None,
+        )
+        .await;
+    }
     // Two versions of an org queued in the same second go in version order: a node takes only the next one.
     let version = |parcel: &Parcel| match &parcel.body {
         ParcelBody::Org(doc) => doc.body.version,

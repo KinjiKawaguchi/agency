@@ -44,6 +44,15 @@ pub enum NoticeKind {
         /// How many changes wait in the org when it is told.
         waiting: u32,
     },
+    /// An agent replied to the owner: the conversation (the team and the agent's `talkWith`), the reply's id, and
+    /// the agent's label (absent when the node hides titles or has none). Never the reply's text.
+    Reply {
+        org: Id,
+        team: Id,
+        talk_with: String,
+        id: String,
+        label: Option<String>,
+    },
 }
 
 /// One notification, and the badge: how many requests are the owner's to decide across all their teams
@@ -101,6 +110,19 @@ impl Notice {
                 what: shown(what),
                 waiting: *waiting,
             },
+            NoticeKind::Reply {
+                org,
+                team,
+                talk_with,
+                id,
+                label,
+            } => NoticeKind::Reply {
+                org: org.clone(),
+                team: team.clone(),
+                talk_with: talk_with.clone(),
+                id: id.clone(),
+                label: shown(label),
+            },
             recovery @ NoticeKind::Recovery { .. } => recovery.clone(),
         };
         Notice {
@@ -116,6 +138,7 @@ impl Notice {
             NoticeKind::Decision { .. } => PushEvent::Decision,
             NoticeKind::Recovery { .. } => PushEvent::Recovery,
             NoticeKind::RootChange { .. } => PushEvent::Root,
+            NoticeKind::Reply { .. } => PushEvent::Reply,
         }
     }
 
@@ -130,7 +153,8 @@ impl Notice {
         self.is_for_everyone() || events.contains(&self.event()) || is_device_like
     }
 
-    /// Notifications of one team are grouped together; the devices have a group of their own.
+    /// Notifications of one team are grouped together; the devices have a group of their own, and each
+    /// conversation with an agent one.
     pub fn thread(&self) -> String {
         match &self.kind {
             NoticeKind::Request { org, team, .. } | NoticeKind::Decision { org, team, .. } => {
@@ -139,18 +163,30 @@ impl Notice {
             NoticeKind::Device { .. } => "devices".to_owned(),
             NoticeKind::Recovery { org, .. } => format!("recovery/{org}"),
             NoticeKind::RootChange { org, .. } => format!("root/{org}"),
+            NoticeKind::Reply {
+                org,
+                team,
+                talk_with,
+                ..
+            } => format!("reply/{org}/{team}/{talk_with}"),
         }
     }
 
-    /// What replaces an earlier notification about the same thing: the request, the device, or the
-    /// decision.
-    pub fn collapse_id(&self) -> &str {
+    /// What replaces an earlier notification about the same thing: the request, the device, the decision,
+    /// or the reply. A reply's id is unique only in its team, so its own is 32 hex digits of the SHA-256 of its
+    /// key (`reply/<org>/<team>/<id>`): two teams' replies with the same id never replace each other, and it fits
+    /// APNs' 64 bytes whatever the ids' lengths.
+    pub fn collapse_id(&self) -> String {
         match &self.kind {
-            NoticeKind::Request { request, .. } => request,
-            NoticeKind::Device { device, .. } => device.as_str(),
-            NoticeKind::Decision { id, .. } => id,
-            NoticeKind::Recovery { org, .. } => org.as_str(),
-            NoticeKind::RootChange { id, .. } => id,
+            NoticeKind::Request { request, .. } => request.clone(),
+            NoticeKind::Device { device, .. } => device.to_string(),
+            NoticeKind::Decision { id, .. } | NoticeKind::RootChange { id, .. } => id.clone(),
+            NoticeKind::Recovery { org, .. } => org.to_string(),
+            NoticeKind::Reply { org, team, id, .. } => {
+                agency_proto::digest::sha256_hex(format!("reply/{org}/{team}/{id}").as_bytes())
+                    [..32]
+                    .to_owned()
+            }
         }
     }
 }

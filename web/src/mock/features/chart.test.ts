@@ -39,9 +39,10 @@ describe('the charts the mock node serves', () => {
     expect(chart.members.find((member) => member.id === 'alice')?.reportsTo).toBeUndefined()
   })
 
-  it('says the shape of the org: in units for the sample, the large org and the partial one, and what the modes `shape1` and `noShape` say otherwise', () => {
+  it('says the shape of the org: in units for the sample, the large org and the partial one, and what the modes `shape1`, `shape3` and `noShape` say otherwise', () => {
     for (const which of ['sample', 'large', 'partial'] as const) expect(chartOf('acme', which)?.shape, which).toBe(2)
     expect(chartOf('acme', 'shape1')?.shape).toBe(1)
+    expect(chartOf('acme', 'shape3')?.shape).toBe(3)
     expect(chartOf('acme', 'noShape')).not.toHaveProperty('shape')
     // Only the shape differs: the same units and members.
     expect(chartOf('acme', 'shape1')?.units).toEqual(chartOf('acme', 'sample')?.units)

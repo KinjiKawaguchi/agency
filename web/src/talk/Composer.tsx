@@ -1,6 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { conversationsQuery } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
+import { useApi } from '../api/context'
 import { CannotSignError, useDeviceCustody, useSigningState } from '../device/useDecide'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageText'
 import { useSignMessage } from '../device/useSignMessage'
@@ -9,6 +12,7 @@ import { useI18n } from '../i18n'
 import { isMessageIn, messageKey } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { useToast } from '../shared/Toasts'
+import { custodyNote } from './custodyNote'
 import './talk.css'
 import '../i18n/areas/talk'
 
@@ -38,6 +42,11 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const sign = useSignMessage()
   const signing = useSigningState(org)
   const custody = useDeviceCustody(org)
+  const api = useApi()
+  const list = useQuery(conversationsQuery(api))
+  const agent = list.data?.agents.find((one) => one.org === org && one.team === team && one.talkWith === talkWith)
+  // The page is offered only once the list is read, so what the list does not say of the agent is something the node did not say (or a list that failed to read).
+  const note = custodyNote(agent, custody)
   const key = draftKey(org, team, talkWith)
   const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
   const [isSigning, setIsSigning] = useState(false)
@@ -106,7 +115,11 @@ export function Composer({ org, team, talkWith, label }: Props) {
 
   return (
     <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
-      {custody === 'file' || custody === 'browser' ? <p className="muted talk-custody" role="note">{custody === 'file' ? words.custodyFile : words.custodyBrowser}</p> : null}
+      {note === undefined ? null : (
+        <p className="muted talk-custody" role="note">
+          {note.kind === 'off' ? words.custodyOff : note.kind === 'takes' ? words.custodyTakes(note.takes.map((one) => words.custodyNames[one]), words.custodyNames[note.own]) : note.own === 'file' ? words.custodyFile : words.custodyBrowser}
+        </p>
+      )}
       {signing === 'unsupported' ? <p className="muted talk-cannot">{words.cannotUnsupported}</p> : null}
       {signing === 'not-added' ? (
         <p className="muted talk-cannot">
