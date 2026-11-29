@@ -76,8 +76,8 @@ public protocol DeviceSigner: Sendable {
     var publicKey: DevicePublicKey { get }
 
     /// Where this key is kept, which is what the device says of it when it asks to be added and what a team's node orders it by. It is the signer's
-    /// to say: nothing else claims `hardware` for a key.
-    var custody: Custody { get }
+    /// to say, and `hardware` is made only from a key of the Secure Enclave (`DeviceKeyCustody.hardware(of:)`).
+    var custody: DeviceKeyCustody { get }
 
     /// Signs `text`. `reason` is what the person is shown when they are asked to confirm.
     /// - Returns: the 64 raw bytes of the signature.
@@ -114,7 +114,7 @@ public struct SoftwareP256Signer: DeviceSigner {
     }
 
     /// A key in memory is no more than a file's: it makes no claim of hardware.
-    public var custody: Custody { .file }
+    public var custody: DeviceKeyCustody { .file }
 
     public func sign(_ text: Data, reason: String) async throws -> Data {
         try P256.Signing.PrivateKey(rawRepresentation: rawPrivateKey).signature(for: text).rawRepresentation

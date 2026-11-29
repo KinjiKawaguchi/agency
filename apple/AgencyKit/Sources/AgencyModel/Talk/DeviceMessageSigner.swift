@@ -38,8 +38,8 @@ public struct DeviceMessageSigner: Sendable {
     private let randomBytes: @Sendable () -> [UInt8]
     private let context: SigningContext
 
-    /// Where the key that signs the messages is kept, as the key's signer says it.
-    public var custody: Custody { signer.custody }
+    /// Where the key that signs the messages is kept, as the key's signer says it; `nil` when the claim is of another key than the one that signs.
+    public var custody: DeviceKeyCustody? { signer.ownCustody }
 
     public init(
         poster: any MessagePoster, signer: any DeviceSigner,

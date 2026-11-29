@@ -1,5 +1,5 @@
 @testable import AgencyAPI
-import AgencyProtocol
+@_spi(Testing) import AgencyProtocol
 @testable import AgencyModel
 import Foundation
 import Testing
@@ -24,9 +24,29 @@ struct MessageSignerTests {
 
     @Test("the message signer says where its key is kept as the key's signer says it: a key in memory is a file's, the enclave's is hardware's")
     func saysTheSignersCustody() throws {
-        #expect(make().custody == .hardware)
+        #expect(make().custody?.word == .hardware)
         let inMemory = DeviceMessageSigner(poster: node, signer: try SoftwareP256Signer(rawPrivateKey: Data(repeating: 7, count: 32)), randomBytes: { (0..<16).map(UInt8.init) })
         #expect(inMemory.custody == .file)
+    }
+
+    /// A signer of one key that says the custody of another key.
+    private struct OtherKeysClaim: DeviceSigner {
+        let inner: SoftwareP256Signer
+        let claim: DeviceKeyCustody
+        var publicKey: DevicePublicKey { inner.publicKey }
+        var custody: DeviceKeyCustody { claim }
+        func sign(_ text: Data, reason: String) async throws -> Data { try await inner.sign(text, reason: reason) }
+    }
+
+    @Test("the message signer says nothing of where its key is kept when the claim is of another key than the one that signs")
+    func claimOfAnotherKey() throws {
+        let signing = try SoftwareP256Signer(rawPrivateKey: Data(repeating: 7, count: 32))
+        let other = try SoftwareP256Signer(rawPrivateKey: Data(repeating: 8, count: 32))
+        func custody(_ claim: DeviceKeyCustody) -> DeviceKeyCustody? {
+            DeviceMessageSigner(poster: node, signer: OtherKeysClaim(inner: signing, claim: claim), randomBytes: { (0..<16).map(UInt8.init) }).custody
+        }
+        #expect(custody(.claiming(.hardware, of: signing.publicKey))?.word == .hardware, "the claim of its own key is said")
+        #expect(custody(.claiming(.hardware, of: other.publicKey)) == nil, "the claim of another key is not")
     }
 
     @Test("a message is made from the draft: the words trimmed, an id from the randomness, the node's time and the account, and signed by this device under the message kind")
