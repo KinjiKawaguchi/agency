@@ -14,6 +14,7 @@ import { isMessageIn, type KeptMessage } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { Composer } from './Composer'
 import { presenceOf } from './presence'
+import { readInterval } from './readInterval'
 import { useTalkAccess } from './useTalkAccess'
 import './talk.css'
 import '../i18n/areas/talk'
@@ -21,9 +22,6 @@ import '../i18n/areas/talk'
 /** The Markdown renderer is large and only needed once a reply is shown. */
 const Markdown = lazy(() => import('../markdown/Markdown').then((module) => ({ default: module.Markdown })))
 
-/** How soon the page asks again: soon while a reply is awaited, and less often when quiet. */
-const AWAITING_MS = 3_000
-const QUIET_MS = 15_000
 /** After this long a delivered message with no reply says so, in words and never as a failure. */
 const NO_REPLY_AFTER_MS = 24 * 60 * 60 * 1000
 
@@ -46,7 +44,7 @@ export function ConversationPage({ org, team, talkWith }: PageProps) {
 function Conversation({ org, team, talkWith }: PageProps) {
   const { t } = useI18n()
   const api = useApi()
-  const read = useQuery({ ...conversationQuery(api, org, team, talkWith), refetchInterval: (query) => (query.state.data?.isAwaitingReply === true ? AWAITING_MS : QUIET_MS) })
+  const read = useQuery({ ...conversationQuery(api, org, team, talkWith), refetchInterval: (query) => readInterval(query.state.data?.isAwaitingReply) })
   if (read.data === undefined) {
     return (
       <>
