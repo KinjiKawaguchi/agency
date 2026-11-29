@@ -633,5 +633,63 @@
       "viewer": "owner"
     },
     "tag": "e4594050810252da66999bb394c0f83ef5453abe410a7ceb4e7ddd3c7c72cfcb"
+  },
+  "weakKeys": {
+    "keys": [
+      {
+        "publicKey": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "what": "order 1, the identity"
+      },
+      {
+        "publicKey": "7P///////////////////////////////////////38=",
+        "what": "order 2"
+      },
+      {
+        "publicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "what": "order 4, x positive"
+      },
+      {
+        "publicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA=",
+        "what": "order 4, x negative"
+      },
+      {
+        "publicKey": "xxdqcD1N2E+6PAt2DRBnDyogU/osOczGTsf9d5KsA3o=",
+        "what": "order 8"
+      },
+      {
+        "publicKey": "xxdqcD1N2E+6PAt2DRBnDyogU/osOczGTsf9d5KsA/o=",
+        "what": "order 8, x negative"
+      },
+      {
+        "publicKey": "JuiVj8KyJ7BFw/SJ8u+Y8NXfrAXTxjM5sTgCiG1T/AU=",
+        "what": "order 8, the other"
+      },
+      {
+        "publicKey": "JuiVj8KyJ7BFw/SJ8u+Y8NXfrAXTxjM5sTgCiG1T/IU=",
+        "what": "order 8, the other, x negative"
+      },
+      {
+        "publicKey": "7v///////////////////////////////////////38=",
+        "what": "the identity with y not reduced"
+      },
+      {
+        "publicKey": "7f///////////////////////////////////////38=",
+        "what": "order 4 with y not reduced"
+      },
+      {
+        "publicKey": "7f////////////////////////////////////////8=",
+        "what": "order 4 with y not reduced, x negative"
+      }
+    ],
+    "notCanonical": [
+      {
+        "publicKey": "8P///////////////////////////////////////38=",
+        "what": "y is p + 3"
+      },
+      {
+        "publicKey": "/////////////////////////////////////////38=",
+        "what": "y is p + 18"
+      }
+    ]
   }
 }

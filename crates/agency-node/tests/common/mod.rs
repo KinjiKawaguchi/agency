@@ -92,6 +92,11 @@ impl Running {
         self.opened.logger().clone()
     }
 
+    /// What `agency serve` does at its start about the weak keys in the data directory.
+    pub fn warn_of_weak_keys(&self) {
+        self.opened.warn_of_weak_keys();
+    }
+
     /// The node's data directory.
     pub fn data_dir(&self) -> std::path::PathBuf {
         self._dir.path().join("node")
