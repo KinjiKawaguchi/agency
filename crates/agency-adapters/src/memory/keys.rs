@@ -6,12 +6,63 @@ use std::sync::Mutex;
 pub struct MemorySequencerKeys {
     keys: Mutex<Vec<(agency_proto::Id, agency_proto::AccountKey)>>,
     signed: std::sync::atomic::AtomicUsize,
+    /// Stands for a keychain that would ask before giving a key: reading says why it does not, at once.
+    unreadable: Mutex<Option<String>>,
+    /// Stands for a key that is found readable and then fails to sign.
+    sign_failure: Mutex<Option<String>>,
+    /// What this store says of where a key it does not hold may be.
+    absence_hint: Mutex<String>,
+    /// Stands for a signature that waits (a keychain that is being answered): the mark that is in it holds the org's versions.
+    gate: (Mutex<SigningGate>, std::sync::Condvar),
+}
+
+#[derive(Default)]
+struct SigningGate {
+    is_held: bool,
+    waiting: usize,
 }
 
 impl MemorySequencerKeys {
     /// How many marks it made.
     pub fn signed(&self) -> usize {
         self.signed.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// How many keys it holds.
+    pub fn count(&self) -> usize {
+        self.keys.lock().unwrap().len()
+    }
+
+    /// Makes `check_readable` fail with `why` (the keychain would ask), or pass again with `None`. Signing is not touched:
+    /// what finds out that a key cannot be read is the check, and a test sees whether it was made.
+    pub fn set_unreadable(&self, why: Option<&str>) {
+        *self.unreadable.lock().unwrap() = why.map(str::to_owned);
+    }
+
+    /// Makes every signature wait until `release_signing`.
+    pub fn hold_signing(&self) {
+        self.gate.0.lock().unwrap().is_held = true;
+    }
+
+    /// Lets the signatures that wait go on.
+    pub fn release_signing(&self) {
+        self.gate.0.lock().unwrap().is_held = false;
+        self.gate.1.notify_all();
+    }
+
+    /// How many signatures wait now.
+    pub fn waiting(&self) -> usize {
+        self.gate.0.lock().unwrap().waiting
+    }
+
+    /// Makes the store say `hint` when a key is not held.
+    pub fn set_absence_hint(&self, hint: &str) {
+        *self.absence_hint.lock().unwrap() = hint.to_owned();
+    }
+
+    /// Makes signing fail with `why` after the key was found readable, or work again with `None`.
+    pub fn set_sign_failure(&self, why: Option<&str>) {
+        *self.sign_failure.lock().unwrap() = why.map(str::to_owned);
     }
 }
 
@@ -37,6 +88,17 @@ impl agency_core::ports::SequencerKeys for MemorySequencerKeys {
         key: &agency_proto::PublicKey,
         message: &[u8],
     ) -> Result<String, String> {
+        {
+            let mut gate = self.gate.0.lock().unwrap();
+            gate.waiting += 1;
+            while gate.is_held {
+                gate = self.gate.1.wait(gate).unwrap();
+            }
+            gate.waiting -= 1;
+        }
+        if let Some(why) = self.sign_failure.lock().unwrap().clone() {
+            return Err(why);
+        }
         let keys = self.keys.lock().unwrap();
         let (_, secret) = keys
             .iter()
@@ -45,6 +107,26 @@ impl agency_core::ports::SequencerKeys for MemorySequencerKeys {
         self.signed
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Ok(secret.sign(message))
+    }
+
+    fn remove(&self, org: &agency_proto::Id, key: &agency_proto::PublicKey) -> Result<(), String> {
+        self.keys
+            .lock()
+            .unwrap()
+            .retain(|(one, secret)| !(one == org && &secret.public() == key));
+        Ok(())
+    }
+
+    fn check_readable(
+        &self,
+        _org: &agency_proto::Id,
+        _key: &agency_proto::PublicKey,
+    ) -> Result<(), String> {
+        self.unreadable.lock().unwrap().clone().map_or(Ok(()), Err)
+    }
+
+    fn absence_hint(&self) -> String {
+        self.absence_hint.lock().unwrap().clone()
     }
 }
 

@@ -10,6 +10,45 @@ use agency_proto::{AccountKey, Id, PublicKey};
 /// The keychain service the items are kept under; each item's account is `<org>/<fingerprint>`.
 pub const SERVICE: &str = "agency root key";
 
+/// How an error of an unattended read begins when the keychain would have asked the owner before giving the item.
+pub const WOULD_ASK: &str = "the keychain would ask";
+
+/// Counts the sections of a process that switch one thing off, which stays off until the last of them ends: the
+/// keychain's questions are one setting of the whole process, and a section that ended while another still ran would
+/// put them back on under it.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) struct Nesting {
+    depth: std::sync::Mutex<usize>,
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+impl Nesting {
+    pub(crate) const fn new() -> Self {
+        Self {
+            depth: std::sync::Mutex::new(0),
+        }
+    }
+
+    /// Enters a section: `off` runs when it is the first, and a section whose `off` failed is not entered.
+    pub(crate) fn enter(&self, off: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+        let mut depth = self.depth.lock().unwrap();
+        if *depth == 0 {
+            off()?;
+        }
+        *depth += 1;
+        Ok(())
+    }
+
+    /// Ends a section: `on` runs when it was the last.
+    pub(crate) fn leave(&self, on: impl FnOnce()) {
+        let mut depth = self.depth.lock().unwrap();
+        *depth = depth.saturating_sub(1);
+        if *depth == 0 {
+            on();
+        }
+    }
+}
+
 /// Where the seeds are kept: the login keychain, or a stand-in in tests.
 pub trait SecretStore: Send + Sync {
     fn put(&self, name: &str, secret: &[u8]) -> Result<(), String>;
@@ -30,7 +69,8 @@ pub struct KeychainRootKeys {
     presence: Box<dyn Presence>,
 }
 
-fn name(org: &Id, key: &PublicKey) -> String {
+/// The name of a key's item in the keychain; the sequencer keys' items are named the same, under a service of their own.
+pub(crate) fn name(org: &Id, key: &PublicKey) -> String {
     format!("{org}/{}", key.fingerprint())
 }
 
@@ -42,7 +82,10 @@ impl KeychainRootKeys {
     /// The login keychain, with Touch ID or the login password before each signature.
     #[cfg(target_os = "macos")]
     pub fn login() -> Self {
-        Self::new(Box::new(macos::LoginKeychain), Box::new(macos::DeviceOwner))
+        Self::new(
+            Box::new(macos::LoginKeychain::under(SERVICE)),
+            Box::new(macos::DeviceOwner),
+        )
     }
 }
 
@@ -127,35 +170,105 @@ impl RootKeys for KeychainRootKeys {
 }
 
 #[cfg(target_os = "macos")]
-mod macos {
-    use super::{Presence, SecretStore, SERVICE};
+pub(crate) mod macos {
+    use super::{Nesting, Presence, SecretStore, WOULD_ASK};
     use block2::RcBlock;
     use objc2::runtime::Bool;
     use objc2_foundation::{NSError, NSString};
     use objc2_local_authentication::{LAContext, LAPolicy};
     use security_framework::item::{ItemClass, ItemSearchOptions};
+    use security_framework::os::macos::keychain::{KeychainUserInteractionLock, SecKeychain};
     use security_framework::passwords::{
         delete_generic_password, get_generic_password, set_generic_password,
     };
     use std::sync::mpsc;
+    use std::sync::Mutex;
     use std::time::Duration;
 
     /// `errSecItemNotFound`: the keychain answered, and holds no such item.
     const ITEM_NOT_FOUND: i32 = -25300;
+    /// `errSecInteractionNotAllowed`: the keychain would have asked the owner, and was told not to.
+    const INTERACTION_NOT_ALLOWED: i32 = -25308;
+    /// `errSecAuthFailed`: what a read that would have asked answers, when the question is switched off, for an item
+    /// another build of the program made (measured on a Mac, with two builds).
+    const AUTH_FAILED: i32 = -25293;
 
-    pub struct LoginKeychain;
+    /// The login keychain's generic passwords of one service: a store of root keys and a store of sequencer keys
+    /// are told apart by it, so an item of one is never found as an item of the other.
+    pub struct LoginKeychain {
+        service: &'static str,
+        is_asking_allowed: bool,
+    }
+
+    impl LoginKeychain {
+        /// A keychain that may ask the owner before it gives an item (as it does the first time a rebuilt or updated
+        /// program reads an item an older one made): for what a person is at the machine for.
+        pub const fn under(service: &'static str) -> Self {
+            Self {
+                service,
+                is_asking_allowed: true,
+            }
+        }
+
+        /// A keychain that never puts its question on the owner's screen or waits for an answer: a read that would
+        /// ask fails at once with an error that begins `WOULD_ASK`. For what the node reads on its own.
+        pub const fn unattended_under(service: &'static str) -> Self {
+            Self {
+                service,
+                is_asking_allowed: false,
+            }
+        }
+    }
+
+    /// The keychain's questions are off in this process while any `Quiet` lives, and on again when the last one ends.
+    static NO_QUESTIONS: Nesting = Nesting::new();
+    static HELD: Mutex<Option<KeychainUserInteractionLock>> = Mutex::new(None);
+
+    /// A section in which the keychain asks nobody anything.
+    pub(super) struct Quiet;
+
+    impl Quiet {
+        pub(super) fn begin() -> Result<Self, String> {
+            NO_QUESTIONS.enter(|| {
+                let lock = SecKeychain::disable_user_interaction().map_err(|error| {
+                    format!("the keychain's question could not be turned off: {error}")
+                })?;
+                *HELD.lock().unwrap() = Some(lock);
+                Ok(())
+            })?;
+            Ok(Self)
+        }
+    }
+
+    impl Drop for Quiet {
+        fn drop(&mut self) {
+            // Dropping the lock puts the questions back.
+            NO_QUESTIONS.leave(|| drop(HELD.lock().unwrap().take()));
+        }
+    }
+
+    impl LoginKeychain {
+        /// For the length of a read or a removal when this keychain never asks. It is a setting of this process, so what
+        /// another store that may ask does in the same moment would fail instead of asking.
+        fn quiet(&self) -> Result<Option<Quiet>, String> {
+            if self.is_asking_allowed {
+                return Ok(None);
+            }
+            Quiet::begin().map(Some)
+        }
+    }
 
     impl SecretStore for LoginKeychain {
         fn put(&self, name: &str, secret: &[u8]) -> Result<(), String> {
-            set_generic_password(SERVICE, name, secret)
-                .map_err(|error| format!("the keychain did not keep the root key: {error}"))
+            set_generic_password(self.service, name, secret)
+                .map_err(|error| format!("the keychain did not keep the key: {error}"))
         }
 
         fn has(&self, name: &str) -> Result<bool, String> {
             let mut search = ItemSearchOptions::new();
             search
                 .class(ItemClass::generic_password())
-                .service(SERVICE)
+                .service(self.service)
                 .account(name)
                 .load_attributes(true)
                 .skip_authenticated_items(true)
@@ -172,18 +285,26 @@ mod macos {
         }
 
         fn get(&self, name: &str) -> Result<Vec<u8>, String> {
-            get_generic_password(SERVICE, name).map_err(|error| {
-                format!(
-                    "the keychain did not give the root key (was its question refused?): {error}"
-                )
+            let _quiet = self.quiet()?;
+            get_generic_password(self.service, name).map_err(|error| {
+                let would_ask = error.code() == INTERACTION_NOT_ALLOWED
+                    || (!self.is_asking_allowed && error.code() == AUTH_FAILED);
+                if would_ask {
+                    format!(
+                        "{WOULD_ASK} before giving this program the key, and this read waits for nobody ({error})"
+                    )
+                } else {
+                    format!("the keychain did not give the key (was its question refused?): {error}")
+                }
             })
         }
 
         fn delete(&self, name: &str) -> Result<(), String> {
-            match delete_generic_password(SERVICE, name) {
+            let _quiet = self.quiet()?;
+            match delete_generic_password(self.service, name) {
                 Ok(()) => Ok(()),
                 Err(error) if error.code() == ITEM_NOT_FOUND => Ok(()),
-                Err(error) => Err(format!("the keychain did not remove the root key: {error}")),
+                Err(error) => Err(format!("the keychain did not remove the key: {error}")),
             }
         }
     }
@@ -392,13 +513,59 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_setting_stays_off_until_the_last_section_ends() {
+        use std::cell::Cell;
+        let nesting = Nesting::new();
+        let (offs, ons) = (Cell::new(0), Cell::new(0));
+        let off = || {
+            offs.set(offs.get() + 1);
+            Ok(())
+        };
+        nesting.enter(off).unwrap();
+        nesting.enter(off).unwrap();
+        assert_eq!(offs.get(), 1, "it is switched off once, by the first");
+        nesting.leave(|| ons.set(ons.get() + 1));
+        assert_eq!(ons.get(), 0, "one section is still in it");
+        nesting.leave(|| ons.set(ons.get() + 1));
+        assert_eq!(ons.get(), 1, "the last puts it back");
+        nesting.enter(off).unwrap();
+        assert_eq!(offs.get(), 2, "and the next section switches it off again");
+    }
+
+    #[test]
+    fn a_section_that_could_not_switch_it_off_is_not_entered() {
+        let nesting = Nesting::new();
+        assert!(nesting.enter(|| Err("no".into())).is_err());
+        let ons = std::cell::Cell::new(0);
+        nesting.enter(|| Ok(())).unwrap();
+        nesting.leave(|| ons.set(ons.get() + 1));
+        assert_eq!(ons.get(), 1, "the failed one left nothing to end");
+    }
+
+    /// Questions of the keychain are a setting of this process: overlapping quiet reads keep them off until the last one ends.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn overlapping_quiet_reads_keep_the_keychains_questions_off_until_the_last_ends() {
+        use security_framework::os::macos::keychain::SecKeychain;
+        let allowed = || SecKeychain::user_interaction_allowed().unwrap();
+        assert!(allowed());
+        let first = macos::Quiet::begin().unwrap();
+        let second = macos::Quiet::begin().unwrap();
+        assert!(!allowed());
+        drop(first);
+        assert!(!allowed(), "the second is still reading");
+        drop(second);
+        assert!(allowed(), "the last one puts the questions back");
+    }
+
     /// Against the real login keychain, by hand: `cargo test -p agency-adapters -- --ignored
     /// the_login_keychain`. It makes, finds and removes one item with a random name, and asks for nothing.
     #[cfg(target_os = "macos")]
     #[test]
     #[ignore]
     fn the_login_keychain_keeps_finds_and_forgets_an_item() {
-        let keychain = macos::LoginKeychain;
+        let keychain = macos::LoginKeychain::under(SERVICE);
         let name = format!("test/{}", AccountKey::generate().public().fingerprint());
         assert_eq!(keychain.has(&name), Ok(false));
         keychain.put(&name, b"seed").unwrap();

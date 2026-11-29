@@ -36,6 +36,7 @@ pub const REQUESTS_PER_HOUR: usize = 120;
 /// The mark is made last, once every check has passed, so no version this node refuses is ever marked.
 pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<SignedOrg> {
     check_signed(node, org, &doc)?;
+    check_sequencer_key(node, org)?;
     let _versions = hold_versions(node, org)?;
     let current = load(node, org)?;
     check_next(org, &current, &doc)?;
@@ -75,6 +76,37 @@ fn check_next(org: &Id, current: &SignedOrg, doc: &SignedOrg) -> Result<()> {
     Ok(())
 }
 
+/// Before the lock: that the key the org's current version names is here and can be read now. A key that cannot be
+/// read without somebody answering a question (the keychain asks again after the program was updated) is found out
+/// here, so that no mark holds the org's versions for it.
+fn check_sequencer_key(node: &Node, org: &Id) -> Result<()> {
+    let current = load(node, org)?;
+    match sequencer_problem(node, &current) {
+        Some(problem) => Err(Error::internal(problem)),
+        None => Ok(()),
+    }
+}
+
+/// What keeps this node from marking with the sequencer key `doc` names, in words that say what to do; `None` when
+/// the key is not named, or is here and can be read. `agency status` says it too.
+pub fn sequencer_problem(node: &Node, doc: &SignedOrg) -> Option<String> {
+    let org = &doc.body.org;
+    let key = doc.body.root.sequencer.as_ref()?;
+    if !is_root(node, doc) {
+        return None;
+    }
+    let keys = node.sequencer_keys();
+    if !keys.holds(org, key) {
+        return Some(format!(
+            "this node keeps no sequencer key of org {org}{}",
+            keys.absence_hint()
+        ));
+    }
+    keys.check_readable(org, key)
+        .err()
+        .map(|why| format!("this node cannot read the sequencer key of org {org} now: {why}"))
+}
+
 fn mark_with_sequencer(
     node: &Node,
     org: &Id,
@@ -87,7 +119,12 @@ fn mark_with_sequencer(
         .sequencer
         .clone()
         .filter(|key| node.sequencer_keys().holds(org, key))
-        .ok_or_else(|| Error::internal(format!("this node keeps no sequencer key of org {org}")))?;
+        .ok_or_else(|| {
+            Error::internal(format!(
+                "this node keeps no sequencer key of org {org}{}",
+                node.sequencer_keys().absence_hint()
+            ))
+        })?;
     let signature = node
         .sequencer_keys()
         .sign(org, &sequencer, &sequence_text(&doc))
