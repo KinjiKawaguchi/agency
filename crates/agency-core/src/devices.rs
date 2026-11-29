@@ -133,7 +133,8 @@ pub fn request_device(node: &Node, input: DeviceRequestInput) -> Result<DeviceRe
 }
 
 /// `request_device` for the account the caller acts as: the node's own, or the hosted member a guest is.
-/// Each has its own requests, at most `MAX_REQUESTS` for an hour, and never sees another's.
+/// Each has its own requests, at most `MAX_REQUESTS` for an hour, and never sees another's. A new request
+/// for a key that already waits keeps the first request's custody and via.
 pub fn request_device_as(
     node: &Node,
     caller: &crate::guests::Caller,
@@ -148,20 +149,22 @@ pub fn request_device_as(
     if input.public_key == node.key().public() {
         return Err(Error::bad_request("the account key cannot be a device key"));
     }
+    let own = open_requests(node, &scope);
+    let first = own.iter().find(|one| one.public_key == input.public_key);
     let record = DeviceRequestRecord {
         label,
         public_key: input.public_key,
         requested_at: node.now_text(),
         guest: scope.clone(),
-        custody: input.custody,
-        via,
+        custody: first.map_or(input.custody, |first| first.custody),
+        via: first.map_or(via, |first| first.via.clone()),
     };
     let elsewhere = node
         .store()
         .device_requests()
         .into_iter()
         .filter(|one| one.guest != scope && is_waiting(node, one));
-    let own = open_requests(node, &scope)
+    let own = own
         .into_iter()
         .filter(|one| one.public_key != record.public_key);
     let mut mine: Vec<DeviceRequestRecord> = own.collect();
