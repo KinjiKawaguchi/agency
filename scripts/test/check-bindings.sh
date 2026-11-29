@@ -11,8 +11,7 @@ cd "$(dirname "$0")/../.."
 check_script="${CHECK_SCRIPT:-$PWD/scripts/check-bindings.sh}"
 
 work="$(mktemp -d)"
-cleanup() { chmod -R u+w "$work" 2>/dev/null || true; rm -rf "$work"; }
-trap cleanup EXIT
+trap 'chmod -R u+w "$work" 2>/dev/null || true; rm -rf "$work"' EXIT
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
