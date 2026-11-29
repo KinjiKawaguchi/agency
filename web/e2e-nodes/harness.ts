@@ -7,6 +7,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { Page } from '@playwright/test'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -214,6 +215,21 @@ async function setUp(node: TestNode, steps: () => Promise<void>): Promise<TestNo
     await node.stop()
     throw error
   }
+}
+
+/**
+ * Makes the browser ask to be added as it did before it stated where its key is kept: the request leaves out `custody`, so the device counts as a
+ * `file` key. A browser that states `browser` is added only with the root key's presence (docs/protocol.md, "Key custody"), which a node of this
+ * harness, whose root key is in a file, does not give: `agency root-sign` there says so. A run that needs a device able to decide, and not the
+ * hold, asks this way before it clicks "Add this device".
+ */
+export async function askWithoutStatingCustody(page: Page): Promise<void> {
+  await page.route('**/api/devices/requests', async (route) => {
+    const request = route.request()
+    if (request.method() !== 'POST') return route.continue()
+    const stated = Object.entries(request.postDataJSON() as Record<string, unknown>).filter(([name]) => name !== 'custody')
+    return route.continue({ postData: JSON.stringify(Object.fromEntries(stated)) })
+  })
 }
 
 /** An agent of the team that takes messages: a participant of the view with its `talkWith`, and how it answers. */

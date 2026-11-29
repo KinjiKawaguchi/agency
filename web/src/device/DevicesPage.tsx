@@ -6,13 +6,13 @@ import type { DeviceList, DeviceRequest } from '../api/clientApi'
 import { DEVICES_KEY, DEVICES_LIVE_MS, devicesQuery, meQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { useToast } from '../shared/Toasts'
-import { addChangeFor, signChange } from './changes'
+import { approveRequest } from './approve'
 import { claimOf, custodyOf, holdFor, isCustody, THIS_BROWSER_CUSTODY } from './custody'
 import { viaOf } from './via'
 import { printable } from '../shared/printable'
 import { ApprovalSteps } from './ApprovalSteps'
 import { deviceKeyCapabilities, type DeviceKey } from './deviceKey'
-import { deviceIdIn, enrollmentOf, orgsLacking, requestsFromOthers } from './enrollment'
+import { enrollmentOf, requestsFromOthers } from './enrollment'
 import { KeyKeepingNotes } from './KeyKeepingNotes'
 import { useKeyKeeping, type KeyKeeping } from './keyKeeping'
 import { useStanding } from '../guest/useStanding'
@@ -23,7 +23,6 @@ import { useWebPushBrowser } from '../pwa/WebPushBrowserContext'
 import { useWebPush } from '../pwa/useWebPush'
 import { useThisDeviceId } from './useThisDeviceId'
 import { isHeldFor } from '../rootchange/held'
-import { answerOf } from '../rootchange/changes'
 import { RemoveDevice } from './RemoveDevice'
 import { useDeviceKey } from './useDeviceKey'
 import './device.css'
@@ -121,28 +120,16 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
   // What this click was told, or else what the node says it holds: so that a reload does not offer the same approval again.
   const held = heldHere.length > 0 ? heldHere : me.data !== undefined && isHeldFor(me.data, request) ? [pendingWords] : []
   const confirm = useMutation({
-    mutationFn: async () => {
-      if (me.data === undefined) throw new Error(t.devicesPage.accountUnknown)
-      // A custody this page has no word for is not signed, and not guessed at: the request is not approved here.
-      if (claimOf(request).status === 'unknown') throw new Error(t.deviceCustody.claimsUnknown)
-      // Each org holds its own list of devices, so the new device is added to every org that lacks it,
-      // and only an org that holds this device's key accepts its signature.
-      const orgs = orgsLacking(list, request.publicKey).flatMap((org) => {
-        const signerId = deviceIdIn(list, deviceKey.publicKey, org)
-        return signerId === undefined ? [] : [{ org, signerId }]
-      })
-      if (orgs.length === 0) throw new Error(t.devicesPage.nowhereToAdd)
-      const waiting: string[] = []
-      for (const { org, signerId } of orgs) {
-        const result = await api.submitDeviceChange(await signChange(deviceKey, signerId, addChangeFor(request, org, me.data.account.id, new Date())))
-        const answer = answerOf(result)
-        if (answer.status === 'done') continue
-        waiting.push(answer.status === 'pending' ? pendingWords : answer.message)
-        // Kept as it comes, so that a later org's failure does not take away what the root's node already holds.
-        setHeld([...waiting])
-      }
-      return waiting
-    },
+    mutationFn: () =>
+      approveRequest({
+        api,
+        request,
+        deviceKey,
+        list,
+        account: me.data?.account.id,
+        words: { accountUnknown: t.devicesPage.accountUnknown, claimsUnknown: t.deviceCustody.claimsUnknown, nowhereToAdd: t.devicesPage.nowhereToAdd, pending: pendingWords },
+        onWaiting: setHeld,
+      }),
     // A change the root key's node holds for its owner is neither added nor refused: it is said as it is, not as a success.
     onSuccess: (waiting) => {
       if (waiting.length === 0) toast(t.devicesPage.confirmed(request.label))
