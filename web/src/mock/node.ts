@@ -424,6 +424,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     if (url.pathname === `${DEVICES_PATH}/changes`) {
       if (options.pendingRoot === true) return json({ outcome: 'pending', message: PENDING_ROOT_MESSAGE })
       const refusal = await devices.change(write.body)
+      if (refusal === 'held') return json({ outcome: 'pending', message: PENDING_ROOT_MESSAGE })
       if (refusal === undefined) {
         // A node that ties registrations to devices drops the ones that name a device that is no longer the account's.
         const body = (write.body as { body?: { op?: string } } | null)?.body
