@@ -69,6 +69,50 @@ struct DeviceCustodyGuardTests {
         #expect(Self.seamUsers(in: sources).isEmpty, Comment(rawValue: "a source of the package uses the test seam: \(Self.seamUsers(in: sources))"))
     }
 
+    /// What would open a `package` function to the app without a line of Swift: building an app target under the package's name (`-package-name`, which is also
+    /// what `SWIFT_PACKAGE_NAME` sets), or flags the package itself adds (`unsafeFlags`). None is set; the compiler cannot say when one is.
+    private static let packageNameSettings = ["-package-name", "SWIFT_PACKAGE_NAME", "unsafeFlags"]
+
+    /// The files of the apple directory that say how a target is built, with their comment lines left out.
+    static func buildSettingFiles() -> [(path: String, text: String)] {
+        let base = root()
+        guard let files = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil) else { return [] }
+        return files.compactMap { $0 as? URL }.filter { url in
+            !url.path.contains("/.build/")
+                && (["project.yml", "Package.swift"].contains(url.lastPathComponent) || url.pathExtension == "xcconfig" || url.lastPathComponent.hasSuffix(".xcconfig.example"))
+        }.compactMap { url in
+            (try? String(contentsOf: url, encoding: .utf8)).map { (url.path.replacingOccurrences(of: base.path + "/", with: ""), withoutComments($0)) }
+        }
+    }
+
+    private static func withoutComments(_ text: String) -> String {
+        text.split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { let line = $0.trimmingCharacters(in: .whitespaces); return !line.hasPrefix("//") && !line.hasPrefix("#") }.joined(separator: "\n")
+    }
+
+    static func packageNameUsers(in files: [(path: String, text: String)]) -> [String] {
+        files.filter { file in packageNameSettings.contains { file.text.contains($0) } }.map(\.path)
+    }
+
+    @Test("no build setting of the app, and no flag of the package, builds a target under the package's name")
+    func noPackageNameSettings() {
+        let files = Self.buildSettingFiles()
+        let paths = Set(files.map(\.path))
+        #expect(paths.isSuperset(of: ["project.yml", "Config/Shared.xcconfig", "AgencyKit/Package.swift"]), "the scan reads the files that say how a target is built: \(paths.sorted())")
+        #expect(Self.packageNameUsers(in: files).isEmpty, Comment(rawValue: "a build setting names the package for an app target: \(Self.packageNameUsers(in: files))"))
+    }
+
+    @Test("the scan of the build settings sees each way to build a target under the package's name, and not a comment")
+    func packageNameScanSees() {
+        func clean(_ text: String) -> String { Self.withoutComments(text) }
+        #expect(Self.packageNameUsers(in: [("project.yml", clean("settings:\n  base:\n    OTHER_SWIFT_FLAGS: -package-name AgencyKit"))]) == ["project.yml"])
+        #expect(Self.packageNameUsers(in: [("Config/Shared.xcconfig", clean("OTHER_SWIFT_FLAGS = $(inherited) -package-name AgencyKit"))]) == ["Config/Shared.xcconfig"])
+        #expect(Self.packageNameUsers(in: [("Config/Shared.xcconfig", clean("SWIFT_PACKAGE_NAME = AgencyKit"))]) == ["Config/Shared.xcconfig"])
+        #expect(Self.packageNameUsers(in: [("AgencyKit/Package.swift", clean("swiftSettings: [.unsafeFlags([\"-enable-experimental-feature\", \"X\"])]"))]) == ["AgencyKit/Package.swift"], "any unsafe flag of the package")
+        #expect(Self.packageNameUsers(in: [("Config/Shared.xcconfig", clean("// SWIFT_PACKAGE_NAME = AgencyKit"))]).isEmpty)
+        #expect(Self.packageNameUsers(in: [("project.yml", clean("# OTHER_SWIFT_FLAGS: -package-name AgencyKit\nname: Agency"))]).isEmpty)
+    }
+
     @Test("no source of the app or the package imports a module with `@testable`")
     func noTestableInTheApp() {
         let sources = SignatureSheetGuardTests.sources()
