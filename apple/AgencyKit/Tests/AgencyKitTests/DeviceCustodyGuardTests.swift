@@ -42,9 +42,10 @@ struct DeviceCustodyGuardTests {
 
     /// The seam that lets tests make any claim. Across modules the compiler refuses it to a source that does not write the import; inside `AgencyProtocol` an SPI
     /// declaration is visible without one, so the call is looked for as well as the import, and the import by `_spi` alone, whatever is written around it
-    /// (spaces inside the parentheses, another name). The seam always names a key, so even a call could not make a claim of
+    /// (spaces inside the parentheses, another name), and the call by the bare word `claiming`, whatever is written around it (a space before the parenthesis,
+    /// a reference to the function): the declaration is the only place the word is written in the sources. The seam always names a key, so even a call could not make a claim of
     /// `hardware` that covers every key; none is made outside the file that declares it.
-    private static let seams = ["_spi", "claiming("]
+    private static let seams = ["_spi", "claiming"]
     private static let seamFile = "AgencyKit/Sources/AgencyProtocol/DeviceKeyCustody.swift"
 
     static func seamUsers(in sources: [(path: String, code: String)]) -> [String] {
@@ -79,6 +80,8 @@ struct DeviceCustodyGuardTests {
         let inside = "AgencyKit/Sources/AgencyProtocol/Other.swift"
         #expect(Self.seamUsers(in: [(inside, code("struct S: DeviceSigner { var custody: DeviceKeyCustody { .claiming(.hardware, of: publicKey) } }"))]) == [inside], "a call from inside the module needs no import")
         #expect(Self.seamUsers(in: [(inside, code("extension DeviceKeyCustody { static var any: Self { claiming(.hardware, of: key) } }"))]) == [inside], "a call without the dot")
+        #expect(Self.seamUsers(in: [(inside, code("let made = DeviceKeyCustody.claiming (.hardware, of: key)"))]) == [inside], "a space before the parenthesis")
+        #expect(Self.seamUsers(in: [(inside, code("let make = DeviceKeyCustody.claiming\nlet claim = make(.hardware, key)"))]) == [inside], "a reference to the function, called later")
         #expect(Self.seamUsers(in: [(Self.seamFile, code("@_spi(Testing)\npublic static func claiming(_ word: Custody, of key: DevicePublicKey)"))]).isEmpty)
         #expect(Self.seamUsers(in: [("Shared/Other.swift", code("// @_spi(Testing) import AgencyProtocol\n// .claiming(.hardware, of: key)"))]).isEmpty)
         #expect(Self.seamUsers(in: [(Self.seamFile, code("@_spi( Testing )\npublic static func claiming(_ word: Custody, of key: DevicePublicKey)"))]).isEmpty, "the declaring file may write it any way")
