@@ -214,7 +214,7 @@ public final class ConversationStore {
         signer != nil && !isSigning && !MessageBody.trimmed(draft).isEmpty && textProblem == nil
     }
 
-    /// Signs what is written (Face ID, in the app), keeps it in the outbox, empties the composer when it still holds what was signed, and has the outbox send it.
+    /// Signs what is written (Face ID, in the app), keeps it in the outbox, empties the composer when it still holds what was signed (blank space apart), and has the outbox send it.
     /// A message that could not be signed or kept leaves the words where they are, and says why.
     public func send() async {
         guard let signer, canSend else { return }
@@ -225,8 +225,9 @@ public final class ConversationStore {
         do {
             let signed = try await signer.sign(DraftMessage(org: org, team: team, talkWith: talkWith, agentLabel: label, text: written))
             try outbox.keep(PendingMessage(signed: signed, agentLabel: label, createdAt: now()))
-            // Words that were put in the composer while Face ID was asked are the owner's, not the signed ones: they stay.
-            if MessageBody.isIdentical(draft, written) { draft = "" }
+            // Words that were put in the composer while Face ID was asked are the owner's, not the signed ones: they stay. Blank space is not words: the
+            // message is signed trimmed, so a composer that differs from what was written only by it holds nothing that was not sent.
+            if MessageBody.isIdentical(MessageBody.trimmed(draft), MessageBody.trimmed(written)) { draft = "" }
         } catch {
             sendFailure = Self.words(for: error)
             if case NodeError.sessionExpired = error { needsSignIn = true }
