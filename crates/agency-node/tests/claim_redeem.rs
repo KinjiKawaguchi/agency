@@ -14,13 +14,7 @@ use common::{alice, id, Running};
 const CAROL: &str = "carol@example.com";
 
 fn seat(raw: &str, label: &str) -> Seat {
-    Seat {
-        id: id(raw),
-        label: label.into(),
-        department: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    }
+    Seat::new(id(raw), label).with_relays(vec![id("alice")])
 }
 
 /// Alice's org with the seats `carol` and `dan`, and a link for carol's.
@@ -198,12 +192,12 @@ async fn a_key_a_device_of_the_org_or_another_claim_holds_is_refused() {
     let (alice, code) = with_a_link().await;
     // A key of a device the org already has.
     let laptop = key(0x74);
-    let device = agency_proto::org::Device {
-        id: laptop.public().device_id(),
-        label: "Laptop".into(),
-        public_key: laptop.public(),
-        added_at: agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let device = agency_proto::org::Device::new(
+        laptop.public().device_id(),
+        "Laptop".into(),
+        laptop.public(),
+        agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     orgs::amend(&alice.node, &id("acme"), |body| {
         body.people[0].devices.push(device);
         Ok(())

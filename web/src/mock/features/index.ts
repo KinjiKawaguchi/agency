@@ -2,12 +2,15 @@
 // it takes, the capabilities it says, the routes it answers, the routes a hosted member is refused, and how a running node is asked for it are all asked of
 // the modules. Adding a feature is a module and a line here.
 import { budgetFeature } from './budget.ts'
+import { chartFeature } from './chart.ts'
+import { conversationsFeature } from './conversations.ts'
 import type { MockFeature, ResolvedSettings } from './feature.ts'
 import { historyFeature } from './history.ts'
 import { membersFeature } from './members.ts'
+import { ticketsFeature } from './tickets.ts'
 
 /** The features, each with what it says of itself. */
-const FEATURES = [budgetFeature, historyFeature, membersFeature] as const
+const FEATURES = [budgetFeature, chartFeature, conversationsFeature, historyFeature, membersFeature, ticketsFeature] as const
 
 /** The options of every feature, as one object type (each module declares its own). */
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never

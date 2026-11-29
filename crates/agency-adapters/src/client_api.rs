@@ -32,8 +32,10 @@ use std::sync::{Arc, Mutex};
 
 mod account;
 mod admission;
+mod chart;
 mod claimants;
 mod claims;
+mod conversations;
 mod devices;
 mod guests;
 mod history;
@@ -41,10 +43,12 @@ mod members;
 mod metrics;
 mod orgs;
 mod outcomes;
+mod owners;
 mod pages;
 mod push;
 mod route;
 mod telemetry;
+mod tickets;
 
 pub use admission::is_via_cloudflare;
 use admission::{caller_of, guard, is_owner_request};
@@ -139,7 +143,7 @@ fn json_body<T: serde::de::DeserializeOwned>(bytes: &Bytes, what: &str) -> Resul
 const ROUTES: &[Route] = &[Route::get(HANDOFF_PATH), Route::get(CALLBACK_PATH)];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 12] = [
+const PARTS: [&[Route]; 15] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -149,9 +153,12 @@ const PARTS: [&[Route]; 12] = [
     history::ROUTES,
     outcomes::ROUTES,
     members::ROUTES,
+    chart::ROUTES,
     metrics::ROUTES,
     telemetry::ROUTES,
     claims::ROUTES,
+    tickets::ROUTES,
+    conversations::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -163,6 +170,14 @@ pub(super) fn declared() -> impl Iterator<Item = &'static Route> {
 pub fn claimant_routes() -> Vec<(&'static str, &'static str)> {
     declared()
         .filter(|route| route.is_for_claimants())
+        .map(Route::pair)
+        .collect()
+}
+
+/// The routes only the node's owner reaches, by method and path, for the tests.
+pub fn owner_routes() -> Vec<(&'static str, &'static str)> {
+    declared()
+        .filter(|route| route.owner_refusal().is_some())
         .map(Route::pair)
         .collect()
 }
@@ -190,12 +205,15 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(push::routes())
         .merge(devices::routes())
         .merge(orgs::routes())
-        .merge(history::routes(api.clone()))
-        .merge(outcomes::routes(api.clone()))
+        .merge(history::routes())
+        .merge(outcomes::routes())
         .merge(members::routes())
-        .merge(metrics::routes(api.clone()))
+        .merge(chart::routes())
+        .merge(metrics::routes())
         .merge(telemetry::routes())
         .merge(claims::routes())
+        .merge(tickets::routes())
+        .merge(conversations::routes())
         .fallback(pages::page)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(middleware::from_fn_with_state(api.clone(), guard))

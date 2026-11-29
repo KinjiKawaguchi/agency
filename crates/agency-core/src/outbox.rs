@@ -21,6 +21,8 @@ pub enum ParcelBody {
     Org(Box<SignedOrg>),
     /// For the org's root node.
     Device(Box<Signed<DeviceChange>>),
+    /// A member's message to an agent, for the team's node (or this node's own runtime).
+    Message(Box<Signed<agency_proto::Message>>),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -65,6 +67,7 @@ impl Parcel {
                     .to_owned()
             }
             ParcelBody::Device(change) => sha256_hex(change.signature.as_bytes())[..32].to_owned(),
+            ParcelBody::Message(signed) => signed.body.id.as_str().to_owned(),
         };
         Self {
             id,
@@ -93,8 +96,11 @@ pub fn is_retryable(status: u16) -> bool {
 
 /// Whether the parcel is a decision for a team this node runs, which the node applies itself.
 fn is_applied_here(node: &Node, parcel: &Parcel) -> bool {
-    matches!(&parcel.body, ParcelBody::Envelope(signed)
-        if node.runs_here(&signed.body.org, &signed.body.team))
+    match &parcel.body {
+        ParcelBody::Envelope(signed) => node.runs_here(&signed.body.org, &signed.body.team),
+        ParcelBody::Message(signed) => node.runs_here(&signed.body.org, &signed.body.team),
+        ParcelBody::Org(_) | ParcelBody::Device(_) => false,
+    }
 }
 
 async fn send(node: &Node, parcel: &Parcel) -> Outcome {
@@ -121,6 +127,26 @@ async fn send(node: &Node, parcel: &Parcel) -> Outcome {
             .post_device_change(&parcel.to, &routes::devices(&change.body.org), change)
             .await
             .map(|_| ()),
+        ParcelBody::Message(signed) if is_applied_here(node, parcel) => {
+            return crate::conversations::apply_here(node, signed).await;
+        }
+        ParcelBody::Message(signed) => {
+            let sent = node
+                .peers()
+                .post_message(
+                    &parcel.to,
+                    &routes::messages(&signed.body.org, &signed.body.team),
+                    signed,
+                )
+                .await;
+            // The team's node is another machine: its refusal is kept and shown in this node's own words only.
+            return match outcome_of(sent) {
+                Outcome::Refused(said) => {
+                    Outcome::Refused(crate::conversations::refusal::in_own_words(&said))
+                }
+                other => other,
+            };
+        }
     };
     outcome_of(sent)
 }
@@ -188,6 +214,7 @@ pub(crate) fn settle(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result<
             })?;
         }
     }
+    crate::conversations::settled(node, parcel, outcome)?;
     Ok(())
 }
 
@@ -244,25 +271,43 @@ fn staleness(
             (!is_placed && is_older_than_a_waiting_one).then_some(Stale::Superseded)
         }
         ParcelBody::Device(_) => None,
+        ParcelBody::Message(signed) => signed.body.is_expired(node.now()).then_some(Stale::Expired),
     }
 }
 
+/// What a sweep leaves: the parcels still to deliver, the refusals it made, and the messages for a team on this node
+/// that expired, which the conversation is told of under the team's write lock (`conversations::refused_here`).
+struct Swept {
+    kept: Vec<Parcel>,
+    refused: Vec<Outcome>,
+    expired_here: Vec<agency_proto::Message>,
+}
+
 /// Settles the parcels that are of no use any more, and answers the others, and the refusals made.
-fn sweep(node: &Node, parcels: Vec<Parcel>) -> Result<(Vec<Parcel>, Vec<Outcome>)> {
+fn sweep(node: &Node, parcels: Vec<Parcel>) -> Result<Swept> {
     let newest = newest_waiting(&parcels);
-    let (mut kept, mut refused) = (vec![], vec![]);
+    let mut swept = Swept {
+        kept: vec![],
+        refused: vec![],
+        expired_here: vec![],
+    };
     for parcel in parcels {
         match staleness(node, &parcel, &newest) {
             Some(Stale::Expired) => {
                 let outcome = Outcome::Refused(EXPIRED_REASON.to_owned());
                 settle(node, &parcel, &outcome)?;
-                refused.push(outcome);
+                if let (ParcelBody::Message(signed), true) =
+                    (&parcel.body, is_applied_here(node, &parcel))
+                {
+                    swept.expired_here.push(signed.body.clone());
+                }
+                swept.refused.push(outcome);
             }
             Some(Stale::Superseded) => node.store().remove_parcel(&parcel.id)?,
-            None => kept.push(parcel),
+            None => swept.kept.push(parcel),
         }
     }
-    Ok((kept, refused))
+    Ok(swept)
 }
 
 /// How many receiving nodes are delivered to at once. A node that does not answer holds one of these for its
@@ -299,6 +344,9 @@ fn lane(node: &Node, parcel: &Parcel) -> String {
         ParcelBody::Envelope(signed) if is_applied_here(node, parcel) => {
             format!("{} {}/{}", parcel.to, signed.body.org, signed.body.team)
         }
+        ParcelBody::Message(signed) if is_applied_here(node, parcel) => {
+            format!("{} {}/{}", parcel.to, signed.body.org, signed.body.team)
+        }
         _ => parcel.to.clone(),
     }
 }
@@ -314,7 +362,21 @@ fn org_of(parcel: &Parcel) -> Option<&agency_proto::Id> {
 /// The parcels for one node, oldest first: each that is due is delivered, until one finds the node unreachable.
 /// A version that is not due yet holds back the later versions of its org, which the node could take only after it.
 async fn deliver_in_order(node: &Node, parcels: Vec<Parcel>) -> Result<Vec<Outcome>> {
-    let (mut parcels, mut outcomes) = sweep(node, parcels)?;
+    let Swept {
+        kept: mut parcels,
+        refused: mut outcomes,
+        expired_here,
+    } = sweep(node, parcels)?;
+    for message in expired_here {
+        // The expiry stands whether or not it could be written down: the parcel is settled.
+        let _ = crate::conversations::refused_here(
+            node,
+            &message,
+            crate::conversations::MessageState::Expired,
+            None,
+        )
+        .await;
+    }
     // Two versions of an org queued in the same second go in version order: a node takes only the next one.
     let version = |parcel: &Parcel| match &parcel.body {
         ParcelBody::Org(doc) => doc.body.version,

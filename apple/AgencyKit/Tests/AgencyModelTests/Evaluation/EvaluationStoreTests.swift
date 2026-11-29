@@ -188,7 +188,7 @@ struct EvaluationStoreTests {
             await store.budgetsSettled()
         await store.budgetsSettled()
             #expect(source.budgetAsks.isEmpty, "not asked")
-            #expect(store.budgets["app"] == .plain("週の予算は $140 です。このノードは、今週の使用額をまだ返しません。"))
+            #expect(store.budgets["app"] == .plain("週次予算は $140 です。このノードは、今週の使用額をまだ返しません。"))
         }
     }
 
@@ -527,5 +527,30 @@ struct EvaluationStoreTests {
         await none.refresh()
         #expect(none.org == nil)
         #expect(source.asks.isEmpty)
+    }
+
+    @Test("the org's pull requests without a team come with its evaluation, and another org's answer without them clears them")
+    func withoutTeam() async throws {
+        let source = FakeEvaluation(me: .success(twoOrgs))
+        let store = EvaluationStore(source: source, retry: .never)
+        #expect(store.withoutTeam == nil, "nothing before the node has answered")
+        await store.refresh()
+        #expect(store.withoutTeam?.total.merged == "3")
+        let sample = try TeamEvaluationReportTests.sample()
+        let without = Evaluation(org: "zed", days: sample.days, from: sample.from, until: sample.until, generatedAt: sample.generatedAt, teams: [], unavailable: [], withoutTeam: nil)
+        source.set(.success(without), for: "zed")
+        await store.choose(org: "zed")
+        #expect(store.withoutTeam == nil)
+    }
+
+    @Test("another org whose read fails never shows the first org's pull requests without a team")
+    func withoutTeamNotCarriedToAnotherOrg() async {
+        let source = FakeEvaluation(me: .success(twoOrgs))
+        let store = EvaluationStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.withoutTeam != nil)
+        source.set(.failure(NodeError.http(status: 503, message: "down")), for: "zed")
+        await store.choose(org: "zed")
+        #expect(store.withoutTeam == nil, "acme's rows are not zed's")
     }
 }

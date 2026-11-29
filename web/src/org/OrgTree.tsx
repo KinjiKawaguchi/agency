@@ -1,6 +1,8 @@
 import { useI18n } from '../i18n'
+import { TeamPages } from '../orgchart/TeamPages'
 import { AgentCard, DepartmentCard, OrgCard, PersonCard, TeamCard } from './OrgNodes'
 import type { OrgNode, OrgTree as Tree, TeamNode, UnitChild } from './tree'
+import '../i18n/areas/org'
 
 /** The agents of a team in one row under it, the lead first. */
 function Agents({ node }: { node: TeamNode }) {
@@ -39,7 +41,7 @@ function Branch({ children, org, compact }: { children: readonly UnitChild[]; or
             </>
           ) : child.kind === 'team' ? (
             <>
-              <TeamCard node={child} compact={compact} />
+              <TeamCard node={child} org={org} compact={compact} />
               {compact ? null : <Agents node={child} />}
             </>
           ) : (
@@ -57,20 +59,27 @@ interface OrgTreeProps {
   orgLabel: string
 }
 
-/** The top box (the organization, or the focused department) with everything below it. */
+/** The top box (the organization, or the focused department or team) with everything below it: a team's below is its AI agents, and its own pages are links on its box. */
 export function OrgTree({ tree, org, orgLabel }: OrgTreeProps) {
   const { t } = useI18n()
-  const top = tree.focus === undefined ? { kind: t.org.kinds.organization, label: orgLabel, sub: null } : { kind: t.org.kinds.department, label: tree.focus.department.label, sub: tree.focus.head === undefined ? t.org.noHead : t.org.ledBy(tree.focus.head.label) }
+  const { focus } = tree
+  const top =
+    focus === undefined
+      ? { kind: t.org.kinds.organization, label: orgLabel, sub: null }
+      : focus.kind === 'team'
+        ? { kind: t.org.kinds.team, label: focus.team.label, sub: focus.view === undefined ? null : t.org.agents(focus.agents.length, focus.working) }
+        : { kind: t.org.kinds.department, label: focus.department.label, sub: focus.head === undefined ? t.org.noHead : t.org.ledBy(focus.head.label) }
   return (
     <div className="orgchart" role="group" aria-label={t.org.chartLabel}>
       <ul>
         <li>
-          <div className="oc-node department top">
+          <div className={`oc-node ${focus?.kind === 'team' ? 'team' : 'department'} top`}>
             <span className="oc-kind">{top.kind}</span>
             <span className="oc-name">{top.label}</span>
             {top.sub === null ? null : <span className="oc-sub">{top.sub}</span>}
+            {focus?.kind === 'team' ? <TeamPages org={org} team={focus.team.id} /> : null}
           </div>
-          <Branch children={tree.children} org={org} compact={false} />
+          {focus?.kind === 'team' ? <Agents node={focus} /> : <Branch children={tree.children} org={org} compact={false} />}
         </li>
       </ul>
     </div>

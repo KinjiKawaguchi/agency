@@ -1,6 +1,7 @@
 import { useI18n } from '../i18n'
 import { printable } from '../shared/printable'
 import type { OutboxEntry } from './entry'
+import { behaviorOf } from './kinds'
 import { useOutbox } from './OutboxProvider'
 import './tray.css'
 
@@ -8,6 +9,13 @@ import './tray.css'
 const LISTED = 4
 
 const MINUTE = 60_000
+/** How much of a message the tray shows of what is being sent. */
+const SNIPPET_CHARACTERS = 80
+
+const snippetOf = (text: string): string => {
+  const one = printable(text.replace(/\s+/g, ' ').trim())
+  return [...one].length <= SNIPPET_CHARACTERS ? one : `${[...one].slice(0, SNIPPET_CHARACTERS).join('')}…`
+}
 
 function Entry({ entry }: { entry: OutboxEntry }) {
   const { t, fmt } = useI18n()
@@ -16,12 +24,15 @@ function Entry({ entry }: { entry: OutboxEntry }) {
   const untilRetry = entry.nextAt === undefined ? 0 : Date.parse(entry.nextAt) - Date.now()
   const retry = entry.nextAt === undefined || untilRetry <= 0 ? null : untilRetry < MINUTE ? t.desk.recent.underMinute : fmt.relative(entry.nextAt, t.time.justNow)
   const title = printable(entry.itemTitle)
+  // A refusal that the page has words for is told in them; any other is shown as the node or the browser said it.
+  const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason)
+  const failedReason = refusal === undefined ? printable(entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */) : text.priorityRefusals[refusal]
   return (
     <li className={`tray-entry is-${entry.phase}`}>
       <span className="tray-title">{title}</span>
-      {entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
-      <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : text.failed(entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)}</span>
-      {entry.phase === 'retrying' && entry.reason !== undefined ? <span className="tray-reason muted">{entry.reason}</span> : null}
+      {entry.kind === 'message' ? <span className="tray-chose">{snippetOf(entry.signed.body.text)}</span> : entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
+      <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : text.failed(failedReason)}</span>
+      {entry.phase === 'retrying' && entry.reason !== undefined ? <span className="tray-reason muted">{printable(entry.reason)}</span> : null}
       {entry.phase === 'sending' ? null : (
         <span className="tray-actions">
           <button className="btn small" type="button" aria-label={text.sendAgainFor(title)} onClick={() => outbox.sendAgain(entry.id)}>
@@ -47,11 +58,14 @@ export function SendingTray() {
   const { t } = useI18n()
   const { entries } = useOutbox()
   if (entries.length === 0) return null
-  const hasFailed = entries.some((entry) => entry.phase === 'failed')
+  const failed = entries.filter((entry) => entry.phase === 'failed')
+  const hasMessages = entries.some((entry) => entry.kind === 'message')
+  const hasDecisions = entries.some((entry) => entry.kind !== 'message')
+  const title = hasMessages && hasDecisions ? t.desk.tray.titleBoth : hasMessages ? t.desk.tray.titleMessages : t.desk.tray.title
   return (
-    <section className="tray" role="region" aria-label={t.desk.tray.title} aria-live="polite">
+    <section className="tray" role="region" aria-label={title} aria-live="polite">
       <h2 className="tray-head">
-        {t.desk.tray.title} <span className="muted">({entries.length})</span>
+        {title} <span className="muted">({entries.length})</span>
       </h2>
       <ul>
         {entries.slice(0, LISTED).map((entry) => (
@@ -59,7 +73,8 @@ export function SendingTray() {
         ))}
       </ul>
       {entries.length > LISTED ? <p className="muted tray-more">{t.desk.tray.more(entries.length - LISTED)}</p> : null}
-      {hasFailed ? <p className="muted tray-note">{t.desk.tray.discardNote}</p> : null}
+      {failed.some((entry) => entry.kind !== 'message') ? <p className="muted tray-note">{t.desk.tray.discardNote}</p> : null}
+      {failed.some((entry) => entry.kind === 'message') ? <p className="muted tray-note">{t.desk.tray.discardMessageNote}</p> : null}
     </section>
   )
 }

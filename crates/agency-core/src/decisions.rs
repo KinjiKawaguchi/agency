@@ -124,7 +124,7 @@ pub enum Accepted {
 }
 
 /// A runtime's 400 and 404 are refusals; everything else means the runtime cannot act now.
-fn runtime_refusal(error: RuntimeError) -> Error {
+pub(crate) fn runtime_refusal(error: RuntimeError) -> Error {
     let kind = match error.status {
         400 => ErrorKind::BadRequest,
         404 => ErrorKind::NotFound,
@@ -270,6 +270,12 @@ pub(crate) async fn accept_envelope_for(
     let _guard = node.write_lock().lock().await;
     if node.store().is_applied(&envelope.id) {
         return Ok((Accepted::Duplicate, None));
+    }
+    if envelope.kind == EnvelopeKind::Prioritize {
+        crate::priorities::apply(node, &hosted, envelope, &person.id).await?;
+        node.store()
+            .record_applied(&envelope.id, &node.now_text())?;
+        return Ok((Accepted::Applied, None));
     }
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
     let on_behalf_of = check_addressee(node, &hosted, definition, envelope, &person.id).await?;

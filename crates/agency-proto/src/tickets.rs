@@ -3,8 +3,9 @@
 //! "Tickets"). The runtime reads the board; this module only says what an answer holds and checks it.
 //! An optional field is left out when absent, never written as `null`.
 use crate::envelope::is_target;
+use crate::evaluation::TeamUnavailable;
 use crate::ids::Id;
-use crate::org::printable;
+use crate::org::{is_hidden_char, printable};
 use crate::participant_metrics::valid_repo;
 use crate::timestamp::Timestamp;
 use crate::view::{limits, WorkStatus};
@@ -32,6 +33,20 @@ pub struct Tickets {
     pub epics: Vec<Epic>,
     /// The team's tickets that belong to no epic.
     pub without_epic: Vec<Ticket>,
+}
+
+/// `GET /api/orgs/<org>/tickets`: the tickets of every team of the org that could answer, in the
+/// definition's order, and the teams that could not, with the reason, so that one of them does not blank
+/// the others.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OrgTickets {
+    pub org: Id,
+    pub generated_at: Timestamp,
+    /// Each team's answer, which names its team.
+    pub teams: Vec<Tickets>,
+    pub unavailable: Vec<TeamUnavailable>,
 }
 
 /// An epic: a ticket of its own, and its children, open and closed.
@@ -185,6 +200,12 @@ impl Ticket {
         let reference = &self.reference;
         if reference.is_empty() || reference.chars().count() > limits::NAME {
             return Err("reported a ticket without a usable ref".into());
+        }
+        if reference.chars().any(is_hidden_char) {
+            return Err(format!(
+                "reported a ref that hides or reorders text: {}",
+                printable(reference)
+            ));
         }
         if self.title.chars().count() > limits::TITLE {
             return Err(format!("the title of {reference} is too long"));

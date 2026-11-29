@@ -8,9 +8,13 @@ import { people } from './people'
 import { org } from './org'
 import { costs } from './costs'
 import { devices } from './devices'
+import { devicesPage } from './devicesPage'
 import { desk } from './desk'
 import { members } from './members'
 import { history } from './history'
+import { tickets } from './tickets'
+import { talk } from './talk'
+import { chart } from './chart'
 import { outcomes } from './outcomes'
 import { metrics } from './metrics'
 import { evaluation } from './evaluation'
@@ -30,9 +34,13 @@ export const ja: Messages = {
   org,
   costs,
   devices,
+  devicesPage,
   desk,
   members,
   history,
+  tickets,
+  talk,
+  chart,
   outcomes,
   metrics,
   evaluation,

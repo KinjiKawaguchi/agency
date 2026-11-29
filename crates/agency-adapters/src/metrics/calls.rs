@@ -21,10 +21,13 @@ use agency_proto::evaluation::Evaluation;
 use agency_proto::metrics::SeriesKind;
 use agency_proto::org::{SignedOrg, Versions};
 use agency_proto::participant_metrics::ParticipantMetrics;
+use agency_proto::prioritize::PriorityChoice;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::runtime::RuntimeError;
+use agency_proto::tickets::Tickets;
 use agency_proto::{
-    DeviceChange, Envelope, JoinRequest, RuntimeDecision, Signed, TeamView, Timestamp, TokenUsage,
+    DeviceChange, Envelope, Id, JoinRequest, RuntimeDecision, Signed, TeamView, Timestamp,
+    TokenUsage,
 };
 use async_trait::async_trait;
 use std::future::Future;
@@ -166,6 +169,16 @@ impl<P: Peers> Peers for TimedPeers<P> {
         self.call("peer get_activity", node, read).await
     }
 
+    async fn get_conversations(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_proto::conversation::ConversationFeed, PeerError> {
+        let read = self.inner.get_conversations(node, path, auth);
+        self.call("peer get_conversations", node, read).await
+    }
+
     async fn get_evaluation(
         &self,
         node: &str,
@@ -186,6 +199,20 @@ impl<P: Peers> Peers for TimedPeers<P> {
             "peer get_effort",
             node,
             self.inner.get_effort(node, path, auth),
+        )
+        .await
+    }
+
+    async fn get_tickets(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Tickets, PeerError> {
+        self.call(
+            "peer get_tickets",
+            node,
+            self.inner.get_tickets(node, path, auth),
         )
         .await
     }
@@ -229,6 +256,16 @@ impl<P: Peers> Peers for TimedPeers<P> {
         self.call("peer post_envelope", node, send).await
     }
 
+    async fn post_message(
+        &self,
+        node: &str,
+        path: &str,
+        message: &Signed<agency_proto::Message>,
+    ) -> Result<(), PeerError> {
+        let send = self.inner.post_message(node, path, message);
+        self.call("peer post_message", node, send).await
+    }
+
     async fn post_definition(
         &self,
         node: &str,
@@ -237,6 +274,16 @@ impl<P: Peers> Peers for TimedPeers<P> {
     ) -> Result<(), PeerError> {
         let send = self.inner.post_definition(node, path, doc);
         self.call("peer post_definition", node, send).await
+    }
+
+    async fn post_unit_version(
+        &self,
+        node: &str,
+        path: &str,
+        doc: &SignedOrg,
+    ) -> Result<SignedOrg, PeerError> {
+        let send = self.inner.post_unit_version(node, path, doc);
+        self.call("peer post_unit_version", node, send).await
     }
 
     async fn post_device_change(
@@ -347,6 +394,57 @@ impl TeamRuntime for TimedRuntime {
     ) -> Result<Activity, RuntimeError> {
         self.call("runtime activity", self.inner.activity(team, since, limit))
             .await
+    }
+
+    async fn tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError> {
+        self.call("runtime tickets", self.inner.tickets(team)).await
+    }
+
+    async fn talk_setup(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_core::talk_check::TalkSetup, RuntimeError> {
+        self.call("runtime talkSettings", self.inner.talk_setup(team))
+            .await
+    }
+
+    async fn prioritize(
+        &self,
+        team: &HostedTeam,
+        target: &str,
+        priority: PriorityChoice,
+        by: &Id,
+        by_participant: Option<&str>,
+    ) -> Result<(), RuntimeError> {
+        self.call(
+            "runtime prioritize",
+            self.inner
+                .prioritize(team, target, priority, by, by_participant),
+        )
+        .await
+    }
+
+    async fn message(
+        &self,
+        team: &HostedTeam,
+        message: agency_proto::conversation::RuntimeMessage,
+    ) -> Result<(), RuntimeError> {
+        self.call("runtime message", self.inner.message(team, message))
+            .await
+    }
+
+    async fn conversation(
+        &self,
+        team: &HostedTeam,
+        after: Option<String>,
+        limit: u32,
+        wait_seconds: u32,
+    ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
+        self.call(
+            "runtime conversation",
+            self.inner.conversation(team, after, limit, wait_seconds),
+        )
+        .await
     }
 }
 

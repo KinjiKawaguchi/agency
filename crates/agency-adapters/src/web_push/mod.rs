@@ -111,7 +111,7 @@ fn cut(text: &str) -> String {
     text.chars().take(TEXT_CHARS).collect()
 }
 
-/// A reference of a request or a decision is a string a runtime chose: it travels, and builds an address and a tag in the
+/// A reference of a request, a decision or an agent (`talkWith`) is a string a runtime chose: it travels, and builds an address and a tag in the
 /// browser, only when it is a plain identifier (letters, digits, `.`, `_`, `-`, at most 200). Anything else is left out, and the
 /// notification then opens the desk.
 fn is_plain(text: &str) -> bool {
@@ -123,7 +123,7 @@ fn is_plain(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
-fn identified(mut agency: Value, key: &str, reference: &str) -> Value {
+pub(crate) fn identified(mut agency: Value, key: &str, reference: &str) -> Value {
     if let (true, Some(object)) = (is_plain(reference), agency.as_object_mut()) {
         object.insert(key.to_owned(), Value::String(reference.to_owned()));
     }
@@ -132,8 +132,9 @@ fn identified(mut agency: Value, key: &str, reference: &str) -> Value {
 
 /// What the browser's worker is told, as the iPhone's payload is: the `agency` keys it opens the notice
 /// with and the badge, and the text only when the node has it (`hideTitles` leaves it out). A request has
-/// a `title` (the team's label) and a `body` (its title); a device or a refused decision has a `detail`
-/// (the device's label, the decision's title), which the worker puts after wording of its own.
+/// a `title` (the team's label) and a `body` (its title); a device, a refused decision or a reply has a `detail`
+/// (the device's label, the decision's title, the agent's label), which the worker puts after wording of its own.
+/// A reply never carries the reply's text.
 pub fn payload(notice: &Notice) -> Value {
     let notice = &notice.printable();
     let (agency, text) = match &notice.kind {
@@ -190,6 +191,20 @@ pub fn payload(notice: &Notice) -> Value {
                 json!({ "title": cut(&title), "body": cut(&body) }),
             )
         }
+        NoticeKind::Reply {
+            org,
+            team,
+            talk_with,
+            label,
+            ..
+        } => (
+            identified(
+                json!({ "type": "reply", "org": org, "team": team }),
+                "talkWith",
+                talk_with,
+            ),
+            json!({ "detail": label.as_deref().map(cut) }),
+        ),
     };
     let mut message = json!({ "agency": agency, "badge": notice.badge });
     if let (Some(all), Some(extra)) = (message.as_object_mut(), text.as_object()) {

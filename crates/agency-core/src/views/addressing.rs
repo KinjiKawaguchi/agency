@@ -44,8 +44,8 @@ impl<'a> Reader<'a> {
 
 /// The members who answer a request that is addressed to `addressee` on the team `hosted`: the member
 /// itself; for a seat someone took, that member; for a seat, the members in its `relays`, or the team's owner
-/// when it has none; for an external party, the members in its `relays`. A seat and an external party answer
-/// nothing themselves.
+/// when it has none; for an external party, the members in its `relays`; for an agent or an account that only hosts
+/// teams, the team's owner. A seat, an external party, an agent and a node account answer nothing themselves.
 pub fn answerers<'a>(
     definition: &'a OrgDefinition,
     hosted: &'a HostedTeam,
@@ -67,6 +67,11 @@ pub fn answerers<'a>(
     }
     if let Some(external) = definition.externals.iter().find(|one| &one.id == addressee) {
         return external.relays.iter().collect();
+    }
+    // An agent and an account that only hosts teams sign no decision (they have no devices), so a request a
+    // team's `people` addresses to one goes to the team's owner instead of to no one.
+    if definition.signs_no_decision(addressee) {
+        return vec![&hosted.owner];
     }
     vec![addressee]
 }
@@ -305,6 +310,7 @@ mod tests {
             waiting_on,
             status: String::new(),
             holding: vec![],
+            talk_with: None,
         }
     }
 
@@ -492,12 +498,9 @@ mod tests {
             .into(),
         );
         let mut definition = definition_with(&["alice", "bob", "cara"]);
-        let seat = |raw: &str, relays: &[&str]| Seat {
-            id: id(raw),
-            label: format!("{raw} (seat)"),
-            department: None,
-            ask_about: vec![],
-            relays: relays.iter().map(|one| id(one)).collect(),
+        let seat = |raw: &str, relays: &[&str]| {
+            Seat::new(id(raw), format!("{raw} (seat)"))
+                .with_relays(relays.iter().map(|one| id(one)).collect())
         };
         definition.seats = vec![seat("carol", &["bob"]), seat("dan", &[])];
         definition.externals = vec![External {

@@ -550,7 +550,7 @@ To turn it on for a team, name its repositories (`owner/name`) in `teams[].deliv
 
   The login the node needs is the host's own: run `gh auth login --hostname git.example.com` as the account that runs the node, with the same advice as below. A team that names no host, or `github.com`, is read exactly as before. The reasons below that say "the GitHub host the team names" never name it, since they go to everyone who reads the team.
 - `delivery.repos` holds at most 50 repositories, each written `owner/name`, none twice (names ignore case); a node that finds otherwise stops at start and names `teams[n].delivery.repos`. A team that works in two or more repositories is also shown the numbers of each (`byRepository`, see [protocol.md](protocol.md#evaluation)).
-- The node reads GitHub through the machine's own `gh` login, read-only: it runs `gh api` for reads only (a GraphQL query for merged pull requests, the issues they close, their labels and their single-select fields on the board ("Work type", and the field that names the team), and when those moved to In Progress on the board, and a read of the workflow runs on the default branch). It holds no token, and the configuration has none. `gh` must be installed, on the `PATH` of the launchd agent or the systemd unit (see "Run it with launchd"), and logged in as the account that runs the node (`gh auth login`). `GH_HOST` and the rest of `gh`'s environment work as they do for `gh`.
+- The node reads GitHub through the machine's own `gh` login, read-only: it runs `gh api` for reads only (a GraphQL query for merged pull requests, the issues they close, their labels and their single-select fields on the board ("Work type", and the field that names the team), and when those moved to In Progress on the board, and a read of the workflow runs on the default branch). It holds no token, and the configuration has none. It keeps what it read for each repository in memory (not on disk): the numbers that are less than 10 minutes old are served as they are, and older ones, up to a day, are served at once while the node reads again, with the time they were read (`readAt`), so a screen never waits for a read of GitHub that has been made. Right after the node starts, the first read of a busy repository takes tens of seconds: the screen then shows each team as unavailable with "the numbers are still being read from GitHub; ask again in a moment" after at most 20 seconds, and the read goes on, so the next look has the numbers. `gh` must be installed, on the `PATH` of the launchd agent or the systemd unit (see "Run it with launchd"), and logged in as the account that runs the node (`gh auth login`). `GH_HOST` and the rest of `gh`'s environment work as they do for `gh`.
 - Prefer a login that can only read: `gh auth login --with-token` with a fine-grained token that has read access to the repositories' pull requests, issues, Actions, and metadata, and to the project (for the time an issue moved to In Progress).
 - When several teams merge into one repository (the node team, the web team, and the Apple team of one org, say), each would show the whole repository's numbers. Give the board a single-select field that says which team an issue belongs to (for example `Team`, with one option for each team), set it on the issues, and name it in each team's `delivery` together with the team's own option:
 
@@ -558,9 +558,9 @@ To turn it on for a team, name its repositories (`owner/name`) in `teams[].deliv
   "delivery": { "repos": ["acme/app"], "teamField": "Team", "teamValue": "Keel" }
   ```
 
-  The team then counts only the pull requests that close an issue with its option. A pull request that closes no issue, or an issue with no `Team` value, counts for no team, so set the field when you file an issue. The two keys go together: a node refuses to start naming the setting when only one is given. Main's CI belongs to the repository, so teams sharing it show the same red time. Without the keys, nothing changes: every pull request of the repositories counts.
+  The team then counts only the pull requests that close an issue with its option. A pull request that closes no issue, or an issue with no `Team` value, counts for no team, so set the field when you file an issue. The numbers then also say how many such pull requests there are, for each repository and type (`withoutTeam`, on the team and, each pull request once, on the org's answer), so that the teams' pull requests and these are every pull request merged. The two keys go together: a node refuses to start naming the setting when only one is given. Main's CI belongs to the repository, so teams sharing it show the same red time. Without the keys, nothing changes: every pull request of the repositories counts.
 - When the team's runtime reports participants (`participantMetrics`), the team's numbers also say, for each participant, how long their sessions worked, waited for a human's decision, and sat idle, what their tokens cost, and how many of the merged pull requests are theirs (`merged`, and `unattributedMerged` for the ones whose author the runtime does not know). The node asks for the same days at its own time zone. Without the op, or when what the runtime answers is not what was asked for, the participants are left out and everything else is the same. The time spent waiting for a human is a lower bound where the runtime sees only some of the waits.
-- What GitHub said is kept for ten minutes for each team and period, so reading the screen does not spend the login's rate limit. Nothing is written to disk.
+- What GitHub said is kept in memory for each repository (see the first bullet of this list), so reading the screen does not spend the login's rate limit. Nothing is written to disk.
 - For the effort screen to tell improvement from new feature, give the board a single-select field named `Work type` with the options `New feature`, `Improvement`, `Maintenance`, `Tech debt`, and `Incident`, and set it on the issues. A pull request that closes an issue with no value is split by its title's type, and a fix of an issue labeled `incident` is incident.
 - The effort screen (where a team's tokens went, by work type, at `/api/orgs/<org>/effort`) is worked out from the same repositories and from the token usage the team's runtime reports (`tokenUsage`). It is an estimate: the runtime reports cost by day, so a day's cost is shared out among the types of the pull requests merged that day, or, on a day nothing merged, among those of the next day that has some ([protocol.md](protocol.md#evaluation) has the rule). A team whose runtime does not report token usage is listed with a reason, never with zero.
 - A team with no `delivery`, or whose numbers cannot be read, is not an error: the screen lists it with the reason:
@@ -570,6 +570,7 @@ To turn it on for a team, name its repositories (`owner/name`) in `teams[].deliv
 | no repositories are configured for this team | Add `delivery` to the team on the node it runs on. |
 | the GitHub CLI (gh) is not installed on the team's node | Install it, and put its directory on the `PATH` of the agent or the unit. |
 | the GitHub CLI (gh) on the team's node is not logged in | Run `gh auth login` as the account that runs that node. |
+| the numbers are still being read from GitHub; ask again in a moment | Nothing is wrong: the first read of a busy repository takes tens of seconds, and goes on after the screen stopped waiting. Look again in a minute. |
 | GitHub's rate limit is used up for now | Wait; the node asks again after ten minutes. |
 | GitHub did not answer in time, or did not answer the request | Check that machine's network, and that the login can read the repositories. |
 | the GitHub CLI (gh) on the team's node is not logged in to the GitHub host the team names | Run `gh auth login --hostname <host>` as the account that runs that node. |
@@ -597,8 +598,50 @@ The org states what it measures (its KPIs) in its definition, with no number. Th
   ] }
   ```
 
-  `metric` is one of `newFeaturesMerged` (a count), `newFeaturePrLeadMedianSeconds`, `prLeadMedianSeconds` and `mainRedSeconds` (seconds), and `costPerMergedPrUsd` (money in USD); the KPI's unit must be that one, and the node refuses to start, naming `outcomes.connectors[n].metric`, when it is not. The team must run on this node and have `delivery` set (see "Delivery metrics"), and a KPI has one connector. Once a day is over (in the node's time zone) the node enters that day's number with the source `connector` named `delivery`, for the last 30 days at most when it first starts. It never enters a day that already has a number of any kind, so a number entered by hand stays, and it enters a day once: when GitHub's facts are corrected later, the number is not written again (enter a corrected one by hand to replace it, as for any number). A day with nothing to compute a median or a cost from has no number, which is not 0; a KPI that the org's definition does not list yet waits until it does. What the node could not read (GitHub not answering, a runtime that gives no token usage for the cost) is tried again after ten minutes and said once in the node's log.
+  `metric` is one of `newFeaturesMerged` (a count), `newFeaturePrLeadMedianSeconds`, `prLeadMedianSeconds` and `mainRedSeconds` (seconds), and `costPerMergedPrUsd` (money in USD); the KPI's unit must be that one, and the node refuses to start, naming `outcomes.connectors[n].metric`, when it is not. The team must run on this node and have `delivery` set (see "Delivery metrics"), and a KPI has one connector. Once a day is over (in the node's time zone) the node enters that day's number with the source `connector` named `delivery`, for the last 30 days at most when it first starts. It never enters a day that already has a number of any kind, so a number entered by hand stays, and it enters a day once (and only from numbers read after the day was over: a day that ended after GitHub was last read waits for a newer read): when GitHub's facts are corrected later, the number is not written again (enter a corrected one by hand to replace it, as for any number). A day with nothing to compute a median or a cost from has no number, which is not 0; a KPI that the org's definition does not list yet waits until it does. What the node could not read (GitHub not answering, a runtime that gives no token usage for the cost) is tried again after ten minutes and said once in the node's log.
 - **The readings.** `GET /api/orgs/<org>/outcomes/readings` (the owner only, like the numbers) says how each KPI a team's plan aims an epic at stood around the day the epic shipped. A team's view keeps a finished epic for a limited time (30 days for the scrum harness), so the node writes the day it first sees an aimed epic finished into `outcomes/<org>.ships.jsonl` (the same directory, the file `0600`; it holds a team, an epic and a time, and no number) and never changes it. Keep it with the numbers, and back it up the same way: without it, a reading of an epic that left the team's view cannot be made.
+
+## Moving an org to units
+
+An org is written with departments and teams until its root moves it to units: areas that nest, a team being the area a harness runs, the org's AI agents, and a head for each unit and for the org. The move is one signed version, and it is one way: a later version is written in units too. Run it on the root's node:
+
+```sh
+agency org-shape --org acme
+```
+
+It reads the runtime of each team that runs on this node and prints what it would sign: the move, an agent for each AI agent a team reports (its name made into an id, with the team's id before it when the org has that id already), and each team's lead as the head of its unit when the lead is one of those agents or, for a person, a member the team's `people` map names. The plan lists each agent with its runtime name, team and label side by side, each quoted with the quote and the backslash escaped, so that a name cannot end its own column; it warns under an agent whose label looks like a member's, seat's or external party's (a Cyrillic А for the Latin one, say), holds one inside it (`Owner (Alice)`) or mixes Latin letters with lookalikes of another script, and it ends with a line that counts what it does (`org-apply` shows the same). An agent is left out, and the plan says why, when its label is the label of a member, seat or external party (ignoring case and spaces: an agent's label comes from its runtime, and must not pass for a person) or when the team's `people` map gives its runtime name to a member; `agent-add` and `org-apply` refuse such a label too. It also writes, once the version is signed, a `people` entry in this node's `config.json` for each agent it made (the runtime's own name for it, mapped to its id, where the team's map has none for that name), so that the team's lead who became its unit's head is not marked as one the team's harness disagrees with; restart the node for the entries to count. It then asks before signing, so the root key's one prompt covers all of it, and the prompt names every removal and every change to a team, however long the list. A team that runs on another node is not read: that node's agents are added with `agent-add` or `org-apply`. `--yes` signs without asking, and `--plain` moves the org and nothing else (no agents, no heads).
+
+It is refused, with the reason, when a department and a team share an id (there is no rename: add a department with another id, move what the old one holds, and remove it), when the org is in units already, or when a node of the org does not list `unitShape` yet: the refusal names each node that is behind. Update those nodes, then run `agency sync` and try again. Every team keeps its id through the move.
+
+Once the org is in units:
+
+- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` adds a unit that no harness runs, `unit-set` changes its `--label`, `--parent` (or `--no-parent`) and `--head` (or `--no-head`), and `unit-remove` removes one that holds nothing. Units nest at most 16 deep and an org has at most 200 of them; the refusal names the limit.
+- `agent-add --org acme --agent app-lead --label "App lead" [--unit app]`, `agent-set` and `agent-remove` change the org's AI agents. An agent has no key, no account and no devices: it signs and answers nothing. One that heads a unit or the org is kept until another head is named.
+- `org-head --org acme --head alice` names the org's head, and `--none` leaves it to the root's person.
+- A head is a person or an agent of the org. It decides nothing: it shows who reports to whom on the org chart.
+- A delegation lets a member sign the changes below a unit with a key of their own, without the root key each time (agency#684):
+  - `sequencer-key-set --org acme` makes the org's sequencer key on the root's node, and names it in a version. The node marks each version a unit's key signs with it, unattended and without the root key. It is kept in a file of its own (`~/.config/agency/sequencer-keys/`, readable by your user only), never in the data directory, an export or a backup. That is the default on Linux only. On macOS the command refuses, because any program of your user could read the file, unless you set `AGENCY_SEQUENCER_KEYS_IN_FILES=1`.
+  - `unit-key-set --org acme --unit dev --account bob --public-key <key> --units 20 --agents 20` delegates `dev` to bob's key. The two numbers are the most units below `dev`, and agents in it, that a version his key signs may have. `unit-key-remove` takes the delegation away in a version.
+  - `unit-key-suspend --org acme --unit dev` makes the root's node mark nothing that key signs, at once and with no version, for a key that may be lost; `unit-key-resume` undoes it.
+  - Removing a member or a unit that a delegation names is refused until the delegation is removed.
+  - On the member's own node, `unit-key-create --org acme --unit dev` makes the key and prints its public key, for `unit-key-set` on the root's node. It is kept as a root key is, and the prompt names the change each time, removals always. In the keychain (`rootKeys: keychain`) each signature asks for your presence. In files it signs without asking, whenever a program of your OS user asks, so the command says so, and on a system other than Linux it refuses unless you set `AGENCY_UNIT_KEYS_IN_FILES=1`.
+  - `unit-apply --org acme --unit dev --file changes.json` then signs a list of changes below `dev` with that key, in the same file format as `org-apply`, and sends it to the root's node. The root's node marks it and sends it out, with no root key and no prompt on its side. If the root's node has a newer version, your node takes it and signs the change again once. A root's node of an older release answers that it does not take it.
+- `dept-add`, `dept-set`, `dept-remove`, `team-add`, `team-dept`, `team-set`, `team-move`, `team-plan` and `team-remove` keep working on both shapes. In units a team may be put under another team (`team-dept --dept <a team's id>`).
+- `org-apply --org acme --file changes.json` applies a list of changes as one version, for a later reorganization: all of it or nothing, so one change the org refuses writes nothing. The file is JSON; a field you leave out stays as it is, and `null` clears it (a new unit or agent needs its `label`; a unit that a harness runs can change its label, parent and head, and `team-move` says where it runs):
+
+  ```json
+  {
+    "units": [ { "id": "studio", "label": "Studio", "parent": "product", "head": "alice" } ],
+    "agents": [ { "id": "planner", "label": "Planner", "unit": "studio" } ],
+    "head": "alice",
+    "remove": { "units": [], "agents": [] }
+  }
+  ```
+
+  What is removed goes last, so one file can move a head off an agent and remove the agent.
+- A team's `people` map in `config.json` may name an agent, so that the chart says who the team's harness calls its lead.
+
+When a team's runtime names a lead who is not the unit's head, or names one while the unit has none, `agency status` says so under the org, with the command that fixes it. The node never changes the definition itself: the org's word wins, and the chart draws the head.
 
 ## Updating a node
 
@@ -746,7 +789,7 @@ The node's answers, in the browser or with `curl`, say what went wrong in their 
 
 ## The team runtime
 
-The node never reads the harness's files. For each team, it runs the team's runtime command (`<scrum> runtime`, with `SCRUM_STATE_DIR` set to the team's state directory) and talks to it in agency-runtime/1; see [protocol.md](protocol.md#agency-runtime1).
+The node never reads the harness's files, except for `agency talk-check` (below), which only reads them. For each team, it runs the team's runtime command (`<scrum> runtime`, with `SCRUM_STATE_DIR` set to the team's state directory) and talks to it in agency-runtime/1; see [protocol.md](protocol.md#agency-runtime1).
 Set up the harness by its own instructions. What the node needs from it:
 
 - A command that answers agency-runtime/1: `describe`, `view`, and `decide`, and `tokenUsage` for the costs screen. Each call must answer within 20 seconds.
@@ -755,3 +798,28 @@ Set up the harness by its own instructions. What the node needs from it:
 - Requests for you leave `to` out or set it to `owner`. In an org where you are the only member, every request is yours. A participant waiting on you has `waitingOn` set to `{ "kind": "person", "person": "owner" }`.
 
 While it runs, the node asks the runtime for the team's view every 30 seconds and each time a page reads the team, so `view` should be cheap.
+
+### Before messages to a team's agents are turned on
+
+`agency talk-check --org acme --team app`, on the team's node and then on your home node, runs the checks to make before the first message to the team's agents, and changes nothing. Each line says `passed`, `FAILED` with what to do, `not here` with where it can be checked, or `by hand` for a step no program can make for you. The command fails when any check fails.
+
+- **The team's `talk`:** left out (hardware keys only), or `["hardware"]`. A `by hand` line says how to stop messages to the team at once. Try that once before the first real message.
+- **By hand, on the live machines:**
+  - restart every member's session after `scrum install`;
+  - one round from the phone (the frame in the agent's session, and the reply back);
+  - a reply holding a made-up token-shaped string, shown as held;
+  - a message from a browser, shown as not delivered with the custody reason;
+  - a message to an agent that is away, shown as expired after an hour.
+- **The root key:** in the keychain, asking for your presence, and not this node's account key. This is checked on the root's node. And **your phone**, added as a `hardware` device, with its pairing code to compare on the phone.
+- **The harness, as this node finds it itself:**
+  - the paths come from the team's `SCRUM_STATE_DIR` (or `~/.claude/scrum`) and `SCRUM_RUNTIME_SOCKET` (or `.runtime.sock` in the harness's package);
+  - `runtime.talk` is read from its `config.json`;
+  - both are compared with what the team's runtime answers (`talkSettings`), so a runtime that answers for another team fails;
+  - a harness too old to answer `talkSettings` fails, and the lines of its `config.json` say `not here` until it answers, since nothing confirms it reads the file as written here.
+  
+  The pins must be this node's trusted root key and the team's owner, org and team, with `custody` left at `["hardware"]`.
+- **The guard:** in each Claude Code `settings.json` the harness installs into (its `claudeConfigDirs`, or `SCRUM_SETTINGS`), the harness's PreToolUse hook names `Edit`, `Write`, `MultiEdit` and `NotebookEdit`.
+- **The harness's package:** where it checks every message. Every file and directory in it is this user's and not writable by the group or others. On a machine whose umask is 002, a fresh clone fails this until you `chmod -R go-w` it. A link out of the package is followed, and a directory it leads to is walked too.
+- **The directories above** the harness's package, its state directory and this node's data directory, up to `/`, both on the path as configured and on the one its links resolve to: each is yours or root's, and none is writable by the group or others unless it has the sticky bit (as `/tmp` does), since whoever can write one can put another directory in its place.
+- **Permissions:** this node's data directory, the harness's state directory, `talk/` and the socket's directory are 0700, and `config.json` and the socket are 0600 (or stricter: only a bit for the group or others fails), each this user's. A link is followed and its target judged. A `talk/` not made yet, or a socket while no runtime server runs, is said rather than failed.
+- **Versions:** this node's release, and every other node of the org's as this node last read it (`agency sync`), with whether each lists `agentMessages`.

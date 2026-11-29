@@ -8,7 +8,7 @@ use crate::unseen;
 use agency_proto::about::Capability;
 use agency_proto::client::node_id;
 use agency_proto::clock::{self, OffsetDateTime};
-use agency_proto::org::OrgDefinition;
+use agency_proto::org::{OrgDefinition, TeamPlace};
 use agency_proto::signed::{is_node_id, read_text, read_text_for};
 use agency_proto::{AccountKey, Id, Kind, Person, PublicKey};
 
@@ -74,6 +74,13 @@ pub fn sign_for_peer(node: &Node, org: &Id, origin: &str, path: &str) -> ReadAut
         Some(audience) => sign_read_for(key, &account, "GET", path, now, &audience),
         None => sign_read(key, &account, "GET", path, now),
     }
+}
+
+/// The read of `path` on the node that runs the team at `place`, made as every read of a team on another node is: for that node when it
+/// lists `readAudience`. Every such read goes through here, so none picks a signature that a node which has seen this account read it by
+/// name would refuse (`tests/reads_of_other_nodes.rs`).
+pub fn sign_team_read(node: &Node, org: &Id, place: &TeamPlace, path: &str) -> ReadAuth {
+    sign_for_peer(node, org, &place.node, path)
 }
 
 fn audience_of_peer(node: &Node, org: &Id, origin: &str, path: &str) -> Option<String> {
@@ -256,6 +263,28 @@ pub fn verify_read_once<'a>(
         });
     }
     Ok(person)
+}
+
+/// `verify_read_once` for the reads of what a team holds (its view, usage, activity, evaluation, effort and tickets): an
+/// account that only hosts teams (`kind: node`) is a member with no person's standing, and its key is often kept on a
+/// shared machine, so it gets the refusal a stranger gets. What a node needs as a node (the definition, its
+/// versions and `about`) goes through `verify_read_once` and is still read by it.
+pub fn verify_team_read_once<'a>(
+    node: &Node,
+    definition: Option<&'a OrgDefinition>,
+    is_here: bool,
+    auth: &ReadAuth,
+    method: &str,
+    path: &str,
+) -> Result<&'a Person> {
+    let reader = verify_read_once(node, definition, is_here, auth, method, path)?;
+    if reader.is_node() {
+        return Err(unseen::refused_member(format!(
+            "a read by {}, an account that only hosts teams, of what a team holds",
+            reader.id
+        )));
+    }
+    Ok(reader)
 }
 
 fn unbound_policy(

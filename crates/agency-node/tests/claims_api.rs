@@ -51,13 +51,7 @@ async fn owner(running: &Running, method: Method, path: &str, body: Option<Value
 /// Alice's node with carol as a guest, and dave's seat, his link, and a redeem by his browser.
 async fn with_a_waiting_claim() -> Running {
     let (alice, _) = with_guest().await;
-    let seat = Seat {
-        id: id("dave"),
-        label: "Dave (finance)".into(),
-        department: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    };
+    let seat = Seat::new(id("dave"), "Dave (finance)").with_relays(vec![id("alice")]);
     seats::add_seat(&alice.node, &id("acme"), seat).unwrap();
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     let code = invite.link.split("code=").nth(1).unwrap().to_owned();
@@ -298,6 +292,16 @@ async fn with_a_root_key_that_asks_for_presence_a_confirmation_is_held_and_named
     assert_eq!(status, 202, "{answer}");
     let handle = answer["pending"].as_str().unwrap().to_owned();
     assert_eq!(held(&alice), std::slice::from_ref(&handle));
+    let current = alice.node.store().load_org(&id("acme")).unwrap().body;
+    let waiting = agency_core::pending_root::waiting(&alice.node).unwrap();
+    assert!(
+        waiting[0].named(&current).ends_with(&format!(
+            "(pairing code {})",
+            phone().public().pairing_code()
+        )),
+        "the held claim names the claiming device's key: {}",
+        waiting[0].named(&current)
+    );
     assert_eq!(version(&alice), before, "nothing was signed");
     assert!(
         alice.root_keys.prompts().is_empty(),
@@ -356,6 +360,11 @@ async fn root_sign_names_the_claim_and_makes_the_seat_a_member_with_the_persons_
     let dave = doc.body.member(&id("dave")).unwrap();
     assert!(dave.is_hosted());
     assert_eq!(dave.devices[0].public_key, phone().public());
+    assert_eq!(
+        dave.devices[0].custody,
+        Some(agency_proto::Custody::Browser),
+        "a held claim's device is a browser key too"
+    );
     assert!(
         guests::admit(&alice.node, DAVE).is_some(),
         "the person signs in as dave"
@@ -435,13 +444,7 @@ async fn a_held_confirmation_waits_for_every_team_node_to_read_hosted_members() 
             &std::collections::BTreeMap::from([(bob.url(), entry)]),
         )
         .unwrap();
-    let seat = Seat {
-        id: id("dave"),
-        label: "Dave (finance)".into(),
-        department: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    };
+    let seat = Seat::new(id("dave"), "Dave (finance)").with_relays(vec![id("alice")]);
     seats::add_seat(&alice.node, &id("acme"), seat).unwrap();
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     let code = invite.link.split("code=").nth(1).unwrap().to_owned();
@@ -481,13 +484,7 @@ async fn a_held_confirmation_waits_for_every_team_node_to_read_hosted_members() 
 async fn two_claims_for_one_address_signed_in_one_run_make_one_member_with_it() {
     let alice = with_a_waiting_claim().await;
     // A second seat whose link is for the same address, redeemed by another browser.
-    let erin = Seat {
-        id: id("erin"),
-        label: "Erin (legal)".into(),
-        department: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    };
+    let erin = Seat::new(id("erin"), "Erin (legal)").with_relays(vec![id("alice")]);
     seats::add_seat(&alice.node, &id("acme"), erin).unwrap();
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("erin"), DAVE).unwrap();
     let code = invite.link.split("code=").nth(1).unwrap().to_owned();

@@ -10,7 +10,7 @@ use crate::read_auth::sign_for_peer;
 use crate::routes;
 use agency_proto::clock::{self, Duration};
 use agency_proto::invite::{code_digest, code_from_bytes, Invite};
-use agency_proto::org::{verify_root_successor, SignedOrg};
+use agency_proto::org::{verify_root_successor, verify_successor, SignedOrg, Succession};
 use agency_proto::root_change::RootAnswer;
 use agency_proto::runtime::is_reserved_name;
 use agency_proto::seat::Seat;
@@ -128,7 +128,13 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
             "no such invite, or it expired or was used",
         )
     };
+    // A joiner that gave up waiting while the root still added it asks again: it is answered with the version
+    // that added it, not refused for an invite it used itself.
+    if let Some(doc) = already_joined(node, org, request) {
+        return Ok(RootAnswer::Signed(Box::new(doc)));
+    }
     open_invite(node, org, &request.code).ok_or_else(no_invite)?;
+    let _versions = crate::orgs::hold_versions(node, org)?;
     let _guard = node.write_lock().lock().await;
     let record = open_invite(node, org, &request.code).ok_or_else(no_invite)?;
     let current = load(node, org)?;
@@ -173,6 +179,30 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
     Ok(RootAnswer::Signed(Box::new(doc)))
 }
 
+/// The version that added the joiner of `request`, when this invite was used by its account and the org has that
+/// account with that key: the answer it did not wait for. The request is signed by the key it names, so only the
+/// joiner can ask for it.
+fn already_joined(node: &Node, org: &Id, request: &JoinRequest) -> Option<SignedOrg> {
+    let record = node.store().load_invite(&code_digest(&request.code))?;
+    if &record.org != org || record.used_by.as_ref() != Some(&request.account) {
+        return None;
+    }
+    let has_joiner = |doc: &SignedOrg| {
+        doc.body.people.iter().any(|one| {
+            one.account == request.account && one.public_key.as_ref() == Some(&request.public_key)
+        })
+    };
+    let current = node.store().load_org(org).filter(has_joiner)?;
+    let mut added = current;
+    while added.body.version > 1 {
+        match node.store().load_org_version(org, added.body.version - 1) {
+            Some(before) if has_joiner(&before) => added = before,
+            _ => break,
+        }
+    }
+    Some(added)
+}
+
 /// The next version with the joiner added, as the invite says; refused when the account is a member by now.
 /// For a seat, the seat is gone from `seats` and the joiner has its id in `formerly`, its department, and
 /// what to ask about it; refused when the seat is not in the org any more. The fields are `orgSeats`, which
@@ -195,18 +225,19 @@ pub(crate) fn joined_body(
         ));
     }
     let mut body = OrgDefinition::successor_of(current, node.now_text());
-    let mut person = Person::new(
+    let person = Person::new(
         request.account.clone(),
         request.label.clone(),
         request.account.clone(),
         request.public_key.clone(),
     )
-    .with_department(record.department.clone())
     .with_role(record.role);
+    let mut person = body.person_in(person, record.department.clone());
     if let Some(seat_id) = &record.seat {
         let seat = take_seat(&mut body, seat_id)?;
-        person = person
-            .with_department(seat.department)
+        let unit = body.seat_unit(&seat);
+        person = body
+            .person_in(person, unit)
             .with_ask_about(seat.ask_about)
             .with_formerly(vec![seat.id]);
     }
@@ -411,7 +442,7 @@ async fn chain_to(
             if version.body.version >= joined.body.version {
                 break;
             }
-            verify_root_successor(&last, &version).map_err(Error::bad_request)?;
+            verify_chained(&last, &version)?;
             last = version.clone();
             chain.push(version);
         }
@@ -425,6 +456,17 @@ async fn chain_to(
     verify_root_successor(&last, joined).map_err(Error::bad_request)?;
     chain.push(joined.clone());
     Ok(chain)
+}
+
+/// A version between the one the joiner checked and the one that adds it: the root key's, or a unit's key's
+/// (agency#684). A recovery in between is not taken while joining.
+fn verify_chained(last: &SignedOrg, version: &SignedOrg) -> Result<()> {
+    match verify_successor(last, version).map_err(Error::bad_request)? {
+        Succession::Root | Succession::Unit { .. } => Ok(()),
+        _ => Err(Error::bad_request(
+            "a recovery of the root key is under way: join again once it is finished",
+        )),
+    }
 }
 
 /// What a join came to.

@@ -22,22 +22,18 @@ fn acme() -> Id {
 }
 
 fn seat(raw: &str, label: &str) -> Seat {
-    Seat {
-        id: id(raw),
-        label: label.into(),
-        department: None,
-        ask_about: vec!["invoices".into()],
-        relays: vec![id("alice")],
-    }
+    Seat::new(id(raw), label)
+        .with_ask_about(vec!["invoices".into()])
+        .with_relays(vec![id("alice")])
 }
 
 fn device_of(running: &Running, key: &AccountKey) -> Device {
-    Device {
-        id: key.public().device_id(),
-        label: "Laptop".into(),
-        public_key: key.public(),
-        added_at: Timestamp::parse(&running.node.now_text()).unwrap(),
-    }
+    Device::new(
+        key.public().device_id(),
+        "Laptop".into(),
+        key.public(),
+        Timestamp::parse(&running.node.now_text()).unwrap(),
+    )
 }
 
 fn version(running: &Running) -> u64 {
@@ -117,7 +113,11 @@ async fn a_seat_becomes_a_hosted_member_with_its_id_one_device_and_no_account_ke
     assert!(carol.public_key.is_none() && carol.is_hosted());
     assert_eq!(carol.devices, vec![device]);
     assert_eq!(carol.ask_about, vec!["invoices".to_owned()]);
-    assert_eq!(carol.department, Some(id("ops")), "the seat's department");
+    assert_eq!(
+        doc.body.unit_of(carol),
+        Some(id("ops")),
+        "the seat's department"
+    );
     assert!(
         carol.formerly.is_empty(),
         "its id is its own, not a former one"
@@ -225,12 +225,12 @@ async fn a_device_that_is_not_the_keys_own_or_whose_key_the_org_has_is_refused_a
     );
 
     let account_key = alice.node.key().public();
-    let used = Device {
-        id: account_key.device_id(),
-        label: "Laptop".into(),
-        public_key: account_key,
-        added_at: Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let used = Device::new(
+        account_key.device_id(),
+        "Laptop".into(),
+        account_key,
+        Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     let error = seats::host_seat(&alice.node, &acme(), &id("carol"), used, CAROL).unwrap_err();
     assert_eq!(
         error.kind,
@@ -384,10 +384,11 @@ fn block_the_guest_record(running: &Running, email: &str) {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    let blocked = running
+    let record = running
         .data_dir()
         .join("guests")
-        .join(format!("{name}.tmp-{}", std::process::id()));
+        .join(format!("{name}.json"));
+    let blocked = agency_adapters::files::temp_path(&record);
     std::fs::create_dir_all(blocked).unwrap();
 }
 

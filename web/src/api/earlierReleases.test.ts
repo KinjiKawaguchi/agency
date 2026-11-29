@@ -47,6 +47,7 @@ const TYPE_OF: Record<string, string> = {
   session: 'Session',
   'team-snapshot-local': 'TeamSnapshot',
   'team-snapshot-replica': 'TeamSnapshot',
+  tickets: 'OrgTickets',
   usage: 'TokenUsage',
 }
 /**

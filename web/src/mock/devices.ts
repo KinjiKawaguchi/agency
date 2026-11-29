@@ -10,6 +10,8 @@ import { timestampOf } from '../device/time.ts'
 
 const DAY = 24 * 60 * 60_000
 const MAX_AGE = 7 * DAY
+/** A message is good for an hour, not a week (docs/protocol.md, "Messages to agents"). */
+const MESSAGE_MAX_AGE = 60 * 60_000
 const MAX_AHEAD = 5 * 60_000
 const MAX_REQUESTS = 10
 const MAX_LABEL = 80
@@ -34,6 +36,8 @@ export interface MockDevices {
   change: (body: unknown) => Promise<Refusal | undefined>
   /** Checks that the envelope is the account's, fresh, and signed by a device its org holds. */
   checkEnvelope: (org: string, team: string, signed: unknown) => Promise<Refusal | undefined>
+  /** Checks that the message is the account's, fresh (an hour), for this team, and signed under the message kind by a device its org holds. */
+  checkMessage: (org: string, team: string, signed: unknown) => Promise<Refusal | undefined>
   /** What `agency device-add` does on the node's terminal: adds the first device, after the codes were compared. */
   addFromTerminal: (pairingCode: string) => boolean
 }
@@ -50,9 +54,9 @@ async function verifies(device: Device, kind: SignedKind, signed: Signed<Record<
   }
 }
 
-const isFresh = (at: unknown, now: number): boolean => typeof at === 'string' && Date.parse(at) >= now - MAX_AGE && Date.parse(at) <= now + MAX_AHEAD
+const isFresh = (at: unknown, now: number, maxAge: number = MAX_AGE): boolean => typeof at === 'string' && Date.parse(at) >= now - maxAge && Date.parse(at) <= now + MAX_AHEAD
 
-export function createMockDevices(orgs: readonly string[], account: string, initial: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey'>> = []): MockDevices {
+export function createMockDevices(orgs: readonly string[], account: string, initial: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'>> = []): MockDevices {
   const seeded: readonly Device[] = initial.map((one) => ({ ...one, addedAt: timestampOf(new Date()) }))
   let devices = new Map<string, readonly Device[]>(orgs.map((org) => [org, seeded]))
   let requests: readonly DeviceRequest[] = []
@@ -114,6 +118,16 @@ export function createMockDevices(orgs: readonly string[], account: string, init
     return isFresh(envelope.at, Date.now()) ? undefined : refuse(400, 'The envelope is too old or from the future.')
   }
 
+  const checkMessage: MockDevices['checkMessage'] = async (org, team, signed) => {
+    if (!isSigned(signed)) return refuse(400, 'The message is malformed.')
+    const message = signed.body as { account?: unknown; org?: unknown; team?: unknown; at?: unknown }
+    if (message.account !== account) return refuse(403, 'That is not this node’s account.')
+    if (message.org !== org || message.team !== team) return refuse(400, 'The message is for another team.')
+    const signer = holder(org, signed.signer)
+    if (signer === undefined || !(await verifies(signer, 'message', signed))) return refuse(401, 'The device signature does not match.')
+    return isFresh(message.at, Date.now(), MESSAGE_MAX_AGE) ? undefined : refuse(400, 'The message is too old or from the future.')
+  }
+
   const addFromTerminal: MockDevices['addFromTerminal'] = (pairingCode) => {
     const asked = requests.find((one) => one.pairingCode === pairingCode)
     if (asked === undefined) return false
@@ -125,7 +139,7 @@ export function createMockDevices(orgs: readonly string[], account: string, init
 
   const deviceIds: MockDevices['deviceIds'] = () => new Set([...devices.values()].flatMap((held) => held.map((one) => one.id)))
 
-  return { list, deviceIds, request, change, checkEnvelope, addFromTerminal }
+  return { list, deviceIds, request, change, checkEnvelope, checkMessage, addFromTerminal }
 }
 
 export type { DeviceChange }

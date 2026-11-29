@@ -1,0 +1,170 @@
+//! What a client reads of its account's conversations with agents (docs/protocol.md, "Messages to agents"): the
+//! agents it may talk to (`GET /api/conversations`) and one conversation (`GET /api/orgs/<org>/teams/<team>/
+//! conversations/<talkWith>`). The home node works them out; a screen draws them and works nothing out. A value the
+//! node does not know is left out, never stood in for: a state not read is no state, a conversation not read yet has
+//! no `readAt`.
+use crate::ids::{EnvelopeId, Id};
+use crate::timestamp::Timestamp;
+use crate::view::PersonState;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// The agents the account may talk to, in every team it may write in, and the teams whose agents the node could not
+/// read: a list with no agent says "no agent takes messages" only when `unavailable` is empty.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ConversationList {
+    /// Newest conversation first; agents with none after, in the order of their teams' views.
+    pub agents: Vec<TalkableAgent>,
+    pub unavailable: Vec<UnreadTeam>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+/// A team whose agents the node could not read now (its view failed, or it was not read yet).
+pub struct UnreadTeam {
+    pub org: Id,
+    pub team: Id,
+}
+
+/// An agent of a team that its runtime offers (`talkWith`) and that the account may write to (the team's owner).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct TalkableAgent {
+    pub org: Id,
+    pub team: Id,
+    pub team_label: String,
+    /// The target a message names, and the conversation's key in its route.
+    pub talk_with: String,
+    pub label: String,
+    /// What the team's runtime says the agent is doing; left out when it says nothing or has not been read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<PersonState>,
+    /// The org's agent (`agents[]` of a definition in units) this participant is, when the team's node names one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub org_agent: Option<Id>,
+    /// The conversation's last entry, when there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last: Option<LastEntry>,
+    /// A message of the account's was delivered, or waits, and no reply has come after it.
+    pub is_awaiting_reply: bool,
+    /// The key custodies a device must have for the team's node to take its messages (the team's `talk.custody`), so
+    /// that a client says before anyone writes whether this device can. Left out while the team takes none: its
+    /// setting is wrong, and messages to its agents are off.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub takes_custody: Vec<crate::org::Custody>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LastEntry {
+    pub at: Timestamp,
+    pub kind: LastEntryKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum LastEntryKind {
+    /// The account's message.
+    Message,
+    /// The agent's reply, or a reply that was held back.
+    Reply,
+}
+
+/// One conversation of the account with one agent, oldest entry first.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct Conversation {
+    pub org: Id,
+    pub team: Id,
+    pub team_label: String,
+    pub talk_with: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<PersonState>,
+    /// When the home node last read the conversation from the team's node (or its runtime). Left out until it has:
+    /// a client then shows that it is being read, never "no messages".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_at: Option<Timestamp>,
+    pub is_awaiting_reply: bool,
+    pub entries: Vec<ConversationItem>,
+}
+
+/// An entry of a conversation: the account's message with where it is, the agent's reply, or a reply held back.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[ts(export)]
+pub enum ConversationItem {
+    #[serde(rename_all = "camelCase")]
+    Message {
+        id: EnvelopeId,
+        at: Timestamp,
+        text: String,
+        state: MessageState,
+        /// Why it was refused, as the node words it: never the runtime's own text.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        reason: Option<String>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Reply {
+        id: String,
+        at: Timestamp,
+        text: String,
+        in_reply_to: Vec<EnvelopeId>,
+    },
+    /// A reply that looked as if it held a secret: its text was never kept, and a client says so in its own words.
+    #[serde(rename_all = "camelCase")]
+    Held {
+        id: String,
+        at: Timestamp,
+        in_reply_to: Vec<EnvelopeId>,
+    },
+}
+
+/// Where a message the node took is (see "Kept message" in the glossary).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MessageState {
+    /// The node holds it, and the agent's session does not have it yet.
+    Queued,
+    /// The agent's session has it (handed to its hook or its wake; never "read").
+    Delivered,
+    /// It did not reach the session within an hour of being written, and never will.
+    Expired,
+    /// The team's node, or the runtime, refused it; `reason` says why.
+    Refused,
+}
+
+/// What a client is answered when it sends a message: kept and on its way (202), or already taken where it was going
+/// (200). A refusal is an error with the node's reason.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MessageOutcome {
+    Queued,
+    Delivered,
+}
+
+/// The answer of `POST /api/orgs/<org>/teams/<team>/messages`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MessageResult {
+    pub outcome: MessageOutcome,
+}
+
+/// The body of `POST /api/orgs/<org>/teams/<team>/messages`: the message as one of the account's devices signed it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct SignedMessageInput {
+    pub message: crate::signed::Signed<crate::Message>,
+}

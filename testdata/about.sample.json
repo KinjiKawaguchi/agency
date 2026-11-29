@@ -33,6 +33,13 @@
     "history",
     "members",
     "claimLinks",
-    "viewUnchanged"
+    "viewUnchanged",
+    "unitShape",
+    "orgChart",
+    "tickets",
+    "prioritize",
+    "agentMessages",
+    "deviceCustody",
+    "unitKeys"
   ]
 }

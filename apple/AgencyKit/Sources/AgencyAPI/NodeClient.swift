@@ -1,6 +1,25 @@
 import AgencyProtocol
 import Foundation
 
+/// A message to an agent signed by one of the owner's devices, as the node takes it.
+public struct SignedMessage: Sendable, Equatable {
+    public let message: MessageBody
+    /// The id of the signing device.
+    public let signer: String
+    /// The signature in standard base64.
+    public let signature: String
+
+    public init(message: MessageBody, signer: String, signature: String) {
+        self.message = message
+        self.signer = signer
+        self.signature = signature
+    }
+
+    var json: JSONValue {
+        .object([.init("message", .object([.init("body", message.json), .init("signer", .string(signer)), .init("signature", .string(signature))]))])
+    }
+}
+
 /// A decision to send: the signed envelope and the notes the decision log keeps.
 public struct SignedDecision: Sendable {
     public let envelope: DecisionEnvelope
@@ -136,6 +155,30 @@ public actor NodeClient {
         try await get("/api/orgs/\(Self.segment(org))")
     }
 
+    /// The org's chart of people and agents in units, as the node works it out. A node without the capability `orgChart` answers 404.
+    public func orgChart(org: String) async throws -> OrgChartAnswer {
+        try await get("/api/orgs/\(Self.segment(org))/chart")
+    }
+
+    /// The owner's tickets of an org: every team's epics with their children and its tickets in no epic, and the teams that have none here.
+    /// The owner's alone (403 for anyone else, 404 for an org that is not theirs); a node without the capability `tickets` answers 404.
+    public func orgTickets(org: String) async throws -> OrgTicketsAnswer {
+        try await get("/api/orgs/\(Self.segment(org))/tickets")
+    }
+
+    /// The agents the account may talk to, and the teams whose agents the node could not read. The team's owner's alone (403 for anyone else);
+    /// a node without the capability `agentMessages` answers 404.
+    public func conversations() async throws -> ConversationList {
+        try await get("/api/conversations")
+    }
+
+    /// One conversation with an agent, `talkWith` being the target the list gave. 403 for anyone but the team's owner, 404 for an agent the team does not
+    /// offer. A target a path could resolve (`.`, `..`) is never made into a request: the node has no such conversation.
+    public func conversation(org: String, team: String, talkWith: String) async throws -> ConversationAnswer {
+        guard MessageBody.isTalkWith(talkWith) else { throw NodeError.http(status: 404, message: "No such conversation.") }
+        return try await get("/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/conversations/\(Self.segment(talkWith))")
+    }
+
     /// The org's definition: its departments, members and the teams placed in them.
     public func orgDefinition(org: String) async throws -> OrgDefinition {
         try await get("/api/orgs/\(Self.segment(org))")
@@ -160,6 +203,13 @@ public actor NodeClient {
     public func submit(_ decision: SignedDecision, org: String, team: String) async throws -> DecisionResult {
         let body = Data(try CanonicalJSON.encode(decision.json).utf8)
         return try await write("POST", "/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/envelopes", body: body)
+    }
+
+    /// Sends a message to an agent, signed by one of this person's devices: the node keeps it (202 `queued`) and carries it on; the same signed message again is
+    /// safe (202 `queued`, or 200 `delivered` once the team took it). The message's time must come from `nodeNow()`: it is good for an hour.
+    public func submit(_ message: SignedMessage, org: String, team: String) async throws -> MessageResult {
+        let body = Data(try CanonicalJSON.encode(message.json).utf8)
+        return try await write("POST", "/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/messages", body: body)
     }
 
     /// Asks the node to add this device. `label` is 1 to 80 characters. The answer carries the pairing

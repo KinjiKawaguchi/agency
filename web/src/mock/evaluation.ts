@@ -17,6 +17,8 @@ function median(values: readonly number[]): number | null {
 }
 
 const DAY_MS = 86_400_000
+/** How much longer a new feature takes to merge than the average pull request of the mock. */
+const FEATURE_SLOWER = 1.8
 const HOUR = 3600
 
 /** A repeatable number in [0, 1) for a seed, so a reload shows the same chart. */
@@ -78,6 +80,23 @@ export function summaryOf(days: readonly DayEvaluation[]): EvaluationSummary {
   const issueLead = days.flatMap((day) => day.issueLeadSeconds)
   const cost = days.reduce((sum, day) => sum + day.costUsd, 0)
   const count = totalMerged(merged) + days.reduce((sum, day) => sum + day.reverts, 0)
+  // The new features alone, as the node serves them since #550: a feature takes longer than the pull requests of the other types (the numbers are
+  // invented, from the first samples of each day), and the part is left out when none merged.
+  const slower = (samples: readonly number[]): number[] => samples.map((seconds) => Math.round(seconds * FEATURE_SLOWER))
+  const featurePr = days.flatMap((day) => slower(day.prLeadSeconds.slice(0, day.merged.feat)))
+  const featureIssue = days.flatMap((day) => slower(day.issueLeadSeconds.slice(0, day.merged.feat)))
+  const newFeature =
+    merged.feat === 0
+      ? {}
+      : {
+          newFeature: {
+            merged: merged.feat,
+            ...left('prLeadMedianSeconds', median(featurePr)),
+            ...left('prLeadP90Seconds', percentile(featurePr, 0.9)),
+            ...left('issueLeadMedianSeconds', median(featureIssue)),
+            ...left('issueLeadP90Seconds', percentile(featureIssue, 0.9)),
+          },
+        }
   return {
     merged,
     ...left('prLeadMedianSeconds', median(prLead)),
@@ -88,6 +107,7 @@ export function summaryOf(days: readonly DayEvaluation[]): EvaluationSummary {
     longestRedSeconds: Math.max(0, ...days.map((day) => day.mainRedSeconds)),
     reverts: days.reduce((sum, day) => sum + day.reverts, 0),
     ...left('costPerMergedPrUsd', count === 0 ? null : Math.round((cost / count) * 100) / 100),
+    ...newFeature,
   }
 }
 
@@ -95,7 +115,9 @@ export function teamEvaluation(team: string, days: number, now: Date): TeamEvalu
   const dates = Array.from({ length: days }, (_, index) => new Date(now.getTime() - (days - 1 - index) * DAY_MS).toISOString().slice(0, 10))
   // A day with nothing in it is left out, as the node may do.
   const byDay = dates.map((date) => dayFor(team, date)).filter((day) => totalMerged(day.merged) + day.reverts > 0 || day.mainRedSeconds > 0 || day.costUsd > 0)
-  return { team, from: dates[0] ?? '', until: dates.at(-1) ?? '', summary: summaryOf(byDay), byDay }
+  // The node says when it read GitHub for a team's numbers; the mock does for the `app` team (twelve minutes ago) and leaves it out for the others, so that a screen draws both.
+  const readAt = team === 'app' ? { readAt: new Date(now.getTime() - 12 * 60_000).toISOString() } : {}
+  return { team, from: dates[0] ?? '', until: dates.at(-1) ?? '', summary: summaryOf(byDay), byDay, ...readAt }
 }
 
 /** What the team's owner reads besides the team's numbers: how each participant spent the period, and what it cost. */

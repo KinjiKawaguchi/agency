@@ -78,6 +78,14 @@ impl Peers for FakePeers {
     async fn get_activity(&self, _: &str, _: &str, _: &ReadAuth) -> Result<Activity, PeerError> {
         self.fail().await
     }
+    async fn get_conversations(
+        &self,
+        _: &str,
+        _: &str,
+        _: &ReadAuth,
+    ) -> Result<agency_proto::conversation::ConversationFeed, PeerError> {
+        self.fail().await
+    }
     async fn get_evaluation(
         &self,
         _: &str,
@@ -87,6 +95,9 @@ impl Peers for FakePeers {
         self.fail().await
     }
     async fn get_effort(&self, _: &str, _: &str, _: &ReadAuth) -> Result<Effort, PeerError> {
+        self.fail().await
+    }
+    async fn get_tickets(&self, _: &str, _: &str, _: &ReadAuth) -> Result<Tickets, PeerError> {
         self.fail().await
     }
     async fn get_about(&self, _: &str, _: &str, _: &ReadAuth) -> Result<About, PeerError> {
@@ -108,6 +119,22 @@ impl Peers for FakePeers {
     }
     async fn post_definition(&self, _: &str, _: &str, _: &SignedOrg) -> Result<(), PeerError> {
         self.unit().await
+    }
+    async fn post_message(
+        &self,
+        _: &str,
+        _: &str,
+        _: &Signed<agency_proto::Message>,
+    ) -> Result<(), PeerError> {
+        self.unit().await
+    }
+    async fn post_unit_version(
+        &self,
+        _: &str,
+        _: &str,
+        _: &SignedOrg,
+    ) -> Result<SignedOrg, PeerError> {
+        self.fail().await
     }
     async fn post_device_change(
         &self,
@@ -256,6 +283,31 @@ impl TeamRuntime for FakeRuntime {
     ) -> Result<Activity, RuntimeError> {
         self.fail().await
     }
+    async fn talk_setup(
+        &self,
+        _: &HostedTeam,
+    ) -> Result<agency_core::talk_check::TalkSetup, RuntimeError> {
+        self.fail().await
+    }
+    async fn tickets(&self, _: &HostedTeam) -> Result<Tickets, RuntimeError> {
+        self.fail().await
+    }
+    async fn message(
+        &self,
+        _: &HostedTeam,
+        _: agency_proto::conversation::RuntimeMessage,
+    ) -> Result<(), RuntimeError> {
+        self.fail().await
+    }
+    async fn conversation(
+        &self,
+        _: &HostedTeam,
+        _: Option<String>,
+        _: u32,
+        _: u32,
+    ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
+        self.fail().await
+    }
 }
 
 impl FakeRuntime {
@@ -317,6 +369,90 @@ async fn a_call_to_a_runtime_is_ok_error_or_timeout_and_an_op_it_does_not_offer_
         ],
         "the fourth run answers 404: an op the runtime does not offer is no call, so it is not recorded; and a decision \
          is not timed here at all, since the command runtime times each delivery of one itself"
+    );
+}
+
+#[tokio::test]
+async fn a_read_of_a_teams_tickets_is_its_own_call_series() {
+    let (recorder, _dir) = recorder();
+    for (error, delay) in [
+        (failure_of(503), Duration::ZERO),
+        (failure_of(503), SHORT),
+        (failure_of(404), Duration::ZERO),
+    ] {
+        let runtime = TimedRuntime::new(
+            Arc::new(FakeRuntime { error, delay }),
+            recorder.clone(),
+            SHORT,
+        );
+        let _ = runtime.tickets(&team()).await;
+    }
+    assert_eq!(
+        series(&recorder),
+        [
+            row("runtime tickets", "error", None, 1),
+            row("runtime tickets", "timeout", None, 1),
+        ],
+        "a runtime that does not offer tickets (404) is no call"
+    );
+}
+
+fn handed() -> agency_proto::conversation::RuntimeMessage {
+    use agency_proto::{AccountKey, EnvelopeId, Id, Kind, Message, OrgDefinition, Signed};
+    let id = |raw: &str| Id::parse(raw).unwrap();
+    let key = AccountKey::from_seed([9; 32]);
+    let body = Message {
+        id: EnvelopeId::from_bytes([1; 16]),
+        org: id("acme"),
+        team: id("app"),
+        to: "lead".into(),
+        text: "hi".into(),
+        in_reply_to: None,
+        account: id("alice"),
+        at: "2026-11-29T12:00:00Z".into(),
+    };
+    let root = agency_proto::org::Root::new(id("alice"), key.public());
+    let definition = OrgDefinition::new(
+        id("acme"),
+        "Acme".into(),
+        root,
+        "2026-11-24T12:00:00Z".into(),
+    );
+    agency_proto::conversation::RuntimeMessage {
+        signed: Signed::sign(Kind::Message, body, id("laptop"), &key).unwrap(),
+        definition: Signed::sign(Kind::Org, definition, id("alice"), &key).unwrap(),
+        by: id("alice"),
+        by_participant: "owner".into(),
+        by_label: "Alice".into(),
+        expires_at: Timestamp::parse("2026-11-29T13:00:00Z").unwrap(),
+    }
+}
+
+#[tokio::test]
+async fn a_message_and_a_conversation_read_are_each_their_own_call_series() {
+    let (recorder, _dir) = recorder();
+    for (error, delay) in [
+        (failure_of(503), Duration::ZERO),
+        (failure_of(503), SHORT),
+        (failure_of(404), Duration::ZERO),
+    ] {
+        let runtime = TimedRuntime::new(
+            Arc::new(FakeRuntime { error, delay }),
+            recorder.clone(),
+            SHORT,
+        );
+        let _ = runtime.message(&team(), handed()).await;
+        let _ = runtime.conversation(&team(), None, 10, 0).await;
+    }
+    assert_eq!(
+        series(&recorder),
+        [
+            row("runtime conversation", "error", None, 1),
+            row("runtime conversation", "timeout", None, 1),
+            row("runtime message", "error", None, 1),
+            row("runtime message", "timeout", None, 1),
+        ],
+        "a runtime that takes no messages (404) is no call"
     );
 }
 

@@ -5,11 +5,12 @@ use crate::client::membership;
 use crate::config::HostedTeam;
 use crate::delivery::{effort, of_team, EffortInput, Period};
 use crate::error::{Error, ErrorKind, Result};
+use crate::evaluation::{OWNER_READ_WAIT, PEER_READ_WAIT};
 use crate::node::Node;
 use crate::peer_about::note_not_found;
 use crate::peer_features::refusal_for_lacking;
 use crate::ports::{DeliveryError, PeerError};
-use crate::read_auth::{sign_read, verify_read_once};
+use crate::read_auth::{sign_team_read, verify_team_read_once};
 use crate::routes;
 use crate::unseen;
 use crate::usage::check_days;
@@ -49,13 +50,22 @@ fn unavailable(
 /// The effort of a team on this node over the last `days` days, as the answer of one team: the team in
 /// `teams`, or in `unavailable` with the reason it has no numbers. A team whose runtime reports no token
 /// usage has none: its effort is not zero, it is not known.
-pub async fn effort_of_hosted(node: &Node, hosted: &HostedTeam, days: u32) -> Effort {
+pub async fn effort_of_hosted(
+    node: &Node,
+    hosted: &HostedTeam,
+    days: u32,
+    wait: std::time::Duration,
+) -> Effort {
     let period = Period::new(node.now(), node.utc_offset(), days);
     let Some(source) = hosted.delivery_source() else {
         let reason = "no repositories are configured for this team";
         return unavailable(node, hosted, &period, days, reason);
     };
-    let facts = match node.delivery().facts(&source, period.start()).await {
+    let facts = match node
+        .delivery()
+        .facts_within(&source, period.start(), wait)
+        .await
+    {
         Ok(facts) => facts,
         Err(DeliveryError(reason)) => return unavailable(node, hosted, &period, days, &reason),
     };
@@ -112,7 +122,7 @@ async fn remote_effort(
         return Err(reason);
     }
     let path = routes::effort(org, &place.id, days);
-    let auth = sign_read(node.key(), &node.account(), "GET", &path, node.now());
+    let auth = sign_team_read(node, org, place, &path);
     let answer = node
         .peers()
         .get_effort(&place.node, &path, &auth)
@@ -162,11 +172,16 @@ pub async fn org_effort(node: &Node, org: &Id, days: Option<u32>) -> Result<Effo
         teams: vec![],
         unavailable: vec![],
     };
-    for place in doc.body.teams() {
-        let one = match node.hosted(org, &place.id) {
-            Some(hosted) => Ok(effort_of_hosted(node, &hosted, days).await),
-            None => remote_effort(node, org, &place, days).await,
-        };
+    // Together, each with its own wait (as in `org_evaluation`).
+    let places: Vec<TeamPlace> = doc.body.teams().collect();
+    let reads = places.iter().map(|place| async {
+        match node.hosted(org, &place.id) {
+            Some(hosted) => Ok(effort_of_hosted(node, &hosted, days, OWNER_READ_WAIT).await),
+            None => remote_effort(node, org, place, days).await,
+        }
+    });
+    let answers = futures_util::future::join_all(reads).await;
+    for (place, one) in places.iter().zip(answers) {
         match one {
             Ok(one) => {
                 answer.teams.extend(one.teams);
@@ -192,7 +207,7 @@ pub async fn hosted_effort(
 ) -> Result<Effort> {
     let hosted = node.hosted(org, team);
     let doc = node.store().load_org(org);
-    let reader = verify_read_once(
+    let reader = verify_team_read_once(
         node,
         doc.as_ref().map(|doc| &doc.body),
         hosted.is_some(),
@@ -208,5 +223,5 @@ pub async fn hosted_effort(
             "an answerer does not read the team's effort",
         ));
     }
-    Ok(effort_of_hosted(node, &hosted, check_days(days)?).await)
+    Ok(effort_of_hosted(node, &hosted, check_days(days)?, PEER_READ_WAIT).await)
 }

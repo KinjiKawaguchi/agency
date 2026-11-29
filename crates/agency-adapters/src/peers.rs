@@ -7,6 +7,7 @@ use agency_proto::effort::Effort;
 use agency_proto::evaluation::Evaluation;
 use agency_proto::org::{SignedOrg, Versions};
 use agency_proto::root_change::{PendingRootAnswer, RootAnswer};
+use agency_proto::tickets::Tickets;
 use agency_proto::{DeviceChange, Envelope, JoinRequest, Signed, TokenUsage};
 use async_trait::async_trait;
 use serde::de::DeserializeOwned;
@@ -212,6 +213,15 @@ impl Peers for HttpPeers {
         self.get_signed(node, path, auth).await
     }
 
+    async fn get_conversations(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_proto::conversation::ConversationFeed, PeerError> {
+        self.get_signed(node, path, auth).await
+    }
+
     async fn get_about(&self, node: &str, path: &str, auth: &ReadAuth) -> Result<About, PeerError> {
         self.get_signed(node, path, auth).await
     }
@@ -231,6 +241,15 @@ impl Peers for HttpPeers {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<Effort, PeerError> {
+        self.get_signed(node, path, auth).await
+    }
+
+    async fn get_tickets(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Tickets, PeerError> {
         self.get_signed(node, path, auth).await
     }
 
@@ -274,6 +293,16 @@ impl Peers for HttpPeers {
         Ok(())
     }
 
+    async fn post_message(
+        &self,
+        node: &str,
+        path: &str,
+        message: &Signed<agency_proto::Message>,
+    ) -> Result<(), PeerError> {
+        let _: serde_json::Value = self.post(node, path, message).await?;
+        Ok(())
+    }
+
     async fn post_definition(
         &self,
         node: &str,
@@ -282,6 +311,15 @@ impl Peers for HttpPeers {
     ) -> Result<(), PeerError> {
         let _: serde_json::Value = self.post(node, path, doc).await?;
         Ok(())
+    }
+
+    async fn post_unit_version(
+        &self,
+        node: &str,
+        path: &str,
+        doc: &SignedOrg,
+    ) -> Result<SignedOrg, PeerError> {
+        self.post::<_, SignedOrg>(node, path, doc).await
     }
 
     async fn post_device_change(

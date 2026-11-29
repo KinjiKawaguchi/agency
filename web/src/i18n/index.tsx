@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { en, type Messages } from './en'
+import './areas/core'
+import type { Messages } from './en'
 import { createFormatters, type Formatters } from './format'
-import { ja } from './ja'
 import { detectLocale, storeLocale, type Locale } from './locale'
+import { catalogOf } from './registry'
 
-const CATALOGS: Record<Locale, Messages> = { en, ja }
+const CATALOGS: Record<Locale, Messages> = { en: catalogOf('en'), ja: catalogOf('ja') }
 
 interface I18n {
   locale: Locale

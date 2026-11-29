@@ -64,12 +64,12 @@ async fn a_removed_member_signs_nothing_that_is_taken_and_its_keys_are_revoked()
             .iter_mut()
             .find(|one| one.id == id("alice"))
             .unwrap();
-        alice.devices.push(Device {
-            id: phone.public().device_id(),
-            label: "Phone".into(),
-            public_key: phone.public(),
-            added_at: Timestamp::parse("2026-11-24T12:00:00Z").unwrap(),
-        });
+        alice.devices.push(Device::new(
+            phone.public().device_id(),
+            "Phone".into(),
+            phone.public(),
+            Timestamp::parse("2026-11-24T12:00:00Z").unwrap(),
+        ));
         Ok(())
     });
     assert!(added.is_err(), "{added:?}");
@@ -97,13 +97,7 @@ async fn the_root_an_unknown_member_and_a_member_still_named_are_refused() {
     let error = remove_member(&alice.node, &acme(), &id("dave")).unwrap_err();
     assert_eq!(error.kind, ErrorKind::NotFound, "{error:?}");
 
-    let seat = Seat {
-        id: id("finance"),
-        label: "Finance".into(),
-        department: None,
-        ask_about: vec![],
-        relays: vec![id("bob")],
-    };
+    let seat = Seat::new(id("finance"), "Finance").with_relays(vec![id("bob")]);
     seats::add_seat(&alice.node, &acme(), seat).unwrap();
     let counsel = External {
         id: id("counsel"),
@@ -176,13 +170,7 @@ async fn a_hosted_members_sign_in_and_push_registrations_go_with_it() {
 async fn a_team_that_addresses_a_seat_the_member_took_names_the_member() {
     let (alice, _) = alice().await;
     joined_bob(&alice).await;
-    let seat = Seat {
-        id: id("dan"),
-        label: "Dan (tax)".into(),
-        department: None,
-        ask_about: vec![],
-        relays: vec![],
-    };
+    let seat = Seat::new(id("dan"), "Dan (tax)");
     seats::add_seat(&alice.node, &acme(), seat).unwrap();
     seats::merge_seat(&alice.node, &acme(), &id("dan"), &id("bob")).unwrap();
     alice

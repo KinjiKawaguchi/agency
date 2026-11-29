@@ -4,6 +4,7 @@
 pub mod access;
 pub mod guests;
 pub mod oidc_issuer;
+pub mod talk;
 
 use agency_adapters::access::CertSource;
 use agency_adapters::client_api::Assets;
@@ -70,6 +71,8 @@ pub struct Running {
     pub delivery: MemoryDelivery,
     /// The org root keys the node holds; a test can make it refuse to sign.
     pub root_keys: Arc<MemoryRootKeys>,
+    /// The sequencer keys the node holds; a test reads how many marks it made.
+    pub sequencer_keys: Arc<agency_adapters::memory::MemorySequencerKeys>,
     opened: Opened,
     pub port: u16,
     /// The socket the node will serve on, held from the moment its port was chosen until `start`: a port
@@ -92,6 +95,19 @@ impl Running {
     /// The node's data directory.
     pub fn data_dir(&self) -> std::path::PathBuf {
         self._dir.path().join("node")
+    }
+
+    /// Writes `doc` over the version of its number that the node keeps: a test's way to give a node a copy of
+    /// the org that differs from what it took. A store keeps one version of each number and refuses another
+    /// (agency#794), so the kept one is taken out first.
+    pub fn replace_kept_version(&self, doc: &agency_proto::org::SignedOrg) {
+        let kept = self
+            .data_dir()
+            .join("orgs")
+            .join(format!("{}.history", doc.body.org))
+            .join(format!("{:06}.json", doc.body.version));
+        let _ = std::fs::remove_file(kept);
+        self.node.store().save_org(doc).unwrap();
     }
 
     /// The node's HTTP app, to call without a socket (with a chosen peer address).
@@ -134,7 +150,16 @@ pub async fn node_with(
     runtime: Arc<dyn TeamRuntime>,
     certs: Option<Arc<dyn CertSource>>,
 ) -> Running {
-    node_from(account, runtime, certs, None).await
+    node_from(account, runtime, certs, None, false).await
+}
+
+/// A node that reads GitHub through the cache the real node has (what was read is served while it is read
+/// again; a read that takes too long is left going), with `delivery` as the source behind it.
+pub async fn node_reading_through_the_cache(
+    account: &str,
+    runtime: Arc<dyn TeamRuntime>,
+) -> Running {
+    node_from(account, runtime, None, None, true).await
 }
 
 /// A node that is the same on every run: its account key comes from `seed`, its random values count
@@ -146,7 +171,7 @@ pub async fn seeded_node(
     seed: u8,
     port: u16,
 ) -> Running {
-    node_from(account, runtime, None, Some((seed, port))).await
+    node_from(account, runtime, None, Some((seed, port)), false).await
 }
 
 async fn node_from(
@@ -154,6 +179,7 @@ async fn node_from(
     runtime: Arc<dyn TeamRuntime>,
     certs: Option<Arc<dyn CertSource>>,
     fixed: Option<(u8, u16)>,
+    through_the_cache: bool,
 ) -> Running {
     let dir = TempDir::new().unwrap();
     let listener = match fixed {
@@ -184,6 +210,7 @@ async fn node_from(
     let notifier = MemoryNotifier::default();
     let delivery = MemoryDelivery::default();
     let root_keys = Arc::new(seed.map_or_else(MemoryRootKeys::default, MemoryRootKeys::seeded));
+    let sequencer_keys = Arc::new(agency_adapters::memory::MemorySequencerKeys::default());
     let overrides = Overrides {
         runtime: Some(runtime),
         clock: Some(Arc::new(clock.clone())),
@@ -191,12 +218,21 @@ async fn node_from(
             .map(|_| Arc::new(CountingRandom::default()) as Arc<dyn agency_core::ports::Random>),
         certs,
         notifier: Some(Arc::new(notifier.clone())),
-        delivery: Some(Arc::new(delivery.clone())),
+        delivery: Some(if through_the_cache {
+            Arc::new(agency_adapters::github::CachedDelivery::new(
+                delivery.clone(),
+                std::time::Duration::from_secs(600),
+                std::time::Duration::from_secs(86_400),
+            ))
+        } else {
+            Arc::new(delivery.clone())
+        }),
         launch: Some(Launch {
             executable: "/opt/agency/bin/agency".into(),
             data_dir: "/var/lib/agency".into(),
         }),
         root_keys: Some(root_keys.clone()),
+        sequencer_keys: Some(sequencer_keys.clone()),
     };
     let opened = agency_node::open(data, overrides).unwrap();
     let mut running = Running {
@@ -205,6 +241,7 @@ async fn node_from(
         notifier,
         delivery,
         root_keys,
+        sequencer_keys,
         opened,
         port,
         listener: Some(listener),
@@ -393,4 +430,80 @@ pub fn read_delivery_on(alice: &Running, host: &str) {
                 .insert(at, team.with_delivery_on(host, vec!["acme/app".into()]));
         })
         .unwrap();
+}
+
+/// The `agency` binary on the data directory `dir`, with a configuration of its own beside `dir`
+/// (`XDG_CONFIG_HOME`), so that what a command keeps there, such as an org's root key, never goes into the
+/// configuration of the account the tests run as. Every test that runs the binary starts it here
+/// (`binary_keeps_to_test_dirs.rs`).
+pub fn agency_in(dir: &std::path::Path) -> std::process::Command {
+    let name = dir
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_agency"));
+    command
+        .env(
+            "XDG_CONFIG_HOME",
+            dir.with_file_name(format!("{name}-config")),
+        )
+        .arg("--dir")
+        .arg(dir);
+    command
+}
+
+/// Writes the org as its root signs it when it moves it to units: the next version of what `alice` has, with
+/// `units` and `agents` (JSON, as the definition writes them), each person in the unit `places` gives for their
+/// id (`elsewhere` for the others) and each seat in `elsewhere`. Every other word of the definition stays. It
+/// goes to the store as it is: the other nodes do not take a definition in units yet.
+pub fn put_org_in_units(
+    alice: &Running,
+    units: Value,
+    agents: Value,
+    places: &[(&str, &str)],
+    elsewhere: &str,
+) {
+    use agency_proto::org::OrgDefinition;
+    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut body = serde_json::to_value(&current.body).unwrap();
+    let object = body.as_object_mut().unwrap();
+    object.remove("departments");
+    object.remove("teams");
+    object.insert("shape".into(), serde_json::json!(2));
+    object.insert("units".into(), units);
+    object.insert("agents".into(), agents);
+    for person in object["people"].as_array_mut().unwrap() {
+        // An account that only hosts teams, named `*-node`, has no unit and is marked as one.
+        if person["id"].as_str().unwrap().ends_with("-node") {
+            person.as_object_mut().unwrap().remove("department");
+            person["kind"] = serde_json::json!("node");
+            continue;
+        }
+        let unit = places
+            .iter()
+            .find(|(who, _)| *who == person["id"].as_str().unwrap())
+            .map_or(elsewhere, |(_, unit)| *unit);
+        person.as_object_mut().unwrap().remove("department");
+        person["unit"] = serde_json::json!(unit);
+    }
+    for seat in object
+        .get_mut("seats")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        seat.as_object_mut().unwrap().remove("department");
+        seat["unit"] = serde_json::json!(elsewhere);
+    }
+    object["version"] = serde_json::json!(current.body.version + 1);
+    object["prev"] = serde_json::json!(current.digest());
+    let moved: OrgDefinition = serde_json::from_value(body).unwrap();
+    let signed = agency_proto::Signed::sign(
+        agency_proto::Kind::Org,
+        moved,
+        id("alice"),
+        alice.node.key(),
+    )
+    .unwrap();
+    alice.node.store().save_org(&signed).unwrap();
 }

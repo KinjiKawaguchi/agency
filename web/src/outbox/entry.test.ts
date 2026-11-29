@@ -1,9 +1,9 @@
 import type { Envelope, Signed } from '../api/clientApi'
-import { afterFailure, backoffMs, classify, dueEntries, nextDueAt, sendAgain, type OutboxEntry } from './entry'
+import { afterFailure, backoffMs, classify, dueEntries, kindOfEnvelope, nextDueAt, priorityKey, sendAgain, type KeptDecision } from './entry'
 
 const envelope = { body: { id: 'e-1' }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>
-const entry = (overrides: Partial<OutboxEntry> = {}): OutboxEntry => ({
-  id: 'e-1', org: 'acme', team: 'app', itemKey: 'acme:app:r-1', itemTitle: 'Ship it?', text: 'Go.', draft: { text: 'Go.', choice: null }, envelope, createdAt: '2026-11-27T01:00:00Z', attempts: 0, phase: 'sending', ...overrides,
+const entry = (overrides: Partial<KeptDecision> = {}): KeptDecision => ({
+  kind: 'answer', id: 'e-1', org: 'acme', team: 'app', itemKey: 'acme:app:r-1', itemTitle: 'Ship it?', text: 'Go.', draft: { text: 'Go.', choice: null }, envelope, createdAt: '2026-11-27T01:00:00Z', attempts: 0, phase: 'sending', ...overrides,
 })
 const NOW = Date.parse('2026-11-27T01:00:00Z')
 
@@ -21,7 +21,7 @@ describe('how a try that did not take ends', () => {
   })
 
   it('is stopped, with the node’s own words, for a refusal that will not change: 400, 401, 403, 404, 409 and the rest of the 4xx', () => {
-    for (const status of [400, 401, 403, 404, 409, 410, 422]) expect(classify({ status, message: 'the team’s node refused: no such request' }), String(status)).toEqual({ kind: 'stop', reason: 'the team’s node refused: no such request' })
+    for (const status of [400, 401, 403, 404, 409, 410, 422]) expect(classify({ status, message: 'the team’s node refused: no such request' }), String(status)).toEqual({ kind: 'stop', reason: 'the team’s node refused: no such request', status })
   })
 
   it('waits for the sign-in when it has ended, and says nothing of why', () => {
@@ -38,7 +38,7 @@ describe('a kept decision after a try', () => {
   it('waits for the next try: one more attempt, the time, and why; the envelope is the same', () => {
     const after = afterFailure(entry(), { kind: 'retry', reason: 'Failed to fetch' }, NOW)
     expect(after).toMatchObject({ attempts: 1, phase: 'retrying', reason: 'Failed to fetch', nextAt: '2026-11-27T01:00:05.000Z' })
-    expect(after.envelope).toBe(envelope)
+    expect((after as KeptDecision).envelope).toBe(envelope)
     expect(afterFailure(after, { kind: 'retry', reason: 'again' }, NOW + 5_000)).toMatchObject({ attempts: 2, nextAt: '2026-11-27T01:00:20.000Z' })
   })
 
@@ -51,6 +51,22 @@ describe('a kept decision after a try', () => {
     const after = afterFailure(entry({ phase: 'retrying', nextAt: '2026-11-27T01:00:05.000Z', attempts: 2 }), { kind: 'stop', reason: 'refused' }, NOW)
     expect(after).toMatchObject({ phase: 'failed', reason: 'refused', attempts: 3 })
     expect(after).not.toHaveProperty('nextAt')
+  })
+
+  it('keeps the status of the refusal that stopped it, and drops it when it is tried again or waits', () => {
+    const stopped = afterFailure(entry(), classify({ status: 403, message: 'refused' }), NOW)
+    expect(stopped).toMatchObject({ phase: 'failed', status: 403 })
+    expect(sendAgain(stopped)).not.toHaveProperty('status')
+    expect(afterFailure(stopped, { kind: 'retry', reason: 'busy' }, NOW)).not.toHaveProperty('status')
+    expect(classify({ status: 503, message: 'busy' })).not.toHaveProperty('status')
+    expect(afterFailure(entry(), { kind: 'stop', reason: 'no status here' }, NOW)).not.toHaveProperty('status')
+  })
+
+  it('names the decisions that set a priority, by the kind of the envelope, and keys them apart from a request’s', () => {
+    expect(kindOfEnvelope(envelope)).toBe('answer')
+    expect(kindOfEnvelope({ ...envelope, body: { ...envelope.body, kind: 'judge' } } as unknown as Signed<Envelope>)).toBe('answer')
+    expect(kindOfEnvelope({ ...envelope, body: { ...envelope.body, kind: 'prioritize' } } as unknown as Signed<Envelope>)).toBe('priority')
+    expect(priorityKey('acme', 'app', 'app#12')).toBe('priority:acme:app:app#12')
   })
 
   it('stays as it was while the sign-in is gone: no attempt is counted', () => {

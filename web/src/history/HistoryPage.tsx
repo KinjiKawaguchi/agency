@@ -7,6 +7,7 @@ import { Loading, Skeleton } from '../shared/Skeleton'
 import { VersionRow } from './VersionRow'
 import { useHistoryAccess } from './useHistoryAccess'
 import './history.css'
+import '../i18n/areas/history'
 
 interface PageProps {
   /** The org to show; the first the owner can read when absent or unknown. */

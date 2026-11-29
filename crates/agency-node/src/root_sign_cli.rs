@@ -1,12 +1,13 @@
 //! `agency root-sign`: the changes others asked the root to sign (joins, device changes), held because the
 //! root key asks for the owner's presence. Every one is listed before the one prompt, and only those are
 //! signed.
-use agency_core::pending_root::{self, purpose_of, sign_held, PendingRootChange, MOST_PER_PROMPT};
+use agency_core::pending_root::{
+    self, cannot_sign_here, purpose_of, sign_held, PendingRootChange, MOST_PER_PROMPT,
+};
 use agency_core::Node;
 use agency_proto::Id;
 use anyhow::Result;
 use clap::Args;
-use std::io::{BufRead, Write};
 
 /// Lists the changes held for the root key's owner and signs them, at most three per presence prompt and
 /// each named in it; with `--refuse`, drops one unsigned
@@ -31,14 +32,6 @@ fn by_org(held: Vec<PendingRootChange>) -> Vec<(Id, Vec<PendingRootChange>)> {
     groups
 }
 
-fn confirm(question: &str) -> bool {
-    print!("{question} [y/N] ");
-    let _ = std::io::stdout().flush();
-    let mut answer = String::new();
-    std::io::stdin().lock().read_line(&mut answer).is_ok()
-        && answer.trim().eq_ignore_ascii_case("y")
-}
-
 pub async fn root_sign(node: &Node, args: RootSign) -> Result<()> {
     if let Some(id) = &args.refuse {
         pending_root::refuse(node, id)?;
@@ -61,16 +54,43 @@ pub async fn root_sign(node: &Node, args: RootSign) -> Result<()> {
     }
     for (org, list) in by_org(held) {
         println!("Org {org}:");
+        let Some(current) = node.store().load_org(&org) else {
+            println!("  This node does not hold the org any more; nothing of it is signed.");
+            continue;
+        };
         for one in &list {
-            println!("  {}  {}  (asked {})", one.id, one.what(), one.received_at);
+            println!(
+                "  {}  {}  (asked {})",
+                one.id,
+                one.named(&current.body),
+                one.received_at
+            );
         }
-        for group in list.chunks(MOST_PER_PROMPT) {
-            if !confirm(&format!("{}?", purpose_of(&org, group))) {
+        // A change this node may not sign is named with why, and left out of every prompt: it stays held.
+        let (signable, waiting): (Vec<PendingRootChange>, Vec<PendingRootChange>) = list
+            .into_iter()
+            .partition(|one| cannot_sign_here(node, &current, one).is_none());
+        for one in &waiting {
+            let why = cannot_sign_here(node, &current, one).unwrap_or_default();
+            println!("  Waits, not signed here: {} ({why})", one.id);
+        }
+        for group in signable.chunks(MOST_PER_PROMPT) {
+            if !crate::prompt::confirm(&format!("{}?", purpose_of(&current.body, group))) {
                 println!("  Not signed.");
                 continue;
             }
             let ids: Vec<String> = group.iter().map(|one| one.id.clone()).collect();
-            let run = sign_held(node, &org, &ids).await?;
+            // A run that fails is told, and the next group and org are still offered.
+            let run = match sign_held(node, &org, &ids).await {
+                Ok(run) => run,
+                Err(error) => {
+                    println!(
+                        "  Not signed: {}",
+                        agency_proto::org::printable(&error.to_string())
+                    );
+                    continue;
+                }
+            };
             for (one, doc) in &run.signed {
                 println!("  Signed: {} (version {})", one.what(), doc.body.version);
             }

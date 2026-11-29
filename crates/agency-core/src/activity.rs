@@ -7,7 +7,7 @@ use crate::node::Node;
 use crate::peer_about::note_not_found;
 use crate::peer_features::refusal_for_lacking;
 use crate::ports::PeerError;
-use crate::read_auth::{sign_for_peer, verify_read_once, ReadAuth};
+use crate::read_auth::{sign_team_read, verify_team_read_once, ReadAuth};
 use crate::routes;
 use crate::unseen;
 use agency_proto::about::Capability;
@@ -112,7 +112,7 @@ async fn remote_activity(
         return Err(Error::not_found(reason));
     }
     let path = routes::activity(org, &place.id, since, limit);
-    let auth = sign_for_peer(node, org, &place.node, &path);
+    let auth = sign_team_read(node, org, place, &path);
     let activity = node
         .peers()
         .get_activity(&place.node, &path, &auth)
@@ -172,7 +172,7 @@ pub async fn hosted_activity(
     };
     let hosted = node.hosted(org, team);
     let doc = node.store().load_org(org);
-    let reader = verify_read_once(
+    let reader = verify_team_read_once(
         node,
         doc.as_ref().map(|doc| &doc.body),
         hosted.is_some(),

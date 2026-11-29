@@ -2,7 +2,7 @@
 // and what a member has no use for), a role and a key kind are ones the screen knows how to say, and an id or a label that is not text refuses the
 // whole answer, so that a screen never draws a person it cannot name. The node never sends an address or a key; nothing here reads one.
 import { printable } from '../shared/printable'
-import type { KeyKind, MemberDevice, OrgMember, OrgMembers, OrgParty, RootChangeRef } from './clientApi'
+import type { KeyKind, MemberDevice, OrgMember, OrgMembers, OrgNodeAccount, OrgParty, RootChangeRef } from './clientApi'
 import { MalformedAnswer } from './evaluationAnswers'
 
 type Raw = Record<string, unknown>
@@ -57,6 +57,12 @@ function partyOf(raw: unknown): OrgParty {
   }
 }
 
+// An account that only hosts teams is listed apart from the people, by its id, label and account.
+function nodeOf(raw: unknown): OrgNodeAccount {
+  const given = asObject(raw)
+  return { id: text(given.id, 'node account'), label: text(given.label, 'node account label'), account: text(given.account, 'node account id') }
+}
+
 function heldOf(raw: unknown): RootChangeRef {
   const given = asObject(raw)
   return {
@@ -76,6 +82,7 @@ export function readMembers(raw: unknown): OrgMembers {
   return {
     org: text(given.org, 'org'),
     members: asList(given.members, 'members').map(memberOf),
+    ...(given.nodes === undefined ? {} : { nodes: asList(given.nodes, 'node accounts').map(nodeOf) }),
     seats: asList(given.seats, 'seats').map(partyOf),
     externals: asList(given.externals, 'externals').map(partyOf),
     ...(given.held === undefined ? {} : { held: asList(given.held, 'held changes').map(heldOf) }),

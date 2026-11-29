@@ -73,12 +73,12 @@ async fn waiting(running: &Running, email: &str) -> Vec<String> {
 /// A second hosted member, dave, with his own guest record and one device.
 fn add_dave(running: &Running) {
     let laptop = key(0x91);
-    let device = Device {
-        id: laptop.public().device_id(),
-        label: "Laptop".into(),
-        public_key: laptop.public(),
-        added_at: Timestamp::parse(&running.node.now_text()).unwrap(),
-    };
+    let device = Device::new(
+        laptop.public().device_id(),
+        "Laptop".into(),
+        laptop.public(),
+        Timestamp::parse(&running.node.now_text()).unwrap(),
+    );
     orgs::amend(&running.node, &id("acme"), |body| {
         body.people
             .push(Person::hosted(id("dave"), "Dave", vec![device]));
@@ -96,9 +96,15 @@ async fn a_guests_request_is_listed_for_its_member_with_its_pairing_code_and_no_
     assert_eq!(asked["label"], "Phone");
     let code = asked["pairingCode"].as_str().unwrap();
     assert_eq!(code, key(0x82).public().pairing_code());
+    assert_eq!(
+        asked["via"],
+        json!({ "kind": "access", "email": CAROL }),
+        "how it reached the node"
+    );
 
     let (_, list) = call(&alice, Method::GET, "/api/devices", CAROL, None).await;
     assert_eq!(list["requests"][0]["pairingCode"], code);
+    assert_eq!(list["requests"][0]["via"]["kind"], "access");
     assert_eq!(
         list["requests"][0]["deviceId"],
         key(0x82).public().device_id().as_str()
@@ -169,12 +175,12 @@ async fn the_guest_approves_with_its_device_and_the_new_device_then_decides_as_i
     let phone = key(0x82);
     assert_eq!(asked["deviceId"], phone.public().device_id().as_str());
 
-    let device = Device {
-        id: phone.public().device_id(),
-        label: "Phone".into(),
-        public_key: phone.public(),
-        added_at: Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let device = Device::new(
+        phone.public().device_id(),
+        "Phone".into(),
+        phone.public(),
+        Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     let change = DeviceChange {
         org: id("acme"),
         account: id("carol"),

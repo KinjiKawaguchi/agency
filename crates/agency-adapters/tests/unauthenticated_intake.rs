@@ -10,7 +10,7 @@ use agency_core::config::{Account, NodeConfig};
 use agency_core::devices::accept_device_change;
 use agency_core::invites::{accept_join, invite, InviteRecord};
 use agency_core::orgs::{self, receive};
-use agency_core::ports::{ConfigStore, WriteLock};
+use agency_core::ports::{ConfigStore, RootKeys, WriteLock};
 use agency_core::{ErrorKind, Node, Ports};
 use agency_proto::device::{DeviceChange, DeviceOp};
 use agency_proto::invite::{code_digest, Invite};
@@ -48,6 +48,7 @@ impl WriteLock for CountingLock {
 struct Fixture {
     node: Node,
     lock: Arc<CountingLock>,
+    root_keys: Arc<agency_adapters::memory::MemoryRootKeys>,
     _dir: TempDir,
 }
 
@@ -69,6 +70,7 @@ fn node_of(account: &str) -> Fixture {
     data.save_config(&NodeConfig::new(url, "127.0.0.1:0", account, "scrum"))
         .unwrap();
     let lock = Arc::new(CountingLock::default());
+    let root_keys = Arc::new(agency_adapters::memory::MemoryRootKeys::default());
     let ports = Ports {
         store: Arc::new(data),
         peers: Arc::new(HttpPeers::new().unwrap()),
@@ -80,25 +82,47 @@ fn node_of(account: &str) -> Fixture {
         delivery: Arc::new(agency_adapters::memory::MemoryDelivery::default()),
         notifier: Arc::new(NoNotifier),
         journal: Arc::new(agency_adapters::memory::NoJournal),
-        root_keys: Arc::new(agency_adapters::memory::MemoryRootKeys::default()),
+        root_keys: root_keys.clone(),
+        sequencer_keys: Arc::new(agency_adapters::memory::MemorySequencerKeys::default()),
     };
     Fixture {
         node: Node::open(ports, key).unwrap(),
         lock,
+        root_keys,
         _dir: dir,
     }
+}
+
+/// Signs the next version of acme with its root key and keeps it, without the lock of its versions.
+fn keep_next_version(fixture: &Fixture, edit: impl FnOnce(&mut OrgDefinition)) {
+    let current = fixture.node.store().load_org(&id("acme")).unwrap();
+    let mut body = OrgDefinition::successor_of(&current, T0.into());
+    edit(&mut body);
+    let text = Kind::Org.message(&agency_proto::canonical::canonical_of(&body).unwrap());
+    let root = &current.body.root;
+    let signature = fixture
+        .root_keys
+        .sign(&id("acme"), &root.public_key, &text, "test")
+        .unwrap();
+    let next: SignedOrg = serde_json::from_value(serde_json::json!({
+        "body": body,
+        "signer": root.account,
+        "signature": signature,
+    }))
+    .unwrap();
+    fixture.node.store().save_org(&next).unwrap();
 }
 
 /// alice's node, the root of org acme, in which alice has one device.
 fn alice() -> Fixture {
     let fixture = node_of("alice");
     orgs::create(&fixture.node, id("acme"), "Acme".into()).unwrap();
-    let laptop = Device {
-        id: laptop().public().device_id(),
-        label: "Laptop".into(),
-        public_key: laptop().public(),
-        added_at: Timestamp::parse(T0).unwrap(),
-    };
+    let laptop = Device::new(
+        laptop().public().device_id(),
+        "Laptop".into(),
+        laptop().public(),
+        Timestamp::parse(T0).unwrap(),
+    );
     orgs::amend(&fixture.node, &id("acme"), |body| {
         body.people[0].devices.push(laptop);
         Ok(())
@@ -134,12 +158,12 @@ fn device_change(account: &str, signer: &AccountKey) -> Signed<DeviceChange> {
         org: id("acme"),
         account: id(account),
         op: DeviceOp::Add {
-            device: Box::new(Device {
-                id: phone.device_id(),
-                label: "Phone".into(),
-                public_key: phone,
-                added_at: Timestamp::parse(T0).unwrap(),
-            }),
+            device: Box::new(Device::new(
+                phone.device_id(),
+                "Phone".into(),
+                phone,
+                Timestamp::parse(T0).unwrap(),
+            )),
         },
         at: Timestamp::parse(T0).unwrap(),
     };
@@ -342,12 +366,12 @@ async fn a_device_change_whose_key_was_removed_while_it_waited_for_the_lock_is_r
         &alice,
         async move { accept_device_change(&queued.node, &id("acme"), change).await },
         |fixture| {
-            orgs::amend(&fixture.node, &id("acme"), |body| {
+            // The request holds the lock of the org's versions while it waits for the write lock, so the change is
+            // written as a writer that takes no versions lock does (a node keeping the root's answer).
+            keep_next_version(fixture, |body| {
                 body.people[0].devices.clear();
                 body.revoked.push(laptop().public());
-                Ok(())
-            })
-            .unwrap();
+            });
         },
     )
     .await;
@@ -381,6 +405,8 @@ async fn a_definition_checked_against_a_root_that_changed_while_it_waited_is_ref
         &carol,
         async move { receive(&queued.node, next).await },
         |fixture| {
+            // Another root's org in this one's place. Its files go first: a store keeps one version of each number.
+            std::fs::remove_dir_all(fixture._dir.path().join("node/orgs")).unwrap();
             fixture
                 .node
                 .store()

@@ -79,6 +79,19 @@
         }
       ],
       "unattributedMerged": 1,
+      "withoutTeam": [
+        {
+          "repo": "acme/app",
+          "merged": { "feat": 0, "fix": 1, "refactor": 0, "docs": 0, "test": 0, "chore": 1, "other": 0 },
+          "reverts": 0
+        },
+        {
+          "repo": "acme/web",
+          "merged": { "feat": 0, "fix": 0, "refactor": 0, "docs": 1, "test": 0, "chore": 0, "other": 0 },
+          "reverts": 1
+        }
+      ],
+      "readAt": "2026-11-24T11:55:00Z",
       "byRepository": [
         {
           "repo": "acme/app",
@@ -119,5 +132,21 @@
       "byDay": []
     }
   ],
-  "unavailable": [{ "team": "ops", "reason": "the team's node could not be reached" }]
+  "unavailable": [{ "team": "ops", "reason": "the team's node could not be reached" }],
+  "withoutTeam": {
+    "merged": { "feat": 0, "fix": 1, "refactor": 0, "docs": 1, "test": 0, "chore": 1, "other": 0 },
+    "reverts": 1,
+    "byRepository": [
+      {
+        "repo": "acme/app",
+        "merged": { "feat": 0, "fix": 1, "refactor": 0, "docs": 0, "test": 0, "chore": 1, "other": 0 },
+        "reverts": 0
+      },
+      {
+        "repo": "acme/web",
+        "merged": { "feat": 0, "fix": 0, "refactor": 0, "docs": 1, "test": 0, "chore": 0, "other": 0 },
+        "reverts": 1
+      }
+    ]
+  }
 }

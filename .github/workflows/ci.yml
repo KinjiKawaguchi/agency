@@ -22,14 +22,14 @@ jobs:
   conflict-markers:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/check-conflict-markers.sh
 
   # A word the glossary rules out cannot come back in a screen's text.
   words:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/check-words.sh
 
   # An existing test vector never changes: signatures made over its bytes would stop being valid. The test in
@@ -39,7 +39,7 @@ jobs:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - run: scripts/check-vectors-append-only.sh "origin/${GITHUB_BASE_REF:-main}"
@@ -48,18 +48,22 @@ jobs:
   doc-translations:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/check-doc-translations.sh
 
   rust:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
           components: clippy, rustfmt
+      # A pull request restores the cache of main and does not save one: the cache of the repository is 10 GB, and a copy of 200 to 400 MB for
+      # each pull request's merge ref filled it, so that GitHub evicted the one of main.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all -- --check
       # A test that fails is run once more. One that then passes is a flake: the run stays green and the
       # summary below names it, so it is seen and not left to come back.
@@ -74,6 +78,52 @@ jobs:
       - name: Check that generated TypeScript bindings match the Rust types
         run: scripts/check-bindings.sh
 
+  # Runs the built web client in headless Chromium against real nodes that the tests start themselves (web/e2e-nodes): the built `agency`
+  # with the client embedded, a data directory and a port for each node, and a stand-in for the harness's runtime. The longer paths (a message
+  # and its reply across two nodes) are checked here, where the mock node cannot stand for what they cross.
+  e2e-nodes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - name: Install the headless browser
+        working-directory: web
+        run: npx playwright install --with-deps chromium-headless-shell
+      - name: Build the web client, which the node embeds
+        working-directory: web
+        run: npm run build
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the node
+        run: cargo build -p agency-node --locked
+      - name: Type-check the tests
+        working-directory: web
+        run: npx tsc --noEmit -p e2e-nodes
+      - name: Run the end-to-end tests against real nodes
+        working-directory: web
+        env:
+          AGENCY_BIN: ${{ github.workspace }}/target/debug/agency
+        run: npm run e2e:nodes
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-nodes-results
+          path: web/e2e-nodes-results
+          if-no-files-found: ignore
+
   # The package behind the iPhone app (address validation and the navigation allow list) has no UIKit,
   # so it is tested on Linux. The app itself needs Xcode, and this repository has no macOS runner.
   apple-package:
@@ -83,14 +133,14 @@ jobs:
       run:
         working-directory: apple/AgencyKit
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: swift test
 
   # The release scripts for the iPhone app, tested against stand-ins for Apple's API and for Xcode.
   apple-scripts:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the scripts
         run: shellcheck -x -P SCRIPTDIR apple/scripts/*.sh apple/scripts/lib/*.sh apple/scripts/test/run.sh apple/scripts/test/fakes/*
       - name: Test the scripts
@@ -102,7 +152,7 @@ jobs:
   linux-scripts:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test the script that posts the week's flaky tests
         run: |
           shellcheck -x scripts/ci/flaky-weekly.sh scripts/test/flaky-weekly.sh scripts/test/flaky-fakes/*
@@ -140,14 +190,14 @@ jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: web
         name: Check for the web client
         run: echo "present=$([ -f web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - if: steps.web.outputs.present == 'true'
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
       # On CI vitest runs a failing test twice more and writes down the ones that then pass (vitest.config.ts).
       - if: steps.web.outputs.present == 'true'
         working-directory: web
@@ -167,14 +217,14 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: web
         name: Check for the web client
         run: echo "present=$([ -f web/e2e/screenshots.spec.ts ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - if: steps.web.outputs.present == 'true'
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
       - if: steps.web.outputs.present == 'true'
         name: Install dependencies
         working-directory: web
@@ -202,14 +252,14 @@ jobs:
         name: Show the tests that passed only on a retry
         run: scripts/ci/flaky-summary.sh "${{ runner.temp }}/flaky-e2e.txt"
       - if: always() && steps.web.outputs.present == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-screenshots
           path: web/e2e-screenshots
           if-no-files-found: warn
           retention-days: 14
       - if: failure() && steps.web.outputs.present == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-e2e-report
           path: |

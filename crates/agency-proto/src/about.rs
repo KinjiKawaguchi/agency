@@ -172,6 +172,13 @@ capabilities! {
     Members "members" "The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`.";
     ClaimLinks "claimLinks" "A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim`.";
     ViewUnchanged "viewUnchanged" "A team's view read with a tag (`ETag`, `If-None-Match`): `304` with no body when it did not change.";
+    UnitShape "unitShape" "The org definition written in units (`shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind`, `seats[].unit`), and the version that moves an org to it.";
+    OrgChart "orgChart" "The org's chart, worked out by the node: `GET /api/orgs/<org>/chart`.";
+    Tickets "tickets" "A team's tickets: `GET /api/orgs/<org>/tickets` and the federation read of it.";
+    Prioritize "prioritize" "A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op.";
+    AgentMessages "agentMessages" "Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations`), and the push kind `reply`.";
+    DeviceCustody "deviceCustody" "`people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`).";
+    UnitKeys "unitKeys" "A unit's own key (`root.delegations`) and the org's sequencer key (`root.sequencer`): a version signed by a unit's key for the changes below its unit, and marked by the root's node.";
 }
 
 impl Capability {
@@ -183,11 +190,12 @@ impl Capability {
     /// The capabilities a reader needs to read `definition`: one for each optional field it carries. A
     /// node refuses a version with a field it does not know, so the root checks these before signing.
     pub fn used_by(definition: &OrgDefinition) -> BTreeSet<Capability> {
-        let plans = definition
-            .teams
-            .iter()
-            .filter_map(|team| team.plan.as_ref());
+        let plans: Vec<crate::org::TeamPlan> =
+            definition.teams().filter_map(|team| team.plan).collect();
         let mut used = BTreeSet::new();
+        if definition.is_in_units() {
+            used.insert(Capability::UnitShape);
+        }
         for plan in plans {
             used.insert(Capability::OrgPlan);
             if !plan.aims.is_empty() {
@@ -198,6 +206,9 @@ impl Capability {
             used.insert(Capability::OrgKpis);
         }
         let root = &definition.root;
+        if root.sequencer.is_some() || !root.delegations.is_empty() {
+            used.insert(Capability::UnitKeys);
+        }
         if root.recovery.is_some() || root.pending.is_some() {
             used.insert(Capability::OrgRecovery);
         }
@@ -209,6 +220,11 @@ impl Capability {
         }
         if definition.people.iter().any(|one| one.hosted_by.is_some()) {
             used.insert(Capability::HostedMembers);
+        }
+        let has_custody =
+            |one: &crate::org::Person| one.devices.iter().any(|device| device.custody.is_some());
+        if definition.people.iter().any(has_custody) {
+            used.insert(Capability::DeviceCustody);
         }
         let took_a_seat =
             |one: &crate::org::Person| !one.formerly.is_empty() || !one.ask_about.is_empty();
@@ -273,6 +289,7 @@ mod tests {
         ("root.pending.recovery", Capability::OrgRecovery),
         ("externals", Capability::OrgExternals),
         ("people[].hostedBy", Capability::HostedMembers),
+        ("people[].devices[].custody", Capability::DeviceCustody),
         ("externals[].askAbout", Capability::OrgExternals),
         ("externals[].id", Capability::OrgExternals),
         ("externals[].label", Capability::OrgExternals),
@@ -292,6 +309,41 @@ mod tests {
         ("kpis[].kind", Capability::OrgKpis),
         ("kpis[].label", Capability::OrgKpis),
         ("kpis[].unit", Capability::OrgKpis),
+        ("root.sequencer", Capability::UnitKeys),
+        ("root.pending.sequencer", Capability::UnitKeys),
+        ("root.delegations", Capability::UnitKeys),
+        ("root.delegations[].unit", Capability::UnitKeys),
+        ("root.delegations[].account", Capability::UnitKeys),
+        ("root.delegations[].publicKey", Capability::UnitKeys),
+        ("root.delegations[].units", Capability::UnitKeys),
+        ("root.delegations[].agents", Capability::UnitKeys),
+        ("shape", Capability::UnitShape),
+        ("head", Capability::UnitShape),
+        ("units", Capability::UnitShape),
+        ("units[].id", Capability::UnitShape),
+        ("units[].label", Capability::UnitShape),
+        ("units[].parent", Capability::UnitShape),
+        ("units[].head", Capability::UnitShape),
+        ("units[].team", Capability::UnitShape),
+        ("units[].team.node", Capability::UnitShape),
+        ("units[].plan", Capability::UnitShape),
+        ("units[].plan.aims", Capability::UnitShape),
+        ("units[].plan.aims[].epic", Capability::UnitShape),
+        ("units[].plan.aims[].kpi", Capability::UnitShape),
+        ("units[].plan.allocation", Capability::UnitShape),
+        ("units[].plan.allocation.debt", Capability::UnitShape),
+        ("units[].plan.allocation.improvement", Capability::UnitShape),
+        ("units[].plan.allocation.incident", Capability::UnitShape),
+        ("units[].plan.allocation.maintenance", Capability::UnitShape),
+        ("units[].plan.allocation.newFeature", Capability::UnitShape),
+        ("units[].plan.weeklyBudgetUsd", Capability::UnitShape),
+        ("agents", Capability::UnitShape),
+        ("agents[].id", Capability::UnitShape),
+        ("agents[].label", Capability::UnitShape),
+        ("agents[].unit", Capability::UnitShape),
+        ("people[].unit", Capability::UnitShape),
+        ("people[].kind", Capability::UnitShape),
+        ("seats[].unit", Capability::UnitShape),
         ("teams[].plan", Capability::OrgPlan),
         ("teams[].plan.aims", Capability::OrgAims),
         ("teams[].plan.aims[].epic", Capability::OrgAims),

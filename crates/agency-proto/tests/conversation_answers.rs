@@ -1,0 +1,169 @@
+//! The Client API's answers for conversations with agents, as the clients read them: the shared samples parse into the
+//! types and write back the same JSON, and a value the node does not know is left out, never written as a stand-in.
+use agency_proto::conversation_answers::{
+    Conversation, ConversationItem, ConversationList, MessageState,
+};
+use serde_json::Value;
+
+fn read(name: &str) -> Value {
+    let path = format!("{}/../../testdata/{name}", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+#[test]
+fn the_list_sample_is_read_and_written_back_as_it_is() {
+    let sample = read("conversation-list.sample.json");
+    let list: ConversationList = serde_json::from_value(sample.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&list).unwrap(), sample);
+    assert_eq!(list.agents.len(), 3);
+    assert_eq!(
+        list.unavailable.len(),
+        1,
+        "a team not read is said, not left out"
+    );
+}
+
+#[test]
+fn an_agent_whose_state_or_last_entry_is_not_known_has_none() {
+    let list: ConversationList =
+        serde_json::from_value(read("conversation-list.sample.json")).unwrap();
+    let designer = &list.agents[2];
+    assert!(designer.state.is_none() && designer.last.is_none() && designer.org_agent.is_none());
+    let written = serde_json::to_value(designer).unwrap();
+    for field in ["state", "last", "orgAgent"] {
+        assert!(
+            written.get(field).is_none(),
+            "{field} is left out, never null"
+        );
+    }
+}
+
+#[test]
+fn the_conversation_sample_is_read_and_written_back_as_it_is() {
+    let sample = read("conversation.client.sample.json");
+    let conversation: Conversation = serde_json::from_value(sample.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&conversation).unwrap(), sample);
+    let states: Vec<MessageState> = conversation
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            ConversationItem::Message { state, .. } => Some(*state),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        states,
+        [
+            MessageState::Refused,
+            MessageState::Expired,
+            MessageState::Delivered,
+            MessageState::Queued
+        ]
+    );
+}
+
+#[test]
+fn a_conversations_entries_are_oldest_first() {
+    let conversation: Conversation =
+        serde_json::from_value(read("conversation.client.sample.json")).unwrap();
+    let times: Vec<&str> = conversation
+        .entries
+        .iter()
+        .map(|entry| match entry {
+            ConversationItem::Message { at, .. }
+            | ConversationItem::Reply { at, .. }
+            | ConversationItem::Held { at, .. } => at.as_str(),
+        })
+        .collect();
+    let mut sorted = times.clone();
+    sorted.sort();
+    assert_eq!(
+        times, sorted,
+        "the sample is in the order a client draws it"
+    );
+}
+
+#[test]
+fn a_held_reply_has_no_text_and_one_not_read_yet_has_no_time() {
+    let conversation: Conversation =
+        serde_json::from_value(read("conversation.client.sample.json")).unwrap();
+    let held = serde_json::to_value(&conversation.entries[1]).unwrap();
+    assert_eq!(held["kind"], "held");
+    assert!(
+        held.get("text").is_none(),
+        "a held reply's text was never kept: {held}"
+    );
+
+    let mut not_read = read("conversation.client.sample.json");
+    not_read.as_object_mut().unwrap().remove("readAt");
+    let conversation: Conversation = serde_json::from_value(not_read).unwrap();
+    assert!(conversation.read_at.is_none());
+    assert!(serde_json::to_value(&conversation)
+        .unwrap()
+        .get("readAt")
+        .is_none());
+}
+
+#[test]
+fn a_list_with_every_team_read_says_so_with_an_empty_unavailable() {
+    let list = ConversationList {
+        agents: vec![],
+        unavailable: vec![],
+    };
+    let written = serde_json::to_value(&list).unwrap();
+    assert_eq!(
+        written,
+        serde_json::json!({ "agents": [], "unavailable": [] }),
+        "an empty list is said, never left out"
+    );
+}
+
+#[test]
+fn a_view_answer_keeps_the_custodies_it_knows_and_says_them_only_with_may_message() {
+    use agency_proto::view::FederatedView;
+    use agency_proto::Custody;
+    let text = include_str!("../../../testdata/teamview.sample.json");
+    let mut answer =
+        serde_json::json!({ "view": serde_json::from_str::<serde_json::Value>(text).unwrap() });
+    answer["mayMessage"] = true.into();
+    answer["takesCustody"] = serde_json::json!(["hardware", "quantum", "browser"]);
+    let read: FederatedView = serde_json::from_value(answer.clone()).unwrap();
+    assert_eq!(
+        read.takes_custody,
+        [Custody::Hardware, Custody::Browser],
+        "a custody of a newer release is left out"
+    );
+    read.check_talk().unwrap();
+    answer["mayMessage"] = false.into();
+    let read: FederatedView = serde_json::from_value(answer.clone()).unwrap();
+    assert!(
+        read.check_talk().is_err(),
+        "takesCustody without mayMessage"
+    );
+    answer["mayMessage"] = true.into();
+    answer["takesCustody"] = serde_json::json!(["hardware", "hardware"]);
+    let read: FederatedView = serde_json::from_value(answer).unwrap();
+    assert!(read.check_talk().is_err(), "a custody twice");
+}
+
+#[test]
+fn a_view_answer_names_at_most_two_hundred_agent_parties_with_names_within_the_limits() {
+    use agency_proto::view::{AgentParty, FederatedView};
+    let text = include_str!("../../../testdata/teamview.sample.json");
+    let answer =
+        serde_json::json!({ "view": serde_json::from_str::<serde_json::Value>(text).unwrap() });
+    let mut read: FederatedView = serde_json::from_value(answer).unwrap();
+    let party = |name: String| AgentParty {
+        name,
+        id: agency_proto::Id::parse("lead").unwrap(),
+    };
+    read.agent_parties = (0..200).map(|n| party(format!("a{n}"))).collect();
+    read.check_agent_parties().unwrap();
+    read.agent_parties.push(party("one-more".into()));
+    assert!(read.check_agent_parties().is_err(), "201 entries");
+    read.agent_parties = vec![party("x".repeat(201))];
+    assert!(
+        read.check_agent_parties().is_err(),
+        "a name beyond the limit"
+    );
+}

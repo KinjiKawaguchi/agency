@@ -44,12 +44,12 @@ pub fn alice() -> Fixture {
     let hosted = HostedTeam::new(id("acme"), id("app"), id("alice"), runtime);
     node.update_config(|config| config.teams.push(hosted))
         .unwrap();
-    let laptop = Device {
-        id: laptop().public().device_id(),
-        label: "Laptop".into(),
-        public_key: laptop().public(),
-        added_at: Timestamp::parse(T0).unwrap(),
-    };
+    let laptop = Device::new(
+        laptop().public().device_id(),
+        "Laptop".into(),
+        laptop().public(),
+        Timestamp::parse(T0).unwrap(),
+    );
     orgs::amend(node, &id("acme"), |body| {
         body.people[0].devices.push(laptop);
         Ok(())
@@ -95,6 +95,7 @@ pub fn bare(account: &str) -> Fixture {
         notifier: Arc::new(NoNotifier),
         journal: Arc::new(agency_adapters::memory::NoJournal),
         root_keys: Arc::new(agency_adapters::memory::MemoryRootKeys::default()),
+        sequencer_keys: Arc::new(agency_adapters::memory::MemorySequencerKeys::default()),
     };
     let node = Node::open(ports, key).unwrap();
     Fixture {

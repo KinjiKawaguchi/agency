@@ -23,13 +23,7 @@ async fn every_version_is_listed_with_its_signer_and_every_change() {
     let (alice, _) = alice().await;
     let bob = joined_bob(&alice).await;
     device(&bob).await;
-    let seat = Seat {
-        id: id("dan"),
-        label: "Dan (tax)".into(),
-        department: None,
-        ask_about: vec![],
-        relays: vec![],
-    };
+    let seat = Seat::new(id("dan"), "Dan (tax)");
     seats::add_seat(&alice.node, &id("acme"), seat).unwrap();
     seats::merge_seat(&alice.node, &id("acme"), &id("dan"), &id("bob")).unwrap();
     orgs::move_team(
@@ -128,13 +122,8 @@ async fn the_json_of_an_entry_has_its_fields() {
 async fn a_version_with_many_changes_lists_every_one() {
     let (alice, _) = alice().await;
     orgs::amend(&alice.node, &id("acme"), |body| {
-        body.seats.extend((0..6).map(|n| Seat {
-            id: id(&format!("s{n}")),
-            label: format!("Seat {n}"),
-            department: None,
-            ask_about: vec![],
-            relays: vec![],
-        }));
+        body.seats
+            .extend((0..6).map(|n| Seat::new(id(&format!("s{n}")), format!("Seat {n}"))));
         Ok(())
     })
     .unwrap();

@@ -8,6 +8,7 @@ mod common;
 use common::device_vectors::*;
 use common::org_vectors::*;
 use common::read_vectors::*;
+use common::unit_key_vectors::unit_keys_vectors;
 use common::*;
 
 #[test]
@@ -22,12 +23,12 @@ fn vectors_match_testdata() {
         org: id("acme"),
         account: id("alice"),
         op: DeviceOp::Add {
-            device: Box::new(Device {
-                id: id("laptop"),
-                label: "Laptop".into(),
-                public_key: device_key.public(),
-                added_at: Timestamp::parse(AT).unwrap(),
-            }),
+            device: Box::new(Device::new(
+                id("laptop"),
+                "Laptop".into(),
+                device_key.public(),
+                Timestamp::parse(AT).unwrap(),
+            )),
         },
         at: Timestamp::parse(AT).unwrap(),
     };
@@ -35,6 +36,21 @@ fn vectors_match_testdata() {
     let comment = comment_envelope();
     let signed_comment =
         Signed::sign(Kind::Envelope, comment.clone(), id("laptop"), &device_key).unwrap();
+    let (moved_to_units, in_units) = org_units_vectors(&key, &org);
+    let prioritize = prioritize_envelope();
+    let signed_prioritize = Signed::sign(
+        Kind::Envelope,
+        prioritize.clone(),
+        id("laptop"),
+        &device_key,
+    )
+    .unwrap();
+    let message = message();
+    let signed_message =
+        Signed::sign(Kind::Message, message.clone(), id("laptop"), &device_key).unwrap();
+    let answering = message_with_reply();
+    let signed_answering =
+        Signed::sign(Kind::Message, answering.clone(), id("laptop"), &device_key).unwrap();
     let actual = serde_json::json!({
         "seed": "0707070707070707070707070707070707070707070707070707070707070707",
         "publicKey": key.public().encoded(),
@@ -48,18 +64,32 @@ fn vectors_match_testdata() {
         "deviceChange": { "canonical": canonical_of(&first_device).unwrap(), "signer": "alice", "signature": change.signature },
         "org": { "canonical": canonical_of(&org.body).unwrap(), "signature": org.signature, "digest": org.digest() },
         "commentEnvelope": { "canonical": canonical_of(&comment).unwrap(), "signer": "laptop", "signature": signed_comment.signature },
+        "prioritizeEnvelope": { "canonical": canonical_of(&prioritize).unwrap(), "signer": "laptop", "signature": signed_prioritize.signature },
         "canonical": canonical_cases(),
         "p256Device": p256_device(&canonical_of(&comment).unwrap()),
         "orgWithPlan": org_with_plan(&key, &org),
         "orgWithSeats": org_with_seats(&key, &org),
         "orgWithClaimedSeat": org_with_a_claimed_seat(&key, &org),
         "orgWithHostedMember": org_with_hosted_member(&key, &org),
+        "orgWithDeviceCustody": org_with_device_custody(&key, &org),
         "rootRotation": root_rotation(&key, &org),
         "rootRecovery": root_recovery(&key, &org),
         "orgWithOutcomes": org_with_outcomes(&key, &org),
         "deviceChangeP256": device_change_p256(),
+        "deviceChangeHardware": device_change_with_custody(agency_proto::Custody::Hardware),
+        "deviceChangeBrowser": device_change_with_custody(agency_proto::Custody::Browser),
+        "deviceChangeFile": device_change_with_custody(agency_proto::Custody::File),
         "signedRead": signed_read(&key),
         "viewTag": view_tag_vector(),
+        "orgMovedToUnits": moved_to_units,
+        "orgInUnits": in_units,
+        "richOrgMovedToUnits": rich_org_moved_to_units(&key, &org),
+        "orgShapeChangesRefused": refused_shape_changes(&key, &org),
+        "orgMovedToUnitsWithAgents": moved_with_agents_vector(&key, &org),
+        "message": { "canonical": canonical_of(&message).unwrap(), "signer": "laptop", "signature": signed_message.signature },
+        "messageP256": message_p256(&message),
+        "messageWithReply": { "canonical": canonical_of(&answering).unwrap(), "signer": "laptop", "signature": signed_answering.signature },
+        "unitKeys": unit_keys_vectors(&key, &org),
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {

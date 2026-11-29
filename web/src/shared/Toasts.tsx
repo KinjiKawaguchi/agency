@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import './toasts.css'
 
 export type ToastTone = 'info' | 'error'
@@ -16,10 +16,24 @@ const ToastContext = createContext<((message: string, tone?: ToastTone) => void)
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<readonly Toast[]>([]) /* stand-in-ok(device): the notices shown by this page */
 
+  // The timers that take the notices away: a notice that is still up when the page goes is not taken away by a timer that outlives it.
+  const timers = useRef(new Set<number>())
+  useEffect(() => {
+    const pending = timers.current
+    return () => {
+      for (const timer of pending) window.clearTimeout(timer)
+      pending.clear()
+    }
+  }, [])
+
   const show = useCallback((message: string, tone: ToastTone = 'info') => {
     const id = Date.now() + Math.random()
     setToasts((current) => [...current, { id, message, tone }])
-    window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), LIFETIME_MS[tone])
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer)
+      setToasts((current) => current.filter((toast) => toast.id !== id))
+    }, LIFETIME_MS[tone])
+    timers.current.add(timer)
   }, [])
 
   const value = useMemo(() => show, [show])

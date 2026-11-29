@@ -7,7 +7,9 @@ use crate::guests::Guest;
 use crate::node::Node;
 use crate::pending_root;
 use agency_proto::org::{Device, Role};
-use agency_proto::org_members::{KeyKind, MemberDevice, OrgMember, OrgMembers, OrgParty};
+use agency_proto::org_members::{
+    KeyKind, MemberDevice, OrgMember, OrgMembers, OrgNodeAccount, OrgParty,
+};
 use agency_proto::{Id, OrgDefinition, Person};
 
 fn device(device: &Device) -> MemberDevice {
@@ -25,7 +27,7 @@ fn device(device: &Device) -> MemberDevice {
 
 /// A member as the owner reads it. A guest's address is in the guest records and goes no further than
 /// whether one is set.
-fn member(person: &Person, guests: &[Guest], org: &Id) -> OrgMember {
+fn member(body: &OrgDefinition, person: &Person, guests: &[Guest], org: &Id) -> OrgMember {
     let has_sign_in = person.is_hosted().then(|| {
         guests
             .iter()
@@ -35,7 +37,7 @@ fn member(person: &Person, guests: &[Guest], org: &Id) -> OrgMember {
         id: person.id.clone(),
         label: person.label.clone(),
         role: person.role,
-        department: person.department.clone(),
+        department: body.department_of(person),
         is_hosted: person.is_hosted(),
         has_sign_in,
         devices: person.devices.iter().map(device).collect(),
@@ -48,7 +50,7 @@ fn seats(body: &OrgDefinition) -> Vec<OrgParty> {
         .map(|seat| OrgParty {
             id: seat.id.clone(),
             label: seat.label.clone(),
-            department: seat.department.clone(),
+            department: body.seat_department(seat),
             ask_about: seat.ask_about.clone(),
             answered_by: seat.relays.clone(),
         })
@@ -91,7 +93,19 @@ pub fn org_members(node: &Node, org: &Id) -> Result<OrgMembers> {
             .body
             .people
             .iter()
-            .map(|person| member(person, &guests, org))
+            .filter(|person| !person.is_node())
+            .map(|person| member(&doc.body, person, &guests, org))
+            .collect(),
+        nodes: doc
+            .body
+            .people
+            .iter()
+            .filter(|person| person.is_node())
+            .map(|person| OrgNodeAccount {
+                id: person.id.clone(),
+                label: person.label.clone(),
+                account: person.account.clone(),
+            })
             .collect(),
         seats: seats(&doc.body),
         externals: externals(&doc.body),

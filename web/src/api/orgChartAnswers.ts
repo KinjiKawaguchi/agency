@@ -1,0 +1,105 @@
+// The org chart answer comes from the node, which has worked out who reports to whom, what each unit holds and what waits in it, so it is read once,
+// here, and the screens draw it and work nothing out. An answer a screen cannot draw is refused whole (the node never answers one, so it is a node
+// or a client that is wrong, and a half-drawn chart would say something the org does not): a unit before its parent, an id twice, a head, a
+// `reportsTo` or a `unit` that names no one, and a count or a name that is not what it should be. The names are text from the org's own definition
+// and are made printable, so that none is drawn as the node gave it.
+import { printable } from '../shared/printable'
+import type { ChartMember, ChartUnit, OrgChart } from './clientApi'
+import { MalformedAnswer } from './evaluationAnswers'
+
+type Raw = Record<string, unknown>
+
+const asObject = (value: unknown): Raw => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Raw) : {})
+
+const text = (value: unknown, what: string): string => {
+  if (typeof value !== 'string' || value === '') throw new MalformedAnswer(what)
+  return value
+}
+
+const optionalText = (value: unknown, what: string): string | undefined => (value === undefined ? undefined : text(value, what))
+
+const count = (value: unknown, what: string): number => {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw new MalformedAnswer(what)
+  return value
+}
+
+function unitOf(raw: unknown): ChartUnit {
+  const given = asObject(raw)
+  const holds = asObject(given.holds)
+  const parent = optionalText(given.parent, 'unit parent')
+  const head = optionalText(given.head, 'unit head')
+  const team = given.team === undefined ? undefined : text(asObject(given.team).node, 'team node')
+  const lead = given.runtimeLead === undefined ? undefined : asObject(given.runtimeLead)
+  const party = lead === undefined ? undefined : optionalText(lead.party, 'runtime lead party')
+  return {
+    id: text(given.id, 'unit id'),
+    label: printable(text(given.label, 'unit label')),
+    ...(parent === undefined ? {} : { parent }),
+    ...(head === undefined ? {} : { head }),
+    ...(team === undefined ? {} : { team: { node: team } }),
+    holds: { people: count(holds.people, 'people held'), agents: count(holds.agents, 'agents held') },
+    ...(given.waiting === undefined ? {} : { waiting: count(given.waiting, 'waiting') }),
+    ...(lead === undefined ? {} : { runtimeLead: { name: printable(text(lead.name, 'runtime lead')), ...(party === undefined ? {} : { party }) } }),
+  }
+}
+
+function memberOf(raw: unknown): ChartMember {
+  const given = asObject(raw)
+  if (given.kind !== 'person' && given.kind !== 'agent') throw new MalformedAnswer('member kind')
+  if (!Array.isArray(given.heads)) throw new MalformedAnswer('member heads')
+  const unit = optionalText(given.unit, 'member unit')
+  const reportsTo = optionalText(given.reportsTo, 'reports to')
+  return {
+    id: text(given.id, 'member id'),
+    label: printable(text(given.label, 'member label')),
+    kind: given.kind,
+    ...(unit === undefined ? {} : { unit }),
+    ...(reportsTo === undefined ? {} : { reportsTo }),
+    heads: given.heads.map((head) => text(head, 'member head')),
+  }
+}
+
+/** Fails when two things of one list have the same id. */
+function onlyOnce(ids: readonly string[], what: string): Set<string> {
+  const seen = new Set<string>()
+  for (const id of ids) {
+    if (seen.has(id)) throw new MalformedAnswer(`${what} twice`)
+    seen.add(id)
+  }
+  return seen
+}
+
+/**
+ * Whether the node says this org is written in units (`shape` 2), which is when its chart of people and AI agents is the one to draw: an org in units is the one
+ * whose definition has the AI agents and the heads the chart shows. A node that says no shape has not said so, and one that says a shape this client does not know
+ * (a later release's) has not said so in words it reads: for both, the screens draw the chart of departments and teams.
+ */
+export const isInUnits = (chart: Pick<OrgChart, 'shape'>): boolean => chart.shape === 2
+
+export function readOrgChart(raw: unknown): OrgChart {
+  const given = asObject(raw)
+  if (!Array.isArray(given.units)) throw new MalformedAnswer('units')
+  if (!Array.isArray(given.members)) throw new MalformedAnswer('members')
+  if (typeof given.version !== 'number' || !Number.isInteger(given.version) || given.version < 1) throw new MalformedAnswer('version')
+  const shape = given.shape
+  // A shape is a whole number from 1: one this client does not know (3 and later) is read and is not in units; anything that is not a shape at all is a failure.
+  if (shape !== undefined && (typeof shape !== 'number' || !Number.isInteger(shape) || shape < 1)) throw new MalformedAnswer('shape')
+  const units = given.units.map(unitOf)
+  const members = given.members.map(memberOf)
+  const head = optionalText(given.head, 'org head')
+  const memberIds = onlyOnce(members.map((member) => member.id), 'member')
+  const unitIds = new Set<string>()
+  for (const unit of units) {
+    if (unitIds.has(unit.id)) throw new MalformedAnswer('unit twice')
+    if (unit.parent !== undefined && !unitIds.has(unit.parent)) throw new MalformedAnswer('unit before its parent')
+    if (unit.head !== undefined && !memberIds.has(unit.head)) throw new MalformedAnswer('unit head')
+    unitIds.add(unit.id)
+  }
+  for (const member of members) {
+    if (member.unit !== undefined && !unitIds.has(member.unit)) throw new MalformedAnswer('member unit')
+    if (member.reportsTo !== undefined && (!memberIds.has(member.reportsTo) || member.reportsTo === member.id)) throw new MalformedAnswer('reports to')
+    if (member.heads.some((unit) => !unitIds.has(unit))) throw new MalformedAnswer('member heads')
+  }
+  if (head !== undefined && !memberIds.has(head)) throw new MalformedAnswer('org head')
+  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(shape === undefined ? {} : { shape }), ...(head === undefined ? {} : { head }), units, members }
+}

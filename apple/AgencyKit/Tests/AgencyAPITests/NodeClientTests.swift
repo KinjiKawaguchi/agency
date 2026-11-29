@@ -327,6 +327,14 @@ struct NodeClientTests {
         #expect(try JSONDecoder().decode(RegisteredPushToken.self, from: Data(text.utf8)).events == nil)
     }
 
+    @Test("the owner's tickets are read at the org's own route, the org a segment of its own")
+    func orgTickets() async throws {
+        let transport = ScriptedTransport([("GET /api/orgs/a%2Fb/tickets", fixture("tickets"))])
+        let answer = try await client(transport).orgTickets(org: "a/b")
+        #expect(transport.requests.first?.path == "/api/orgs/a%2Fb/tickets" && transport.requests.first?.method == "GET")
+        #expect(answer.org == "acme")
+    }
+
     @Test("an id from the node never adds a segment or a query to the path")
     func segments() async throws {
         let transport = ScriptedTransport([("GET /api/orgs/a%2Fb/teams/c%3Fd%23e/view", fixture("team-snapshot-local"))])

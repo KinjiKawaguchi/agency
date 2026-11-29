@@ -366,3 +366,49 @@ async fn a_node_that_cannot_be_reached_is_kept_as_not_answering() {
     assert_eq!(entry.about, None);
     assert!(entry.error.is_some());
 }
+
+#[tokio::test]
+async fn the_move_to_units_waits_for_every_node_of_the_org_to_list_orgunits_and_names_the_ones_behind(
+) {
+    let (alice, bob) = alice_and_bob().await;
+    keep(&alice, &bob, without(&["unitShape"]), Duration::minutes(5));
+    let before = version(&alice);
+    let refused = agency_core::units::org_shape(&alice.node, &id("acme")).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Conflict);
+    for part in [bob.url().as_str(), "does not list unitShape", "agency sync"] {
+        assert!(
+            refused.message.contains(part),
+            "{part}: {}",
+            refused.message
+        );
+    }
+    assert_eq!(version(&alice), before, "nothing was written");
+
+    keep(
+        &alice,
+        &bob,
+        About::of_release("0.3.0"),
+        Duration::minutes(5),
+    );
+    let moved = agency_core::units::org_shape(&alice.node, &id("acme")).unwrap();
+    assert!(moved.body.is_in_units());
+    assert_eq!(version(&alice), before + 1);
+}
+
+#[tokio::test]
+async fn a_node_that_lists_only_the_name_an_earlier_build_gave_the_units_capability_is_behind() {
+    let (alice, bob) = alice_and_bob().await;
+    // A build made before the move could carry agents and heads listed `orgUnits`, and checked the stricter move.
+    let mut earlier = without(&["unitShape"]);
+    earlier.capabilities.push("orgUnits".into());
+    keep(&alice, &bob, earlier, Duration::minutes(5));
+    let before = version(&alice);
+    let refused = agency_core::units::org_shape(&alice.node, &id("acme")).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Conflict);
+    assert!(
+        refused.message.contains("does not list unitShape"),
+        "{}",
+        refused.message
+    );
+    assert_eq!(version(&alice), before, "nothing was written");
+}

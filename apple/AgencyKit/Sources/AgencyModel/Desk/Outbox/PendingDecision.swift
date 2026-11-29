@@ -5,17 +5,20 @@ import Foundation
 /// A decision that is signed and kept on the device until the node has taken it (agency#447). Everything the send needs is in it: the
 /// signed envelope as it will be sent, again and again if need be (the same id, so the node keeps it once), and the words the sending
 /// tray shows. It survives the app being closed or killed.
-public struct PendingDecision: Codable, Equatable, Identifiable, Sendable {
+public struct PendingDecision: Codable, Equatable, Identifiable, Sendable, KeptItem {
     /// Why the last send did not take.
     public struct Failure: Codable, Equatable, Sendable {
         /// What the node said, or what went wrong on the way, as it came: never made up.
         public let reason: String
         /// A refusal that will not change by sending again: only the owner can act on it (discard it and decide again).
         public let isFinal: Bool
+        /// The HTTP status the node refused it with, when it did: the words of some decisions are chosen by it.
+        public let status: Int?
 
-        public init(reason: String, isFinal: Bool) {
+        public init(reason: String, isFinal: Bool, status: Int? = nil) {
             self.reason = reason
             self.isFinal = isFinal
+            self.status = status
         }
     }
 
@@ -91,13 +94,21 @@ public struct PendingDecision: Codable, Equatable, Identifiable, Sendable {
         nextAttemptAt = failure.isFinal ? nil : retryAt
     }
 
+    public mutating func recordFailure(reason: String, isFinal: Bool, retryAt: Date?) {
+        failed(Failure(reason: reason, isFinal: isFinal), retryAt: retryAt)
+    }
+
+    public mutating func recordFailure(reason: String, isFinal: Bool, status: Int?, retryAt: Date?) {
+        failed(Failure(reason: reason, isFinal: isFinal, status: status), retryAt: retryAt)
+    }
+
     /// For tests and renderings: an entry as it is after a failure.
     public mutating func failedForTest(_ failure: Failure) {
         failed(failure, retryAt: nil)
     }
 
     /// "Send again": whatever stopped it is forgotten, and it is due now.
-    mutating func readyToSendAgain() {
+    public mutating func readyToSendAgain() {
         failure = nil
         nextAttemptAt = nil
     }

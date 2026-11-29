@@ -9,7 +9,7 @@ use crate::unseen;
 use agency_proto::clock::{self, Duration};
 use agency_proto::device::{DeviceChange, DeviceOp};
 use agency_proto::invite::{code_from_bytes, JoinRequest};
-use agency_proto::org::{Device, SignedOrg};
+use agency_proto::org::{Device, OrgDefinition, SignedOrg};
 use agency_proto::root_change::{
     waiting_message, PendingRootAnswer, RootAnswer, RootChangeKind, RootChangeRef,
     PENDING_ROOT_DAYS,
@@ -69,6 +69,38 @@ impl PendingRootChange {
     /// is shown as `?`, so it can neither move the terminal's cursor nor push a name out of the prompt.
     pub fn what(&self) -> String {
         printable(&self.raw_what())
+    }
+
+    /// How the presence prompt and the terminal name it: `what`, and the pairing code of the key it adds or removes:
+    /// a joiner's account key, a device's key, the key of a seat's claiming device. A label and an account are the
+    /// requester's words, and two devices can share a label, so the owner compares the code with what the other side
+    /// shows: "approve this key", not "approve something called iPhone". A removed device's key is looked up in
+    /// `current`, the org's definition now; one it no longer lists is named without a code.
+    pub fn named(&self, current: &OrgDefinition) -> String {
+        let code = match &self.change {
+            RootChange::Device { change } => match &change.body.op {
+                DeviceOp::Add { device } => Some(device.public_key.pairing_code()),
+                DeviceOp::Remove { device } => current
+                    .device(&change.body.account, device)
+                    .map(|(_, listed)| listed.public_key.pairing_code()),
+            },
+            RootChange::Join { request } => Some(request.body.public_key.pairing_code()),
+            RootChange::ClaimSeat { device, .. } => Some(device.public_key.pairing_code()),
+        };
+        let custody = match &self.change {
+            RootChange::Device { change } => match &change.body.op {
+                DeviceOp::Add { device } => device.custody.map(custody_word),
+                DeviceOp::Remove { .. } => None,
+            },
+            RootChange::Join { .. } | RootChange::ClaimSeat { .. } => None,
+        };
+        match (custody, code) {
+            (Some(custody), Some(code)) => {
+                format!("{} ({custody} key, pairing code {code})", self.what())
+            }
+            (None, Some(code)) => format!("{} (pairing code {code})", self.what()),
+            (_, None) => self.what(),
+        }
     }
 
     fn raw_what(&self) -> String {
@@ -301,12 +333,24 @@ pub struct SignRun {
     /// Each held change that could not be signed any more, and why (the member left, the device was
     /// revoked, the joiner is in by now).
     pub dropped: Vec<(PendingRootChange, String)>,
+    /// Each held change this node may not sign, and why: it stays held, for a node that may (`cannot_sign_here`).
+    pub waiting: Vec<(PendingRootChange, &'static str)>,
+}
+
+/// How a prompt names where a key it adds is kept.
+fn custody_word(custody: agency_proto::Custody) -> &'static str {
+    match custody {
+        agency_proto::Custody::Hardware => "hardware",
+        agency_proto::Custody::Browser => "browser",
+        agency_proto::Custody::File => "file",
+    }
 }
 
 /// The words of the presence prompt for `held`: how many, the org, and every one of them (at most
 /// `MOST_PER_PROMPT`), so that one press never approves something the prompt did not name.
-pub fn purpose_of(org: &Id, held: &[PendingRootChange]) -> String {
-    let named: Vec<String> = held.iter().map(PendingRootChange::what).collect();
+pub fn purpose_of(current: &OrgDefinition, held: &[PendingRootChange]) -> String {
+    let org = &current.org;
+    let named: Vec<String> = held.iter().map(|one| one.named(current)).collect();
     format!(
         "Sign {} change{} for {org}: {}",
         held.len(),
@@ -323,6 +367,7 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
             "one prompt signs at most {MOST_PER_PROMPT} changes, each named"
         )));
     }
+    let _versions = crate::orgs::hold_versions(node, org)?;
     let _guard = node.write_lock().lock().await;
     let held: Vec<PendingRootChange> = waiting(node)?
         .into_iter()
@@ -338,7 +383,21 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
     if held.is_empty() {
         return Ok(SignRun::default());
     }
-    let run = run_signatures(node, &current, &held)?;
+    let (held, waiting): (Vec<PendingRootChange>, Vec<PendingRootChange>) = held
+        .into_iter()
+        .partition(|one| cannot_sign_here(node, &current, one).is_none());
+    let waiting: Vec<(PendingRootChange, &'static str)> = waiting
+        .into_iter()
+        .filter_map(|one| cannot_sign_here(node, &current, &one).map(|why| (one, why)))
+        .collect();
+    if held.is_empty() {
+        return Ok(SignRun {
+            waiting,
+            ..SignRun::default()
+        });
+    }
+    let mut run = run_signatures(node, &current, &held)?;
+    run.waiting = waiting;
     for (one, doc) in &run.signed {
         // A claim's sign-in is kept before its version is published, as `host_seat` does; the claim is marked confirmed
         // only once the version is out, so a failure in between leaves what `claims::confirm` recognises and marks.
@@ -359,6 +418,27 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
         settle(node, one, None)?;
     }
     Ok(run)
+}
+
+/// Why this node may not sign a held change, or `None` when it may. A change that adds or removes a key kept better than
+/// the key that signed it (key custody) is held so that only the root's presence approves it, so it is signed only where
+/// signing asks the platform for presence (a keychain root key, not the account key and not a key in a file), whatever
+/// else this node signs without it (RED-55). Elsewhere it waits, and the owner is told where it can be signed.
+pub fn cannot_sign_here(
+    node: &Node,
+    current: &SignedOrg,
+    one: &PendingRootChange,
+) -> Option<&'static str> {
+    let needs_presence = match &one.change {
+        RootChange::Device { change } => {
+            agency_proto::device::custody_needs_presence(&current.body, change).is_some()
+        }
+        RootChange::Join { .. } | RootChange::ClaimSeat { .. } => false,
+    };
+    (needs_presence && !must_hold(node, current)).then_some(
+        "it adds or removes a key held apart from files, which is signed only after the platform's presence check, and this \
+         node signs its root versions without one: sign it where the org's root key is in the keychain",
+    )
 }
 
 fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) -> Result<SignRun> {
@@ -391,7 +471,7 @@ fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) 
         work(&account)
     } else {
         node.root_keys()
-            .with_signer(org, &key, &purpose_of(org, held), &mut work)
+            .with_signer(org, &key, &purpose_of(&current.body, held), &mut work)
     };
     answer.map_err(|why| {
         Error::new(

@@ -7,6 +7,8 @@ import { EnterNumber } from './EnterNumber'
 import { NumberHistory } from './NumberHistory'
 import { formatKpiAxis, formatKpiChange, formatKpiValue, isWrittenAsZero } from './format'
 import { movementOf } from './movement'
+import '../i18n/areas/outcomes'
+import '../i18n/areas/evaluation'
 
 interface KpiCardProps {
   org: string

@@ -32,13 +32,21 @@ fn department(raw: &str) -> Department {
 }
 
 fn carol() -> Seat {
-    Seat {
-        id: id("carol"),
-        label: "Carol (finance)".into(),
-        department: Some(id("ops")),
-        ask_about: vec!["invoices".into(), "budget approval".into()],
-        relays: vec![id("alice")],
-    }
+    Seat::new(id("carol"), "Carol (finance)")
+        .with_ask_about(vec!["invoices".into(), "budget approval".into()])
+        .with_relays(vec![id("alice")])
+}
+
+/// The department carol's seat is added in.
+fn in_ops() -> Option<Id> {
+    Some(id("ops"))
+}
+
+/// `carol()` with one thing changed.
+fn carol_with(change: impl FnOnce(&mut Seat)) -> Seat {
+    let mut seat = carol();
+    change(&mut seat);
+    seat
 }
 
 fn erin() -> External {
@@ -62,16 +70,17 @@ async fn org() -> (Running, Running) {
 async fn each_seat_and_external_party_is_one_signed_version_that_a_member_node_takes() {
     let (alice, bob) = org().await;
     let before = current(&alice).body.version;
-    let doc = seats::add_seat(&alice.node, &acme(), carol()).unwrap();
+    let doc = seats::add_seat_in(&alice.node, &acme(), carol(), in_ops()).unwrap();
     assert_eq!(doc.body.version, before + 1);
     assert!(
         doc.verify(Kind::Org, &doc.body.root.public_key),
         "signed by the root"
     );
     let doc = seats::add_external(&alice.node, &acme(), erin()).unwrap();
+    let carol_in_ops = doc.body.seat_in(carol(), in_ops());
     assert_eq!(
         (doc.body.seats, doc.body.externals),
-        (vec![carol()], vec![erin()])
+        (vec![carol_in_ops], vec![erin()])
     );
 
     refresh(&bob.node).await.unwrap();
@@ -81,13 +90,13 @@ async fn each_seat_and_external_party_is_one_signed_version_that_a_member_node_t
         current(&alice).digest(),
         "bob took both versions, and reads them"
     );
-    assert_eq!(seen.body.seats, vec![carol()]);
+    assert_eq!(seen.body.seats, vec![seen.body.seat_in(carol(), in_ops())]);
 }
 
 #[tokio::test]
 async fn a_change_alters_only_the_fields_it_gives() {
     let (alice, _) = org().await;
-    seats::add_seat(&alice.node, &acme(), carol()).unwrap();
+    seats::add_seat_in(&alice.node, &acme(), carol(), in_ops()).unwrap();
     let seat = |running: &Running| current(running).body.seats[0].clone();
 
     seats::change_seat(
@@ -102,10 +111,9 @@ async fn a_change_alters_only_the_fields_it_gives() {
     .unwrap();
     assert_eq!(
         seat(&alice),
-        Seat {
-            label: "Carol F.".into(),
-            ..carol()
-        }
+        current(&alice)
+            .body
+            .seat_in(carol_with(|seat| seat.label = "Carol F.".into()), in_ops())
     );
     let ask = SeatChange {
         ask_about: Some(vec!["payroll".into()]),
@@ -125,7 +133,8 @@ async fn a_change_alters_only_the_fields_it_gives() {
     };
     seats::change_seat(&alice.node, &acme(), &id("carol"), no_department).unwrap();
     let changed = seat(&alice);
-    assert_eq!((changed.department, changed.relays), (None, vec![]));
+    let unit = current(&alice).body.seat_unit(&changed);
+    assert_eq!((unit, changed.relays), (None, vec![]));
     assert_eq!(changed.label, "Carol F.");
 
     seats::add_external(&alice.node, &acme(), erin()).unwrap();
@@ -144,17 +153,15 @@ async fn a_change_alters_only_the_fields_it_gives() {
 #[tokio::test]
 async fn an_id_is_used_once_among_members_seats_and_external_parties() {
     let (alice, _) = org().await;
-    seats::add_seat(&alice.node, &acme(), carol()).unwrap();
+    seats::add_seat_in(&alice.node, &acme(), carol(), in_ops()).unwrap();
     let before = current(&alice).digest();
-    let twice = seats::add_seat(&alice.node, &acme(), carol()).unwrap_err();
+    let twice = seats::add_seat_in(&alice.node, &acme(), carol(), in_ops()).unwrap_err();
     assert_eq!(twice.kind, ErrorKind::Conflict);
-    let as_member = seats::add_seat(
+    let as_member = seats::add_seat_in(
         &alice.node,
         &acme(),
-        Seat {
-            id: id("bob"),
-            ..carol()
-        },
+        carol_with(|seat| seat.id = id("bob")),
+        in_ops(),
     )
     .unwrap_err();
     assert_eq!(as_member.kind, ErrorKind::Conflict);
@@ -176,28 +183,19 @@ async fn an_id_is_used_once_among_members_seats_and_external_parties() {
 async fn the_definitions_own_rules_refuse_a_version_and_name_the_id() {
     let (alice, _) = org().await;
     let before = current(&alice).digest();
-    let in_sales = seats::add_seat(
-        &alice.node,
-        &acme(),
-        Seat {
-            department: Some(id("sales")),
-            ..carol()
-        },
-    )
-    .unwrap_err();
+    let in_sales =
+        seats::add_seat_in(&alice.node, &acme(), carol(), Some(id("sales"))).unwrap_err();
     assert_eq!(in_sales.kind, ErrorKind::BadRequest);
     assert!(
         in_sales.message.contains("carol") && in_sales.message.contains("sales"),
         "{}",
         in_sales.message
     );
-    let stranger = seats::add_seat(
+    let stranger = seats::add_seat_in(
         &alice.node,
         &acme(),
-        Seat {
-            relays: vec![id("zed")],
-            ..carol()
-        },
+        carol_with(|seat| seat.relays = vec![id("zed")]),
+        in_ops(),
     )
     .unwrap_err();
     assert!(
@@ -222,7 +220,7 @@ async fn the_definitions_own_rules_refuse_a_version_and_name_the_id() {
 #[tokio::test]
 async fn a_seat_or_an_external_party_can_be_removed_and_one_that_is_not_there_is_not_found() {
     let (alice, _) = org().await;
-    seats::add_seat(&alice.node, &acme(), carol()).unwrap();
+    seats::add_seat_in(&alice.node, &acme(), carol(), in_ops()).unwrap();
     seats::add_external(&alice.node, &acme(), erin()).unwrap();
     let doc = seats::remove_seat(&alice.node, &acme(), &id("carol")).unwrap();
     assert!(doc.body.seats.is_empty() && !doc.body.externals.is_empty());
@@ -241,7 +239,7 @@ async fn a_seat_or_an_external_party_can_be_removed_and_one_that_is_not_there_is
 #[tokio::test]
 async fn a_department_that_still_holds_a_seat_is_not_removed() {
     let (alice, _) = org().await;
-    seats::add_seat(&alice.node, &acme(), carol()).unwrap();
+    seats::add_seat_in(&alice.node, &acme(), carol(), in_ops()).unwrap();
     let refused = departments::remove(&alice.node, &acme(), &id("ops")).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict);
     assert!(
@@ -277,7 +275,7 @@ async fn a_node_that_does_not_list_the_capability_holds_the_version_back() {
         .save_peer_abouts(&acme(), &BTreeMap::from([(bob.url(), entry)]))
         .unwrap();
 
-    let refused = seats::add_seat(&alice.node, &acme(), carol()).unwrap_err();
+    let refused = seats::add_seat_in(&alice.node, &acme(), carol(), in_ops()).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict);
     assert!(refused.message.contains("orgSeats"), "{}", refused.message);
     assert!(refused.message.contains(&bob.url()), "{}", refused.message);
@@ -296,24 +294,20 @@ async fn a_new_label_or_ask_about_text_that_could_reorder_a_line_is_refused_for_
     };
 
     refuse(
-        seats::add_seat(
+        seats::add_seat_in(
             &alice.node,
             &acme(),
-            Seat {
-                label: "Carol\u{202E}x".into(),
-                ..carol()
-            },
+            carol_with(|seat| seat.label = "Carol\u{202E}x".into()),
+            in_ops(),
         )
         .unwrap_err(),
     );
     refuse(
-        seats::add_seat(
+        seats::add_seat_in(
             &alice.node,
             &acme(),
-            Seat {
-                ask_about: vec!["budget approval".into(), hidden.into()],
-                ..carol()
-            },
+            carol_with(|seat| seat.ask_about = vec!["budget approval".into(), hidden.into()]),
+            in_ops(),
         )
         .unwrap_err(),
     );
@@ -341,7 +335,7 @@ async fn a_new_label_or_ask_about_text_that_could_reorder_a_line_is_refused_for_
     );
     assert_eq!(current(&alice).body.version, version, "nothing was signed");
 
-    seats::add_seat(&alice.node, &acme(), carol()).unwrap();
+    seats::add_seat_in(&alice.node, &acme(), carol(), in_ops()).unwrap();
     let change = SeatChange {
         ask_about: Some(vec![hidden.into()]),
         ..SeatChange::default()

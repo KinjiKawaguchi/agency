@@ -1,0 +1,13 @@
+//! In-memory test doubles, one file per port they fake: a clock that moves only when told to and counting randomness, a delivery
+//! source, a team runtime, a journal and notifiers, and root and sequencer keys.
+mod clock;
+mod delivery;
+mod keys;
+mod notifier;
+mod runtime;
+
+pub use clock::{CountingRandom, ManualClock};
+pub use delivery::{MemoryDelivery, MemoryDeliveryState};
+pub use keys::{MemoryRootKeys, MemorySequencerKeys};
+pub use notifier::{MemoryNotifier, MemoryNotifierState, NoJournal, NoNotifier};
+pub use runtime::{MemoryRuntime, MemoryRuntimeState};

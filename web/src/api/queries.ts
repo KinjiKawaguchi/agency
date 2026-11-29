@@ -1,3 +1,4 @@
+import { isStillReading } from './stillReading'
 import { HOURS_UP_TO_DAYS } from './metricsApi'
 import { infiniteQueryOptions, queryOptions, useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { ApiError, type ApiClient } from './client'
@@ -80,11 +81,39 @@ export const orgDefinitionQuery = (api: ApiClient, org: string) =>
 export const usageQuery = (api: ApiClient, org: string, team: string, days: number) =>
   queryOptions({ queryKey: ['usage', org, team, days], queryFn: () => api.usage(org, team, days), staleTime: 2 * POLL_MS })
 
+/** How soon the evaluation asks again while a team is still being read. */
+export const READING_AGAIN_MS = 5_000
+
 export const evaluationQuery = (api: ApiClient, org: string, days: number) =>
-  queryOptions({ queryKey: ['evaluation', org, days], queryFn: () => api.evaluation(org, days), staleTime: 2 * POLL_MS })
+  queryOptions({
+    queryKey: ['evaluation', org, days],
+    queryFn: () => api.evaluation(org, days),
+    staleTime: 2 * POLL_MS,
+    // A team the node is still reading is asked for again by itself, until its numbers are in.
+    refetchInterval: (query) => (query.state.data?.unavailable?.some((one) => isStillReading(one.reason)) === true ? (typeof query.meta?.evaluationReadingMs === 'number' ? query.meta.evaluationReadingMs : READING_AGAIN_MS) : false),
+  })
 
 /** An org's members, devices, open seats and what waits for the root key: the owner's. */
 export const membersQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['members', org], queryFn: () => api.orgMembers(org), staleTime: 2 * POLL_MS })
+/** An org's chart of people and agents, as the node works it out. */
+export const orgChartQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['org-chart', org], queryFn: () => api.orgChart(org), staleTime: 2 * POLL_MS })
+
+/** What every read of the owner's conversations with agents is keyed under. */
+export const CONVERSATIONS_KEY = ['conversations'] as const
+
+/** The agents the account may talk to. */
+export const conversationsQuery = (api: ApiClient) => queryOptions({ queryKey: CONVERSATIONS_KEY, queryFn: () => api.conversations(), staleTime: 5_000 })
+
+/** One conversation. Read again soon after a change and less often when quiet, while its page is open (`refetchInterval` is the page's). */
+export const conversationQuery = (api: ApiClient, org: string, team: string, talkWith: string) =>
+  queryOptions({ queryKey: [...CONVERSATIONS_KEY, org, team, talkWith], queryFn: () => api.conversation(org, team, talkWith), staleTime: 2_000 })
+
+/** What every read of the owner's tickets is keyed under, so that a decision that changes one makes them all read again. */
+export const TICKETS_KEY = ['tickets'] as const
+
+/** The owner's tickets of an org: every team's epics and tickets. The node keeps each team's answer for a minute, so a read more often asks nothing new. */
+export const ticketsQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: [...TICKETS_KEY, org], queryFn: () => api.orgTickets(org), staleTime: 60_000 })
+
 /** How many entries of an org's history one read asks for: the node's own default, so a page is what the node gives when asked for none. */
 export const HISTORY_PAGE = 200
 

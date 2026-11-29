@@ -73,6 +73,7 @@ fn node_of(account: &str) -> Fixture {
         notifier: Arc::new(NoNotifier),
         journal: Arc::new(agency_adapters::memory::NoJournal),
         root_keys: Arc::new(agency_adapters::memory::MemoryRootKeys::default()),
+        sequencer_keys: Arc::new(agency_adapters::memory::MemorySequencerKeys::default()),
     };
     Fixture {
         node: Node::open(ports, key).unwrap(),
@@ -109,13 +110,7 @@ where
 }
 
 fn carol_seat() -> Seat {
-    Seat {
-        id: id("carol"),
-        label: "Carol (finance)".into(),
-        department: None,
-        ask_about: vec![],
-        relays: vec![id("alice")],
-    }
+    Seat::new(id("carol"), "Carol (finance)").with_relays(vec![id("alice")])
 }
 
 #[tokio::test]

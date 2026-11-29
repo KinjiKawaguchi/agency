@@ -43,6 +43,7 @@ async fn a_node_keeps_the_origins_it_was_configured_with_at_each_start_and_the_l
             notifier: Arc::new(NoNotifier),
             journal: Arc::new(agency_adapters::memory::NoJournal),
             root_keys: Arc::new(agency_adapters::memory::MemoryRootKeys::default()),
+            sequencer_keys: Arc::new(agency_adapters::memory::MemorySequencerKeys::default()),
         };
         Node::open(ports, data.load_key().unwrap()).unwrap()
     };
@@ -125,6 +126,7 @@ async fn a_file_of_origins_that_cannot_be_read_is_left_as_it_is_said_once_and_on
         notifier: Arc::new(NoNotifier),
         journal: said.clone(),
         root_keys: Arc::new(agency_adapters::memory::MemoryRootKeys::default()),
+        sequencer_keys: Arc::new(agency_adapters::memory::MemorySequencerKeys::default()),
     };
     let node = Node::open(ports, data.load_key().unwrap()).unwrap();
 

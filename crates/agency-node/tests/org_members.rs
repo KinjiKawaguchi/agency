@@ -36,22 +36,20 @@ async fn read(running: &Running) -> (u16, Value) {
 
 /// Carol also has a browser (a P-256 key), and the org has a seat and an external party.
 fn fill_the_org(alice: &Running) {
-    let browser = Device {
-        id: id("browser"),
-        label: "Firefox".into(),
-        public_key: browser_key(),
-        added_at: Timestamp::parse(&alice.node.now_text()).unwrap(),
-    };
+    let browser = Device::new(
+        id("browser"),
+        "Firefox".into(),
+        browser_key(),
+        Timestamp::parse(&alice.node.now_text()).unwrap(),
+    );
     orgs::amend(&alice.node, &id("acme"), |body| {
         let carol = body.people.iter_mut().find(|one| one.id == id("carol"));
         carol.unwrap().devices.push(browser);
-        body.seats.push(Seat {
-            id: id("dan"),
-            label: "Dan (finance)".into(),
-            department: None,
-            ask_about: vec!["invoices".into()],
-            relays: vec![id("carol")],
-        });
+        body.seats.push(
+            Seat::new(id("dan"), "Dan (finance)")
+                .with_ask_about(vec!["invoices".into()])
+                .with_relays(vec![id("carol")]),
+        );
         body.externals.push(External {
             id: id("erin"),
             label: "Erin (outside counsel)".into(),

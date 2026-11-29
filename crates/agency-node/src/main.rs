@@ -18,13 +18,18 @@ mod metrics_cli;
 mod org_cli;
 mod outcome_cli;
 mod peer_cli;
+mod prompt;
 mod recovery_cli;
 mod root_sign_cli;
 mod seat_cli;
 mod seen_cli;
 mod serve_cli;
 mod status_cli;
+mod talk_check_cli;
 mod team_cli;
+mod unit_cli;
+mod unit_holder_cli;
+mod unit_key_cli;
 
 use agency_adapters::files::DataDir;
 use agency_node::Overrides;
@@ -55,12 +60,30 @@ enum Command {
     DeptAdd(dept_cli::DeptAdd),
     DeptSet(dept_cli::DeptSet),
     DeptRemove(dept_cli::DeptRemove),
+    OrgShape(unit_cli::OrgShape),
+    OrgApply(unit_cli::OrgApply),
+    UnitAdd(unit_cli::UnitAdd),
+    UnitSet(unit_cli::UnitSet),
+    UnitRemove(unit_cli::UnitRemove),
+    AgentAdd(unit_cli::AgentAdd),
+    AgentSet(unit_cli::AgentSet),
+    AgentRemove(unit_cli::AgentRemove),
+    OrgHead(unit_cli::OrgHead),
+    SequencerKeySet(unit_key_cli::SequencerKeySet),
+    UnitKeySet(unit_key_cli::UnitKeySet),
+    UnitKeyRemove(unit_key_cli::UnitKeyRemove),
+    UnitKeySuspend(unit_key_cli::UnitKeySuspend),
+    /// Lets the root's node mark what a suspended unit's key signs again
+    UnitKeyResume(unit_key_cli::UnitKeySuspend),
+    UnitKeyCreate(unit_holder_cli::UnitKeyCreate),
+    UnitApply(unit_holder_cli::UnitApply),
     Directory(directory_cli::DirectoryArgs),
     SeatAdd(seat_cli::SeatAdd),
     SeatSet(seat_cli::SeatSet),
     SeatRemove(seat_cli::SeatRemove),
     Audit(audit_cli::Audit),
     MemberRemove(member_cli::MemberRemove),
+    MemberSet(member_cli::MemberSet),
     GuestRemove(member_cli::GuestRemove),
     Guests(member_cli::Guests),
     SeatMerge(seat_cli::SeatMerge),
@@ -97,6 +120,7 @@ enum Command {
     Sync,
     /// Shows this node: its account, orgs, hosted teams, and outbox
     Status,
+    TalkCheck(talk_check_cli::TalkCheck),
     /// Tells the program that launches agent sessions which funding source to run on (reads no key)
     Funding {
         #[command(subcommand)]
@@ -167,12 +191,29 @@ async fn run(cli: Cli) -> Result<()> {
         Command::DeptAdd(args) => dept_cli::dept_add(&node, args)?,
         Command::DeptSet(args) => dept_cli::dept_set(&node, args)?,
         Command::DeptRemove(args) => dept_cli::dept_remove(&node, args)?,
+        Command::OrgShape(args) => unit_cli::org_shape(&node, args).await?,
+        Command::OrgApply(args) => unit_cli::org_apply(&node, args)?,
+        Command::UnitAdd(args) => unit_cli::unit_add(&node, args)?,
+        Command::UnitSet(args) => unit_cli::unit_set(&node, args)?,
+        Command::UnitRemove(args) => unit_cli::unit_remove(&node, args)?,
+        Command::AgentAdd(args) => unit_cli::agent_add(&node, args)?,
+        Command::AgentSet(args) => unit_cli::agent_set(&node, args)?,
+        Command::AgentRemove(args) => unit_cli::agent_remove(&node, args)?,
+        Command::OrgHead(args) => unit_cli::org_head(&node, args)?,
+        Command::SequencerKeySet(args) => unit_key_cli::sequencer_key_set(&node, args)?,
+        Command::UnitKeySet(args) => unit_key_cli::unit_key_set(&node, args)?,
+        Command::UnitKeyRemove(args) => unit_key_cli::unit_key_remove(&node, args)?,
+        Command::UnitKeySuspend(args) => unit_key_cli::unit_key_suspend(&node, args, true)?,
+        Command::UnitKeyResume(args) => unit_key_cli::unit_key_suspend(&node, args, false)?,
+        Command::UnitKeyCreate(args) => unit_holder_cli::unit_key_create(&node, args)?,
+        Command::UnitApply(args) => unit_holder_cli::unit_apply(&node, args).await?,
         Command::Directory(args) => directory_cli::run(&node, args)?,
         Command::SeatAdd(args) => seat_cli::seat_add(&node, args)?,
         Command::SeatSet(args) => seat_cli::seat_set(&node, args)?,
         Command::SeatRemove(args) => seat_cli::seat_remove(&node, args)?,
         Command::Audit(args) => audit_cli::audit(&node, args)?,
         Command::MemberRemove(args) => member_cli::member_remove(&node, args)?,
+        Command::MemberSet(args) => member_cli::member_set(&node, args)?,
         Command::GuestRemove(args) => member_cli::guest_remove(&node, args)?,
         Command::Guests(args) => member_cli::guests(&node, args)?,
         Command::SeatMerge(args) => seat_cli::seat_merge(&node, args)?,
@@ -205,7 +246,8 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Decide(args) => decide_cli::decide(&node, &cli_data, args).await?,
         Command::DeviceAdd(args) => device_cli::device_add(&node, &cli_data, args).await?,
         Command::Sync => status_cli::sync(&node).await?,
-        Command::Status => status_cli::status(&node, &cli_data),
+        Command::Status => status_cli::status(&node, &cli_data).await,
+        Command::TalkCheck(args) => talk_check_cli::talk_check(&node, &cli_data, args).await?,
         Command::Export(args) => agency_node::export::run(&node, args)?,
         Command::Serve => serve_cli::serve(opened).await?,
     }

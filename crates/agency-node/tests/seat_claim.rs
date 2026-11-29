@@ -33,14 +33,10 @@ async fn org_with_a_seat() -> (Running, Memory) {
         head: None,
     };
     departments::add(&alice.node, &acme, ops).unwrap();
-    let carol = Seat {
-        id: id("carol"),
-        label: "Carol (finance)".into(),
-        department: Some(id("ops")),
-        ask_about: vec!["invoices".into()],
-        relays: vec![id("alice")],
-    };
-    seats::add_seat(&alice.node, &acme, carol).unwrap();
+    let carol = Seat::new(id("carol"), "Carol (finance)")
+        .with_ask_about(vec!["invoices".into()])
+        .with_relays(vec![id("alice")]);
+    seats::add_seat_in(&alice.node, &acme, carol, Some(id("ops"))).unwrap();
     alice
         .node
         .update_config(|config| {
@@ -131,7 +127,7 @@ async fn whoever_joins_with_a_claim_link_takes_the_seat_its_department_and_what_
     assert!(body.seats.is_empty(), "the seat is gone");
     let cara = body.member(&id("cara")).unwrap();
     assert_eq!(cara.formerly, [id("carol")]);
-    assert_eq!(cara.department, Some(id("ops")));
+    assert_eq!(body.unit_of(cara), Some(id("ops")));
     assert_eq!(cara.ask_about, ["invoices"]);
     assert_eq!(cara.role, Role::Member);
     assert!(body.validate().is_ok());
@@ -247,7 +243,7 @@ async fn a_member_who_was_in_the_org_already_takes_a_seat_by_merging_it() {
     let member = body.member(&id("bob")).unwrap();
     assert_eq!(member.formerly, [id("carol")]);
     assert_eq!(member.ask_about, ["invoices"]);
-    assert_eq!(member.department, None, "their department stays theirs");
+    assert_eq!(body.unit_of(member), None, "their department stays theirs");
 
     let key = device(&bob).await;
     assert_eq!(
@@ -278,13 +274,7 @@ async fn merging_a_seat_that_is_not_there_or_into_one_who_is_not_a_member_is_ref
 async fn the_id_of_a_seat_that_was_taken_is_not_free_for_another() {
     let (alice, _) = org_with_a_seat().await;
     let _cara = joined_as_carol(&alice).await;
-    let again = Seat {
-        id: id("carol"),
-        label: "Another Carol".into(),
-        department: None,
-        ask_about: vec![],
-        relays: vec![],
-    };
+    let again = Seat::new(id("carol"), "Another Carol");
     let error = seats::add_seat(&alice.node, &id("acme"), again).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict);
 }

@@ -17,6 +17,7 @@ use agency_proto::{
 pub mod device_vectors;
 pub mod org_vectors;
 pub mod read_vectors;
+pub mod unit_key_vectors;
 
 pub fn id(raw: &str) -> Id {
     Id::parse(raw).unwrap()
@@ -37,19 +38,15 @@ pub fn genesis(root: &AccountKey) -> SignedOrg {
         parent: None,
         head: Some(id("owner")),
     }])
-    .with_people(vec![Person::new(
-        id("owner"),
-        "Alice",
-        id("alice"),
-        root.public(),
-    )
-    .with_department(Some(id("dev")))])
     .with_teams(vec![TeamPlace::new(
         id("app"),
         "app",
         "https://alice.example",
     )
     .with_department(Some(id("dev")))]);
+    let owner = Person::new(id("owner"), "Alice", id("alice"), root.public());
+    let owner = body.person_in(owner, Some(id("dev")));
+    let body = body.with_people(vec![owner]);
     Signed::sign(Kind::Org, body, id("alice"), root).unwrap()
 }
 
@@ -76,6 +73,43 @@ pub fn envelope(at: &str) -> Envelope {
         },
         account: id("alice"),
         at: at.into(),
+    }
+}
+
+/// A decision that sets a ticket's priority: the ticket's target, the priority as the choice, and no text.
+pub fn prioritize_envelope() -> Envelope {
+    let mut body = envelope(AT);
+    body.id = EnvelopeId::try_from("0f1e2d3c4b5a69788796a5b4c3d2e1f0".to_owned()).unwrap();
+    body.kind = EnvelopeKind::Prioritize;
+    body.target = "app#12".into();
+    body.payload = Payload {
+        text: String::new(),
+        choice: Some("high".into()),
+    };
+    body
+}
+
+/// A member's message to an agent: text in two lines, Japanese, an emoji and quotes, as a phone sends it.
+pub fn message() -> agency_proto::Message {
+    agency_proto::Message {
+        id: EnvelopeId::try_from("a0b1c2d3e4f5061728394a5b6c7d8e9f".to_owned()).unwrap(),
+        org: id("acme"),
+        team: id("app"),
+        to: "lead".into(),
+        text: "サインインの画面はどこまで進みましたか 🙏\n\"急ぎ\"ではありません".into(),
+        in_reply_to: None,
+        account: id("alice"),
+        at: AT.into(),
+    }
+}
+
+/// A message that answers one of the agent's replies.
+pub fn message_with_reply() -> agency_proto::Message {
+    agency_proto::Message {
+        id: EnvelopeId::try_from("0123456789abcdef0123456789abcdef".to_owned()).unwrap(),
+        text: "Yes, ship it after the review.".into(),
+        in_reply_to: Some("r-7f3a".into()),
+        ..message()
     }
 }
 

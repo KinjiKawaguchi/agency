@@ -1,6 +1,6 @@
 // A decision the owner made and the node has not yet taken: the signed envelope, kept until the node says it has it. It is made once,
 // when the owner decides, and sent as many times as it takes: always the same envelope with the same id, which the node keeps once.
-import type { Envelope, Signed } from '../api/clientApi'
+import type { Envelope, Message, Signed } from '../api/clientApi'
 
 /** Where a kept decision stands: on its way, waiting for the next try, or stopped for a reason that will not change by itself. */
 export type Phase = 'sending' | 'retrying' | 'failed'
@@ -11,8 +11,16 @@ export interface DecisionDraft {
   choice: string | null
 }
 
-export interface OutboxEntry {
-  /** The envelope's id: the same for every try, and what the node knows the decision by. */
+/** What a kept entry is. What differs between the kinds (how it is sent, what discarding gives back, the words of a refusal) is in `kinds.ts`, one place for each kind. */
+export type EntryKind = 'answer' | 'priority' | 'message'
+
+export const ENTRY_KINDS: readonly EntryKind[] = ['answer', 'priority', 'message']
+
+/** The kind of a decision kept without one: a `prioritize` envelope sets a ticket's priority, every other envelope answers a request. */
+export const kindOfEnvelope = (envelope: Signed<Envelope>): 'answer' | 'priority' => (envelope.body.kind === 'prioritize' ? 'priority' : 'answer')
+
+interface EntryBase {
+  /** The signed document's id: the same for every try, and what the node knows it by. */
   id: string
   org: string
   team: string
@@ -24,8 +32,7 @@ export interface OutboxEntry {
   chosenLabel?: string
   text: string
   draft: DecisionDraft
-  envelope: Signed<Envelope>
-  /** The notes the node keeps in its log with the envelope. */
+  /** The notes the node keeps in its log with a decision's envelope. */
   title?: string
   choiceLabel?: string
   createdAt: string
@@ -36,7 +43,38 @@ export interface OutboxEntry {
   nextAt?: string
   /** Why the last try did not take, as the node (or the browser) said it. */
   reason?: string
+  /** The HTTP status of the refusal that stopped it, when the node gave one: the words of some decisions are chosen by it. */
+  status?: number
 }
+
+/** A decision: an answer to a request, or a ticket's priority. */
+export interface KeptDecision extends EntryBase {
+  kind: 'answer' | 'priority'
+  envelope: Signed<Envelope>
+}
+
+/**
+ * A message to an agent: the signed message, kept until the node has it, and what the conversation needs to say whose it is (the agent's `talkWith` and label as the
+ * owner saw them) and to give the words back to its composer if it is discarded. It answers no request, so it keeps nothing off the desk: its `itemKey` is its own.
+ */
+export interface KeptMessage extends EntryBase {
+  kind: 'message'
+  signed: Signed<Message>
+  talkWith: string
+  agentLabel: string
+}
+
+export type OutboxEntry = KeptDecision | KeptMessage
+
+/** The key of a message entry: what it is filed under, which no request has. */
+export const messageKey = (org: string, team: string, id: string): string => `message:${org}:${team}:${id}`
+
+/** Whether the entry is a message to the conversation of `talkWith` in the team: the conversation shows it until the node has taken it. */
+export const isMessageIn = (entry: OutboxEntry, org: string, team: string, talkWith: string): entry is KeptMessage =>
+  entry.kind === 'message' && entry.org === org && entry.team === team && entry.talkWith === talkWith
+
+/** The key of a decision that sets a ticket's priority: `itemKey` of its entry, and what the log's entry of it is matched by. A request's key never starts with `priority:`. */
+export const priorityKey = (org: string, team: string, target: string): string => `priority:${org}:${team}:${target}`
 
 /** The wait before try number `attempts` + 1, in milliseconds: 5 seconds, 15 seconds, a minute, 5 minutes, and 5 minutes after that. */
 export const BACKOFF_MS: readonly number[] = [5_000, 15_000, 60_000, 300_000]
@@ -44,7 +82,7 @@ export const BACKOFF_MS: readonly number[] = [5_000, 15_000, 60_000, 300_000]
 export const backoffMs = (attempts: number): number => BACKOFF_MS[Math.min(Math.max(attempts, 1), BACKOFF_MS.length) - 1] ?? 300_000
 
 /** How a try that did not take ends: it is tried again, it stops for good, or all sending waits for the sign-in. */
-export type Failure = { kind: 'retry'; reason: string; retryAfterMs?: number } | { kind: 'stop'; reason: string } | { kind: 'sign-in' }
+export type Failure = { kind: 'retry'; reason: string; retryAfterMs?: number } | { kind: 'stop'; reason: string; status?: number } | { kind: 'sign-in' }
 
 /** HTTP statuses that are tried again: the node or the way to it was busy, not a refusal. */
 const RETRIED_STATUSES: readonly number[] = [408, 425, 429]
@@ -57,19 +95,20 @@ export function classify(failure: { status?: number; message: string; isNetwork?
     const retryAfterMs = failure.retryAfterSeconds === undefined ? undefined : Math.min(failure.retryAfterSeconds, 3600) * 1000
     return { kind: 'retry', reason: failure.message, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) }
   }
-  return { kind: 'stop', reason: failure.message }
+  return { kind: 'stop', reason: failure.message, ...(status === undefined ? {} : { status }) }
 }
 
 /** The entry after a try that ended: waiting for the next, or stopped. A refusal that will not change gives `failed`; "Send again" starts it over. */
 export function afterFailure(entry: OutboxEntry, failure: Failure, now: number): OutboxEntry {
   if (failure.kind === 'sign-in') return { ...entry, phase: 'sending' }
   const attempts = entry.attempts + 1
-  if (failure.kind === 'stop') return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason }
+  if (failure.kind === 'stop') return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason, ...(failure.status === undefined ? {} : { status: failure.status }) }
   const wait = failure.retryAfterMs === undefined ? backoffMs(attempts) : Math.max(failure.retryAfterMs, backoffMs(attempts))
-  return { ...entry, attempts, phase: 'retrying', nextAt: new Date(now + wait).toISOString(), reason: failure.reason }
+  return { ...withoutNext(entry), attempts, phase: 'retrying', nextAt: new Date(now + wait).toISOString(), reason: failure.reason }
 }
 
-const withoutNext = ({ nextAt: _nextAt, ...rest }: OutboxEntry): OutboxEntry => rest
+/** The entry without what a try that ended left: its next time and the status that stopped it. */
+const withoutNext = ({ nextAt: _nextAt, status: _status, ...rest }: OutboxEntry): OutboxEntry => rest
 
 /** "Send again": the same envelope, at once, whatever the wait was. */
 export const sendAgain = (entry: OutboxEntry): OutboxEntry => ({ ...withoutNext(entry), phase: 'sending' })

@@ -2,14 +2,15 @@
 //! here, on the node's terminal, after the person compares pairing codes. Later devices are added by
 //! one of the person's devices: from a client, or here with the CLI device once it is added.
 use agency_adapters::files::DataDir;
-use agency_core::devices::{add_device, pending_requests, request_device, Added, DeviceSigner};
+use agency_core::devices::{
+    add_device_kept, pending_requests, request_device, Added, DeviceSigner,
+};
 use agency_core::Node;
 use agency_proto::client::{DeviceChangeOutcome, DeviceRequestInput};
 use agency_proto::org::printable;
-use agency_proto::{AccountKey, Id, PublicKey};
+use agency_proto::{AccountKey, Id};
 use anyhow::{bail, Result};
 use clap::Args;
-use std::io::Write;
 
 /// Adds a device that asked through the web client, after you compare its pairing code. With --cli,
 /// adds this terminal's own device, which `decide` signs with. The account key adds only your first
@@ -50,13 +51,6 @@ impl CliDevice {
     }
 }
 
-fn ask(question: &str) -> bool {
-    print!("{question} [y/N] ");
-    let _ = std::io::stdout().flush();
-    let mut answer = String::new();
-    std::io::stdin().read_line(&mut answer).is_ok() && answer.trim().eq_ignore_ascii_case("y")
-}
-
 fn describe(label: &str, outcome: DeviceChangeOutcome, message: Option<String>) -> String {
     match outcome {
         DeviceChangeOutcome::Applied => format!("{label} added (this node holds the root key)"),
@@ -72,16 +66,11 @@ fn describe(label: &str, outcome: DeviceChangeOutcome, message: Option<String>) 
     }
 }
 
-/// Adds a device in every org the account belongs to, and says what happened in each. Returns whether
-/// some org needs one of the account's other devices to add it.
-async fn add_and_report(
-    node: &Node,
-    label: &str,
-    key: &PublicKey,
-    cli: Option<&DeviceSigner<'_>>,
-) -> bool {
+/// Says what adding the device `label` did in each org. Returns whether some org needs one of the account's other
+/// devices to add it.
+fn report(label: &str, added: Vec<(Id, Added)>) -> bool {
     let mut needs_device = false;
-    for (org, outcome) in add_device(node, label, key, cli).await {
+    for (org, outcome) in added {
         match outcome {
             Added::Done(result) => {
                 println!(
@@ -116,10 +105,20 @@ async fn add_cli_device(node: &Node, data: &DataDir) -> Result<()> {
         public.device_id(),
         public.pairing_code()
     );
-    if add_and_report(node, "CLI", &public, None).await {
+    // The CLI keeps its key in a file, and says so.
+    let added = add_device_kept(
+        node,
+        "CLI",
+        &public,
+        Some(agency_proto::Custody::File),
+        None,
+    )
+    .await;
+    if report("CLI", added) {
         let input = DeviceRequestInput {
             label: "CLI".into(),
             public_key: public.clone(),
+            custody: Some(agency_proto::Custody::File),
         };
         request_device(node, input)?;
         println!(
@@ -146,8 +145,11 @@ async fn add_requested_device(node: &Node, data: &DataDir) -> Result<()> {
             agency_proto::org::printable(&request.label),
             request.pairing_code
         );
-        if ask(&question) {
-            add_and_report(node, &request.label, &request.public_key, signer.as_ref()).await;
+        if crate::prompt::confirm(&question) {
+            report(
+                &request.label,
+                agency_core::devices::add_requested_device(node, request, signer.as_ref()).await,
+            );
         }
     }
     Ok(())

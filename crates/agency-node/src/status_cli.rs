@@ -1,13 +1,13 @@
 //! `agency status` and `sync`: what this node is and holds, and one pass of what it does in the background;
 //! and the warnings about teams placed elsewhere, which `serve` also writes to the log.
-use crate::{dept_cli, kpi_cli, peer_cli, seat_cli, seen_cli};
+use crate::{dept_cli, kpi_cli, peer_cli, seat_cli, seen_cli, unit_cli};
 use agency_adapters::files::DataDir;
 use agency_core::invites::{finish_joins, Joined};
 use agency_core::outbox::{deliver_due, pending};
 use agency_core::{orgs, Node};
 use anyhow::Result;
 
-pub fn status(node: &Node, data: &DataDir) {
+pub async fn status(node: &Node, data: &DataDir) {
     let releases = agency_adapters::runtime_releases::read(data);
     let config = node.config();
     println!(
@@ -41,13 +41,28 @@ pub fn status(node: &Node, data: &DataDir) {
         } else {
             "replica"
         };
+        let node_accounts: Vec<&str> = doc
+            .body
+            .people
+            .iter()
+            .filter(|one| one.is_node())
+            .map(|one| one.id.as_str())
+            .collect();
+        let hosts = if node_accounts.is_empty() {
+            String::new()
+        } else {
+            format!(
+                ", accounts that only host teams: {}",
+                node_accounts.join(", ")
+            )
+        };
         println!(
-            "Org {} ({}), version {}, {}, people: {}, teams: {}",
+            "Org {} ({}), version {}, {}, people: {}{hosts}, teams: {}",
             doc.body.org,
             agency_proto::org::printable(&doc.body.label),
             doc.body.version,
             role,
-            doc.body.people.len(),
+            doc.body.people.len() - node_accounts.len(),
             doc.body
                 .teams()
                 .map(|t| format!("{}@{}", t.id, t.node))
@@ -87,6 +102,7 @@ pub fn status(node: &Node, data: &DataDir) {
             .chain(kpi_cli::kpi_lines(&doc.body))
             .chain(seat_cli::seat_lines(&doc.body))
             .chain(peer_cli::peer_lines(node, &doc.body.org))
+            .chain(lead_lines(node, &doc.body).await)
         {
             println!("{line}");
         }
@@ -119,6 +135,9 @@ pub fn status(node: &Node, data: &DataDir) {
             team.runtime.command.join(" "),
             agency_adapters::runtime_releases::say(&releases, &team.org, &team.team)
         );
+        if let Some(problem) = team.talk_problem() {
+            println!("  Messages to its agents are off: {problem}");
+        }
     }
     warn_misplaced(node, |line| println!("{line}"));
     warn_unknown_addressees(node, |line| println!("{line}"));
@@ -130,6 +149,23 @@ pub fn status(node: &Node, data: &DataDir) {
             parcel.attempts,
             parcel.last_error.unwrap_or_default()
         );
+    }
+}
+
+/// Where a hosted team's runtime differs from who the org names for the unit, for an org written in units. The chart
+/// holds the comparison; a runtime that does not answer in time says nothing here.
+async fn lead_lines(node: &Node, body: &agency_proto::OrgDefinition) -> Vec<String> {
+    let has_team_here = body.is_in_units()
+        && body
+            .teams()
+            .any(|team| node.hosted(&body.org, &team.id).is_some());
+    if !has_team_here {
+        return vec![];
+    }
+    let asked = agency_core::org_chart::org_chart(node, &body.org);
+    match tokio::time::timeout(std::time::Duration::from_secs(10), asked).await {
+        Ok(Ok(chart)) => unit_cli::lead_lines(&chart),
+        _ => vec![],
     }
 }
 
@@ -162,6 +198,17 @@ pub fn warn_unknown_addressees(node: &Node, write: impl Fn(String)) {
         write(format!(
             "team {}/{}: the people entry \"{}\" names {}, who is not a member, seat, or external party of org {}, so a request addressed to {} is answered by no one",
             unknown.org, unknown.team, unknown.name, unknown.id, unknown.org, unknown.name
+        ));
+    }
+    for (org, team, owner) in orgs::teams_owned_by_node_accounts(node) {
+        write(format!(
+            "team {org}/{team}: its owner {owner} is an account of org {org} that only hosts teams, which signs no decision, so the requests that go to the owner are answered by no one"
+        ));
+    }
+    for silent in orgs::addressees_that_sign_nothing(node) {
+        write(format!(
+            "team {}/{}: the people entry \"{}\" names {}, an agent or an account of org {} that only hosts teams, which signs no decision, so a request addressed to {} goes to the team's owner",
+            silent.org, silent.team, silent.name, silent.id, silent.org, silent.name
         ));
     }
 }

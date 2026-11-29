@@ -8,7 +8,9 @@ use crate::devices::DeviceSigner;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs;
+use crate::peer_features::refusal_for_lacking;
 use crate::views::{is_addressed_to, remote_addressed_party, Reader};
+use agency_proto::about::Capability;
 use agency_proto::client::RelayedFor;
 use agency_proto::device::envelope_signer;
 use agency_proto::org::{SignedOrg, TeamPlace};
@@ -50,7 +52,28 @@ pub(crate) fn check_signed(
         .team(team)
         .ok_or_else(|| Error::not_found("not found"))?
         .clone();
+    refuse_for_lacking_node(node, org, team, &place, envelope.kind)?;
     Ok((doc, place))
+}
+
+/// A `prioritize` for a team on another node that this node has read recently and found without the
+/// capability `prioritize` is refused here, with the release the node runs, instead of being queued for a
+/// node that would refuse it. A node never read, or not read lately, says nothing, and the envelope is sent.
+fn refuse_for_lacking_node(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    place: &TeamPlace,
+    kind: EnvelopeKind,
+) -> Result<()> {
+    if kind != EnvelopeKind::Prioritize || node.runs_here(org, team) {
+        return Ok(());
+    }
+    let what = "a ticket's priority being set";
+    match refusal_for_lacking(node, org, &place.node, Capability::Prioritize, what) {
+        Some(reason) => Err(Error::bad_request(reason)),
+        None => Ok(()),
+    }
 }
 
 /// Relays a decision signed by one of this node's account's devices to its team, and waits for the answer:

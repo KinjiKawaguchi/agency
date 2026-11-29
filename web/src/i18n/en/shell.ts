@@ -33,6 +33,8 @@ export const nav = {
   devices: 'Devices',
   members: 'Members',
   history: 'History',
+  tickets: 'Tickets',
+  talk: 'Talk',
 } as const
 
 export const settings = {

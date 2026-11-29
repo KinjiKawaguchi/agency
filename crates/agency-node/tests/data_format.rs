@@ -1,5 +1,7 @@
 //! A node that finds data or settings of a newer release says so and stops, and writes nothing into the
 //! directory ("Node data and configuration" in docs/compatibility.md).
+mod common;
+
 use agency_adapters::files::DataDir;
 use agency_core::config::{Account, NodeConfig};
 use agency_core::ports::ConfigStore;
@@ -7,7 +9,11 @@ use agency_node::{open, Overrides};
 use agency_proto::Id;
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::process::Command;
+
+/// A format number no release has written yet.
+fn newer_format() -> String {
+    format!("{}\n", agency_core::data_format::CURRENT + 1)
+}
 use tempfile::TempDir;
 
 /// A data directory as an earlier release left it: an account key and a configuration, and no `format` file.
@@ -57,13 +63,19 @@ fn refusal(data: DataDir) -> String {
 fn data_of_a_newer_format_stops_the_node_and_nothing_is_written() {
     let root = TempDir::new().unwrap();
     let data = data_dir_of(root.path());
-    std::fs::write(data.root().join("format"), "2\n").unwrap();
+    std::fs::write(data.root().join("format"), newer_format()).unwrap();
     let before = contents(data.root());
 
     let message = refusal(data.clone());
 
     assert!(message.contains("newer release"), "{message}");
-    assert!(message.contains("data format 2"), "{message}");
+    assert!(
+        message.contains(&format!(
+            "data format {}",
+            agency_core::data_format::CURRENT + 1
+        )),
+        "{message}"
+    );
     assert!(
         !message.contains(&root.path().display().to_string()),
         "the message names no path: {message}"
@@ -75,7 +87,7 @@ fn data_of_a_newer_format_stops_the_node_and_nothing_is_written() {
 fn the_format_is_read_before_a_key_file_a_newer_release_may_have_changed() {
     let root = TempDir::new().unwrap();
     let data = data_dir_of(root.path());
-    std::fs::write(data.root().join("format"), "2\n").unwrap();
+    std::fs::write(data.root().join("format"), newer_format()).unwrap();
     std::fs::write(data.root().join("account.key"), "a key in a new encoding\n").unwrap();
 
     let message = refusal(data);
@@ -171,11 +183,9 @@ fn a_configuration_that_cannot_be_read_for_another_reason_keeps_its_own_message(
 fn every_command_that_reads_the_directory_refuses_a_newer_format() {
     let root = TempDir::new().unwrap();
     let data = data_dir_of(root.path());
-    std::fs::write(data.root().join("format"), "2\n").unwrap();
+    std::fs::write(data.root().join("format"), newer_format()).unwrap();
     for command in [["logs"].as_slice(), &["metrics"], &["funding", "list"]] {
-        let output = Command::new(env!("CARGO_BIN_EXE_agency"))
-            .arg("--dir")
-            .arg(data.root())
+        let output = common::agency_in(data.root())
             .args(command)
             .output()
             .unwrap();
@@ -190,9 +200,7 @@ fn init_writes_format_1_and_refuses_a_directory_of_a_newer_format() {
     let root = TempDir::new().unwrap();
     let dir = root.path().join("fresh");
     let init = |dir: &Path| {
-        Command::new(env!("CARGO_BIN_EXE_agency"))
-            .arg("--dir")
-            .arg(dir)
+        common::agency_in(dir)
             .args(["init", "--account", "alice", "--label", "Alice"])
             .args(["--url", "http://127.0.0.1:1", "--listen", "127.0.0.1:1"])
             .output()
@@ -204,7 +212,7 @@ fn init_writes_format_1_and_refuses_a_directory_of_a_newer_format() {
 
     let newer = root.path().join("newer");
     std::fs::create_dir(&newer).unwrap();
-    std::fs::write(newer.join("format"), "2\n").unwrap();
+    std::fs::write(newer.join("format"), newer_format()).unwrap();
     let output = init(&newer);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("newer release"));

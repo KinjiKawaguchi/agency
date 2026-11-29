@@ -24,6 +24,49 @@ pub struct MergedCounts {
     pub other: u32,
 }
 
+impl MergedCounts {
+    /// Adds `other`'s counts to these.
+    pub fn add(&mut self, other: &MergedCounts) {
+        self.feat += other.feat;
+        self.fix += other.fix;
+        self.refactor += other.refactor;
+        self.docs += other.docs;
+        self.test += other.test;
+        self.chore += other.chore;
+        self.other += other.other;
+    }
+
+    /// Every count together.
+    pub fn total(&self) -> u32 {
+        self.feat + self.fix + self.refactor + self.docs + self.test + self.chore + self.other
+    }
+}
+
+/// The pull requests of one repository that merged in the period and count for no team, because the team
+/// field of the board (docs/glossary.md, "Pull request without a team") has no option for them: the same
+/// counts as a summary, and the reverts apart as there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WithoutTeamRepository {
+    /// `owner/name`.
+    pub repo: String,
+    pub merged: MergedCounts,
+    pub reverts: u32,
+}
+
+/// The org's pull requests without a team: each once, whatever number of its teams share the repository. The
+/// totals are the sums of `byRepository`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OrgWithoutTeam {
+    pub merged: MergedCounts,
+    pub reverts: u32,
+    /// By repository name, in order.
+    pub by_repository: Vec<WithoutTeamRepository>,
+}
+
 /// One calendar day in the node's time zone.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -162,6 +205,21 @@ pub struct TeamEvaluation {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<RepositoryEvaluation>>", optional)]
     pub by_repository: Vec<RepositoryEvaluation>,
+    /// When the node read GitHub for these numbers (the oldest read, when the team's repositories were read at
+    /// different times). A node serves what it read within the day while it reads again, so the numbers are as
+    /// old as this says; a screen shows how old. Left out when the node does not say. It is never after the
+    /// answer's `generatedAt`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub read_at: Option<Timestamp>,
+    /// For a team that shares its repositories with others (its `delivery` names the board's team field), the
+    /// pull requests merged in the period that count for no team, by repository name, in order: they are in
+    /// no team's `summary`. With a team's own `merged` and `reverts` they add up, for each type, to every pull
+    /// request merged in those repositories. Left out when the team names no team field or none is without a
+    /// team.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<WithoutTeamRepository>>", optional)]
+    pub without_team: Vec<WithoutTeamRepository>,
 }
 
 fn is_zero(count: &u32) -> bool {
@@ -209,6 +267,12 @@ pub struct Evaluation {
     pub teams: Vec<TeamEvaluation>,
     /// Teams that could not answer, so that one of them does not blank the others.
     pub unavailable: Vec<TeamUnavailable>,
+    /// The org's pull requests without a team, each once: for every repository the teams' lists name, the list of
+    /// the first team (in the order of `teams`, which is the definition's) that lists it. Left out when no team
+    /// lists any, and in the answer of a team's own node, which is one team's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub without_team: Option<OrgWithoutTeam>,
 }
 
 fn valid_cost(cost: f64) -> bool {
@@ -477,6 +541,70 @@ fn check_by_repository(team: &TeamEvaluation) -> Result<(), String> {
     Ok(())
 }
 
+/// A list of repositories' pull requests without a team is well formed: few, written owner/name, in order, none
+/// twice, and none that has no pull request in it.
+fn check_without_team_list(found: &[WithoutTeamRepository]) -> Result<(), String> {
+    if found.len() > MAX_REPOSITORIES {
+        return Err("reported more repositories without a team than a report may hold".into());
+    }
+    if found.iter().any(|one| !is_repository(&one.repo)) {
+        return Err("reported a repository without a team that is not written owner/name".into());
+    }
+    // In order by name, and once: a repository's name ignores case, so `acme/App` and `acme/app` are one.
+    if found
+        .windows(2)
+        .any(|pair| pair[0].repo.to_ascii_lowercase() >= pair[1].repo.to_ascii_lowercase())
+    {
+        return Err("reported repositories without a team out of order or twice".into());
+    }
+    if found
+        .iter()
+        .any(|one| one.merged.total() == 0 && one.reverts == 0)
+    {
+        return Err("reported a repository without a team that has none".into());
+    }
+    Ok(())
+}
+
+/// The org's part: well formed, its totals the sums of its repositories, and each repository the one of the
+/// first team that lists it, with no repository of a team left out.
+fn check_org_without_team(answer: &Evaluation) -> Result<(), String> {
+    // A repository is named as its first team spells it, and two spellings that differ only in case are one
+    // repository, which the teams read once.
+    let mut expected: std::collections::BTreeMap<String, &WithoutTeamRepository> =
+        std::collections::BTreeMap::new();
+    for team in &answer.teams {
+        for one in &team.without_team {
+            expected.entry(one.repo.to_ascii_lowercase()).or_insert(one);
+        }
+    }
+    let Some(org) = &answer.without_team else {
+        return if expected.is_empty() {
+            Ok(())
+        } else {
+            Err("left out the pull requests without a team that its teams report".into())
+        };
+    };
+    check_without_team_list(&org.by_repository)?;
+    if org.by_repository.iter().ne(expected.values().copied()) {
+        return Err(
+            "reported pull requests without a team that are not the first team's for each repository".into(),
+        );
+    }
+    let mut merged = MergedCounts::default();
+    let mut reverts = 0;
+    for one in &org.by_repository {
+        merged.add(&one.merged);
+        reverts += one.reverts;
+    }
+    if merged != org.merged || reverts != org.reverts {
+        return Err(
+            "reported pull requests without a team that do not add up by repository".into(),
+        );
+    }
+    Ok(())
+}
+
 impl Evaluation {
     /// Checks that this is a well-formed report of the org and range that were asked for.
     pub fn check(&self, org: &Id, days: u32) -> Result<(), String> {
@@ -497,7 +625,17 @@ impl Evaluation {
             check_new_feature(&team.summary)?;
             check_participants(team, days)?;
             check_by_repository(team)?;
+            let made = crate::clock::parse(self.generated_at.as_str());
+            let read = team
+                .read_at
+                .as_ref()
+                .and_then(|at| crate::clock::parse(at.as_str()));
+            if team.read_at.is_some() && (read.is_none() || made.is_none() || read > made) {
+                return Err("reported numbers read after the answer was made".into());
+            }
+            check_without_team_list(&team.without_team)?;
         }
+        check_org_without_team(self)?;
         Ok(())
     }
 }
@@ -525,6 +663,79 @@ mod tests {
             .check(&acme(), 14)
             .unwrap_err()
             .contains("no new feature"));
+    }
+
+    #[test]
+    fn pull_requests_without_a_team_are_checked_by_team_and_in_the_orgs_part() {
+        let acme = acme();
+        assert_eq!(sample().check(&acme, 14), Ok(()), "the sample has them");
+        let refused = |edit: &dyn Fn(&mut Evaluation)| {
+            let mut report = sample();
+            edit(&mut report);
+            report.check(&acme, 14).unwrap_err()
+        };
+        assert!(refused(&|r| r.teams[0].without_team[0].repo = "app".into()).contains("owner/name"));
+        assert!(refused(&|r| r.teams[0].without_team.reverse()).contains("out of order"));
+        assert!(refused(&|r| {
+            r.teams[0].without_team[0].merged = MergedCounts::default();
+        })
+        .contains("has none"));
+        // The org's part: left out while a team lists some, not the first team's list, or adding up wrong.
+        assert!(refused(&|r| r.without_team = None).contains("left out"));
+        assert!(
+            refused(&|r| r.without_team.as_mut().unwrap().by_repository[0].merged.fix += 1)
+                .contains("not the first team's")
+        );
+        assert!(
+            refused(&|r| r.without_team.as_mut().unwrap().merged.chore += 1)
+                .contains("do not add up")
+        );
+        assert!(
+            refused(&|r| r.without_team.as_mut().unwrap().reverts += 1).contains("do not add up")
+        );
+        // A repository's name ignores case: two spellings in one list are one repository twice, and in the teams'
+        // lists one repository that the org's part has once, as the first team writes it.
+        assert!(refused(&|r| {
+            let again = WithoutTeamRepository {
+                repo: "ACME/app".into(),
+                ..r.teams[0].without_team[0].clone()
+            };
+            r.teams[0].without_team.insert(1, again);
+        })
+        .contains("out of order or twice"));
+        // Order is by the name as it reads without regard to case: `acme/Zoo` is after `acme/app`.
+        assert!(refused(&|r| {
+            let list = &mut r.teams[0].without_team;
+            list[0].repo = "acme/Zoo".into();
+            list[1].repo = "acme/app".into();
+        })
+        .contains("out of order or twice"));
+        let mut report = sample();
+        report.teams[1].without_team = vec![WithoutTeamRepository {
+            repo: "ACME/APP".into(),
+            merged: MergedCounts {
+                fix: 7,
+                ..MergedCounts::default()
+            },
+            reverts: 0,
+        }];
+        assert_eq!(
+            report.check(&acme, 14),
+            Ok(()),
+            "the same repository, spelled another way, is not counted again"
+        );
+        // A second team that lists a repository the first lists differently does not change the org's part,
+        // which is the first team's.
+        let mut report = sample();
+        report.teams[1].without_team = vec![WithoutTeamRepository {
+            repo: "acme/app".into(),
+            merged: MergedCounts {
+                fix: 9,
+                ..MergedCounts::default()
+            },
+            reverts: 0,
+        }];
+        assert_eq!(report.check(&acme, 14), Ok(()));
     }
 
     #[test]

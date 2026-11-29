@@ -7,11 +7,11 @@ use crate::node::Node;
 use crate::orgs;
 use crate::peer_about;
 use crate::ports::{DefinitionAccess, PeerError, ViewRead};
-use crate::read_auth::sign_for_peer;
+use crate::read_auth::sign_team_read;
 use crate::routes;
 use agency_proto::about::Capability;
 use agency_proto::clock;
-use agency_proto::org::{SignedOrg, TeamPlace};
+use agency_proto::org::{OrgDefinition, SignedOrg, TeamPlace};
 use agency_proto::view::FederatedView;
 use agency_proto::Id;
 
@@ -36,7 +36,7 @@ async fn fetch_view(
     have: Option<&str>,
 ) -> Result<Fetched, FetchFailure> {
     let path = routes::view(org, &place.id);
-    let auth = sign_for_peer(node, org, &place.node, &path);
+    let auth = sign_team_read(node, org, place, &path);
     let read = node
         .peers()
         .get_view(&place.node, &path, &auth, have)
@@ -60,6 +60,8 @@ async fn fetch_view(
     };
     fetched
         .check_answers_for()
+        .and_then(|()| fetched.check_talk())
+        .and_then(|()| fetched.check_agent_parties())
         .map_err(|over| other(format!("sent an answer beyond the limits: {over}")))?;
     let view = check_view(fetched.view, org, &place.id).map_err(other)?;
     Ok(Fetched::Changed(
@@ -67,6 +69,9 @@ async fn fetch_view(
             view,
             viewer: fetched.viewer,
             answers_for: fetched.answers_for,
+            may_message: fetched.may_message,
+            takes_custody: fetched.takes_custody,
+            agent_parties: fetched.agent_parties,
         }),
         tag,
     ))
@@ -91,6 +96,9 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             view: Some(fetched.view),
             viewer: fetched.viewer,
             answers_for: fetched.answers_for,
+            may_message: fetched.may_message,
+            takes_custody: fetched.takes_custody,
+            agent_parties: fetched.agent_parties,
             failures: 0,
             failing_since: None,
             tag,
@@ -143,7 +151,7 @@ async fn refresh_definition(node: &Node, doc: &SignedOrg) {
         return;
     };
     let path = routes::definition(&doc.body.org);
-    let access = DefinitionAccess::Signed(sign_for_peer(node, &doc.body.org, &place.node, &path));
+    let access = DefinitionAccess::Signed(sign_team_read(node, &doc.body.org, place, &path));
     if let Ok(newer) = node
         .peers()
         .get_definition(&place.node, &path, &access)
@@ -162,7 +170,7 @@ pub fn waiting_lines(node: &Node) -> Vec<String> {
     let account = node.account();
     let mut lines = vec![];
     for doc in node.store().orgs() {
-        if doc.body.member(&account).is_none() {
+        if doc.body.member(&account).is_none() || !reads_teams(&doc.body, &account) {
             continue;
         }
         let org = &doc.body.org;
@@ -188,6 +196,16 @@ pub fn waiting_lines(node: &Node) -> Vec<String> {
         }
     }
     lines
+}
+
+/// Whether this node reads the teams on other nodes in `definition`: not when its account only hosts teams. Such an
+/// account is refused what a team holds (`read_auth::verify_team_read_once`), and no one reads those replicas on a
+/// node that has no person at its screens. The definition, the versions and `about` are still read from the org's
+/// other nodes.
+fn reads_teams(definition: &OrgDefinition, account: &Id) -> bool {
+    !definition
+        .member(account)
+        .is_some_and(|member| member.is_node())
 }
 
 /// How many teams on other nodes are read at once. A team node that does not answer holds one of these for its
@@ -246,6 +264,7 @@ async fn refresh_teams(node: &Node, due: Due) -> Result<()> {
         .collect();
     let elsewhere: Vec<(Id, TeamPlace)> = orgs
         .iter()
+        .filter(|doc| reads_teams(&doc.body, &account))
         .flat_map(|doc| {
             let org = &doc.body.org;
             doc.body
