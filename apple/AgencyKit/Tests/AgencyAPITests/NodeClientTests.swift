@@ -167,7 +167,7 @@ struct NodeClientTests {
 
     @Test("what is no whole number of seconds is no wait, and a refusal says none whatever the header")
     func retryAfterRefused() async {
-        for raw in ["Wed, 21 Oct 2026 07:28:00 GMT", "-5", "1.5", "", "abc", " 5", "5 ", "+5", "1e3"] {
+        for raw in ["Wed, 21 Oct 2026 07:28:00 GMT", "-5", "1.5", "", "abc", " 5", "5 ", "+5", "1e3", "inf", "nan", "0x10"] {
             #expect(await submitting(503, retryAfter: raw) as? NodeError == .http(status: 503, message: "busy"), Comment(rawValue: raw))
         }
         #expect(await submitting(503, retryAfter: nil) as? NodeError == .http(status: 503, message: "busy"), "no header, no wait")

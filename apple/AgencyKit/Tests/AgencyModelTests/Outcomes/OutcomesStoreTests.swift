@@ -309,8 +309,14 @@ struct OutcomesStoreTests {
         #expect(await store.enter(org: "acme", kpi: revenue, form: form) == .failed("down"))
         source.set(enter: { _ in throw NodeError.http(status: 400, message: nil) })
         #expect(await store.enter(org: "acme", kpi: revenue, form: form) == .failed(Ja.Outcomes.Enter.refused("HTTP 400")))
+        source.set(enter: { _ in throw NodeError.busy(status: 429, message: "slow down", retryAfter: 30) })
+        #expect(await store.enter(org: "acme", kpi: revenue, form: form) == .failed(Ja.Outcomes.Enter.refused("slow down")), "too many requests, with a wait, is a refusal like the one without")
+        source.set(enter: { _ in throw NodeError.busy(status: 408, message: nil, retryAfter: 5) })
+        #expect(await store.enter(org: "acme", kpi: revenue, form: form) == .failed(Ja.Outcomes.Enter.refused("HTTP 408")))
+        source.set(enter: { _ in throw NodeError.busy(status: 503, message: "down", retryAfter: 5) })
+        #expect(await store.enter(org: "acme", kpi: revenue, form: form) == .failed("down"), "a busy node with a wait says what a down one says")
         let readsBefore = source.daysAsked.count
-        #expect(source.entered.count == 6)
+        #expect(source.entered.count == 9)
         #expect(source.daysAsked.count == readsBefore, "a refusal reads nothing again")
     }
 
