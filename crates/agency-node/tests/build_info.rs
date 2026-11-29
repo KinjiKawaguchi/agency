@@ -138,6 +138,22 @@ fn built_outside_git_the_commit_is_unknown_and_the_environment_can_name_one() {
             "AGENCY_BUILD_DIRTY_SUFFIX=, dirty"
         ]
     );
+    let told_clean = run_script(
+        &script,
+        &package,
+        &[
+            ("AGENCY_BUILD_COMMIT", "1a2b3c4d5"),
+            ("AGENCY_BUILD_DIRTY", "false"),
+        ],
+    );
+    assert_eq!(
+        told_clean,
+        [
+            "AGENCY_BUILD_COMMIT=1a2b3c4d5",
+            "AGENCY_BUILD_DIRTY=false",
+            "AGENCY_BUILD_DIRTY_SUFFIX="
+        ]
+    );
     let refused = run_script(
         &script,
         &package,

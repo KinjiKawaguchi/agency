@@ -1,7 +1,7 @@
 //! Records the commit this node was built from, for `agency --version` and the Client API's about answer: the short
-//! commit and whether the tree had changes that were not committed. Built outside git (a tarball, a package), or
-//! with no `git`, the commit is `unknown`. A build that has no checkout can say it: `AGENCY_BUILD_COMMIT` (and
-//! `AGENCY_BUILD_DIRTY`, `true` or `false`) are taken before git is asked.
+//! commit and whether the tree had changes that were not committed. Built with no checkout (a source archive,
+//! `cargo install` from a registry), or with no `git`, the commit is `unknown`. A build that has no checkout can say
+//! it: `AGENCY_BUILD_COMMIT` (and `AGENCY_BUILD_DIRTY`, `true` or `false`) are taken before git is asked.
 use std::path::Path;
 use std::process::Command;
 
@@ -21,7 +21,7 @@ fn is_commit(text: &str) -> bool {
 }
 
 /// The git checkout this package is in, only when the package is inside it as this repository lays it out: a
-/// package built from a registry or a tarball that happens to sit in another repository (a home directory under git)
+/// package built from a registry or a source archive that happens to sit in another repository (a home directory under git)
 /// would otherwise name that repository's commit.
 fn is_in_checkout() -> bool {
     let (Some(top), Ok(here)) = (
