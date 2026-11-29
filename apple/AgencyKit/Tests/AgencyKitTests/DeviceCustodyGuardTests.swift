@@ -26,16 +26,40 @@ struct DeviceCustodyGuardTests {
         #expect(!code.contains("custody: .hardware"), "a literal would claim hardware for whatever signer the session was given")
     }
 
-    @Test("the Secure Enclave's signer says hardware, and no other signer of the app or the package does")
+    private static let enclave = "Shared/Native/SecureEnclaveSigner.swift"
+
+    /// A type that is a signer of the device's key: declared with `DeviceSigner` among what it conforms to, in its own declaration or an extension.
+    private static let signerDeclaration = try! NSRegularExpression(pattern: #"\b(?:struct|class|enum|actor|extension)\s+\w+\s*:[^{]*\bDeviceSigner\b"#)
+
+    /// The sources of a signer that is not the Secure Enclave's and still says `hardware`, however it spells it: a signer is what claims where its key is kept,
+    /// and `hardware` is for the enclave's alone.
+    static func hardwareClaims(in sources: [(path: String, code: String)]) -> [String] {
+        sources.filter { source in
+            let range = NSRange(source.code.startIndex..., in: source.code)
+            return source.path != enclave && signerDeclaration.firstMatch(in: source.code, range: range) != nil && source.code.contains("hardware")
+        }.map(\.path)
+    }
+
+    @Test("the Secure Enclave's signer says hardware, and no other signer of the app or the package says it")
     func onlyTheEnclaveSaysHardware() throws {
-        let enclave = try String(contentsOf: Self.root().appendingPathComponent("Shared/Native/SecureEnclaveSigner.swift"), encoding: .utf8)
-        #expect(Self.code(of: enclave).contains("var custody: Custody { .hardware }"))
-        let others = ["AgencyKit/Sources/AgencyProtocol/DeviceKey.swift"]
-        for path in others {
-            let text = try String(contentsOf: Self.root().appendingPathComponent(path), encoding: .utf8)
-            #expect(!Self.code(of: text).contains("var custody: Custody { .hardware }"), "\(path) claims hardware for a key in memory")
-            #expect(Self.code(of: text).contains("public var custody: Custody { .file }"), "\(path): a key in memory is a file's")
-        }
+        let sources = SignatureSheetGuardTests.sources()
+        let enclaveCode = try #require(sources.first { $0.path == Self.enclave }?.code)
+        #expect(enclaveCode.contains("var custody: Custody { .hardware }"))
+        let key = try #require(sources.first { $0.path == "AgencyKit/Sources/AgencyProtocol/DeviceKey.swift" }?.code)
+        #expect(key.contains("public var custody: Custody { .file }"), "a key in memory is a file's")
+        #expect(Self.hardwareClaims(in: sources).isEmpty, Comment(rawValue: "a signer other than the enclave's says hardware: \(Self.hardwareClaims(in: sources))"))
+    }
+
+    @Test("the scan sees a signer elsewhere that says hardware in any spelling, and not the enclave's, a comment, or a type that is no signer")
+    func hardwareScanSees() {
+        func code(_ text: String) -> String { TicketsScreenGuardTests.code(text) }
+        let claim = "struct Other: DeviceSigner { var custody: Custody { return .hardware } }"
+        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code(claim))]) == ["Shared/Other.swift"])
+        #expect(Self.hardwareClaims(in: [("AgencyKit/Sources/X.swift", code("extension Thing: Sendable, DeviceSigner {\n let custody = Custody.hardware\n}"))]) == ["AgencyKit/Sources/X.swift"])
+        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code("final class A: DeviceSigner, @unchecked Sendable { var custody: Custody { Custody(rawValue: \"hardware\")! } }"))]) == ["Shared/Other.swift"])
+        #expect(Self.hardwareClaims(in: [(Self.enclave, code(claim))]).isEmpty, "the enclave's signer is the one that may")
+        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code("// struct Other: DeviceSigner { return .hardware }"))]).isEmpty)
+        #expect(Self.hardwareClaims(in: [("Shared/Other.swift", code("struct Label { var kind: Custody { .hardware } }"))]).isEmpty, "a type that is no signer may name it (the words, the rules)")
     }
 
     @Test("the only signer the app makes is the Secure Enclave's, so that `hardware` is true")

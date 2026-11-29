@@ -17,7 +17,7 @@ struct SignatureSheetGuardTests {
     }
 
     /// Every Swift source of the app, with the comments' lines left out.
-    private static func sources() -> [(path: String, code: String)] {
+    static func sources() -> [(path: String, code: String)] {
         let base = root()
         return directories.flatMap { directory -> [(String, String)] in
             let url = base.appendingPathComponent(directory)
