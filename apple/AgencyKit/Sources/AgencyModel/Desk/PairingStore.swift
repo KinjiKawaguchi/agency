@@ -6,7 +6,9 @@ import Observation
 /// What the pairing needs from the node. `NodeClient` is the real one.
 public protocol PairingClient: Sendable {
     func devices() async throws -> DeviceList
-    func requestDevice(label: String, publicKey: String) async throws -> DeviceRequest
+    /// What the node says of itself, for the capability `deviceCustody`.
+    func about() async throws -> About
+    func requestDevice(label: String, publicKey: String, custody: Custody?) async throws -> DeviceRequest
 }
 
 extension NodeClient: PairingClient {}
@@ -47,14 +49,18 @@ public final class PairingStore {
     @ObservationIgnored private let client: any PairingClient
     @ObservationIgnored private let key: DevicePublicKey
     @ObservationIgnored private let label: String
+    @ObservationIgnored private let custody: Custody
 
     /// - Parameters:
     ///   - key: this phone's public key.
     ///   - label: what the other devices show for this one, such as `iPhone` (never the name the owner gave the phone).
-    public init(client: any PairingClient, key: DevicePublicKey, label: String) {
+    ///   - custody: where the key is kept, which the request says when the node takes it. The app's own keys are made only in the Secure Enclave,
+    ///     so the apps say `hardware`.
+    public init(client: any PairingClient, key: DevicePublicKey, label: String, custody: Custody) {
         self.client = client
         self.key = key
         self.label = label
+        self.custody = custody
     }
 
     /// This phone's code, which the node computes the same way from the key.
@@ -105,12 +111,23 @@ public final class PairingStore {
         isAsking = true
         defer { isAsking = false }
         do {
-            let request = try await client.requestDevice(label: label, publicKey: key.string)
+            let request = try await client.requestDevice(label: label, publicKey: key.string, custody: try await statedCustody())
             // The list says how it gets approved; without it, the node's machine is the way that always works.
             let list = try? await client.devices()
             status = .waiting(code: request.pairingCode, approval: list.map(Self.approval(in:)) ?? .atTheNode(command: Self.defaultCommand))
         } catch {
             status = .failed(DeskStore.reason(error))
+        }
+    }
+
+    /// The custody the request says: this key's, when the node lists `deviceCustody` (an older node refuses a request with a field it does not
+    /// know), none when it does not. A node that cannot say now is not taken for one that lacks it: the request fails and is asked again, so
+    /// that a phone is never added with its custody left out by chance.
+    private func statedCustody() async throws -> Custody? {
+        do {
+            return try await client.about().has(.deviceCustody) ? custody : nil
+        } catch NodeError.http(404, _) {
+            return nil
         }
     }
 }

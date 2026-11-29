@@ -41,6 +41,27 @@ struct VectorTests {
         ))
     }
 
+    @Test("an add that states the custody of the device encodes to the node's vector, inside the device, and the node's signature verifies over our bytes")
+    func deviceChangeCustody() throws {
+        let cases: [(Custody, Vectors.Signed)] = [
+            (.hardware, vectors.deviceChangeHardware), (.browser, vectors.deviceChangeBrowser), (.file, vectors.deviceChangeFile),
+        ]
+        for (custody, vector) in cases {
+            let change = DeviceChange(
+                org: "acme", account: "alice",
+                operation: .add(.init(
+                    id: "d-71857d1d2d3d", label: "Tablet", publicKey: "VV9GnCIYjpABW92FuIlnjUWfhr349700lxsQubOFhgk=",
+                    addedAt: "2026-11-24T12:00:00Z", custody: custody
+                )),
+                at: "2026-11-24T12:00:00Z"
+            )
+            try change.validate()
+            let canonical = try CanonicalJSON.encode(change.json)
+            #expect(canonical == vector.canonical, Comment(rawValue: custody.rawValue))
+            #expect(Vectors.verifies(vectors.devicePublicKey, signature: vector.signature, kind: "device", canonical: canonical), Comment(rawValue: custody.rawValue))
+        }
+    }
+
     @Test("an org definition, with Japanese text, an empty list and nesting, encodes to the vector")
     func org() throws {
         let key = JSONValue.string(vectors.accountPublicKey.base64EncodedString())
