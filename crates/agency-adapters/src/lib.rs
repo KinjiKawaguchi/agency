@@ -37,6 +37,7 @@ pub mod system;
 pub mod talk_harness;
 pub mod talk_paths;
 pub mod usage_collector;
+pub mod weak_keys;
 pub mod web_push;
 
 /// Where an adapter writes lines for the node's log.

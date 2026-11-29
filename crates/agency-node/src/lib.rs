@@ -313,6 +313,14 @@ impl Opened {
         &self.logger
     }
 
+    /// Writes a warning to the node's log for each file of its data directory that holds a weak public key, which the
+    /// node does not read (see `agency_adapters::weak_keys`).
+    pub fn warn_of_weak_keys(&self) {
+        for line in agency_adapters::weak_keys::lines(&self.data_dir) {
+            self.logger.warn("keys", &line);
+        }
+    }
+
     /// The node's own measurements: the recorder every request is timed into.
     pub fn recorder(&self) -> &Recorder {
         &self.recorder
