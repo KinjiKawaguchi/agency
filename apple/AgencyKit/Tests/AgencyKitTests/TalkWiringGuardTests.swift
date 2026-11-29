@@ -49,6 +49,8 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "TalkAccess.resolve(agent, hasKey: kit.hasKey, deviceCustody: .hardware)", "the composer is by the key and the node's custody"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "Text(verbatim: text).font(.body).foregroundStyle(isHeld", "a reply is drawn as plain text: never read as Markdown, so that no link in it is drawn or tappable"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "agentBubble(text: Ja.Talk.held, time: at.date, isHeld: true)", "a held reply says in words that it was held"),
+        ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "MessageRow(entry: entry, line: store.stateLine(of: entry), isBusy: store.isSigning,", "the thread's buttons know that a message is being signed"),
+        ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", ".buttonStyle(.bordered) .font(.subheadline) .disabled(isBusy)", "and wait for it: nothing is sent or put in the composer meanwhile"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "if pending.canSendAgain { Button(Ja.Outbox.sendAgain) { onSendAgain?(pending.id) } }", "send again for a message that was tried"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "if pending.canDiscard { Button(Ja.Outbox.discard, role: .destructive) { onDiscard?(pending.id) } }", "discard only for one refused for good"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Button { onOpen(TalkTarget(agent)) }", "a row opens its own agent's conversation"),

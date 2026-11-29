@@ -16,7 +16,7 @@ struct ConversationThread: View {
             notices
             let thread = store.thread
             ForEach(thread) { entry in
-                MessageRow(entry: entry, line: store.stateLine(of: entry), onSendAgain: onSendAgain, onDiscard: onDiscard)
+                MessageRow(entry: entry, line: store.stateLine(of: entry), isBusy: store.isSigning, onSendAgain: onSendAgain, onDiscard: onDiscard)
                     .id(entry.id)
             }
             if thread.isEmpty, store.answer != nil, !store.isBeingRead {
@@ -62,6 +62,8 @@ struct ConversationThread: View {
 struct MessageRow: View {
     let entry: ThreadEntry
     let line: String?
+    /// A message is being signed: what a kept one offers waits, so that nothing is sent or put in the composer meanwhile.
+    var isBusy = false
     var onSendAgain: ((String) -> Void)?
     var onDiscard: ((String) -> Void)?
 
@@ -115,6 +117,7 @@ struct MessageRow: View {
             }
             .buttonStyle(.bordered)
             .font(.subheadline)
+            .disabled(isBusy)
             if pending.canDiscard {
                 Text(Ja.Talk.Kept.discardExplain).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).wrapping()
             }
