@@ -83,6 +83,9 @@ public struct Request: Decodable, Equatable, Sendable {
     public let options: [RequestOption]
     /// Earlier messages, oldest first.
     public let thread: [ThreadMessage]?
+    /// What a reader who knows nothing of the team needs to decide, when the author wrote it (the capability `richRequests`); `context` holds the same as text.
+    /// Never an error: one that does not parse is `nil`.
+    @LenientExplanation public private(set) var explanation: Explanation?
     /// Exactly the `kind` and `target` of the envelope that answers it.
     public let answerWith: AnswerWith
 

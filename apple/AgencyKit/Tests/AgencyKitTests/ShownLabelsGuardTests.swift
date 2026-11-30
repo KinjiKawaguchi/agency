@@ -72,6 +72,22 @@ struct ShownLabelsGuardTests {
             "shown where the entry is decoded (`@ShownIfPresent` of `ConversationItem.Candidate`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Conversations.swift:ConversationItem.case reply.text":
             "shown where the entry is decoded (`@ShownText` of `ConversationItem.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case bars.title":
+            "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case caution.text":
+            "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case checklist.title":
+            "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case delta.title":
+            "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case source.text":
+            "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case table.title":
+            "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case text.text":
+            "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case text.title":
+            "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
         "AgencyKit/Sources/AgencyAPI/NodeError.swift:NodeError.case http.message":
             "shown where the error is made from a refusal (`NodeClient.refusalText`); the other places that make one pass the app's own words",
         "AgencyKit/Sources/AgencyAPI/NodeError.swift:NodeError.case busy.message":
