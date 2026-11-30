@@ -5,14 +5,16 @@ import { activityFeature } from './activity.ts'
 import { budgetFeature } from './budget.ts'
 import { chartFeature } from './chart.ts'
 import { conversationsFeature } from './conversations.ts'
+import { evaluationFeature } from './evaluation.ts'
 import type { FeatureContext, MockFeature, ResolvedSettings } from './feature.ts'
 import { historyFeature } from './history.ts'
 import { membersFeature } from './members.ts'
 import { outcomesFeature } from './outcomes.ts'
 import { ticketsFeature } from './tickets.ts'
+import { usageFeature } from './usage.ts'
 
 /** The features, each with what it says of itself. */
-const FEATURES = [activityFeature, budgetFeature, chartFeature, conversationsFeature, historyFeature, membersFeature, outcomesFeature, ticketsFeature] as const
+const FEATURES = [activityFeature, budgetFeature, chartFeature, conversationsFeature, evaluationFeature, historyFeature, membersFeature, outcomesFeature, ticketsFeature, usageFeature] as const
 
 /** The options of every feature, as one object type (each module declares its own). */
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never
@@ -38,10 +40,10 @@ export function createRegistry<Options extends object, Asked extends object>(fea
   return {
     /** Starts the features for a node made with these options (each is asked once, so that one may keep what it needs between requests). */
     start(options: Options, context: FeatureContext): NodeFeatures {
-      const started = features.map((feature) => ({ feature, answer: feature.select(options, context) }))
+      const started = features.map((feature) => ({ capability: typeof feature.capability === 'function' ? feature.capability(options) : feature.capability, answer: feature.select(options, context) }))
       return {
         // A feature is a capability of the node when it has one to say and the node has the feature.
-        capabilities: started.flatMap(({ feature, answer }) => (feature.capability !== undefined && answer !== undefined ? [feature.capability] : [])),
+        capabilities: started.flatMap(({ capability, answer }) => (capability !== undefined && answer !== undefined ? [capability] : [])),
         // The answer of the first feature that has this request's route and is on, or nothing.
         answer: async (request, url) => {
           for (const { answer } of started) {

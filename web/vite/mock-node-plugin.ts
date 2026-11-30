@@ -39,11 +39,8 @@ export function nodeOptions(query: URLSearchParams | undefined): Parameters<type
   const isEmpty = query?.get('empty') === '1'
   const guest = query?.get('guest') ?? ''
   return {
-    usage: usage === '1',
-    evaluation: evaluation === '1',
     // What each feature of the Client API takes (its own module says how it is asked for).
-    ...optionsFromQuery(query, { evaluation: evaluation === '1', activity: activity === '1', outcomes: outcomes === '1' }),
-    participants: participants === '1',
+    ...optionsFromQuery(query, { evaluation: evaluation === '1', activity: activity === '1', outcomes: outcomes === '1', usage: usage === '1', participants: participants === '1' }),
     webPush: webPush === '1',
     ...(metrics === 'usual' || metrics === 'empty' || metrics === 'slow' || metrics === 'clients' || metrics === 'absent' ? { metrics } : {}),
     webPushFailing: webPushFailing === '1',

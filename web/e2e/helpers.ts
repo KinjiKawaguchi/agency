@@ -3,10 +3,6 @@ import { queryOfFeatures, type AskedOfFeatures } from '../src/mock/features/inde
 
 /** What a test may ask of the mock node: the features of the Client API (`src/mock/features`, each states how it is asked for), and the rest. */
 export interface NodeOptions extends AskedOfFeatures {
-  /** Serve the mock token use (the real node does not yet). */
-  usage?: boolean
-  /** Serve the mock evaluation numbers (the real node does not yet). */
-  evaluation?: boolean
   /** Make the `site` team a stale copy that could not be refreshed. */
   siteError?: string
   /** What the node reports for an accepted decision. */
@@ -30,8 +26,6 @@ export interface NodeOptions extends AskedOfFeatures {
   pendingRoot?: boolean
   /** A request is addressed to a seat the viewer answers for: the desk says whom it is for. */
   relayedFor?: boolean
-  /** The evaluation carries each team's participants, as it does for the team's owner. */
-  participants?: boolean
   /** Adds the orgs Lab and Club: a stuck team, a stale copy, a large team, and one that cannot be read. */
   moreOrgs?: boolean
   /** The account has a second device, Work laptop, which can be removed. */
@@ -45,14 +39,11 @@ export interface NodeOptions extends AskedOfFeatures {
 /** Starts the mock node over, with its sample data and the given options. */
 export async function resetNode(request: APIRequestContext, options: NodeOptions = {}): Promise<void> {
   const query = new URLSearchParams()
-  if (options.usage === true) query.set('usage', '1')
-  if (options.evaluation === true) query.set('evaluation', '1')
   for (const [key, value] of queryOfFeatures(options)) query.set(key, value)
   if (options.siteError !== undefined) query.set('siteError', options.siteError)
   if (options.outcome !== undefined) query.set('outcome', options.outcome)
   if (options.empty === true) query.set('empty', '1')
   if (options.moreOrgs === true) query.set('orgs', 'more')
-  if (options.participants === true) query.set('participants', '1')
   if (options.webPush === true) query.set('webPush', '1')
   if (options.metrics !== undefined) query.set('metrics', options.metrics)
   if (options.webPushFailing === true) query.set('webPushFailing', '1')
