@@ -217,3 +217,53 @@ async fn an_answer_the_harness_holds_reaches_the_owner_as_held_with_no_text() {
         [true]
     );
 }
+
+#[tokio::test]
+async fn two_messages_answered_one_after_the_other_are_two_replies_each_to_its_own_message() {
+    let (alice, memory, phone) = ready().await;
+    let first = written_and_delivered(&alice, MESSAGES, "app", &memory, &phone, "First?").await;
+    // A later message, so that it is not refused as a copy of the first.
+    alice
+        .clock
+        .advance(agency_proto::clock::Duration::seconds(1));
+    let second = written_and_delivered(&alice, MESSAGES, "app", &memory, &phone, "Second?").await;
+    read_runtime(&alice.node, &id("acme"), &id("app"), 0)
+        .await
+        .unwrap();
+    let lead = lead_of(&alice, "app");
+
+    // The agent answers the older message first.
+    answered_through_mcp(&lead, &first, "First: yes.").await;
+    let read_back = read_runtime(&alice.node, &id("acme"), &id("app"), 0)
+        .await
+        .unwrap();
+    assert_eq!(read_back.replies, 1);
+    answered_through_mcp(&lead, &second, "Second: no.").await;
+    let read_back = read_runtime(&alice.node, &id("acme"), &id("app"), 0)
+        .await
+        .unwrap();
+    assert_eq!(read_back.replies, 1, "the second answer is a new reply");
+
+    let conversation = conversation(&alice, "app").await;
+    let replies: Vec<(&str, &str)> = conversation["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry["kind"] == "reply")
+        .map(|entry| {
+            (
+                entry["inReplyTo"][0].as_str().unwrap(),
+                entry["text"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        replies,
+        [
+            (first.as_str(), "First: yes."),
+            (second.as_str(), "Second: no.")
+        ],
+        "{conversation}"
+    );
+    assert_eq!(replies_for(&alice.node).len(), 2);
+}
