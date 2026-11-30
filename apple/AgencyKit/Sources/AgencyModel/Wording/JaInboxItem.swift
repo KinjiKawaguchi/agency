@@ -39,6 +39,9 @@ extension Ja {
         public static let explanationCaution = "注意"
         public static let explanationDone = "（済み）"
         public static let explanationTodo = "（これから）"
+        /// A replaced explanation, shown before the owner decides on it.
+        public static let explanationChanged = "説明が書き換えられました。もう一度読んでから、決めてください。"
+        public static let explanationChangedRead = "読みました"
 
         // The confirmation before a decision is signed and sent, and its row in the settings. The hint says Face ID where the web's says the browser.
         public static let confirmLabel = "送信の確認"
