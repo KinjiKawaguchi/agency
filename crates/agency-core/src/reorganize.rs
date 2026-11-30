@@ -10,7 +10,7 @@ use crate::node::Node;
 use crate::orgs::amend;
 use crate::units::{
     check_agent_label, check_agent_unit, check_head, check_unit_links, headed_by, is_party,
-    label_of_a_person, not_found, require_units,
+    label_of_a_person, not_found, placed, require_units,
 };
 use crate::views::runtime_view;
 use agency_proto::org::{label_ok_to_write, printable, SignedOrg};
@@ -29,8 +29,9 @@ where
     Option::<T>::deserialize(from).map(Some)
 }
 
-/// A unit to add, or to change when the org has one of this id. A new unit needs its label. A unit that a harness
-/// runs is changed here too (its label, parent and head); where it runs is `team-move`.
+/// A unit to add, or to change when the org has one of this id. A new unit needs its label. `node` makes the unit
+/// a team run by that node's harness, and `null` makes it no team (agency#1168); a team already on a node moves with
+/// `team-move`.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UnitEntry {
@@ -41,6 +42,8 @@ pub struct UnitEntry {
     pub parent: Option<Option<Id>>,
     #[serde(default, deserialize_with = "set_or_clear")]
     pub head: Option<Option<Id>>,
+    #[serde(default, deserialize_with = "set_or_clear")]
+    pub node: Option<Option<String>>,
 }
 
 /// An agent to add, or to change when the org has one of this id. A new agent needs its label.
@@ -104,6 +107,7 @@ fn needs_label(label: Option<&String>) -> Result<String> {
 }
 
 fn apply_units(body: &mut OrgDefinition, entries: &[UnitEntry]) -> Result<()> {
+    let org = body.org.clone();
     for entry in entries {
         let found = body.units_mut().iter().position(|one| one.id == entry.id);
         let unit = match found {
@@ -112,14 +116,16 @@ fn apply_units(body: &mut OrgDefinition, entries: &[UnitEntry]) -> Result<()> {
                 unit.label = entry.label.clone().unwrap_or(unit.label);
                 unit.parent = entry.parent.clone().unwrap_or(unit.parent);
                 unit.head = entry.head.clone().unwrap_or(unit.head);
-                body.units_mut()[at] = unit;
+                body.units_mut()[at] =
+                    placed(&org, unit, entry.node.clone()).map_err(about("unit", &entry.id))?;
                 continue;
             }
             None => OrgUnit::new(entry.id.clone(), needs_label(entry.label.as_ref())?)
                 .with_parent(entry.parent.clone().flatten())
                 .with_head(entry.head.clone().flatten()),
         };
-        body.units_mut().push(unit);
+        body.units_mut()
+            .push(placed(&org, unit, entry.node.clone()).map_err(about("unit", &entry.id))?);
     }
     Ok(())
 }
@@ -484,6 +490,7 @@ fn plan_head(
             label: None,
             parent: None,
             head: Some(Some(head.clone())),
+            node: None,
         });
     }
     plan.lines.push(format!(

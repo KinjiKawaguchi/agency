@@ -639,7 +639,7 @@ It is refused, with the reason, when a department and a team share an id (there 
 
 Once the org is in units:
 
-- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` adds a unit that no harness runs, `unit-set` changes its `--label`, `--parent` (or `--no-parent`) and `--head` (or `--no-head`), and `unit-remove` removes one that holds nothing. Units nest at most 16 deep and an org has at most 200 of them; the refusal names the limit.
+- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` adds a unit that no harness runs, `unit-set` changes its `--label`, `--parent` (or `--no-parent`) and `--head` (or `--no-head`), and `unit-remove` removes one that holds nothing. `unit-set --node https://agency.example.com` makes a unit a team, run by the harness of the node at that origin, and `--no-node` makes it no team. The root's node reads that node first, as `team-add` does. A node that has the team in the `teams` of its `config.json` serves it from that version on. A team that is on a node already moves with `team-move`, and a team with a plan keeps its place until `team-plan --none` clears the plan. Units nest at most 16 deep and an org has at most 200 of them; the refusal names the limit.
 - `agent-add --org acme --agent app-lead --label "App lead" [--unit app]`, `agent-set` and `agent-remove` change the org's AI agents. An agent has no key, no account and no devices: it signs and answers nothing. One that heads a unit or the org is kept until another head is named.
 - `org-head --org acme --head alice` names the org's head, and `--none` leaves it to the root's person.
 - A head is a person or an agent of the org. It decides nothing: it shows who reports to whom on the org chart.
@@ -651,11 +651,11 @@ Once the org is in units:
   - On the member's own node, `unit-key-create --org acme --unit dev` makes the key and prints its public key, for `unit-key-set` on the root's node. It is kept as a root key is, and the prompt names the change each time, removals always. In the keychain (`rootKeys: keychain`) each signature asks for your presence. In files it signs without asking, whenever a program of your OS user asks, so the command says so, and on a system other than Linux it refuses unless you set `AGENCY_UNIT_KEYS_IN_FILES=1`.
   - `unit-apply --org acme --unit dev --file changes.json` then signs a list of changes below `dev` with that key, in the same file format as `org-apply`, and sends it to the root's node. The root's node marks it and sends it out, with no root key and no prompt on its side. If the root's node has a newer version, your node takes it and signs the change again once. A root's node of an older release answers that it does not take it.
 - `dept-add`, `dept-set`, `dept-remove`, `team-add`, `team-dept`, `team-set`, `team-move`, `team-plan` and `team-remove` keep working on both shapes. In units a team may be put under another team (`team-dept --dept <a team's id>`).
-- `org-apply --org acme --file changes.json` applies a list of changes as one version, for a later reorganization: all of it or nothing, so one change the org refuses writes nothing. The file is JSON; a field you leave out stays as it is, and `null` clears it (a new unit or agent needs its `label`; a unit that a harness runs can change its label, parent and head, and `team-move` says where it runs):
+- `org-apply --org acme --file changes.json` applies a list of changes as one version, for a later reorganization: all of it or nothing, so one change the org refuses writes nothing. The file is JSON; a field you leave out stays as it is, and `null` clears it (a new unit or agent needs its `label`; a unit's `node` makes it a team run by that node, as `unit-set --node` does, and `null` makes it no team; `team-move` moves a team that is on a node already):
 
   ```json
   {
-    "units": [ { "id": "studio", "label": "Studio", "parent": "product", "head": "alice" } ],
+    "units": [ { "id": "studio", "label": "Studio", "parent": "product", "head": "alice", "node": "https://agency.example.com" } ],
     "agents": [ { "id": "planner", "label": "Planner", "unit": "studio" } ],
     "head": "alice",
     "remove": { "units": [], "agents": [] }

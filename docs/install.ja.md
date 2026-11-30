@@ -674,7 +674,7 @@ agency org-shape --org acme
 
 unit の形になったあとは次のコマンドを使います。
 
-- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` で、ハーネスが動かさない unit を足します。`unit-set` は `--label`、`--parent`（`--no-parent`）、`--head`（`--no-head`）を変え、`unit-remove` は何も持たない unit を消します。unit の入れ子は 16 段まで、組織の unit は 200 までで、超えると上限を挙げて断ります。
+- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` で、ハーネスが動かさない unit を足します。`unit-set` は `--label`、`--parent`（`--no-parent`）、`--head`（`--no-head`）を変え、`unit-remove` は何も持たない unit を消します。`unit-set --node https://agency.example.com` は、unit をチームにします。動かすのは、そのオリジンのノードのハーネスです。`--no-node` でチームでなくします。ルートのノードは、`team-add` と同じく、先にそのノードを読みます。`config.json` の `teams` にそのチームを持つノードは、その版からチームを提供します。すでにノードにあるチームは `team-move` で動かし、プランのあるチームは、`team-plan --none` でプランを消すまで場所を変えません。unit の入れ子は 16 段まで、組織の unit は 200 までで、超えると上限を挙げて断ります。
 - `agent-add --org acme --agent app-lead --label "App lead" [--unit app]`、`agent-set`、`agent-remove` で、組織の AI エージェントを変えます。AI エージェントは鍵もアカウントも端末も持たず、署名も回答もしません。unit や組織の責任者になっている AI エージェントは、別の責任者を決めるまで消せません。
 - `org-head --org acme --head alice` で組織の長を決めます。`--none` なら、ルートの人に任せます。
 - 責任者は、組織の人か AI エージェントです。何も決める権限はなく、組織図で誰が誰に報告するかを示すだけです。
@@ -686,11 +686,11 @@ unit の形になったあとは次のコマンドを使います。
   - メンバー自身のノードで `unit-key-create --org acme --unit dev` を実行すると、鍵を作り、その公開鍵を表示します。これをルートのノードの `unit-key-set` に渡します。鍵は組織のルートキーと同じように保管され、確認の表示には毎回その変更を、削除は必ず挙げて示します。キーチェーン（`rootKeys: keychain`）なら、署名のたびにあなたの操作を求めます。ファイルに置く場合は、所有者と同じ権限で動くプログラムが求めればそのまま署名するため、コマンドはそう伝え、Linux 以外では `AGENCY_UNIT_KEYS_IN_FILES=1` を設定しない限り断ります。
   - その後 `unit-apply --org acme --unit dev --file changes.json` で、`dev` の下の変更の一覧をその鍵で署名し、ルートのノードに送ります。ファイルの形式は `org-apply` と同じです。ルートのノードは印を付けて送り出し、その側では組織のルートキーも確認も使いません。ルートのノードに新しい版があれば、あなたのノードはそれを取り込み、変更を 1 回だけ署名し直します。古いリリースのルートのノードは、受け付けないと答えます。
 - `dept-add`、`dept-set`、`dept-remove`、`team-add`、`team-dept`、`team-set`、`team-move`、`team-plan`、`team-remove` は、どちらの形でもそのまま使えます。unit の形では、チームを別のチームの下に置けます（`team-dept --dept <チームの id>`）。
-- `org-apply --org acme --file changes.json` は、あとの組織替えのために、変更の一覧を 1 つの版として適用します。全部か、何もしないかのどちらかで、組織が断る変更が 1 つでもあれば何も書きません。ファイルは JSON で、書かなかった項目はそのままになり、`null` で空にできます（新しい unit と AI エージェントには `label` が要ります。ハーネスが動かす unit は、label、parent、head を変えられ、動く場所は `team-move` で変えます）。
+- `org-apply --org acme --file changes.json` は、あとの組織替えのために、変更の一覧を 1 つの版として適用します。全部か、何もしないかのどちらかで、組織が断る変更が 1 つでもあれば何も書きません。ファイルは JSON で、書かなかった項目はそのままになり、`null` で空にできます（新しい unit と AI エージェントには `label` が要ります。unit の `node` は、`unit-set --node` と同じく、その unit をそのノードが動かすチームにし、`null` でチームでなくします。すでにノードにあるチームは `team-move` で動かします）。
 
   ```json
   {
-    "units": [ { "id": "studio", "label": "Studio", "parent": "product", "head": "alice" } ],
+    "units": [ { "id": "studio", "label": "Studio", "parent": "product", "head": "alice", "node": "https://agency.example.com" } ],
     "agents": [ { "id": "planner", "label": "Planner", "unit": "studio" } ],
     "head": "alice",
     "remove": { "units": [], "agents": [] }
