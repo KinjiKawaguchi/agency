@@ -123,7 +123,7 @@ enum Command {
     /// Shows this node: its account, orgs, hosted teams, and outbox
     Status,
     TalkCheck(talk_check_cli::TalkCheck),
-    /// Tells the program that launches agent sessions which funding source to run on (reads no key)
+    /// Tells the program that launches agent sessions which funding source to run on, and sets who may read this node's funding (reads no key)
     Funding {
         #[command(subcommand)]
         command: funding_cli::FundingCommand,

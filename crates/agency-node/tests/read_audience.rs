@@ -249,6 +249,7 @@ async fn an_account_listed_as_unbound_is_taken_either_way() {
             config.federation = FederationConfig {
                 require_read_audience: true,
                 unbound_read_accounts: vec![id("bob")],
+                ..FederationConfig::default()
             }
         })
         .unwrap();

@@ -471,6 +471,7 @@ List the sources in `~/.agency/config.json`, with no secret in it, and restart t
 - `collector` makes the node read the source itself. Without `configDir` it reads the login in `~/.claude`.
 - The usage goes to `usage/<id>.json` in the data directory, or to `usageFile` when the source has one. A source with only a `usageFile` is kept by another tool, as before.
 - For each source the node reads the login's access token when it needs it, asks `https://api.anthropic.com/api/oauth/usage` for the 5-hour and 7-day windows, and writes only those two windows. It keeps no token and writes none to a file or the log.
+- It also reads `oauthAccount.accountUuid` of the login's `.claude.json` (in `configDir`, or `~/.claude.json` for `~/.claude`), and nothing else of that file, and writes its hash beside the windows (`subscription`). Another node that you let read the usage (below) can then tell that two sources report the same account. The account id and the email are never written or sent.
 - It asks each source at most every 5 minutes. After a failure it waits twice as long each time, up to an hour, and longer when the service asks for it. A failed read leaves the last file in place, and the overview shows when the file was last written.
 - It never renews a token itself. A refresh token is used once and replaced by a new one, so two programs that renew the same login at once leave one with a token that no longer works, and Claude Code then forgets the login. An access token lasts some hours and Claude Code renews it when it runs with that login. A login nobody uses would stay expired, its usage would be `unknown`, and nothing would ever be moved onto it, so the node has `claude` renew it:
   - When a login's token has been expired for 10 minutes (a session that uses the login would have renewed it by then), the node runs `claude -p "Reply with the single word: ok" --model haiku --no-session-persistence` once, with that login's `CLAUDE_CONFIG_DIR`, from an empty directory (`renewals/work` in the data directory), with `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and `CLAUDE_CODE_OAUTH_TOKEN` removed so that it uses the login. It stops it after 60 seconds, throws its output away, and reads the login again. It does not touch the credentials itself.
@@ -527,6 +528,20 @@ A program that moves running sessions off a login should do so only when that lo
 A session that is running keeps the source it started on; only new sessions move. The usage can be 5 minutes old, so a source can pass its threshold by what 5 minutes of work uses: leave room under 100.
 
 Each source is one person's own subscription, and a node serves one account, so switching stays within one person's subscriptions. Never share a login with another person or pool logins across people: Claude's consumer terms forbid sharing an account. Switching is also not a way around a limit: a source at its limit is not picked until its window resets.
+
+### Letting another node read the usage
+
+When some of your teams run on another node, your home node's overview can show that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:
+
+```sh
+agency funding allow --org acme --member alice
+```
+
+- It pins alice's account key as acme's definition on that node gives it now. Only a read by alice in acme, signed with that key, is answered. Anyone else gets the answer a stranger gets, as does alice herself after her key changes; run `allow` again then.
+- What she reads is each source's id, label, kind, usage windows and when they were read, and a value that tells her two sources report the same account. She never reads the account, the email, or anything of how the node reaches a source (files, configuration directories, programs).
+- `agency funding readers` lists who may read, and says when a pinned key is no longer the member's. `agency funding disallow --org acme --member alice` takes the entry out.
+- The commands change `federation.fundingReaders` in `config.json`, and need neither a running node nor the account key. A running node takes the change at its next write of `config.json`: restart it to take it now.
+- A node of an older release does not offer this (its `about` does not list `fundingReads`), and is not asked.
 
 ## Delivery metrics
 

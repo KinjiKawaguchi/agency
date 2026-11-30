@@ -31,7 +31,7 @@ pub struct PublicKey(Key);
 
 impl PublicKey {
     /// The key's own bytes: 32 for Ed25519, the 65-byte point for P-256.
-    fn bytes(&self) -> &[u8] {
+    pub(crate) fn bytes(&self) -> &[u8] {
         match &self.0 {
             Key::Ed25519(key) => key.as_bytes(),
             Key::P256(point) => point,
