@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
+import { acceptedEnvelopes, decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
 
 const PROPOSAL = 'Add a second frontend agent'
 const PENDING = 'Drop support for the old export format?'
@@ -45,7 +45,6 @@ test('decides a proposal: picks an option, moves on at once, and the node has it
   // The request has left the team's view, but the log under the pile still names it, with where it stands.
   const recent = page.getByRole('region', { name: /Recent decisions/ })
   await expect(recent.getByRole('listitem').first()).toContainText(PROPOSAL)
-  await expect(recent.getByRole('listitem').first()).toContainText('Applied')
   const log = (await (await request.get('/api/decisions?limit=1')).json()) as { entries: Array<{ title?: string; target: string }> }
   expect(log.entries[0]).toMatchObject({ title: PROPOSAL, target: PROPOSAL_ID })
 })
@@ -84,7 +83,8 @@ test('reports a decision the node queued for later', async ({ page, request }) =
   // The node took it (queued): the tray is empty and the request does not come back while the log says it waits.
   await decisionsTaken(page, request)
   await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: /Recent decisions/ }).getByRole('listitem').first()).toContainText('Saved, not delivered')
+  // The node holds it: nothing of that is said.
+  await expect(page.getByRole('region', { name: /Recent decisions/ }).getByRole('listitem').first()).not.toContainText(/delivered/i)
 })
 
 test('answers a pending decision in free text', async ({ page, request }) => {
@@ -103,4 +103,31 @@ test('warns when a team’s data is a stale copy', async ({ page, request }) => 
   await resetNode(request, { siteError: 'connection refused' })
   await page.goto('/desk')
   await expect(page.getByText(/Showing a copy of this team from .*connection refused/)).toBeVisible()
+})
+
+test('asks before it signs: a confirmation says what is sent, can be cancelled, and is turned off by "do not ask again", which the settings turn back on', async ({ page, request }) => {
+  await enrolBrowser(page, request)
+  // The confirmation is on, as it is until it is turned off.
+  await page.evaluate(() => window.localStorage.setItem('agency.inbox.confirmBefore', 'on'))
+  await page.goto('/desk')
+  const paper = page.getByRole('article')
+  await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Send this?' })
+  await expect(sheet).toContainText(PROPOSAL)
+  await expect(sheet).toContainText('You chose “Approve”.')
+  await sheet.getByRole('button', { name: 'Cancel' }).click()
+  await expect(sheet).toHaveCount(0)
+  expect(await acceptedEnvelopes(request)).toBe(0)
+  await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
+  await page.getByRole('dialog', { name: 'Send this?' }).getByRole('checkbox', { name: /Do not ask again/ }).check()
+  await page.getByRole('dialog', { name: 'Send this?' }).getByRole('button', { name: 'Sign and send' }).click()
+  await decisionsTaken(page, request)
+  expect(await page.evaluate(() => window.localStorage.getItem('agency.inbox.confirmBefore'))).toBe('off')
+  // The settings hold the same value, and turn it back on.
+  await page.goto('/devices')
+  const toggle = page.getByRole('switch', { name: /Ask for a confirmation before deciding/ })
+  await expect(toggle).not.toBeChecked()
+  await toggle.check()
+  expect(await page.evaluate(() => window.localStorage.getItem('agency.inbox.confirmBefore'))).toBeNull()
 })

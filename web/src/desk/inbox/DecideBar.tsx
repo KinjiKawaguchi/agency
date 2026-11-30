@@ -6,7 +6,6 @@ import { actionsOf } from './DecideBox'
 interface DecideBarProps {
   item: DeskItem
   draft: Draft
-  isSending: boolean
   onSend: (asComment: boolean) => void
   /** Opens the box to decide over what is being read. */
   onOpen: () => void
@@ -16,7 +15,7 @@ interface DecideBarProps {
  * The bar that keeps deciding in reach however far down the posts are read, drawn while the box is out of view. Before an option is picked it is one button that opens the
  * box; once what is asked for is picked, it decides with it at once, and a second button opens the box to comment.
  */
-export function DecideBar({ item, draft, isSending, onSend, onOpen }: DecideBarProps) {
+export function DecideBar({ item, draft, onSend, onOpen }: DecideBarProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
   const box = text.box
@@ -27,7 +26,7 @@ export function DecideBar({ item, draft, isSending, onSend, onOpen }: DecideBarP
     <div className="inbox-bar" role="group" aria-label={text.bar.label}>
       {actions.isPrimaryReady ? (
         <>
-          <button type="button" className="btn primary" disabled={isSending} onClick={() => onSend(false)}>
+          <button type="button" className="btn primary" onClick={() => onSend(false)}>
             {chosen === undefined ? verb : actions.primary === 'reply' ? box.replyWith(chosen.text) : box.decideWith(chosen.text)}
           </button>
           {actions.hasComment ? (

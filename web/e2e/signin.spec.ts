@@ -31,14 +31,15 @@ test('says the sign-in expired when the session ends, keeps the decision, and se
   const banner = page.locator('.signin-notice')
   await expect(banner).toContainText('Your sign-in expired. Reload to sign in again.')
   await expect(page.getByText(/Could not reach the node/)).toHaveCount(0)
-  // The decision is kept, not lost: it waits in the tray while the sign-in is gone.
-  await expect(page.getByRole('region', { name: 'Sending decisions' })).toBeVisible()
+  // The decision is kept, not lost: it is among the recent decisions as made while the sign-in is gone.
+  await expect(page.getByRole('region', { name: 'Recent decisions' })).toContainText('Add a second frontend agent')
+  await expect(page.locator('li.decided.is-kept.is-failed')).toHaveCount(0)
 
   // The viewer signs in again: the node answers once more, the reload keeps the decision (kept in the browser), the notice is gone, and it is sent.
   expect((await request.post('/__mock/sign-in?expired=0')).status()).toBe(204)
   await banner.getByRole('button', { name: 'Reload' }).click()
   await expect(banner).toHaveCount(0)
-  // The mock node's own record says when it took the envelope; the tray empties after that, and not before.
+  // The mock node's own record says when it took the envelope; the browser stops keeping it after that, and not before.
   await decisionsTaken(page, request)
 })
 

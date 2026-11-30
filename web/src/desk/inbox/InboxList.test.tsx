@@ -51,7 +51,7 @@ describe('the inbox, narrowed by words', () => {
     expect(await ready()).toHaveValue('')
   })
 
-  it('applies the same words to the recent decisions, and keeps in sight the ones that did not get through, whatever narrows the list', async () => {
+  it('applies the same words to the recent decisions, and keeps in sight the one that did not get through, whatever narrows the list', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
     const recent = await screen.findByRole('region', { name: 'Recent decisions' })
@@ -60,13 +60,13 @@ describe('the inbox, narrowed by words', () => {
     const kept = () => within(screen.getByRole('region', { name: 'Recent decisions' })).getAllByRole('listitem')
     await user.type(await ready(), 'zzzz')
     expect(kept().length).toBeLessThan(all)
-    for (const row of kept()) expect(row).toHaveTextContent(/Refused|Saved, not delivered/)
+    for (const row of kept()) expect(row).toHaveTextContent('Could not be sent')
     await user.clear(screen.getByRole('searchbox', { name: 'Search requests' }))
     await waitFor(() => expect(kept()).toHaveLength(all))
     // The log does not say which kind a request was: a kind asked for leaves the decisions that went through out.
     await user.click(screen.getByRole('button', { name: 'Questions' }))
     expect(kept().length).toBeLessThan(all)
-    for (const row of kept()) expect(row).toHaveTextContent(/Refused|Saved, not delivered/)
+    for (const row of kept()) expect(row).toHaveTextContent('Could not be sent')
   })
 
   it('says why a request is in the results when the word is in the first explanation, an option or the document, and marks whoever raised it', async () => {
