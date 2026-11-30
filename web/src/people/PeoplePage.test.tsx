@@ -52,7 +52,7 @@ describe('people and work', () => {
     const user = userEvent.setup()
     renderApp({ path: '/people' })
     await user.click(await screen.findByRole('link', { name: 'Open decisions' }))
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('waiting for your answer')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Inbox')
   })
 
   describe('a team with a lot of work', () => {

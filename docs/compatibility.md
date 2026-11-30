@@ -128,7 +128,7 @@ What is built before the first break (agency#1092):
 
 - Step 2: the floor, which the owner sets in `config.json` and discovery gives the apps.
 - Step 3: the Apple apps compare at start (agency#576).
-- Step 1, serving N-1 by `x-agency-client-api`, comes next.
+- Step 1: the guard reads `x-agency-client-api`, and a route whose answer changes with N answers N-1 to an app that says nothing (see "`x-agency-client-api`" in protocol.md). No route of this release answers in two versions; the node's tests serve one that does.
 - Step 4 is the release that drops N-1.
 
 ## Node data and configuration

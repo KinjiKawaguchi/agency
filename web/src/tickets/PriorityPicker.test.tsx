@@ -144,13 +144,13 @@ describe('setting a ticket’s priority from the screen of all the work', () => 
     it('leaves the pending decision on the desk while a priority for the same name is queued: a priority answers no request', async () => {
       deskWithQueued('prioritize')
       expect(await screen.findByRole('option', { name: new RegExp(PENDING) })).toBeInTheDocument()
-      await screen.findByText(/Recently decided/)
+      await screen.findByText(/Recent decisions/)
       expect(screen.getByRole('option', { name: new RegExp(PENDING) })).toBeInTheDocument()
     })
 
     it('takes it off the desk while a judgment of it is queued (the same log, the same name)', async () => {
       deskWithQueued('judge')
-      await screen.findByText(/Recently decided/)
+      await screen.findByText(/Recent decisions/)
       await waitFor(() => expect(screen.queryByRole('option', { name: new RegExp(PENDING) })).not.toBeInTheDocument())
     })
   })

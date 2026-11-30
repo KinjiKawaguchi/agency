@@ -17,8 +17,8 @@ async function enrol(node: ReturnType<typeof createMockNode>, keyStore: ReturnTy
 
 async function approve(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-  await user.type(screen.getByRole('textbox', { name: /^Notes/ }), 'Start next week.')
-  await user.click(screen.getByRole('button', { name: 'Approve with “Approve”' }))
+  await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
+  await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 }
 
 describe('deciding with the device key', () => {
@@ -43,7 +43,7 @@ describe('deciding with the device key', () => {
     const keyStore = memoryKeyStore()
     await enrol(node, keyStore)
     renderApp({ node, keyStore })
-    await user.type(await screen.findByLabelText(/^Notes/), 'Can we start in December instead?')
+    await user.type(await screen.findByLabelText(/^Comment/), 'Can we start in December instead?')
     await user.click(screen.getByRole('button', { name: 'Send a comment' }))
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
     const [signed] = node.envelopes()
@@ -71,7 +71,7 @@ describe('deciding with the device key', () => {
     await enrol(node, keyStore)
     renderApp({ node, keyStore })
     await approve(user)
-    const row = (await screen.findByRole('region', { name: /Recently decided/ })).querySelector('li')
+    const row = (await screen.findByRole('region', { name: /Recent decisions/ })).querySelector('li')
     expect(row).toHaveTextContent('Add a second frontend agent')
     expect(row).toHaveTextContent('Chose “Approve”.')
   })
@@ -81,11 +81,11 @@ describe('deciding with the device key', () => {
     const node = createMockNode()
     renderApp({ node, enrolled: false })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.type(screen.getByRole('textbox', { name: /^Notes/ }), 'Start next week.')
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     const prompt = await screen.findByText('Add this device to decide or comment. What you wrote is kept.')
     expect(prompt.closest('.doc-cannot-sign')?.querySelector('a')).toHaveAttribute('href', '/devices')
-    expect(screen.queryByRole('button', { name: /^Approve with/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: /^Notes/ })).toHaveValue('Start next week.')
+    expect(screen.queryByRole('button', { name: /^Decide with/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^Comment/ })).toHaveValue('Start next week.')
     expect(node.envelopes()).toHaveLength(0)
   })
 
@@ -110,7 +110,7 @@ describe('deciding with the device key', () => {
     await screen.findByText('Add this device to decide or comment. What you wrote is kept.')
     await enrol(node, keyStore)
     window.dispatchEvent(new Event('visibilitychange'))
-    await user.click(await screen.findByRole('button', { name: 'Approve with “Approve”' }))
+    await user.click(await screen.findByRole('button', { name: 'Decide with “Approve”' }))
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
   })
 
@@ -130,14 +130,15 @@ describe('deciding with the device key', () => {
     }
   })
 
-  it('does not fall back when the node refuses the signed decision: it stays in the tray with the node’s words, and nothing is accepted', async () => {
+  it('does not fall back when the node refuses the signed decision: its row says it could not be sent, with the node’s words, and nothing is accepted', async () => {
     const user = userEvent.setup()
     const node = createMockNode({ refuseDecisionsWith: 'The team’s node says no.' })
     const keyStore = memoryKeyStore()
     await enrol(node, keyStore)
     renderApp({ node, keyStore })
     await approve(user)
-    expect(await screen.findByText('Not sent: The team’s node says no.')).toBeInTheDocument()
+    expect(await screen.findByText(/The team’s node says no\./)).toBeInTheDocument()
+    expect(document.querySelector('.is-kept.is-failed')).toHaveTextContent('Could not be sent')
     expect(node.envelopes()).toHaveLength(0)
   })
 })

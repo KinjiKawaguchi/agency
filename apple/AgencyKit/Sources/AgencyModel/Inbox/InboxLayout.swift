@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// How the inbox is laid out for the width its window has: a phone's one column that goes from the list to a request, a list beside the open request,
@@ -54,6 +53,20 @@ public struct InboxSelection: Equatable, Sendable {
     public init(itemID: String? = nil) { self.itemID = itemID }
 
     public mutating func select(_ id: String?) { itemID = id }
+
+    /// The stack of the one-column layout: the open request over the list. A split layout has the request beside the list, so nothing is pushed there;
+    /// the open request is one value, and the width only says where it is drawn.
+    public func stack(in layout: InboxLayout) -> [String] {
+        guard !layout.isSplit, let itemID else { return [] }
+        return [itemID]
+    }
+
+    /// What a change of the stack means: the back button closed the request (or a link opened one). A split layout never pushes, so a change of its stack
+    /// says nothing and the open request stays.
+    public mutating func follow(stack: [String], in layout: InboxLayout) {
+        guard !layout.isSplit else { return }
+        itemID = stack.last
+    }
 
     /// Keeps what is open while it is still in the inbox, and lets go of it when it is not (decided, or no longer the owner's).
     public mutating func keep(among items: [DeskItem]) {

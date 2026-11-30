@@ -5,8 +5,14 @@ import { personOf } from '../people/viewer'
 
 export type GroupId = RequestKind | 'others'
 
-/** Display order of the groups in the pile. */
-export const GROUP_ORDER: readonly GroupId[] = ['proposal', 'question', 'pendingDecision', 'others']
+/** Display order of the groups in the inbox: the decisions the viewer is asked for (a proposal, or a pending decision), the questions, then what waits for others. */
+export const GROUP_ORDER: readonly GroupId[] = ['proposal', 'pendingDecision', 'question', 'others']
+
+/** Where a group stands in the order the inbox lists them: a proposal and a pending decision are the same kind of item, a decision. */
+const rankOf = (group: GroupId): number => (group === 'proposal' || group === 'pendingDecision' ? 0 : GROUP_ORDER.indexOf(group))
+
+/** When the last post of a request was made: the last message of its thread, or the request itself. */
+export const lastAtOf = (request: TeamRequest): string => request.thread?.at(-1)?.at ?? request.createdAt
 
 export interface DeskItem {
   /** Unique across orgs and teams. Also the key of the item's draft. */
@@ -53,14 +59,10 @@ export const blockedPeople = (item: DeskItem): PersonStatus[] =>
   })
 
 function compareItems(a: DeskItem, b: DeskItem): number {
-  return (
-    GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) ||
-    blockedPeople(b).length - blockedPeople(a).length ||
-    a.request.createdAt.localeCompare(b.request.createdAt)
-  )
+  return rankOf(a.group) - rankOf(b.group) || lastAtOf(b.request).localeCompare(lastAtOf(a.request))
 }
 
-/** Requests from every team, grouped, with the ones that stop the most people first and oldest first within that. */
+/** Requests from every team, grouped as the inbox lists them, the newest post first within a group. */
 export function openItems(teams: readonly Team[]): DeskItem[] {
   return teams.flatMap((team) => team.view.requests.map((request) => toItem(team, request))).toSorted(compareItems)
 }
@@ -89,6 +91,13 @@ export function situationOf(teams: readonly Team[], items: readonly DeskItem[]):
 /** The key that should be open: the current one if it is still on the desk, else the first. */
 export function resolveSelection(items: readonly DeskItem[], selected: string | undefined): string | undefined {
   return items.some((item) => item.key === selected) ? selected : items[0]?.key
+}
+
+/** The key `step` places away from `from` among `keys` (the order the list shows them in), stopping at the ends. */
+export function stepKey(keys: readonly string[], from: string | undefined, step: 1 | -1): string | undefined {
+  if (keys.length === 0) return undefined
+  const index = keys.indexOf(from ?? '' /* stand-in-ok(routing): no request is open yet, so the first is where a step starts */)
+  return keys[Math.max(0, Math.min(keys.length - 1, (index === -1 ? 0 : index) + step))]
 }
 
 /** The key `step` places away from `from`, stopping at the ends. */

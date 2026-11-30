@@ -1,5 +1,6 @@
 //! Who a request is let in as (docs/protocol.md, "Who is let in"): the direct local request, the owner's
 //! sign-in, a guest, or a claimant, and what each may write. `guard` runs before every route behind it.
+use super::api_version;
 use super::{
     claimants, guests, header_text, owners, refuse, Admitted, ClientApi, Shared, TOKEN_HEADER,
 };
@@ -8,7 +9,7 @@ use agency_core::clients_seen;
 use agency_core::guests::Caller;
 use agency_proto::client_version;
 use agency_proto::clock::Duration;
-use axum::extract::{ConnectInfo, Request, State};
+use axum::extract::{ConnectInfo, MatchedPath, Request, State};
 use axum::http::{header, HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::Response;
@@ -19,6 +20,26 @@ use std::sync::PoisonError;
 pub fn is_via_cloudflare(headers: &HeaderMap) -> bool {
     headers.contains_key("cf-ray") || headers.contains_key("cf-connecting-ip")
 }
+
+/// Whether a proxy says it forwarded the request (`Forwarded`, `X-Forwarded-*`, `Via`, `X-Real-IP`). A gateway on this machine that
+/// passes another machine's request to loopback, and may rewrite its `Host`, says so; such a request is no local
+/// client, whatever address it comes from.
+fn is_forwarded(headers: &HeaderMap) -> bool {
+    headers.keys().any(|name| {
+        let name = name.as_str();
+        matches!(name, "forwarded" | "via" | "x-real-ip") || name.starts_with("x-forwarded-")
+    })
+}
+
+/// Whether `ip` is a loopback address, an IPv4 one that reaches a dual-stack listener (`::ffff:127.0.0.1`) included.
+fn is_loopback(ip: std::net::IpAddr) -> bool {
+    ip.to_canonical().is_loopback()
+}
+
+/// Set on a loopback write that the guard let in only as an agent's (`Route::for_local_agents`), on a node with a
+/// sign-in: `confirm_local_agent` refuses it unless the route the router chose declares the flag.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct LocalAgentWrite;
 
 async fn admit(
     api: &ClientApi,
@@ -33,7 +54,13 @@ async fn admit(
     if !is_via_cloudflare(headers) && !is_public {
         let is_local_host =
             host == format!("127.0.0.1:{}", api.port) || host == format!("localhost:{}", api.port);
-        return match (peer.ip().is_loopback(), is_local_host) {
+        if is_forwarded(headers) {
+            return Err((
+                StatusCode::FORBIDDEN,
+                "a request a proxy forwarded is no local client: come through the node's public host name",
+            ));
+        }
+        return match (is_loopback(peer.ip()), is_local_host) {
             // On a machine other accounts log in to, each of them reaches the loopback address too.
             (true, true) if !api.node.config().local_clients => {
                 Err((StatusCode::FORBIDDEN, "this node admits no local clients"))
@@ -131,15 +158,21 @@ fn check_write(
     match admitted {
         // With a sign-in setting (`access` or `oidc`) the owner is who the provider says it is, so a process
         // of the same OS user on this machine cannot write as the owner. Checked against the setting itself,
-        // so a malformed one (which disables the provider) does not make loopback the owner again.
-        Admitted::Local if api.node.config().has_sign_in() => Err((
-            StatusCode::FORBIDDEN,
-            if api.node.config().access.is_some() {
-                "this node is behind Access: writes come through its public host name, signed in as the owner"
-            } else {
-                "this node is behind its OpenID Connect provider: writes come through its public host name, signed in as the owner"
-            },
-        )),
+        // so a malformed one (which disables the provider) does not make loopback the owner again. The one
+        // exception is an agent's write through `agency mcp`, which acts as one agent of a team and never as the
+        // owner (agency#1167): its routes are declared for local agents.
+        Admitted::Local
+            if api.node.config().has_sign_in() && !owners::is_for_local_agents(method, path) =>
+        {
+            Err((
+                StatusCode::FORBIDDEN,
+                if api.node.config().access.is_some() {
+                    "this node is behind Access: writes come through its public host name, signed in as the owner"
+                } else {
+                    "this node is behind its OpenID Connect provider: writes come through its public host name, signed in as the owner"
+                },
+            ))
+        }
         Admitted::Local => Ok(()),
         Admitted::Access(identity) if is_owner(api, identity) => Ok(()),
         Admitted::Access(_) => Err((StatusCode::FORBIDDEN, "only the node's owner may decide")),
@@ -169,6 +202,11 @@ pub(super) async fn guard(
         Ok(admitted) => admitted,
         Err((status, message)) => return refuse(status, message),
     };
+    let asked_api = match api_version::asked(request.headers()) {
+        Ok(asked) => asked,
+        Err(message) => return refuse(StatusCode::BAD_REQUEST, message),
+    };
+    request.extensions_mut().insert(asked_api);
     let is_write = !matches!(*request.method(), Method::GET | Method::HEAD);
     // A guest's reads are checked here against its table; its writes by its own arm of `check_write`.
     if let Admitted::Guest(guest) = &admitted {
@@ -189,6 +227,10 @@ pub(super) async fn guard(
         {
             return refuse(status, message);
         }
+        // Behind a sign-in, a loopback write got here only as an agent's: the route chosen must declare it.
+        if matches!(admitted, Admitted::Local) && api.node.config().has_sign_in() {
+            request.extensions_mut().insert(LocalAgentWrite);
+        }
     }
     // A route only the owner reaches refuses anyone else here, with its own words: one rule for every such route.
     let is_owner = is_owner_request(&api, &admitted);
@@ -197,6 +239,28 @@ pub(super) async fn guard(
     }
     note_client(&api, request.headers());
     request.extensions_mut().insert(admitted);
+    next.run(request).await
+}
+
+/// Runs after the router chose a route: a write the guard let in as a local agent's (`LocalAgentWrite`) is refused
+/// unless that route declares `for_local_agents`, as the router names it (`MatchedPath`). The guard matched the raw
+/// path against the templates; a route with a fixed segment where a template has `{name}` would fit one, and the
+/// router picks it over the template.
+pub(super) async fn confirm_local_agent(request: Request, next: Next) -> Response {
+    if request.extensions().get::<LocalAgentWrite>().is_some() {
+        let matched = request
+            .extensions()
+            .get::<MatchedPath>()
+            .map(MatchedPath::as_str);
+        let is_declared = matched
+            .is_some_and(|template| owners::declares_local_agents(request.method(), template));
+        if !is_declared {
+            return refuse(
+                StatusCode::FORBIDDEN,
+                "only an agent's own tools write over loopback on a node with a sign-in",
+            );
+        }
+    }
     next.run(request).await
 }
 
@@ -251,5 +315,42 @@ pub(super) fn is_owner_request(api: &ClientApi, admitted: &Admitted) -> bool {
         Admitted::Local => true,
         Admitted::Access(identity) => is_owner(api, identity),
         Admitted::Guest(_) | Admitted::Claimant(_) => false,
+    }
+}
+
+#[cfg(test)]
+mod address_tests {
+    use super::*;
+    use axum::http::HeaderValue;
+
+    #[test]
+    fn an_ipv4_loopback_client_of_a_dual_stack_listener_is_loopback() {
+        let mapped: std::net::IpAddr = "::ffff:127.0.0.1".parse().unwrap();
+        assert!(is_loopback(mapped));
+        assert!(is_loopback("::1".parse().unwrap()));
+        assert!(is_loopback("127.0.0.1".parse().unwrap()));
+        assert!(!is_loopback("::ffff:192.0.2.1".parse().unwrap()));
+        assert!(!is_loopback("192.0.2.1".parse().unwrap()));
+    }
+
+    #[test]
+    fn a_proxy_that_says_it_forwarded_a_request_is_seen() {
+        let with = |name: &'static str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(name, HeaderValue::from_static("x"));
+            is_forwarded(&headers)
+        };
+        for name in [
+            "forwarded",
+            "x-forwarded-for",
+            "x-forwarded-host",
+            "x-forwarded-proto",
+            "via",
+            "x-real-ip",
+        ] {
+            assert!(with(name), "{name}");
+        }
+        assert!(!with("x-agency-token"));
+        assert!(!is_forwarded(&HeaderMap::new()));
     }
 }

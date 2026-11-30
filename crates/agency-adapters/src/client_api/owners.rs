@@ -32,6 +32,21 @@ pub(super) fn refusal_for(method: &Method, path: &str) -> Option<&'static str> {
         .find_map(|route| route.owner_refusal())
 }
 
+/// Whether `path` is a write of a local agent (`Route::for_local_agents`), which a loopback client makes even on a
+/// node with a sign-in.
+pub(super) fn is_for_local_agents(method: &Method, path: &str) -> bool {
+    super::declared().any(|route| {
+        route.is_for_local_agents() && route.method == method.as_str() && fits(route.path, path)
+    })
+}
+
+/// Whether the route the router chose (`template`, as `MatchedPath` names it) is one declared for local agents.
+pub(super) fn declares_local_agents(method: &Method, template: &str) -> bool {
+    super::declared().any(|route| {
+        route.is_for_local_agents() && route.method == method.as_str() && route.path == template
+    })
+}
+
 /// The refusal for a request that is not the owner's, or none: the decision the guard applies.
 pub(super) fn refused(is_owner: bool, method: &Method, path: &str) -> Option<&'static str> {
     if is_owner {
@@ -166,5 +181,28 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[test]
+    fn only_an_agents_writes_are_let_in_over_loopback_behind_a_sign_in() {
+        let mut local: Vec<String> = super::super::declared()
+            .filter(|route| route.is_for_local_agents())
+            .map(|route| route.template())
+            .collect();
+        local.sort();
+        assert_eq!(
+            local,
+            [
+                "POST /api/orgs/{org}/teams/{team}/agents/{name}/ask",
+                "POST /api/orgs/{org}/teams/{team}/agents/{name}/close",
+                "POST /api/orgs/{org}/teams/{team}/agents/{name}/reply",
+                "POST /api/orgs/{org}/teams/{team}/agents/{name}/talk-reply",
+            ]
+        );
+        let ask = "/api/orgs/acme/teams/app/agents/backend/ask";
+        assert!(is_for_local_agents(&Method::POST, ask));
+        assert!(!is_for_local_agents(&Method::GET, ask));
+        assert!(!is_for_local_agents(&Method::POST, "/api/push/tokens"));
+        assert!(!is_for_local_agents(&Method::POST, &format!("{ask}/again")));
     }
 }
