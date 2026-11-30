@@ -1,0 +1,130 @@
+import type { Me } from '../../api/clientApi'
+import type { TeamRequest } from '../../api/teamview'
+import { sampleTeamView } from '../../api/teamview'
+import { teamOf } from '../../test/views'
+import { haystackOf, hitOf, isNarrowed, matchesRequest, matchesSign, NO_CONDITIONS, piecesOf, sortedEntries, type Conditions } from './conditions'
+import { requestEntryOf, signEntryOf, type RequestEntry } from './entries'
+import { listKindOf } from './kinds'
+import { openItems } from '../items'
+import { seenAfter, unreadOf } from './seen'
+
+const me = { orgs: [{ id: 'acme', label: 'Acme', teams: [] }] } as unknown as Me
+const entries = (requests?: (list: readonly TeamRequest[]) => TeamRequest[]): RequestEntry[] => {
+  const view = requests === undefined ? sampleTeamView : { ...sampleTeamView, requests: requests(sampleTeamView.requests) }
+  return openItems([teamOf(view)]).map((item) => requestEntryOf(me, item))
+}
+const titled = (list: readonly RequestEntry[]): string[] => list.map((entry) => entry.item.request.title)
+const only = (change: Partial<Conditions>): Conditions => ({ ...NO_CONDITIONS, ...change })
+const PROPOSAL = 'Add a second frontend agent'
+const QUESTION = 'Which database should the app use in production?'
+const PENDING = 'Drop support for the old export format?'
+
+describe('what the inbox sorts a request into', () => {
+  it('has a proposal and a pending decision as decisions, a question as a question, and a kind it does not know as a decision', () => {
+    expect([listKindOf('proposal'), listKindOf('pendingDecision'), listKindOf('question'), listKindOf('somethingNew' as never)]).toEqual(['decision', 'decision', 'question', 'decision'])
+  })
+})
+
+describe('what narrows the inbox', () => {
+  it('searches the title, the first explanation, the options, the place, whoever raised it and every post of the thread, whatever the case', () => {
+    const [first] = entries((list) => list.map((request) => (request.title === PROPOSAL ? { ...request, thread: [{ from: 'lead', text: 'Mind the Budget line', at: '2026-11-24T12:00:00Z' }] } : request)))
+    expect(haystackOf(first as RequestEntry)).toContain('budget line')
+    const all = entries()
+    for (const word of ['frontend agent', 'acme', 'app', 'lead']) expect(all.some((entry) => matchesRequest(entry, only({ query: word.toUpperCase() }))), word).toBe(true)
+    expect(all.some((entry) => matchesRequest(entry, only({ query: 'no such thing anywhere' })))).toBe(false)
+    expect(matchesRequest(all[0] as RequestEntry, only({ query: '   ' }))).toBe(true)
+  })
+
+  it('takes a kind, the places (an org, or one of its teams) and the people who raised requests, and all of them together', () => {
+    const all = entries()
+    expect(titled(all.filter((entry) => matchesRequest(entry, only({ kind: 'question' }))))).toEqual([QUESTION])
+    expect(titled(all.filter((entry) => matchesRequest(entry, only({ kind: 'decision' }))))).toEqual([PROPOSAL, PENDING])
+    expect(all.filter((entry) => matchesRequest(entry, only({ places: ['acme'] })))).toHaveLength(3)
+    expect(all.filter((entry) => matchesRequest(entry, only({ places: ['acme/app'] })))).toHaveLength(3)
+    expect(all.filter((entry) => matchesRequest(entry, only({ places: ['acme/site'] })))).toHaveLength(0)
+    expect(all.filter((entry) => matchesRequest(entry, only({ places: ['other'] })))).toHaveLength(0)
+    const raisedBy = all[0]?.raisedBy ?? ''
+    expect(all.some((entry) => matchesRequest(entry, only({ froms: [raisedBy] })))).toBe(true)
+    expect(all.filter((entry) => matchesRequest(entry, only({ froms: ['nobody'] })))).toHaveLength(0)
+    expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'question', places: ['acme'], query: 'database' })))).toHaveLength(1)
+    expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'question', places: ['acme'], query: 'agent' })))).toHaveLength(0)
+  })
+
+  it('leaves a change that waits for a signature out when a person who raised a request is asked for, and takes the org, the kind and the words of it', () => {
+    const sign = signEntryOf(me, { id: 'c1', org: 'acme', receivedAt: '2026-11-24T10:00:00Z' })
+    const words = 'add member carol'
+    expect(matchesSign(sign, words, NO_CONDITIONS)).toBe(true)
+    expect(matchesSign(sign, words, only({ froms: ['Lead'] }))).toBe(false)
+    expect(matchesSign(sign, words, only({ kind: 'question' }))).toBe(false)
+    expect(matchesSign(sign, words, only({ kind: 'sign' }))).toBe(true)
+    expect(matchesSign(sign, words, only({ places: ['other'] }))).toBe(false)
+    expect(matchesSign(sign, words, only({ places: ['acme'] }))).toBe(true)
+    expect(matchesSign(sign, words, only({ places: ['acme/app'] }))).toBe(false)
+    expect(matchesSign(sign, words, only({ query: 'CAROL' }))).toBe(true)
+    expect(matchesSign(sign, words, only({ query: 'dave' }))).toBe(false)
+  })
+
+  it('narrows by words, places, people or a kind, and not by the order', () => {
+    expect(isNarrowed(NO_CONDITIONS)).toBe(false)
+    expect(isNarrowed(only({ sort: 'waiting' }))).toBe(false)
+    for (const change of [{ query: 'x' }, { places: ['acme'] }, { froms: ['Lead'] }, { kind: 'question' as const }]) expect(isNarrowed(only(change)), JSON.stringify(change)).toBe(true)
+    expect(isNarrowed(only({ query: '  ' }))).toBe(false)
+  })
+})
+
+describe('the order of the cards', () => {
+  it('is the newest post first, or the request that stops the most members first (the newest among equals)', () => {
+    const all = entries()
+    const order = (sort: 'recent' | 'waiting') => sortedEntries(all, sort).map((entry) => entry.lastAt)
+    expect(order('recent')).toEqual(order('recent').toSorted().toReversed())
+    const [a, b] = all
+    const waiting = sortedEntries([{ ...(a as RequestEntry), waiting: 0, lastAt: '2026-11-25T00:00:00Z' }, { ...(b as RequestEntry), waiting: 2, lastAt: '2026-11-24T00:00:00Z' }], 'waiting')
+    expect(waiting.map((entry) => entry.waiting)).toEqual([2, 0])
+    const recent = sortedEntries([{ ...(a as RequestEntry), waiting: 0, lastAt: '2026-11-25T00:00:00Z' }, { ...(b as RequestEntry), waiting: 2, lastAt: '2026-11-24T00:00:00Z' }], 'recent')
+    expect(recent.map((entry) => entry.waiting)).toEqual([0, 2])
+  })
+})
+
+describe('the words that were searched, in what is drawn', () => {
+  it('cuts a text into what matches (whatever the case) and the rest, and has no match for no words', () => {
+    expect(piecesOf('Sampling rate, SAMPLING', 'sampling')).toEqual([
+      { text: 'Sampling', isMatch: true },
+      { text: ' rate, ', isMatch: false },
+      { text: 'SAMPLING', isMatch: true },
+    ])
+    expect(piecesOf('abc', '  ')).toEqual([{ text: 'abc', isMatch: false }])
+    expect(piecesOf('abc', 'z')).toEqual([{ text: 'abc', isMatch: false }])
+  })
+
+  it('shows where a word was found in a post when the title has none of it, newest post first, with the ends it was cut at', () => {
+    const long = `${'x'.repeat(40)} needle ${'y'.repeat(80)}`
+    const [first] = entries((list) => list.map((request) => (request.title === PROPOSAL ? { ...request, thread: [{ from: 'lead', text: 'an older needle here', at: '2026-11-24T12:00:00Z' }, { from: 'owner', text: long, at: '2026-11-24T13:00:00Z' }] } : request)))
+    const hit = hitOf(first as RequestEntry, 'Needle', (name) => `<${name}>`)
+    expect(hit).toMatchObject({ who: '<owner>', isCutBefore: true, isCutAfter: true })
+    expect(hit?.text).toContain('needle')
+    expect(hit?.text.length).toBeLessThanOrEqual(56)
+    expect(hitOf(first as RequestEntry, 'frontend', () => '')).toBeUndefined()
+    expect(hitOf(first as RequestEntry, '', () => '')).toBeUndefined()
+    expect(hitOf(first as RequestEntry, 'zzz', () => '')).toBeUndefined()
+  })
+})
+
+describe('what the viewer has read of a request', () => {
+  const [entry] = entries((list) => list.map((request) => (request.title === PROPOSAL ? { ...request, thread: [{ from: 'lead', text: 'one', at: '2026-11-24T12:00:00Z' }, { from: 'owner', by: 'alice', text: 'mine', at: '2026-11-24T12:10:00Z' }, { from: 'lead', text: 'two', at: '2026-11-24T12:20:00Z' }] } : request)))
+  const request = entry as RequestEntry
+
+  it('counts the team’s replies after the ones read, and none for a request not met before', () => {
+    expect(unreadOf(request, {})).toBe(0)
+    expect(unreadOf(request, { [request.key]: 0 })).toBe(2)
+    expect(unreadOf(request, { [request.key]: 1 })).toBe(1)
+    expect(unreadOf(request, { [request.key]: 3 })).toBe(0)
+  })
+
+  it('takes a request met for the first time as read, and the open one as read to its end, and is the same record when nothing changed', () => {
+    const met = seenAfter({}, [request], undefined)
+    expect(met).toEqual({ [request.key]: 3 })
+    expect(seenAfter(met, [request], undefined)).toBe(met)
+    expect(seenAfter({ [request.key]: 1 }, [request], undefined)).toEqual({ [request.key]: 1 })
+    expect(seenAfter({ [request.key]: 1 }, [request], request.key)).toEqual({ [request.key]: 3 })
+  })
+})

@@ -375,8 +375,9 @@ describe('the prompt to add this device', () => {
 describe('an empty desk', () => {
   it('says nothing waits, shows no blank paper to pick from, and has no one waiting on the viewer', async () => {
     renderApp({ path: '/desk', nothingWaiting: true, earlierDecisions: false })
-    expect(await screen.findByText('Nothing is waiting for you. New requests from your team show up here.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Nothing needs your decision right now.')
+    expect(await screen.findByText('No requests')).toBeInTheDocument()
+    expect(screen.getByText('New ones from your teams appear here.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Inbox')
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
     expect(screen.queryByText(/Pick a document/)).not.toBeInTheDocument()
   })

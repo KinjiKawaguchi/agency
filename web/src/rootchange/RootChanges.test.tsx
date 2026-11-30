@@ -22,36 +22,40 @@ const STRUCTURED = [
 ]
 const PENDING_EN = 'Approved here; it takes effect once the root key’s node signs it: run agency root-sign there.'
 const PENDING_JA = 'ここでは承認しました。組織の鍵のノードが署名すると有効になります。そのノードで agency root-sign を実行してください。'
-const item = () => screen.findByRole('status', { name: /Changes waiting for the root key|組織の鍵の署名を待っている変更/ })
+const GROUP = /Needs a signature|署名が必要/
+/** The group of the inbox that lists the changes waiting for the root key's signature. */
+const item = async () => (await screen.findByRole('heading', { level: 2, name: GROUP })).closest('section') as HTMLElement
+const noGroup = () => screen.queryByRole('heading', { level: 2, name: GROUP })
 
-describe('the changes that wait for the root key’s signature, on the desk', () => {
-  it('is one item: how many, what each changes and for which org, and the command that signs them together', async () => {
+describe('the changes that wait for the root key’s signature, in the inbox', () => {
+  it('are a group of the inbox: what each changes, when it was asked, and the command that signs them together', async () => {
     renderApp({ node: createTestNode({ rootChanges: WAITING }), path: '/desk', enrolled: true })
     const one = await item()
-    expect(one).toHaveTextContent('2 changes wait for the root key’s signature.')
+    expect(within(one).getByRole('heading', { level: 2 })).toHaveTextContent('Needs a signature2')
     const rows = within(one).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveTextContent(`add member carol (Carol) (Acme, asked ${createFormatters('en').relative(WAITING[0]?.receivedAt ?? '', 'just now')})`)
-    expect(rows[1]).toHaveTextContent('add device iPhone for bob (Acme, asked')
-    expect(one).toHaveTextContent('Sign them together on the root key’s node: run agency root-sign there.')
-    expect(within(one).getByText('agency root-sign').tagName).toBe('CODE')
+    expect(rows[0]).toHaveTextContent(`${createFormatters('en').relative(WAITING[0]?.receivedAt ?? '', 'just now')}add member carol (Carol)`)
+    expect(rows[1]).toHaveTextContent('add device iPhone for bob')
+    expect(rows[0]).toHaveTextContent('Signed on the root key’s node: agency root-sign')
+    expect(within(rows[0] as HTMLElement).getByText('agency root-sign').tagName).toBe('CODE')
   })
 
   it('words each change from its kind and fields, in the page’s language, and not from the node’s English', async () => {
     renderApp({ node: createTestNode({ rootChanges: STRUCTURED }), path: '/desk', enrolled: true })
     const rows = within(await item()).getAllByRole('listitem')
-    expect(rows[0]).toHaveTextContent('Add member Carol (carol) (Acme, asked')
-    expect(rows[1]).toHaveTextContent('Add device iPhone for bob (Acme, asked')
-    expect(rows[2]).toHaveTextContent('Remove device d-1234 of bob (Acme, asked')
+    expect(rows[0]).toHaveTextContent('Add member Carol (carol)')
+    expect(rows[1]).toHaveTextContent('Add device iPhone for bob')
+    expect(rows[2]).toHaveTextContent('Remove device d-1234 of bob')
     expect(screen.queryByText(/add member carol \(Carol\)/)).not.toBeInTheDocument()
   })
 
   it('words them in Japanese too, with the glossary’s words', async () => {
     renderApp({ node: createTestNode({ rootChanges: STRUCTURED }), path: '/desk', enrolled: true, locale: 'ja' })
     const rows = within(await item()).getAllByRole('listitem')
-    expect(rows[0]).toHaveTextContent('メンバー Carol（carol）の追加（Acme、')
-    expect(rows[1]).toHaveTextContent('bob の端末「iPhone」の追加（Acme、')
-    expect(rows[2]).toHaveTextContent('bob の端末 d-1234 の削除（Acme、')
+    expect(rows[0]).toHaveTextContent('メンバー Carol（carol）の追加')
+    expect(rows[1]).toHaveTextContent('bob の端末「iPhone」の追加')
+    expect(rows[2]).toHaveTextContent('bob の端末 d-1234 の削除')
+    expect(rows[0]).toHaveTextContent('組織の鍵のノードで署名します: agency root-sign')
     expect(screen.queryByText(/add device iPhone for bob/)).not.toBeInTheDocument()
   })
 
@@ -64,10 +68,10 @@ describe('the changes that wait for the root key’s signature, on the desk', ()
     ]
     renderApp({ node: createTestNode({ rootChanges: odd }), path: '/desk', enrolled: true })
     const rows = within(await item()).getAllByRole('listitem')
-    expect(rows[0]).toHaveTextContent('rotate the moon (Acme, asked')
-    expect(rows[1]).toHaveTextContent('add member dave (Dave) (Acme, asked')
-    expect(rows[2]).toHaveTextContent('remove device d-9 of bob (Acme, asked')
-    expect(rows[3]).toHaveTextContent('add device Tab for bob (Acme, asked')
+    expect(rows[0]).toHaveTextContent('rotate the moon')
+    expect(rows[1]).toHaveTextContent('add member dave (Dave)')
+    expect(rows[2]).toHaveTextContent('remove device d-9 of bob')
+    expect(rows[3]).toHaveTextContent('add device Tab for bob')
   })
 
   it('keeps a change that comes with no `what`: worded from its kind, and plainly when there is nothing to word it from', async () => {
@@ -76,24 +80,23 @@ describe('the changes that wait for the root key’s signature, on the desk', ()
       { id: 'n2', org: 'acme', receivedAt: AGO(20), kind: 'rotateMoon' },
     ]
     renderApp({ node: createTestNode({ rootChanges: bare }), path: '/desk', enrolled: true })
-    const one = await item()
-    expect(one).toHaveTextContent('2 changes wait for the root key’s signature.')
-    const rows = within(one).getAllByRole('listitem')
-    expect(rows[0]).toHaveTextContent('Add member Carol (carol) (Acme, asked')
-    expect(rows[1]).toHaveTextContent('A change this page cannot describe (Acme, asked')
+    const rows = within(await item()).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent('Add member Carol (carol)')
+    expect(rows[1]).toHaveTextContent('A change this page cannot describe')
   })
 
-  it('says one change in the singular', async () => {
+  it('counts a single change as one', async () => {
     renderApp({ node: createTestNode({ rootChanges: [WAITING[0]!] }), path: '/desk', enrolled: true })
-    expect(await item()).toHaveTextContent('1 change waits for the root key’s signature.')
+    expect(within(await item()).getByRole('heading', { level: 2 })).toHaveTextContent('Needs a signature1')
   })
 
-  it('shows nothing before the node has answered, and nothing when no change waits', async () => {
+  it('shows nothing before the node has answered', async () => {
     const node = createTestNode({ rootChanges: WAITING })
     const { client, release } = heldNode(node, ['/api/me'])
     renderApp({ node, client, path: '/desk', enrolled: true })
-    expect(await screen.findByText('Loading…')).toBeInTheDocument()
-    expect(screen.queryByRole('status', { name: /Changes waiting/ })).not.toBeInTheDocument()
+    expect(await screen.findByText('Reading the requests.')).toBeInTheDocument()
+    expect(noGroup()).not.toBeInTheDocument()
     release()
     await item()
   })
@@ -101,7 +104,7 @@ describe('the changes that wait for the root key’s signature, on the desk', ()
   it('is not there when none waits', async () => {
     renderApp({ path: '/desk', enrolled: true })
     await screen.findByRole('heading', { level: 1 })
-    expect(screen.queryByRole('status', { name: /Changes waiting/ })).not.toBeInTheDocument()
+    expect(noGroup()).not.toBeInTheDocument()
   })
 
   it('goes when the node stops saying it: the owner signed them', async () => {
@@ -110,15 +113,15 @@ describe('the changes that wait for the root key’s signature, on the desk', ()
     await item()
     node.signRootChanges()
     await refreshQueries(['me'])
-    await waitFor(() => expect(screen.queryByRole('status', { name: /Changes waiting/ })).not.toBeInTheDocument())
+    await waitFor(() => expect(noGroup()).not.toBeInTheDocument())
   })
 
   it('names an org the viewer does not list by its id, and says it all in Japanese', async () => {
     renderApp({ node: createTestNode({ rootChanges: [{ ...WAITING[0]!, org: 'elsewhere' }] }), path: '/desk', enrolled: true, locale: 'ja' })
     const one = await item()
-    expect(one).toHaveTextContent('組織の鍵の署名を待っている変更が 1 件あります。')
-    expect(one).toHaveTextContent('add member carol (Carol)（elsewhere、')
-    expect(one).toHaveTextContent('まとめて署名するには、組織の鍵のノードで agency root-sign を実行してください。')
+    expect(within(one).getByRole('heading', { level: 2 })).toHaveTextContent('署名が必要1')
+    expect(one).toHaveTextContent('add member carol (Carol)')
+    expect(one).toHaveTextContent('組織の鍵のノードで署名します: agency root-sign')
   })
 })
 
