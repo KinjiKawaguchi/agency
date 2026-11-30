@@ -43,14 +43,16 @@ describe('formatters', () => {
 })
 
 describe('locale', () => {
-  it('shows Japanese when asked and switches back from the language menu', async () => {
+  it('shows Japanese when asked and switches back from the settings', async () => {
     const user = userEvent.setup()
     renderApp({ locale: 'ja' })
     await waitFor(() => expect(screen.getByText('あなた宛てのリクエストが 3 件あります。メンバー 1 人が返信を待っています。')).toBeInTheDocument())
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('インボックス')
     expect(document.documentElement.lang).toBe('ja')
-    await user.selectOptions(screen.getByRole('combobox', { name: '言語' }), 'en')
-    await waitFor(() => expect(screen.getByText('Requests for you: 3. Participants waiting for a reply: 1.')).toBeInTheDocument())
+    await user.click(screen.getByRole('link', { name: /^設定/ }))
+    await user.click(await screen.findByRole('button', { name: /^配色と言語/ }))
+    await user.click(within(await screen.findByRole('group', { name: '言語' })).getByRole('button', { name: 'English' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
     expect(window.localStorage.getItem('agency.locale')).toBe('en')
   })

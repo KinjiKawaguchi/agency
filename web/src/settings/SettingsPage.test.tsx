@@ -82,6 +82,14 @@ describe('the settings screen', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '設定' })).toBeInTheDocument()
   })
 
+  it('changes the color from the row, and says it in the list', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/settings?item=look', enrolled: true })
+    await user.click(within(await screen.findByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Dark' }))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(screen.getByRole('button', { name: /^Colors and language/ })).toHaveTextContent('Dark · English')
+  })
+
   it('leads the old address of the devices to the row of the browsers and apps', async () => {
     const { history } = renderApp({ path: '/devices', enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Browsers and apps that sign' })

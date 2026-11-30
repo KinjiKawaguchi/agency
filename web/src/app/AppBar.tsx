@@ -13,19 +13,12 @@ import { useDeviceKey } from '../device/useDeviceKey'
 import { useStanding } from '../guest/useStanding'
 import { useWaiting, type Waiting } from '../desk/useWaitingCount'
 import { useI18n } from '../i18n'
-import { LOCALES, LOCALE_NAMES, isLocale } from '../i18n/locale'
 import { isNativeApp } from '../nodes/homeNodes'
 import { useHomeNodes } from '../nodes/useHomeNodes'
 import { Face } from '../people/Face'
+import { useTheme } from '../theme/useTheme'
 import type { Messages } from '../i18n/en'
-import { THEMES, useTheme, type Theme } from '../theme/useTheme'
 import './shell.css'
-
-const THEME_LABELS = (t: ReturnType<typeof useI18n>['t']): Record<Theme, string> => ({
-  auto: t.settings.themeAuto,
-  light: t.settings.themeLight,
-  dark: t.settings.themeDark,
-})
 
 type PagePath = '/desk' | '/overview' | '/org' | '/tickets' | '/talk' | '/members' | '/history' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/settings'
 
@@ -77,8 +70,9 @@ function WaitingCount({ waiting }: { waiting: Waiting }) {
 const isOn = (path: string, to: PagePath): boolean => path === to || path.startsWith(`${to}/`)
 
 export function AppBar() {
-  const { t, locale, setLocale } = useI18n()
-  const { theme, setTheme } = useTheme()
+  const { t } = useI18n()
+  // The one place that applies the choice of color to the page; the settings row changes it.
+  useTheme()
   const waiting = useWaiting()
   const standing = useStanding()
   const { nodes, listed } = useHomeNodes()
@@ -91,7 +85,6 @@ export function AppBar() {
   const approvals = devices.data === undefined || key.status !== 'ready' || enrollmentOf(key.key.publicKey, devices.data).status !== 'enrolled' ? 0 : devices.data.requests.filter((request) => request.publicKey !== key.key.publicKey).length
   // Once the owner lists another home node, every tab says which one it is, so the work node cannot be taken for the personal one.
   const nodeName = listed.length === 0 || isNativeApp() ? undefined : (nodes.self ?? window.location.host)
-  const themeLabels = THEME_LABELS(t)
   const path = useRouterState({ select: (state) => state.location.pathname })
   const outcomes = useOutcomesAccess()
   const members = useMembersAccess()
@@ -133,16 +126,6 @@ export function AppBar() {
           ))}
         </nav>
         <div className="appbar-right">
-          <select aria-label={t.settings.theme} value={theme} onChange={(event) => setTheme(THEMES.find((one) => one === event.target.value) ?? 'auto')}>
-            {THEMES.map((one) => (
-              <option key={one} value={one}>{themeLabels[one]}</option>
-            ))}
-          </select>
-          <select aria-label={t.settings.language} value={locale} onChange={(event) => isLocale(event.target.value) && setLocale(event.target.value)}>
-            {LOCALES.map((one) => (
-              <option key={one} value={one}>{LOCALE_NAMES[one]}</option>
-            ))}
-          </select>
           <Link className="me-link" to="/settings" aria-label={approvals > 0 ? `${t.nav.settings}, ${t.notices.devicesMark(approvals)}` : t.nav.settings} title={t.nav.settings}>
             {me === undefined ? t.nav.settings : <Face label={me.account.label} kind="human" size="sm" />}
             {isReadingApprovals ? <span className="me-count skeleton-count" aria-hidden="true" /> : approvals > 0 ? <span className="me-count" aria-hidden="true">{approvals}</span> : null}

@@ -30,5 +30,4 @@ export const settingsScreen = {
   node: { address: 'Address', version: 'Version', state: 'State' },
   back: 'Settings',
   failed: { title: 'Could not be read.', retry: 'Read again' },
-  look: { theme: 'Color', language: 'Language' },
 }

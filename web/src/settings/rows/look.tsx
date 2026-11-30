@@ -14,7 +14,7 @@ function Value() {
 function Detail() {
   const { t, locale, setLocale } = useI18n()
   const { theme, setTheme } = useTheme()
-  const text = t.settingsScreen.look
+  const text = t.settings
   const names = { auto: t.settings.themeAuto, light: t.settings.themeLight, dark: t.settings.themeDark }
   return (
     <section className="device-card">
