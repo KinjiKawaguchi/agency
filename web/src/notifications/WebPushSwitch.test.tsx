@@ -66,6 +66,31 @@ describe('the switch for notifications with the app closed', () => {
     }
   })
 
+  it('asks to hear of a team’s node only of a node that lists `teamNodeNotices`, which an older node would refuse', async () => {
+    for (const [what, options, events] of [
+      ['a node with the notices', { webPush: true, teamNodeNotices: true }, ['request', 'root', 'teamNode']],
+      ['a node with the notices and conversations', { webPush: true, teamNodeNotices: true, conversations: true }, ['request', 'root', 'reply', 'teamNode']],
+      ['a node without the notices', { webPush: true }, ['request', 'root']],
+    ] as const) {
+      const node = createTestNode(options)
+      const user = userEvent.setup()
+      const view = renderApp({ path: '/devices', node, enrolled: true, webPushBrowser: fakePushBrowser().browser })
+      await user.click(await screen.findByRole('button', { name: TURN_ON }))
+      // The node answers the registration, and a refusal of the kind would leave the switch off with its failure.
+      await screen.findByRole('button', { name: TURN_OFF })
+      expect(node.pushSubscriptions()[0]?.events, what).toEqual(events)
+      view.unmount()
+    }
+  })
+
+  it('tells the node again with the kind when the browser already holds a subscription, so that a node that gained the notices hears of them', async () => {
+    const push = fakePushBrowser({ permission: 'granted' })
+    push.holds()
+    const node = createTestNode({ webPush: true, teamNodeNotices: true })
+    renderApp({ path: '/devices', node, enrolled: true, webPushBrowser: push.browser })
+    await waitFor(() => expect(node.pushSubscriptions()[0]?.events).toEqual(['request', 'root', 'teamNode']))
+  })
+
   it('does not ask again for a permission it has, and turns off at the node and at the browser', async () => {
     const push = fakePushBrowser({ permission: 'granted' })
     const node = createTestNode({ webPush: true })
