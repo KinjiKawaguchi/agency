@@ -4,7 +4,7 @@
 mod common;
 
 use agency_core::conversations::{store, ConversationRecord, MessageState, RecordEntry};
-use agency_node::mcp::{Agent, LoopbackNode, Server};
+use agency_node::mcp::{Agent, LoopbackNode, NodeCalls, Server};
 use agency_proto::runtime::RuntimeError;
 use agency_proto::EnvelopeId;
 use common::talk::{agent, Memory};
@@ -316,4 +316,92 @@ async fn through_mcp_an_agent_asks_the_owner_and_reads_its_request() {
     let answer = server.handle(call("my_requests", json!({}))).await.unwrap();
     let text = answer["result"]["content"][0]["text"].as_str().unwrap();
     assert!(text.contains("May I deploy?"), "{text}");
+}
+
+/// A message to `participant` in the state `state`, as `delivered` makes one that its session has.
+fn message_in(
+    alice: &Running,
+    byte: u8,
+    participant: &str,
+    state: MessageState,
+) -> (EnvelopeId, ConversationRecord) {
+    let (id, mut record) = delivered(alice, byte, participant);
+    if let RecordEntry::Message { state: kept, .. } = &mut record.entry {
+        *kept = state;
+    }
+    (id, record)
+}
+
+#[tokio::test]
+async fn an_agent_reads_only_the_messages_its_session_has() {
+    let (alice, _) = team().await;
+    let (held, queued) = message_in(&alice, 1, "backend", MessageState::Queued);
+    let (_, expired) = message_in(&alice, 2, "backend", MessageState::Expired);
+    let (_, refused) = message_in(&alice, 3, "backend", MessageState::Refused);
+    let (taken, delivered) = message_in(&alice, 4, "backend", MessageState::Delivered);
+    store(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        vec![queued, expired, refused, delivered],
+    )
+    .unwrap();
+    let (status, inbox) = read(&alice, &format!("{TOOLS}/backend/requests")).await;
+    assert_eq!(status, StatusCode::OK, "{inbox}");
+    let ids: Vec<&str> = inbox["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        [taken.as_str()],
+        "{held:?} is queued, and the rest never arrived"
+    );
+}
+
+#[tokio::test]
+async fn a_runtimes_refusal_keeps_its_status_when_it_is_the_agents_to_fix_and_hides_the_rest() {
+    let (alice, memory) = team().await;
+    for (from_runtime, expected) in [
+        (400, StatusCode::BAD_REQUEST),
+        (403, StatusCode::FORBIDDEN),
+        (404, StatusCode::NOT_FOUND),
+        (409, StatusCode::CONFLICT),
+        (422, StatusCode::SERVICE_UNAVAILABLE),
+        (429, StatusCode::SERVICE_UNAVAILABLE),
+        (500, StatusCode::SERVICE_UNAVAILABLE),
+        (502, StatusCode::SERVICE_UNAVAILABLE),
+    ] {
+        memory.lock().unwrap().refuses_agent_op = Some(RuntimeError {
+            status: from_runtime,
+            message: format!("refused with {from_runtime}"),
+        });
+        let (status, said) = ask(&alice, "backend", question("Q")).await;
+        assert_eq!(status, expected, "the runtime said {from_runtime}: {said}");
+    }
+}
+
+/// A write that the runtime refused with a 403 is not sent again: only the node's own refusal of the write token
+/// is, since that one never reached the runtime.
+#[tokio::test]
+async fn a_403_of_the_runtime_is_not_a_stale_token_and_the_write_is_not_sent_again() {
+    let (alice, memory) = team().await;
+    memory.lock().unwrap().refuses_agent_op = Some(RuntimeError {
+        status: 403,
+        message: "not yours".into(),
+    });
+    let node = LoopbackNode::new(alice.url()).unwrap();
+    let answer = node
+        .post(&format!("{TOOLS}/backend/ask"), question("Q"))
+        .await
+        .unwrap();
+    assert_eq!(answer.status, 403);
+    assert_eq!(answer.body["error"], "not yours");
+    assert_eq!(
+        memory.lock().unwrap().agent_calls.len(),
+        1,
+        "the runtime was run once"
+    );
 }
