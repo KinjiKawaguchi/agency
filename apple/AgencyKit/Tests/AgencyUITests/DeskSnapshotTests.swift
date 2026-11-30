@@ -136,6 +136,18 @@ struct DeskSnapshotTests {
         expectFits(Snapshot.capture("decide-sheet", box), "the box in the sheet")
     }
 
+    @Test("the confirmation before a decision shows what is about to be sent, with the checkbox and the two buttons")
+    func confirm() {
+        let item = UIFixtures.item(Teams.p, in: UIFixtures.team())
+        let option = item.request.options[0]
+        for scheme in [ColorScheme.light, .dark] {
+            let chosen = ConfirmSheet(summary: ConfirmationSummary(item: item, reply: .choose(optionKey: option.key, note: "With one condition.")), skipsNext: .constant(false), onSend: {}, onCancel: {})
+            expectFits(Snapshot.capture("confirm", chosen, scheme: scheme), "the confirmation (\(scheme))")
+        }
+        let comment = ConfirmSheet(summary: ConfirmationSummary(item: item, reply: .comment("A question first.")), skipsNext: .constant(true), onSend: {}, onCancel: {})
+        expectFits(Snapshot.capture("confirm-comment", comment), "the confirmation of a comment")
+    }
+
     @Test("the inbox before the node has answered keeps its words and draws bars where the values go")
     func loading() {
         for scheme in [ColorScheme.light, .dark] {

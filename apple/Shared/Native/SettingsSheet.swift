@@ -9,6 +9,7 @@ struct SettingsSheet: View {
     let homeNode: HomeNodeURL
     let nodes: any HomeNodeSwitching
     let notifications: NotificationPreferencesStore
+    let confirmation: DecisionConfirmation
     let widgets: WidgetPreferencesStore
     let nodeSendsPushKinds: Bool?
     let pushKinds: [PushKind]
@@ -26,6 +27,7 @@ struct SettingsSheet: View {
             Form {
                 HomeNodeSwitcherSections(homeNode: homeNode, nodes: nodes, onSwitch: onSwitchHomeNode, onStopPush: onStopPush)
                 NotificationSettingsSections(store: notifications, nodeSendsKinds: nodeSendsPushKinds, pushKinds: pushKinds)
+                confirmationSection
                 widgetSection
                 Section(footer: Text(Ja.Key.resetExplain(.platform))) {
                     Button(Ja.Device.reset, role: .destructive) { confirmsReset = true }
@@ -64,6 +66,16 @@ struct SettingsSheet: View {
             let isStopped = await onStopPush(homeNode)
             isStoppingPush = false
             if isStopped { onChangeHomeNode() } else { cannotStopPush = true }
+        }
+    }
+
+    /// Whether the owner is asked to confirm before a decision is signed and sent: the same value as the confirmation's own "次回から、この確認を表示しない".
+    private var confirmationSection: some View {
+        Section {
+            Picker(Ja.InboxItem.confirmRow, selection: Binding(get: { confirmation.isRequired }, set: { confirmation.set(isRequired: $0) })) {
+                Text(Ja.InboxItem.confirmShown).tag(true)
+                Text(Ja.InboxItem.confirmHidden).tag(false)
+            }
         }
     }
 

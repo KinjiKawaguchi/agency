@@ -16,7 +16,22 @@ struct RequestDetailScreen: View {
     let onMoveOn: (String?) -> Void
 
     @State private var boxBottom: CGFloat?
-    @State private var showsSheet = false
+    /// The sheet that is up: the box to decide the bar opened, or the confirmation of what is about to be sent.
+    @State private var sheet: ActiveSheet?
+    /// The owner ticked "次回から、この確認を表示しない" on the confirmation that is up.
+    @State private var skipsNext = false
+
+    private enum ActiveSheet: Identifiable {
+        case box
+        case confirm(DeskReply)
+
+        var id: String {
+            switch self {
+            case .box: "box"
+            case .confirm: "confirm"
+            }
+        }
+    }
 
     var body: some View {
         if layout.hasBoxColumn, let item = store.item(itemID) {
@@ -65,10 +80,10 @@ struct RequestDetailScreen: View {
             .onPreferenceChange(DecideBoxBottomKey.self) { boxBottom = $0 }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let item = store.item(itemID), DecideBar.isShown(item: item, boxBottom: boxBottom) {
-                    DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID))) { showsSheet = true }
+                    DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID))) { sheet = .box }
                 }
             }
-            .sheet(isPresented: $showsSheet) { sheet }
+            .sheet(item: $sheet) { sheetContent($0) }
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -89,9 +104,16 @@ struct RequestDetailScreen: View {
         .task(id: item.replyCount) { store.seen.markSeen(item) }
     }
 
-    /// The box to decide again, over the exchange, with a way to close it.
+    /// The sheet that is up: the box to decide again, over the exchange, or the confirmation.
     @ViewBuilder
-    private var sheet: some View {
+    private func sheetContent(_ active: ActiveSheet) -> some View {
+        switch active {
+        case .box: boxSheet
+        case .confirm(let reply): confirmSheet(reply)
+        }
+    }
+
+    private var boxSheet: some View {
         NavigationStack {
             ScrollView {
                 if let item = store.item(itemID) {
@@ -110,10 +132,27 @@ struct RequestDetailScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button(Ja.InboxItem.close) { showsSheet = false } }
+                ToolbarItem(placement: .confirmationAction) { Button(Ja.InboxItem.close) { sheet = nil } }
             }
         }
         .presentationDetents([.large])
+    }
+
+    @ViewBuilder
+    private func confirmSheet(_ reply: DeskReply) -> some View {
+        if let item = store.item(itemID) {
+            ConfirmSheet(
+                summary: ConfirmationSummary(item: item, reply: reply), skipsNext: $skipsNext,
+                onSend: {
+                    // The checkbox and the setting are one value: ticking it here turns the confirmation off, and the setting turns it back on.
+                    if skipsNext { store.confirmation.set(isRequired: false) }
+                    sheet = nil
+                    Task { await send(reply) }
+                },
+                onCancel: { sheet = nil }
+            )
+            .presentationDetents([.medium, .large])
+        }
     }
 
     private var status: ReplyStatus {
@@ -124,12 +163,21 @@ struct RequestDetailScreen: View {
 
     private func decide(_ item: DeskItem) {
         guard let reply = store.draft(for: itemID).decision(for: item) else { return }
-        Task { await send(reply) }
+        submit(reply)
     }
 
     private func comment() {
-        let text = store.draft(for: itemID).text
-        Task { await send(.comment(text)) }
+        submit(.comment(store.draft(for: itemID).text))
+    }
+
+    /// The owner is asked to confirm what is about to be sent, unless they turned the confirmation off; then it is signed and sent at once.
+    private func submit(_ reply: DeskReply) {
+        if store.confirmation.isRequired {
+            skipsNext = false
+            sheet = .confirm(reply)
+        } else {
+            Task { await send(reply) }
+        }
     }
 
     /// Decides, and moves on at once to the next item: the node is told from the outbox.
@@ -137,7 +185,7 @@ struct RequestDetailScreen: View {
         let pile = store.items
         await store.send(reply, for: itemID)
         if store.outbox.decidedItemIDs.contains(itemID) {
-            showsSheet = false
+            sheet = nil
             onMoveOn(Desk.next(after: itemID, in: pile))
         }
     }
