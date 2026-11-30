@@ -36,6 +36,9 @@ pub struct RootRecover {
     org: String,
     #[arg(long)]
     finish: bool,
+    /// Keep the new root key under a passphrase, asked for twice now and at each signing (a key kept in a file).
+    #[arg(long)]
+    passphrase: bool,
 }
 
 /// Cancels a recovery of an org that waits, by signing the next version with the root key (on the root
@@ -212,6 +215,15 @@ fn print_started(node: &Node, org: &Id, doc: &agency_proto::org::SignedOrg) -> R
 }
 
 pub async fn root_recover(node: &Node, args: RootRecover) -> Result<()> {
+    agency_node::passphrase_prompt::choose_for_new_key(node, args.passphrase)
+        .map_err(anyhow::Error::msg)?;
+    if !args.finish {
+        if let Some(line) =
+            agency_node::passphrase_prompt::plain_new_key_notice(node, args.passphrase)
+        {
+            println!("{line}");
+        }
+    }
     let org = id(&args.org)?;
     let words = ask_words("org's")?;
     if args.finish {
