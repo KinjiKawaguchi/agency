@@ -31,7 +31,7 @@ describe('the app icon’s badge', () => {
     const native = installApp()
     const { withRequestFor } = await import('../test/views')
     renderApp({ view: withRequestFor('frontend') })
-    await screen.findByRole('listbox', { name: 'Documents waiting' })
+    await screen.findByRole('heading', { level: 2, name: /Waiting for another member’s reply/ })
     await waitFor(() => expect(counts(native).length).toBeGreaterThan(0))
     expect(new Set(counts(native))).toEqual(new Set([3]))
   })

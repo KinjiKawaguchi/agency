@@ -71,7 +71,7 @@ describe('deciding with the device key', () => {
     await enrol(node, keyStore)
     renderApp({ node, keyStore })
     await approve(user)
-    const row = (await screen.findByRole('region', { name: /Recently decided/ })).querySelector('li')
+    const row = (await screen.findByRole('region', { name: /Recent decisions/ })).querySelector('li')
     expect(row).toHaveTextContent('Add a second frontend agent')
     expect(row).toHaveTextContent('Chose “Approve”.')
   })

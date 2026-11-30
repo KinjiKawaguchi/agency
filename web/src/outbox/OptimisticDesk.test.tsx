@@ -3,12 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { loadDrafts, draftOf } from '../desk/drafts'
 import type { createMockNode } from '../mock/node'
+import { pile } from '../test/pile'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { OUTBOX_STORAGE_KEY, loadOutbox } from './storage'
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'
+const PENDING = 'Drop support for the old export format?'
 const TRAY = 'Sending decisions'
 const ENVELOPES = /\/envelopes$/
 
@@ -49,8 +51,7 @@ describe('deciding without waiting for the node', () => {
     renderApp({ node, client, enrolled: true })
     await approve(user)
     // The node has not answered: the next request is open, the decided one is not on the pile, and the tray says it is on its way.
-    expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
-    const pile = within(screen.getByRole('listbox', { name: 'Documents waiting' }))
+    expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: TRAY })).getByText('Sending…')).toBeInTheDocument()
     expect(node.decisions()).toHaveLength(0)
@@ -106,13 +107,13 @@ describe('deciding without waiting for the node', () => {
     const region = await screen.findByRole('region', { name: TRAY })
     expect(await within(region).findByText('Not sent: the team’s node refused: That request is not open.')).toBeInTheDocument()
     // The request stays off the pile while the failure is in the tray.
-    expect(within(screen.getByRole('listbox', { name: 'Documents waiting' })).queryByText(PROPOSAL)).not.toBeInTheDocument()
+    expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
     expect(loadOutbox()).toHaveLength(1)
     await user.click(within(region).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await waitFor(() => expect(tray()).not.toBeInTheDocument())
     expect(loadOutbox()).toEqual([])
-    expect(await within(screen.getByRole('listbox', { name: 'Documents waiting' })).findByText(PROPOSAL)).toBeInTheDocument()
-    await user.click(within(screen.getByRole('listbox', { name: 'Documents waiting' })).getByText(PROPOSAL))
+    expect(await pile.findByText(PROPOSAL)).toBeInTheDocument()
+    await user.click(await pile.findByText(PROPOSAL))
     expect(await screen.findByRole('radio', { name: /Reject/ })).toBeChecked()
     expect(screen.getByRole('textbox', { name: /^Notes/ })).toHaveValue('Not now.')
     expect(node.decisions()).toHaveLength(0)
@@ -127,7 +128,7 @@ describe('deciding without waiting for the node', () => {
     await waitFor(() => expect(tray()).not.toBeInTheDocument())
     // The node's log says it is queued, and the request is not on the pile.
     expect((await screen.findAllByText('Saved, not delivered')).length).toBeGreaterThan(0)
-    expect(within(screen.getByRole('listbox', { name: 'Documents waiting' })).queryByText(PROPOSAL)).not.toBeInTheDocument()
+    expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
 
   it('tries again after a busy node at the time the node asked for, and not sooner', async () => {
@@ -173,12 +174,11 @@ describe('deciding without waiting for the node', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     renderApp({ node, enrolled: true })
-    const pile = within(await screen.findByRole('listbox', { name: 'Documents waiting' }))
-    await user.click(await pile.findByText(QUESTION))
+    await user.click(await pile.findByText(PENDING))
+    expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Drop it.')
+    await user.click(screen.getByRole('button', { name: 'Send decision' }))
     expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
-    await user.click(await screen.findByRole('radio', { name: /SQLite/ }))
-    await user.click(screen.getByRole('button', { name: /^Answer with/ }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Drop support for the old export format?' })).toBeInTheDocument()
   })
 
   it('keeps the request off the pile while the node holds its decision queued and the team’s view still lists it', async () => {
@@ -206,7 +206,7 @@ describe('deciding without waiting for the node', () => {
     expect((await screen.findAllByText('Saved, not delivered')).length).toBeGreaterThan(0)
     // The view lists the request again, and the log says it is queued: it stays off the pile and out of the count.
     await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(within(screen.getByRole('listbox', { name: 'Documents waiting' })).queryByText(PROPOSAL)).not.toBeInTheDocument()
+    expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
 
   it('leaves the decided request out of every count: the team card of the Overview, not only the desk', async () => {
@@ -245,7 +245,7 @@ describe('deciding without waiting for the node', () => {
     await approve(user)
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     await waitFor(() => expect(tray()).not.toBeInTheDocument())
-    expect(within(screen.getByRole('listbox', { name: 'Documents waiting' })).queryByText(PROPOSAL)).not.toBeInTheDocument()
+    expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
     release()
   })
 

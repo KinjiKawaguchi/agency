@@ -24,11 +24,11 @@ function viewFrom(name: string): TeamView {
 const theDocument = (): string => document.body.textContent ?? ''
 
 describe('the name of who drafted a request, when the team has no such person', () => {
-  it('is a mark on the pile and in the markup of the paper, and never the character itself', async () => {
+  it('is a mark on the card and in the markup of the paper, and never the character itself', async () => {
     renderApp({ node: createTestNode({ view: viewFrom(RAW) }), path: '/desk', enrolled: true })
     await screen.findAllByText(proposalTitle)
     const row = (await screen.findAllByText(proposalTitle)).map((one) => one.closest('button')).find((one) => one !== null) as HTMLElement
-    expect(within(row).getByText(SHOWN)).toBeInTheDocument()
+    expect(row).toHaveTextContent(`From ${SHOWN}`)
     // The paper's stamp says it in a title and an initial, not in a line of text: the markup, attributes included, is what is looked at.
     expect(document.body.innerHTML).toContain(SHOWN)
     expect(document.body.innerHTML).not.toContain(RLO)

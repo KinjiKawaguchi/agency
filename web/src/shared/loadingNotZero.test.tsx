@@ -32,26 +32,27 @@ describe('a screen before the node has answered', () => {
     expect(document.title).toMatch(/^\(\d+\) /)
   })
 
-  it('does not say nothing needs a decision until the teams have answered', async () => {
+  it('does not say how many requests there are, or that there are none, until the teams have answered', async () => {
     const { release } = await held('/desk', [TEAM_VIEW])
-    await screen.findByText(/^Good|^Hello|Alice/)
-    await waitFor(() => expect(document.querySelector('.briefing-line .skeleton')).not.toBeNull())
-    expect(screen.queryByText(/Nothing needs your decision/)).not.toBeInTheDocument()
-    expect(document.querySelector('.briefing-sub .skeleton')).not.toBeNull()
+    await screen.findByRole('heading', { level: 1, name: 'Inbox' })
+    // The sentence is the page's own, and each number the node has not given is a bar.
+    await waitFor(() => expect(document.querySelector('.inbox-summary .skeleton')).not.toBeNull())
+    expect(document.querySelector('.inbox-summary')?.textContent).toBe('Requests for you: . Participants waiting for a reply: .')
+    expect(screen.queryByText('No requests')).not.toBeInTheDocument()
     await release()
-    await waitFor(() => expect(document.querySelector('.briefing-line .skeleton')).toBeNull())
-    expect(document.querySelector('.briefing-line')?.textContent).not.toBe('')
+    await waitFor(() => expect(document.querySelector('.inbox-summary .skeleton')).toBeNull())
+    expect(document.querySelector('.inbox-summary')?.textContent).toMatch(/^Requests for you: \d+\. Participants waiting for a reply: \d+\.$/)
   })
 
   it('has a placeholder, not an empty list, for the decisions made lately', async () => {
     const { release } = await held('/desk', ['/api/decisions'])
     await screen.findByRole('navigation', { name: 'Main menu' })
-    // The pile has its rows (the teams answered), so the only placeholder box left is the one of the decisions.
-    await screen.findByRole('listbox')
-    expect(screen.queryByRole('region', { name: /Recently decided/ })).not.toBeInTheDocument()
+    // The list has its cards (the teams answered), so the only placeholder box left is the one of the decisions.
+    await screen.findAllByRole('listbox')
+    expect(screen.queryByRole('region', { name: /Recent decisions/ })).not.toBeInTheDocument()
     await waitFor(() => expect(document.querySelectorAll('[aria-busy="true"] .skeleton.box').length).toBe(1))
     await release()
-    expect(await screen.findByRole('region', { name: /Recently decided/ })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: /Recent decisions/ })).toBeInTheDocument()
   })
 
   it('has a placeholder for what is waiting in the overview lead', async () => {

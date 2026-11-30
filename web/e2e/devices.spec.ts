@@ -78,7 +78,7 @@ test('asks to be added, is confirmed in the terminal, then signs a decision the 
   // The mock node checked the signature of the browser's WebCrypto key over the canonical text.
   const accepted = (await (await request.get('/__mock/envelopes')).json()) as Array<{ signer: string; body: { target: string; kind: string } }>
   expect(accepted).toMatchObject([{ signer: `d-${code.replaceAll('-', '')}`, body: { kind: 'answer', target: 'r-20261124-113000-c3d4' } }])
-  await expect(page.getByRole('region', { name: /Recently decided/ }).getByRole('listitem').first()).toContainText('Chose “Approve”.')
+  await expect(page.getByRole('region', { name: /Recent decisions/ }).getByRole('listitem').first()).toContainText('Chose “Approve”.')
 })
 
 test('confirms a second device from the first, by comparing codes', async ({ page, request, browser }) => {
