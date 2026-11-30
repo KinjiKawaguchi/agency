@@ -6,6 +6,8 @@ export interface Heard {
   isFinal: boolean
 }
 
+const resultOf = (one: Heard) => Object.assign([{ transcript: one.text }], { isFinal: one.isFinal })
+
 /**
  * A stand-in for the browser's `SpeechRecognition`: the page starts it, and a test makes it hear (`say`) or fail (`fail`). Every one the page made is in `all`.
  */
@@ -42,9 +44,18 @@ export class FakeRecognition implements Recognition {
     this.isAborted = true
   }
 
+  /** Every result of this session so far, as the browser keeps them: the final ones, and the one still guessed at last. */
+  private session: Array<ReturnType<typeof resultOf>> = []
+
+  /**
+   * What the browser does with a continuous recognition: the event holds every result of the session, and `resultIndex` says where the ones that
+   * changed start, which is the first that was not final yet (or after the last). What is `heard` replaces them from there.
+   */
   say(...heard: Heard[]): void {
-    const results = heard.map((one) => Object.assign([{ transcript: one.text }], { isFinal: one.isFinal }))
-    this.onresult?.({ resultIndex: 0, results: Object.assign(results, { length: results.length }) })
+    const open = this.session.findIndex((result) => !result.isFinal)
+    const resultIndex = open === -1 ? this.session.length : open
+    this.session = [...this.session.slice(0, resultIndex), ...heard.map(resultOf)]
+    this.onresult?.({ resultIndex, results: Object.assign([...this.session], { length: this.session.length }) })
   }
 
   fail(code: string): void {

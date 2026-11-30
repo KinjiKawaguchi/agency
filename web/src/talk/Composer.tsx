@@ -68,6 +68,12 @@ export function Composer({ org, team, talkWith, label }: Props) {
     cursorAfterWords.current = placed.cursor
     setDrafts((now) => withDraft(now, key, { text: placed.text }))
   })
+  // This composer is not remounted when the page shows another agent's conversation, and what is heard goes into the draft of the key it renders: so listening
+  // stops with the conversation it was started in, and the cursor starts again at the end of the draft shown.
+  useEffect(() => {
+    voice.abort()
+    cursor.current = textNow.current.length
+  }, [key, voice.abort])
   useLayoutEffect(() => {
     if (cursorAfterWords.current === undefined) return
     field.current?.setSelectionRange(cursorAfterWords.current, cursorAfterWords.current)

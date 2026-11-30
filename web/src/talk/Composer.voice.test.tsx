@@ -1,5 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import sample from '../../../testdata/conversation.client.sample.json' with { type: 'json' }
 import { MAX_MESSAGE_CHARACTERS } from '../device/messageText'
 import { FakeRecognition, installRecognition } from '../test/fakeRecognition'
 import { renderApp } from '../test/render'
@@ -118,6 +119,22 @@ describe('speaking a message into the composer', () => {
       expect(await field()).toHaveValue('check the build')
     })
 
+    it('adds only the words that are new when the browser sends every result of the session again, and shows a result still guessed at apart', async () => {
+      const user = userEvent.setup()
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      await listen(user)
+      hear(final('Please check'))
+      hear(final('the build'))
+      expect(await field()).toHaveValue('Please check the build')
+      // The second result is not final yet: it is the guess, apart from the field, and the first is not put in again.
+      hear(guess('and tell'))
+      expect(await field()).toHaveValue('Please check the build')
+      expect(document.querySelector('.talk-interim')).toHaveTextContent('and tell')
+      hear(final('and tell me'))
+      expect(await field()).toHaveValue('Please check the build and tell me')
+      expect(document.querySelector('.talk-interim')).toBeNull()
+    })
+
     it('never sends: not what it heard, not what it guesses at, not a spoken "send", and not when it ends or time passes', async () => {
       const user = userEvent.setup()
       const node = createTestNode({ conversations: true })
@@ -172,6 +189,40 @@ describe('speaking a message into the composer', () => {
       const again = await listen(user)
       act(() => void window.dispatchEvent(new Event('pagehide')))
       expect(again.isAborted).toBe(true)
+    })
+
+    it('stops listening when the page shows another agent’s conversation, and what is heard after that goes into nobody’s draft', async () => {
+      const user = userEvent.setup()
+      const other = { ...sample, talkWith: 'swe-1', label: 'SWE 1', entries: [] }
+      const node = createTestNode({ conversations: true, conversationAnswers: { conversations: [sample, other] } })
+      const { history } = renderApp({ path: PATH, node, enrolled: true })
+      await user.type(await field(), 'for Lead')
+      const recognition = await listen(user)
+      hear(final(' now'))
+      expect(await field()).toHaveValue('for Lead now')
+      act(() => void history.push('/talk/acme/app/swe-1'))
+      await waitFor(() => expect(recognition.isAborted).toBe(true))
+      // What the stopped recognition still delivers is dropped, and the other agent's field is its own, empty.
+      hear(final(' too late'))
+      expect(await screen.findByRole('textbox', { name: 'Message to SWE 1' })).toHaveValue('')
+      expect(screen.getByRole('button', { name: 'Speak' })).toHaveAttribute('aria-pressed', 'false')
+      act(() => void history.push(PATH))
+      expect(await field()).toHaveValue('for Lead now')
+    })
+
+    it('starts at the end of the draft of the agent now shown, not where the cursor was in the other', async () => {
+      const user = userEvent.setup()
+      const other = { ...sample, talkWith: 'swe-1', label: 'SWE 1', entries: [] }
+      const node = createTestNode({ conversations: true, conversationAnswers: { conversations: [sample, other] } })
+      window.sessionStorage.setItem('agency.drafts', JSON.stringify([['talk:acme:app:swe-1', { text: 'hello world', choice: null }]]))
+      const { history } = renderApp({ path: PATH, node, enrolled: true })
+      await user.type(await field(), 'ab')
+      await listen(user)
+      act(() => void history.push('/talk/acme/app/swe-1'))
+      expect(await screen.findByRole('textbox', { name: 'Message to SWE 1' })).toHaveValue('hello world')
+      await listen(user)
+      hear(final('again'))
+      expect(await screen.findByRole('textbox', { name: 'Message to SWE 1' })).toHaveValue('hello world again')
     })
 
     it('stops with the same button, and listens again after', async () => {

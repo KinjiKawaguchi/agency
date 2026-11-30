@@ -48,9 +48,13 @@ async function withStandInRecognition(page: Page): Promise<void> {
       }
       abort() {}
     }
+    // As the browser's continuous recognition: the event holds every result of the session, and `resultIndex` is where the changed ones start.
+    let session: Result[] = []
     const say = (text: string, isFinal: boolean) => {
-      const result: Result = Object.assign([{ transcript: text }], { isFinal }) as unknown as Result
-      control.current?.onresult?.({ resultIndex: 0, results: Object.assign([result], { length: 1 }) })
+      const open = session.findIndex((one) => !one.isFinal)
+      const resultIndex = open === -1 ? session.length : open
+      session = [...session.slice(0, resultIndex), Object.assign([{ transcript: text }], { isFinal }) as unknown as Result]
+      control.current?.onresult?.({ resultIndex, results: Object.assign([...session], { length: session.length }) })
     }
     Object.assign(window, { SpeechRecognition: StandIn, __speech: { say, control } })
   })
