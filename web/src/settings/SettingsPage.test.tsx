@@ -221,7 +221,8 @@ describe('a row whose reading is not there yet, or failed', () => {
     renderApp({ path: '/settings?item=browsers', node, client, enrolled: true })
     const alert = await screen.findByRole('alert', {}, { timeout: 4000 })
     expect(alert).toHaveTextContent('Could not be read.')
-    expect(screen.getByRole('button', { name: /^Browsers and apps that sign/ })).toHaveTextContent('Could not be read')
+    // The row's value is its own read of the same list, so it follows the block rather than coming with it.
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Browsers and apps that sign/ })).toHaveTextContent('Could not be read'), { timeout: 4000 })
     isFailing = false
     await user.click(within(alert).getByRole('button', { name: 'Read again' }))
     expect(await screen.findByLabelText('Pairing code of this device')).toBeInTheDocument()
