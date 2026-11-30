@@ -441,7 +441,7 @@ struct DeviceRemovalStoreTests {
         await store.refresh()
         let target = try row(store, Keys.phone)
         let first = Task { await store.remove(target) }
-        while !remover.isHolding { await Task.yield() }
+        await waitUntil { remover.isHolding }
         #expect(store.removing == [target.id])
         await store.remove(target)
         #expect(remover.plans.count == 1)

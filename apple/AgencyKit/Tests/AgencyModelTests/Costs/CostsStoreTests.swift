@@ -115,7 +115,7 @@ struct CostsStoreTests {
         source.set(usage: .success(Fixture.decode(TokenUsage.self, usageFixture)), for: "acme/docs")
         source.hold(days: 14)
         let late = Task { await store.refresh() }
-        while source.holding < 2 { await Task.yield() }
+        await waitUntil { source.holding >= 2 }
         source.set(usage: .failure(NodeError.http(status: 404, message: nil)), for: "acme/app")
         await store.choose(days: 30)
         #expect(store.teams[0].usage == .unavailable)

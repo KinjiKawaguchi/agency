@@ -448,7 +448,7 @@ struct PeopleChartStoreTests {
         let newer = OrgChartAnswer(org: "acme", label: "Acme", version: 15, head: "alice", units: chart.units, members: chart.members, shape: 2)
         source.holdNextChart()
         store.choose("acme")
-        while source.chartCalls < 2 { await Task.yield() }
+        await waitUntil { source.chartCalls >= 2 }
         source.set(chart: .success(newer), for: "acme")
         await store.refresh()
         #expect(store.chartState == .ready(newer))

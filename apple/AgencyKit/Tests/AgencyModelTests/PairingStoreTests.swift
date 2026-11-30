@@ -261,7 +261,7 @@ struct PairingStoreTests {
         client.holdsRequest = true
         let store = store(client)
         let first = Task { await store.requestAdd() }
-        while !client.isHolding { await Task.yield() }
+        await waitUntil { client.isHolding }
         #expect(store.isAsking)
         await store.requestAdd()
         client.release()
