@@ -114,7 +114,7 @@ async fn a_limit_cuts_the_answer_says_there_is_more_and_after_gives_the_rest() {
 
     let mut joined: Vec<Value> = vec![];
     let mut query = "?limit=3".to_owned();
-    loop {
+    for _ in 0..all.len() {
         let (status, page) = read(&alice, OWNER, &query).await;
         assert_eq!(status, 200, "{page}");
         let entries = page["entries"].as_array().unwrap();
