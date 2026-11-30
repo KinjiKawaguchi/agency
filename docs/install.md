@@ -544,6 +544,7 @@ agency funding allow --org acme --member alice
 - `agency funding readers` lists who may read, and says when a pinned key is no longer the member's. `agency funding disallow --org acme --member alice` takes the entry out.
 - The commands change `federation.fundingReaders` in `config.json`, and need neither a running node nor the account key. A running node takes the change at its next write of `config.json`: restart it to take it now.
 - A node of an older release does not offer this (its `about` does not list `fundingReads`), and is not asked.
+- Your home node names each other node by your label for it in `homeNodes`, or else by its host, never by what the node says. It shows each one as read, not shown (the node does not let you read it), not offered (an older release), or unreachable, with the reason. It reads the nodes again at most once a minute, and at most 16 reads at a time. "Reports the same account" is the nodes' word, which nothing can check.
 
 ## Delivery metrics
 

@@ -19,6 +19,7 @@ pub mod effort;
 pub mod envelope;
 pub mod evaluation;
 pub mod funding;
+pub mod funding_overview;
 pub mod history;
 pub mod ids;
 pub mod invite;

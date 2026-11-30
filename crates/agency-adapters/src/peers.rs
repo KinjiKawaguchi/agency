@@ -1,4 +1,5 @@
 //! Other nodes over HTTP (`/fed/v1`). Signed reads travel in the `x-agency-*` headers.
+use agency_core::funding_overview::PeerFunding;
 use agency_core::ports::{DefinitionAccess, PeerError, Peers, ViewRead};
 use agency_core::read_auth::ReadAuth;
 use agency_proto::about::About;
@@ -223,6 +224,15 @@ impl Peers for HttpPeers {
     }
 
     async fn get_about(&self, node: &str, path: &str, auth: &ReadAuth) -> Result<About, PeerError> {
+        self.get_signed(node, path, auth).await
+    }
+
+    async fn get_funding(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<PeerFunding, PeerError> {
         self.get_signed(node, path, auth).await
     }
 

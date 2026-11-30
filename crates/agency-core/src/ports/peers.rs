@@ -105,6 +105,14 @@ pub trait Peers: Send + Sync {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<Tickets, PeerError>;
+    /// Another node's funding (`routes::funding`), by this account's signed read; parsed leniently, and checked by the
+    /// caller (`funding_overview`).
+    async fn get_funding(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<crate::funding_overview::PeerFunding, PeerError>;
     /// What another node says about itself (`routes::about`), by a member's signed read.
     async fn get_about(&self, node: &str, path: &str, auth: &ReadAuth) -> Result<About, PeerError>;
     async fn get_definition(
