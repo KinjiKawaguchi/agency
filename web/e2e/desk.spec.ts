@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
 
 const PROPOSAL = 'Add a second frontend agent'
-const QUESTION = 'Which database should the app use in production?'
+const PENDING = 'Drop support for the old export format?'
 const PROPOSAL_ID = 'r-20261124-113000-c3d4'
 
 let errors: () => string[]
@@ -20,7 +20,8 @@ test('opens the most urgent request first, from a page that carries the node’s
   const response = await page.goto('/desk')
   expect(response?.headers()['content-security-policy']).toContain("script-src 'self'")
   await expect(page.locator('meta[name="agency-token"]')).toHaveAttribute('content', 'mock-token')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('1 participant is waiting for your answer.')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inbox')
+  await expect(page.locator('.inbox-summary')).toHaveText('Requests for you: 3. Participants waiting for a reply: 1.')
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(PROPOSAL)
   await expect(page.getByRole('group', { name: 'Drafted by Lead, Approved by Alice' })).toBeVisible()
 })
@@ -34,15 +35,15 @@ test('decides a proposal: picks an option, moves on at once, and the node has it
   await paper.getByRole('button', { name: 'Approve with “Approve”' }).click()
 
   // The answered request leaves the pile and the next one opens at once; the decision is sent from the tray.
-  await expect(page.getByRole('listbox').getByText(PROPOSAL)).toHaveCount(0)
-  await expect(paper.getByRole('heading', { level: 2 })).toHaveText(QUESTION)
+  await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
+  await expect(paper.getByRole('heading', { level: 2 })).toHaveText(PENDING)
   await decisionsTaken(page, request)
 
   const snapshot = (await (await request.get('/api/orgs/acme/teams/app/view')).json()) as { view: { requests: Array<{ id: string }> } }
   expect(snapshot.view.requests.map((one) => one.id)).not.toContain(PROPOSAL_ID)
 
   // The request has left the team's view, but the log under the pile still names it, with where it stands.
-  const recent = page.getByRole('region', { name: /Recently decided/ })
+  const recent = page.getByRole('region', { name: /Recent decisions/ })
   await expect(recent.getByRole('listitem').first()).toContainText(PROPOSAL)
   await expect(recent.getByRole('listitem').first()).toContainText('Applied')
   const log = (await (await request.get('/api/decisions?limit=1')).json()) as { entries: Array<{ title?: string; target: string }> }
@@ -54,7 +55,7 @@ test('works from the keyboard: j and k move, a number picks, Control+Enter sends
   await page.goto('/desk')
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(PROPOSAL)
   await page.keyboard.press('j')
-  await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(QUESTION)
+  await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(PENDING)
   await page.keyboard.press('k')
   await page.keyboard.press('2')
   await expect(page.getByRole('radio', { name: /Reject/ })).toBeChecked()
@@ -81,8 +82,8 @@ test('reports a decision the node queued for later', async ({ page, request }) =
   await page.getByRole('button', { name: 'Approve with “Approve”' }).click()
   // The node took it (queued): the tray is empty and the request does not come back while the log says it waits.
   await decisionsTaken(page, request)
-  await expect(page.getByRole('listbox').getByText(PROPOSAL)).toHaveCount(0)
-  await expect(page.getByRole('region', { name: /Recently decided/ }).getByRole('listitem').first()).toContainText('Saved, not delivered')
+  await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: /Recent decisions/ }).getByRole('listitem').first()).toContainText('Saved, not delivered')
 })
 
 test('answers a pending decision in free text', async ({ page, request }) => {
@@ -92,7 +93,7 @@ test('answers a pending decision in free text', async ({ page, request }) => {
   await page.getByRole('textbox', { name: 'Your answer' }).fill('Drop it in the next release.')
   await page.getByRole('button', { name: 'Send decision' }).click()
   // The request leaves the pile at once; the node has the decision once the tray is empty.
-  await expect(page.getByRole('listbox').getByText(/Drop support for the old export format/)).toHaveCount(0)
+  await expect(page.getByRole('option', { name: /Drop support for the old export format/ })).toHaveCount(0)
   await decisionsTaken(page, request)
   expect(((await (await request.get('/__mock/envelopes')).json()) as unknown[]).length).toBe(1)
 })

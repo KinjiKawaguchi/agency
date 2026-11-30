@@ -3,18 +3,6 @@ import type { Around } from './around'
 import { inbox } from './inbox'
 
 export const desk = {
-  briefing: {
-    greeting: (name: string, when: string) => `For ${name} · ${when}`,
-    someoneWaiting: (count: number) => (count === 1 ? '1 participant is waiting for your answer.' : `${count} participants are waiting for your answer.`),
-    itemsOnDesk: (count: number) => (count === 1 ? 'There is 1 item on your desk.' : `There are ${count} items on your desk.`),
-    nothingToDecide: 'Nothing needs your decision right now.',
-    nextProposal: ['Start by approving ', '.'] satisfies Around,
-    nextQuestion: (drafter: string): Around => [`Start by answering ${drafter}’s question `, '.'],
-    nextPending: ['Start with ', '.'] satisfies Around,
-    peopleWorking: (working: number, total: number) => `${working} of ${total} participants are working.`,
-    allOnDesk: (count: number) => `${count} items on your desk in all.`,
-    seePeople: 'See participants and work',
-  },
   rootChanges: {
     label: 'Changes waiting for the root key',
     title: (count: number) => (count === 1 ? '1 change waits for the root key’s signature.' : `${count} changes wait for the root key’s signature.`),
@@ -39,22 +27,12 @@ export const desk = {
   },
   inbox,
   pile: {
-    label: 'Documents waiting',
-    empty: 'Nothing is waiting for you. New requests from your team show up here.',
     scope: {
       only: (label: string) => `Showing only ${label}.`,
       unheld: (team: string) => `You do not have the team “${team}”. Every team is shown.`,
       all: 'Show all teams',
     },
-    groups: {
-      proposal: 'Proposals for you to approve',
-      question: 'Questions for you',
-      pendingDecision: 'Pending decisions on the board',
-      others: 'Waiting on someone else',
-    },
-    kinds: { proposal: 'Proposal', question: 'Question', pendingDecision: 'Pending decision' },
     answerFor: (label: string) => `Answer for ${label}`,
-    blocking: (count: number) => (count === 1 ? '1 participant waiting' : `${count} participants waiting`),
     showMore: (count: number) => `Show ${count} more`,
   },
   tray: {
@@ -80,7 +58,6 @@ export const desk = {
     },
   },
   recent: {
-    head: 'Recently decided',
     states: { applied: 'Applied', delivered: 'Delivered', queued: 'Saved, not delivered', refused: 'Refused' },
     chose: (choice: string) => `Chose “${choice}”.`,
     answeredFor: (label: string) => `Answered for ${label}.`,
