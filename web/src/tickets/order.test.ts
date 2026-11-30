@@ -1,6 +1,6 @@
 import sample from '../../../testdata/client/tickets.json' with { type: 'json' }
 import { readTickets, type ShownTicket } from '../api/ticketsAnswers'
-import { epicsOf, grouped, isFinished, looseOf, progressOf, sourceOf, splitFinished, type Placed } from './order'
+import { epicsOf, grouped, isFinished, looseOf, progressOf, sourceOf, splitDone, splitFinished, type Placed } from './order'
 
 const answer = readTickets(sample)
 const ticket = (ref: string, extra: Partial<ShownTicket> = {}): Placed<ShownTicket> => ({ team: 'app', item: { ref, title: ref, status: 'next', pullRequests: [], ...extra } })
@@ -59,5 +59,12 @@ describe('the order of the screen of all the work', () => {
     expect(isFinished(epic('inProgress', ['done']))).toBe(false)
     const split = splitFinished([{ team: 'app', item: epic('done', ['done']) }, { team: 'app', item: epic('done', ['next']) }])
     expect([split.open.length, split.finished.length]).toEqual([1, 1])
+  })
+
+  it('splits tickets into those with work and those done, in the order given, and counts a status it does not know as open', () => {
+    const items = [ticket('a', { status: 'done' }), ticket('b', { status: 'inProgress' }), ticket('c', { status: 'unknown' }), ticket('d', { status: 'done' }), ticket('e', { status: 'release' })]
+    const split = splitDone(items)
+    expect(split.open.map(({ item }) => item.ref)).toEqual(['b', 'c', 'e'])
+    expect(split.done.map(({ item }) => item.ref)).toEqual(['a', 'd'])
   })
 })
