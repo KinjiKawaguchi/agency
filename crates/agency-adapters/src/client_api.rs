@@ -33,6 +33,7 @@ use std::sync::{Arc, Mutex};
 mod account;
 mod admission;
 mod agent_tools;
+pub mod api_version;
 mod applied_decisions;
 mod chart;
 mod claimants;
@@ -52,6 +53,8 @@ mod push;
 mod route;
 mod telemetry;
 mod tickets;
+#[cfg(feature = "test-routes")]
+mod versioned_test_route;
 
 pub use admission::is_via_cloudflare;
 use admission::{caller_of, guard, is_owner_request};
@@ -201,6 +204,14 @@ pub fn routes_behind_the_guard() -> Vec<(&'static str, &'static str)> {
     declared().map(Route::pair).collect()
 }
 
+/// The routes the node's tests serve in two Client API versions; none in a build without `test-routes`.
+fn test_routes() -> Router<Arc<ClientApi>> {
+    #[cfg(feature = "test-routes")]
+    return versioned_test_route::routes();
+    #[cfg(not(feature = "test-routes"))]
+    Router::new()
+}
+
 /// The Client API and the pages. Serve it with `into_make_service_with_connect_info::<SocketAddr>()`.
 pub fn router(api: Arc<ClientApi>) -> Router {
     Router::new()
@@ -223,6 +234,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(conversations::routes())
         .merge(funding::routes())
         .merge(agent_tools::routes())
+        .merge(test_routes())
         .fallback(pages::page)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(middleware::from_fn_with_state(api.clone(), guard))
