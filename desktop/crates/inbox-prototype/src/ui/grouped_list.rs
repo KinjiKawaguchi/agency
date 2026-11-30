@@ -1,5 +1,5 @@
 use super::InboxView;
-use gpui::{prelude::*, *};
+use gpui::{App, Div, FontWeight, HighlightStyle, SharedString, StyledText, div, prelude::*};
 use gpui_component::{ActiveTheme, Selectable, button::*};
 use inbox_model::{Kind, Request, highlights, matching_excerpt};
 
@@ -95,16 +95,24 @@ impl InboxView {
                     .text_color(cx.theme().muted_foreground)
                     .child(marked(matching_excerpt(row, query), query, cx)),
             )
-            .child(
-                div()
-                    .flex()
-                    .gap_3()
-                    .text_xs()
-                    .child(format!("{} posts", row.posts.len() + 1))
-                    .when(self.state.has_new_reply(row), |el| {
-                        el.child(div().font_weight(FontWeight::SEMIBOLD).child("New reply"))
-                    }),
-            )
+            .child(self.reply_status(row))
+    }
+
+    fn reply_status(&self, row: &Request) -> Div {
+        div()
+            .flex()
+            .gap_3()
+            .text_xs()
+            .child(format!("{} posts", row.posts.len() + 1))
+            .when(self.state.has_new_reply(row), |el| {
+                let id = row.id.clone();
+                el.child(
+                    div()
+                        .debug_selector(move || format!("new-reply-{id}"))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("New reply"),
+                )
+            })
     }
 
     fn request_row(&self, row: &Request, cx: &mut Context<Self>) -> Div {

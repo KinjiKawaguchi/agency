@@ -11,6 +11,7 @@ This Cargo workspace is independent of the repository's node workspace and has i
 It pins the official crates.io [`gpui` 0.2.2](https://docs.rs/crate/gpui/0.2.2) and the compatible published [`gpui-component` 0.5.1](https://docs.rs/crate/gpui-component/0.5.1).
 The latter declares `gpui ^0.2.2`; the lockfile and CI guard require exactly one official GPUI package and reject Git dependencies and substitute backends.
 This is an isolated evaluation of the older official baseline described in the survey, not adoption of the upcoming extracted API.
+The Linux dependency constraint on `libc 0.2.182` retains the `ENOATTR` alias used by GPUI's archive dependency (`zed-async-tar` through `xattr 0.2.3`); resolving current `libc` fails before the app builds. The lockfile also selects compatible transitive packages. No dependency source is patched.
 Production work and the reusable library's public API still wait for the official release and a reviewed compatibility decision.
 
 The component library supplies retained text input, focus handling, buttons and themes.
@@ -36,7 +37,7 @@ The fixture's Reload and Read again actions restore the fictional data; they are
 
 GPUI builds and tests run **only in GitHub Linux and Windows CI** for this prototype.
 The workflow builds the native executable, runs the workspace's behavior and GPUI interaction tests, checks formatting and clippy, and runs explicit deciding-line mutants.
-The mutants remove search, scope or author predicates, reply acknowledgement and search expansion, and replace the failed-read presentation with empty. Their logs are uploaded as review artifacts.
+The mutants remove search, scope or author predicates, reply acknowledgement, search expansion and the row-opening callback, and replace the failed-read presentation with empty. Their logs are uploaded as review artifacts.
 Linux CI additionally captures light/dark rendering at three widths and loading/empty/failure states in an isolated display.
 The workflow's artifact is review evidence, not a release or an installation package.
 

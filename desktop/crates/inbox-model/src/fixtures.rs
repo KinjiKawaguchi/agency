@@ -29,6 +29,6 @@ fn request(index: usize) -> Request {
             (0..36).map(|i| if i == 35 { "The revised estimate includes captioning and 日本語 input checks.".into() }
                 else { format!("Reply {}: the study schedule remains open for comments.", i + 1) }).collect()
         } else { vec!["The team has added a reply with the comparison.".into()] },
-        new_reply: index % 4 == 0,
+        new_reply: index.is_multiple_of(4),
     }
 }

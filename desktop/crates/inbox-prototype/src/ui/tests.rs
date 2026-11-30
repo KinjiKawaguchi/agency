@@ -1,5 +1,7 @@
-use super::*;
+use super::InboxView;
+use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::Root;
+use inbox_model::{ReadState, requests};
 
 fn setup(cx: &mut TestAppContext, state: ReadState) -> (Entity<InboxView>, &mut VisualTestContext) {
     cx.update(gpui_component::init);
@@ -26,6 +28,7 @@ fn typing_search_changes_rendered_rows_and_does_not_navigate(cx: &mut TestAppCon
     cx.simulate_input("j");
     cx.run_until_parked();
     assert!(view.read_with(cx, |view, _| view.state.selected.is_none()));
+    assert!(cx.debug_bounds("empty").is_some());
 }
 
 #[gpui::test]
@@ -45,4 +48,19 @@ fn failed_read_renders_retry_region_instead_of_empty(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("failed").is_some());
     assert!(cx.debug_bounds("empty").is_none());
     assert!(cx.debug_bounds("loading").is_none());
+}
+
+#[gpui::test]
+fn opening_a_row_removes_its_rendered_new_reply_marker(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, ReadState::Ready(requests()));
+    assert!(cx.debug_bounds("new-reply-request-0").is_some());
+    let bounds = cx.debug_bounds("request-0").expect("request rendered");
+    cx.simulate_click(bounds.center(), Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("new-reply-request-0").is_none());
+    assert_eq!(
+        view.read_with(cx, |view, _| view.state.selected.clone())
+            .as_deref(),
+        Some("request-0")
+    );
 }

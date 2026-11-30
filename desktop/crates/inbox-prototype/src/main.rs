@@ -1,6 +1,8 @@
 mod ui;
 
-use gpui::*;
+use gpui::{
+    Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
+};
 use gpui_component::{Root, Theme, ThemeMode};
 use inbox_model::{ReadState, requests};
 

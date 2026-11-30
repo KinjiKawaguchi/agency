@@ -7,7 +7,10 @@ lock = tomllib.loads((root / "Cargo.lock").read_text())
 packages = lock["package"]
 for package in packages:
     source = package.get("source")
-    assert source in (None, "registry+https://github.com/rust-lang/crates.io-index"), package["name"]
+    if package["name"] in ("inbox-model", "inbox-prototype"):
+        assert source is None, package["name"]
+    else:
+        assert source == "registry+https://github.com/rust-lang/crates.io-index", package["name"]
     assert package["name"] not in ("gpui-pre", "gpui-ce", "gpui-fast"), package["name"]
 for name, version in (("gpui", "0.2.2"), ("gpui-component", "0.5.1")):
     matches = [p for p in packages if p["name"] == name]

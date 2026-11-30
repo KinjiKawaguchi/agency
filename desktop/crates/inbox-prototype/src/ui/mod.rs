@@ -5,7 +5,10 @@ mod read_region;
 #[cfg(test)]
 mod tests;
 
-use gpui::{prelude::*, *};
+use gpui::{
+    Div, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, Modifiers, Subscription, Window,
+    div, prelude::*, px,
+};
 use gpui_component::{
     ActiveTheme, Theme, ThemeMode,
     button::*,

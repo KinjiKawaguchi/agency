@@ -1,5 +1,5 @@
 use super::InboxView;
-use gpui::{prelude::*, *};
+use gpui::{Div, FontWeight, div, prelude::*};
 use gpui_component::{ActiveTheme, button::*};
 use inbox_model::{Request, Scope};
 

@@ -1,5 +1,5 @@
 use super::InboxView;
-use gpui::{prelude::*, *};
+use gpui::{Div, SharedString, div, prelude::*};
 use gpui_component::{ActiveTheme, Selectable, button::*, input::Input};
 use inbox_model::{ReadState, Scope};
 use std::collections::BTreeSet;
