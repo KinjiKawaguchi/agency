@@ -98,6 +98,10 @@ pub struct NodeConfig {
     /// reaches the loopback address as well. The federation routes answer either way.
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub local_clients: bool,
+    /// The oldest app release served on each platform, which discovery gives the apps (`oldestApp`). Empty, and
+    /// left out, until a breaking Client API change needs a floor.
+    #[serde(default, skip_serializing_if = "crate::app_floor::AppFloor::is_empty")]
+    pub oldest_app: crate::app_floor::AppFloor,
 }
 
 /// Where a node keeps the org root keys it holds.
@@ -172,6 +176,7 @@ impl NodeConfig {
             root_keys: RootKeyStore::Files,
             federation: FederationConfig::default(),
             local_clients: true,
+            oldest_app: crate::app_floor::AppFloor::default(),
         }
     }
 
