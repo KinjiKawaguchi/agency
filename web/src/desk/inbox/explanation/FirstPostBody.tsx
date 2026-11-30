@@ -18,7 +18,7 @@ interface FirstPostBodyProps {
  * told that it changed.
  */
 export function FirstPostBody({ request, author }: FirstPostBodyProps) {
-  const isRich = useRichRequests()
+  const isRich = useRichRequests(request.explanation !== undefined)
   const key = explanationKey(request.explanation)
   // What the viewer has read of it: the explanation as it was when the request was opened (the open request is a component of its own for each request).
   const [readKey, setReadKey] = useState(key)
