@@ -76,6 +76,13 @@ pub trait RootKeys: Send + Sync {
     fn needs_presence(&self) -> bool {
         false
     }
+    /// Whether signing with `key`, a root key of `org`, asks the owner for something that a process of the owner's OS
+    /// user cannot give (a keychain's presence, a passphrase typed at the terminal). A root's node then never signs
+    /// because someone else asked: it holds the change for `agency root-sign`. A store that asks for every key says it
+    /// in `needs_presence`; one that asks for some says it here.
+    fn asks_for(&self, _org: &Id, _key: &PublicKey) -> bool {
+        self.needs_presence()
+    }
     /// Asks for presence once, saying `purpose`, then hands `work` a signer for that one run: several
     /// versions in a row, one press. The secret is held in memory for the run only.
     fn with_signer(

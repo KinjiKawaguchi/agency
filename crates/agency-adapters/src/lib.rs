@@ -28,6 +28,7 @@ pub mod peers;
 mod push_facts;
 pub mod raw_path;
 pub mod refusal_log;
+pub mod root_key_seal;
 pub mod root_keys;
 pub mod runtime;
 pub mod runtime_releases;
