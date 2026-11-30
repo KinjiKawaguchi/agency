@@ -2,7 +2,7 @@
 use crate::config::HostedTeam;
 use crate::error::Result;
 use agency_proto::activity::Activity;
-use agency_proto::agent_tools::{AgentReply, AgentTalkReply, Ask, Asked, TalkReplied};
+use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask, Asked, TalkReplied};
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::RuntimeError;
@@ -132,6 +132,16 @@ pub trait TeamRuntime: Send + Sync {
         _reply: AgentReply,
     ) -> Result<(), RuntimeError> {
         Err(not_offered(agency_proto::agent_tools::REPLY_OP))
+    }
+
+    /// `from` closes its own answered request. A runtime that does not list `close` answers 404.
+    async fn close(
+        &self,
+        _team: &HostedTeam,
+        _from: &str,
+        _close: AgentClose,
+    ) -> Result<(), RuntimeError> {
+        Err(not_offered(agency_proto::agent_tools::CLOSE_OP))
     }
 
     /// `from`'s answer to a message the node handed to it. A runtime that does not list `talkReply` answers 404.
