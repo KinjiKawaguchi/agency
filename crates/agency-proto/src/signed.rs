@@ -154,9 +154,13 @@ impl<T: Serialize + DeserializeOwned> Signed<T> {
         Ok(kind.message(&canonical_of(body)?))
     }
 
-    /// The second phase: the signed document of `body`, made only when `signature` (base64) verifies over
+    /// The second phase: the signed document of `body`, made only when `signature` verifies over
     /// `signing_text(kind, &body)` with `key`. A body, a kind or a key other than the one that signed is refused,
     /// so what a platform key signed is what is sent. Whether `key` may sign for `signer` is the reader's to check.
+    ///
+    /// `signature` is standard base64 with padding, as `PublicKey::verify` reads it: an Ed25519 signature as its 64
+    /// bytes, and a P-256 one as the 64 bytes `r` then `s`, never DER. The Secure Enclave and Android Keystore answer
+    /// an ECDSA signature in DER, so their caller converts it to `r || s` first; a DER signature is `Signature` here.
     pub fn completed(
         kind: Kind,
         body: T,
