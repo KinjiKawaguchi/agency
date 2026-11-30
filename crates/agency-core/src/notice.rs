@@ -244,35 +244,23 @@ pub fn root_change_text(org: &Id, what: Option<&str>) -> (String, String) {
     (title, body)
 }
 
-/// The words of a team node's notice, written by the node so that an app or a browser worker that does not know the
-/// kind yet still shows it: plain and short, and naming the team by id (with its label when it is given) and how many
-/// more teams wait on the same node.
-pub fn team_node_text(
-    org: &Id,
-    team: &Id,
-    label: Option<&str>,
-    teams: u32,
-    is_back: bool,
-) -> (String, String) {
-    let name = match label {
-        Some(label) => format!("{label} ({org}/{team})"),
+/// How a team node's notice names the first team that waits on the node: its label when it is given, else its org and
+/// team ids. The apps and the browser word the rest in the viewer's language (`PUSH_TEAM_NODE_*`).
+pub fn team_node_name(org: &Id, team: &Id, label: Option<&str>) -> String {
+    match label {
+        Some(label) => label.to_owned(),
         None => format!("{org}/{team}"),
-    };
-    let (who, verb_gone, verb_back) = match teams {
-        0 | 1 => (format!("Team {name}"), "has", "is"),
-        2 => (format!("Teams {name} and 1 more"), "have", "are"),
-        more => (format!("Teams {name} and {} more", more - 1), "have", "are"),
-    };
-    if is_back {
-        (
-            "Team node answering again".to_owned(),
-            format!("{who} {verb_back} read again."),
-        )
-    } else {
-        (
-            "Team node not answering".to_owned(),
-            format!("{who} {verb_gone} had no answer for 24 hours."),
-        )
+    }
+}
+
+/// The string an app words a team node's notice with, by whether the node is gone or back and whether more than one
+/// team waits on it (`apple/Shared/<language>.lproj/Localizable.strings`).
+pub fn team_node_key(teams: u32, is_back: bool) -> &'static str {
+    match (is_back, teams > 1) {
+        (false, false) => "PUSH_TEAM_NODE_GONE",
+        (false, true) => "PUSH_TEAM_NODE_GONE_MORE",
+        (true, false) => "PUSH_TEAM_NODE_BACK",
+        (true, true) => "PUSH_TEAM_NODE_BACK_MORE",
     }
 }
 
@@ -280,33 +268,15 @@ pub fn team_node_text(
 mod tests {
     use super::*;
 
-    fn words(label: Option<&str>, teams: u32, is_back: bool) -> (String, String) {
-        let (org, team) = (Id::parse("acme").unwrap(), Id::parse("app").unwrap());
-        team_node_text(&org, &team, label, teams, is_back)
-    }
-
     #[test]
-    fn a_team_nodes_words_say_how_many_teams_wait_and_whether_it_is_gone_or_back() {
-        let said = |(title, body): (String, String)| format!("{title} | {body}");
-        assert_eq!(
-            said(words(None, 1, false)),
-            "Team node not answering | Team acme/app has had no answer for 24 hours."
-        );
-        assert_eq!(
-            said(words(Some("App"), 2, false)),
-            "Team node not answering | Teams App (acme/app) and 1 more have had no answer for 24 hours."
-        );
-        assert_eq!(
-            said(words(None, 5, false)),
-            "Team node not answering | Teams acme/app and 4 more have had no answer for 24 hours."
-        );
-        assert_eq!(
-            said(words(None, 1, true)),
-            "Team node answering again | Team acme/app is read again."
-        );
-        assert_eq!(
-            said(words(None, 3, true)),
-            "Team node answering again | Teams acme/app and 2 more are read again."
-        );
+    fn a_team_node_is_named_by_its_label_or_else_by_its_ids_and_worded_by_how_many_teams_wait() {
+        let (org, team) = (Id::parse("acme").unwrap(), Id::parse("app").unwrap());
+        assert_eq!(team_node_name(&org, &team, None), "acme/app");
+        assert_eq!(team_node_name(&org, &team, Some("App")), "App");
+        assert_eq!(team_node_key(0, false), "PUSH_TEAM_NODE_GONE");
+        assert_eq!(team_node_key(1, false), "PUSH_TEAM_NODE_GONE");
+        assert_eq!(team_node_key(2, false), "PUSH_TEAM_NODE_GONE_MORE");
+        assert_eq!(team_node_key(1, true), "PUSH_TEAM_NODE_BACK");
+        assert_eq!(team_node_key(3, true), "PUSH_TEAM_NODE_BACK_MORE");
     }
 }

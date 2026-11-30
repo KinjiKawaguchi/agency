@@ -255,7 +255,7 @@ async fn two_nodes_that_are_gone_are_told_each() {
 }
 
 #[tokio::test]
-async fn the_words_are_plain_and_name_the_team_by_id_and_by_label_unless_titles_are_hidden() {
+async fn the_apps_and_the_browser_word_it_and_the_node_names_the_team_by_label_or_by_ids() {
     let alice = ready().await;
     failing(&alice, "ext", Duration::hours(24));
     let mut replica = alice
@@ -282,10 +282,8 @@ async fn the_words_are_plain_and_name_the_team_by_id_and_by_label_unless_titles_
     let phone = apns::payload(&named, None);
     assert_eq!(
         phone["aps"]["alert"],
-        json!({
-            "title": "Team node not answering",
-            "body": "Team Extension (acme/ext) has had no answer for 24 hours."
-        })
+        json!({ "loc-key": "PUSH_TEAM_NODE_GONE", "loc-args": ["Extension"] }),
+        "the app words it, in its own language"
     );
     assert_eq!(phone["aps"]["thread-id"], "team-node/acme");
     assert_eq!(
@@ -294,7 +292,10 @@ async fn the_words_are_plain_and_name_the_team_by_id_and_by_label_unless_titles_
     );
     let browser = web_push::payload(&named);
     assert_eq!(browser["agency"], phone["agency"]);
-    assert_eq!(browser["title"], "Team node not answering");
+    assert_eq!(
+        browser["detail"], "Extension",
+        "the browser words it, in the viewer's language"
+    );
     for text in [phone.to_string(), browser.to_string()] {
         assert!(!text.contains("did not answer"), "the error text: {text}");
         assert!(!text.contains(FAR), "the address: {text}");
@@ -316,11 +317,10 @@ async fn the_words_are_plain_and_name_the_team_by_id_and_by_label_unless_titles_
     assert_eq!(phone["agency"]["teams"], 3);
     assert_eq!(
         phone["aps"]["alert"],
-        json!({
-            "title": "Team node answering again",
-            "body": "Teams acme/ext and 2 more are read again."
-        })
+        json!({ "loc-key": "PUSH_TEAM_NODE_BACK_MORE", "loc-args": ["acme/ext", "3"] }),
+        "no label: the ids, and how many teams in all"
     );
+    assert!(web_push::payload(&hidden).get("detail").is_none());
 }
 
 #[tokio::test]

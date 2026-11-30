@@ -3,7 +3,7 @@
 //! or sandbox host that matches the device token.
 use crate::push_facts::recovery_facts;
 use agency_core::config::PushConfig;
-use agency_core::notice::{recovery_text, root_change_text, team_node_text};
+use agency_core::notice::{recovery_text, root_change_text, team_node_key, team_node_name};
 use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
 use agency_proto::client::{PushEnvironment, PushToken};
@@ -247,9 +247,14 @@ pub fn payload(notice: &Notice, node: Option<&str>) -> Value {
             teams,
             is_back,
         } => {
-            let (title, body) = team_node_text(org, team, label.as_deref(), *teams, *is_back);
+            let name = team_node_name(org, team, label.as_deref());
+            let args = if *teams > 1 {
+                json!([name, teams.to_string()])
+            } else {
+                json!([name])
+            };
             (
-                json!({ "title": title, "body": body }),
+                json!({ "loc-key": team_node_key(*teams, *is_back), "loc-args": args }),
                 team_node_facts(org, team, *teams, *is_back),
             )
         }
