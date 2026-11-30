@@ -24,6 +24,24 @@ export function DecideSheet({ children, onClose }: DecideSheetProps) {
   }, [])
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') {
+        // The sheet is modal: Tab goes round its controls, and does not leave it for the page behind.
+        const controls = [...(sheet.current?.querySelectorAll<HTMLElement>('input:not([disabled]), textarea:not([disabled]), button:not([disabled]), select:not([disabled])') ?? [] /* stand-in-ok(routing): the controls to go round; none when the sheet is not there */)]
+        const first = controls[0]
+        const last = controls.at(-1)
+        if (first === undefined || last === undefined) return
+        if (!sheet.current?.contains(document.activeElement)) {
+          event.preventDefault()
+          first.focus()
+        } else if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+        return
+      }
       if (event.key !== 'Escape') return
       event.preventDefault()
       onClose()

@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView } from '../../api/teamview'
 import { renderApp } from '../../test/render'
+import { createTestNode } from '../../test/testDevice'
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'
@@ -119,6 +120,30 @@ describe('the bar that keeps deciding in reach', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('is modal: Tab goes round its controls, and j and k do not move the list behind it', async () => {
+    stubIntersectionObserver()
+    const user = userEvent.setup()
+    renderApp({ path: '/desk' })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    setBoxInView(false)
+    await user.click(await screen.findByRole('button', { name: 'Decide or comment' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Decide' })
+    const controls = within(sheet).getAllByRole('button').concat(within(sheet).getAllByRole('radio'), within(sheet).getAllByRole('textbox'))
+    const last = [...sheet.querySelectorAll<HTMLElement>('input, textarea, button:not([disabled])')].at(-1) as HTMLElement
+    expect(controls.length).toBeGreaterThan(3)
+    last.focus()
+    await user.tab()
+    expect(sheet).toContainElement(document.activeElement as HTMLElement)
+    expect(document.activeElement).toBe(sheet.querySelector('input, textarea, button:not([disabled])'))
+    await user.tab({ shift: true })
+    expect(document.activeElement).toBe(last)
+    // With a radio in focus, which is not a field for typing, the keys of the list are held back by the sheet.
+    within(sheet).getAllByRole('radio')[0]?.focus()
+    await user.keyboard('j')
+    expect(screen.getByRole('dialog', { name: 'Decide' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: PROPOSAL, hidden: true })).toBeInTheDocument()
+  })
+
   it('closes from its button and from a press outside it', async () => {
     stubIntersectionObserver()
     const user = userEvent.setup()
@@ -145,6 +170,22 @@ describe('the bar that keeps deciding in reach', () => {
 })
 
 describe('the inbox on a phone', () => {
+  it('has no card selected in the list, and a reply that was not read stays marked: nothing is open in it', async () => {
+    stubMatchMedia(['(max-width: 719px)'])
+    const key = 'acme:app:r-20261124-113000-c3d4'
+    window.localStorage.setItem('agency.inbox.seen', JSON.stringify({ [key]: 0 }))
+    const view = { ...sampleTeamView, requests: sampleTeamView.requests.map((request) => (request.title === PROPOSAL ? { ...request, thread: [{ from: 'lead', text: 'A reply', at: '2026-11-24T12:00:00Z' }] } : request)) }
+    renderApp({ path: '/desk', node: createTestNode({ view }) })
+    const card = await screen.findByRole('option', { name: new RegExp(PROPOSAL) })
+    expect(card).toHaveAttribute('aria-selected', 'false')
+    expect(card.querySelector('.inbox-new-dot')).not.toBeNull()
+    expect(document.querySelector('article.inbox-item')).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[key]).toBe(0)
+    await userEvent.setup().click(card)
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[key]).toBe(1))
+  })
+
   it('is the list until a request is opened, which is a screen of its own with a way back, and goes back to the list once it is decided', async () => {
     stubMatchMedia(['(max-width: 719px)'])
     const user = userEvent.setup()

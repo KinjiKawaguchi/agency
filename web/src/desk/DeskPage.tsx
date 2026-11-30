@@ -86,7 +86,9 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   // A change that waits for the root key's signature may be the open one: it is opened by its key, which no request has.
   const selectedSign = signs.find((entry) => entry.key === requested)
   const selectedKey = selectedSign === undefined ? resolveSelection(items, requested) : undefined
-  const current = items.find((item) => item.key === selectedKey)
+  // On a phone the first screen is the list: nothing is open in it, so no card is selected, no reply is read as it is shown, and no request is drawn behind it.
+  const isListScreen = isPhone && requested === undefined
+  const current = isListScreen ? undefined : items.find((item) => item.key === selectedKey)
   const signing = useSigningState(current?.view.org ?? '' /* stand-in-ok(routing): which org signs for the open request; there is none when no request is open */)
 
   const send = useCallback(
@@ -172,7 +174,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       )}
       <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined}>
         <div className="desk-pile">
-          {isLoading && items.length === 0 ? <InboxUnread error={null} onRetry={retry} /> : <InboxList me={me} items={items} selected={selectedSign?.key ?? selectedKey} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={error} onRetry={retry} />}
+          {isLoading && items.length === 0 ? <InboxUnread error={null} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={error} onRetry={retry} />}
         </div>
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />
