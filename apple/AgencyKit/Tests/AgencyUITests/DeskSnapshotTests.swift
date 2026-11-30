@@ -118,6 +118,24 @@ struct DeskSnapshotTests {
         expectFits(Snapshot.capture("detail-long-exchange-open", detail(item, startsExpanded: true)), "a long exchange with every post")
     }
 
+    @Test("the bar at the bottom says what it opens, before and after an option is picked, and the sheet holds the box to decide")
+    func bar() {
+        let team = UIFixtures.team()
+        let item = UIFixtures.item(Teams.p, in: team)
+        let option = item.request.options[0]
+        for scheme in [ColorScheme.light, .dark] {
+            let open = DecideBarView(bar: DecideBar(item: item, draft: DeskDraft()), onOpen: {})
+            let ready = DecideBarView(bar: DecideBar(item: item, draft: DeskDraft(optionKey: option.key)), onOpen: {})
+            let view = VStack(spacing: 24) { open; ready }
+            expectFits(Snapshot.capture("decide-bar", view, scheme: scheme), "the bar (\(scheme))")
+        }
+        let box = DecideBox(
+            item: item, draft: DeskDraft(text: "With one condition.", optionKey: option.key), status: .idle, isStatic: true,
+            onText: { _ in }, onPick: { _ in }, onDecide: {}, onComment: {}
+        )
+        expectFits(Snapshot.capture("decide-sheet", box), "the box in the sheet")
+    }
+
     @Test("the inbox before the node has answered keeps its words and draws bars where the values go")
     func loading() {
         for scheme in [ColorScheme.light, .dark] {
