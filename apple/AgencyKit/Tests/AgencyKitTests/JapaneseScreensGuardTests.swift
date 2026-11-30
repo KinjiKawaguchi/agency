@@ -56,7 +56,8 @@ struct JapaneseScreensGuardTests {
     }
 
     /// Wording files whose ハーネス is the web's own wording, letter for letter: a test reads the web's Japanese dictionary and fails when the app's words differ, so
-    /// they change together with `web/src/i18n/ja` (`tickets.ts` and `desk.ts`), and no sooner. No other file may say it, and no more of it may be added.
+    /// they change together with `web/src/i18n/ja` (`tickets.ts` and `desk.ts`), and no sooner. No other file may say it, and no more of it may be added; fewer is
+    /// always allowed, so the change that takes them out does not have to land after or before this test.
     static let harnessWordsThatFollowTheWeb: [String: Int] = ["JaTickets.swift": 1, "JaPriority.swift": 1]
 
     /// The harness has no Japanese name in the glossary, and a term with none is not shown to people: no wording file says ハーネス, but the two the web still says.
@@ -68,7 +69,7 @@ struct JapaneseScreensGuardTests {
         for file in files {
             let code = TicketsScreenGuardTests.code(try String(contentsOf: directory.appendingPathComponent(file), encoding: .utf8))
             let count = code.components(separatedBy: "ハーネス").count - 1
-            #expect(count == Self.harnessWordsThatFollowTheWeb[file, default: 0], Comment(rawValue: "\(file) says ハーネス \(count) times"))
+            #expect(count <= Self.harnessWordsThatFollowTheWeb[file, default: 0], Comment(rawValue: "\(file) says ハーネス \(count) times"))
         }
         let widget = try Self.read("AgencyKit/Sources/AgencyWidget/WidgetWording.swift")
         #expect(!widget.contains("ハーネス"))
