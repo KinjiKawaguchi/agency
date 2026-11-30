@@ -124,6 +124,13 @@ Rollout:
 3. On start, the app compares that with its own `clientApi`. If the node is too old, the app says plainly to update the node; if the app is too old, it says to update the app. Neither shows a broken screen.
 4. The node drops N-1 no sooner than 90 days after the release that added N, and only once the oldest app build still in testers' and users' hands speaks N.
 
+What is built before the first break (agency#1092):
+
+- Step 2: the floor, which the owner sets in `config.json` and discovery gives the apps.
+- Step 3: the Apple apps compare at start (agency#576).
+- Step 1, serving N-1 by `x-agency-client-api`, comes next.
+- Step 4 is the release that drops N-1.
+
 ## Node data and configuration
 
 - `config.json` and the data directory are read by one node only. Upgrades are forward-only: a newer node reads what an older one wrote, and migrates it on start if it must. A downgrade is not supported. A newer configuration may be refused by an older node, because the configuration is read strictly so that a typo never passes silently.
@@ -151,7 +158,7 @@ Each node says what it is and what it speaks, in two places.
   - `node`: the node's version;
   - `contracts`: the versions spoken of `federation`, `signedText`, and `runtime`, and `clientApi` as `{ current, oldest }`;
   - `capabilities`: the names of optional features and signed fields (the table below), as strings, so that a reader ignores a name it does not know;
-  - `oldestApp`: per platform (`ios`, `macos`, and later `android`), the oldest app version it serves. It is absent while the node sets no floor, which is until a breaking Client API change needs one. The node learns which app versions are in use from the `x-agency-client` header of the requests it admits (see the Client API in protocol.md).
+  - `oldestApp`: per platform (`ios`, `macos`, and later `android`), the oldest app version it serves. The node's owner sets it in `config.json` (`oldestApp`, see "The oldest app release the node serves" in install.md), reading which releases connect in `agency status`. It is absent while the owner sets none, which is until a breaking Client API change needs one. A guest's app reads it too. The node learns which app versions are in use from the `x-agency-client` header of the requests it admits (see the Client API in protocol.md).
   - `build`: `{ commit, dirty }`, the short commit the node's binary was built from and whether the tree had changes that were not committed. It is absent when the build did not know its commit (a build with no git checkout, such as one from a source archive, `cargo install` from a registry, or a distro's build from a source tarball, unless the build was told `AGENCY_BUILD_COMMIT`; the release tarballs and the Debian package are built in a checkout and carry it). `agency --version` says the same (`agency 0.5.0 (commit 1a2b3c4d5, dirty)`, or `(commit unknown)`).
 - **For nodes:** `GET /fed/v1/orgs/<org>/about`, the same answer without `oldestApp` and without `build`: a peer learns the release, not the exact commit. It is a member's signed read of an org, like every other federation read (the signature is checked against that org's members, which is why the path names the org), so a stranger cannot learn a node's version and match it against known flaws. A node reads it from each node of an org (the nodes of the org's teams that do not run on it) in the loop that re-reads the replicas, and keeps it for that org and that node, not inside a replica, since a node hosts several teams. It reads it again when the kept answer is a day old, ten minutes after a read that failed, and ten minutes after a call to the node answered 404 (the node may not be the release it was read as). A read that fails keeps the last good answer and says why it failed; an answer beyond the limits of an `About` is not kept. `agency status` lists what a node has read of each peer, and `agency sync` reads them again.
 

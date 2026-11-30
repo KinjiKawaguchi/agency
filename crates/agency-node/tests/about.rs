@@ -125,3 +125,44 @@ async fn a_copy_of_a_read_that_was_already_answered_is_refused() {
         "the same read, sent again"
     );
 }
+
+/// Sets the floor of `alice`'s node as the owner writes it into `config.json`.
+fn floor(alice: &Running, json: serde_json::Value) {
+    let floor: agency_core::app_floor::AppFloor = serde_json::from_value(json).unwrap();
+    alice
+        .node
+        .update_config(|config| config.oldest_app = floor)
+        .unwrap();
+}
+
+#[tokio::test]
+async fn the_floor_the_owner_sets_reaches_the_apps_of_the_owner_and_of_a_guest_and_no_other_node() {
+    use common::guests::{call, with_guest, CAROL};
+    let (alice, _) = with_guest().await;
+    floor(
+        &alice,
+        serde_json::json!({ "ios": "0.4.0", "macos": "0.4.1" }),
+    );
+
+    let (status, owner) = body(get(&alice, "/api/about").send().await.unwrap()).await;
+    assert_eq!(status, StatusCode::OK, "{owner}");
+    assert_eq!(
+        owner["oldestApp"],
+        serde_json::json!({ "ios": "0.4.0", "macos": "0.4.1" })
+    );
+    let (status, guest) = call(&alice, reqwest::Method::GET, "/api/about", CAROL, None).await;
+    assert_eq!(status, 200, "{guest}");
+    assert_eq!(
+        guest["oldestApp"], owner["oldestApp"],
+        "a guest's app reads it too"
+    );
+
+    let bob = joined_bob(&alice).await;
+    let path = routes::about(&id("acme"));
+    let (status, peer) = federated(&alice, bob.node.key(), &id("bob"), "acme", &path).await;
+    assert_eq!(status, StatusCode::OK, "{peer}");
+    assert!(
+        peer.get("oldestApp").is_none(),
+        "a peer never reads it: {peer}"
+    );
+}
