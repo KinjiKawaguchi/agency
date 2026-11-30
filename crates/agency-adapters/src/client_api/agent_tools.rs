@@ -30,10 +30,12 @@ const OWNER_ONLY: &str =
 
 /// The routes below.
 pub(super) const ROUTES: &[Route] = &[
-    Route::post(ASK).owner_only(OWNER_ONLY),
+    Route::post(ASK).owner_only(OWNER_ONLY).for_local_agents(),
     Route::get(REQUESTS).owner_only(OWNER_ONLY),
-    Route::post(REPLY).owner_only(OWNER_ONLY),
-    Route::post(TALK_REPLY).owner_only(OWNER_ONLY),
+    Route::post(REPLY).owner_only(OWNER_ONLY).for_local_agents(),
+    Route::post(TALK_REPLY)
+        .owner_only(OWNER_ONLY)
+        .for_local_agents(),
     Route::get(DIRECTORY).owner_only(OWNER_ONLY),
     Route::post(CLOSE).owner_only(OWNER_ONLY),
 ];
