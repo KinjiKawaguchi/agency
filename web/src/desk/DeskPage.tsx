@@ -19,7 +19,7 @@ import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Draft, t
 import { canDecide, openItems, resolveSelection, situationOf, stepSelection, type DeskItem } from './items'
 import { Paper } from './Paper'
 import { Pile, PileSkeleton } from './Pile'
-import { asGiven } from '../shared/printable'
+import { asGiven, printable } from '../shared/printable'
 import { RecentDecisions } from './RecentDecisions'
 import { useDeskKeys } from './useDeskKeys'
 import './desk.css'
@@ -51,6 +51,8 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const { me, teams: everyTeam, isLoading, error } = useTeams()
   const scope = onlyTeam === undefined ? undefined : everyTeam.find((team) => teamKey(team) === onlyTeam)
   const teams = useMemo(() => (scope === undefined ? everyTeam : [scope]), [everyTeam, scope])
+  // A team the viewer is not in is said, and every team is shown: it is held (or not) by the viewer's own orgs, not by which teams have been read so far.
+  const unheldTeam = onlyTeam !== undefined && me !== undefined && !me.orgs.some((org) => org.teams.some((team) => `${org.id}/${team.id}` === onlyTeam)) ? onlyTeam : undefined
   const sign = useSignDecision()
   const outbox = useOutbox()
   const toast = useToast()
@@ -148,6 +150,11 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       {scope === undefined ? null : (
         <p className="desk-scope">
           {t.desk.pile.scope.only(scope.view.label)} <Link to="/desk">{t.desk.pile.scope.all}</Link>
+        </p>
+      )}
+      {unheldTeam === undefined ? null : (
+        <p className="desk-scope" role="status">
+          {t.desk.pile.scope.unheld(printable(unheldTeam))} <Link to="/desk">{t.desk.pile.scope.all}</Link>
         </p>
       )}
       <Briefing me={me} teams={teams} items={items} situation={situation} now={new Date()} isLoading={isLoading} />

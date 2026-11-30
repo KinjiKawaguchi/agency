@@ -2,6 +2,7 @@
 //! at T0 and an in-memory team runtime.
 #![allow(dead_code)]
 pub mod access;
+pub mod evaluation;
 pub mod guests;
 pub mod oidc_issuer;
 pub mod talk;
@@ -78,6 +79,8 @@ pub struct Running {
     /// The socket the node will serve on, held from the moment its port was chosen until `start`: a port
     /// that is chosen and then closed can be handed to another test before this node opens it again.
     listener: Option<TcpListener>,
+    /// The same socket, kept while the node is paused for a restart, so that its port is never let go.
+    held: Option<std::net::TcpListener>,
     server: Option<JoinHandle<()>>,
     _dir: TempDir,
 }
@@ -123,10 +126,16 @@ impl Running {
     }
 
     pub async fn start(&mut self) {
-        let listener = match self.listener.take() {
-            Some(listener) => listener,
-            None => TcpListener::bind(("127.0.0.1", self.port)).await.unwrap(),
+        let listener = match (self.listener.take(), self.held.take()) {
+            (Some(listener), _) => listener,
+            (None, Some(held)) => TcpListener::from_std(held).unwrap(),
+            (None, None) => TcpListener::bind(("127.0.0.1", self.port)).await.unwrap(),
         };
+        // Keep a copy of the socket for `pause`: a restart that closed it would let the port go to another test
+        // (a test that binds port 0 is handed the ports that were let go), and the node could not open it again.
+        let std_listener = listener.into_std().unwrap();
+        self.held = Some(std_listener.try_clone().unwrap());
+        let listener = TcpListener::from_std(std_listener).unwrap();
         let app = self
             .opened
             .app_with(self.port, TOKEN.into(), Arc::new(TestWeb))
@@ -137,11 +146,24 @@ impl Running {
         }));
     }
 
+    /// Stops serving and lets the port go: what a node that is down looks like (a connection is refused).
     pub async fn stop(&mut self) {
+        self.pause().await;
+        self.held = None;
+    }
+
+    /// Stops serving and keeps the port, so that `start` serves on it again, however many tests open ports meanwhile.
+    pub async fn pause(&mut self) {
         if let Some(server) = self.server.take() {
             server.abort();
             let _ = server.await;
         }
+    }
+
+    /// Serves again from the start, on the same port, for a change of the node's configuration to take effect.
+    pub async fn restart(&mut self) {
+        self.pause().await;
+        self.start().await;
     }
 }
 
@@ -250,6 +272,7 @@ async fn node_from(
         opened,
         port,
         listener: Some(listener),
+        held: None,
         server: None,
         _dir: dir,
     };

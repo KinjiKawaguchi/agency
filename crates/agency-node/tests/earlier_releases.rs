@@ -28,6 +28,8 @@ const READ_BELOW: &[&str] = &[
     "applied.json",
     "cli-device.key",
     "config.json",
+    // the lock that config.json is written under: an empty file, with nothing in it to read
+    "config.lock",
     "decisions.json",
     "desk-refresh.json",
     // read by opening the node, which refuses a layout newer than its own

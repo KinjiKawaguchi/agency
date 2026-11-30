@@ -14,6 +14,8 @@ public struct OrganizationScreen: View {
     private let onOpenOrgResults: (String) -> Void
     private let onSignInAgain: () -> Void
     @Binding private var page: OrganizationPage
+    /// The conversation a tapped reply names: the screen opens it and sets this back to `nil`.
+    @Binding private var openConversation: ConversationRoute?
     /// The conversation opened from a card or from the list, on top of the page.
     @State private var conversations: [TalkTarget] = []
 
@@ -21,12 +23,13 @@ public struct OrganizationScreen: View {
     ///   - tickets: the owner's screen of all the work; its page is offered only when the node lets the owner read it.
     ///   - talk: the talk with agents; `nil` draws no page of it and no "Talk to" on a card.
     ///   - page: the page shown; the shell sets it, for a banner that leads to the participants.
+    ///   - openConversation: a conversation to open (from a tapped notification); the screen takes it once.
     ///   - onOpenDesk: shows the desk, for a team or a participant that waits on the viewer.
     ///   - onOpenTeamDesk: shows the desk on one team, a link on the heading of the team the chart is focused on.
     ///   - onOpenOrgResults: shows the evaluation of one org, a link on the same heading.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
-        orgChart: OrgChartStore, people: PeopleStore, tickets: TicketsStore, talk: TalkKit? = nil, page: Binding<OrganizationPage>, onOpenDesk: @escaping () -> Void,
+        orgChart: OrgChartStore, people: PeopleStore, tickets: TicketsStore, talk: TalkKit? = nil, page: Binding<OrganizationPage>, openConversation: Binding<ConversationRoute?> = .constant(nil), onOpenDesk: @escaping () -> Void,
         onOpenTeamDesk: @escaping (TeamScope) -> Void, onOpenOrgResults: @escaping (String) -> Void, onSignInAgain: @escaping () -> Void
     ) {
         self.orgChart = orgChart
@@ -34,6 +37,7 @@ public struct OrganizationScreen: View {
         self.tickets = tickets
         self.talk = talk
         _page = page
+        _openConversation = openConversation
         self.onOpenDesk = onOpenDesk
         self.onOpenTeamDesk = onOpenTeamDesk
         self.onOpenOrgResults = onOpenOrgResults
@@ -85,9 +89,17 @@ public struct OrganizationScreen: View {
                 await tickets.refresh()
                 await talk?.store.refresh()
             }
+            .onChange(of: openConversation, initial: true) { _, route in
+                guard let route else { return }
+                conversations = [TalkTarget(org: route.org, team: route.team, talkWith: route.talkWith)]
+                openConversation = nil
+            }
             .navigationDestination(for: TalkTarget.self) { target in
                 if let talk, let agent = talk.store.agent(org: target.org, team: target.team, talkWith: target.talkWith) {
                     ConversationHost(agent: agent, kit: talk, onSignInAgain: onSignInAgain)
+                } else if talk?.store.hasAnswered != true {
+                    // Opened from a notification before the list of agents was read: the conversation is not gone, it is not read yet.
+                    SkeletonCard().padding(Theme.gutter)
                 } else {
                     Text(Ja.Talk.gone).font(.subheadline).foregroundStyle(.secondary).wrapping().padding(Theme.gutter)
                 }

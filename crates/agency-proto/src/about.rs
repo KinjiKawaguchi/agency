@@ -205,6 +205,8 @@ capabilities! {
     AgentMessages "agentMessages" "Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations`), and the push kind `reply`.";
     DeviceCustody "deviceCustody" "`people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`).";
     UnitKeys "unitKeys" "A unit's own key (`root.delegations`) and the org's sequencer key (`root.sequencer`): a version signed by a unit's key for the changes below its unit, and marked by the root's node.";
+    AppliedDecisions "appliedDecisions" "The lasting record of the decisions a team's node applied, for the owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints.";
+    FundingReads "fundingReads" "A node's funding for the accounts its owner lets read it: `GET /fed/v1/orgs/<org>/funding`.";
 }
 
 impl Capability {

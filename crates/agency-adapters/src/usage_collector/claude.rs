@@ -1,13 +1,16 @@
 //! A Claude subscription's usage windows, from the usage endpoint of the Claude Code login.
+use super::claude_account::account_id;
 use super::claude_login::LoginStore;
 use super::renew::Renewer;
 use super::schedule::Failure;
 use super::UsageSource;
 use agency_core::ports::Clock;
+use agency_proto::funding::subscription_hash;
 use async_trait::async_trait;
 use reqwest::header::{HeaderValue, AUTHORIZATION, RETRY_AFTER};
 use reqwest::StatusCode;
 use serde_json::{Map, Value};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -20,6 +23,8 @@ pub struct ClaudeUsage {
     url: String,
     /// Renews an expired login by running Claude Code; without it, an expired token stays expired.
     renewer: Option<Renewer>,
+    /// The login's `.claude.json`, whose account the usage file names by its hash; without it, the file names none.
+    account_file: Option<PathBuf>,
 }
 
 impl ClaudeUsage {
@@ -38,6 +43,7 @@ impl ClaudeUsage {
             http,
             url,
             renewer: None,
+            account_file: None,
         })
     }
 
@@ -47,6 +53,21 @@ impl ClaudeUsage {
             renewer: Some(renewer),
             ..self
         }
+    }
+
+    /// The same, naming the account of the login whose `.claude.json` is `path` in the usage file, by its hash.
+    pub fn with_account_file(self, path: PathBuf) -> Self {
+        Self {
+            account_file: Some(path),
+            ..self
+        }
+    }
+
+    /// The hash of the login's account (`subscription_hash`), when it can be read; the usage is read all the same
+    /// when it cannot.
+    fn subscription(&self) -> Option<String> {
+        let id = account_id(self.account_file.as_ref()?).ok()?;
+        Some(subscription_hash("claude", &id))
     }
 
     /// The access token that lasts longest, if it has not run out; otherwise when it ran out (in
@@ -141,6 +162,18 @@ impl UsageSource for ClaudeUsage {
             .text()
             .await
             .map_err(|error| Failure::Unavailable(error.without_url().to_string()))?;
-        windows(&body)
+        let usage = windows(&body)?;
+        Ok(with_subscription(usage, self.subscription()))
+    }
+}
+
+/// `usage` with the account's hash beside the windows, when there is one.
+fn with_subscription(usage: Value, subscription: Option<String>) -> Value {
+    match (usage, subscription) {
+        (Value::Object(mut kept), Some(hash)) => {
+            kept.insert("subscription".to_owned(), Value::String(hash));
+            Value::Object(kept)
+        }
+        (usage, _) => usage,
     }
 }

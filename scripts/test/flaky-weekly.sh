@@ -15,19 +15,25 @@ FAKE_STATE="$work"; export FAKE_STATE
 run() { set +e; output="$(PATH="$fakes:$PATH" "$script" "$@" 2>&1)"; status=$?; set -e; }
 annotation() { printf '{"title":"Flaky test","message":"%s","annotation_level":"warning"}' "$1"; }
 
-# Three runs: two on pull request branches, one with nothing. Jobs: rust, web, e2e, and another.
-cat > "$work/runs.json" <<'JSON'
-{"total_count":3,"workflow_runs":[
+# GitHub lists at most 1,000 runs for one period, so the script asks for each six hours of each of the eight dates (7 days
+# ago to today). The runs are on the first date, on a window in the middle of the week that GitHub says holds more than it
+# lists, and on today's first window: a script that asked for the last days only, or took the first window of each, would
+# miss one of them.
+oldest="$(date -u -d "7 days ago" +%F)" middle="$(date -u -d "3 days ago" +%F)" today="$(date -u +%F)"
+echo '{"total_count":2,"workflow_runs":[
  {"id":11,"head_branch":"feat/a","html_url":"https://example.test/runs/11"},
- {"id":12,"head_branch":"fix/b","html_url":"https://example.test/runs/12"},
- {"id":13,"head_branch":"main","html_url":"https://example.test/runs/13"}]}
-JSON
-for id in 11 12 13; do
+ {"id":12,"head_branch":"fix/b","html_url":"https://example.test/runs/12"}]}' > "$work/runs-${oldest}T00.json"
+echo '{"total_count":1288,"workflow_runs":[
+ {"id":14,"head_branch":"feat/c","html_url":"https://example.test/runs/14"}]}' > "$work/runs-${middle}T12.json"
+echo '{"total_count":1,"workflow_runs":[
+ {"id":13,"head_branch":"main","html_url":"https://example.test/runs/13"}]}' > "$work/runs-${today}T00.json"
+for id in 11 12 13 14; do
   cat > "$work/jobs-$id.json" <<JSON
 {"jobs":[{"id":${id}1,"name":"rust"},{"id":${id}2,"name":"web"},{"id":${id}3,"name":"e2e"},{"id":${id}4,"name":"words"}]}
 JSON
 done
 echo "[$(annotation 'rust: alpha::first'),{\"title\":\"something else\",\"message\":\"x\"}]" > "$work/annotations-111.json"
+echo "[$(annotation 'rust: only-in-the-big-window')]" > "$work/annotations-141.json"
 echo "[$(annotation 'web: src/a.test.tsx > suite > it')]" > "$work/annotations-112.json"
 # The same test twice in one run (two attempts): it is counted twice, and its branch is listed once.
 echo "[$(annotation 'rust: alpha::first'),$(annotation 'rust: alpha::first')]" > "$work/annotations-121.json"
@@ -46,7 +52,19 @@ case "$output" in *"never-read"*) fail "a job that is not rust, web, or e2e was 
 case "$output" in *'`x`'*) fail "an annotation that is not a flaky test was listed" ;; esac
 expect "the most frequent test comes first" "$(printf '%s\n' "$output" | grep -m1 '^| `' | cut -d'|' -f2)" ' `rust: alpha::first` '
 [ ! -e "$work/posted.md" ] || fail "a dry run posted a comment"
-case "$(cat "$work/runs-asked")" in *"created=>="*"per_page=100"*"--paginate"*) ;; *) fail "the runs were not asked for by date, all pages: $(cat "$work/runs-asked")" ;; esac
+for ago in 7 6 5 4 3 2 1 0; do
+  day="$(date -u -d "$ago days ago" +%F)"
+  case "$(cat "$work/runs-asked")" in *"created=${day}T00:00:00Z..${day}T05:59:59Z "*"per_page=100"*"--paginate"*) ;; *) fail "the runs of $day were not asked for, all pages: $(cat "$work/runs-asked")" ;; esac
+done
+expect "each six hours of a past day is asked for (and none after now)" "$(grep -c "created=${middle}T" "$work/runs-asked")" 4
+expect "no window that starts after now is asked for" "$(grep -c "created=${today}T" "$work/runs-asked")" "$((10#$(date -u +%H) / 6 + 1))"
+case "$output" in *"Not every run was read"*"${middle}T12:00:00Z..${middle}T17:59:59Z (1288 runs)"*) ;; *) fail "a period that held more runs than GitHub lists is not said: $output" ;; esac
+case "$output" in *"only-in-the-big-window"*) ;; *) fail "the runs of a window were not read" ;; esac
+
+rm -f "$work/runs-asked"
+run acme/app 265 --days 2 --dry-run
+expect "--days 2 asks for three dates" "$(grep -o 'created=[0-9-]*T00' "$work/runs-asked" | sort -u | wc -l | tr -d ' ')" 3
+expect "--days 2 asks for nothing older" "$(grep -c "created=${oldest}T" "$work/runs-asked" || true)" 0
 
 run acme/app 265
 expect "without --dry-run it exits 0" "$status" 0

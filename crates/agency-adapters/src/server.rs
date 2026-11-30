@@ -9,8 +9,9 @@ use agency_core::decisions::{accept_envelope, Accepted};
 use agency_core::devices::accept_device_change;
 use agency_core::effort::hosted_effort;
 use agency_core::evaluation::hosted_evaluation;
+use agency_core::funding_read::read_funding;
 use agency_core::invites::accept_join;
-use agency_core::orgs::{read_definition, read_versions, receive};
+use agency_core::orgs::{read_definition, read_versions, receive_posted};
 use agency_core::pending_root::join_answer;
 use agency_core::read_auth::ReadAuth;
 use agency_core::routes;
@@ -163,6 +164,19 @@ async fn get_about(
     respond(&fed, &method, &uri, result)
 }
 
+/// This node's funding, for a signed read by a member of the org that the owner lists in
+/// `federation.fundingReaders`; everyone else gets the stranger's answer.
+async fn get_funding(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path(org): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    let result = parse_id(&org).and_then(|org| read_funding(&fed.node, &org, &read_auth(&headers)));
+    respond(&fed, &method, &uri, result)
+}
+
 /// The versions of an org definition after `after`, for a member's signed read of the path with its
 /// query, so a node that missed versions can take them in order.
 async fn get_versions(
@@ -197,7 +211,7 @@ async fn post_definition(
         if doc.body.org != org {
             return Err(Error::bad_request("the definition is for another org"));
         }
-        receive(&fed.node, doc).await
+        receive_posted(&fed.node, doc).await
     };
     let result = result.await.map(|()| json!({ "accepted": true }));
     respond(&fed, &method, &uri, result)
@@ -527,6 +541,7 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
             )),
         )
         .route("/fed/v1/orgs/{org}/about", get(get_about))
+        .route("/fed/v1/orgs/{org}/funding", get(get_funding))
         .route("/fed/v1/orgs/{org}/versions", get(get_versions))
         .route("/fed/v1/orgs/{org}/join", post(post_join))
         .route("/fed/v1/orgs/{org}/joins/{pending}", get(get_held_join))

@@ -18,7 +18,7 @@ public final class ShellRouter {
 
     /// What the node says the viewer is: a member it hosts has the desk and the devices only.
     public var standing: Standing {
-        didSet { if !availableTabs.contains(tab) { tab = .desk } }
+        didSet { settleStanding() }
     }
 
     /// The screens of the tab bar and the sidebar.
@@ -33,10 +33,8 @@ public final class ShellRouter {
         // A request to open is a request of any team: the desk shows it among all.
         didSet { if openItemID != nil { deskScope = nil } }
     }
-    /// The conversation with an AI agent a tapped reply names, until the screen of conversations has taken it.
+    /// The conversation with an AI agent a tapped reply names, until the organization screen has taken it.
     public var openConversation: ConversationRoute?
-    /// A tapped reply that names no conversation asks for the list of conversations, until the screen of conversations has taken it.
-    public var isConversationListRequested = false
 
     /// - Parameter standing: what the node says the viewer is; until it has said, the owner's screens are not offered.
     public init(standing: Standing = .loading) {
@@ -96,10 +94,40 @@ public final class ShellRouter {
         case .decision, .recovery, .root:
             tab = .desk
         case .reply(let org, let team, let talkWith):
-            openConversation = ConversationRoute(org: org, team: team, talkWith: talkWith)
+            openTalk(conversation: ConversationRoute(org: org, team: team, talkWith: talkWith))
         case .replies:
-            isConversationListRequested = true
+            openTalk(conversation: nil)
         }
+    }
+
+    /// The conversations page of the organization screen, with one conversation open when a tapped reply names it. Until the node has said what the
+    /// viewer is, the tap waits for it (the organization screen is not offered yet); a viewer who turns out not to have that screen is taken to the
+    /// desk, and nothing is kept for a screen that will not ask for it.
+    private func openTalk(conversation: ConversationRoute?) {
+        if standing == .loading {
+            organizationPage = .talk
+            openConversation = conversation
+            isOrganizationWaiting = true
+            return
+        }
+        guard availableTabs.contains(.organization) else {
+            tab = .desk
+            return
+        }
+        organizationPage = .talk
+        openConversation = conversation
+        tab = .organization
+    }
+
+    /// A tapped reply is waiting for the node to say what the viewer is.
+    @ObservationIgnored private var isOrganizationWaiting = false
+
+    private func settleStanding() {
+        if isOrganizationWaiting, standing != .loading {
+            isOrganizationWaiting = false
+            if availableTabs.contains(.organization) { tab = .organization } else { openConversation = nil }
+        }
+        if !availableTabs.contains(tab) { tab = .desk }
     }
 }
 

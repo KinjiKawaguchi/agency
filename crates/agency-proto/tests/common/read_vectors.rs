@@ -38,3 +38,19 @@ pub fn view_tag_vector() -> serde_json::Value {
     let answer = sample_answer();
     serde_json::json!({ "answer": answer, "tag": answer.tag() })
 }
+
+/// What a node keeps of a funding source's account (`funding::subscription_hash`) and what it tells one reader of it
+/// (`funding::account_for`), for a fixed tool, id and reader key, so that another implementation makes the same values.
+pub fn funding_account_vector() -> serde_json::Value {
+    let (tool, id) = ("claude", "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5");
+    let reader = agency_proto::AccountKey::from_seed([0x21; 32]).public();
+    let kept = agency_proto::funding::subscription_hash(tool, id);
+    serde_json::json!({
+        "tag": agency_proto::funding::FUNDING_ACCOUNT_TAG,
+        "tool": tool,
+        "id": id,
+        "subscriptionHash": kept,
+        "readerPublicKey": String::from(reader.clone()),
+        "account": agency_proto::funding::account_for(&reader, &kept),
+    })
+}

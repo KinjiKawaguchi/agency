@@ -47,4 +47,10 @@ pub const STILL_BEING_READ: &str =
 pub trait FundingSource: Send + Sync {
     /// The windows that could be read and when; nothing when the usage is unknown.
     fn usage(&self, source: &FundingConfig) -> (Vec<UsageWindow>, Option<Timestamp>);
+
+    /// What the node keeps of the account the source is signed in to (`agency_proto::funding::subscription_hash`), when
+    /// its collector read it; never the account itself. Nothing for a source whose usage another tool keeps.
+    fn subscription(&self, _source: &FundingConfig) -> Option<String> {
+        None
+    }
 }

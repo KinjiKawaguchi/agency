@@ -403,27 +403,71 @@ mod tests {
         assert!(again.age.unwrap() < Duration::from_millis(30), "a new read");
     }
 
+    /// A source whose read is held until the test lets it go, so that what a question does while a read is under way
+    /// does not depend on how long the machine takes (a read of a fixed delay raced the clock of a busy one).
+    #[derive(Clone)]
+    struct Held {
+        memory: MemoryDelivery,
+        gate: Arc<tokio::sync::Notify>,
+    }
+
+    #[async_trait]
+    impl DeliverySource for Held {
+        async fn facts(
+            &self,
+            site: &DeliverySite,
+            since: OffsetDateTime,
+        ) -> Result<DeliveryFacts, DeliveryError> {
+            self.memory
+                .0
+                .lock()
+                .unwrap()
+                .asked
+                .push((site.clone(), since));
+            self.gate.notified().await;
+            Ok(DeliveryFacts::default())
+        }
+    }
+
     #[tokio::test]
     async fn a_question_that_finds_nothing_waits_only_as_long_as_it_is_given_and_the_read_goes_on()
     {
-        let (delivery, memory) = cached(minute(), minute(), Duration::from_millis(300));
+        let memory = MemoryDelivery::default();
+        let gate = Arc::new(tokio::sync::Notify::new());
+        let delivery = CachedDelivery::new(
+            Held {
+                memory: memory.clone(),
+                gate: gate.clone(),
+            },
+            minute(),
+            minute(),
+        );
         let repos = source(None, &["acme/app"]);
         let since = at("2026-11-10T00:00:00Z");
+        // The read cannot end until the gate is opened, so a question that gave up did not wait for it. The guard only
+        // turns a question that waits for the read after all into a failure, instead of a test that never ends.
         let began = Instant::now();
-        let early = delivery
-            .facts_within(&repos, since, Duration::from_millis(40))
-            .await
-            .unwrap_err();
+        let early = tokio::time::timeout(
+            Duration::from_secs(30),
+            delivery.facts_within(&repos, since, Duration::from_millis(40)),
+        )
+        .await
+        .expect("the question waited for the read, not only as long as it was given")
+        .unwrap_err();
         assert_eq!(early.0, STILL_BEING_READ);
+        // It waited as long as it was given: a question that gives up at once would also return while the read is held.
+        // (Only a lower bound: a slow machine cannot make this fail.)
         assert!(
-            began.elapsed() < Duration::from_millis(200),
-            "{:?}",
+            began.elapsed() >= Duration::from_millis(40),
+            "it gave up before the time it was given: {:?}",
             began.elapsed()
         );
         // A second question while it is under way joins it, and does not make another read.
-        let joined = delivery
-            .facts_within(&repos, since, Duration::from_secs(5))
-            .await;
+        let joined = delivery.facts_within(&repos, since, Duration::from_secs(30));
+        gate.notify_one();
+        let joined = tokio::time::timeout(Duration::from_secs(30), joined)
+            .await
+            .expect("the second question did not join the read that was under way");
         assert!(joined.is_ok(), "{joined:?}");
         assert_eq!(asked(&memory).len(), 1, "one read for both questions");
     }

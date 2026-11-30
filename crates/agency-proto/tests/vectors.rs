@@ -92,6 +92,7 @@ fn vectors_match_testdata() {
         "messageWithReply": { "canonical": canonical_of(&answering).unwrap(), "signer": "laptop", "signature": signed_answering.signature },
         "unitKeys": unit_keys_vectors(&key, &org),
         "weakKeys": weak_keys_vectors(),
+        "fundingAccount": funding_account_vector(),
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {

@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "id": "00112233445566778899aabbccddeeff",
+      "appliedAt": "2026-11-24T12:00:05Z",
+      "kind": "answer",
+      "target": "r-1",
+      "member": "alice",
+      "device": "d-a652124afda7",
+      "text": "Ship it.",
+      "choice": "approve"
+    },
+    {
+      "id": "ffeeddccbbaa99887766554433221100",
+      "appliedAt": "2026-11-24T12:03:41Z",
+      "kind": "judge",
+      "target": "app#7",
+      "member": "bob",
+      "device": "d-0f1e2d3c4b5a",
+      "answeredFor": "carol"
+    }
+  ],
+  "more": true
+}

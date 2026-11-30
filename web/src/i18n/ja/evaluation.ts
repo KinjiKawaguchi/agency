@@ -5,6 +5,7 @@ export const evaluation: Messages['evaluation'] = {
   title: '評価',
   lead: '組織が新機能をどれだけ速く出しているか、そのコストはいくらか。数字はノードが返すので、AI エージェントも同じ数字を引用できます。',
   org: '組織',
+  orgNotShown: (asked, shown) => `組織「${asked}」はありません。${shown} を表示しています。`,
   period: '期間',
   days: (count) => `${count} 日`,
   team: (label) => `${label}チーム`,
