@@ -5,7 +5,9 @@ args="$*"
 case "$args" in
   "api repos/acme/app/actions/workflows/ci.yml/runs"*)
     echo "$args" >> "${FAKE_STATE:?}/runs-asked"
-    cat "$FAKE_STATE/runs.json" ;;
+    # The answer for a period is the file named by the hour its window starts at (2026-11-23T00), or no runs.
+    window="${args#*created=}"; window="${window%% *}"
+    cat "$FAKE_STATE/runs-${window:0:13}.json" 2>/dev/null || echo '{"total_count":0,"workflow_runs":[]}' ;;
   "api repos/acme/app/actions/runs/"*"/jobs"*)
     id="${args#api repos/acme/app/actions/runs/}"; id="${id%%/*}"
     cat "$FAKE_STATE/jobs-$id.json" ;;

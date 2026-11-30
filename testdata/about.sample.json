@@ -41,6 +41,8 @@
     "agentMessages",
     "deviceCustody",
     "unitKeys",
+    "appliedDecisions",
+    "fundingReads",
     "teamNodeNotices"
   ]
 }

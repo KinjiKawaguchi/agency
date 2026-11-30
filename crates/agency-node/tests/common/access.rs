@@ -103,7 +103,6 @@ async fn behind_access_configured(
         .node
         .update_config(|config| config.access = Some(access))
         .unwrap();
-    running.stop().await;
-    running.start().await;
+    running.restart().await;
     (running, memory)
 }

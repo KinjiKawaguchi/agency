@@ -229,6 +229,42 @@ pub fn read_versions(
     Ok(Versions { versions })
 }
 
+/// A version another node posted. One that is more than the next version is taken after the versions in between,
+/// read from the root's node this node joined through (agency#1077): a node that missed versions, such as the joins
+/// after its own while it ran no team, could otherwise never take the version that places a team on it. Anyone can
+/// post a version, so only one the current root key signed is worth a read of the root's node; any other is refused
+/// as `receive` refuses it.
+pub async fn receive_posted(node: &Node, doc: SignedOrg) -> Result<()> {
+    if let Some(root_node) = root_to_catch_up_from(node, &doc) {
+        let (org, target) = (&doc.body.org, doc.body.version);
+        // A catch-up that cannot progress (the root's node is down, or has nothing past this copy) is not read again
+        // for every repost: the sender is asked to try later, as it is while the root's node cannot be reached.
+        if node.is_catch_up_waiting(org, target) {
+            return Err(Error::new(
+                ErrorKind::Unavailable,
+                format!("catching up on {org} to version {target} failed a moment ago"),
+            ));
+        }
+        let caught = catch_up(node, &root_node, org, target).await;
+        node.note_catch_up(org, target, caught.is_err());
+        caught?;
+    }
+    receive(node, doc).await
+}
+
+/// The root's node to take the versions before `doc` from: when `doc` is past the next version of this node's copy,
+/// is signed by the copy's root key, and this node knows where the root runs.
+fn root_to_catch_up_from(node: &Node, doc: &SignedOrg) -> Option<String> {
+    let current = node.store().load_org(&doc.body.org)?;
+    let root = &current.body.root;
+    let is_ahead = doc.body.version > current.body.version + 1;
+    let is_roots = doc.signer == root.account && doc.verify(Kind::Org, &root.public_key);
+    if !(is_ahead && is_roots) {
+        return None;
+    }
+    node.config().root_node(&doc.body.org).map(str::to_owned)
+}
+
 /// Brings this node's copy of an org up to `target` from the node at `origin`, one version at a time:
 /// each must be the next one, linked to the one before and signed by its root (`receive`). A node that
 /// missed versions (it was offline, or it reads rarely) otherwise could never take a newer one, since

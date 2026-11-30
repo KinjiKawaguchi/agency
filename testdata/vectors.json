@@ -122,6 +122,14 @@
     "signer": "laptop"
   },
   "fingerprint": "fe812c12f3ab4ce6ac5db69ac352f906",
+  "fundingAccount": {
+    "account": "591cc289b6f440ea8f828655ac850633",
+    "id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+    "readerPublicKey": "iEuIV/TqoWE8YVBNs01L6vNGUXoOMd483dTZtCAdnQs=",
+    "subscriptionHash": "68e5cbd3a5fba10b056e347d07fac66edd703d986da9394b4570663b20d760cc",
+    "tag": "agency/v1/funding-account",
+    "tool": "claude"
+  },
   "message": {
     "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"id\":\"a0b1c2d3e4f5061728394a5b6c7d8e9f\",\"org\":\"acme\",\"team\":\"app\",\"text\":\"サインインの画面はどこまで進みましたか 🙏\\n\\\"急ぎ\\\"ではありません\",\"to\":\"lead\"}",
     "signature": "e5ZB7FoTPX9bV3oJqN4ITE7gA7pcqf0NTnGHQ3Z6uBi0XaoiR1Xks1yV+LzBuIpsWU+d/IC4JdbdMxiWMXm/Bw==",
