@@ -1,5 +1,6 @@
 //! Who a request is let in as (docs/protocol.md, "Who is let in"): the direct local request, the owner's
 //! sign-in, a guest, or a claimant, and what each may write. `guard` runs before every route behind it.
+use super::api_version;
 use super::{
     claimants, guests, header_text, owners, refuse, Admitted, ClientApi, Shared, TOKEN_HEADER,
 };
@@ -169,6 +170,11 @@ pub(super) async fn guard(
         Ok(admitted) => admitted,
         Err((status, message)) => return refuse(status, message),
     };
+    let asked_api = match api_version::asked(request.headers()) {
+        Ok(asked) => asked,
+        Err(message) => return refuse(StatusCode::BAD_REQUEST, message),
+    };
+    request.extensions_mut().insert(asked_api);
     let is_write = !matches!(*request.method(), Method::GET | Method::HEAD);
     // A guest's reads are checked here against its table; its writes by its own arm of `check_write`.
     if let Admitted::Guest(guest) = &admitted {
