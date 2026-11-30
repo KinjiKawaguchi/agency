@@ -16,7 +16,7 @@ pub use placement::{
 };
 pub(crate) use publish::publish;
 pub use receive::{
-    catch_up, read_definition, read_versions, receive, recovery_takes_effect,
+    catch_up, read_definition, read_versions, receive, receive_posted, recovery_takes_effect,
     VERSIONS_ANSWER_BYTES, VERSIONS_PER_ANSWER,
 };
 pub use sign::{is_root, MAX_VERSION_BYTES};
