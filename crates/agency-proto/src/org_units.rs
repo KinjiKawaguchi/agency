@@ -68,6 +68,11 @@ impl OrgUnit {
     pub fn with_plan(self, plan: Option<TeamPlan>) -> Self {
         Self { plan, ..self }
     }
+
+    /// The same unit, run by no harness: no longer a team.
+    pub fn without_team(self) -> Self {
+        Self { team: None, ..self }
+    }
 }
 
 /// Where the harness that runs a unit runs.
