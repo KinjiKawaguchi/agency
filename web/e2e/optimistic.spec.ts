@@ -19,8 +19,8 @@ test.beforeEach(async ({ page, request }) => {
 async function approve(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/desk')
   const paper = page.getByRole('article')
-  await paper.locator('label.choice').filter({ hasText: 'Approve' }).click()
-  await paper.getByRole('button', { name: 'Approve with “Approve”' }).click()
+  await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
 }
 
 test('moves to the next request at once while a slow node has not answered, and the decision still arrives', async ({ page, request }) => {
@@ -68,8 +68,8 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
     await page.route(ENVELOPES, (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'the team’s node refused: That request is not open.' }) }))
     await page.goto(`/desk?theme=${theme}`)
     const paper = page.getByRole('article')
-    await paper.locator('label.choice').filter({ hasText: 'Approve' }).click()
-    await paper.getByRole('button', { name: 'Approve with “Approve”' }).click()
+    await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+    await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
     const tray = page.getByRole('region', { name: TRAY })
     await expect(tray).toContainText('Not sent: the team’s node refused: That request is not open.')
     await expect(tray.getByRole('button', { name: `Send again: ${PROPOSAL}` })).toBeVisible()

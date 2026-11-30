@@ -64,7 +64,7 @@ describe('what is new, said in the page', () => {
     const node = createTestNode()
     renderApp({ path: '/desk', node, enrolled: true })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: 'Approve with “Approve”' }))
+    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     // The decision is sent from the tray; once the node has it the tray is empty.
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending decisions' })).not.toBeInTheDocument())

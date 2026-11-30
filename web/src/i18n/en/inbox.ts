@@ -83,6 +83,8 @@ export const inbox = {
     jumpToFirst: 'To the first explanation ↓',
     showOlder: (count: number) => `Show ${count} older`,
     foldOlder: 'Fold the older posts',
+    chose: (choice: string) => `chose “${choice}”`,
+    readDocument: (characters: string) => `Read the document (about ${characters} characters)`,
   },
   confirm: {
     label: 'Confirm sending',

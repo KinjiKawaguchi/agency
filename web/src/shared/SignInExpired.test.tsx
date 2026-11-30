@@ -54,9 +54,9 @@ describe('an expired sign-in', () => {
     const { client, state, node } = clientWithSignIn()
     renderApp({ client, node, enrolled: true })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.type(screen.getByRole('textbox', { name: /^Notes/ }), 'Start next week.')
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     state.isExpired = true
-    await user.click(screen.getByRole('button', { name: 'Approve with “Approve”' }))
+    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     expect(await screen.findAllByText(EXPIRED)).not.toHaveLength(0)
     // Nothing is lost: it waits in the tray, and nothing says it could not be sent.
     expect(await screen.findByRole('region', { name: 'Sending decisions' })).toBeInTheDocument()
