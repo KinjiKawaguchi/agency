@@ -28,13 +28,13 @@ struct SettingsRowsTests {
         #expect(unread.text(of: .confirm) == "表示しない" && unread.text(of: .notice) == "オン")
     }
 
-    @Test("the sentence under a title is the mock's, and the notices screen has none")
+    @Test("the sentence under a title is the web's")
     func leads() {
         #expect(Ja.Settings.lead(of: .devices) == "この名前のブラウザとアプリが、あなたの決定に署名できます。")
-        #expect(Ja.Settings.lead(of: .confirm) == "決める前に、内容を確かめる画面を出すかどうかです。")
+        #expect(Ja.Settings.lead(of: .confirm) == "決定に署名する前に、確認の画面を出すかどうかです。")
         #expect(Ja.Settings.lead(of: .node) == "あなた専用の窓口です。チームとのやりとりは、すべてここを通ります。")
         #expect(Ja.Settings.lead(of: .speed) == "ノードが測った速さと、この画面が測った速さです。")
-        #expect(Ja.Settings.lead(of: .notice) == nil)
+        #expect(Ja.Settings.lead(of: .notice) == "あなたを待っているリクエストを、知らせる方法です。")
     }
 
     @Test("the confirmation's screen says what the switch does, in the mock's words")

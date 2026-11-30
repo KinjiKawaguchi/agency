@@ -22,14 +22,14 @@ extension Ja {
             }
         }
 
-        /// The sentence under the title of a screen; none for a screen that has none.
-        public static func lead(of row: SettingsRow) -> String? {
+        /// The sentence under the title of a screen.
+        public static func lead(of row: SettingsRow) -> String {
             switch row {
             case .devices: "この名前のブラウザとアプリが、あなたの決定に署名できます。"
-            case .confirm: "決める前に、内容を確かめる画面を出すかどうかです。"
+            case .confirm: "決定に署名する前に、確認の画面を出すかどうかです。"
             case .node: "あなた専用の窓口です。チームとのやりとりは、すべてここを通ります。"
             case .speed: "ノードが測った速さと、この画面が測った速さです。"
-            case .notice: nil
+            case .notice: "あなたを待っているリクエストを、知らせる方法です。"
             }
         }
 

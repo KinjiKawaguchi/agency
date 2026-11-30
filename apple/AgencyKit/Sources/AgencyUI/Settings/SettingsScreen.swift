@@ -135,7 +135,7 @@ public struct SettingsHead: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(Ja.Settings.title(of: row)).font(.title2.bold()).wrapping()
-            if let lead = Ja.Settings.lead(of: row) { Text(lead).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+            Text(Ja.Settings.lead(of: row)).font(.subheadline).foregroundStyle(.secondary).wrapping()
         }
     }
 }
