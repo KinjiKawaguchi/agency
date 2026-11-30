@@ -567,6 +567,9 @@ pub enum PushEvent {
     Root,
     /// An agent replied to the owner in a conversation. The notice names the agent, never the reply's text.
     Reply,
+    /// A team's node has not answered this node for 24 hours, or answers again after a notice of that. The notice
+    /// names the org and the team by id, how many teams wait on the node, and never what the node said.
+    TeamNode,
 }
 
 /// What a token gets when it names no kinds (what a token got before kinds existed).

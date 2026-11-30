@@ -40,6 +40,7 @@
     "prioritize",
     "agentMessages",
     "deviceCustody",
-    "unitKeys"
+    "unitKeys",
+    "teamNodeNotices"
   ]
 }

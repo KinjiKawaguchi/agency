@@ -8,7 +8,7 @@ mod vapid;
 
 use crate::push_facts::recovery_facts;
 use agency_core::config::WebPushConfig;
-use agency_core::notice::{recovery_text, root_change_text};
+use agency_core::notice::{recovery_text, root_change_text, team_node_text};
 use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
 use agency_core::web_push::{check_endpoint, WebSubscription};
@@ -205,6 +205,19 @@ pub fn payload(notice: &Notice) -> Value {
             ),
             json!({ "detail": label.as_deref().map(cut) }),
         ),
+        NoticeKind::TeamNode {
+            org,
+            team,
+            label,
+            teams,
+            is_back,
+        } => {
+            let (title, body) = team_node_text(org, team, label.as_deref(), *teams, *is_back);
+            (
+                crate::apns::team_node_facts(org, team, *teams, *is_back),
+                json!({ "title": cut(&title), "body": cut(&body) }),
+            )
+        }
     };
     let mut message = json!({ "agency": agency, "badge": notice.badge });
     if let (Some(all), Some(extra)) = (message.as_object_mut(), text.as_object()) {

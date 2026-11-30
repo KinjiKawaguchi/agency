@@ -202,7 +202,7 @@ pub fn waiting_lines(node: &Node) -> Vec<String> {
 /// account is refused what a team holds (`read_auth::verify_team_read_once`), and no one reads those replicas on a
 /// node that has no person at its screens. The definition, the versions and `about` are still read from the org's
 /// other nodes.
-fn reads_teams(definition: &OrgDefinition, account: &Id) -> bool {
+pub(crate) fn reads_teams(definition: &OrgDefinition, account: &Id) -> bool {
     !definition
         .member(account)
         .is_some_and(|member| member.is_node())

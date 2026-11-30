@@ -10,6 +10,7 @@ pub use addressing::{
     viewer_name, waiting_on_viewer, Reader,
 };
 pub use parties::{agent_parties, known_parties};
+pub(crate) use refresh::reads_teams;
 pub use refresh::{refresh, refresh_now, waiting_lines, READS_AT_ONCE};
 pub use replica::Replica;
 pub(crate) use served::runtime_view;
