@@ -159,11 +159,14 @@ describe('the activity of a team, as the node reads it', () => {
   const since = '2026-11-25T11:00:00Z'
   const clock = () => Date.parse('2026-11-25T12:00:00Z')
 
-  it('refuses a team whose node has not been reached, and one that is not there, before it looks at the route', async () => {
-    const node = createMockNode({ activity: true, moreOrgs: true, now })
+  it('refuses a team whose node has not been reached (503), and one that is not there (404 “No such team.”), before it looks at the route: whether the feed is on, off or failing', async () => {
     const [org, team] = UNREADABLE_TEAM.split('/')
-    expect((await node.handle(ask(`/api/orgs/${org}/teams/${team}/activity?since=${since}`))).status).toBe(503)
-    expect((await node.handle(ask(`/api/orgs/acme/teams/nobody/activity?since=${since}`))).status).toBe(404)
+    for (const [state, options] of [['on', { activity: true }], ['off', {}], ['failing', { activity: true, activityFailsWith: 502 }]] as const) {
+      const node = createMockNode({ ...options, moreOrgs: true, now })
+      expect((await node.handle(ask(`/api/orgs/${org}/teams/${team}/activity?since=${since}`))).status, `unreadable, ${state}`).toBe(503)
+      const missing = await node.handle(ask(`/api/orgs/acme/teams/nobody/activity?since=${since}`))
+      expect([missing.status, await missing.json()], `not there, ${state}`).toEqual([404, { error: 'No such team.' }])
+    }
   })
 
   it('lets the agents of the org’s other teams write to a team’s, and not its own', async () => {
