@@ -130,14 +130,15 @@ describe('deciding with the device key', () => {
     }
   })
 
-  it('does not fall back when the node refuses the signed decision: it stays in the tray with the node’s words, and nothing is accepted', async () => {
+  it('does not fall back when the node refuses the signed decision: its row says it could not be sent, with the node’s words, and nothing is accepted', async () => {
     const user = userEvent.setup()
     const node = createMockNode({ refuseDecisionsWith: 'The team’s node says no.' })
     const keyStore = memoryKeyStore()
     await enrol(node, keyStore)
     renderApp({ node, keyStore })
     await approve(user)
-    expect(await screen.findByText('Not sent: The team’s node says no.')).toBeInTheDocument()
+    expect(await screen.findByText(/The team’s node says no\./)).toBeInTheDocument()
+    expect(document.querySelector('.is-kept.is-failed')).toHaveTextContent('Could not be sent')
     expect(node.envelopes()).toHaveLength(0)
   })
 })

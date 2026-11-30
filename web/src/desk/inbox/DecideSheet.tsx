@@ -4,14 +4,17 @@ import { useI18n } from '../../i18n'
 interface DecideSheetProps {
   children: ReactNode
   onClose: () => void
+  /** What the sheet is called, and the heading it carries; the box to decide by default. */
+  title?: string
 }
 
 /**
  * The box to decide, opened from the bar over what is being read: a sheet from the bottom of a phone, a card in the middle of a wide screen. Focus moves into it when it opens
  * and goes back to what opened it when it closes; Escape and a press outside close it.
  */
-export function DecideSheet({ children, onClose }: DecideSheetProps) {
+export function DecideSheet({ children, onClose, title }: DecideSheetProps) {
   const { t } = useI18n()
+  const heading = title ?? t.desk.inbox.bar.sheet
   const sheet = useRef<HTMLDivElement>(null)
   const opener = useRef<Element | null>(document.activeElement)
   useEffect(() => {
@@ -51,9 +54,9 @@ export function DecideSheet({ children, onClose }: DecideSheetProps) {
   }, [onClose])
   return (
     <div className="inbox-sheet-wrap" onMouseDown={(event) => (event.target === event.currentTarget ? onClose() : undefined)}>
-      <div className="inbox-sheet" role="dialog" aria-modal="true" aria-label={t.desk.inbox.bar.sheet} ref={sheet}>
+      <div className="inbox-sheet" role="dialog" aria-modal="true" aria-label={heading} ref={sheet}>
         <div className="inbox-sheet-top">
-          <h2>{t.desk.inbox.bar.sheet}</h2>
+          <h2>{heading}</h2>
           <button type="button" className="btn quiet" onClick={onClose}>
             {t.desk.inbox.bar.close}
           </button>
