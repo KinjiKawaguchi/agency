@@ -1,29 +1,46 @@
 // What one feature of the Client API is to the mock node: the capability the node says it has, the options that switch it on, the routes it answers,
 // and whether a hosted member is refused them. The mock node holds a list of these and asks each in turn, so that adding a feature is one new module
 // and one line in `features/index.ts`, and no shared file has to say anything of it.
+import type { TeamView } from '../../api/teamview.ts'
 
 /** The settings of the running node that a feature may depend on, as the node has worked them out from the query and the environment. */
 export interface ResolvedSettings {
   /** The mock evaluation numbers are on (`evaluation=1` or `AGENCY_MOCK_EVALUATION=1`). */
   evaluation: boolean
+  /** The mock activity feed is on (`activity=1` or `AGENCY_MOCK_ACTIVITY=1`). */
+  activity: boolean
+  /** The owner's outcomes are served (`outcomes=1` or `AGENCY_MOCK_OUTCOMES=1`). */
+  outcomes: boolean
 }
 
-/** What a feature needs to answer with: the time the node says it is, which is pinned in tests. */
+/** What a feature needs from the node it is a feature of. */
 export interface FeatureContext {
+  /** The time the node says it is, which is pinned in tests. */
   now: Date
+  /** The team views the node holds, as they are when this is called (a decision that was made changes them). */
+  views: () => ReadonlyMap<string, TeamView>
+  /** The view of a team as the node serves it, or the answer the node refuses it with: a team that is not there, or one whose node has not been reached yet. */
+  teamView: (org: string, team: string) => TeamView | Response
+  /** The body of the owner's write, or the answer that refuses it: the page's token and JSON. */
+  readWrite: (request: Request) => Promise<Response | { body: unknown }>
 }
 
 /** The answer of a feature that the node has: a request for one of its routes is answered, and a request for any other is left to the node (nothing). */
-export type Answer = (request: Request, url: URL, context: FeatureContext) => Response | undefined
+export type Answer = (request: Request, url: URL, context: FeatureContext) => Response | undefined | Promise<Response | undefined>
 
 export interface MockFeature<Options extends object = object, Asked extends object = object> {
-  /** The name the node lists in the `capabilities` of `GET /api/about` when it has the feature, as docs/compatibility.md names it. */
-  capability: string
+  /**
+   * The name the node lists in the `capabilities` of `GET /api/about` when it has the feature, as docs/compatibility.md names it. A feature that is not a
+   * capability of the node (it serves the owner's numbers, or something the node does not serve yet) has none, and is never listed.
+   */
+  capability?: string
   /**
    * What the node has of the feature, by the options it was made with: nothing when it has not, and when it has, the feature's answer, with its options
-   * already taken in. This is the one place the options are looked at: the answer given back never looks at them again.
+   * already taken in. This is the one place the options are looked at: the answer given back never looks at them again. It is called once for a node, so a
+   * feature that keeps something between requests (the numbers the owner entered) keeps it in the answer it returns. A feature without a capability may
+   * answer its routes while it is off, with what the node answers then (a refusal with its words).
    */
-  select: (options: Options) => Answer | undefined
+  select: (options: Options, context: FeatureContext) => Answer | undefined
   /** Whether the path is one a hosted member is refused: the owner's. */
   isOwnerRoute: (pathname: string) => boolean
   /**

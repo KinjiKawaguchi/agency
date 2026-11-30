@@ -1,8 +1,6 @@
 // An in-memory stand-in for a home node's Client API. The same implementation serves the dev server
 // (through `vite/mock-node-plugin.ts`) and the component tests (through an injected `fetch`).
 import { STILL_READING } from '../api/stillReading.ts'
-import { sampleReadings } from '../api/outcomesSamples'
-import { createMockOutcomes } from './outcomes'
 import { metricsAnswer, type MetricsVariant } from './metrics'
 import { createMockTelemetry, type KeptSample } from './telemetry'
 import { createMockWebPush, idOf } from './webPush'
@@ -12,11 +10,10 @@ import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope,
 import type { HeldChange } from '../rootchange/changes'
 import { sampleTeamView, type AnswerWith, type TeamView } from '../api/teamview.ts'
 import { createMockDevices, isRefusal } from './devices.ts'
-import { answerOf, capabilitiesOf, type FeatureOptions } from './features/index.ts'
+import { startFeatures, type FeatureOptions } from './features/index.ts'
 import { failure, json } from './features/feature.ts'
 import { answererView, isRefusedToGuest, type MockGuest } from './guest.ts'
 import type { MeWithGuest } from '../guest/provisional.ts'
-import { activityFor, MAX_EVENTS } from './activity.ts'
 import { effortReport, withPlans } from './effort.ts'
 import { evaluationReport } from './evaluation.ts'
 import { earlierDecisions, fundingSources, MORE_ORGS, moreOrgDefinition, moreTeamViews, ORG_DEFINITION, siteTeamView, STALE_TEAM, UNREADABLE_TEAM, usageReport } from './fixtures.ts'
@@ -96,12 +93,6 @@ type MockNodeOptions = FeatureOptions & {
   evaluationUnavailableTeam?: string
   /** With `evaluationUnavailableTeam`: the number of answers that list it as still being read from GitHub, as a node does while it reads for the first time; it answers with the team after them. */
   evaluationStillReading?: number
-  /** Serves the activity feed (the live screen). Off by default, as the real node does not serve it yet and answers 404. */
-  activity?: boolean
-  /** Makes only the activity calls fail with this status. */
-  activityFailsWith?: number
-  /** The time the feed is cut at: the clock by default, so that the feed goes on as the screen stays open. */
-  activityClock?: () => number
   /** Devices the account already has in its org, so a test can decide without going through adding one. */
   devices?: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'>>
   /** The orgs that list the account's devices, where it is more than the one org (each lists the same devices). */
@@ -130,10 +121,6 @@ type MockNodeOptions = FeatureOptions & {
   hidesTitles?: boolean
   /** Serves a hosted member (a guest of the node): `GET /api/me` names them, the team view is the answerer's, and the owner's routes answer 403. */
   guest?: MockGuest
-  /** True for a node whose owner is reading: it serves the outcomes and readings (the shared samples). Otherwise those routes answer 403, as to anyone but the owner. */
-  outcomes?: boolean
-  /** Makes the outcomes routes answer this status, as a node that fails (503). */
-  outcomesFailWith?: number
   /** The owner reads the node's own measurements (`/api/metrics`), as the variant says; without it the route answers 403, as to anyone but the owner. `'absent'` is a node that does not measure (404). */
   metrics?: MetricsVariant | 'absent'
   /** Makes the measurements route answer this status, as a node that fails (503). */
@@ -177,15 +164,14 @@ const MAX_LIMIT = 200
 /** The longest `title` and `choiceLabel` the node takes. */
 const MAX_NOTE = 200
 const ORG_PATH = /^\/api\/orgs\/([^/]+)$/
-const OUTCOMES_PATH = /^\/api\/orgs\/([^/]+)\/outcomes(\/readings|\/observations)?$/
 const EVALUATION_PATH = /^\/api\/orgs\/([^/]+)\/(evaluation|effort)$/
 const TEAM_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/(view|usage|activity|envelopes)$/
 const MESSAGES_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/messages$/
 /** What the mock node says about itself: the capabilities it has by its options, as `testdata/about.sample.json` names them. */
-const aboutOf = (options: FeatureOptions & { webPush?: boolean; pushDevice?: boolean; effort?: boolean; prioritize?: boolean }): About => ({
+const aboutOf = (listed: readonly string[], options: { webPush?: boolean; pushDevice?: boolean; effort?: boolean; prioritize?: boolean }): About => ({
   node: '0.4.0',
   contracts: { federation: [1], signedText: [1], runtime: [1], clientApi: { current: 1, oldest: 1 } },
-  capabilities: [...capabilitiesOf(options), ...(options.effort === true ? ['effort'] : []), ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : []), ...(options.prioritize === true ? ['prioritize'] : [])],
+  capabilities: [...listed, ...(options.effort === true ? ['effort'] : []), ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : []), ...(options.prioritize === true ? ['prioritize'] : [])],
 })
 
 const DEVICES_PATH = '/api/devices'
@@ -260,7 +246,6 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     return { body: request.method === 'DELETE' ? null : await request.json().catch(() => null) }
   }
 
-  const outcomes = createMockOutcomes(now)
   const telemetry = createMockTelemetry()
   const webPush = createMockWebPush(() => now.toISOString(), options.webPushFailing === true, options.pushDevice === true ? () => devices.deviceIds() : undefined)
 
@@ -321,26 +306,21 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     return json({ outcome } satisfies MessageResult, outcome === 'queued' ? 202 : 200)
   }
 
-  const handleTeam = async (request: Request, url: URL, [, org = '', team = '', action = '']: RegExpExecArray): Promise<Response> => {
+  /** The view of a team as the node serves it, or the answer the node refuses it with: a team that is not there, or one whose node has not been reached yet. */
+  const teamView = (org: string, team: string): TeamView | Response => {
     if (teamKey(org, team) === UNREADABLE_TEAM && options.moreOrgs === true) return failure(503, 'The team’s node has not been reached yet.')
-    const view = views.get(teamKey(org, team))
-    if (view === undefined) return failure(404, 'No such team.')
+    return views.get(teamKey(org, team)) ?? failure(404, 'No such team.')
+  }
+
+  const handleTeam = async (request: Request, url: URL, [, org = '', team = '', action = '']: RegExpExecArray): Promise<Response> => {
+    const view = teamView(org, team)
+    if (view instanceof Response) return view
     if (request.method === 'GET' && action === 'view') return json(snapshotOf(view))
     if (request.method === 'GET' && action === 'usage') {
       if (options.usageFailsWith !== undefined) return failure(options.usageFailsWith, 'Token usage could not be read.')
       if (options.usage !== true) return failure(404, 'Token usage is not available.')
       const days = Number(url.searchParams.get('days') ?? 14)
       return Number.isInteger(days) && days >= 1 && days <= 90 ? json(usageReport(view, days, now)) : failure(400, 'days must be between 1 and 90.')
-    }
-    if (request.method === 'GET' && action === 'activity') {
-      if (options.activityFailsWith !== undefined) return failure(options.activityFailsWith, 'The activity could not be read.')
-      if (options.activity !== true) return failure(404, 'The activity is not available.')
-      const since = Date.parse(url.searchParams.get('since') ?? '')
-      if (Number.isNaN(since)) return failure(400, 'since must be a time.')
-      const limit = Math.min(MAX_EVENTS, Math.max(1, Number(url.searchParams.get('limit') ?? MAX_EVENTS)))
-      // Agents of the org's other teams may write to this team's, and the other way round.
-      const outsiders = [...views.values()].filter((other) => other.org === view.org && other.team !== view.team).flatMap((other) => other.people.filter((person) => person.kind === 'agent').map((person) => person.id))
-      return json(activityFor(view, since, (options.activityClock ?? Date.now)(), limit, outsiders))
     }
     return request.method === 'POST' && action === 'envelopes' ? decideSigned(request, view) : failure(404, 'No such route.')
   }
@@ -373,29 +353,6 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     const without = options.metricsWithoutHourBuckets
     return json(metricsAnswer(now, days, options.metrics, (group) => asked && without !== true && !(Array.isArray(without) && without.includes(group))))
   }
-  /** The owner's numbers: the shared samples and what was entered, over the days asked; anyone else is refused, as the node refuses them, even to read. */
-  const handleOutcomes = async (request: Request, url: URL, org: string, part: string | undefined): Promise<Response> => {
-    if (options.outcomesFailWith !== undefined) return failure(options.outcomesFailWith, 'The numbers could not be read.')
-    if (options.outcomes !== true) return failure(403, 'Only the owner reads these numbers.')
-    if (org !== ORG_DEFINITION.org) return failure(404, 'No such organization.')
-    if (part === '/readings') return json(sampleReadings)
-    if (part === '/observations') {
-      if (request.method === 'POST') {
-        const write = await readWrite(request)
-        if (write instanceof Response) return write
-        const entered = outcomes.enter(write.body)
-        return outcomes.isRefusal(entered) ? failure(entered.status, entered.message) : json(entered)
-      }
-      const limit = Number(url.searchParams.get('limit') ?? 100)
-      if (!Number.isInteger(limit) || limit < 1 || limit > 500) return failure(400, 'limit must be between 1 and 500.')
-      const history = outcomes.history(url.searchParams.get('kpi') ?? '', limit)
-      return outcomes.isRefusal(history) ? failure(history.status, history.message) : json(history)
-    }
-    const days = Number(url.searchParams.get('days') ?? 14)
-    if (!Number.isInteger(days) || days < 1 || days > 90) return failure(400, 'days must be between 1 and 90.')
-    return json(outcomes.answer(days))
-  }
-
   /** The owner's write: the page's token and JSON, a lowercase-hex token, its environment, and a label. Idempotent per token. */
   const registerPushToken = async (request: Request): Promise<Response> => {
     if (options.pushTokensFailWith !== undefined) return failure(options.pushTokensFailWith, 'The node does not take push tokens.')
@@ -438,6 +395,9 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     return failure(404, 'No such route.')
   }
 
+  // The features of the Client API, started once for this node: each looks at the options here and keeps what it needs between requests.
+  const features = startFeatures({ ...options, sentMessages: () => sentMessages }, { now, views: () => views, teamView, readWrite })
+
   const claim = createMockClaim(options.claim)
 
   const handle = async (request: Request): Promise<Response> => {
@@ -447,7 +407,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     if (options.guest !== undefined && isRefusedToGuest(url.pathname)) return failure(403, 'Not for a hosted member.')
     if (request.method === 'GET' && url.pathname === '/api/me') return json({ ...me, orgs: me.orgs.map((org): OrgRef => (recoveries[org.id] === undefined ? org : { ...org, recovery: recoveries[org.id] })), ...(rootChanges.length === 0 ? {} : { rootChanges }) })
     if (request.method === 'GET' && url.pathname === '/api/session') return json({ writeToken, now: new Date().toISOString() } satisfies Session)
-    if (request.method === 'GET' && url.pathname === '/api/about') return json(aboutOf({ ...options, effort: options.evaluation === true && options.effort !== false }))
+    if (request.method === 'GET' && url.pathname === '/api/about') return json(aboutOf(features.capabilities, { ...options, effort: options.evaluation === true && options.effort !== false }))
     if (request.method === 'GET' && url.pathname === DECISIONS_PATH) {
       if (options.decisionLogFailsWith !== undefined) return failure(options.decisionLogFailsWith, 'The decision log could not be read.')
       const limit = Number(url.searchParams.get('limit') ?? DEFAULT_LIMIT)
@@ -474,7 +434,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     if (url.pathname.startsWith(DEVICES_PATH)) return handleDevices(request, url)
     const messagesMatch = MESSAGES_PATH.exec(url.pathname)
     if (messagesMatch !== null && request.method === 'POST' && options.conversations === true) return sendMessage(request, decodeURIComponent(messagesMatch[1] ?? ''), decodeURIComponent(messagesMatch[2] ?? ''))
-    const featured = answerOf(request, url, { ...options, sentMessages: () => sentMessages, messageOutcome: options.messageOutcome }, { now })
+    const featured = await features.answer(request, url)
     if (featured !== undefined) return featured
     const orgMatch = ORG_PATH.exec(url.pathname)
     if (request.method === 'GET' && orgMatch) {
@@ -483,8 +443,6 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
       return orgMatch[1] === ORG_DEFINITION.org ? json({ ...ORG_DEFINITION, teams: withPlans(ORG_DEFINITION.teams) }) : failure(404, 'No such organization.')
     }
     if (request.method === 'GET' && url.pathname === '/api/metrics') return handleMetrics(url)
-    const outcomesMatch = OUTCOMES_PATH.exec(url.pathname)
-    if (outcomesMatch !== null && (request.method === 'GET' || (request.method === 'POST' && outcomesMatch[2] === '/observations'))) return handleOutcomes(request, url, outcomesMatch[1] ?? '', outcomesMatch[2])
     const evaluationMatch = EVALUATION_PATH.exec(url.pathname)
     if (request.method === 'GET' && evaluationMatch) return handleEvaluation(url, evaluationMatch[1] ?? '', evaluationMatch[2] ?? '')
     const teamMatch = TEAM_PATH.exec(url.pathname)
