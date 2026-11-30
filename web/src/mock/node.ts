@@ -224,7 +224,6 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     return { body: request.method === 'DELETE' ? null : await request.json().catch(() => null) }
   }
 
-
   /** The node's own account, with the devices it holds: the signed routes check against them. */
   const devices = createMockDevices(options.deviceOrgs ?? [ORG_DEFINITION.org], me.account.id, options.devices ?? [])
 
