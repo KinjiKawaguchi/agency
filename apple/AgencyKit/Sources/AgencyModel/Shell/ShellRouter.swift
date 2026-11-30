@@ -93,7 +93,7 @@ public final class ShellRouter {
             openItemID = DeskItem.key(org: request.org, team: request.team, request: request.request)
         case .devices:
             tab = .devices
-        case .decision, .recovery, .root:
+        case .decision, .recovery, .root, .teamNode:
             tab = .desk
         case .reply(let org, let team, let talkWith):
             openTalk(conversation: ConversationRoute(org: org, team: team, talkWith: talkWith))

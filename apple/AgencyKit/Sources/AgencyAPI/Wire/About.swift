@@ -47,6 +47,9 @@ public struct About: Decodable, Equatable, Sendable {
         case agentMessages
         /// A device request may state where its key is kept (`custody`), and the org definition lists it (`people[].devices[].custody`).
         case deviceCustody
+        /// The node sends the push kind `teamNode` (a team's node that has not answered for 24 hours, and the same node answering again); an
+        /// older node refuses it in `events` (400).
+        case teamNodeNotices
     }
 }
 
