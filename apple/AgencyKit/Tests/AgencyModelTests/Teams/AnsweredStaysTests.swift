@@ -92,7 +92,7 @@ struct AnsweredStaysTests {
 
             source.set(.hold)
             let reading = Task { await screen.refresh() }
-            while !source.isHolding { await Task.yield() }
+            await waitUntil { source.isHolding }
             #expect(screen.isLoading(), Comment(rawValue: "\(screen.name): under way"))
             #expect(screen.hasAnswered(), Comment(rawValue: "\(screen.name): a refresh under way is not unread"))
             source.set(.answer)

@@ -216,9 +216,9 @@ struct EvaluationStoreTests {
         source.holdBudgets()
         let store = EvaluationStore(source: source, retry: .never)
         await store.refresh()
-        while source.heldBudgetReads < 1 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 1 }
         await store.choose(org: "zed")
-        while source.heldBudgetReads < 2 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 2 }
         #expect(store.budgets["app"] == .loading, "the new org says it is loading, and nothing of the old one")
         // The new org's read answers first, and then the old one's, late.
         source.releaseBudgetRead(1)
@@ -240,9 +240,9 @@ struct EvaluationStoreTests {
         source.holdBudgets()
         let store = EvaluationStore(source: source, retry: .never)
         await store.refresh()
-        while source.heldBudgetReads < 1 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 1 }
         await store.choose(org: "zed")
-        while source.heldBudgetReads < 2 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 2 }
         source.releaseBudgetRead(0)
         await settle()
         #expect(store.budgets["app"] == .loading, "the old org's answer is not the new org's")
@@ -261,10 +261,10 @@ struct EvaluationStoreTests {
         source.holdBudgets()
         let store = EvaluationStore(source: source, retry: .never)
         await store.refresh()
-        while source.heldBudgetReads < 1 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 1 }
         source.set(budget: .success(after), for: "app")
         await store.refresh()
-        while source.heldBudgetReads < 2 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 2 }
         source.releaseBudgetRead(1)
         await store.budgetsSettled()
         #expect(store.budgets["app"] == .reported(BudgetReport(after)))
@@ -281,13 +281,13 @@ struct EvaluationStoreTests {
         source.holdBudgets()
         let store = EvaluationStore(source: source, retry: .never)
         await store.refresh()
-        while source.heldBudgetReads < 1 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 1 }
         #expect(store.budgets["app"] == .loading)
         // The account no longer lists the org that was shown, and the read of the whole screen is under way, not yet at its end.
         source.set(me: .success(me(#"{\#(account),"orgs":[{"id":"zed","isRoot":false,"label":"Zed","teams":[{"id":"app","label":"The app","location":"local","viewer":"owner"}]}]}"#)))
         source.hold(days: 14)
         let again = Task { await store.refresh() }
-        while source.holding < 1 { await Task.yield() }
+        await waitUntil { source.holding >= 1 }
         #expect(store.org?.id == "zed")
         source.releaseBudgetRead(0)
         await settle()
@@ -359,7 +359,7 @@ struct EvaluationStoreTests {
         #expect(store.loading == .loaded)
         guard case .ready = store.effort else { Issue.record("the effort is not on screen"); return }
         #expect(store.budgets["app"] == .loading, "the team says it is loading while the node answers")
-        while source.heldBudgetReads == 0 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads != 0 }
         source.releaseBudgets()
         await store.budgetsSettled()
         guard case .reported? = store.budgets["app"] else { Issue.record("no report: \(String(describing: store.budgets["app"]))"); return }
@@ -505,7 +505,7 @@ struct EvaluationStoreTests {
         let store = EvaluationStore(source: source, retry: .never)
         source.hold(days: 14)
         let late = Task { await store.refresh() }
-        while source.holding < 1 { await Task.yield() }
+        await waitUntil { source.holding >= 1 }
         source.set(.failure(NodeError.http(status: 404, message: nil)), for: "acme")
         await store.choose(days: 30)
         #expect(store.state == .unavailable)

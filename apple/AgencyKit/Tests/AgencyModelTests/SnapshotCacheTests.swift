@@ -123,7 +123,7 @@ struct SnapshotCacheTests {
         let cache = cache()
         async let first = cache.teamSnapshot(org: "acme", team: "app")
         async let second = cache.teamSnapshot(org: "acme", team: "app")
-        while source.waiting < 1 { await Task.yield() }
+        await waitUntil { source.waiting >= 1 }
         try? await Task.sleep(for: .milliseconds(50))
         source.release()
         let (a, b) = try await (first, second)
@@ -137,7 +137,7 @@ struct SnapshotCacheTests {
         let cache = cache()
         async let first = cache.me()
         async let second = cache.me()
-        while source.waiting < 1 { await Task.yield() }
+        await waitUntil { source.waiting >= 1 }
         try? await Task.sleep(for: .milliseconds(50))
         source.release()
         _ = try await (first, second)
@@ -149,7 +149,7 @@ struct SnapshotCacheTests {
         source.holds = true
         let cache = cache()
         let early = Task { try await cache.me() }
-        while source.waiting < 1 { await Task.yield() }
+        await waitUntil { source.waiting >= 1 }
         await cache.invalidate()
         source.release()
         _ = try await early.value
@@ -199,7 +199,7 @@ struct SnapshotCacheTests {
         source.holds = true
         let cache = cache()
         let early = Task { try await cache.teamSnapshot(org: "acme", team: "app") }
-        while source.waiting < 1 { await Task.yield() }
+        await waitUntil { source.waiting >= 1 }
         await cache.invalidate()
         source.release()
         _ = try await early.value
@@ -213,10 +213,10 @@ struct SnapshotCacheTests {
         source.holds = true
         let cache = cache()
         let before = Task { try await cache.teamSnapshot(org: "acme", team: "app") }
-        while source.waiting < 1 { await Task.yield() }
+        await waitUntil { source.waiting >= 1 }
         await cache.invalidate()
         let after = Task { try await cache.teamSnapshot(org: "acme", team: "app") }
-        while source.waiting < 2 { await Task.yield() }
+        await waitUntil { source.waiting >= 2 }
         source.release()
         _ = try await before.value
         _ = try await after.value
