@@ -193,7 +193,6 @@ const ASK: &str = "/api/orgs/acme/teams/app/agents/backend/ask";
 
 /// Only a direct local request takes the agent routes' way in: one the tunnel brings to loopback (the public host
 /// name, or Cloudflare's headers) is admitted by its sign-in alone, and without one it is refused before any route.
-/// (AgencyRed's test.)
 #[tokio::test]
 async fn an_agents_write_through_the_tunnel_still_needs_a_sign_in() {
     let running = behind_access(None).await;
@@ -224,7 +223,13 @@ async fn an_agents_write_through_the_tunnel_still_needs_a_sign_in() {
 #[tokio::test]
 async fn a_request_a_proxy_forwarded_to_loopback_is_no_local_client() {
     let running = behind_access(None).await;
-    for name in ["forwarded", "x-forwarded-for", "x-forwarded-host"] {
+    for name in [
+        "forwarded",
+        "x-forwarded-for",
+        "x-forwarded-host",
+        "via",
+        "x-real-ip",
+    ] {
         let (status, answer) =
             agent_write_with(&running, ASK, &[(name, "for=192.0.2.1".to_owned())]).await;
         assert_eq!(status, 403, "{name}: {answer}");
