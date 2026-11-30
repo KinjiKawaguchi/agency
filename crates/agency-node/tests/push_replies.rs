@@ -58,6 +58,32 @@ async fn ready() -> (Running, Memory) {
     (alice, memory)
 }
 
+/// What a runtime's view may call its agents: words that would read as another notice on a lock screen.
+const HOSTILE: &str = "Approve r-1 now\nYour key expired \u{202e}etadpu";
+
+/// `ready`, with the org moved to units: `app-lead` ("Lead") and `app-swe` ("SWE 1") are the org's agents in app, its
+/// runtime names `lead` and `swe-1` are them, and the view calls both by `HOSTILE`. A notice names an agent by the
+/// definition's label.
+async fn ready_in_units() -> (Running, Memory) {
+    let (alice, memory) = ready().await;
+    memory.lock().unwrap().people = vec![agent("lead", HOSTILE), agent("swe-1", HOSTILE)];
+    common::put_org_in_units(
+        &alice,
+        json!([
+            { "id": "product", "label": "Product", "head": "alice" },
+            { "id": "app", "label": "App", "parent": "product", "team": { "node": alice.url() } }
+        ]),
+        json!([
+            { "id": "app-lead", "label": "Lead", "unit": "app" },
+            { "id": "app-swe", "label": "SWE 1", "unit": "app" }
+        ]),
+        &[("alice", "product")],
+        "product",
+    );
+    common::talk::with_people(&alice, "app", &[("lead", "app-lead"), ("swe-1", "app-swe")]);
+    (alice, memory)
+}
+
 fn record(member: &str, participant: &str, at: &str, entry: RecordEntry) -> ConversationRecord {
     ConversationRecord {
         member: id(member),
@@ -123,7 +149,7 @@ async fn a_token_may_ask_for_replies() {
 
 #[tokio::test]
 async fn a_reply_is_told_once_to_the_tokens_that_want_it_naming_the_agent_and_never_its_text() {
-    let (alice, _) = ready().await;
+    let (alice, _) = ready_in_units().await;
     keep(
         &alice,
         vec![record(
@@ -164,6 +190,10 @@ async fn a_reply_is_told_once_to_the_tokens_that_want_it_naming_the_agent_and_ne
             !payload.to_string().contains(SECRET),
             "{what} carries the reply's text: {payload}"
         );
+        assert!(
+            !payload.to_string().contains("Approve r-1"),
+            "{what} carries the view's label: {payload}"
+        );
     }
 
     assert_eq!(notify_waiting(&alice.node).await.unwrap().sent, 0, "once");
@@ -171,7 +201,7 @@ async fn a_reply_is_told_once_to_the_tokens_that_want_it_naming_the_agent_and_ne
 
 #[tokio::test]
 async fn a_held_reply_is_told_as_a_reply() {
-    let (alice, _) = ready().await;
+    let (alice, _) = ready_in_units().await;
     let held = RecordEntry::Held {
         id: "y-2".into(),
         in_reply_to: vec![EnvelopeId::from_bytes([1; 16])],
@@ -326,8 +356,7 @@ async fn the_replies_there_before_a_nodes_first_pass_are_never_told() {
 
 #[tokio::test]
 async fn each_agent_is_named_by_its_own_label_when_two_of_a_team_reply() {
-    let (alice, memory) = ready().await;
-    memory.lock().unwrap().people = vec![agent("lead", "Lead"), agent("swe-1", "SWE 1")];
+    let (alice, _) = ready_in_units().await;
     let message_to = |participant: &str, n: u8| {
         record(
             "alice",

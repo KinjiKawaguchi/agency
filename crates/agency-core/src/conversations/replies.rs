@@ -69,18 +69,34 @@ fn of_team(node: &Node, org: &Id, team: &Id, member: &Id) -> Vec<ReplyRead> {
         .collect()
 }
 
-/// The label of a team's agent at `talk_with` (`talk_target`, which only an agent has), made printable: from the runtime's view for a team on this node (served
-/// from the node's cache of it), from the replica for a team elsewhere. None when the view has no such agent, or none
-/// was read.
+/// The label of a team's agent at `talk_with` (`talk_target`, which only an agent has) as the org's signed definition
+/// gives it: the view maps `talk_with` to the participant, the participant is an agent of the org in the team's unit
+/// (`agent_parties` for a team here, `known_parties` of what its node named for one elsewhere), and the label is that
+/// agent's in the definition, made printable. Never the label of the view, which for a team on another node is that
+/// node's word. None when the definition gives none: the participant is no agent of the org, or none was read.
 pub async fn agent_label(node: &Node, org: &Id, team: &Id, talk_with: &str) -> Option<String> {
-    let people = match node.hosted(org, team) {
-        Some(hosted) => views::runtime_view(node, &hosted).await.ok()?.people,
-        None => node.store().load_replica(org, team)?.view?.people,
+    let definition = node.store().load_org(org)?.body;
+    let (people, parties) = match node.hosted(org, team) {
+        Some(hosted) => (
+            views::runtime_view(node, &hosted).await.ok()?.people,
+            views::agent_parties(&definition, &hosted),
+        ),
+        None => {
+            let replica = node.store().load_replica(org, team)?;
+            let parties = views::known_parties(&definition, team, &replica.agent_parties);
+            (replica.view?.people, parties)
+        }
     };
-    people
+    let name = people
         .into_iter()
-        .find(|person| person.talk_target() == Some(talk_with))
-        .map(|person| printable(&person.label))
+        .find(|person| person.talk_target() == Some(talk_with))?
+        .id;
+    let agent = parties.into_iter().find(|party| party.name == name)?.id;
+    definition
+        .agents()
+        .iter()
+        .find(|one| one.id == agent)
+        .map(|one| printable(&one.label))
 }
 
 /// Runs the push pass when a read kept a reply, so that the member is told within seconds rather than at the next pass;

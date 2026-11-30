@@ -211,6 +211,15 @@ pub(crate) struct Candidate {
     pub notice: Notice,
 }
 
+/// The team's label as the org's signed definition gives it (`TeamPlace.label`: 1 to 80 characters, no control
+/// character), or `<org>/<team>` when it names no such team. Never the label of a runtime's view, which for a team on
+/// another node is that node's word, only length-checked, and a notice reaches a lock screen.
+fn team_label(definition: &OrgDefinition, team: &Id) -> String {
+    definition
+        .team(team)
+        .map_or_else(|| format!("{}/{team}", definition.org), |place| place.label)
+}
+
 fn waiting(org: &Id, team: &Id, label: &str, request: &Request, is_hidden: bool) -> Candidate {
     let shown = |text: &str| (!is_hidden).then(|| text.to_owned());
     Candidate {
@@ -260,10 +269,11 @@ async fn waiting_in(
         let mine = mine(&view, &reader);
         (view, mine)
     };
+    let label = team_label(definition, team);
     let requests = view.requests.iter();
     requests
         .filter(|request| mine.contains(&request.id))
-        .map(|request| waiting(org, team, &view.label, request, is_hidden))
+        .map(|request| waiting(org, team, &label, request, is_hidden))
         .collect()
 }
 
@@ -284,18 +294,11 @@ pub(crate) async fn waiting_in_hosted(
         definition,
     };
     let mine = mine(&view, &reader);
+    let label = team_label(definition, &hosted.team);
     view.requests
         .iter()
         .filter(|request| mine.contains(&request.id))
-        .map(|request| {
-            waiting(
-                &definition.org,
-                &hosted.team,
-                &view.label,
-                request,
-                is_hidden,
-            )
-        })
+        .map(|request| waiting(&definition.org, &hosted.team, &label, request, is_hidden))
         .collect()
 }
 

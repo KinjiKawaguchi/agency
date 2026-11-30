@@ -1,6 +1,8 @@
 //! Alice's node ready to talk to an agent for the integration tests: her phone listed as a hardware key, an agent
 //! `lead` her runtime offers, and messages her phone signs.
-use super::{alice, body, id, joined, memory_runtime, node, post, Running, TOKEN};
+use super::{
+    alice, body, id, joined, memory_runtime, node, post, put_org_in_units, Running, TOKEN,
+};
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::outbox::deliver_due;
 use agency_proto::conversation::{ConversationEntry, ConversationEntryKind};
@@ -8,6 +10,7 @@ use agency_proto::view::PersonStatus;
 use agency_proto::{AccountKey, EnvelopeId, Kind, Message, Signed, Timestamp};
 use reqwest::StatusCode;
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -161,4 +164,51 @@ pub fn reply(alice: &Running, name: &str, answers: &EnvelopeId) -> ConversationE
         text: Some("On it".into()),
         ..entry(alice, ConversationEntryKind::Reply, name)
     }
+}
+
+/// The org in units: `app` on alice's node and, when given, `web` on `web_node`; `app-lead` an agent in app and
+/// `web-lead` one in web.
+pub fn in_units(alice: &Running, web_node: Option<&str>) {
+    let mut units = vec![
+        json!({ "id": "product", "label": "Product", "head": "alice" }),
+        json!({ "id": "app", "label": "App", "parent": "product", "team": { "node": alice.url() } }),
+    ];
+    let mut agents = vec![json!({ "id": "app-lead", "label": "App lead", "unit": "app" })];
+    if let Some(node) = web_node {
+        units.push(
+            json!({ "id": "web", "label": "Web", "parent": "product", "team": { "node": node } }),
+        );
+        agents.push(json!({ "id": "web-lead", "label": "Web lead", "unit": "web" }));
+    }
+    put_org_in_units(
+        alice,
+        json!(units),
+        json!(agents),
+        &[("alice", "product")],
+        "product",
+    );
+}
+
+/// The team `team` on `running` with these runtime names mapped to org ids.
+pub fn with_people(running: &Running, team: &str, people: &[(&str, &str)]) {
+    let people: BTreeMap<String, agency_proto::Id> = people
+        .iter()
+        .map(|(name, who)| ((*name).to_owned(), id(who)))
+        .collect();
+    running
+        .node
+        .update_config(|config| {
+            config.teams = config
+                .teams
+                .iter()
+                .map(|one| {
+                    if one.team.as_str() == team {
+                        one.clone().with_people(people.clone())
+                    } else {
+                        one.clone()
+                    }
+                })
+                .collect();
+        })
+        .unwrap();
 }
