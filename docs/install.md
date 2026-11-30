@@ -711,6 +711,21 @@ Nodes of one org read each other with signed reads. A node of this release makes
   Take the line out once both nodes are updated. The same line helps an account whose node you rolled back to a release without `readAudience`. A node keeps the accounts it has taken such a read from in `bound-readers.json` in its data directory, so a restart does not reset anything, and `agency status` lists them.
 - When every node of the org is updated, set `"federation": { "requireReadAudience": true }` on each node to refuse the older reads from every account. Without it, a read that was made the old way and captured before its account first named the node can still be replayed there. `requireReadAudience` needs `url` to be this node's origin as `https://<host>[:<port>]` (or `http://` on a loopback address), and the node refuses to start otherwise.
 
+### The oldest app release the node serves
+
+The apps say which release they are on every call, and `agency status` lists the releases this node has seen, with when each was last seen. When a change of the Client API is to leave old apps behind, set the oldest release this node serves on each platform in `config.json`:
+
+```json
+"oldestApp": { "ios": "0.4.0", "macos": "0.4.0" }
+```
+
+- Discovery (`/api/about`) gives it to your apps and to your guests' apps. Each app compares it with itself at start and says to update when it is older, instead of showing a broken screen. Another node never reads it.
+- `agency status` prints it above the apps seen, and marks each release seen that is older than it.
+- A platform is `ios`, `macos` or `android`, and a release is exactly `MAJOR.MINOR.PATCH`. Anything else stops the node at start, as every setting of `config.json` does.
+- Leave it out while no change needs it. A node without it sets no floor.
+- A running node takes a change at its next write of `config.json`, or when it restarts: restart it to take it now.
+- A release before this one refuses a `config.json` that has `oldestApp`. Take the line out before you go back to an earlier release.
+
 ### The measurements
 
 The node times every request it answers and writes the numbers to `~/.agency/metrics/`, one file for each UTC day, for 30 days. They are the node's own data, on this machine only; nothing leaves it unless you scrape it (below). A request is named by the route it matched (`GET /api/orgs/{org}/teams/{team}/usage`, never the path with the ids in it), what matched no route is one series, `unmatched`, and no body, token, query, or address is kept. The owner reads them:
@@ -858,7 +873,7 @@ An agent of a team on this node can ask you things, read your answers, and answe
 ```
 
 - **The tools.**
-  - `ask_owner`: a question or a proposal to you, or to the person that `to` names.
+  - `ask_owner`: a question or a proposal to you, or to the person that `to` names, with an explanation of what you need to decide it (the tool's description says how an agent writes one).
   - `my_requests`: its requests, with your answers in their threads, and your messages to it.
   - `reply`: a reply in the thread of its own request.
   - `close_request`: closes its own request once it has acted on your answer, with a note of what it did.

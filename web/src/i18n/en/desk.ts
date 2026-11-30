@@ -1,5 +1,6 @@
 // The decision desk.
 import type { Around } from './around'
+import { inbox } from './inbox'
 
 export const desk = {
   briefing: {
@@ -36,6 +37,7 @@ export const desk = {
     newRootKey: (fingerprint: string) => `New root key: ${fingerprint}`,
     replacesRecoveryKey: 'It also replaces the recovery key.',
   },
+  inbox,
   pile: {
     label: 'Documents waiting',
     empty: 'Nothing is waiting for you. New requests from your team show up here.',

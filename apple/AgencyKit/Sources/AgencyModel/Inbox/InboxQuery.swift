@@ -89,8 +89,8 @@ public struct InboxQuery: Equatable, Sendable {
     }
 
     public func matches(_ change: RootChangeNotice.Item) -> Bool {
-        // A change to sign is no team's and nobody's draft: a place of a team or a drafter cannot say it matches.
-        guard drafters.isEmpty, places.allSatisfy({ $0.team == nil }), allows(org: change.orgID, team: nil) else { return false }
+        // A change to sign is no team's and nobody's draft: a drafter cannot say it matches, and of the places only an org as a whole does.
+        guard drafters.isEmpty, allows(org: change.orgID, team: nil) else { return false }
         return !isSearching || Self.contains(change.what, words) || Self.contains(change.org, words)
     }
 
@@ -131,7 +131,10 @@ public struct InboxHit: Equatable, Sendable {
         let flat = text.replacingOccurrences(of: "\n", with: " ")
         guard let range = flat.range(of: words, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) else { return String(flat.prefix(length)) }
         let start = flat.index(range.lowerBound, offsetBy: -before, limitedBy: flat.startIndex) ?? flat.startIndex
-        let end = flat.index(start, offsetBy: length, limitedBy: flat.endIndex) ?? flat.endIndex
+        // Never shorter than the words with some of what follows them, so that long words are not cut in the middle.
+        let shortEnd = flat.index(start, offsetBy: length, limitedBy: flat.endIndex) ?? flat.endIndex
+        let afterWords = flat.index(range.upperBound, offsetBy: before, limitedBy: flat.endIndex) ?? flat.endIndex
+        let end = max(shortEnd, afterWords)
         return (start > flat.startIndex ? "…" : "") + flat[start..<end] + (end < flat.endIndex ? "…" : "")
     }
 }

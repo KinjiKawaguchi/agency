@@ -50,7 +50,6 @@ struct InboxPile: View {
     private var list: InboxList { InboxList(items: items, signatures: signatures, filter: filter, query: query, groups: groups) }
     /// What the same conditions leave of the decisions made lately: they are shown with every kind, and the kind chosen takes them off.
     private var shownRecent: [DecisionEntry] { filter == .all ? recent.filter(query.matches) : [] }
-    private var isNothingShown: Bool { list.isEmpty && shownRecent.isEmpty && recentFailure == nil }
     private func isFolded(_ key: InboxSection.Key) -> Bool { controller.folds.isFolded(key, isSearching: query.isSearching) }
 
     private var places: [(org: String, teams: [String])] {
@@ -63,14 +62,15 @@ struct InboxPile: View {
     private var drafters: [String] { Array(Set(items.filter(\.isMine).map(\.drafterName))).sorted() }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing) {
-            if part != .list { top }
-            if part != .top { listBody }
+        let list = list
+        return VStack(alignment: .leading, spacing: Theme.spacing) {
+            if part != .list { top(list) }
+            if part != .top { listBody(list) }
         }
     }
 
     /// The sentence, the search, the conditions and the choice of kind: what stays in view in a wide layout while the list scrolls.
-    private var top: some View {
+    private func top(_ list: InboxList) -> some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Text(InboxSummary(situation: situation, signatures: signatures.count).sentence).font(.subheadline).wrapping()
             InboxSearchRow(text: $controller.query.text, chosenCount: query.chosenCount, isFilterOpen: $controller.isFilterOpen, isStatic: isStatic)
@@ -83,15 +83,15 @@ struct InboxPile: View {
         }
     }
 
-    @ViewBuilder
-    private var listBody: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing) {
-            if isNothingShown { nothing } else { ForEach(list.sections) { section($0) } }
-            recentSection
+    private func listBody(_ list: InboxList) -> some View {
+        let presentation = list.presentation(decidedCount: shownRecent.count, hasDecidedFailure: recentFailure != nil)
+        return VStack(alignment: .leading, spacing: Theme.spacing) {
+            if presentation.isNothing { nothing(list) } else { ForEach(list.sections) { section($0) } }
+            if presentation.showsDecided { recentSection }
         }
     }
 
-    private var nothing: some View {
+    private func nothing(_ list: InboxList) -> some View {
         VStack(spacing: 10) {
             Image(systemName: "tray").font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
             Text(list.isNarrowed ? Ja.Inbox.noMatchTitle : Ja.Inbox.emptyTitle).font(.headline).multilineTextAlignment(.center)
@@ -120,6 +120,8 @@ struct InboxPile: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // While the owner searches every group is open, and a tap on a heading would change nothing the owner can see.
+        .disabled(query.isSearching)
         .accessibilityLabel(isFolded ? Ja.Inbox.foldedGroup(heading, count: count) : Ja.Inbox.openGroup(heading, count: count))
         .accessibilityAddTraits(.isHeader)
     }
@@ -144,10 +146,8 @@ struct InboxPile: View {
 
     @ViewBuilder
     private var recentSection: some View {
-        if !shownRecent.isEmpty || (recentFailure != nil && filter == .all) {
-            header(.recent, Ja.Inbox.recent, count: shownRecent.count)
-            if !isFolded(.recent) { RecentDecisions(entries: shownRecent, failure: recentFailure, now: now) }
-        }
+        header(.recent, Ja.Inbox.recent, count: shownRecent.count)
+        if !isFolded(.recent) { RecentDecisions(entries: shownRecent, failure: recentFailure, now: now) }
     }
 }
 #endif
