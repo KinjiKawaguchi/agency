@@ -30,6 +30,9 @@ pub mod limits {
     pub const TEXT: usize = 4_000;
     /// A participant's name, as a view's names are.
     pub const NAME: usize = 200;
+    /// An agent's requests that wait for an answer at once: one more `ask` is refused (429) until one is
+    /// answered, so that an agent that asks in a loop cannot fill the owner's inbox and phone.
+    pub const WAITING_REQUESTS: usize = 20;
 }
 
 /// What an agent asks: a question, or a proposal with options to choose from.

@@ -16,7 +16,13 @@ use async_trait::async_trait;
 /// those with a default body too, or the node would run the default instead of the adapter.
 #[async_trait]
 pub trait TeamRuntime: Send + Sync {
+    /// The team's view as its people read it: the open requests whose turn is the addressee's only.
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
+    /// The team's view with the open requests in both turns (`Request::waiting`), for an agent's own tools only. A
+    /// runtime that lists one turn answers what `view` answers.
+    async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.view(team).await
+    }
     async fn decide(
         &self,
         team: &HostedTeam,
