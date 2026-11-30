@@ -24,6 +24,8 @@ struct InboxCard: View {
     let now: Date
     /// The words searched for: marked where they stand, and, when only a post holds them, that post's part around them.
     var words = ""
+    /// How many replies the owner has not seen.
+    var unreadReplies = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -32,7 +34,7 @@ struct InboxCard: View {
                 Spacer(minLength: 0)
                 Text(Ago.text(from: InboxCardWords.lastMoved(item).date, now: now)).font(.caption).foregroundStyle(.secondary)
             }
-            Text(InboxHighlight.text(item.request.title, words: words))
+            title
                 .font(.headline)
                 .multilineTextAlignment(.leading)
                 .lineLimit(4)
@@ -42,7 +44,7 @@ struct InboxCard: View {
                     .font(.footnote).lineLimit(3).padding(.horizontal, 8).padding(.vertical, 4).wrapping()
                     .background(Theme.hairline.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
             }
-            Text(InboxHighlight.text(InboxCardWords.line(of: item), words: words))
+            Text(line)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .lineLimit(3)
@@ -52,7 +54,29 @@ struct InboxCard: View {
         }
         .card()
         .accessibilityElement(children: .combine)
+        .accessibilityValue(unreadReplies > 0 ? Ja.Inbox.newReplyMark : "")
     }
+
+    /// The title, with a dot before it while there is a reply the owner has not seen.
+    private var title: Text {
+        let heading = Text(InboxHighlight.text(item.request.title, words: words))
+        guard unreadReplies > 0 else { return heading }
+        return Text(Image(systemName: "circle.fill")).font(.system(size: 9)).foregroundStyle(Color.accentColor) + Text("  ") + heading
+    }
+
+    /// Who drafted it and who waits, how many posts it holds, and how many replies are new.
+    private var line: AttributedString {
+        var result = InboxHighlight.text(InboxCardWords.line(of: item), words: words)
+        if item.isMine, item.postCount > 1 { result += AttributedString(" · " + Ja.Inbox.posts(item.postCount)) }
+        if unreadReplies > 0 {
+            var new = AttributedString(" · " + Ja.Inbox.newReplies(unreadReplies))
+            new.foregroundColor = .accentColor
+            new.font = .footnote.bold()
+            result += new
+        }
+        return result
+    }
+
 }
 
 /// A change that waits for the root key: what it changes, from which org and when, and where it is signed.

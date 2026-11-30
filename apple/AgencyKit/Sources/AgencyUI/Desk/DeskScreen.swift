@@ -49,7 +49,8 @@ public struct DeskScreen: View {
                     if store.hasAnswer && store.scope(scope) != .reading {
                         InboxPile(
                             items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),
-                            situation: store.scopedSituation(scope), now: Date(), recent: store.recent, recentFailure: store.recentFailure
+                            situation: store.scopedSituation(scope), now: Date(), recent: store.recent, recentFailure: store.recentFailure,
+                            unread: { store.seen.unread(for: $0) }
                         )
                     } else if store.loading == .idle || store.loading == .loading {
                         // Until the node answers there is no pile to say is empty.
@@ -166,6 +167,8 @@ struct RequestDetailScreen: View {
                     onComment: { comment() }
                 )
                 .padding(Theme.gutter)
+                // Looking at a request is seeing its replies; one that comes while it is open is seen too.
+                .task(id: item.replyCount) { store.seen.markSeen(item) }
             } else if store.hasAnswer {
                 Text(Ja.Desk.nothingToDecide).font(.body).foregroundStyle(.secondary).wrapping().padding(Theme.gutter)
             } else {

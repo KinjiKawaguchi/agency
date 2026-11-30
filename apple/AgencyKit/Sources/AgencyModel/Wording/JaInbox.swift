@@ -47,6 +47,9 @@ extension Ja {
         public static let readAgain = "もう一度読み込む"
         public static let signAt = "組織の鍵のノードで署名します"
 
+        public static func posts(_ count: Int) -> String { "投稿 \(count) 件" }
+        public static func newReplies(_ count: Int) -> String { "新しい返信 \(count) 件" }
+        public static let newReplyMark = "新しい返信があります"
         public static func from(_ name: String) -> String { "\(name) から" }
         public static func membersWaiting(_ count: Int) -> String { "メンバー \(count) 人が待っています" }
         public static let othersWaitingUnnamed = "ほかのメンバーの返信待ちです。読むことはできますが、答えることはできません。"

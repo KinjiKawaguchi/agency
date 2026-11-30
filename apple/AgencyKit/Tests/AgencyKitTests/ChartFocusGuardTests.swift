@@ -52,6 +52,7 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "Text(InboxSummary(situation: situation, signatures: signatures.count).sentence)", "the sentence over the inbox counts the requests and the changes to sign it shows"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "Ago.text(from: InboxCardWords.lastMoved(item).date, now: now)", "a card says when its request last moved"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "InboxCardWords.line(of: item)", "a card says who drafted it and who waits"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", ".accessibilityValue(unreadReplies > 0 ? Ja.Inbox.newReplyMark : \"\")", "a screen reader is told of a new reply, as the dot tells the eye"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "if let line = InboxCardWords.answerLine(of: item) {", "a card says whom the viewer answers for, when it is a seat or an outside party"),
         ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".onChange(of: orgToOpen, initial: true) { _, org in guard let org else { return } orgToOpen = nil page = .evaluation Task { await evaluation.open(org: org) } }", "the results open the evaluation on the org a link asked for, once, in a task of their own that clearing the route does not cancel"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if store.hasAnswer && store.scope(scope) != .reading {", "a desk asked for one team draws its loading state, not another team's requests, until that team is known"),

@@ -14,6 +14,8 @@ struct InboxPile: View {
     var recent: [DecisionEntry] = []
     var recentFailure: String?
     var groups = InboxKindGroups.standard
+    /// How many replies of a request the owner has not seen; none when nothing is kept.
+    var unread: (DeskItem) -> Int = { _ in 0 }
     /// Draws the cards without links, for renderings made outside a navigation stack.
     var isStatic = false
     @State private var filter: InboxFilter
@@ -23,7 +25,7 @@ struct InboxPile: View {
 
     init(
         items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, recent: [DecisionEntry] = [], recentFailure: String? = nil,
-        groups: [InboxKindGroup] = InboxKindGroups.standard, filter: InboxFilter = .all, query: InboxQuery = InboxQuery(), folds: InboxFolds = InboxFolds(),
+        groups: [InboxKindGroup] = InboxKindGroups.standard, unread: @escaping (DeskItem) -> Int = { _ in 0 }, filter: InboxFilter = .all, query: InboxQuery = InboxQuery(), folds: InboxFolds = InboxFolds(),
         isFilterOpen: Bool = false, isStatic: Bool = false
     ) {
         self.items = items
@@ -33,6 +35,7 @@ struct InboxPile: View {
         self.recent = recent
         self.recentFailure = recentFailure
         self.groups = groups
+        self.unread = unread
         self.isStatic = isStatic
         _filter = State(initialValue: filter)
         _query = State(initialValue: query)
@@ -116,7 +119,7 @@ struct InboxPile: View {
         if !isFolded(section.key) {
             ForEach(section.signatures) { SignatureCard(item: $0, now: now, words: query.words) }
             ForEach(section.items) { item in
-                let card = InboxCard(item: item, now: now, words: query.words)
+                let card = InboxCard(item: item, now: now, words: query.words, unreadReplies: unread(item))
                 if isStatic { card } else { NavigationLink(value: item.id) { card }.buttonStyle(.plain) }
             }
         }
