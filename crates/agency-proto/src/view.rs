@@ -4,6 +4,7 @@
 //! other nodes' views, and serves it to clients. See "TeamView" in docs/protocol.md.
 //! Every `Option` is omitted from JSON when absent; it is never written as `null`.
 use crate::envelope::EnvelopeKind;
+use crate::explanation::Explanation;
 use crate::ids::Id;
 use crate::timestamp::{Date, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -124,6 +125,15 @@ pub struct Request {
     /// Earlier messages, oldest first. Absent when the request has never been answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thread: Option<Vec<ThreadMessage>>,
+    /// What a reader with no context needs to decide, as typed parts the clients draw (capability `richRequests`).
+    /// `context` stays the plain-text version of the same content. An explanation that does not parse is read as
+    /// none, so that one request never hides the view of its team (`explanation_or_none`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "explanation_or_none"
+    )]
+    pub explanation: Option<Explanation>,
     /// The decision envelope that answers this request.
     pub answer_with: AnswerWith,
     /// Whose turn it is (see "Whose turn" in protocol.md): absent for the addressee's, as every view of a runtime that
@@ -500,6 +510,14 @@ impl PersonStatus {
 }
 
 impl Request {
+    /// Gives a request that has an explanation and no `context` the plain text of the explanation as its
+    /// `context`, so that every client reads the same text (`Explanation::plain_text`).
+    pub fn fill_context(&mut self) {
+        if let (Some(explanation), true) = (&self.explanation, self.context.is_empty()) {
+            self.context = explanation.plain_text(limits::CONTEXT);
+        }
+    }
+
     fn check_limits(&self) -> Result<(), String> {
         if self.answer_with.kind == EnvelopeKind::Prioritize {
             return Err("a request is answered with an answer or a judge".into());
@@ -534,7 +552,13 @@ impl Request {
             )?;
             within("a message", &message.text, limits::TEXT)?;
         }
-        Ok(())
+        match &self.explanation {
+            Some(explanation) => {
+                explanation.check_context(&self.context)?;
+                explanation.check_limits()
+            }
+            None => Ok(()),
+        }
     }
 }
 
@@ -562,7 +586,40 @@ impl EpicForecast {
     }
 }
 
+/// An explanation that a read of a view left out, and why. The reason names no text of the request.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeftOut {
+    pub request: String,
+    pub why: String,
+}
+
 impl TeamView {
+    /// The view as a node keeps it. A request with an explanation and no `context` is given the plain text of the
+    /// explanation as its `context`. A request whose explanation does not fit (its `context` does not begin with the
+    /// summary, or the explanation is beyond its limits) keeps its `context` and loses the explanation, so that one
+    /// request never hides a whole team: the answer says which, and why, for the node to log.
+    #[must_use]
+    pub fn settled(mut self) -> (Self, Vec<LeftOut>) {
+        let mut left_out = Vec::new();
+        for request in &mut self.requests {
+            request.fill_context();
+            let Some(explanation) = &request.explanation else {
+                continue;
+            };
+            let fits = explanation
+                .check_context(&request.context)
+                .and_then(|()| explanation.check_limits());
+            if let Err(why) = fits {
+                request.explanation = None;
+                left_out.push(LeftOut {
+                    request: request.id.clone(),
+                    why,
+                });
+            }
+        }
+        (self, left_out)
+    }
+
     /// Checks the view against `limits`, and says what is over.
     pub fn check_limits(&self) -> Result<(), String> {
         within("the team's label", &self.label, limits::NAME)?;
@@ -577,4 +634,14 @@ impl TeamView {
         self.work.iter().try_for_each(WorkItem::check_limits)?;
         self.epics.iter().try_for_each(EpicForecast::check_limits)
     }
+}
+
+/// A request's explanation as a lenient read takes it: one that does not parse (a part of a known type with members
+/// it does not have, a part with no `type`, a float where an integer goes) is none, as one beyond the limits is left
+/// out by `TeamView::settled`, and the request and its team's view stay.
+fn explanation_or_none<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Explanation>, D::Error> {
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(value.and_then(|value| Explanation::deserialize(value).ok()))
 }

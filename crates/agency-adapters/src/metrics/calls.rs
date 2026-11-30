@@ -486,6 +486,15 @@ impl TeamRuntime for TimedRuntime {
         self.inner.reply(team, from, reply).await
     }
 
+    async fn close(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        close: agency_proto::agent_tools::AgentClose,
+    ) -> Result<(), RuntimeError> {
+        self.inner.close(team, from, close).await
+    }
+
     async fn talk_reply(
         &self,
         team: &HostedTeam,

@@ -153,6 +153,10 @@ mod tests {
                     tools
                 ),
                 (
+                    "POST /api/orgs/{org}/teams/{team}/agents/{name}/close".to_owned(),
+                    tools
+                ),
+                (
                     "POST /api/orgs/{org}/teams/{team}/agents/{name}/reply".to_owned(),
                     tools
                 ),

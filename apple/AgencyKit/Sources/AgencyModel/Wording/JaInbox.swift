@@ -52,6 +52,7 @@ extension Ja {
         public static let newReplyMark = "新しい返信があります"
         public static func from(_ name: String) -> String { "\(name) から" }
         public static func membersWaiting(_ count: Int) -> String { "メンバー \(count) 人が待っています" }
+        public static let othersWaitingUnnamed = "ほかのメンバーの返信待ちです。読むことはできますが、答えることはできません。"
         public static func othersWaiting(_ name: String) -> String { "\(name) さんの返信待ちです。読むことはできますが、答えることはできません。" }
         public static func foldedGroup(_ heading: String, count: Int) -> String { "\(heading)、\(count) 件、たたんでいます" }
         public static func openGroup(_ heading: String, count: Int) -> String { "\(heading)、\(count) 件" }

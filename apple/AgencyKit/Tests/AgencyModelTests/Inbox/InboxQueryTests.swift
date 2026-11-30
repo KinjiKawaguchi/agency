@@ -119,7 +119,7 @@ struct InboxQueryTests {
 
     @Test("a change to sign is matched by its words and its org, and no team or drafter can say it is theirs")
     func signatures() {
-        let change = RootChangeNotice.Item(id: "c1", what: "add member carol", org: "acme", receivedAt: nil)
+        let change = RootChangeNotice.Item(id: "c1", what: "add member carol", org: "Acme Inc", orgID: "acme", receivedAt: nil)
         func shown(_ query: InboxQuery) -> Int { InboxList(items: [], signatures: [change], query: query).matchCount }
         #expect(shown(InboxQuery()) == 1 && shown(InboxQuery(text: "CAROL")) == 1 && shown(InboxQuery(text: "acme")) == 1)
         #expect(shown(InboxQuery(text: "dave")) == 0)

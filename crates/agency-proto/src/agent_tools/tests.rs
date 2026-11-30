@@ -154,3 +154,27 @@ fn the_ops_are_written_as_the_harness_reads_them() {
     let plain: TalkReplied = serde_json::from_value(json!({})).unwrap();
     assert!(!plain.held);
 }
+
+#[test]
+fn a_closing_note_has_lines_like_a_reply() {
+    let closing = |note: Option<&str>| AgentClose {
+        request: "r-1".into(),
+        note: note.map(str::to_owned),
+    };
+    assert_eq!(closing(None).check(), Ok(()));
+    assert_eq!(closing(Some("Merged.\n\tAs asked.")).check(), Ok(()));
+    assert!(closing(Some("ring\u{7}")).check().is_err());
+    assert!(closing(Some(&"x".repeat(limits::TEXT + 1)))
+        .check()
+        .is_err());
+    let sent = serde_json::to_value(RuntimeCall::Close {
+        request: "r-1".into(),
+        from: "backend".into(),
+        note: None,
+    })
+    .unwrap();
+    assert_eq!(
+        sent,
+        json!({ "op": "close", "request": "r-1", "from": "backend" })
+    );
+}

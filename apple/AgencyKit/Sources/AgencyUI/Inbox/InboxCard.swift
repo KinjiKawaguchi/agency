@@ -32,7 +32,7 @@ struct InboxCard: View {
             HStack(spacing: 8) {
                 PlaceTag(text: Ja.Paper.team(org: item.org, team: item.team))
                 Spacer(minLength: 0)
-                Text(Ago.text(from: Self.lastMoved(item).date, now: now)).font(.caption).foregroundStyle(.secondary)
+                Text(Ago.text(from: InboxCardWords.lastMoved(item).date, now: now)).font(.caption).foregroundStyle(.secondary)
             }
             title
                 .font(.headline)
@@ -50,9 +50,7 @@ struct InboxCard: View {
                 .lineLimit(3)
                 .wrapping()
             // Whom it is answered for has a line of its own, whole: the label is the owner's own text and may be long.
-            if let answered = item.answersFor {
-                Text(Ja.Desk.answerFor(answered)).font(.footnote.weight(.semibold)).wrapping()
-            }
+            if let line = InboxCardWords.answerLine(of: item) { Text(line).font(.footnote.weight(.semibold)).wrapping() }
         }
         .card()
         .accessibilityElement(children: .combine)
@@ -60,14 +58,14 @@ struct InboxCard: View {
 
     /// The title, with a dot before it while there is a reply the owner has not seen.
     private var title: Text {
-        let words = Text(InboxHighlight.text(item.request.title, words: words))
-        guard unreadReplies > 0 else { return words }
-        return Text(Image(systemName: "circle.fill")).font(.system(size: 9)).foregroundStyle(Color.accentColor) + Text("  ") + words
+        let heading = Text(InboxHighlight.text(item.request.title, words: words))
+        guard unreadReplies > 0 else { return heading }
+        return Text(Image(systemName: "circle.fill")).font(.system(size: 9)).foregroundStyle(Color.accentColor) + Text("  ") + heading
     }
 
     /// Who drafted it and who waits, how many posts it holds, and how many replies are new.
     private var line: AttributedString {
-        var result = InboxHighlight.text(Self.line(of: item), words: words)
+        var result = InboxHighlight.text(InboxCardWords.line(of: item), words: words)
         if item.isMine, item.postCount > 1 { result += AttributedString(" · " + Ja.Inbox.posts(item.postCount)) }
         if unreadReplies > 0 {
             var new = AttributedString(" · " + Ja.Inbox.newReplies(unreadReplies))
@@ -78,18 +76,6 @@ struct InboxCard: View {
         return result
     }
 
-    /// The last thing that happened to it: the newest message of its thread, else when it was made.
-    static func lastMoved(_ item: DeskItem) -> Instant {
-        item.request.thread?.last?.at ?? item.request.createdAt
-    }
-
-    /// Who drafted it, and how many members cannot go on until it is decided; for someone else's, whose it is.
-    static func line(of item: DeskItem) -> String {
-        guard item.isMine else { return Ja.Inbox.othersWaiting(item.deciderName ?? "—") }
-        var parts = [Ja.Inbox.from(item.drafterName)]
-        if !item.blockedPeople.isEmpty { parts.append(Ja.Inbox.membersWaiting(item.blockedPeople.count)) }
-        return parts.joined(separator: " · ")
-    }
 }
 
 /// A change that waits for the root key: what it changes, from which org and when, and where it is signed.

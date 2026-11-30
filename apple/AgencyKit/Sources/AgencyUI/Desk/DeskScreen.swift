@@ -48,7 +48,7 @@ public struct DeskScreen: View {
                     )
                     if store.hasAnswer && store.scope(scope) != .reading {
                         InboxPile(
-                            items: store.scopedItems(scope), signatures: store.signatures,
+                            items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),
                             situation: store.scopedSituation(scope), now: Date(), recent: store.recent, recentFailure: store.recentFailure,
                             unread: { store.seen.unread(for: $0) }
                         )

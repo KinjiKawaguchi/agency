@@ -52,7 +52,7 @@ struct InboxPile: View {
     private var places: [(org: String, teams: [String])] {
         var teams: [String: [String]] = [:]
         for item in items where !teams[item.org, default: []].contains(item.team) { teams[item.org, default: []].append(item.team) }
-        for change in signatures where teams[change.org] == nil { teams[change.org] = [] }
+        for change in signatures where teams[change.orgID] == nil { teams[change.orgID] = [] }
         return teams.keys.sorted().map { (org: $0, teams: teams[$0, default: []].sorted()) }
     }
 
@@ -60,7 +60,7 @@ struct InboxPile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
-            Text(Ja.Inbox.summary(requests: situation.mine + signatures.count, waiting: situation.waitingOnYou)).font(.subheadline).wrapping()
+            Text(InboxSummary(situation: situation, signatures: signatures.count).sentence).font(.subheadline).wrapping()
             InboxSearchRow(text: $query.text, chosenCount: query.chosenCount, isFilterOpen: $isFilterOpen, isStatic: isStatic)
             if isFilterOpen { InboxFilterPanel(query: $query, places: places, drafters: drafters) }
             InboxConditionRow(

@@ -12,6 +12,7 @@ use ts_rs::TS;
 pub const ASK_OP: &str = "ask";
 pub const REPLY_OP: &str = "reply";
 pub const TALK_REPLY_OP: &str = "talkReply";
+pub const CLOSE_OP: &str = "close";
 
 /// The limits of what an agent writes, in characters (the harness's, as `scrum request add` has them).
 pub mod limits {
@@ -95,6 +96,17 @@ pub struct Asked {
 pub struct AgentReply {
     pub request: String,
     pub text: String,
+}
+
+/// The agent's closing of one of its own requests, once it has acted on the answer: only an answered request (on the
+/// team's turn) closes. `note` says in one line or a few what was done; a runtime reads a blank one as none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export, optional_fields)]
+pub struct AgentClose {
+    pub request: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 /// An answer to a message a member wrote to the agent: `in_reply_to` is the message's id.
@@ -254,6 +266,16 @@ impl AgentReply {
         line("the request", &self.request, limits::NAME)?;
         not_empty("the reply", &self.text)?;
         text("the reply", &self.text, limits::TEXT)
+    }
+}
+
+impl AgentClose {
+    pub fn check(&self) -> Result<(), String> {
+        line("the request", &self.request, limits::NAME)?;
+        match &self.note {
+            Some(note) => text("the note", note, limits::TEXT),
+            None => Ok(()),
+        }
     }
 }
 

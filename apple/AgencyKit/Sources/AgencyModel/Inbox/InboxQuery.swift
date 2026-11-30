@@ -90,7 +90,7 @@ public struct InboxQuery: Equatable, Sendable {
 
     public func matches(_ change: RootChangeNotice.Item) -> Bool {
         // A change to sign is no team's and nobody's draft: a place of a team or a drafter cannot say it matches.
-        guard drafters.isEmpty, places.allSatisfy({ $0.team == nil }), allows(org: change.org, team: nil) else { return false }
+        guard drafters.isEmpty, places.allSatisfy({ $0.team == nil }), allows(org: change.orgID, team: nil) else { return false }
         return !isSearching || Self.contains(change.what, words) || Self.contains(change.org, words)
     }
 
