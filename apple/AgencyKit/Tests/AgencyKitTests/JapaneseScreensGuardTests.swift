@@ -55,21 +55,15 @@ struct JapaneseScreensGuardTests {
         #expect(Self.found(in: files).isEmpty, Comment(rawValue: Self.found(in: files).joined(separator: "\n")))
     }
 
-    /// Wording files whose ハーネス is the web's own wording, letter for letter: a test reads the web's Japanese dictionary and fails when the app's words differ, so
-    /// they change together with `web/src/i18n/ja` (`tickets.ts` and `desk.ts`), and no sooner. No other file may say it, and no more of it may be added; fewer is
-    /// always allowed, so the change that takes them out does not have to land after or before this test.
-    static let harnessWordsThatFollowTheWeb: [String: Int] = ["JaTickets.swift": 1, "JaPriority.swift": 1]
-
-    /// The harness has no Japanese name in the glossary, and a term with none is not shown to people: no wording file says ハーネス, but the two the web still says.
-    @Test("no wording file of the app says ハーネス, a word the glossary does not give a screen, beyond the two the web's dictionary still says")
+    /// The harness has no Japanese name in the glossary, and a term with none is not shown to people: no wording file says ハーネス.
+    @Test("no wording file of the app says ハーネス, a word the glossary does not give a screen")
     func noHarnessOnAScreen() throws {
         let directory = Self.rootURL().appendingPathComponent("AgencyKit/Sources/AgencyModel/Wording")
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".swift") }
         #expect(files.count > 20, "the scan reads the wording files")
         for file in files {
             let code = TicketsScreenGuardTests.code(try String(contentsOf: directory.appendingPathComponent(file), encoding: .utf8))
-            let count = code.components(separatedBy: "ハーネス").count - 1
-            #expect(count <= Self.harnessWordsThatFollowTheWeb[file, default: 0], Comment(rawValue: "\(file) says ハーネス \(count) times"))
+            #expect(!code.contains("ハーネス"), Comment(rawValue: "\(file) says ハーネス"))
         }
         let widget = try Self.read("AgencyKit/Sources/AgencyWidget/WidgetWording.swift")
         #expect(!widget.contains("ハーネス"))
