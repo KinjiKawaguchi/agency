@@ -49,7 +49,6 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", ".disabled(query.isSearching)", "a heading cannot be tapped while every group is open for a search"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "if presentation.showsDecided { recentSection }", "the decisions made lately are drawn when the rule says so"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "if presentation.isNothing { nothing(list) }", "nothing shown says so"),
-        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetail.swift", "} else { answerBox } posts", "the box to decide is above the posts, so that nothing has to be scrolled past to decide"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetail.swift", "preference(key: DecideBoxBottomKey.self, value: box.frame(in: .named(Self.scrollSpace)).maxY) }) } posts", "the box to decide is above the posts, so that nothing has to be scrolled past to decide"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetail.swift", ".id(Self.firstPostID)", "the first explanation can be scrolled to"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "onJumpToFirst: { withAnimation { proxy.scrollTo(RequestDetail.firstPostID, anchor: .top) } }", "a long exchange has a way to its first explanation"),
