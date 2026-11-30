@@ -67,6 +67,16 @@ async fn an_app_reads_the_build_in_the_about_answer() {
 #[tokio::test]
 async fn a_guest_reads_the_about_answer_without_the_build_and_the_owner_with_it() {
     let (alice, _) = with_guest().await;
+    // A node that was built where the commit is unknown has none to give: this one is told one, so that the test
+    // holds wherever it runs. A node that knows its commit keeps it (it is set once), and the test reads that one.
+    alice
+        .node
+        .set_build(agency_proto::about::Build::new("abc1234", false));
+    let known = alice
+        .node
+        .build()
+        .cloned()
+        .expect("the node has a build now");
     let (status, guest) = call(&alice, reqwest::Method::GET, "/api/about", CAROL, None).await;
     assert_eq!(status, 200, "{guest}");
     let (status, owner) = call(
@@ -82,13 +92,8 @@ async fn a_guest_reads_the_about_answer_without_the_build_and_the_owner_with_it(
         guest.get("build").is_none(),
         "a guest is told no commit: {guest}"
     );
-    match build() {
-        Some(known) => {
-            assert_eq!(owner["build"]["commit"], known.commit.as_str(), "{owner}");
-            assert_eq!(owner["build"]["dirty"], known.dirty, "{owner}");
-        }
-        None => assert!(owner.get("build").is_none(), "nothing to say: {owner}"),
-    }
+    assert_eq!(owner["build"]["commit"], known.commit.as_str(), "{owner}");
+    assert_eq!(owner["build"]["dirty"], known.dirty, "{owner}");
     // Everything else is the same for both.
     let (mut owner, mut guest) = (owner, guest);
     owner.as_object_mut().unwrap().remove("build");
