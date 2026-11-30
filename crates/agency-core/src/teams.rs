@@ -28,10 +28,9 @@ pub fn set_label(node: &Node, org: &Id, team: &Id, label: String) -> Result<Sign
     })
 }
 
-/// Removes a team from the org's definition: the next version, without it. It refuses while the team is
-/// still in this node's own configuration, so a team that runs here is never left without a place in the
-/// org; the team is taken out of `config.json` first.
-pub fn remove(node: &Node, org: &Id, team: &Id) -> Result<SignedOrg> {
+/// Refuses to take `team` out of the org, or away from its node, while it is in this node's own configuration: a
+/// team that runs here is never left without a place in the org (`remove`, `unit-set --no-node`, `org-apply`).
+pub(crate) fn refuse_if_hosted(node: &Node, org: &Id, team: &Id) -> Result<()> {
     if node.config().hosted(org, team).is_some() {
         return Err(Error::new(
             ErrorKind::Conflict,
@@ -40,6 +39,14 @@ pub fn remove(node: &Node, org: &Id, team: &Id) -> Result<SignedOrg> {
             ),
         ));
     }
+    Ok(())
+}
+
+/// Removes a team from the org's definition: the next version, without it. It refuses while the team is
+/// still in this node's own configuration, so a team that runs here is never left without a place in the
+/// org; the team is taken out of `config.json` first.
+pub fn remove(node: &Node, org: &Id, team: &Id) -> Result<SignedOrg> {
+    refuse_if_hosted(node, org, team)?;
     amend(node, org, |body| {
         if !body.drop_team(team) {
             return Err(not_in_org(team, org));

@@ -143,6 +143,15 @@ async fn a_team_on_a_node_moves_with_team_move_and_a_malformed_node_is_refused()
 #[tokio::test]
 async fn a_team_with_a_plan_keeps_its_place_until_the_plan_is_cleared() {
     let alice = with_studio().await;
+    // studio: a team on this node that no harness runs here yet, so only its plan holds its place.
+    let here = alice.url();
+    units::change(
+        &alice.node,
+        &acme(),
+        &id("studio"),
+        placed_on(Some(Some(&here))),
+    )
+    .unwrap();
     let plan = TeamPlan::new(
         Allocation {
             new_feature: 40,
@@ -153,38 +162,40 @@ async fn a_team_with_a_plan_keeps_its_place_until_the_plan_is_cleared() {
         },
         100,
     );
-    departments::plan_team(&alice.node, &acme(), &id("app"), Some(plan)).unwrap();
+    departments::plan_team(&alice.node, &acme(), &id("studio"), Some(plan)).unwrap();
     let before = current(&alice).body.version;
     let said = refused(
-        units::change(&alice.node, &acme(), &id("app"), placed_on(Some(None))),
+        units::change(&alice.node, &acme(), &id("studio"), placed_on(Some(None))),
         ErrorKind::Conflict,
     );
     assert!(
-        said.contains("team-plan --org acme --team app --none"),
+        said.contains("team-plan --org acme --team studio --none"),
         "{said}"
     );
     assert_eq!(current(&alice).body.version, before, "nothing was signed");
-    departments::plan_team(&alice.node, &acme(), &id("app"), None).unwrap();
-    let doc = units::change(&alice.node, &acme(), &id("app"), placed_on(Some(None))).unwrap();
-    assert_eq!(node_of(&doc, "app"), None);
+    departments::plan_team(&alice.node, &acme(), &id("studio"), None).unwrap();
+    let doc = units::change(&alice.node, &acme(), &id("studio"), placed_on(Some(None))).unwrap();
+    assert_eq!(node_of(&doc, "studio"), None);
 }
 
 #[tokio::test]
 async fn org_apply_places_a_new_unit_and_takes_a_team_away_in_one_version() {
     let alice = with_studio().await;
-    let before = current(&alice).body.version;
     let here = alice.url();
+    let placed = serde_json::json!({"units": [{"id": "studio", "node": here}]});
+    let placed: Reorganization = serde_json::from_value(placed).unwrap();
+    reorganize::reorganize(&alice.node, &acme(), &placed).unwrap();
+    let before = current(&alice).body.version;
+    // studio is a team here that no harness runs here, so its place may be taken away.
     let change: Reorganization = serde_json::from_value(serde_json::json!({"units": [
         {"id": "lab", "label": "Lab", "node": here},
-        {"id": "studio", "node": here},
-        {"id": "app", "node": null}
+        {"id": "studio", "node": null}
     ]}))
     .unwrap();
     let doc = reorganize::reorganize(&alice.node, &acme(), &change).unwrap();
     assert_eq!(doc.body.version, before + 1);
-    assert_eq!(node_of(&doc, "lab"), Some(here.clone()));
-    assert_eq!(node_of(&doc, "studio"), Some(here));
-    assert_eq!(node_of(&doc, "app"), None);
+    assert_eq!(node_of(&doc, "lab"), Some(here));
+    assert_eq!(node_of(&doc, "studio"), None);
 
     let moving: Reorganization =
         serde_json::from_str(r#"{"units": [{"id": "lab", "node": "https://other.example"}]}"#)
@@ -239,4 +250,29 @@ async fn the_node_serves_a_unit_once_it_is_a_team_here_and_its_request_reaches_t
         body.contains("Make a key?"),
         "the team's request reaches the owner: {body}"
     );
+}
+
+/// `team-remove` refuses while a team is in this node's `config.json`, so that a team that runs here is never left
+/// without a place in the org (`teams::remove`). Taking the place away with `--no-node` leaves the same state.
+#[tokio::test]
+async fn a_team_that_runs_here_is_not_left_without_a_place_in_the_org() {
+    let alice = with_studio().await;
+    assert!(
+        alice.node.config().hosted(&acme(), &id("app")).is_some(),
+        "app runs on alice's node"
+    );
+    let before = current(&alice).body.version;
+    let said = refused(
+        units::change(&alice.node, &acme(), &id("app"), placed_on(Some(None))),
+        ErrorKind::Conflict,
+    );
+    assert!(said.contains("config.json"), "{said}");
+    let change: Reorganization =
+        serde_json::from_str(r#"{"units": [{"id": "app", "node": null}]}"#).unwrap();
+    let said = refused(
+        reorganize::reorganize(&alice.node, &acme(), &change),
+        ErrorKind::Conflict,
+    );
+    assert!(said.contains("config.json"), "{said}");
+    assert_eq!(current(&alice).body.version, before, "nothing was signed");
 }

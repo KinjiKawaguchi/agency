@@ -123,6 +123,9 @@ pub fn add(node: &Node, org: &Id, unit: OrgUnit) -> Result<SignedOrg> {
 /// Changes a unit's label, parent or head (a team's too: where it runs is `orgs::move_team`). A parent that would
 /// put the unit under itself, or deeper than the definition allows, is refused by the definition's own check.
 pub fn change(node: &Node, org: &Id, id: &Id, change: UnitChange) -> Result<SignedOrg> {
+    if change.team == Some(None) {
+        crate::teams::refuse_if_hosted(node, org, id)?;
+    }
     amend(node, org, |body| {
         require_units(body)?;
         let at = body

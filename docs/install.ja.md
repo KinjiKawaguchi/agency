@@ -674,7 +674,7 @@ agency org-shape --org acme
 
 unit の形になったあとは次のコマンドを使います。
 
-- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` で、ハーネスが動かさない unit を足します。`unit-set` は `--label`、`--parent`（`--no-parent`）、`--head`（`--no-head`）を変え、`unit-remove` は何も持たない unit を消します。`unit-set --node https://agency.example.com` は、unit をチームにします。動かすのは、そのオリジンのノードのハーネスです。`--no-node` でチームでなくします。ルートのノードは、`team-add` と同じく、先にそのノードを読みます。`config.json` の `teams` にそのチームを持つノードは、その版からチームを提供します。すでにノードにあるチームは `team-move` で動かし、プランのあるチームは、`team-plan --none` でプランを消すまで場所を変えません。unit の入れ子は 16 段まで、組織の unit は 200 までで、超えると上限を挙げて断ります。
+- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` で、ハーネスが動かさない unit を足します。`unit-set` は `--label`、`--parent`（`--no-parent`）、`--head`（`--no-head`）を変え、`unit-remove` は何も持たない unit を消します。`unit-set --node https://agency.example.com` は、unit をチームにします。動かすのは、そのオリジンのノードのハーネスです。`--no-node` でチームでなくします。ルートのノードは、`team-add` と同じく、先にそのノードを読みます。`config.json` の `teams` にそのチームを持つノードは、その版からチームを提供します。すでにノードにあるチームは `team-move` で動かし、プランのあるチームは、`team-plan --none` でプランを消すまで場所を変えません。`team-remove` と同じく、このノードの `config.json` がまだそのチームを動かしているあいだは、`--no-node`（と `node: null`）を断ります。先に `teams` から外します。unit の入れ子は 16 段まで、組織の unit は 200 までで、超えると上限を挙げて断ります。
 - `agent-add --org acme --agent app-lead --label "App lead" [--unit app]`、`agent-set`、`agent-remove` で、組織の AI エージェントを変えます。AI エージェントは鍵もアカウントも端末も持たず、署名も回答もしません。unit や組織の責任者になっている AI エージェントは、別の責任者を決めるまで消せません。
 - `org-head --org acme --head alice` で組織の長を決めます。`--none` なら、ルートの人に任せます。
 - 責任者は、組織の人か AI エージェントです。何も決める権限はなく、組織図で誰が誰に報告するかを示すだけです。

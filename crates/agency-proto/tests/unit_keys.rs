@@ -205,6 +205,44 @@ fn a_team_unit_moves_within_the_subtree_and_not_out_of_it() {
     assert!(refused(&out).contains("changes only what is below"));
 }
 
+/// What `unit-set --node` and `org-apply` can write (agency#1168) reaches a unit's key only as far as this rule: the
+/// key makes no unit a team and takes no team away, for a unit below it or for itself.
+#[test]
+fn a_units_key_makes_no_unit_a_team_and_takes_no_team_away() {
+    let place = |body: &mut OrgDefinition, unit: &str, node: Option<&str>| {
+        let at = body.units().position(|one| one.id == id(unit)).unwrap();
+        let one = body.units_mut()[at].clone();
+        body.units_mut()[at] = match node {
+            Some(node) => one.with_team(node.to_owned()),
+            None => one.without_team(),
+        };
+    };
+    let new_team = unit_signed(&base(), |body| {
+        add_web(body);
+        place(body, "web", Some("https://web.example"));
+    });
+    assert!(refused(&new_team).contains("changes only what is below"));
+
+    let with_web = unit_signed(&base(), add_web);
+    assert_eq!(
+        verify_successor(&base(), &with_web),
+        Ok(Succession::Unit { unit: id("dev") })
+    );
+    let given = unit_signed(&with_web, |body| {
+        place(body, "web", Some("https://web.example"))
+    });
+    let error = verify_successor(&with_web, &given).unwrap_err();
+    assert!(error.contains("changes only what is below"), "{error}");
+
+    let taken = unit_signed(&base(), |body| place(body, "ios", None));
+    assert!(refused(&taken).contains("changes only what is below"));
+
+    let own = unit_signed(&base(), |body| {
+        place(body, "dev", Some("https://dev.example"))
+    });
+    assert!(refused(&own).contains("changes only what is below"));
+}
+
 #[test]
 fn a_unit_below_is_headed_from_within_the_subtree_and_the_quotas_hold() {
     let outsider = unit_signed(&base(), |body| {

@@ -245,6 +245,9 @@ pub fn reorganize(node: &Node, org: &Id, change: &Reorganization) -> Result<Sign
     {
         return crate::teams::remove(node, org, id);
     }
+    for unit in change.units.iter().filter(|unit| unit.node == Some(None)) {
+        crate::teams::refuse_if_hosted(node, org, &unit.id)?;
+    }
     amend(node, org, |body| apply(body, change))
 }
 
