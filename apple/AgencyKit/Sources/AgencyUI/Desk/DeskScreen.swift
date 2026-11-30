@@ -11,22 +11,26 @@ public struct DeskScreen: View {
     private let onSignInAgain: () -> Void
     private let onSettings: () -> Void
     @Binding private var openItemID: String?
+    /// The team the desk is asked to show only; the screen says whether the account has it, and clears it on the link that shows every team.
+    @Binding private var scope: TeamScope?
     @State private var path: [String] = []
 
     /// - Parameters:
     ///   - pairing: whether this phone is added, and how to get it added; `nil` when this phone has no key.
     ///   - notice: something the app has to say above the desk, such as why there is no key.
     ///   - openItemID: a request to open (from a notification); the screen opens it and sets this back to `nil`.
+    ///   - scope: the team to show only (from the chart); `nil` shows every team.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     ///   - onSettings: opens the settings.
     public init(
-        store: DeskStore, pairing: PairingStore?, notice: String? = nil, openItemID: Binding<String?>,
+        store: DeskStore, pairing: PairingStore?, notice: String? = nil, openItemID: Binding<String?>, scope: Binding<TeamScope?> = .constant(nil),
         onSignInAgain: @escaping () -> Void, onSettings: @escaping () -> Void
     ) {
         self.store = store
         self.pairing = pairing
         self.notice = notice
         _openItemID = openItemID
+        _scope = scope
         self.onSignInAgain = onSignInAgain
         self.onSettings = onSettings
     }
@@ -36,13 +40,14 @@ public struct DeskScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.spacing) {
                     banners
+                    DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })
                     SendingTray(
                         entries: store.outbox.entries, sending: store.outbox.sending, needsSignIn: store.outbox.needsSignIn,
                         onSendAgain: { id in Task { await store.outbox.sendAgain(id) } },
                         onDiscard: { id in store.discardDecision(id) }
                     )
-                    if store.hasAnswer {
-                        DeskPile(items: store.items, situation: store.situation, now: Date())
+                    if store.hasAnswer && store.scope(scope) != .reading {
+                        DeskPile(items: store.scopedItems(scope), situation: store.scopedSituation(scope), now: Date())
                         if !store.recent.isEmpty || store.recentFailure != nil {
                             RecentDecisions(entries: store.recent, failure: store.recentFailure, now: Date()).padding(.top, 16)
                         }

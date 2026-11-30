@@ -137,8 +137,9 @@ struct KeyLoaderTests {
     func storedThenGone() async {
         let vault = ScriptedVault(reads: [.notFound])
         vault.createThrows = KeyCreateError.alreadyStored
-        guard case .unusable = await load(vault) else { Issue.record("should be unusable"); return }
+        guard case .unusable(let problem) = await load(vault) else { Issue.record("should be unusable"); return }
         #expect(vault.createCount == 1, "one try to make a key, and no more")
+        #expect(problem.reason == Ja.Failure.keyWentMissing, "the card says why in Japanese")
     }
 
     @Test("a single attempt is the least there is")

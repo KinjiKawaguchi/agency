@@ -9,23 +9,32 @@ import Observation
 public final class ShellRouter {
     public var tab: AppTab = .desk {
         // A screen the viewer does not have is not opened: a banner or a notification that leads there leads to the desk.
-        didSet { if !availableTabs.contains(tab) { tab = .desk } }
+        didSet {
+            if !availableTabs.contains(tab) { tab = .desk }
+            // The desk shows only one team until the person goes to another screen, as the web's address drops it (`/desk` has no `team`).
+            if tab != .desk { deskScope = nil }
+        }
     }
 
     /// What the node says the viewer is: a member it hosts has the desk and the devices only.
     public var standing: Standing {
-        didSet { if !availableTabs.contains(tab) { tab = .desk } }
+        didSet { settleStanding() }
     }
 
     /// The screens of the tab bar and the sidebar.
     public var availableTabs: [AppTab] { AppTab.tabs(for: standing) }
     public var organizationPage: OrganizationPage = .orgChart
+    /// The team the desk is asked to show only, until the person clears it or goes to another screen. The desk says whether the account has it.
+    public var deskScope: TeamScope?
+    /// The org the evaluation is asked to open on, until the results screen has taken it. The screen says whether the account has it.
+    public var resultsOrg: String?
     /// The desk item to open on the desk (`<org>:<team>:<request>`), until the desk has taken it.
-    public var openItemID: String?
-    /// The conversation with an AI agent a tapped reply names, until the screen of conversations has taken it.
+    public var openItemID: String? {
+        // A request to open is a request of any team: the desk shows it among all.
+        didSet { if openItemID != nil { deskScope = nil } }
+    }
+    /// The conversation with an AI agent a tapped reply names, until the organization screen has taken it.
     public var openConversation: ConversationRoute?
-    /// A tapped reply that names no conversation asks for the list of conversations, until the screen of conversations has taken it.
-    public var isConversationListRequested = false
 
     /// - Parameter standing: what the node says the viewer is; until it has said, the owner's screens are not offered.
     public init(standing: Standing = .loading) {
@@ -36,6 +45,28 @@ public final class ShellRouter {
     /// device that asks to be added.
     public var suppressedNewsKinds: Set<EventKind> {
         tab == .devices ? [.device] : []
+    }
+
+    /// The desk, on one team (a link on the heading of a team of the chart).
+    public func openDesk(on scope: TeamScope) {
+        tab = .desk
+        deskScope = scope
+    }
+
+    /// The results, on the evaluation of one org (a link on the heading of a team of the chart).
+    public func openResults(of org: String) {
+        // A viewer who does not have the results is taken to the desk, and no org is kept for a screen that will not ask for it.
+        guard availableTabs.contains(.results) else {
+            tab = .desk
+            return
+        }
+        tab = .results
+        resultsOrg = org
+    }
+
+    /// Shows every team on the desk again.
+    public func clearDeskScope() {
+        deskScope = nil
     }
 
     /// A banner was tapped.
@@ -63,10 +94,40 @@ public final class ShellRouter {
         case .decision, .recovery, .root:
             tab = .desk
         case .reply(let org, let team, let talkWith):
-            openConversation = ConversationRoute(org: org, team: team, talkWith: talkWith)
+            openTalk(conversation: ConversationRoute(org: org, team: team, talkWith: talkWith))
         case .replies:
-            isConversationListRequested = true
+            openTalk(conversation: nil)
         }
+    }
+
+    /// The conversations page of the organization screen, with one conversation open when a tapped reply names it. Until the node has said what the
+    /// viewer is, the tap waits for it (the organization screen is not offered yet); a viewer who turns out not to have that screen is taken to the
+    /// desk, and nothing is kept for a screen that will not ask for it.
+    private func openTalk(conversation: ConversationRoute?) {
+        if standing == .loading {
+            organizationPage = .talk
+            openConversation = conversation
+            isOrganizationWaiting = true
+            return
+        }
+        guard availableTabs.contains(.organization) else {
+            tab = .desk
+            return
+        }
+        organizationPage = .talk
+        openConversation = conversation
+        tab = .organization
+    }
+
+    /// A tapped reply is waiting for the node to say what the viewer is.
+    @ObservationIgnored private var isOrganizationWaiting = false
+
+    private func settleStanding() {
+        if isOrganizationWaiting, standing != .loading {
+            isOrganizationWaiting = false
+            if availableTabs.contains(.organization) { tab = .organization } else { openConversation = nil }
+        }
+        if !availableTabs.contains(tab) { tab = .desk }
     }
 }
 

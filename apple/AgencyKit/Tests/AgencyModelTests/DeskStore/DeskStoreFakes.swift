@@ -112,12 +112,6 @@ extension DeskStoreTests {
         func save(_ drafts: [String: DeskDraft]) { lock.withLock { stored = drafts; _saves += 1 } }
     }
 
-    /// Waits until `condition` holds, and fails (instead of hanging for ever) when it does not.
-    func waitUntil(_ condition: @Sendable () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
-        for _ in 0..<200_000 where !condition() { await Task.yield() }
-        #expect(condition(), "waited for a condition that never held", sourceLocation: sourceLocation)
-    }
-
     actor Told {
         private(set) var count = 0
         private(set) var readsAtThatTime = 0

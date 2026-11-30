@@ -11,6 +11,8 @@ struct PushStringsTests {
         "PUSH_DECISION_REFUSED": 1, "PUSH_DECISION_REFUSED_NO_TITLE": 0,
         "PUSH_REQUEST_WAITING_HIDDEN": 0,
         "PUSH_AGENT_REPLIED": 1, "PUSH_AGENT_REPLIED_HIDDEN": 0,
+        "PUSH_TEAM_NODE_GONE": 1, "PUSH_TEAM_NODE_GONE_MORE": 2,
+        "PUSH_TEAM_NODE_BACK": 1, "PUSH_TEAM_NODE_BACK_MORE": 2,
     ]
 
     private func entries(_ language: String) throws -> [String: String] {

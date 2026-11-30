@@ -1,4 +1,5 @@
 @testable import AgencyAPI
+import AgencyProtocol
 @testable import AgencyModel
 import Foundation
 import Testing
@@ -216,9 +217,9 @@ struct EvaluationStoreTests {
         source.holdBudgets()
         let store = EvaluationStore(source: source, retry: .never)
         await store.refresh()
-        while source.heldBudgetReads < 1 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 1 }
         await store.choose(org: "zed")
-        while source.heldBudgetReads < 2 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 2 }
         #expect(store.budgets["app"] == .loading, "the new org says it is loading, and nothing of the old one")
         // The new org's read answers first, and then the old one's, late.
         source.releaseBudgetRead(1)
@@ -240,9 +241,9 @@ struct EvaluationStoreTests {
         source.holdBudgets()
         let store = EvaluationStore(source: source, retry: .never)
         await store.refresh()
-        while source.heldBudgetReads < 1 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 1 }
         await store.choose(org: "zed")
-        while source.heldBudgetReads < 2 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 2 }
         source.releaseBudgetRead(0)
         await settle()
         #expect(store.budgets["app"] == .loading, "the old org's answer is not the new org's")
@@ -261,10 +262,10 @@ struct EvaluationStoreTests {
         source.holdBudgets()
         let store = EvaluationStore(source: source, retry: .never)
         await store.refresh()
-        while source.heldBudgetReads < 1 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 1 }
         source.set(budget: .success(after), for: "app")
         await store.refresh()
-        while source.heldBudgetReads < 2 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 2 }
         source.releaseBudgetRead(1)
         await store.budgetsSettled()
         #expect(store.budgets["app"] == .reported(BudgetReport(after)))
@@ -281,13 +282,13 @@ struct EvaluationStoreTests {
         source.holdBudgets()
         let store = EvaluationStore(source: source, retry: .never)
         await store.refresh()
-        while source.heldBudgetReads < 1 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads >= 1 }
         #expect(store.budgets["app"] == .loading)
         // The account no longer lists the org that was shown, and the read of the whole screen is under way, not yet at its end.
         source.set(me: .success(me(#"{\#(account),"orgs":[{"id":"zed","isRoot":false,"label":"Zed","teams":[{"id":"app","label":"The app","location":"local","viewer":"owner"}]}]}"#)))
         source.hold(days: 14)
         let again = Task { await store.refresh() }
-        while source.holding < 1 { await Task.yield() }
+        await waitUntil { source.holding >= 1 }
         #expect(store.org?.id == "zed")
         source.releaseBudgetRead(0)
         await settle()
@@ -359,7 +360,7 @@ struct EvaluationStoreTests {
         #expect(store.loading == .loaded)
         guard case .ready = store.effort else { Issue.record("the effort is not on screen"); return }
         #expect(store.budgets["app"] == .loading, "the team says it is loading while the node answers")
-        while source.heldBudgetReads == 0 { await Task.yield() }
+        await waitUntil { source.heldBudgetReads != 0 }
         source.releaseBudgets()
         await store.budgetsSettled()
         guard case .reported? = store.budgets["app"] else { Issue.record("no report: \(String(describing: store.budgets["app"]))"); return }
@@ -505,7 +506,7 @@ struct EvaluationStoreTests {
         let store = EvaluationStore(source: source, retry: .never)
         source.hold(days: 14)
         let late = Task { await store.refresh() }
-        while source.holding < 1 { await Task.yield() }
+        await waitUntil { source.holding >= 1 }
         source.set(.failure(NodeError.http(status: 404, message: nil)), for: "acme")
         await store.choose(days: 30)
         #expect(store.state == .unavailable)
@@ -552,5 +553,49 @@ struct EvaluationStoreTests {
         source.set(.failure(NodeError.http(status: 503, message: "down")), for: "zed")
         await store.choose(org: "zed")
         #expect(store.withoutTeam == nil, "acme's rows are not zed's")
+    }
+
+    // MARK: Opened on an org from a link of the chart
+
+    @Test("opened on an org the account has, the evaluation shows that org and says nothing")
+    func openOnAnOrg() async {
+        let source = FakeEvaluation(me: .success(twoOrgs))
+        let store = EvaluationStore(source: source, retry: .never)
+        await store.open(org: "zed")
+        #expect(store.org?.id == "zed" && store.missingOrgID == nil && store.missingOrgNotice == nil)
+        #expect(source.asks.last == "zed?days=14")
+    }
+
+    @Test("opened on an org the account does not have, the first org is shown and the evaluation says which was asked for, shown without what can reorder it")
+    func openOnAMissingOrg() async {
+        let source = FakeEvaluation(me: .success(twoOrgs))
+        let store = EvaluationStore(source: source, retry: .never)
+        await store.open(org: "nowhere")
+        #expect(store.org?.id == "acme" && store.missingOrgID == "nowhere")
+        #expect(store.missingOrgNotice == "組織「nowhere」はありません。ACME を表示しています。".replacingOccurrences(of: "ACME", with: store.org?.label ?? ""))
+        await store.choose(org: "zed")
+        await store.open(org: "nowhere")
+        #expect(store.org?.id == "acme" && store.missingOrgID == "nowhere", "an org that is not the account's opens the first one, as the web does, not the one shown before")
+        await store.open(org: "a\u{202E}b")
+        #expect(store.missingOrgID == NodeLabel.shown("a\u{202E}b") && !(store.missingOrgNotice ?? "").contains("\u{202E}"))
+    }
+
+    @Test("what was said of a missing org goes when an org is chosen, or one that is the account's is opened")
+    func missingOrgGoes() async {
+        let store = EvaluationStore(source: FakeEvaluation(me: .success(twoOrgs)), retry: .never)
+        await store.open(org: "nowhere")
+        #expect(store.missingOrgNotice != nil)
+        await store.choose(org: "zed")
+        #expect(store.missingOrgID == nil && store.missingOrgNotice == nil)
+        await store.open(org: "nowhere")
+        await store.open(org: "acme")
+        #expect(store.org?.id == "acme" && store.missingOrgNotice == nil)
+    }
+
+    @Test("with no org at all nothing is said and nothing is opened, as before")
+    func openWithNoOrgs() async {
+        let store = EvaluationStore(source: FakeEvaluation(me: .success(me(#"{\#(account),"orgs":[]}"#))), retry: .never)
+        await store.open(org: "acme")
+        #expect(store.org == nil && store.missingOrgID == nil && store.missingOrgNotice == nil)
     }
 }

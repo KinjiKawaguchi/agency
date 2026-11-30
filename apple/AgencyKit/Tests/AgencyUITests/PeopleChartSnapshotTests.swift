@@ -46,9 +46,9 @@ struct PeopleChartSnapshotTests {
 
     private func checkRooted(_ name: String, at unit: String, sourceLocation: SourceLocation = #_sourceLocation) {
         let drawing = ChartDrawing(sample(), folded: [], focus: unit)
-        let pages = ChartScreenLinks(openPeople: {}, openDesk: {}, openResults: {})
+        let pages = ChartScreenLinks(openPeople: {}, openDesk: { _ in }, openResults: { _ in })
         for scheme in [ColorScheme.light, .dark] {
-            let result = Snapshot.capture(name, PeopleChartView(drawing: drawing, screenLinks: pages, onFocus: { _ in }), scheme: scheme)
+            let result = Snapshot.capture(name, PeopleChartView(drawing: drawing, screenLinks: pages, org: "acme", onFocus: { _ in }), scheme: scheme)
             #expect(!result.png.isEmpty, "\(name) was not drawn", sourceLocation: sourceLocation)
             #expect(result.size.width == width, "\(name) is \(result.size.width) points wide, the screen is \(width)", sourceLocation: sourceLocation)
         }

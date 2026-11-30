@@ -9,6 +9,8 @@ struct ConversationScreen: View {
     let store: ConversationStore
     let outbox: MessageOutbox
     let access: TalkAccess
+    /// Speaking into the composer; `nil` offers no voice button.
+    var voice: VoiceInputStore?
     let onSignInAgain: () -> Void
 
     var body: some View {
@@ -34,7 +36,7 @@ struct ConversationScreen: View {
                 }
             }
             Divider()
-            Composer(store: store, access: access)
+            Composer(store: store, access: access, voice: voice)
         }
         .navigationTitle(Ja.Talk.conversationWith(store.label))
         #if os(iOS)
@@ -54,19 +56,30 @@ struct ConversationScreen: View {
 /// Opens a conversation from the list the node gave: made once for the screen, so that what was written and what was read stay while it is open.
 struct ConversationHost: View {
     @State private var store: ConversationStore
+    @State private var voice: VoiceInputStore?
     private let kit: TalkKit
     private let access: TalkAccess
     private let onSignInAgain: () -> Void
 
     init(agent: TalkableAgent, kit: TalkKit, onSignInAgain: @escaping () -> Void) {
-        _store = State(initialValue: kit.conversation(agent))
+        let conversation = kit.conversation(agent)
+        // Voice writes the conversation's draft and nothing else: it is given the way to write it, and to ask whether it may listen, and no more.
+        let voice = kit.voice.map { kit in
+            VoiceInputStore(
+                input: kit.input, preferences: kit.preferences, canListen: { [weak conversation] in conversation?.isSigning == false },
+                write: { [weak conversation] words, separator in conversation?.appendDictated(words, separator: separator) }
+            )
+        }
+        conversation.willSign = { voice?.stopForSending() }
+        _store = State(initialValue: conversation)
+        _voice = State(initialValue: voice)
         self.kit = kit
         access = TalkAccess.resolve(agent, deviceCustody: kit.deviceCustody)
         self.onSignInAgain = onSignInAgain
     }
 
     var body: some View {
-        ConversationScreen(store: store, outbox: kit.outbox, access: access, onSignInAgain: onSignInAgain)
+        ConversationScreen(store: store, outbox: kit.outbox, access: access, voice: voice, onSignInAgain: onSignInAgain)
     }
 }
 #endif

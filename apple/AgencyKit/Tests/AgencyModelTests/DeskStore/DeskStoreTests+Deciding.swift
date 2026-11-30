@@ -80,7 +80,7 @@ extension DeskStoreTests {
         #expect(store.outbox.entries.isEmpty, "the node took it, and the desk is being read again")
         #expect(!store.items.map(\.id).contains(first) && store.waitingCount == 1)
         source.release()
-        for _ in 0..<200_000 where !store.outbox.justTaken.isEmpty { await Task.yield() }
+        await waitUntil { store.outbox.justTaken.isEmpty }
         #expect(store.outbox.justTaken.isEmpty, "and it is let go of once the desk has been read")
     }
 

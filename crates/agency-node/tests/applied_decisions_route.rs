@@ -39,6 +39,12 @@ fn prioritize(running: &Running, key: &AccountKey, byte: u8) -> Signed<Envelope>
 /// alice's node after one answer and three priorities, each a minute after the one before.
 async fn alice_with_four_decisions() -> Running {
     let (alice, _) = with_guest().await;
+    // The command reads the record by the system's clock and the node by the test's, which stands at T0: the
+    // longest keep the setting allows, so that the days of these decisions stay kept for the command as well.
+    alice
+        .node
+        .update_config(|config| config.audit.keep_days = 3650)
+        .unwrap();
     let key = device(&alice).await;
     accept(&alice, signed_answer(&alice, &key, "r-1", "a")).await;
     for byte in 201..=203 {

@@ -6,3 +6,7 @@
 "PUSH_AGENT_REPLIED" = "AI エージェント「%@」が返信しました";
 "PUSH_AGENT_REPLIED_HIDDEN" = "AI エージェントが返信しました";
 "PUSH_REQUEST_WAITING_HIDDEN" = "あなたを待っているリクエストがあります";
+"PUSH_TEAM_NODE_GONE" = "チーム %@ のノードが 24 時間応答していません";
+"PUSH_TEAM_NODE_GONE_MORE" = "チーム %@ のノード（計 %@ チーム）が 24 時間応答していません";
+"PUSH_TEAM_NODE_BACK" = "チーム %@ のノードがまた応答しています";
+"PUSH_TEAM_NODE_BACK_MORE" = "チーム %@ のノード（計 %@ チーム）がまた応答しています";

@@ -164,6 +164,15 @@ pub fn root_key(node: &Node, doc: &SignedOrg) -> Vec<Check> {
             Outcome::Passed,
             "each signature asks for the owner's presence",
         )
+    } else if node
+        .root_keys()
+        .asks_for(&doc.body.org, &doc.body.root.public_key)
+    {
+        Check::new(
+            keychain,
+            Outcome::Passed,
+            "kept in a file under a passphrase: each signature asks for it",
+        )
     } else {
         Check::new(keychain, Outcome::Failed, "kept in files, which sign without asking: set rootKeys to keychain and move the root there (agency root-rotate)")
     };

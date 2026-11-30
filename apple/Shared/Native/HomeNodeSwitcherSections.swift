@@ -123,9 +123,9 @@ struct AddHomeNodeSheet: View {
             onAdd(try HomeNodeURL(validating: address), label)
             dismiss()
         } catch let error as HomeNodeURLError {
-            problem = error.message
+            problem = Ja.Setup.problem(error)
         } catch {
-            problem = HomeNodeURLError.invalid.message
+            problem = Ja.Setup.problem(.invalid)
         }
     }
 }

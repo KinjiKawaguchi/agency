@@ -14,6 +14,8 @@ struct EvaluationContent: View {
     var budgets: [String: BudgetRead] = [:]
     /// The org's pull requests without a team, drawn after the teams when the node gave them.
     var withoutTeam: WithoutTeamReport?
+    /// Said above the controls when the evaluation was asked for an org the account does not have and another is shown.
+    var notice: String?
     var onChooseOrg: ((String) -> Void)?
     var onChooseDays: ((Int) -> Void)?
     var onTryAgain: (() -> Void)?
@@ -25,6 +27,7 @@ struct EvaluationContent: View {
             if orgs.isEmpty {
                 Text(Ja.Evaluation.noOrgs).font(.subheadline).foregroundStyle(.secondary).wrapping()
             } else {
+                if let notice { Text(notice).font(.subheadline).foregroundStyle(.secondary).wrapping() }
                 controls
                 stateView
                 EffortSection(state: effort, budgets: budgets, onTryAgain: onTryAgain, selectedDay: selectedDay).padding(.top, 20)
