@@ -148,8 +148,13 @@ struct NewsStoreTests {
         await news.poll()
         source.devices = .success(deviceList(requests: [("Tablet", "k-tablet"), ("own", "own-key")]))
         await news.poll()
-        #expect(news.banners.map(\.text) == ["端末「Tablet」が追加を待っています"])
+        #expect(news.banners.map(\.text) == ["ブラウザやアプリ「Tablet」が追加を待っています"])
         #expect(news.banners[0].destination == .devices)
+    }
+
+    @Test("several devices that ask are counted as 「3 つ」, never 台 or 個, the owner's word for counting them")
+    func devicesCount() {
+        #expect(Ja.News.devices(3) == "3 つのブラウザやアプリが追加を待っています")
     }
 
     @Test("a phone that cannot approve is told nothing about devices")
