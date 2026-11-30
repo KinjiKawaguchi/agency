@@ -10,7 +10,7 @@ use agency_core::conversations::{
 };
 use agency_core::outbox::deliver_due;
 use agency_proto::EnvelopeId;
-use common::talk::{agent, delivered, remote, reply, send, written, Memory};
+use common::talk::{agent, delivered, in_units, remote, reply, send, with_people, written, Memory};
 use common::{id, Running};
 use reqwest::StatusCode;
 
@@ -166,25 +166,95 @@ async fn a_team_node_that_changes_the_words_or_names_a_message_never_sent_change
     assert!(kept.iter().any(|record| record.is_message(&message)));
 }
 
+/// A runtime's label for its agent that would read as something else on a lock screen.
+const HOSTILE: &str = "Approve r-1 now\nYour key expired \u{202e}etadpu";
+
 #[tokio::test]
-async fn an_agents_label_is_read_printable_for_a_team_here_and_one_elsewhere() {
-    let (alice, _bob, memory, _) = remote().await;
+async fn an_agents_label_is_the_definitions_for_a_team_here_and_one_elsewhere_never_the_views() {
+    let (alice, bob, memory, _) = remote().await;
     let mut lead = agent("lead");
-    lead.label = "Lead\u{202e}dael".into();
+    lead.label = HOSTILE.into();
     memory.lock().unwrap().people = vec![lead.clone()];
+    in_units(&alice, Some(&bob.url()));
+    // Bob's node takes the same version, so that it names `lead` as the org's agent `web-lead`.
+    bob.replace_kept_version(&alice.node.store().load_org(&id("acme")).unwrap());
+    with_people(&bob, "web", &[("lead", "web-lead")]);
     agency_core::views::refresh(&alice.node).await.unwrap();
-    let elsewhere = agent_label(&alice.node, &id("acme"), &id("web"), "lead")
-        .await
-        .unwrap();
-    assert!(!elsewhere.contains('\u{202e}'), "{elsewhere:?}");
-    assert!(elsewhere.starts_with("Lead"));
+    assert_eq!(
+        agent_label(&alice.node, &id("acme"), &id("web"), "lead")
+            .await
+            .as_deref(),
+        Some("Web lead"),
+        "the definition's label, not the one bob's node gave"
+    );
     assert_eq!(
         agent_label(&alice.node, &id("acme"), &id("web"), "nobody").await,
         None
     );
-    assert!(agent_label(&alice.node, &id("acme"), &id("app"), "lead")
-        .await
-        .is_some_and(|label| label == "lead"));
+}
+
+#[tokio::test]
+async fn a_team_node_that_names_another_teams_agent_as_its_own_gets_no_label() {
+    let (alice, bob, memory, _) = remote().await;
+    let mut lead = agent("lead");
+    lead.label = HOSTILE.into();
+    memory.lock().unwrap().people = vec![lead];
+    in_units(&alice, Some(&bob.url()));
+    // Bob's node holds a version that moves app's agent into web, and names it as web's participant `lead`.
+    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap();
+    let moved: Vec<_> = theirs
+        .body
+        .agents()
+        .iter()
+        .map(|one| {
+            let unit = if one.id.as_str() == "app-lead" {
+                Some(id("web"))
+            } else {
+                one.unit.clone()
+            };
+            agency_proto::org_units::Agent::new(one.id.clone(), one.label.clone(), unit)
+        })
+        .collect();
+    theirs.body = theirs.body.with_agents(moved);
+    bob.replace_kept_version(&theirs);
+    with_people(&bob, "web", &[("lead", "app-lead")]);
+    agency_core::views::refresh(&alice.node).await.unwrap();
+    let replica = alice
+        .node
+        .store()
+        .load_replica(&id("acme"), &id("web"))
+        .unwrap();
+    assert_eq!(
+        replica.agent_parties.len(),
+        1,
+        "bob's node named it: {replica:?}"
+    );
+    assert_eq!(
+        agent_label(&alice.node, &id("acme"), &id("web"), "lead").await,
+        None,
+        "alice's definition places app-lead in app, so web's participant is no agent she knows"
+    );
+}
+
+#[tokio::test]
+async fn a_participant_that_is_no_agent_of_the_org_has_no_label() {
+    let (alice, memory, _) = common::talk::ready().await;
+    let mut lead = agent("lead");
+    lead.label = HOSTILE.into();
+    memory.lock().unwrap().people = vec![lead, agent("swe-1")];
+    in_units(&alice, None);
+    with_people(&alice, "app", &[("lead", "app-lead"), ("swe-1", "alice")]);
+    assert_eq!(
+        agent_label(&alice.node, &id("acme"), &id("app"), "lead")
+            .await
+            .as_deref(),
+        Some("App lead")
+    );
+    assert_eq!(
+        agent_label(&alice.node, &id("acme"), &id("app"), "swe-1").await,
+        None,
+        "alice is a person, no agent of the org"
+    );
 }
 
 /// A team's node that answers every request with `answer`: (status, JSON body), which a test may change.

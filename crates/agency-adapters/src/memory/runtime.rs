@@ -58,6 +58,8 @@ pub struct MemoryRuntimeState {
     pub message_delay: Option<std::time::Duration>,
     /// What `conversation` answers, as the asked team's: every entry after the cursor, which is an entry's index.
     pub conversation: Vec<agency_proto::conversation::ConversationEntry>,
+    /// The team's label its view gives; the team's id when `None`.
+    pub label: Option<String>,
 }
 
 #[derive(Clone, Default)]
@@ -130,7 +132,7 @@ impl TeamRuntime for MemoryRuntime {
         Ok(TeamView {
             org: team.org.clone(),
             team: team.team.clone(),
-            label: team.team.to_string(),
+            label: state.label.clone().unwrap_or_else(|| team.team.to_string()),
             generated_at: at,
             people: state.people.clone(),
             requests,
