@@ -6,7 +6,7 @@ import { enrolBrowser, pageScrollsSideways, resetNode, stickingOut, trackErrors 
 const WIDTHS = [375, 430] as const
 
 const ROUTES = [
-  { path: '/desk', ready: 'article.paper' },
+  { path: '/desk', ready: 'article.inbox-item' },
   { path: '/overview', ready: 'article.ov-team' },
   { path: '/people', ready: 'article.mate' },
   // With several orgs, /org draws every org in one chart; one org's own chart has its agents.
@@ -52,7 +52,7 @@ test('a document opened from the pile stays inside the page, with its options an
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/desk')
   await page.getByRole('option', { name: /Which database should the app use in production/ }).click()
-  await page.locator('label.choice').first().click()
+  await page.locator('label.inbox-option').first().click()
   await page.getByRole('textbox').first().fill('x'.repeat(200))
   expect(await pageScrollsSideways(page)).toBe(false)
   expect(await stickingOut(page)).toEqual([])
@@ -62,11 +62,10 @@ test('the desk does not tell a touch screen about keys', async ({ page, request 
   await page.setViewportSize({ width: 390, height: 844 })
   await enrolBrowser(page, request)
   await page.goto('/desk')
-  await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Decide' })).toBeVisible()
   expect(await page.evaluate(() => matchMedia('(hover: none) and (pointer: coarse)').matches)).toBe(true)
-  await expect(page.locator('.hint')).toHaveCount(1)
-  await expect(page.locator('.hint')).toBeHidden()
-  await expect(page.locator('.kbd').first()).toBeHidden()
+  await expect(page.locator('.inbox-keys')).toHaveCount(1)
+  await expect(page.locator('.inbox-keys')).toBeHidden()
 })
 
 test.describe('with a keyboard', () => {
@@ -75,8 +74,8 @@ test.describe('with a keyboard', () => {
   test('the desk still advises the keys', async ({ page, request }) => {
     await enrolBrowser(page, request)
     await page.goto('/desk')
-    await expect(page.locator('.hint')).toBeVisible()
-    await expect(page.getByText('number keys pick an option')).toBeVisible()
+    await expect(page.locator('.inbox-keys')).toBeVisible()
+    await expect(page.getByText(/Choose an option with a number key/)).toBeVisible()
   })
 })
 

@@ -81,6 +81,8 @@ export const inbox: Messages['desk']['inbox'] = {
     jumpToFirst: '最初の説明へ ↓',
     showOlder: (count) => `さらに古い ${count} 件を表示`,
     foldOlder: '古い投稿をたたむ',
+    chose: (choice) => `「${choice}」を選びました`,
+    readDocument: (characters) => `文書を読む（約 ${characters} 文字）`,
   },
   confirm: {
     label: '送信の確認',

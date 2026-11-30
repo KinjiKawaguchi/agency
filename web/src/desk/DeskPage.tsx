@@ -15,7 +15,12 @@ import { ReplicaNotice } from '../shared/ReplicaNotice'
 import { useToast } from '../shared/Toasts'
 import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Draft, type Drafts } from './drafts'
 import { canDecide, openItems, resolveSelection, stepSelection, type DeskItem } from './items'
-import { Paper } from './Paper'
+import { actionsOf } from './inbox/DecideBox'
+import { InboxItem } from './inbox/InboxItem'
+import { SignDetail } from './inbox/SignDetail'
+import { NO_CONDITIONS, type Conditions } from './inbox/conditions'
+import { signEntryOf } from './inbox/entries'
+import { rootChangesOf } from '../rootchange/changes'
 import { InboxList, InboxUnread } from './inbox/InboxList'
 import { asGiven, printable } from '../shared/printable'
 import { useDeskKeys } from './useDeskKeys'
@@ -57,6 +62,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const toast = useToast()
   const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
+  const [conditions, setConditions] = useState<Conditions>(NO_CONDITIONS)
   useEffect(() => saveDrafts(drafts), [drafts])
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
   useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
@@ -65,20 +71,25 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const pick = useCallback(
     (key: string) => {
       onSelect(key)
-      if (window.matchMedia?.('(max-width: 960px)').matches) window.requestAnimationFrame(() => document.querySelector('article.paper')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
+      if (window.matchMedia?.('(max-width: 960px)').matches) window.requestAnimationFrame(() => document.querySelector('article.inbox-item')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
     },
     [onSelect],
   )
 
   const items = useMemo(() => openItems(teams), [teams])
-  const selectedKey = resolveSelection(items, requested)
+  const signs = useMemo(() => (me === undefined ? [] : rootChangesOf(me).map((change) => signEntryOf(me, change))), [me])
+  // A change that waits for the root key's signature may be the open one: it is opened by its key, which no request has.
+  const selectedSign = signs.find((entry) => entry.key === requested)
+  const selectedKey = selectedSign === undefined ? resolveSelection(items, requested) : undefined
   const current = items.find((item) => item.key === selectedKey)
   const signing = useSigningState(current?.view.org ?? '' /* stand-in-ok(routing): which org signs for the open request; there is none when no request is open */)
 
   const send = useCallback(
-    async (item: DeskItem) => {
+    async (item: DeskItem, asComment = false) => {
       if (!canDecide(item)) return
-      const draft = draftOf(drafts, item.key)
+      // A comment decides nothing: what was picked is left out of it, and stays in the draft.
+      const kept = draftOf(drafts, item.key)
+      const draft = asComment ? { ...kept, choice: null } : kept
       const hasAnswer = draft.text.trim() !== '' || draft.choice !== null
       if (!hasAnswer) return toast(item.request.kind === 'pendingDecision' ? t.desk.paper.needDecision : t.desk.paper.needAnswer, 'error')
       setSending((keys) => new Set([...keys, item.key]))
@@ -96,7 +107,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           itemTitle: item.request.title,
           ...(chosenLabel === undefined ? {} : { chosenLabel }),
           text: draft.text.trim(),
-          draft,
+          draft: kept,
           envelope: signed.envelope,
           title: signed.title,
           ...(signed.choiceLabel === undefined ? {} : { choiceLabel: signed.choiceLabel }),
@@ -128,13 +139,12 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       if (current !== undefined && option !== undefined) setDrafts((now) => withDraft(now, current.key, { choice: option.key }))
     },
     onSend: () => {
-      if (current !== undefined && !sending.has(current.key)) void send(current)
+      if (current !== undefined && canDecide(current) && !sending.has(current.key) && actionsOf(current, draftOf(drafts, current.key)).isPrimaryReady) void send(current)
     },
   })
 
   if (me === undefined) return <InboxUnread error={error} onRetry={retry} />
 
-  const orgLabelOf = (id: string): string => me.orgs.find((org) => org.id === id)?.label ?? id
   return (
     <>
       <RecoveryNotice me={me} />
@@ -153,20 +163,21 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       )}
       <div className="desk">
         <div className="desk-pile">
-          {isLoading && items.length === 0 ? <InboxUnread error={null} onRetry={retry} /> : <InboxList me={me} items={items} selected={selectedKey} onSelect={pick} isLoading={isLoading} error={error} onRetry={retry} />}
+          {isLoading && items.length === 0 ? <InboxUnread error={null} onRetry={retry} /> : <InboxList me={me} items={items} selected={selectedSign?.key ?? selectedKey} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} isLoading={isLoading} error={error} onRetry={retry} />}
         </div>
-        {current === undefined ? null : (
-          <Paper
+        {selectedSign !== undefined ? (
+          <SignDetail entry={selectedSign} />
+        ) : current === undefined ? null : (
+          <InboxItem
+            me={me}
             item={current}
-            orgLabel={orgLabelOf(current.view.org)}
-            viewerLabel={me.account.label}
             draft={draftOf(drafts, current.key)}
-            sealedAt={null}
-            wasComment={false}
             isSending={sending.has(current.key)}
             signing={signing}
+            conditions={conditions}
+            onConditionsChange={setConditions}
             onChange={(change: Partial<Draft>) => setDrafts((now) => withDraft(now, current.key, change))}
-            onSend={() => void send(current)}
+            onSend={(asComment) => void send(current, asComment)}
           />
         )}
       </div>
