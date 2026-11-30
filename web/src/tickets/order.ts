@@ -38,6 +38,14 @@ export function splitFinished(epics: ReadonlyArray<Placed<ShownEpic>>): { open: 
   return { open: epics.filter(({ item }) => !isFinished(item)), finished: epics.filter(({ item }) => isFinished(item)) }
 }
 
+/** The most open tickets of one group drawn at once; a group with more has them folded under their count, so a screen never draws thousands of rows. */
+export const MOST_OPEN_SHOWN = 100
+
+/** A group's tickets that still have work (anything but done, a status the web does not know included), and those that are done, each in the order the node gave. */
+export function splitDone<T extends ShownTicket>(items: ReadonlyArray<Placed<T>>): { open: ReadonlyArray<Placed<T>>; done: ReadonlyArray<Placed<T>> } {
+  return { open: items.filter(({ item }) => item.status !== 'done'), done: items.filter(({ item }) => item.status === 'done') }
+}
+
 /** How far an epic is: its children that are done, out of all of them. */
 export const progressOf = (epic: ShownEpic): { done: number; total: number } => ({ done: epic.children.filter((child) => child.status === 'done').length, total: epic.children.length })
 

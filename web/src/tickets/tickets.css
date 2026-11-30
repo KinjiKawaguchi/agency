@@ -17,5 +17,6 @@
 .tk-missing { margin: 1rem 0; padding: 0.5rem 0.75rem; border-left: 3px solid var(--hold); }
 .tk-missing p, .tk-missing ul { margin: 0.25rem 0; }
 .tk-source { margin-top: 1.5rem; font-size: 0.85em; }
-.tk-finished summary { cursor: pointer; }
-.tk-finished[open] summary { margin-bottom: 0.5rem; }
+.tk-finished summary, .tk-fold summary { cursor: pointer; }
+.tk-finished[open] summary, .tk-fold[open] summary { margin-bottom: 0.5rem; }
+.tk-fold { margin-top: 0.75rem; }

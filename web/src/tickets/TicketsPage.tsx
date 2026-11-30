@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
 import { meQuery, ticketsQuery } from '../api/queries'
-import type { OrgTicketsAnswer } from '../api/ticketsAnswers'
+import type { OrgTicketsAnswer, ShownTicket } from '../api/ticketsAnswers'
 import { useI18n } from '../i18n'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { EpicCard } from './EpicCard'
-import { epicsOf, grouped, looseOf, splitFinished } from './order'
+import { epicsOf, grouped, looseOf, MOST_OPEN_SHOWN, splitDone, splitFinished, type Grouped, type Placed } from './order'
 import { TicketRow } from './TicketRow'
 import { useTicketsAccess } from './useTicketsAccess'
 import './tickets.css'
@@ -86,9 +87,11 @@ function Missing({ answer }: { answer: OrgTicketsAnswer }) {
 
 function Work({ answer }: { answer: OrgTicketsAnswer }) {
   const { t } = useI18n()
-  const { open, finished } = splitFinished(epicsOf(answer))
-  const epics = grouped(open)
-  const loose = grouped(looseOf(answer))
+  // Grouped once per answer, not on every render: an org can have thousands of tickets.
+  const { epics, finished, loose } = useMemo(() => {
+    const split = splitFinished(epicsOf(answer))
+    return { epics: grouped(split.open), finished: split.finished, loose: grouped(looseOf(answer)) }
+  }, [answer])
   if (epics.length === 0 && finished.length === 0 && loose.length === 0) return <p className="muted">{t.tickets.empty}</p>
   return (
     <>
@@ -117,17 +120,58 @@ function Work({ answer }: { answer: OrgTicketsAnswer }) {
         <section className="tk-section" aria-label={t.tickets.withoutEpic}>
           <h2>{t.tickets.withoutEpic}</h2>
           {loose.map((group) => (
-            <div key={group.priority} className="tk-group">
-              <h3 className="tk-group-title">{t.tickets.priorities[group.priority]}</h3>
-              <ul className="card tk-children">
-                {group.items.map(({ team, item }) => (
-                  <TicketRow key={`${team}/${item.ref}`} ticket={item} scope={{ org: answer.org, team }} />
-                ))}
-              </ul>
-            </div>
+            <LooseGroup key={group.priority} group={group} org={answer.org} />
           ))}
         </section>
       )}
     </>
+  )
+}
+
+/**
+ * A priority group of the tickets in no epic: the open ones as they are, then the done ones folded under their count. A group with more open
+ * ones than `MOST_OPEN_SHOWN` folds those under their count too, so no group draws thousands of rows.
+ */
+function LooseGroup({ group, org }: { group: Grouped<ShownTicket>; org: string }) {
+  const { t, fmt } = useI18n()
+  const { open, done } = useMemo(() => splitDone(group.items), [group.items])
+  return (
+    <div className="tk-group">
+      <h3 className="tk-group-title">{t.tickets.priorities[group.priority]}</h3>
+      {open.length === 0 ? null : open.length > MOST_OPEN_SHOWN ? (
+        <Fold className="tk-fold" title={t.tickets.openTickets(fmt.integer(open.length))}>{() => <Rows items={open} org={org} />}</Fold>
+      ) : (
+        <Rows items={open} org={org} />
+      )}
+      {done.length === 0 ? null : <Fold className="tk-fold" title={t.tickets.doneTickets(fmt.integer(done.length))}>{() => <Rows items={done} org={org} />}</Fold>}
+    </div>
+  )
+}
+
+function Rows({ items, org }: { items: ReadonlyArray<Placed<ShownTicket>>; org: string }) {
+  return (
+    <ul className="card tk-children">
+      {items.map(({ team, item }) => (
+        <TicketRow key={`${team}/${item.ref}`} ticket={item} scope={{ org, team }} />
+      ))}
+    </ul>
+  )
+}
+
+/** A fold, closed at first, that draws what it holds only while it is open: thousands of folded rows cost nothing until the owner asks for them. */
+function Fold({ title, className, children }: { title: string; className: string; children: () => ReactNode }) {
+  const [isOpen, setIsOpen] = useState(false)
+  return (
+    <details className={className} open={isOpen}>
+      <summary
+        onClick={(event) => {
+          event.preventDefault()
+          setIsOpen((was) => !was)
+        }}
+      >
+        {title}
+      </summary>
+      {isOpen ? children() : null}
+    </details>
   )
 }

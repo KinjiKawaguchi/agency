@@ -9,6 +9,9 @@ export const tickets = {
   epics: 'Epics',
   withoutEpic: 'Tickets in no epic',
   finished: (count: number) => `Finished epics (${count})`,
+  // `count` is the number as the page's language writes it (with its thousands separators).
+  doneTickets: (count: string) => `Done (${count})`,
+  openTickets: (count: string) => `Open (${count})`,
   priorities: { highest: 'Highest', high: 'High', medium: 'Medium', low: 'Low', deferred: 'Deferred', unknown: 'A priority this page does not know', none: 'No priority' },
   notHandedOut: 'Not handed out',
   fromEpic: (priority: string) => `${priority}, from its epic`,
