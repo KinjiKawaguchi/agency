@@ -28,8 +28,8 @@ Wire and type names (`people`, `Person`, `PersonStatus`, `answerWith`, ...) are 
 ## Orgs and teams
 
 - **Org** (組織). A set of units (its departments and teams), members, and agents under one root key. Its definition is the signed `OrgDefinition`.
-- **Root key** (組織のルートキー). The Ed25519 key that signs an org's definition versions. It is held by the root's node (`root` in the definition names its account and key).
-- **Recovery key** (リカバリーキー). A second key of an org, named in `root.recovery`, that no machine keeps: the owner keeps it as written **recovery words** (リカバリーフレーズ). It may only move the root key or itself, and only after a **recovery** (組織のルートキーの回復) waits 72 hours, in which the root key cancels it by signing any version.
+- **Root key** (組織の鍵). The Ed25519 key that signs an org's definition versions. It is held by the root's node (`root` in the definition names its account and key).
+- **Recovery key** (リカバリーキー). A second key of an org, named in `root.recovery`, that no machine keeps: the owner keeps it as written **recovery words** (リカバリーフレーズ). It may only move the root key or itself, and only after a **recovery** (組織の鍵の回復) waits 72 hours, in which the root key cancels it by signing any version.
 - **Org definition** (組織定義; a screen that names it adds 組織の構成と権限) and its **versions**. The signed body listing the org's departments, members, teams, and revoked keys. Version 1 starts it; each next version is one higher and refers to the one before (`prev`). Every piece is written only by the root key.
 - **History** (組織の変更履歴), of an org. Every version of the org definition a node keeps, oldest first, each with when the root signed it, what its signature showed against the version just before it (*valid*, *invalid*, or *not checked* when that version is not kept here), whether it follows that version (one that does not is a *fork* of the history), and every change it made in words. A version the node does not keep is listed as *not kept*, so that a gap is never silent. The node works it out (`GET /api/orgs/<org>/history`, and `agency audit`, the same function); a screen draws it, and gives no verdict on a signature of its own. Not the *decision log* of decisions made.
 - **Decision record** (決定の記録, of a team). The lasting record a team's node keeps of the decisions it applied to the team: one line for each, with when, the kind, the request or ticket, the member, the device that signed it, and whom it answered for, and the decision's text and choice only when the node's owner turned `audit.keepText` on. The node's owner reads it (`agency decisions`, `GET /api/orgs/<org>/teams/<team>/applied-decisions`). It is kept for `audit.keepDays` days (365 unless set). Not the *decision log*, which each member's own node keeps of what that member decided, and not the *history* of an org's versions.
@@ -109,7 +109,7 @@ Wire and type names (`people`, `Person`, `PersonStatus`, `answerWith`, ...) are 
 A member writes to one agent of a team from a client, and the agent's reply comes back to that member. Agency carries the words both ways and does nothing else with them: it routes nothing to other agents and sums nothing up, and no agent has a role of its own for this.
 
 - **Conversation** (会話 *(proposed)*). What one member and one agent of one team have written to each other through Agency, oldest first: the member's messages and the agent's replies. It belongs to the team, like its requests, so the team's node is its one writer; the member's home node keeps a replica of it. A member has one conversation with each agent of each team, and an agent that two teams' runtimes list has two, one in each team. It is not a request's `thread` (the earlier messages of one request) and never in the decision log.
-- **Message** (メッセージ). What a member writes to an agent in a conversation, signed by one of the member's devices (the signed kind `message`). It is not a request (the agent asked nothing), not a decision (it decides nothing, answers no request, and sets nothing), and not a comment (which is sent on a request). It is also not the activity feed's `message` event, which is one participant writing to another inside the team (a wire name that stays); a screen that shows both says 「AI エージェント間のメッセージ」 for those.
+- **Message** (メッセージ). What a member writes to an agent in a conversation, signed by one of the member's devices (the signed kind `message`). It is not a request (the agent asked nothing), not a decision (it decides nothing, answers no request, and sets nothing), and not a comment (which is sent on a request). It is also not the activity feed's `message` event, which is one participant writing to another inside the team (a wire name that stays); a screen that shows both says 「エージェント間のメッセージ」 for those.
 - **Reply** (返信 *(proposed)*). What the agent writes back in a conversation, to the messages it answers. It is the team's runtime's text, passed on by the team's node, and is signed by nobody: it grants nothing, decides nothing, and a client shows it as text.
 - **Talk to** (話しかける *(proposed)*). The action on a screen that opens a conversation. An agent one can talk to is one whose team's runtime offers it (`talkWith`, the target a message names, which a client never builds from a name). The menu name is EN "Talk", JA 「会話」.
 - **Voice input** (声で入力). Speaking a message into the composer: the device's recognizer turns the speech into text in the field, and the member reads it, edits it and sends it as typed words are. It never sends, signs or issues a command by itself, and Agency keeps no audio.
@@ -121,7 +121,7 @@ A member writes to one agent of a team from a client, and the agent's reply come
 - **Outbox**. A node's queue of envelopes, device changes, and org versions that are not delivered yet; it retries with backoff. A client's decision is put in it before the node answers, also for a team on the node itself, and a background task applies or sends it: the node says `queued` and never waits for a runtime or a peer. No UI name of its own; the decision log shows a decision it holds as `queued` (保存済み・未配達). It is not the client's list of kept decisions (see **Kept decision**).
 - **Federation** (連合). Nodes reading and writing each other's data through the `/fed/v1` routes, authenticated by signatures.
 - **Export** (書き出し). A directory of an org's records that `agency export` writes out of a node: the signed versions of the org, the node's decision log for it, and, on the owner's node, the owner's numbers, with a manifest of each file's SHA-256. It holds no key. It is read back with `agency export --verify`, which needs no node (see "Exporting an org's records" in the protocol).
-- **Agent** (AI エージェント). A participant that is not a human: an AI that works in a team. The org names its agents in a definition written in units (`agents`): an id and a place, with no key, no account, and no devices. An agent is not a member, so it never signs or answers anything, and it is not a seat.
+- **Agent** (エージェント). A participant that is not a human: an AI that works in a team. The org names its agents in a definition written in units (`agents`): an id and a place, with no key, no account, and no devices. An agent is not a member, so it never signs or answers anything, and it is not a seat.
 - **Harness**. The program that runs a team's agents and keeps its work (for example the scrum harness). One team is one harness.
 - **Runtime**. The command a node runs for a hosted team to read its view and to pass a decision to it, speaking `agency-runtime/1`. The node never reads a harness's files; it talks to the runtime.
 
@@ -167,7 +167,7 @@ What a node measures of itself, kept on the node and read only by its owner (`/a
 
 ## Menu and screen names (Japanese)
 
-The English names stay as they are. The Japanese ones say what a screen is for: Decisions (あなた宛てのリクエスト), Overview (チームの状況), Participants and work (メンバーの作業状況), Org chart (組織図), Organization (組織), Results (成果), Costs (コスト), Evaluation (評価), Live (ライブ), Outcomes (KPI), Devices (端末), Members (組織のメンバー), History (組織の変更履歴), Talk (会話), whose page lists the agents you can talk to (話しかけられる AI エージェント).
+The English names stay as they are. The Japanese ones say what a screen is for: Decisions (あなた宛てのリクエスト), Overview (チームの状況), Participants and work (メンバーの作業状況), Org chart (組織図), Organization (組織), Results (成果), Costs (コスト), Evaluation (評価), Live (ライブ), Outcomes (KPI), Devices (端末), Members (組織のメンバー), History (組織の変更履歴), Talk (会話), whose page lists the agents you can talk to (話しかけられるエージェント).
 
 ## Do not use
 
@@ -191,8 +191,10 @@ The English names stay as they are. The Japanese ones say what a screen is for: 
 | sent (送った), for a decision the node has not taken | not sent yet (まだ送れていません) | A decision is sent when the node has taken it; until then the screen says it has not been. |
 | 参加者; 閲覧者 | メンバー; あなた (a viewer is not named on a screen) | A team's people and AI agents are メンバー; a member of an org is 組織のメンバー. |
 | 持ち主; オーナー | 既定の回答者 (the team owner); ノードの管理者 (the node's owner) | The two owners have two names. |
-| ルート鍵; 回復用の鍵; 回復用の単語 | 組織のルートキー; リカバリーキー; リカバリーフレーズ | The names an org's admin knows from other tools. |
-| エージェント (on its own); リード, for the team role | AI エージェント; リーダー | リードタイム is a different word and stays. |
+| ルート鍵; ルートキー | 組織の鍵 | The owner's word for the key that signs the org. |
+| 回復用の鍵; 回復用の単語 | リカバリーキー; リカバリーフレーズ | The names an org's admin knows from other tools. |
+| AI エージェント | エージェント | A screen says エージェント; the owner's word for an AI that works in a team. |
+| リード, for the team role | リーダー | リードタイム is a different word and stays. |
 | 席の受け取りリンク; 申請する人 | 招待リンク; 申請者 | |
 | 外部の相談先 | 外部の関係者 | |
 | 依頼; 判断待ち | リクエスト | One word for a request. |
@@ -200,7 +202,7 @@ The English names stay as they are. The Japanese ones say what a screen is for: 
 | 通知の送り先 | 通知の送信先 | |
 | 計画; 週の予算; 予算の状況; 応答時間の予算 | プラン; 週次予算; 予算状況; 応答時間の上限 | |
 | main が赤 | main の CI の失敗 | |
-| chat, DM, secretary, assistant (for an agent one talks to); チャット, 秘書 | conversation (会話), message (メッセージ), agent (AI エージェント) | Any agent is talked to the same way, and none has a role of its own for it; Agency carries the words and does not stand in between. |
+| chat, DM, secretary, assistant (for an agent one talks to); チャット, 秘書 | conversation (会話), message (メッセージ), agent (エージェント) | Any agent is talked to the same way, and none has a role of its own for it; Agency carries the words and does not stand in between. |
 | 全体の状況; 成果の指標; 参加者と仕事 | チームの状況; KPI; メンバーの作業状況 | The menu names (see above). 決めること, 履歴 and 費用 as menu names are あなた宛てのリクエスト, 組織の変更履歴 and コスト; they are plain words, so the check leaves them to review. |
 
 "Host" is also fine as the verb of a node that runs a team's runtime (a *hosted team*), and in the `Host` header.
