@@ -117,7 +117,7 @@ cosign verify-blob SHA256SUMS \
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-The first command takes the signed list and the files you want, the second checks that the list was signed by this repository's release workflow, and the third that your files are the ones in it. A file that is not in the list, such as a macOS build, has only its own `.sha256`, which tells you the download is whole but not who made it.
+The bundle is in Sigstore's bundle format v0.3: cosign 3 reads it as it is, and cosign 2 needs `--new-bundle-format` on `verify-blob` (without it, it says the bundle "does not contain cert for verification"). The first command takes the signed list and the files you want, the second checks that the list was signed by this repository's release workflow, and the third that your files are the ones in it. A file that is not in the list, such as a macOS build, has only its own `.sha256`, which tells you the download is whole but not who made it.
 
 The lists of materials are ordinary CycloneDX files, to be read by any tool that reads them; they are in the same list of checksums. Each is the list of what went into the build, as it is in `Cargo.lock` and `web/package-lock.json` at the tag, so a newly reported vulnerability in a dependency can be matched against a release you run.
 

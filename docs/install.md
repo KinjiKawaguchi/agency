@@ -533,7 +533,7 @@ Each source is one person's own subscription, and a node serves one account, so 
 
 ### Letting another node read the usage
 
-When some of your teams run on another node, your home node can read that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. Your home node gives them to you at `GET /api/funding` of its Client API (see `docs/protocol.md`); the web client and the apps do not show them in this release. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:
+When some of your teams run on another node, your home node can read that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. Your home node gives them to you at `GET /api/funding` of its Client API (see "The owner's view: `GET /api/funding`" in [protocol.md](protocol.md)); the web client and the apps do not show them in this release. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:
 
 ```sh
 agency funding allow --org acme --member alice
