@@ -38,14 +38,32 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Built on Ubuntu 22.04 so that the binary runs on any system with glibc 2.35 or later.
-          - { arch: x86_64, runner: ubuntu-22.04 }
-          - { arch: arm64, runner: ubuntu-22.04-arm }
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
+    # The build runs in an Ubuntu 22.04 container, not on the system of the runner: a binary refers to the glibc of the system that builds it, and
+    # the release promises glibc 2.34 or later (docs/install.md). renovate.json keeps the image on 22.04; the glibc floor check below fails the
+    # build when the binary needs more than the release promises.
+    container:
+      image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    # The steps of a job in a container run under sh unless a shell is named, and the steps below use bash (arrays).
+    defaults:
+      run:
+        shell: bash
     steps:
+      # The image is bare: the tools that the runner's own system has (a C toolchain, git, curl, sudo for the Debian check) are installed first.
+      - name: Install the build tools
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends build-essential ca-certificates cmake curl git pkg-config sudo xz-utils zstd
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.sha }}
+      # The checkout belongs to the runner's user and the steps run as root: git refuses it (as the packaging scripts use git) until it is trusted.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -65,6 +83,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build the node
         run: cargo build --release --locked -p agency-node
+      - name: Check the glibc floor
+        run: scripts/release/glibc-floor.sh target/release/agency 2.34
       - name: Check that the build runs and serves the web client
         run: scripts/release/smoke-test.sh target/release/agency
       - name: Package
@@ -84,8 +104,7 @@ jobs:
           scripts/release/debian-package.sh target/release/agency "${{ matrix.arch }}" dist "${args[@]}"
       - name: Check the Debian package
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes lintian
+          apt-get install --yes lintian
           scripts/release/debian-check.sh dist/*.deb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
