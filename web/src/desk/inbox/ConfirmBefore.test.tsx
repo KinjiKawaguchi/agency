@@ -27,6 +27,14 @@ describe('the confirmation before deciding', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('puts the focus on the button that signs, so that Enter sends and does not close', async () => {
+    const user = userEvent.setup()
+    renderApp({ confirmBefore: true })
+    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+    expect(within(await dialog()).getByRole('button', { name: 'Sign and send' })).toHaveFocus()
+  })
+
   it('sends nothing when it is cancelled, by its button or by Escape, and keeps what was picked and written', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ confirmBefore: true })

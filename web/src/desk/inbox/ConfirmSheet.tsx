@@ -36,7 +36,7 @@ export function ConfirmSheet({ item, draft, place, onSend, onCancel }: ConfirmSh
         <span>{text.skip}</span>
       </label>
       <div className="inbox-actions">
-        <button type="button" className="btn primary" onClick={() => onSend(skipNext)}>
+        <button type="button" className="btn primary" data-autofocus onClick={() => onSend(skipNext)}>
           {text.send}
         </button>
         <button type="button" className="btn" onClick={onCancel}>

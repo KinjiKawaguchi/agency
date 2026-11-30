@@ -10,7 +10,7 @@ interface DecideSheetProps {
 
 /**
  * The box to decide, opened from the bar over what is being read: a sheet from the bottom of a phone, a card in the middle of a wide screen. Focus moves into it when it opens
- * and goes back to what opened it when it closes; Escape and a press outside close it.
+ * (on the control marked `data-autofocus`, else the first one) and goes back to what opened it when it closes; Escape and a press outside close it.
  */
 export function DecideSheet({ children, onClose, title }: DecideSheetProps) {
   const { t } = useI18n()
@@ -18,8 +18,9 @@ export function DecideSheet({ children, onClose, title }: DecideSheetProps) {
   const sheet = useRef<HTMLDivElement>(null)
   const opener = useRef<Element | null>(document.activeElement)
   useEffect(() => {
-    const first = sheet.current?.querySelector<HTMLElement>('input, textarea, button:not([disabled])')
-    first?.focus()
+    // A sheet whose first control is not the one to press names the one that is (`data-autofocus`): the confirmation puts the focus on "Sign and send", not on "Close".
+    const wanted = sheet.current?.querySelector<HTMLElement>('[data-autofocus]') ?? sheet.current?.querySelector<HTMLElement>('input, textarea, button:not([disabled])')
+    wanted?.focus()
     const back = opener.current
     return () => {
       if (back instanceof HTMLElement) back.focus()
