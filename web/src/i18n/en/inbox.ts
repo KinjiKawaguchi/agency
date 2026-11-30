@@ -37,6 +37,8 @@ export const inbox = {
     othersLine: (who: string) => `Waiting for ${who}’s reply. You can read it, but not answer it.`,
     othersLineUnnamed: 'Waiting for another member’s reply. You can read it, but not answer it.',
   },
+  /** What a screen reader is told while the teams are read. */
+  loading: 'Reading the requests.',
   empty: { title: 'No requests', text: 'New ones from your teams appear here.' },
   noMatch: { title: 'No request matches', text: 'Change the words or the filters, or remove them.', clear: 'Remove all conditions' },
   failed: { title: 'Requests could not be read', retry: 'Read again' },
@@ -90,6 +92,7 @@ export const inbox = {
     cancel: 'Cancel',
   },
   decided: {
+    title: 'Recent decisions',
     commentOnly: 'Only a comment',
     failed: 'Could not be sent',
     resend: 'Send again',

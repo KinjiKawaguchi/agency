@@ -1,4 +1,4 @@
-// インボックス: 自分宛てに待っているものを 1 つの一覧に並べた画面と、開いた 1 件。言葉はオーナーの言葉の表（docs/glossary.md の「リクエストと決定」）に従う。
+// インボックス: あなた宛てのリクエストを 1 つの一覧に並べた画面と、開いた 1 件。言葉はオーナーの言葉の表（docs/glossary.md の「リクエストと決定」）に従う。
 // Apple のアプリの文字列は、このファイルと `en/inbox.ts` に合わせる。
 import type { Messages } from '../en'
 
@@ -37,6 +37,7 @@ export const inbox: Messages['desk']['inbox'] = {
     othersLine: (who) => `${who} さんの返信待ちです。読むことはできますが、答えることはできません。`,
     othersLineUnnamed: 'ほかのメンバーの返信待ちです。読むことはできますが、答えることはできません。',
   },
+  loading: '読み込み中です。',
   empty: { title: 'リクエストはありません', text: 'チームから届くと、ここに表示されます。' },
   noMatch: { title: '条件に合うリクエストはありません', text: '言葉や絞り込みを変えるか、解除してください。', clear: '条件をすべて外す' },
   failed: { title: 'リクエストを読み込めませんでした', retry: 'もう一度読み込む' },
@@ -90,6 +91,7 @@ export const inbox: Messages['desk']['inbox'] = {
     cancel: 'やめる',
   },
   decided: {
+    title: '最近の決定',
     commentOnly: 'コメントだけ',
     failed: '送信できませんでした',
     resend: '再送信',
