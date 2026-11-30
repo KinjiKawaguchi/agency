@@ -148,7 +148,7 @@ struct NewsStoreTests {
         await news.poll()
         source.devices = .success(deviceList(requests: [("Tablet", "k-tablet"), ("own", "own-key")]))
         await news.poll()
-        #expect(news.banners.map(\.text) == ["端末「Tablet」が追加を待っています"])
+        #expect(news.banners.map(\.text) == ["ブラウザやアプリ「Tablet」が追加を待っています"])
         #expect(news.banners[0].destination == .devices)
     }
 

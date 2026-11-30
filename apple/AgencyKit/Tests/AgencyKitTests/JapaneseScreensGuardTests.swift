@@ -36,7 +36,7 @@ struct JapaneseScreensGuardTests {
         ("Shared/Push/PushPromptAlert.swift", "\"Get notified?\"", "an English title"),
         ("Shared/Push/PushPromptAlert.swift", "\"Turn on\"", "an English answer"),
         ("Shared/Push/PushPromptAlert.swift", "\"Not now\"", "an English answer"),
-        ("AgencyKit/Sources/AgencyWidget/WidgetWording.swift", "保存されません", "保存 is the node's word (保存済み・未配達); what the app keeps on the device is 「この端末に残す」"),
+        ("AgencyKit/Sources/AgencyWidget/WidgetWording.swift", "保存されません", "保存 is the node's word (保存済み・未配達); what the app keeps for the widget is 「ウィジェットのデータに残す」"),
     ]
 
     static func missing(in files: [String: String]) -> [String] {

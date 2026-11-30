@@ -204,7 +204,7 @@ struct DeviceDecisionSignerTests {
 
     @Test("the not-added message is in Japanese and names the org")
     func notAddedMessage() {
-        #expect(DeviceDecisionError.notAdded(org: "acme").errorDescription == "この端末は acme に追加されていません。先に端末を追加してください。")
+        #expect(DeviceDecisionError.notAdded(org: "acme").errorDescription == "このアプリは acme に追加されていません。先にこのアプリを追加してください。")
     }
 
     @Test("a text the node would refuse is refused before Face ID")

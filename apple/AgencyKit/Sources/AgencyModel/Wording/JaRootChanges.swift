@@ -13,8 +13,8 @@ extension Ja {
         public static func itemWithoutTime(_ what: String, org: String) -> String { "\(what)（\(org)）" }
 
         public static func addMember(label: String, member: String) -> String { "組織のメンバー \(label)（\(member)）の追加" }
-        public static func addDevice(label: String, member: String) -> String { "\(member) の端末「\(label)」の追加" }
-        public static func removeDevice(device: String, member: String) -> String { "\(member) の端末 \(device) の削除" }
+        public static func addDevice(label: String, member: String) -> String { "\(member) のブラウザやアプリ「\(label)」の追加" }
+        public static func removeDevice(device: String, member: String) -> String { "\(member) のブラウザやアプリ \(device) を外す" }
 
         /// Said on a device's request once this device approved it and the root's node holds the change.
         public static func approvedHere(command: String) -> String {
