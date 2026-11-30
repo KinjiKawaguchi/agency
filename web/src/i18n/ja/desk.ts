@@ -9,8 +9,8 @@ export const desk: Messages['desk'] = {
     item: (what, org, when) => `${what}（${org}、${when}にリクエスト）`,
     unknownChange: 'この画面では説明できない変更',
     addMember: (label, member) => `組織のメンバー ${label}（${member}）の追加`,
-    addDevice: (label, member) => `${member} の端末「${label}」の追加`,
-    removeDevice: (device, member) => `${member} の端末 ${device} の削除`,
+    addDevice: (label, member) => `${member} のブラウザやアプリ「${label}」の追加`,
+    removeDevice: (device, member) => `${member} のブラウザやアプリ ${device} を外す`,
     command: ['まとめて署名するには、組織の鍵のノードで ', ' を実行してください。'],
   },
   recovery: {
@@ -73,8 +73,8 @@ export const desk: Messages['desk'] = {
     needDecision: '判断を書いてください。',
     sendFailed: (reason) => `送れませんでした: ${reason}`,
     cannotSign: {
-      prompt: '決めたりコメントしたりするには、この端末を追加してください。書いた内容は残してあります。',
-      add: 'この端末を追加',
+      prompt: '決めたりコメントしたりするには、このブラウザを追加してください。書いた内容は残してあります。',
+      add: 'このブラウザを追加',
       unsupported: 'このブラウザでは、決定に署名する鍵を作れません。最新の Chrome、Safari、Firefox で、HTTPS で開いてください。書いた内容は残してあります。',
     },
     refused: (reason) => `チームのノードが決定を受け付けませんでした: ${reason}`,

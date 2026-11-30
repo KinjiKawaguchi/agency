@@ -38,6 +38,10 @@ check() {
 for file in web/src/i18n/ja/*.ts docs/*.ja.md; do
   [ -f "$file" ] && check "$file" "$JAPANESE" "a word the glossary does not allow"
 done
+# 端末 is out of the screens' Japanese: a device is the browser or the app (glossary, "Device"). The Japanese documents are not checked for it, since there it also means a terminal.
+for file in web/src/i18n/ja/*.ts; do
+  [ -f "$file" ] && check "$file" '端末' "a word the glossary does not allow"
+done
 for file in web/src/i18n/en/*.ts; do
   [ -f "$file" ] && check "$file" "$ENGLISH" "a word the glossary does not allow"
 done

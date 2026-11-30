@@ -57,7 +57,7 @@ describe('the approver sees what a request claims', () => {
     const node = nodeWithBrowser('browser')
     await otherDeviceAsks(node, 'Phone', 'hardware')
     renderApp({ path: '/devices', node, keyStore: testKeyStore(), locale: 'ja' })
-    expect(await screen.findByText('この端末は、鍵を「ハードウェア」に保管していると言っています。Agency にはこれを確かめられません。')).toBeInTheDocument()
+    expect(await screen.findByText('追加を求めているブラウザやアプリは、鍵を「ハードウェア」に保管していると言っています。Agency にはこれを確かめられません。')).toBeInTheDocument()
     expect(screen.getByText(/確かめられるのはコードだけです/)).toBeInTheDocument()
   })
 
@@ -107,7 +107,7 @@ describe('the approver sees how a request reached the node', () => {
     const node = nodeWithBrowser('browser')
     await otherDeviceAsks(node, 'Phone', 'browser')
     renderApp({ path: '/devices', node, client: clientWithVia(node, { kind: 'local' }), keyStore: testKeyStore(), locale: 'ja' })
-    expect(await screen.findByText('このリクエストは、ノードのある端末から、サインインなしで直接届きました。')).toBeInTheDocument()
+    expect(await screen.findByText('このリクエストは、ノードのあるマシンから、サインインなしで直接届きました。')).toBeInTheDocument()
   })
 })
 
@@ -168,7 +168,7 @@ describe('a request this browser cannot add on its own waits for the root key’
     const node = nodeWithBrowser('browser')
     await otherDeviceAsks(node, 'Phone', 'hardware')
     renderApp({ path: '/devices', node, keyStore: testKeyStore(), locale: 'ja' })
-    expect(await screen.findByText('ここで承認すると、組織の鍵のノードが署名するまで待ちます。この端末の鍵は「ブラウザ」として扱われ、「ハードウェア」より下の順位です。')).toBeInTheDocument()
+    expect(await screen.findByText('ここで承認すると、組織の鍵のノードが署名するまで待ちます。このブラウザの鍵は「ブラウザ」として扱われ、「ハードウェア」より下の順位です。')).toBeInTheDocument()
   })
 })
 
