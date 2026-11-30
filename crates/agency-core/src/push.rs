@@ -12,6 +12,7 @@ use crate::push_events::{
     root_change_candidates,
 };
 use crate::push_retries::{failure_of, retry_failed, Destination, Retry};
+use crate::push_team_nodes::team_node_candidates;
 use crate::views::{mine, runtime_view, Reader, Replica};
 use crate::web_push::{failure_at, record_sends, Sent};
 use agency_proto::client::{
@@ -562,6 +563,7 @@ fn kind_of_key(key: &str) -> u8 {
         _ if key.starts_with("reply/") => 4,
         _ if key.starts_with("device/") => 1,
         _ if key.starts_with("decision/") => 2,
+        _ if key.starts_with("node/") => 5,
         _ => 0,
     }
 }
@@ -569,7 +571,7 @@ fn kind_of_key(key: &str) -> u8 {
 /// The newest `NOTIFIED_KEPT` keys of each kind, in order, and the marker, so a burst of one kind never
 /// pushes out the keys of another (a request still waiting would be announced again).
 fn trimmed(keys: Vec<String>) -> Vec<String> {
-    let mut seen = [0usize; 5];
+    let mut seen = [0usize; 6];
     let mut kept: Vec<String> = keys
         .into_iter()
         .rev()
@@ -679,6 +681,8 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     let mut pass = Pass::default();
     let mut candidates = requests;
     candidates.extend(recovery_candidates(node));
+    // An outage that is going on is told whenever it is found: it is not news from the past.
+    candidates.extend(team_node_candidates(node, is_hidden, &notified));
     if is_upgrade {
         notified.extend(others.into_iter().map(|one| one.key));
         notified.push(KINDS_MARKER.to_owned());
@@ -732,6 +736,28 @@ mod tests {
         assert_eq!(
             decisions[0], "decision/5",
             "the oldest of the kind go first"
+        );
+    }
+
+    #[test]
+    fn a_burst_of_requests_does_not_push_out_the_key_of_a_team_node_outage_that_is_open() {
+        let gone = "node/gone/acme/0123456789abcdef/2026-11-24T12:00:00Z".to_owned();
+        let mut keys = vec![gone.clone()];
+        keys.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("acme/app/r-{n}")));
+        let kept = trimmed(keys);
+        assert!(kept.contains(&gone), "an outage still told of but not over");
+        let mut outages = vec![];
+        outages.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("node/gone/acme/{n:016x}/s")));
+        outages.push("acme/app/r-1".to_owned());
+        let kept = trimmed(outages);
+        assert!(
+            kept.contains(&"acme/app/r-1".to_owned()),
+            "a request still waiting"
+        );
+        assert_eq!(
+            kept.iter().filter(|key| key.starts_with("node/")).count(),
+            NOTIFIED_KEPT,
+            "the newest of the kind"
         );
     }
 

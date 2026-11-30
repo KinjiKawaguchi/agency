@@ -75,6 +75,13 @@ pub(crate) fn note_applied(
     }
 }
 
+/// Deletes, for every team that has a record on this node's disk (a team the node no longer runs included), the days
+/// older than `audit.keepDays`. A day that is too old is never read, so this only frees the disk.
+pub fn prune_applied_decisions(node: &Node) -> Result<()> {
+    node.store()
+        .prune_applied(node.config().audit.keep_days, &node.now_text())
+}
+
 /// The lines kept for `team` of `org`, oldest first, as `query` asks; `is_cut` says `limit` left some out. Not found
 /// when this node does not run the team.
 pub fn applied_decisions(
@@ -86,7 +93,10 @@ pub fn applied_decisions(
     if node.hosted(org, team).is_none() {
         return Err(Error::not_found("not found"));
     }
-    let mut lines = node.store().applied_lines(org, team).into_iter();
+    let mut lines = node
+        .store()
+        .applied_lines(org, team, node.config().audit.keep_days, &node.now_text())
+        .into_iter();
     if let Some(after) = &query.after {
         let rest = lines.by_ref().any(|line| &line.id == after);
         if !rest {

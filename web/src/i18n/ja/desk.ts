@@ -71,7 +71,7 @@ export const desk: Messages['desk'] = {
     more: (count: number) => `ほか ${count} 件`,
     // チームのノードが優先度を断ったときの言葉(この画面の言葉で)。
     priorityRefusals: {
-      harness: 'このチームのハーネスは、まだ優先度を受け付けません。',
+      harness: 'このチームは、まだ優先度を受け付けません。',
       owner: '優先度を決められるのは、チームの既定の回答者だけです。',
       newer: 'このチケットには、より新しい決定がすでに適用されています。',
     },

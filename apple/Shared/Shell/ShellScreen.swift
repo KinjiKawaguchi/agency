@@ -14,17 +14,22 @@ struct ShellScreen: View {
         case .desk:
             DeskScreen(
                 store: session.desk, pairing: session.pairing, notice: model.notice, openItemID: Bindable(model.router).openItemID,
-                onSignInAgain: signInAgain, onSettings: { model.showsSettings = true }
+                scope: Bindable(model.router).deskScope, onSignInAgain: signInAgain, onSettings: { model.showsSettings = true }
             )
         case .overview:
             OverviewScreen(store: session.overview, onOpenDesk: { model.router.tab = .desk }, onSignInAgain: signInAgain)
         case .organization:
             OrganizationScreen(
                 orgChart: session.orgChart, people: session.people, tickets: session.tickets, talk: talkKit, page: Bindable(model.router).organizationPage,
-                onOpenDesk: { model.router.tab = .desk }, onOpenResults: { model.router.tab = .results }, onSignInAgain: signInAgain
+                openConversation: Bindable(model.router).openConversation,
+                onOpenDesk: { model.router.tab = .desk }, onOpenTeamDesk: { model.router.openDesk(on: $0) },
+                onOpenOrgResults: { model.router.openResults(of: $0) }, onSignInAgain: signInAgain
             )
         case .results:
-            ResultsScreen(costs: session.costs, evaluation: session.evaluation, outcomes: session.outcomes, onSignInAgain: signInAgain)
+            ResultsScreen(
+                costs: session.costs, evaluation: session.evaluation, outcomes: session.outcomes, orgToOpen: Bindable(model.router).resultsOrg,
+                onSignInAgain: signInAgain
+            )
         case .devices:
             DevicesScreen(
                 store: session.devices, pairing: session.pairing, notice: devicesNotice,
@@ -37,7 +42,9 @@ struct ShellScreen: View {
     /// The talk with agents: the list the node gave, the kept messages, and how a conversation is made with this phone's key.
     private var talkKit: TalkKit {
         let (client, outbox, signer, drafts) = (session.client, session.messageOutbox, session.messageSigner, session.talkDrafts)
-        return TalkKit(store: session.talk, outbox: outbox, deviceCustody: signer?.custody) { agent in
+        return TalkKit(
+            store: session.talk, outbox: outbox, deviceCustody: signer?.custody, voice: VoiceKit(input: PlatformSpeechInput.shared, preferences: SpeechPreferencesDefaults())
+        ) { agent in
             ConversationStore(
                 org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,
                 drafts: drafts

@@ -63,6 +63,9 @@ public actor NodeClient {
     /// What the node says when the write token is not the one it holds now. Any other 403 (the signed-in
     /// person is not the owner, say) is an answer and is not sent again.
     static let staleWriteTokenMessage = "missing or wrong write token"
+    /// What the client says for a conversation key it never asked the node about. It is the client's own sentence, so the screens that show a reason know it
+    /// (`DeskStore.reason`) and word it themselves; the status stays 404, as the node's would be.
+    public static let noSuchConversationMessage = "No such conversation."
 
     private let transport: any HTTPTransport
     private let accessToken: @Sendable () async -> String?
@@ -175,7 +178,7 @@ public actor NodeClient {
     /// One conversation with an agent, `talkWith` being the target the list gave. 403 for anyone but the team's owner, 404 for an agent the team does not
     /// offer. A target a path could resolve (`.`, `..`) is never made into a request: the node has no such conversation.
     public func conversation(org: String, team: String, talkWith: String) async throws -> ConversationAnswer {
-        guard MessageBody.isTalkWith(talkWith) else { throw NodeError.http(status: 404, message: "No such conversation.") }
+        guard MessageBody.isTalkWith(talkWith) else { throw NodeError.http(status: 404, message: Self.noSuchConversationMessage) }
         return try await get("/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/conversations/\(Self.segment(talkWith))")
     }
 

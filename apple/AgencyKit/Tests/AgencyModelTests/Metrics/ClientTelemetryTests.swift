@@ -205,7 +205,7 @@ struct ClientTelemetryTests {
         await scene.sender.hold()
         scene.telemetry.record(scene.sample(1))
         let first = Task { await scene.telemetry.leftForeground() }
-        while await scene.sender.reports.isEmpty { await Task.yield() }
+        await waitUntil { await !scene.sender.reports.isEmpty }
         scene.telemetry.record(scene.sample(2))
         let second = Task { await scene.telemetry.leftForeground() }
         for _ in 0..<50 { await Task.yield() }

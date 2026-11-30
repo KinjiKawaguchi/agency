@@ -33,7 +33,7 @@ extension Ja.Tickets {
     /// node said it.
     public static func refusal(status: Int?, reason: String) -> String? {
         switch status {
-        case 404: "このチームのハーネスは、まだ優先度を受け付けません。"
+        case 404: "このチームは、まだ優先度を受け付けません。"
         case 403: "優先度を決められるのは、チームの既定の回答者だけです。"
         case 400 where reason.contains("newer decision"): "このチケットには、より新しい決定がすでに適用されています。"
         default: nil

@@ -7,6 +7,8 @@ extension Ja {
         public static let title = "評価"
         public static let lead = "組織が新機能をどれだけ速く出しているか、そのコストはいくらか。数字はノードが返すので、AI エージェントも同じ数字を引用できます。"
         public static let org = "組織"
+        /// The evaluation was asked for an org the account does not have: the first org is shown, and it says so.
+        public static func noSuchOrg(_ id: String, shown label: String) -> String { "組織「\(id)」はありません。\(label) を表示しています。" }
         public static let period = "期間"
         public static let loading = "数字を読み込んでいます…"
         public static let noOrgs = "まだどの組織にも入っていません。"

@@ -3,30 +3,59 @@
 //! sign, never at start. This keeps a root key out of copies of the data directory and out of reach of
 //! other OS users; a process of the same OS user can still read it (the macOS keychain adapter, with
 //! the owner's presence, is what keeps such a process from signing).
-use agency_core::ports::RootKeys;
+//!
+//! A key may instead be kept under a passphrase (`root_key_seal`): its file is then sealed, the passphrase is asked at
+//! each signing, and a process that cannot type it cannot sign. Nothing asks unless a key was made with one.
+use crate::root_key_seal::{self, Passphrase};
+use agency_core::ports::{RootKeys, RootSigner};
 use agency_proto::{AccountKey, Id, PublicKey};
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use zeroize::Zeroizing;
+
+/// How many times a wrong passphrase is asked again for one signing.
+const TRIES: u8 = 3;
+
+/// Where a passphrase comes from: a person at a terminal. Nothing else may answer, so an adapter for a process that
+/// has no one to ask refuses.
+pub trait Passphrases: Send + Sync {
+    /// The passphrase to keep a root key made now for `org` under, asked for twice and compared; `None` when the key
+    /// is to have none (the default).
+    fn for_new_key(&self, org: &Id) -> Result<Option<Passphrase>, String>;
+    /// The passphrase of `org`'s key file, `attempt` of `TRIES`. A refusal to ask is an error.
+    fn to_open(&self, org: &Id, attempt: u8) -> Result<Passphrase, String>;
+}
 
 /// Root keys in files under one directory. The directory may be unknown (no absolute config or home
 /// directory): the node still starts, holds no root key, and making or using one answers why.
 pub struct FileRootKeys {
     dir: Result<PathBuf, String>,
+    passphrases: Option<Arc<dyn Passphrases>>,
 }
 
 impl FileRootKeys {
     pub fn new(dir: impl Into<PathBuf>) -> Self {
         Self {
             dir: Ok(dir.into()),
+            passphrases: None,
         }
+    }
+
+    /// Where a passphrase is asked, for a key that has one. Without it, a sealed key file is refused with that said,
+    /// and every key made has none.
+    pub fn asking(mut self, passphrases: Arc<dyn Passphrases>) -> Self {
+        self.passphrases = Some(passphrases);
+        self
     }
 
     /// Keys under `default_dir()`, or none at all when it is unknown.
     pub fn at_default_dir() -> Self {
         Self {
             dir: Self::default_dir(),
+            passphrases: None,
         }
     }
 
@@ -54,12 +83,72 @@ impl FileRootKeys {
                 key.fingerprint()
             )
         })?;
-        let secret = AccountKey::from_encoded(text.trim())
-            .ok_or_else(|| format!("{} is not a root key", path.display()))?;
+        let secret = if root_key_seal::is_sealed(&text) {
+            self.unseal(org, key, &text, &path)?
+        } else {
+            AccountKey::from_encoded(text.trim())
+                .ok_or_else(|| format!("{} is not a root key", path.display()))?
+        };
         if &secret.public() != key {
             return Err(format!("{} holds another key", path.display()));
         }
         Ok(secret)
+    }
+
+    /// The key a sealed file keeps, with the passphrase a person types: asked again after a wrong one, `TRIES` times in
+    /// all. Without anyone to ask, or after the last wrong one, nothing is signed and the reason holds no secret.
+    fn unseal(
+        &self,
+        org: &Id,
+        key: &PublicKey,
+        text: &str,
+        path: &Path,
+    ) -> Result<AccountKey, String> {
+        let Some(passphrases) = &self.passphrases else {
+            return Err(format!(
+                "{} is kept under a passphrase, and nothing here can ask for it",
+                path.display()
+            ));
+        };
+        let mut last = root_key_seal::WRONG_OR_DAMAGED.to_owned();
+        for attempt in 1..=TRIES {
+            let passphrase = passphrases.to_open(org, attempt)?;
+            match root_key_seal::open(text, &passphrase, org.as_str(), &key.fingerprint()) {
+                Ok(seed) => {
+                    let seed = std::str::from_utf8(&seed)
+                        .map_err(|_| format!("{} is not a root key", path.display()))?;
+                    return AccountKey::from_encoded(seed.trim())
+                        .ok_or_else(|| format!("{} is not a root key", path.display()));
+                }
+                Err(reason) if reason == root_key_seal::WRONG_OR_DAMAGED => last = reason,
+                Err(reason) => return Err(reason),
+            }
+        }
+        Err(last)
+    }
+
+    /// Whether the key's file is kept under a passphrase.
+    fn is_sealed(&self, org: &Id, key: &PublicKey) -> bool {
+        self.path(org, key)
+            .ok()
+            .and_then(|path| fs::read_to_string(path).ok())
+            .is_some_and(|text| root_key_seal::is_sealed(&text))
+    }
+}
+
+#[cfg(test)]
+impl FileRootKeys {
+    /// The key a sealed file keeps, opened with `words`, for a test that checks the file does not hold it.
+    fn read_for_test(&self, org: &Id, key: &PublicKey, words: &str) -> AccountKey {
+        let text = fs::read_to_string(self.path(org, key).unwrap()).unwrap();
+        let seed = root_key_seal::open(
+            &text,
+            &Passphrase::new(words.into()),
+            org.as_str(),
+            &key.fingerprint(),
+        )
+        .unwrap();
+        AccountKey::from_encoded(std::str::from_utf8(&seed).unwrap().trim()).unwrap()
     }
 }
 
@@ -90,6 +179,26 @@ impl RootKeys for FileRootKeys {
         let secret = AccountKey::generate();
         let public = secret.public();
         let path = self.path(org, &public)?;
+        // Asked before anything is written: a person who gives up leaves no file.
+        let passphrase = match &self.passphrases {
+            Some(passphrases) => passphrases.for_new_key(org)?,
+            None => None,
+        };
+        let seed = Zeroizing::new(secret.encoded());
+        let text: Zeroizing<String> = match passphrase {
+            Some(passphrase) => Zeroizing::new(root_key_seal::seal(
+                seed.as_bytes(),
+                &passphrase,
+                org.as_str(),
+                &public.fingerprint(),
+            )?),
+            None => {
+                let mut plain = Zeroizing::new(String::with_capacity(seed.len() + 1));
+                plain.push_str(&seed);
+                plain.push('\n');
+                plain
+            }
+        };
         if let Some(parent) = path.parent() {
             private_dir(parent)?;
         }
@@ -99,7 +208,7 @@ impl RootKeys for FileRootKeys {
             .mode(0o600)
             .open(&path)
             .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
-        file.write_all((secret.encoded() + "\n").as_bytes())
+        file.write_all(text.as_bytes())
             .and_then(|()| file.sync_all())
             .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
         // The key must survive a power loss before anything is signed with it: after a rotation, peers
@@ -126,6 +235,24 @@ impl RootKeys for FileRootKeys {
         Ok(self.read(org, key)?.sign(message))
     }
 
+    fn asks_for(&self, org: &Id, key: &PublicKey) -> bool {
+        self.is_sealed(org, key)
+    }
+
+    /// Asks for the passphrase once for the whole run, as a keychain asks for presence once: several versions in a
+    /// row, one question.
+    fn with_signer(
+        &self,
+        org: &Id,
+        key: &PublicKey,
+        _purpose: &str,
+        work: &mut dyn FnMut(&RootSigner) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let secret = self.read(org, key)?;
+        let signer = |message: &[u8]| Ok(secret.sign(message));
+        work(&signer)
+    }
+
     fn forget(&self, org: &Id, key: &PublicKey) -> Result<(), String> {
         let path = self.path(org, key)?;
         match fs::remove_file(&path) {
@@ -140,6 +267,234 @@ impl RootKeys for FileRootKeys {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    use std::sync::Mutex;
+
+    /// Answers like a person at a terminal who types what the test says, and counts every question.
+    #[derive(Default)]
+    struct Scripted {
+        /// What the new key is kept under; none means a key with none.
+        new_key: Mutex<Option<String>>,
+        /// What the person types at each question about an existing key, in order; then nothing more can be typed.
+        typed: Mutex<Vec<String>>,
+        asked_new: Mutex<usize>,
+        asked_open: Mutex<usize>,
+        /// Whether the person gives up at every question.
+        gives_up: Mutex<bool>,
+    }
+
+    impl Scripted {
+        fn keeping_new_keys_under(words: &str) -> Arc<Self> {
+            let scripted = Scripted::default();
+            *scripted.new_key.lock().unwrap() = Some(words.to_owned());
+            Arc::new(scripted)
+        }
+
+        fn typing(self: &Arc<Self>, answers: &[&str]) {
+            *self.typed.lock().unwrap() =
+                answers.iter().rev().map(|one| (*one).to_owned()).collect();
+        }
+
+        fn asked(&self) -> (usize, usize) {
+            (
+                *self.asked_new.lock().unwrap(),
+                *self.asked_open.lock().unwrap(),
+            )
+        }
+    }
+
+    impl Passphrases for Scripted {
+        fn for_new_key(&self, _org: &Id) -> Result<Option<Passphrase>, String> {
+            *self.asked_new.lock().unwrap() += 1;
+            if *self.gives_up.lock().unwrap() {
+                return Err("no terminal".into());
+            }
+            Ok(self.new_key.lock().unwrap().clone().map(Passphrase::new))
+        }
+
+        fn to_open(&self, _org: &Id, _attempt: u8) -> Result<Passphrase, String> {
+            *self.asked_open.lock().unwrap() += 1;
+            if *self.gives_up.lock().unwrap() {
+                return Err("no terminal".into());
+            }
+            self.typed
+                .lock()
+                .unwrap()
+                .pop()
+                .map(Passphrase::new)
+                .ok_or_else(|| "nothing more was typed".to_owned())
+        }
+    }
+
+    const WORDS: &str = "correct horse battery staple";
+
+    fn sealed_keys(dir: &Path) -> (FileRootKeys, Arc<Scripted>, Id, PublicKey) {
+        let prompt = Scripted::keeping_new_keys_under(WORDS);
+        let keys = FileRootKeys::new(dir.join("root-keys")).asking(prompt.clone());
+        let org = Id::parse("acme").unwrap();
+        let public = keys.create(&org).unwrap();
+        (keys, prompt, org, public)
+    }
+
+    #[test]
+    fn a_key_made_with_a_passphrase_is_a_sealed_file_that_holds_neither_the_passphrase_nor_the_seed(
+    ) {
+        let dir = tempfile::tempdir().unwrap();
+        let (keys, prompt, org, public) = sealed_keys(dir.path());
+        assert_eq!(prompt.asked(), (1, 0), "asked once, when the key was made");
+        assert!(keys.holds(&org, &public) && keys.asks_for(&org, &public));
+        let path = keys.path(&org, &public).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(root_key_seal::is_sealed(&text), "{text}");
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        let seed = keys.read_for_test(&org, &public, WORDS).encoded();
+        assert!(!text.contains(&seed) && !text.contains("horse"), "{text}");
+        // Nothing else was written under the directory but that file.
+        let mut written = vec![];
+        let mut pending = vec![dir.path().to_path_buf()];
+        while let Some(next) = pending.pop() {
+            for entry in fs::read_dir(&next).unwrap().flatten() {
+                match entry.metadata().unwrap().is_dir() {
+                    true => pending.push(entry.path()),
+                    false => written.push(entry.path()),
+                }
+            }
+        }
+        assert_eq!(written, vec![path]);
+    }
+
+    #[test]
+    fn signing_asks_for_the_passphrase_each_time_and_a_wrong_one_signs_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (keys, prompt, org, public) = sealed_keys(dir.path());
+        prompt.typing(&[WORDS, WORDS]);
+        let first = keys.sign(&org, &public, b"one", "x").unwrap();
+        let second = keys.sign(&org, &public, b"two", "x").unwrap();
+        assert!(public.verify(b"one", &first) && public.verify(b"two", &second));
+        assert_eq!(prompt.asked(), (1, 2), "one question for each signing");
+
+        prompt.typing(&["Tr0ub4dor", "Tr0ub4dor", "Tr0ub4dor"]);
+        let refused = keys.sign(&org, &public, b"three", "x").unwrap_err();
+        assert_eq!(refused, root_key_seal::WRONG_OR_DAMAGED);
+        assert!(
+            !refused.contains("Tr0ub4dor") && !refused.contains(WORDS),
+            "{refused}"
+        );
+        assert_eq!(
+            prompt.asked(),
+            (1, 5),
+            "asked again after each wrong one, three times in all"
+        );
+
+        prompt.typing(&["Tr0ub4dor", WORDS]);
+        let after_a_slip = keys.sign(&org, &public, b"four", "x").unwrap();
+        assert!(
+            public.verify(b"four", &after_a_slip),
+            "a wrong one is asked again"
+        );
+    }
+
+    #[test]
+    fn several_versions_in_a_run_ask_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let (keys, prompt, org, public) = sealed_keys(dir.path());
+        prompt.typing(&[WORDS]);
+        let mut signatures = vec![];
+        keys.with_signer(&org, &public, "Sign 3 changes", &mut |sign| {
+            for message in [b"a".as_slice(), b"b", b"c"] {
+                signatures.push((message.to_vec(), sign(message)?));
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert!(signatures
+            .iter()
+            .all(|(message, signature)| public.verify(message, signature)));
+        assert_eq!(prompt.asked(), (1, 1), "one question for the run");
+        prompt.typing(&["Tr0ub4dor", "Tr0ub4dor", "Tr0ub4dor"]);
+        let mut ran = false;
+        let refused = keys.with_signer(&org, &public, "x", &mut |_| {
+            ran = true;
+            Ok(())
+        });
+        assert!(
+            refused.is_err() && !ran,
+            "nothing runs when the passphrase is wrong"
+        );
+    }
+
+    #[test]
+    fn a_key_made_without_a_passphrase_asks_nothing_and_a_person_who_gives_up_leaves_no_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let prompt = Arc::new(Scripted::default());
+        let keys = FileRootKeys::new(dir.path().join("root-keys")).asking(prompt.clone());
+        let org = Id::parse("acme").unwrap();
+        let public = keys.create(&org).unwrap();
+        assert!(!keys.asks_for(&org, &public));
+        let text = fs::read_to_string(keys.path(&org, &public).unwrap()).unwrap();
+        assert!(!root_key_seal::is_sealed(&text), "a plain file, as before");
+        assert!(public.verify(b"m", &keys.sign(&org, &public, b"m", "x").unwrap()));
+        assert_eq!(
+            prompt.asked(),
+            (1, 0),
+            "asked how to keep the new key, never to sign"
+        );
+
+        let other = tempfile::tempdir().unwrap();
+        let giving_up = Scripted::keeping_new_keys_under(WORDS);
+        *giving_up.gives_up.lock().unwrap() = true;
+        let keys = FileRootKeys::new(other.path().join("root-keys")).asking(giving_up);
+        assert!(keys.create(&org).is_err());
+        assert!(
+            !other.path().join("root-keys").exists(),
+            "nothing was written"
+        );
+    }
+
+    #[test]
+    fn a_sealed_file_is_refused_where_nothing_can_ask_and_where_the_person_gives_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let (keys, prompt, org, public) = sealed_keys(dir.path());
+        let without = FileRootKeys::new(dir.path().join("root-keys"));
+        let why = without.sign(&org, &public, b"m", "x").unwrap_err();
+        assert!(
+            why.contains("passphrase") && why.contains("nothing here can ask"),
+            "{why}"
+        );
+        *prompt.gives_up.lock().unwrap() = true;
+        assert_eq!(
+            keys.sign(&org, &public, b"m", "x").unwrap_err(),
+            "no terminal"
+        );
+    }
+
+    #[test]
+    fn a_sealed_file_moved_to_another_org_or_another_name_does_not_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let (keys, prompt, org, public) = sealed_keys(dir.path());
+        let path = keys.path(&org, &public).unwrap();
+        let other = Id::parse("other").unwrap();
+        let moved = keys.path(&other, &public).unwrap();
+        fs::create_dir_all(moved.parent().unwrap()).unwrap();
+        fs::copy(&path, &moved).unwrap();
+        prompt.typing(&[WORDS, WORDS, WORDS]);
+        assert_eq!(
+            keys.sign(&other, &public, b"m", "x").unwrap_err(),
+            root_key_seal::WRONG_OR_DAMAGED,
+            "bound to the org it was made for"
+        );
+        let stranger = AccountKey::generate().public();
+        let renamed = keys.path(&org, &stranger).unwrap();
+        fs::copy(&path, &renamed).unwrap();
+        prompt.typing(&[WORDS, WORDS, WORDS]);
+        assert!(
+            keys.sign(&org, &stranger, b"m", "x").is_err(),
+            "bound to the key it was made for, and it does not hold the stranger's key"
+        );
+    }
 
     #[test]
     fn the_directory_comes_from_an_absolute_config_or_home_and_never_from_nothing() {
@@ -172,6 +527,7 @@ mod tests {
     fn without_a_directory_nothing_is_held_and_making_or_using_a_key_says_why() {
         let keys = FileRootKeys {
             dir: dir_from(None, None),
+            passphrases: None,
         };
         let org = Id::parse("acme").unwrap();
         let key = AccountKey::generate().public();

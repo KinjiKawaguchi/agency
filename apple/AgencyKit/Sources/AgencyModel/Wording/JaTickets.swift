@@ -6,7 +6,7 @@ extension Ja {
     /// 優先度, 後回し.
     public enum Tickets {
         public static let title = "チケット"
-        public static let lead = "組織のすべてのエピックとその子チケット、どのエピックにも属さないチケットを、各チームのハーネスがボードから読んだとおりに表示します。作業を配る順である優先度の順に並びます。"
+        public static let lead = "組織のすべてのエピックとその子チケット、どのエピックにも属さないチケットを、各チームがボードから読んだとおりに表示します。作業を配る順である優先度の順に並びます。"
         public static let empty = "チケットを返したチームはありません。"
         public static let epics = "エピック"
         public static let withoutEpic = "エピックに属さないチケット"

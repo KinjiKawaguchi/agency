@@ -9,6 +9,8 @@ struct OrgChartRowView: View {
     let row: OrgChartRow
     /// The screens linked from the box of the team the chart is focused on; `nil` offers none.
     var screenLinks: ChartScreenLinks?
+    /// The org the chart is of; the focused team's links need it.
+    var org: String?
     /// Roots the chart at the node of a row that is one.
     var onGo: ((ChartTarget) -> Void)?
 
@@ -47,7 +49,7 @@ struct OrgChartRowView: View {
     private func focusedTeam(_ node: TeamNode) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             TeamBox(node: node, onOpen: nil)
-            if let screenLinks { ChartScreenLinksView(links: screenLinks) }
+            if let screenLinks, let org { ChartScreenLinksView(links: screenLinks, scope: TeamScope(org: org, team: node.place.id)) }
         }
     }
 

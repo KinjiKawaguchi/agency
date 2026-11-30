@@ -329,6 +329,14 @@ impl Node {
         self.ports.notifier.as_ref()
     }
 
+    /// Whether signing with the org's current root key asks for something that only a person can give (a keychain's
+    /// presence, a passphrase typed at the terminal). False for an org this node holds no root key of.
+    pub fn root_key_asks(&self, org: &Id) -> bool {
+        self.store()
+            .load_org(org)
+            .is_some_and(|doc| self.root_keys().asks_for(org, &doc.body.root.public_key))
+    }
+
     pub(crate) fn root_keys(&self) -> &dyn RootKeys {
         self.ports.root_keys.as_ref()
     }
@@ -423,7 +431,7 @@ impl Node {
         let hosted = self.config().hosted(org, team).cloned()?;
         let is_listed = self
             .store()
-            .load_org(org)
+            .load_org_shared(org)
             .is_none_or(|doc| doc.body.team(team).is_some());
         is_listed.then_some(hosted)
     }

@@ -205,6 +205,16 @@ pub fn payload(notice: &Notice) -> Value {
             ),
             json!({ "detail": label.as_deref().map(cut) }),
         ),
+        NoticeKind::TeamNode {
+            org,
+            team,
+            label,
+            teams,
+            is_back,
+        } => (
+            crate::apns::team_node_facts(org, team, *teams, *is_back),
+            json!({ "detail": label.as_deref().map(cut) }),
+        ),
     };
     let mut message = json!({ "agency": agency, "badge": notice.badge });
     if let (Some(all), Some(extra)) = (message.as_object_mut(), text.as_object()) {

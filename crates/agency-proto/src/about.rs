@@ -207,6 +207,7 @@ capabilities! {
     UnitKeys "unitKeys" "A unit's own key (`root.delegations`) and the org's sequencer key (`root.sequencer`): a version signed by a unit's key for the changes below its unit, and marked by the root's node.";
     AppliedDecisions "appliedDecisions" "The lasting record of the decisions a team's node applied, for the owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints.";
     FundingReads "fundingReads" "A node's funding for the accounts its owner lets read it: `GET /fed/v1/orgs/<org>/funding`.";
+    TeamNodeNotices "teamNodeNotices" "The push kind `teamNode`: a team node that has not answered for 24 hours, and the same node answering again.";
 }
 
 impl Capability {
