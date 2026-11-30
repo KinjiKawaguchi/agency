@@ -374,6 +374,11 @@ impl TeamRuntime for TimedRuntime {
         self.call("runtime view", self.inner.view(team)).await
     }
 
+    async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.call("runtime view", self.inner.view_with_team_turn(team))
+            .await
+    }
+
     async fn decide(
         &self,
         team: &HostedTeam,

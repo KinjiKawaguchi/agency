@@ -8,7 +8,8 @@ use agency_proto::agent_tools::{
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::view::{
-    AnswerWith, EpicForecast, PersonStatus, Request, RequestKind, RequestOption, ThreadMessage,
+    AnswerWith, EpicForecast, PersonStatus, Request, RequestKind, RequestOption, RequestTurn,
+    ThreadMessage,
 };
 use agency_proto::{clock, EnvelopeKind, Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
 use async_trait::async_trait;
@@ -116,12 +117,74 @@ fn question(id: &str, title: &str, to: Option<&String>, at: &Timestamp) -> Reque
             kind: EnvelopeKind::Answer,
             target: id.to_owned(),
         },
+        waiting: None,
     }
+}
+
+/// An answer to a request an agent filed, as the harness takes one: it goes into the thread and the turn becomes the
+/// team's. The request stays open, a comment (text and no choice on a request with options) and a choice alike;
+/// closing it is the team's. `false` when the decision is no answer to such a request.
+fn answered_asked(state: &mut MemoryRuntimeState, decision: &RuntimeDecision) -> bool {
+    if decision.kind != EnvelopeKind::Answer {
+        return false;
+    }
+    let Some(request) = state.asked.iter_mut().find(|one| one.id == decision.target) else {
+        return false;
+    };
+    request
+        .thread
+        .get_or_insert_with(Vec::new)
+        .push(ThreadMessage {
+            from: decision
+                .by_participant
+                .clone()
+                .unwrap_or_else(|| "owner".into()),
+            text: decision.payload.text.clone(),
+            choice: decision.payload.choice.clone(),
+            by: Some(decision.by.clone()),
+            at: memory_time(),
+        });
+    request.waiting = Some(RequestTurn::Team);
+    true
 }
 
 /// The time every answer of the memory runtime carries.
 fn memory_time() -> Timestamp {
     Timestamp::parse("2026-01-01T00:00:00Z").expect("a valid time")
+}
+
+/// The entry of the conversation feed a `talkReply` makes, as a harness puts it there for the node to read back: a
+/// `reply` answering the message, or a `held` one with no text. Only for a message this runtime was handed, whose
+/// writer it knows; it comes after the feed's last entry.
+fn talk_reply_entry(
+    state: &MemoryRuntimeState,
+    from: &str,
+    reply: &AgentTalkReply,
+    held: bool,
+) -> Option<agency_proto::conversation::ConversationEntry> {
+    use agency_proto::conversation::{ConversationEntry, ConversationEntryKind};
+    let message = state
+        .messages
+        .iter()
+        .find(|message| message.signed.body.id == reply.in_reply_to)?;
+    let at = state
+        .conversation
+        .last()
+        .map_or_else(memory_time, |last| last.at.clone());
+    Some(ConversationEntry {
+        id: format!("talk-reply-{}", state.conversation.len() + 1),
+        at,
+        kind: if held {
+            ConversationEntryKind::Held
+        } else {
+            ConversationEntryKind::Reply
+        },
+        member: message.by.clone(),
+        participant: from.to_owned(),
+        message: None,
+        in_reply_to: vec![reply.in_reply_to.clone()],
+        text: (!held).then(|| reply.text.clone()),
+    })
 }
 
 /// Whether the agent ops are taken: a runtime that lists none answers 404, and a set refusal is answered instead.
@@ -168,6 +231,7 @@ fn asked_request(id: &str, from: &str, ask: Ask) -> Request {
             kind: EnvelopeKind::Answer,
             target: id.to_owned(),
         },
+        waiting: Some(RequestTurn::Owner),
     }
 }
 
@@ -184,9 +248,9 @@ fn pending_decision(item: &str, title: &str, to: Option<&String>, at: &Timestamp
     }
 }
 
-#[async_trait]
-impl TeamRuntime for MemoryRuntime {
-    async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+impl MemoryRuntime {
+    /// The view, with the requests whose turn is the team's only when `with_team_turn`, as a harness lists them.
+    fn team_view(&self, team: &HostedTeam, with_team_turn: bool) -> Result<TeamView, RuntimeError> {
         let state = self.0.lock().map_err(|_| poisoned())?;
         let at = Timestamp::parse("2026-01-01T00:00:00Z").map_err(|error| RuntimeError {
             status: 503,
@@ -200,10 +264,12 @@ impl TeamRuntime for MemoryRuntime {
             .pending
             .iter()
             .map(|(item, title)| pending_decision(item, title, state.to.get(item), &at));
-        let requests = questions
-            .chain(pending)
-            .chain(state.asked.iter().cloned())
-            .collect();
+        let asked = state
+            .asked
+            .iter()
+            .filter(|one| with_team_turn || one.waits_for_addressee())
+            .cloned();
+        let requests = questions.chain(pending).chain(asked).collect();
         Ok(TeamView {
             org: team.org.clone(),
             team: team.team.clone(),
@@ -214,6 +280,17 @@ impl TeamRuntime for MemoryRuntime {
             work: vec![],
             epics: state.epics.clone(),
         })
+    }
+}
+
+#[async_trait]
+impl TeamRuntime for MemoryRuntime {
+    async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.team_view(team, false)
+    }
+
+    async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.team_view(team, true)
     }
 
     async fn prioritize(
@@ -280,6 +357,8 @@ impl TeamRuntime for MemoryRuntime {
                 by: None,
                 at: memory_time(),
             });
+        // The author's reply gives the turn back to the addressee, as `scrum request reply` does.
+        request.waiting = Some(RequestTurn::Owner);
         Ok(())
     }
 
@@ -293,6 +372,9 @@ impl TeamRuntime for MemoryRuntime {
         state.agent_calls.push((TALK_REPLY_OP.into(), from.into()));
         agent_op_allowed(&state, TALK_REPLY_OP)?;
         let held = state.holds_talk_replies;
+        if let Some(entry) = talk_reply_entry(&state, from, &reply, held) {
+            state.conversation.push(entry);
+        }
         state
             .talk_replies
             .push((reply.in_reply_to, from.to_owned(), reply.text));
@@ -356,6 +438,10 @@ impl TeamRuntime for MemoryRuntime {
         decision: RuntimeDecision,
     ) -> Result<(), RuntimeError> {
         let mut state = self.0.lock().map_err(|_| poisoned())?;
+        if answered_asked(&mut state, &decision) {
+            state.applied.push(decision);
+            return Ok(());
+        }
         let waiting = match decision.kind {
             EnvelopeKind::Answer => &state.requests,
             EnvelopeKind::Judge => &state.pending,

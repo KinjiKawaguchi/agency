@@ -70,9 +70,38 @@ struct NotificationPreferencesTests {
 
     @Test("a name that is not known is dropped, and the others are kept")
     func unknownNames() throws {
-        let text = #"{"banners":["request","teleport"],"pushes":["decision","fax"]}"#
+        let text = #"{"banners":["request","teleport"],"pushes":["decision","fax"],"offeredPushes":["request","device","decision","reply","teamNode","fax"]}"#
         let value = try JSONDecoder().decode(NotificationPreferences.self, from: Data(text.utf8))
         #expect(value == NotificationPreferences(bannerKinds: [.request], pushKinds: [.decision]))
+    }
+
+    @Test("the push kinds the app offered are written with the choices")
+    func writesWhatWasOffered() throws {
+        let data = try JSONEncoder().encode(NotificationPreferences(bannerKinds: [], pushKinds: [.request]))
+        #expect(String(decoding: data, as: UTF8.self).contains(#""offeredPushes":["request","device","decision","reply","teamNode"]"#))
+    }
+
+    @Test("a kind the app never offered to this owner is on, and one the owner turned off stays off, after a save and a read")
+    func newKindsStartOn() throws {
+        // Written by an app that knew three kinds, with the owner's device switch off.
+        let text = #"{"banners":["request"],"pushes":["request","decision"],"offeredPushes":["request","device","decision"]}"#
+        let value = try JSONDecoder().decode(NotificationPreferences.self, from: Data(text.utf8))
+        #expect(value.pushKinds == [.request, .decision, .reply, .teamNode], "reply and teamNode were never offered: on; device was turned off: off")
+        let again = try JSONDecoder().decode(NotificationPreferences.self, from: JSONEncoder().encode(value))
+        #expect(again == value)
+        var turnedOff = value
+        turnedOff.pushKinds.remove(.teamNode)
+        #expect(try JSONDecoder().decode(NotificationPreferences.self, from: JSONEncoder().encode(turnedOff)).pushKinds == [.request, .decision, .reply], "now that it was offered, off stays off")
+    }
+
+    @Test("a value written before the offered kinds were written has the three kinds of its time: reply and teamNode start on, a switch it holds stays")
+    func theFirstFormat() throws {
+        let text = #"{"banners":["request","device"],"pushes":["request","decision"]}"#
+        let value = try JSONDecoder().decode(NotificationPreferences.self, from: Data(text.utf8))
+        #expect(value.bannerKinds == [.request, .device])
+        #expect(value.pushKinds == [.request, .decision, .reply, .teamNode], "device was off in it and stays off")
+        let none = try JSONDecoder().decode(NotificationPreferences.self, from: Data(#"{"banners":[],"pushes":[]}"#.utf8))
+        #expect(none.pushKinds == [.reply, .teamNode], "every kind it could name is off")
     }
 
     @Test("a stored value that is not readable is an error, not 'everything off'")

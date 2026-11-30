@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import type { ApiClient } from '../api/client'
-import { type BrowserSupport, type PushDelivery, browserLabel, deliveryOf, isMadeWith, isWebPushOffered, keyBytes, subscriptionInput } from './webPush'
+import { type BrowserSupport, type NodeTakes, type PushDelivery, browserLabel, deliveryOf, isMadeWith, isWebPushOffered, keyBytes, subscriptionInput } from './webPush'
 
 /**
  * Where Web Push stands in this browser, for the Devices screen. `unsupported` (this browser has none, or it is an
@@ -53,12 +53,16 @@ const PUSH_DEVICE = 'pushDevice'
 /** The capability of a node that takes messages for agents and tells their replies. A node without it refuses the kind `reply`. */
 const AGENT_MESSAGES = 'agentMessages'
 
-/** What a registration may say that depends on the node: the device it names (`pushDevice`), and whether it asks to hear replies (`agentMessages`). */
-async function whatTheNodeTakes(api: Api, device: string | undefined): Promise<{ device: string | undefined; hearsReplies: boolean }> {
+/** The capability of a node that tells a team's node gone for 24 hours, and back. A node without it refuses the kind `teamNode`. */
+const TEAM_NODE_NOTICES = 'teamNodeNotices'
+
+/** What a registration may say that depends on the node: the device it names (`pushDevice`), whether it asks to hear replies (`agentMessages`), and whether it asks to hear of a team's node (`teamNodeNotices`). */
+async function whatTheNodeTakes(api: Api, device: string | undefined): Promise<NodeTakes> {
   const about = await api.about().catch(() => undefined)
   return {
     device: device !== undefined && about?.capabilities.includes(PUSH_DEVICE) === true ? device : undefined,
     hearsReplies: about?.capabilities.includes(AGENT_MESSAGES) === true,
+    hearsTeamNodes: about?.capabilities.includes(TEAM_NODE_NOTICES) === true,
   }
 }
 
@@ -68,7 +72,7 @@ const failed = (error: unknown): WebPushState => ({ kind: 'failed', message: err
 async function stateWithSubscription(api: Api, browser: WebPushBrowser, subscription: PushSubscription, key: Uint8Array, device: string | undefined): Promise<WebPushState> {
   if (!isMadeWith(subscription.options.applicationServerKey, key)) return { kind: 'stale' }
   const takes = await whatTheNodeTakes(api, device)
-  const input = subscriptionInput(subscription.toJSON(), browserLabel(browser.support().userAgent), takes.device, takes.hearsReplies)
+  const input = subscriptionInput(subscription.toJSON(), browserLabel(browser.support().userAgent), takes)
   if (input === undefined) return { kind: 'stale' }
   const registered = await api.registerPushSubscription(input)
   // `id` is the node's name for this browser's registration: the list of where notices are sent says which row is this browser's by it.

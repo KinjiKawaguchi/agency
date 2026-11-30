@@ -66,20 +66,28 @@ public struct NotificationPreferences: Equatable, Sendable {
 }
 
 extension NotificationPreferences: Codable {
-    private enum CodingKeys: String, CodingKey { case banners, pushes }
+    private enum CodingKeys: String, CodingKey { case banners, pushes, offeredPushes }
 
-    /// Names are stored, not positions, so a name that is no longer known is dropped and the rest are kept.
+    /// The push kinds that existed when the choices were first written, which is all a value stored without `offeredPushes` can have been
+    /// shown: a kind added since was never offered to that owner, so it starts on for them as it does for a new one.
+    private static let pushKindsOfTheFirstFormat: Set<PushKind> = [.request, .device, .decision]
+
+    /// Names are stored, not positions, so a name that is no longer known is dropped and the rest are kept. A push kind that the stored value
+    /// never offered (it is not in `offeredPushes`) is on, and one that was offered and is not in `pushes` is off: the owner turned it off.
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let banners = try values.decode([String].self, forKey: .banners)
         let pushes = try values.decode([String].self, forKey: .pushes)
+        let offered = try values.decodeIfPresent([String].self, forKey: .offeredPushes)
+            .map { names in Set(PushKind.allCases.filter { names.contains($0.rawValue) }) } ?? Self.pushKindsOfTheFirstFormat
         bannerKinds = Set(EventKind.allCases.filter { banners.contains($0.name) })
-        pushKinds = Set(PushKind.allCases.filter { pushes.contains($0.rawValue) })
+        pushKinds = Set(PushKind.allCases.filter { pushes.contains($0.rawValue) || !offered.contains($0) })
     }
 
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(EventKind.allCases.filter(bannerKinds.contains).map(\.name), forKey: .banners)
         try values.encode(pushEventNames, forKey: .pushes)
+        try values.encode(PushKind.allCases.map(\.rawValue), forKey: .offeredPushes)
     }
 }

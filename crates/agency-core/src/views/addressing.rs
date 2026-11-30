@@ -296,6 +296,7 @@ mod tests {
                 kind: agency_proto::EnvelopeKind::Answer,
                 target: "r-1".into(),
             },
+            waiting: None,
         }
     }
 

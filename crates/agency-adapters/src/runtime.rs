@@ -25,7 +25,7 @@ use agency_proto::runtime::{
 };
 use agency_proto::talk_settings::TALK_SETTINGS_OP;
 use agency_proto::tickets::Tickets;
-use agency_proto::view::LeftOut;
+use agency_proto::view::{LeftOut, Request};
 use agency_proto::{
     Id, RuntimeCall, RuntimeDecision, RuntimeRequest, RuntimeResponse, TeamView, Timestamp,
     TokenUsage, RUNTIME_VERSION,
@@ -333,7 +333,11 @@ impl Inner {
     async fn run_view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         let result = async {
             self.ensure_described(team).await?;
-            let view: TeamView = call(&team.runtime, &request(team, RuntimeCall::View)).await?;
+            let view: TeamView = call(
+                &team.runtime,
+                &request(team, RuntimeCall::View { team_turn: true }),
+            )
+            .await?;
             let (view, left_out) = check_view(view, &team.org, &team.team)
                 .map_err(|message| unavailable(format!("the team runtime {message}")))?;
             self.note_left_out(team, &left_out);
@@ -486,6 +490,19 @@ impl Inner {
     }
 }
 
+/// `view` without the requests whose turn is the team's: what every reader but an agent's tools reads, so that an
+/// answered request leaves the owner's inbox, the desk and the push as it did before runtimes listed both turns.
+fn addressees_turn(view: TeamView) -> TeamView {
+    TeamView {
+        requests: view
+            .requests
+            .into_iter()
+            .filter(Request::waits_for_addressee)
+            .collect(),
+        ..view
+    }
+}
+
 fn view_run(inner: &Arc<Inner>, team: &HostedTeam) -> Run<TeamView> {
     let (inner, team) = (inner.clone(), team.clone());
     Arc::new(move || {
@@ -528,6 +545,12 @@ impl TeamRuntime for CommandRuntime {
     /// The team's TeamView, from memory when there is a usable one (see `Swr`). A view of another team is
     /// refused.
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.view_with_team_turn(team).await.map(addressees_turn)
+    }
+
+    /// The view as the runtime answered it, asked with `teamTurn`: the one kept, which `view` cuts to the
+    /// addressee's turn for every other reader.
+    async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.inner
             .views
             .get(team, view_run(&self.inner, team))

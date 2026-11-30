@@ -3,6 +3,7 @@ import type { AnswerWith } from "./AnswerWith.js";
 import type { Explanation } from "./Explanation.js";
 import type { RequestKind } from "./RequestKind.js";
 import type { RequestOption } from "./RequestOption.js";
+import type { RequestTurn } from "./RequestTurn.js";
 import type { ThreadMessage } from "./ThreadMessage.js";
 import type { Timestamp } from "./Timestamp.js";
 
@@ -47,4 +48,9 @@ explanation?: Explanation,
 /**
  * The decision envelope that answers this request.
  */
-answerWith: AnswerWith, };
+answerWith: AnswerWith, 
+/**
+ * Whose turn it is (see "Whose turn" in protocol.md): absent for the addressee's, as every view of a runtime that
+ * does not say so is read. A runtime lists the team's turn only when the node asks with `teamTurn`.
+ */
+waiting?: RequestTurn, };
