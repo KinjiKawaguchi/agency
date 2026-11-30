@@ -8,6 +8,7 @@ pub mod access;
 mod activity_window;
 pub mod apns;
 pub mod attempts;
+mod audit_files;
 pub mod budget;
 pub mod client_api;
 mod conversation_files;

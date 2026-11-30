@@ -120,6 +120,10 @@ mod tests {
                 ),
                 ("GET /api/orgs/{org}/outcomes/readings".to_owned(), numbers),
                 (
+                    "GET /api/orgs/{org}/teams/{team}/applied-decisions".to_owned(),
+                    "only the node's owner may read a team's decision record"
+                ),
+                (
                     "GET /api/orgs/{org}/teams/{team}/conversations/{target}".to_owned(),
                     talks
                 ),

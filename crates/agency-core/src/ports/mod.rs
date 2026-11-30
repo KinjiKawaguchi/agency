@@ -17,10 +17,10 @@ pub use peers::{DefinitionAccess, PeerError, Peers, ViewRead};
 pub use runtime::TeamRuntime;
 pub use sources::{DeliveryError, DeliverySource, FundingSource, STILL_BEING_READ};
 pub use store::{
-    AboutStore, AppliedLog, BoundReaderStore, ClaimStore, ClientsSeenStore, ConversationStore,
-    DecisionLogStore, DeviceRequestStore, GuestStore, InviteStore, OrgStore, OutboxBell,
-    OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore, PushStore, ReplicaStore,
-    ShipLedger, ShipRecord, Store,
+    AboutStore, AppliedLog, AuditStore, BoundReaderStore, ClaimStore, ClientsSeenStore,
+    ConversationStore, DecisionLogStore, DeviceRequestStore, GuestStore, InviteStore, OrgStore,
+    OutboxBell, OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore, PushStore,
+    ReplicaStore, ShipLedger, ShipRecord, Store,
 };
 
 pub trait Clock: Send + Sync {

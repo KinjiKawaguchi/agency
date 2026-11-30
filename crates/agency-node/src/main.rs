@@ -5,6 +5,7 @@ mod audit_cli;
 mod budget_cli;
 mod claim_cli;
 mod decide_cli;
+mod decisions_cli;
 mod dept_cli;
 mod device_cli;
 mod directory_cli;
@@ -116,6 +117,7 @@ enum Command {
     Join(invite_cli::Join),
     DeviceAdd(device_cli::DeviceAdd),
     Decide(decide_cli::Decide),
+    Decisions(decisions_cli::Decisions),
     /// Re-reads the replicas once and retries the outbox once
     Sync,
     /// Shows this node: its account, orgs, hosted teams, and outbox
@@ -212,6 +214,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::SeatSet(args) => seat_cli::seat_set(&node, args)?,
         Command::SeatRemove(args) => seat_cli::seat_remove(&node, args)?,
         Command::Audit(args) => audit_cli::audit(&node, args)?,
+        Command::Decisions(args) => decisions_cli::decisions(&node, args)?,
         Command::MemberRemove(args) => member_cli::member_remove(&node, args)?,
         Command::MemberSet(args) => member_cli::member_set(&node, args)?,
         Command::GuestRemove(args) => member_cli::guest_remove(&node, args)?,

@@ -196,6 +196,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
     data.ensure_format()?;
     config.logging.check().map_err(anyhow::Error::msg)?;
     config.metrics.check().map_err(anyhow::Error::msg)?;
+    config.audit.check().map_err(anyhow::Error::msg)?;
     check_sign_in(&config).map_err(anyhow::Error::msg)?;
     config
         .outcomes
