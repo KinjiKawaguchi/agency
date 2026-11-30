@@ -557,3 +557,34 @@ async fn turning_keep_text_off_leaves_the_text_already_written_until_its_day_is_
     assert_eq!(written[0]["text"], "Ship it.", "the earlier day keeps it");
     assert!(written[1].get("text").is_none() && written[1].get("choice").is_none());
 }
+
+#[tokio::test]
+async fn a_pass_that_cannot_drop_a_day_says_so_in_the_log_and_leaves_the_day_for_the_next() {
+    let (alice, _) = alice().await;
+    alice
+        .node
+        .update_config(|config| config.audit.keep_days = 1)
+        .unwrap();
+    let key = device(&alice).await;
+    accept(&alice, signed_answer(&alice, &key, "r-1", "a"))
+        .await
+        .unwrap();
+    alice.clock.advance(Duration::days(3));
+    // A directory in the day file's place: a delete of it fails for anyone, root included.
+    let day = team_dir(&alice).join(&day_files(&alice)[0]);
+    std::fs::remove_file(&day).unwrap();
+    std::fs::create_dir(&day).unwrap();
+
+    agency_node::background::prune_audit(alice.node.clone(), alice.logger()).await;
+
+    let log = std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl")).unwrap();
+    assert!(
+        log.contains("dropping the old days of the decision record failed"),
+        "{log}"
+    );
+    assert_eq!(
+        day_files(&alice).len(),
+        1,
+        "the day waits for the next pass"
+    );
+}

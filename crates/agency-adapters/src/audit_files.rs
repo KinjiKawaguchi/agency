@@ -230,4 +230,36 @@ mod tests {
             "a link is not followed"
         );
     }
+
+    /// A directory named for a day: the one thing `remove_file` refuses whoever runs the test, root included.
+    fn undeletable_day(record: &Path, org: &str, team: &str) {
+        fs::create_dir_all(record.join(org).join(team).join("2020-01-01.jsonl")).unwrap();
+    }
+
+    #[test]
+    fn a_pass_that_cannot_delete_a_day_tries_the_others_and_returns_the_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path().join("node"));
+        let record = dir.path().join("node").join(AUDIT);
+        undeletable_day(&record, "acme", "app");
+        write(&record.join("acme").join("web").join("2020-01-01.jsonl"));
+        write(&record.join("acme").join("zed").join("2020-01-01.jsonl"));
+
+        let result = data.prune_applied(30, "2026-11-30T00:00:00Z");
+
+        assert!(
+            result.is_err(),
+            "the day that could not be deleted is the error"
+        );
+        for team in ["web", "zed"] {
+            assert!(
+                !record
+                    .join("acme")
+                    .join(team)
+                    .join("2020-01-01.jsonl")
+                    .exists(),
+                "{team}'s day is deleted all the same, whichever side of the failure it is on"
+            );
+        }
+    }
 }
