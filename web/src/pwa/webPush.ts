@@ -1,4 +1,4 @@
-import type { PushFailure, PushSubscription as NodeSubscription, PushSubscriptionInput } from '../api/clientApi'
+import type { PushEvent, PushFailure, PushSubscription as NodeSubscription, PushSubscriptionInput } from '../api/clientApi'
 
 /** What the browser has for Web Push. A page opened over plain http, with no worker, or on an iPhone or iPad has none that the app offers. */
 export interface BrowserSupport {
@@ -64,11 +64,23 @@ export function browserLabel(userAgent: string): string {
 /** What the node takes, from the browser's subscription; nothing when it lacks what a message is encrypted to. */
 // `events` is what this browser asks the node to tell it: a request that waits, and a change that waits for the root key's
 // signature (a recovery is told to everyone). Without it the node tells a request only, and the owner would not hear of a held change.
-// An agent's reply (`reply`) is asked for only of a node that lists `agentMessages` (`hearsReplies`): an older node refuses a kind it does not know (400).
-export function subscriptionInput(subscription: PushSubscriptionJSON, label: string, device?: string, hearsReplies = false): PushSubscriptionInput | undefined {
+// A kind that a node may not know is asked for only of a node that lists what takes it, as an older node refuses a kind it does not know (400): an agent's
+// reply (`reply`) of one that lists `agentMessages` (`hearsReplies`), and a team's node that is gone or back (`teamNode`) of one that lists `teamNodeNotices`.
+export function subscriptionInput(subscription: PushSubscriptionJSON, label: string, takes: NodeTakes = {}): PushSubscriptionInput | undefined {
   const { endpoint, keys } = subscription
   if (endpoint === undefined || keys?.p256dh === undefined || keys.auth === undefined) return undefined
-  return { endpoint, p256dh: keys.p256dh, auth: keys.auth, label, events: hearsReplies ? ['request', 'root', 'reply'] : ['request', 'root'], ...(device === undefined ? {} : { device }) }
+  const events: PushEvent[] = ['request', 'root', ...(takes.hearsReplies === true ? (['reply'] as const) : []), ...(takes.hearsTeamNodes === true ? (['teamNode'] as const) : [])]
+  return { endpoint, p256dh: keys.p256dh, auth: keys.auth, label, events, ...(takes.device === undefined ? {} : { device: takes.device }) }
+}
+
+/** What a registration may say that depends on the node it is made at, as the node's `about` lists it. */
+export interface NodeTakes {
+  /** The id of this account's device the registration belongs to (the node lists `pushDevice`). */
+  device?: string | undefined
+  /** The node takes the kind `reply` (it lists `agentMessages`). */
+  hearsReplies?: boolean
+  /** The node takes the kind `teamNode` (it lists `teamNodeNotices`). */
+  hearsTeamNodes?: boolean
 }
 
 /**
