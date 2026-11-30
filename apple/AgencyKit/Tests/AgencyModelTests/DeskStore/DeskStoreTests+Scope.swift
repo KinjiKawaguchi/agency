@@ -103,7 +103,7 @@ extension DeskStoreTests {
         source.hold(team: "web")
         let store = makeStore()
         let reading = Task { await store.refresh() }
-        while !(source.isHoldingTeam && !store.teams.isEmpty) { await Task.yield() }
+        await waitUntil { source.isHoldingTeam && !store.teams.isEmpty }
         let web = TeamScope(org: "acme", team: "web")
         let app = TeamScope(org: "acme", team: "app")
         #expect(store.hasAnswer && !store.hasAnswered, "the pile is drawn when a team has answered, and the read is not over")

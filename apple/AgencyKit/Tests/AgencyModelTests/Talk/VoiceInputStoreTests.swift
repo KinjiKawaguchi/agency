@@ -262,7 +262,7 @@ struct VoiceInputStoreTests {
         speech.holdPermission()
         let (voice, _) = make(speech)
         let pressing = Task { await voice.press() }
-        for _ in 0..<1000 where !speech.isAsking { await Task.yield() }
+        await waitUntil { speech.isAsking }
         #expect(voice.state == .asking)
         voice.leave()
         #expect(voice.state == .idle)
@@ -279,10 +279,10 @@ struct VoiceInputStoreTests {
         speech.holdPermission(2)
         let (voice, _) = make(speech)
         let first = Task { await voice.press() }
-        for _ in 0..<1000 where speech.questionsWaiting < 1 { await Task.yield() }
+        await waitUntil { speech.questionsWaiting >= 1 }
         voice.leave()
         let second = Task { await voice.press() }
-        for _ in 0..<1000 where speech.questionsWaiting < 2 { await Task.yield() }
+        await waitUntil { speech.questionsWaiting >= 2 }
         #expect(voice.state == .asking)
         speech.answerPermission()
         await first.value
@@ -298,7 +298,7 @@ struct VoiceInputStoreTests {
         speech.holdPermission()
         let (voice, page) = make(speech)
         let pressing = Task { await voice.press() }
-        for _ in 0..<1000 where !speech.isAsking { await Task.yield() }
+        await waitUntil { speech.isAsking }
         page.isBusy = true
         speech.answerPermission()
         await pressing.value
