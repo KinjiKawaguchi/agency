@@ -21,7 +21,7 @@ struct TicketsPageGuardTests {
         ("if section.isFolded { DisclosureGroup(section.foldedTitle, isExpanded: isOpen(section.group, in: $openLooseGroups)) { looseLines(section.openLines) }", "more than a hundred open tickets of a group are folded to their count"),
         ("else if !section.openLines.isEmpty { looseLines(section.openLines) }", "fewer are drawn as they are"),
         ("if !section.doneLines.isEmpty { DisclosureGroup(section.doneTitle, isExpanded: isOpen(section.group, in: $openDoneGroups)) { looseLines(section.doneLines) }", "the done tickets of a group are apart, folded to their count"),
-        ("if section.isFolded { DisclosureGroup(section.foldedTitle, isExpanded: isOpen(section.group, in: $openEpicGroups))", "a long group of epics is folded to its count"),
+        ("if section.isFolded { DisclosureGroup(section.foldedTitle, isExpanded: isOpen(section.group, in: $openEpicGroups)) { LazyVStack(alignment: .leading, spacing: Theme.spacing) { ForEach(section.lines) { EpicView(epic: $0, store: store) } } }", "a long group of epics is folded to its count, and its rows are built as they come on screen"),
         ("fileprivate func looseLines(_ lines: [TicketLine]) -> some View { LazyVStack(alignment: .leading, spacing: 8) { ForEach(lines) { TicketView(ticket: $0, store: store) } } .card() }", "the rows are built as they come on screen"),
     ]
 
@@ -43,7 +43,8 @@ struct TicketsPageGuardTests {
     func scanSees() {
         let complete = Self.required.map(\.code).joined(separator: " ")
         #expect(Self.problems(in: complete).isEmpty)
-        #expect(Self.problems(in: complete.replacingOccurrences(of: "LazyVStack(", with: "VStack(")).count == 1)
+        let lazy = Self.required.filter { $0.code.contains("LazyVStack(") }.count
+        #expect(lazy == 2 && Self.problems(in: complete.replacingOccurrences(of: "LazyVStack(", with: "VStack(")).count == lazy, "each of the two lazy stacks is a line")
         #expect(Self.problems(in: complete + " TicketsScreenContent(org)").count == 1)
         #expect(Self.problems(in: TicketsScreenGuardTests.code("// \(complete)")).count == Self.required.count)
     }
