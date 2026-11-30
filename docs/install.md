@@ -882,7 +882,7 @@ An agent of a team on this node can ask you things, read your answers, and answe
 
   A request it files is in your inbox on the web and on the phone like any other.
 - **The harness.** The node makes the writes through the team's runtime, which must list `ask`, `reply` and `talkReply` in `describe`. Until it does, the tools say the harness does not take them yet.
-- **This machine only.** It calls the node over loopback, where every process of this machine is you, the node's owner. So `--as` names the agent and is not a password. The node keeps agents apart from each other's requests and messages, but it does not keep a process of this machine away from your own routes. Run here only agents you would let act as you.
+- **This machine only.** It calls the node over loopback, where every process of this machine is you, the node's owner. On a node behind Access or another sign-in, a process of this machine still writes nothing as you: it can act as an agent through these tools, and never as the owner. So `--as` names the agent and is not a password. The node keeps agents apart from each other's requests and messages, but it does not keep a process of this machine away from your own routes. Run here only agents you would let act as you.
 - **Not where local clients are refused.** A node with `"localClients": false` (see above) refuses `agency mcp`: the agents on such a machine wait for keys of their own, a later step.
 - The node must be running, and of a release that lists `agentTools`.
 

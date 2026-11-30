@@ -62,6 +62,7 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationScreen.swift", "notice: store.missingOrgNotice,", "the evaluation says that an org it was asked for is not the account's"),
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationContent.swift", "if let notice { Text(notice)", "and draws what it says"),
         ("Shared/Shell/ShellScreen.swift", "onOpenDesk: { model.router.tab = .desk }", "the requests are the desk"),
+        ("App/Native/HomeShell.swift", "Ja.Device.label(isPad: UIDevice.current.userInterfaceIdiom == .pad)", "an iPad is listed as an iPad"),
     ]
 
     /// Lines that must not come back: a task keyed by the route it clears is cancelled by the clearing.

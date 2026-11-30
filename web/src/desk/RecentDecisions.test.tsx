@@ -4,7 +4,7 @@ import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
 import { createTestNode, decideAsTestDevice } from '../test/testDevice'
 
-const recent = async () => within(await screen.findByRole('region', { name: /Recently decided/ }))
+const recent = async () => within(await screen.findByRole('region', { name: /Recent decisions/ }))
 
 describe('recently decided', () => {
   it('lists the earlier decisions under the pile, newest first, each with where it stands', async () => {
@@ -50,9 +50,9 @@ describe('recently decided', () => {
     const user = userEvent.setup()
     renderApp({ earlierDecisions: false })
     await screen.findByRole('article')
-    expect(screen.queryByRole('region', { name: /Recently decided/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Recent decisions/ })).not.toBeInTheDocument()
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(async () => expect((await recent()).getAllByRole('listitem')).toHaveLength(1))
     const [added] = (await recent()).getAllByRole('listitem')
     expect(added).toHaveTextContent('Add a second frontend agent')
@@ -64,7 +64,7 @@ describe('recently decided', () => {
     const user = userEvent.setup()
     renderApp({ earlierDecisions: false, outcome: 'queued' })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     const [added] = (await recent()).getAllByRole('listitem')
     await waitFor(() => expect(added).toHaveTextContent('Saved, not delivered'))
     expect(added).toHaveTextContent('Not delivered yet. Next try in 5 minutes.')

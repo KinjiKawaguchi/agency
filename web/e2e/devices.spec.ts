@@ -71,14 +71,14 @@ test('asks to be added, is confirmed in the terminal, then signs a decision the 
   await expect(page.getByText(`Its id is d-${code.replaceAll('-', '')}.`)).toBeVisible()
 
   await page.getByRole('link', { name: 'Decisions' }).click()
-  await page.getByRole('article').locator('label.choice').filter({ hasText: 'Approve' }).click()
-  await page.getByRole('button', { name: 'Approve with “Approve”' }).click()
+  await page.getByRole('article').locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await page.getByRole('button', { name: 'Decide with “Approve”' }).click()
   await decisionsTaken(page, request)
 
   // The mock node checked the signature of the browser's WebCrypto key over the canonical text.
   const accepted = (await (await request.get('/__mock/envelopes')).json()) as Array<{ signer: string; body: { target: string; kind: string } }>
   expect(accepted).toMatchObject([{ signer: `d-${code.replaceAll('-', '')}`, body: { kind: 'answer', target: 'r-20261124-113000-c3d4' } }])
-  await expect(page.getByRole('region', { name: /Recently decided/ }).getByRole('listitem').first()).toContainText('Chose “Approve”.')
+  await expect(page.getByRole('region', { name: /Recent decisions/ }).getByRole('listitem').first()).toContainText('Chose “Approve”.')
 })
 
 test('confirms a second device from the first, by comparing codes', async ({ page, request, browser }) => {

@@ -1,0 +1,272 @@
+/* The open request: its title, the box to decide, and the posts newest first. */
+.inbox-item {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px 28px 28px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.desk > .inbox-item {
+  grid-area: paper;
+  position: sticky;
+  top: 72px;
+}
+
+.inbox-item-head h2 {
+  margin: 6px 0 4px;
+  font-size: 22px;
+  line-height: 1.4;
+}
+
+.inbox-item-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.inbox-kind {
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.inbox-tag.as-button {
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12px;
+}
+
+.inbox-tag.as-button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.inbox-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.inbox-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.inbox-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inbox-option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.inbox-option:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.inbox-option.is-picked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.inbox-option-key {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.inbox-option-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.inbox-option-name {
+  font-weight: 600;
+}
+
+.inbox-rec {
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.inbox-option-detail {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.inbox-note-label {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.inbox-note {
+  width: 100%;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inbox-actions .btn {
+  flex: 1 1 11em;
+  min-height: 46px;
+}
+
+.inbox-keys {
+  display: none;
+}
+
+/* The keys are for a keyboard: a wide screen with a pointer that hovers. */
+@media (min-width: 720px) and (hover: hover) {
+  .inbox-keys {
+    display: block;
+  }
+}
+
+.inbox-others {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--ink-2);
+}
+
+.inbox-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-post {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.inbox-post.is-owner {
+  background: var(--accent-soft);
+}
+
+.inbox-post.is-first {
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.inbox-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.inbox-post.is-first .inbox-who {
+  font-size: 14px;
+}
+
+.inbox-post-text {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.inbox-fold {
+  display: flex;
+  justify-content: center;
+}
+
+.inbox-fold .btn {
+  min-height: 40px;
+}
+
+.inbox-cmd {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--raised);
+  font-family: var(--mono);
+  font-size: 13px;
+  overflow-x: auto;
+}
+
+.inbox-cmd code {
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .desk > .inbox-item {
+    position: static;
+  }
+}
+
+@media (max-width: 720px) {
+  .inbox-item {
+    padding: 20px 16px 24px;
+  }
+}

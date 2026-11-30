@@ -21,16 +21,18 @@ test.afterEach(async ({ page }) => {
   expect(errors()).toEqual([])
 })
 
-test('the first screen without a device leads to adding it, and the document opens above the old decisions', async ({ page, request }) => {
+test('the first screen without a device leads to adding it, and the document opens below the list', async ({ page, request }) => {
   await resetNode(request)
   await page.goto('/desk')
   const notice = page.locator('.device-notice')
   await expect(notice).toContainText('This device is not added yet. To decide or comment, it has to be added.')
   await expect(notice.getByRole('link', { name: 'Add this device' })).toBeVisible()
 
+  // The open document comes below the inbox's list, which holds the recent decisions too.
+  await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
   const paper = await page.getByRole('article').boundingBox()
-  const recent = await page.getByRole('region', { name: /Recently decided/ }).boundingBox()
-  expect(paper?.y).toBeLessThan(recent?.y ?? 0)
+  const first = await page.locator('.inbox').getByRole('option').first().boundingBox()
+  expect(first?.y).toBeLessThan(paper?.y ?? 0)
 
   await notice.getByRole('link', { name: 'Add this device' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible()
@@ -60,9 +62,9 @@ test('a person who holds a lot of work stays inside the page, folded and unfolde
 test('an empty desk says nothing waits, with no blank paper', async ({ page, request }) => {
   await resetNode(request, { empty: true })
   await page.goto('/desk')
-  await expect(page.getByText('Nothing is waiting for you. New requests from your team show up here.')).toBeVisible()
+  await expect(page.getByText('New ones from your teams appear here.')).toBeVisible()
   await expect(page.getByRole('article')).toHaveCount(0)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nothing needs your decision right now.')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inbox')
 })
 
 for (const theme of ['light', 'dark'] as const) {
@@ -84,7 +86,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await resetNode(request, { empty: true })
     await page.goto('/desk')
-    await expect(page.getByText('Nothing is waiting for you. New requests from your team show up here.')).toBeVisible()
+    await expect(page.getByText('New ones from your teams appear here.')).toBeVisible()
     await shoot('empty-desk')
   })
 }
