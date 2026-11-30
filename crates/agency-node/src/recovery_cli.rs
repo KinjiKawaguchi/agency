@@ -215,8 +215,14 @@ fn print_started(node: &Node, org: &Id, doc: &agency_proto::org::SignedOrg) -> R
 }
 
 pub async fn root_recover(node: &Node, args: RootRecover) -> Result<()> {
-    if args.passphrase {
-        agency_node::passphrase_prompt::keep_new_keys_under_a_passphrase();
+    agency_node::passphrase_prompt::choose_for_new_key(node, args.passphrase)
+        .map_err(anyhow::Error::msg)?;
+    if !args.finish {
+        if let Some(line) =
+            agency_node::passphrase_prompt::plain_new_key_notice(node, args.passphrase)
+        {
+            println!("{line}");
+        }
     }
     let org = id(&args.org)?;
     let words = ask_words("org's")?;

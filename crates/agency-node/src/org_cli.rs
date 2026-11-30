@@ -27,12 +27,15 @@ pub struct RootRotate {
     /// Keep the new root key under a passphrase, asked for twice now and at each signing (a key kept in a file).
     #[arg(long)]
     passphrase: bool,
+    /// Keep the new root key in the clear, as a plain file: the way down from a key kept under a passphrase, which a
+    /// rotation otherwise refuses to leave without being told.
+    #[arg(long, conflicts_with = "passphrase")]
+    no_passphrase: bool,
 }
 
 pub fn org_create(node: &Node, args: OrgCreate) -> Result<()> {
-    if args.passphrase {
-        agency_node::passphrase_prompt::keep_new_keys_under_a_passphrase();
-    }
+    agency_node::passphrase_prompt::choose_for_new_key(node, args.passphrase)
+        .map_err(anyhow::Error::msg)?;
     let doc = orgs::create(node, crate::id(&args.org)?, args.label)?;
     println!("{}", created_line(&doc));
     Ok(())
@@ -49,10 +52,14 @@ fn created_line(doc: &SignedOrg) -> String {
 }
 
 pub fn root_rotate(node: &Node, args: RootRotate) -> Result<()> {
-    if args.passphrase {
-        agency_node::passphrase_prompt::keep_new_keys_under_a_passphrase();
-    }
     let org = args.org;
+    agency_node::passphrase_prompt::choose_for_rotation(
+        node,
+        &crate::id(&org)?,
+        args.passphrase,
+        args.no_passphrase,
+    )
+    .map_err(anyhow::Error::msg)?;
     let doc = orgs::rotate_root(node, &crate::id(&org)?)?;
     println!(
         "Org {org} has a new root key, fingerprint {} (version {})",

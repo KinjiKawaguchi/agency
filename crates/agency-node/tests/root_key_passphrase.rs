@@ -82,3 +82,161 @@ async fn a_root_key_that_asks_nothing_signs_a_change_at_once() {
     assert_eq!(version(&alice), before + 1);
     assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
 }
+
+// A rotation never moves a key kept under a passphrase to a plain file without being told to (RED-94), and a flag for a
+// passphrase is refused where the keychain keeps the keys.
+mod rotation {
+    use super::*;
+    use agency_adapters::files::DataDir;
+    use agency_adapters::root_key_seal::Passphrase;
+    use agency_adapters::root_keys::{FileRootKeys, Passphrases};
+    use agency_core::config::RootKeyStore;
+    use agency_node::passphrase_prompt::{
+        choose_for_new_key, choose_for_rotation, plain_new_key_notice, KEYCHAIN_REFUSAL,
+    };
+    use agency_node::{Opened, Overrides};
+    use agency_proto::Id;
+    use std::sync::{Arc, Mutex};
+
+    /// A person who keeps the keys that are made now under `new_key`, or under none, and types `typed` at a question.
+    struct Typed {
+        new_key: Mutex<Option<String>>,
+    }
+
+    impl Passphrases for Typed {
+        fn for_new_key(&self, _org: &Id) -> Result<Option<Passphrase>, String> {
+            Ok(self.new_key.lock().unwrap().clone().map(Passphrase::new))
+        }
+
+        fn to_open(&self, _org: &Id, _attempt: u8) -> Result<Passphrase, String> {
+            Ok(Passphrase::new("secret".into()))
+        }
+    }
+
+    struct Held {
+        opened: Opened,
+        keys_dir: std::path::PathBuf,
+        typed: Arc<Typed>,
+        /// Alice's node, whose data directory the other node is opened over.
+        _alice: common::Running,
+        _dir: tempfile::TempDir,
+    }
+
+    /// A node over alice's data directory whose root keys are files under a temporary directory.
+    async fn holding_files() -> Held {
+        let (alice, _) = alice().await;
+        let dir = tempfile::tempdir().unwrap();
+        let keys_dir = dir.path().join("root-keys");
+        let typed = Arc::new(Typed {
+            new_key: Mutex::new(None),
+        });
+        let keys = FileRootKeys::new(&keys_dir).asking(typed.clone());
+        let opened = agency_node::open(
+            DataDir::new(alice.data_dir()),
+            Overrides {
+                runtime: Some(common::memory_runtime().0),
+                clock: Some(Arc::new(alice.clock.clone())),
+                root_keys: Some(Arc::new(keys)),
+                ..Overrides::default()
+            },
+        )
+        .unwrap();
+        Held {
+            opened,
+            keys_dir,
+            typed,
+            _alice: alice,
+            _dir: dir,
+        }
+    }
+
+    fn make_org(held: &Held, name: &str, under: Option<&str>) -> Id {
+        *held.typed.new_key.lock().unwrap() = under.map(str::to_owned);
+        orgs::create(&held.opened.node, id(name), name.to_uppercase()).unwrap();
+        id(name)
+    }
+
+    fn files(dir: &std::path::Path) -> usize {
+        std::fs::read_dir(dir)
+            .map(|orgs| {
+                orgs.flatten()
+                    .map(|org| std::fs::read_dir(org.path()).map_or(0, |files| files.count()))
+                    .sum()
+            })
+            .unwrap_or(0)
+    }
+
+    #[tokio::test]
+    async fn a_rotation_of_a_key_kept_under_a_passphrase_is_refused_unless_it_is_told_which_way() {
+        let held = holding_files().await;
+        let beta = make_org(&held, "beta", Some("secret"));
+        let node = &held.opened.node;
+        assert!(node.root_key_asks(&beta));
+        let version = node.store().load_org(&beta).unwrap().body.version;
+        let made = files(&held.keys_dir);
+
+        let refused = choose_for_rotation(node, &beta, false, false).unwrap_err();
+        assert!(
+            refused.contains("--passphrase") && refused.contains("--no-passphrase"),
+            "{refused}"
+        );
+        assert_eq!(
+            node.store().load_org(&beta).unwrap().body.version,
+            version,
+            "no new version"
+        );
+        assert_eq!(files(&held.keys_dir), made, "no new key file");
+
+        assert!(
+            choose_for_rotation(node, &beta, true, false).is_ok(),
+            "--passphrase"
+        );
+        assert!(
+            choose_for_rotation(node, &beta, false, true).is_ok(),
+            "--no-passphrase"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_rotation_of_a_plain_key_asks_for_no_flag() {
+        let held = holding_files().await;
+        let gamma = make_org(&held, "gamma", None);
+        assert!(!held.opened.node.root_key_asks(&gamma));
+        assert!(choose_for_rotation(&held.opened.node, &gamma, false, false).is_ok());
+        assert!(choose_for_rotation(&held.opened.node, &gamma, false, true).is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_passphrase_is_refused_where_the_keychain_keeps_the_keys_and_a_plain_notice_is_for_files(
+    ) {
+        let held = holding_files().await;
+        let beta = make_org(&held, "beta", Some("secret"));
+        let node = &held.opened.node;
+        assert!(
+            plain_new_key_notice(node, false).is_some(),
+            "files, no flag"
+        );
+        assert_eq!(plain_new_key_notice(node, true), None);
+
+        node.update_config(|config| config.root_keys = RootKeyStore::Keychain)
+            .unwrap();
+        assert_eq!(
+            choose_for_new_key(node, true).unwrap_err(),
+            KEYCHAIN_REFUSAL
+        );
+        assert!(choose_for_new_key(node, false).is_ok());
+        assert_eq!(
+            choose_for_rotation(node, &beta, true, false).unwrap_err(),
+            KEYCHAIN_REFUSAL
+        );
+        assert!(
+            choose_for_rotation(node, &beta, false, false).is_ok(),
+            "the keychain asks anyway; a rotation there needs no flag"
+        );
+        assert_eq!(
+            plain_new_key_notice(node, false),
+            None,
+            "the keychain keeps no plain file"
+        );
+    }
+}

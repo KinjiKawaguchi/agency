@@ -184,14 +184,20 @@ impl RootKeys for FileRootKeys {
             Some(passphrases) => passphrases.for_new_key(org)?,
             None => None,
         };
+        let seed = Zeroizing::new(secret.encoded());
         let text: Zeroizing<String> = match passphrase {
             Some(passphrase) => Zeroizing::new(root_key_seal::seal(
-                secret.encoded().as_bytes(),
+                seed.as_bytes(),
                 &passphrase,
                 org.as_str(),
                 &public.fingerprint(),
             )?),
-            None => Zeroizing::new(secret.encoded() + "\n"),
+            None => {
+                let mut plain = Zeroizing::new(String::with_capacity(seed.len() + 1));
+                plain.push_str(&seed);
+                plain.push('\n');
+                plain
+            }
         };
         if let Some(parent) = path.parent() {
             private_dir(parent)?;

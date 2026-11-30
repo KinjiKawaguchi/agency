@@ -5,6 +5,8 @@
 //! for `agency root-sign`), and a command with no terminal, such as one run by a service or from a pipe, is refused.
 use agency_adapters::root_key_seal::Passphrase;
 use agency_adapters::root_keys::Passphrases;
+use agency_core::config::RootKeyStore;
+use agency_core::Node;
 use agency_proto::Id;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -21,6 +23,58 @@ pub fn keep_new_keys_under_a_passphrase() {
 /// This process asks no one for a passphrase (it serves, and has no one in front of it).
 pub fn never_ask() {
     MAY_ASK.store(false, Ordering::SeqCst);
+}
+
+/// What a command is told when it asks for a passphrase where the keychain keeps the key.
+pub const KEYCHAIN_REFUSAL: &str =
+    "the keychain keeps this key; --passphrase is for a key kept in a file";
+
+/// Whether this node's root keys are files, which a passphrase can seal, and not the keychain.
+fn keeps_files(node: &Node) -> bool {
+    node.config().root_keys == RootKeyStore::Files
+}
+
+/// A command that makes a root key was given `--passphrase` or not: where the keychain keeps keys it is refused, and
+/// otherwise the key is kept under a passphrase asked for at the terminal.
+pub fn choose_for_new_key(node: &Node, passphrase: bool) -> Result<(), String> {
+    if !passphrase {
+        return Ok(());
+    }
+    if !keeps_files(node) {
+        return Err(KEYCHAIN_REFUSAL.to_owned());
+    }
+    keep_new_keys_under_a_passphrase();
+    Ok(())
+}
+
+/// The words of a refusal to move a key kept under a passphrase to a plain file without being told to.
+fn silent_downgrade(org: &Id) -> String {
+    format!(
+        "the current root key of {org} is kept under a passphrase: give --passphrase to keep the new one so, or --no-passphrase to keep it in the clear"
+    )
+}
+
+/// `agency root-rotate`: a key kept under a passphrase is moved to a key kept so, or to one in the clear when the owner
+/// says so with `--no-passphrase`; with neither flag it is refused, before anything is made, so that a rotation never
+/// writes the new key in the clear without a word. A key that is plain is rotated as it was.
+pub fn choose_for_rotation(
+    node: &Node,
+    org: &Id,
+    passphrase: bool,
+    no_passphrase: bool,
+) -> Result<(), String> {
+    if keeps_files(node) && node.root_key_asks(org) && !passphrase && !no_passphrase {
+        return Err(silent_downgrade(org));
+    }
+    choose_for_new_key(node, passphrase)
+}
+
+/// What `agency root-recover` says when the new key is to be kept in the clear: it makes one where the old key is
+/// usually gone, so there is nothing to keep its choice from.
+pub fn plain_new_key_notice(node: &Node, passphrase: bool) -> Option<&'static str> {
+    (keeps_files(node) && !passphrase).then_some(
+        "The new root key is kept as a plain file; give --passphrase to keep it under a passphrase.",
+    )
 }
 
 /// The terminal as the source of passphrases.
