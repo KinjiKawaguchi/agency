@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.6.0](https://github.com/KinjiKawaguchi/agency/compare/v0.5.0...v0.6.0) (2026-11-30)
+
+
+### Features
+
+* **apple:** make the org chart one recursive view that a tap focuses ([#1035](https://github.com/KinjiKawaguchi/agency/issues/1035)) ([bef36cb](https://github.com/KinjiKawaguchi/agency/commit/bef36cbf1679ec7e45a19f190e6000e36dab1122))
+* **node:** keep the sequencer key in the macOS keychain ([#1013](https://github.com/KinjiKawaguchi/agency/issues/1013)) ([5d09550](https://github.com/KinjiKawaguchi/agency/commit/5d09550852a51a0bff434dda56e6f924991de0a1))
+
+
+### Bug fixes
+
+* **apple:** fold done tickets and long groups on the tickets page ([#1052](https://github.com/KinjiKawaguchi/agency/issues/1052)) ([825ece3](https://github.com/KinjiKawaguchi/agency/commit/825ece34576b07f5b7665a4e12d455fd7b373f39))
+* **apple:** keep the app readable when the device key is unusable ([#492](https://github.com/KinjiKawaguchi/agency/issues/492)) ([6601318](https://github.com/KinjiKawaguchi/agency/commit/6601318bcb36471ec9f734cd161370716f3fb880))
+* **apple:** refuse weak and non-canonical Ed25519 keys when reading a key ([#1043](https://github.com/KinjiKawaguchi/agency/issues/1043)) ([fa51154](https://github.com/KinjiKawaguchi/agency/commit/fa51154c9576cca311caa8a0c34f630323008b4e)), closes [#1021](https://github.com/KinjiKawaguchi/agency/issues/1021)
+* **deps:** update rust crate bip39 to v3 ([#878](https://github.com/KinjiKawaguchi/agency/issues/878)) ([ed2db67](https://github.com/KinjiKawaguchi/agency/commit/ed2db67849421dc8f2933cc832d77d35a5fdbf66))
+* **proto:** refuse weak Ed25519 public keys and verify strictly ([#1019](https://github.com/KinjiKawaguchi/agency/issues/1019)) ([5a9ceb2](https://github.com/KinjiKawaguchi/agency/commit/5a9ceb2f49b806268f93494c61d7892dbf8804f3))
+* **web:** fold the done tickets in no epic and the open ones past 100 ([#1051](https://github.com/KinjiKawaguchi/agency/issues/1051)) ([c3b4960](https://github.com/KinjiKawaguchi/agency/commit/c3b49603ed4d5d9adbd7388871314e70908a7204))
+
+
+### Refactoring
+
+* **apple:** only a Secure Enclave key can make a hardware custody ([#1042](https://github.com/KinjiKawaguchi/agency/issues/1042)) ([059480b](https://github.com/KinjiKawaguchi/agency/commit/059480bbd2e119ee5df795ca753354d5375400b3))
+* **apple:** take the device's custody from its signer, one type ([#1034](https://github.com/KinjiKawaguchi/agency/issues/1034)) ([b8af08a](https://github.com/KinjiKawaguchi/agency/commit/b8af08a167e7a2193f1c77d21bc57a5b19c71d08))
+
 ## [0.5.0](https://github.com/KinjiKawaguchi/agency/compare/v0.4.0...v0.5.0) (2026-11-29)
 
 
