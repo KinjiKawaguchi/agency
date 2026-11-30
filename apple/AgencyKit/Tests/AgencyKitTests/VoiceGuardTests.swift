@@ -96,6 +96,8 @@ struct VoiceGuardTests {
             ("AVAudioSession.interruptionNotification", "an interruption ends the run"),
             ("self?.report(.failed(.interrupted))", "and says so"),
             ("func cancel() { task?.cancel() }", "a run can be given up"),
+            ("let first = lock.withLock { () -> Bool in defer { isStopped = true } return !isStopped } guard first else { return }", "stopping is done once, however often it is asked"),
+            ("{ NotificationCenter.default.removeObserver(token) }", "the observer of interruptions goes with the run, and does not leak"),
             ("PlatformSpeech.leaveWhenAway { controller.leave() }", "the app's recognizer ends its own run when the app is away, whatever the screen does"),
             ("NSApplication.didResignActiveNotification, NSWindow.willCloseNotification", "on a Mac: the app is left, a window is closed"),
             ("NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification", "on a Mac: the screen sleeps or locks, another account is on"),
