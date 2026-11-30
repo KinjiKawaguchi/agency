@@ -3,18 +3,6 @@ import type { Messages } from '../en'
 import { inbox } from './inbox'
 
 export const desk: Messages['desk'] = {
-  briefing: {
-    greeting: (name, when) => `${name} さん宛て · ${when}`,
-    someoneWaiting: (count) => `メンバー ${count} 人があなたの返事を待っています。`,
-    itemsOnDesk: (count) => `机の上に ${count} 件あります。`,
-    nothingToDecide: '今、あなた宛てのリクエストはありません。',
-    nextProposal: ['まず ', ' を決裁してください。'],
-    nextQuestion: (drafter) => [`まず ${drafter} の質問 `, ' に答えてください。'],
-    nextPending: ['まず ', ' から判断してください。'],
-    peopleWorking: (working, total) => `メンバー ${total} 人のうち ${working} 人が作業中です。`,
-    allOnDesk: (count) => `机の上には全部で ${count} 件あります。`,
-    seePeople: 'メンバーの作業状況を見る',
-  },
   rootChanges: {
     label: '組織の鍵の署名を待っている変更',
     title: (count) => `組織の鍵の署名を待っている変更が ${count} 件あります。`,
@@ -39,22 +27,12 @@ export const desk: Messages['desk'] = {
   },
   inbox,
   pile: {
-    label: '届いている書類',
-    empty: '待っているものはありません。チームからの新しいリクエストは、ここに出ます。',
     scope: {
       only: (label) => `${label} だけを表示しています。`,
       unheld: (team) => `チーム「${team}」はありません。すべてのチームを表示しています。`,
       all: 'すべてのチームを表示',
     },
-    groups: {
-      proposal: '決裁する稟議',
-      question: 'あなたへの質問',
-      pendingDecision: 'ボードで相談待ちのもの',
-      others: 'ほかのメンバーの返事待ち',
-    },
-    kinds: { proposal: '稟議', question: '質問', pendingDecision: '相談' },
     answerFor: (label) => `${label} の代理回答`,
-    blocking: (count) => `メンバー ${count} 人が待機`,
     showMore: (count) => `あと ${count} 件を表示`,
   },
   tray: {
@@ -79,7 +57,6 @@ export const desk: Messages['desk'] = {
     },
   },
   recent: {
-    head: '最近決めたもの',
     states: { applied: '反映済み', delivered: '届きました', queued: '保存済み・未配達', refused: '断られました' },
     chose: (choice) => `「${choice}」を選びました。`,
     answeredFor: (label) => `${label} の代理回答をしました。`,

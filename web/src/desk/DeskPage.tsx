@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../api/client'
 import { CannotSignError, useSignDecision, useSigningState } from '../device/useDecide'
@@ -8,19 +9,15 @@ import { useTeams } from '../api/queries'
 import { requestKey, teamKey } from '../api/teams'
 import { behaviorOf } from '../outbox/kinds'
 import { useOutbox } from '../outbox/OutboxProvider'
-import { failureText } from '../api/failure'
 import { useI18n } from '../i18n'
 import { RecoveryNotice } from '../recovery/RecoveryNotice'
-import { RootChangesNotice } from '../rootchange/RootChangesNotice'
 import { ReplicaNotice } from '../shared/ReplicaNotice'
 import { useToast } from '../shared/Toasts'
-import { Briefing } from './Briefing'
 import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Draft, type Drafts } from './drafts'
-import { canDecide, openItems, resolveSelection, situationOf, stepSelection, type DeskItem } from './items'
+import { canDecide, openItems, resolveSelection, stepSelection, type DeskItem } from './items'
 import { Paper } from './Paper'
-import { Pile, PileSkeleton } from './Pile'
+import { InboxList, InboxUnread } from './inbox/InboxList'
 import { asGiven, printable } from '../shared/printable'
-import { RecentDecisions } from './RecentDecisions'
 import { useDeskKeys } from './useDeskKeys'
 import './desk.css'
 
@@ -54,6 +51,8 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   // A team the viewer is not in is said, and every team is shown: it is held (or not) by the viewer's own orgs, not by which teams have been read so far.
   const unheldTeam = onlyTeam !== undefined && me !== undefined && !me.orgs.some((org) => org.teams.some((team) => `${org.id}/${team.id}` === onlyTeam)) ? onlyTeam : undefined
   const sign = useSignDecision()
+  const queryClient = useQueryClient()
+  const retry = useCallback(() => void queryClient.refetchQueries({ type: 'active' }), [queryClient])
   const outbox = useOutbox()
   const toast = useToast()
   const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
@@ -133,17 +132,12 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
     },
   })
 
-  if (me === undefined) {
-    return <p className={error === null ? 'muted' : 'empty'} role={error === null ? undefined : 'alert'}>{error === null ? t.app.loading : failureText(t, error)}</p>
-  }
+  if (me === undefined) return <InboxUnread error={error} onRetry={retry} />
 
   const orgLabelOf = (id: string): string => me.orgs.find((org) => org.id === id)?.label ?? id
-  const situation = situationOf(teams, items)
   return (
     <>
       <RecoveryNotice me={me} />
-      <RootChangesNotice me={me} />
-      {error === null ? null : <p className="empty" role="alert">{failureText(t, error)}</p>}
       {teams.map((team) => (
         <ReplicaNotice key={`${team.view.org}/${team.view.team}`} source={team.source} />
       ))}
@@ -157,11 +151,9 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           {t.desk.pile.scope.unheld(printable(unheldTeam))} <Link to="/desk">{t.desk.pile.scope.all}</Link>
         </p>
       )}
-      <Briefing me={me} teams={teams} items={items} situation={situation} now={new Date()} isLoading={isLoading} />
       <div className="desk">
         <div className="desk-pile">
-          {isLoading && items.length === 0 ? <PileSkeleton /> : <Pile items={items} selected={selectedKey} orgLabelOf={me.orgs.length > 1 ? orgLabelOf : null} onSelect={pick} />}
-          {isLoading && items.length > 0 ? <PileSkeleton rows={1} /> : null}
+          {isLoading && items.length === 0 ? <InboxUnread error={null} onRetry={retry} /> : <InboxList me={me} items={items} selected={selectedKey} onSelect={pick} isLoading={isLoading} error={error} onRetry={retry} />}
         </div>
         {current === undefined ? null : (
           <Paper
@@ -177,7 +169,6 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
             onSend={() => void send(current)}
           />
         )}
-        <RecentDecisions me={me} />
       </div>
     </>
   )

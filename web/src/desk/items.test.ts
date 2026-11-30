@@ -7,12 +7,20 @@ import { blockedPeople, canDecide, openItems, resolveSelection, situationOf, ste
 const views = [teamOf(sampleTeamView)]
 
 describe('openItems', () => {
-  it('orders by group, then by how many people are stopped, then oldest first', () => {
+  it('orders by group (the decisions asked for, then the questions), then the newest post first', () => {
     expect(openItems(views).map((item) => [item.group, item.request.title])).toEqual([
       ['proposal', 'Add a second frontend agent'],
-      ['question', 'Which database should the app use in production?'],
       ['pendingDecision', 'Drop support for the old export format?'],
+      ['question', 'Which database should the app use in production?'],
     ])
+  })
+
+  it('lists the request with the newest post first within its group: a reply moves it up', () => {
+    const replied = {
+      ...sampleTeamView,
+      requests: sampleTeamView.requests.map((request) => (request.title === 'Drop support for the old export format?' ? { ...request, thread: [{ from: 'board', text: 'Any news?', at: '2026-11-25T08:00:00Z' }] } : request)),
+    }
+    expect(openItems([teamOf(replied)]).map((item) => item.request.title)).toEqual(['Drop support for the old export format?', 'Add a second frontend agent', 'Which database should the app use in production?'])
   })
 
   it('treats an absent addressee as the owner', () => {
@@ -21,7 +29,7 @@ describe('openItems', () => {
 
   it('puts requests addressed to someone else in their own group, last', () => {
     const items = openItems([teamOf(withRequestFor('frontend'))])
-    expect(items.map((item) => item.group)).toEqual(['proposal', 'question', 'pendingDecision', 'others'])
+    expect(items.map((item) => item.group)).toEqual(['proposal', 'pendingDecision', 'question', 'others'])
     expect(items.at(-1)?.decider?.label).toBe('Frontend')
   })
 })
@@ -31,8 +39,8 @@ describe('the viewer in a team', () => {
     const asLead = openItems([teamOf(sampleTeamView, 'lead')])
     // The proposal names the owner explicitly, so it now belongs to someone else.
     expect(asLead.map((item) => [item.request.title, item.isMine])).toEqual([
-      ['Which database should the app use in production?', true],
       ['Drop support for the old export format?', true],
+      ['Which database should the app use in production?', true],
       ['Add a second frontend agent', false],
     ])
   })
