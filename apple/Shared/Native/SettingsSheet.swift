@@ -42,9 +42,7 @@ struct SettingsSheet: View {
         } message: {
             Text(Ja.HomeNodes.stopFailed(homeNode.host))
         }
-        #if os(iOS)
-        .presentationSizing(.page)
-        #endif
+        .presentationDetents([.large])
     }
 
     private var values: SettingsValues {

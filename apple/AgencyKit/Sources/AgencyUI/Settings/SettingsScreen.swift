@@ -72,6 +72,18 @@ public struct SettingsScreen<Detail: View>: View {
     }
 
     private func list(selected: SettingsRow?, open: @escaping (SettingsRow) -> Void) -> some View {
+        SettingsList(groups: groups, values: values, selected: selected, open: open)
+    }
+}
+
+/// The list: each heading with its rows in one card, the open row marked.
+struct SettingsList: View {
+    let groups: [SettingsGroup]
+    let values: SettingsValues
+    let selected: SettingsRow?
+    let open: (SettingsRow) -> Void
+
+    var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             ForEach(groups) { group in
                 VStack(alignment: .leading, spacing: 6) {

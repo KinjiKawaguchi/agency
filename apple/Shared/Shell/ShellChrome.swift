@@ -60,28 +60,39 @@ private struct ShellChrome: ViewModifier {
             // This phone is added to the node's devices: its registration then names it.
             .onChange(of: model.session?.devices?.thisDeviceID) { model.registerPush() }
             .onChange(of: model.push.pendingTap) { model.takeLink() }
-            .sheet(isPresented: $model.showsSettings) {
-                if let session = model.session {
-                    SettingsSheet(
-                        homeNode: model.homeNode,
-                        nodes: model.nodes,
-                        notifications: session.notifications,
-                        confirmation: session.desk.confirmation,
-                        devices: session.devices,
-                        nodeSpeed: session.evaluation.nodeSpeed,
-                        onOpenDevices: { model.showsSettings = false; model.router.tab = .devices },
-                        widgets: session.widgets.preferences,
-                        nodeSendsPushKinds: session.nodeSendsPushKinds,
-                        pushKinds: session.offeredPushKinds,
-                        onSwitchHomeNode: model.switchHomeNode(to:),
-                        onStopPush: model.stopPush(at:),
-                        onChangeHomeNode: model.leave,
-                        onResetKey: model.resetKey
-                    )
-                }
-            }
+            .sheet(isPresented: $model.showsSettings) { settingsSheet }
             .linkNoticeAlert(model)
             .keyResetFailureAlert(model)
+    }
+}
+
+extension ShellChrome {
+    /// The settings, with what the session holds; nothing while there is no session.
+    @ViewBuilder
+    fileprivate var settingsSheet: some View {
+        if let session = model.session {
+            SettingsSheet(
+                homeNode: model.homeNode,
+                nodes: model.nodes,
+                notifications: session.notifications,
+                confirmation: session.desk.confirmation,
+                widgets: session.widgets.preferences,
+                devices: session.devices,
+                nodeSpeed: session.evaluation.nodeSpeed,
+                nodeSendsPushKinds: session.nodeSendsPushKinds,
+                pushKinds: session.offeredPushKinds,
+                onSwitchHomeNode: model.switchHomeNode(to:),
+                onStopPush: model.stopPush(at:),
+                onChangeHomeNode: model.leave,
+                onResetKey: model.resetKey,
+                onOpenDevices: openDevices
+            )
+        }
+    }
+
+    private func openDevices() {
+        model.showsSettings = false
+        model.router.tab = .devices
     }
 }
 
