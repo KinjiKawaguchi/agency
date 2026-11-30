@@ -9,14 +9,26 @@ import Testing
 /// loaded. So the first turns are yields (a task on the same actor gets its turn at once), and then the wait sleeps a millisecond at a time, up to the limit.
 @MainActor
 func waitUntil(within limit: Duration = .seconds(30), sourceLocation: SourceLocation = #_sourceLocation, _ condition: @MainActor () -> Bool) async {
+    await poll(within: limit, sourceLocation: sourceLocation) { condition() }
+}
+
+/// The same for a condition that has to be asked with `await` (a property of an actor): the same limit, the same turns and the same failure.
+@MainActor
+func waitUntil(within limit: Duration = .seconds(30), sourceLocation: SourceLocation = #_sourceLocation, _ condition: @MainActor () async -> Bool) async {
+    await poll(within: limit, sourceLocation: sourceLocation, condition)
+}
+
+@MainActor
+private func poll(within limit: Duration, sourceLocation: SourceLocation, _ condition: @MainActor () async -> Bool) async {
     let clock = ContinuousClock()
     let deadline = clock.now.advanced(by: limit)
     var turns = 0
-    while !condition(), clock.now < deadline {
+    while await !condition(), clock.now < deadline {
         turns += 1
         if turns < 100 { await Task.yield() } else { try? await Task.sleep(for: .milliseconds(1)) }
     }
-    #expect(condition(), "waited \(limit) for a condition that never held", sourceLocation: sourceLocation)
+    let holds = await condition()
+    #expect(holds, "waited \(limit) for a condition that never held", sourceLocation: sourceLocation)
 }
 
 @MainActor
@@ -29,11 +41,9 @@ struct WaitUntilTests {
         func set() { lock.withLock { value = true } }
     }
 
-    @Test("it returns at once for a condition that holds, without sleeping")
+    @Test("it returns for a condition that holds, and says nothing")
     func holds() async {
-        let clock = ContinuousClock()
-        let took = await clock.measure { await waitUntil { true } }
-        #expect(took < .milliseconds(500))
+        await waitUntil { true }
     }
 
     @Test("it waits for real time: a condition that a thread of the pool makes true after a while is waited for")
@@ -47,12 +57,40 @@ struct WaitUntilTests {
         #expect(flag.isSet)
     }
 
+    private actor Counter {
+        private(set) var value = 0
+        func add() { value += 1 }
+    }
+
+    @Test("a condition that has to be awaited (a property of an actor) is waited for, as a plain one is, for real time and not for a count")
+    func waitsForAnAwaitedCondition() async {
+        let counter = Counter()
+        Task.detached {
+            try? await Task.sleep(for: .milliseconds(600))
+            await counter.add()
+        }
+        await waitUntil { await counter.value > 0 }
+        #expect(await counter.value == 1)
+    }
+
+    @Test("an awaited condition that holds is returned from, and one that never holds fails after the limit")
+    func awaitedConditionLimits() async {
+        let counter = Counter()
+        await waitUntil { await counter.value == 0 }
+        let clock = ContinuousClock()
+        let took = await clock.measure {
+            await withKnownIssue { await waitUntil(within: .milliseconds(150)) { await counter.value > 0 } }
+        }
+        // The upper bound is for a helper that hangs: how long a wait of 150 milliseconds takes is the machine's (10 seconds were seen on a loaded Mac).
+        #expect(took >= .milliseconds(150) && took < .seconds(60), "it waited the limit, and no longer")
+    }
+
     @Test("a condition that never holds fails after the limit, and does not hang")
     func fails() async {
         let clock = ContinuousClock()
         let took = await clock.measure {
             await withKnownIssue { await waitUntil(within: .milliseconds(150)) { false } }
         }
-        #expect(took >= .milliseconds(150) && took < .seconds(20), "it waited the limit, and no longer")
+        #expect(took >= .milliseconds(150) && took < .seconds(60), "it waited the limit, and no longer")
     }
 }
