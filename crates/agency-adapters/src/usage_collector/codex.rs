@@ -1,9 +1,12 @@
 //! A ChatGPT plan's usage windows, asked of `codex app-server` (JSON-RPC on its standard input and
 //! output, method `account/rateLimits/read`). Codex holds the login and sends its own requests, so
-//! this reads no token. It starts one app server for each read and ends it afterwards.
+//! this reads no token. It starts one app server for each read and ends it afterwards. The answer's
+//! `accountId` names the plan's account (agency#1087): it is kept only as its hash (`subscription`), and
+//! only when it is an opaque id, so that nothing that could be an email is ever kept, even hashed.
 use super::schedule::Failure;
 use super::UsageSource;
 use agency_proto::clock::{self, OffsetDateTime};
+use agency_proto::funding::subscription_hash;
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
@@ -15,6 +18,8 @@ use tokio::process::Command;
 /// How long a read waits for the answer.
 pub const ANSWER_WITHIN: Duration = Duration::from_secs(30);
 const REQUEST_ID: u64 = 2;
+/// The longest `accountId` taken: the backend's is a UUID (36 characters).
+const MOST_ACCOUNT_ID_CHARS: usize = 128;
 
 pub struct CodexUsage {
     command: PathBuf,
@@ -110,6 +115,18 @@ fn window(raw: &Value) -> Option<(&'static str, Value)> {
     ))
 }
 
+/// The hash of the answer's `accountId` (`subscription_hash`), when it is an opaque id: 1 to
+/// `MOST_ACCOUNT_ID_CHARS` characters of ASCII letters, digits, `_` and `-`. Anything else, an email
+/// included, gives none, and the usage is kept all the same.
+fn subscription(response: &Value) -> Option<String> {
+    let id = response["result"]["accountId"].as_str()?;
+    let is_opaque = (1..=MOST_ACCOUNT_ID_CHARS).contains(&id.len())
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-');
+    is_opaque.then(|| subscription_hash("codex", id))
+}
+
 fn windows(response: &Value) -> Result<Value, Failure> {
     if let Some(message) = response["error"]["message"].as_str() {
         return Err(if message.contains("authentication required") {
@@ -141,7 +158,8 @@ impl UsageSource for CodexUsage {
         let response = tokio::time::timeout(self.answer_within, self.ask())
             .await
             .map_err(|_| Failure::Unavailable("codex did not answer in time".into()))??;
-        windows(&response)
+        let found = windows(&response)?;
+        Ok(super::with_subscription(found, subscription(&response)))
     }
 }
 
@@ -188,6 +206,40 @@ sleep 30"#
                 "seven_day": {"utilization": 57.0, "resets_at": "2026-11-30T00:53:20Z"},
             }))
         );
+    }
+
+    /// `PLAN` with `accountId` set to `id`.
+    fn plan_of(id: Value) -> String {
+        let mut plan: Value = serde_json::from_str(PLAN).unwrap();
+        plan["result"]["accountId"] = id;
+        plan.to_string()
+    }
+
+    #[tokio::test]
+    async fn keeps_the_hash_of_an_opaque_account_id_and_nothing_of_any_other() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
+        let usage = fake_codex(dir.path(), &app_server(&plan_of(json!(id))));
+        let read = usage.read().await.unwrap();
+        assert_eq!(read["subscription"], json!(subscription_hash("codex", id)));
+        assert!(read.to_string().find(id).is_none(), "never the id itself");
+        assert_eq!(read["five_hour"]["utilization"], 12.0);
+
+        for other in [
+            json!("alice@example.com"),
+            json!("a".repeat(MOST_ACCOUNT_ID_CHARS + 1)),
+            json!("id with spaces"),
+            json!(""),
+            Value::Null,
+        ] {
+            let usage = fake_codex(dir.path(), &app_server(&plan_of(other.clone())));
+            let read = usage.read().await.unwrap();
+            assert!(read.get("subscription").is_none(), "{other}: {read}");
+            assert_eq!(
+                read["seven_day"]["utilization"], 57.0,
+                "the usage is kept all the same"
+            );
+        }
     }
 
     #[tokio::test]
