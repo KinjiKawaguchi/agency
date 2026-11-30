@@ -26,7 +26,8 @@ public final class VoiceInputStore {
     }
 
     public private(set) var state: State = .idle
-    /// The words heard of the phrase being spoken, shown apart from the draft until the phrase is finished. Never part of the draft, never signed.
+    /// The words heard of the phrase being spoken, shown apart from the draft until the phrase is finished. Never part of the draft, never signed: a phrase that does not
+    /// finish (the run ends, fails, is left or is sent) is let go, and the draft holds only what the recognizer said was final.
     public private(set) var interim = ""
     public private(set) var language: SpeechLanguage
 
@@ -35,6 +36,10 @@ public final class VoiceInputStore {
     @ObservationIgnored private let canListen: @MainActor () -> Bool
     @ObservationIgnored private let write: @MainActor (_ words: String, _ separator: String) -> Void
     @ObservationIgnored private var run: Task<Void, Never>?
+    /// Which press this is, so that a press that was waiting (for the owner's permission) when the page was left starts nothing afterwards.
+    @ObservationIgnored private var epoch = 0
+    /// Which run of listening this is, so that the events of an earlier one are not read as the later one's.
+    @ObservationIgnored private var runID = 0
 
     /// - Parameters:
     ///   - canListen: whether listening may start now (not while a message is being signed).
@@ -72,8 +77,17 @@ public final class VoiceInputStore {
             break
         }
         guard canListen() else { return }
+        epoch += 1
+        let mine = epoch
         state = .asking
-        guard await input.permission() == .granted else {
+        let permission = await input.permission()
+        // The page was left (or another press began) while the owner was being asked, or a message began to be signed: nothing starts afterwards.
+        guard mine == epoch, state == .asking else { return }
+        guard canListen() else {
+            state = .idle
+            return
+        }
+        guard permission == .granted else {
             state = .denied
             return
         }
@@ -91,7 +105,12 @@ public final class VoiceInputStore {
     public func answerServers(accepting: Bool) {
         guard case .askingToUseServers(let asked) = state, asked == language else { return }
         preferences.save(acceptsServers: accepting, for: asked)
-        if accepting { listen(mayUseServers: true) } else { state = .idle }
+        // The question may have been on screen while a message began to be signed: the microphone is not turned on then.
+        guard accepting, canListen() else {
+            state = .idle
+            return
+        }
+        listen(mayUseServers: true)
     }
 
     /// Stops listening: what was heard is finished and written, then the state goes back to idle.
@@ -101,11 +120,19 @@ public final class VoiceInputStore {
         input.stop()
     }
 
-    /// The screen is going away (another app, the background, the window closing): stops at once, writes what was already heard, and lets the audio go.
+    /// The screen is going away (another app, the background, the window closing, the screen locked): whatever is on stops at once and lets the audio go, a press that
+    /// is still asking starts nothing afterwards, and the words that are not finished are let go: only a finished phrase is ever written into the draft.
     public func leave() {
-        guard state == .listening || state == .stopping else { return }
-        commitInterim()
-        end()
+        epoch += 1
+        switch state {
+        case .asking, .askingToUseServers:
+            state = .idle
+        case .listening, .stopping:
+            interim = ""
+            end()
+        case .idle, .denied, .unavailable, .failed:
+            break
+        }
     }
 
     /// The message is being sent: stops at once and lets go of what was heard and is not written, so that the words that are signed are the ones on the
@@ -127,13 +154,17 @@ public final class VoiceInputStore {
     private func listen(mayUseServers: Bool) {
         interim = ""
         state = .listening
+        runID += 1
+        let id = runID
         let events = input.listen(in: language, mayUseServers: mayUseServers)
         run = Task { [weak self] in
-            for await event in events { self?.handle(event) }
+            for await event in events { self?.handle(event, run: id) }
         }
     }
 
-    private func handle(_ event: SpeechEvent) {
+    private func handle(_ event: SpeechEvent, run id: Int) {
+        // What comes after the run is over (left, or sent), or from an earlier run, is not read: an old `.ended` does not stop a new run.
+        guard id == runID, state == .listening || state == .stopping else { return }
         switch event {
         case .words(let heard, let isFinal):
             if isFinal {
@@ -143,19 +174,15 @@ public final class VoiceInputStore {
                 interim = heard
             }
         case .failed(let failure):
-            commitInterim()
+            interim = ""
             state = .failed(Self.words(for: failure))
             run = nil
         case .ended:
-            commitInterim()
-            if state == .listening || state == .stopping { state = .idle }
+            // The words that were not finished when recognition ended are let go with it: the draft holds finished phrases only.
+            interim = ""
+            state = .idle
             run = nil
         }
-    }
-
-    private func commitInterim() {
-        if !interim.isEmpty { write(interim, language.separator) }
-        interim = ""
     }
 
     private static func words(for failure: SpeechFailure) -> String {

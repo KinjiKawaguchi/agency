@@ -19,13 +19,20 @@ struct VoiceGuardTests {
     /// What the files of voice are given a name for in the code: the voice has the way to write a draft and to ask if it may listen, and none to sign, keep or send.
     static let sendingWords = ["send", "sign", "keep", "outbox", "Outbox", "ConversationStore", "DeviceMessageSigner", "submit", "flush", "willSign"]
 
+    /// The notifications of the system that say the app is away have "sign" inside a word of their own (`Resign`): they are not a way to sign.
+    private static let awayNotifications = ["sessionDidResignActiveNotification", "didResignActiveNotification", "willResignActiveNotification"]
+
     /// The words of `sendingWords` that a source of voice holds, a comment left out.
-    static func sendingWordsIn(_ code: String) -> [String] { sendingWords.filter { code.contains($0) } }
+    static func sendingWordsIn(_ code: String) -> [String] {
+        let own = awayNotifications.reduce(code) { $0.replacingOccurrences(of: $1, with: "") }
+        return sendingWords.filter { own.contains($0) }
+    }
 
     private static let voiceSources = [
         "AgencyKit/Sources/AgencyModel/Talk/Voice/SpeechInput.swift",
         "AgencyKit/Sources/AgencyModel/Talk/Voice/SpeechPreferences.swift",
         "AgencyKit/Sources/AgencyModel/Talk/Voice/VoiceInputStore.swift",
+        "AgencyKit/Sources/AgencyModel/Talk/Voice/SpeechRunController.swift",
         "AgencyKit/Sources/AgencyUI/Talk/VoiceControls.swift",
         "Shared/Native/PlatformSpeechInput.swift",
         "Shared/Native/SpeechPreferencesDefaults.swift",
@@ -48,6 +55,8 @@ struct VoiceGuardTests {
         #expect(Self.sendingWordsIn(code("try outbox.keep(message)")).contains("keep"))
         #expect(Self.sendingWordsIn(code("let signed = try await signer.sign(draft)")).contains("sign"))
         #expect(Self.sendingWordsIn(code("// it never calls send, sign or keep")).isEmpty)
+        #expect(Self.sendingWordsIn(code("NSApplication.didResignActiveNotification")).isEmpty, "the notification that says the app was left has `Resign` in it")
+        #expect(Self.sendingWordsIn(code("NSApplication.didResignActiveNotification; try await signer.sign(draft)")).contains("sign"), "and does not hide a sign beside it")
     }
 
     @Test("the composer is the one that sends: the conversation tells voice to let go before the words are read, and the screen joins the two")
@@ -62,22 +71,42 @@ struct VoiceGuardTests {
         #expect(store.contains("willSign?() sendFailure = nil"), "voice lets go before the words are read to be signed")
         let controls = try Self.code("AgencyKit/Sources/AgencyUI/Talk/VoiceControls.swift")
         #expect(controls.contains(".onDisappear { voice.leave() }") && controls.contains("if phase != .active { voice.leave() }"), "it stops when the page goes, and when the app is not the one in front")
+        // A Mac does not change the scene's phase when the screen sleeps or is locked, so the notifications say it.
+        for notification in [
+            "NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidSleepNotification)) { _ in voice.leave() }",
+            "NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidResignActiveNotification)) { _ in voice.leave() }",
+            "NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in voice.leave() }",
+        ] {
+            #expect(controls.contains(notification), Comment(rawValue: "the Mac stops listening when it is away: \(notification)"))
+        }
+        #expect(controls.contains(".modifier(StopsWhenTheMacIsAway(voice: voice))"), "and the controls have it")
     }
 
-    @Test("the recognizer is on the device where the language allows, goes off it only with the owner's word, and lets the audio go")
+    /// What the tests of `SpeechRunController` cannot reach, because it is the platform's own: the lines of the recognizer in the app target. Where the audio is heard
+    /// (on the device, the servers only with the owner's word) and every way a run ends are the controller's, and are run in `SpeechRunControllerTests`.
+    @Test("the platform recognizer asks for the audio on the device as it is told, records and no more, and lets go of what it started")
     func recognizer() throws {
         let code = try Self.code("Shared/Native/PlatformSpeechInput.swift")
         for (line, why) in [
-            ("request.requiresOnDeviceRecognition = onDevice", "a language that can be recognized on the device is, whatever the owner accepted"),
-            ("guard onDevice || mayUseServers else", "no silent fallback to the servers"),
+            ("request.requiresOnDeviceRecognition = onDevice", "the recognizer is asked for the place the controller chose"),
             ("setCategory(.record, mode: .measurement, options: .duckOthers)", "the audio session records and is no more"),
             ("setActive(false, options: .notifyOthersOnDeactivation)", "the audio session is let go"),
-            ("engine.stop() engine.inputNode.removeTap(onBus: 0)", "the engine stops at stop"),
-            ("request?.endAudio()", "the recognizer is told the audio is over"),
+            ("engine.stop() engine.inputNode.removeTap(onBus: 0) request.endAudio() Self.deactivateAudioSession()", "stopping lets go of the engine, the tap and the session, and tells the recognizer the audio is over"),
+            ("} catch { stopListening() throw error }", "a start that fails lets go of what it started"),
             ("AVAudioSession.interruptionNotification", "an interruption ends the run"),
+            ("self?.report(.failed(.interrupted))", "and says so"),
+            ("func cancel() { task?.cancel() }", "a run can be given up"),
+            ("PlatformSpeech.leaveWhenAway { controller.leave() }", "the app's recognizer ends its own run when the app is away, whatever the screen does"),
+            ("NSApplication.didResignActiveNotification, NSWindow.willCloseNotification", "on a Mac: the app is left, a window is closed"),
+            ("NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification", "on a Mac: the screen sleeps or locks, another account is on"),
+            ("UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification", "on an iPhone: the app is left, or goes to the background"),
         ] {
             #expect(code.contains(line), Comment(rawValue: "\(line): \(why)"))
         }
+        #expect(code.components(separatedBy: "stopListening()").count >= 3, "it is let go in the failed start and when the run ends")
+        let controller = try Self.code("AgencyKit/Sources/AgencyModel/Talk/Voice/SpeechRunController.swift")
+        #expect(controller.contains("onDevice: place == .onDevice"), "the platform is asked for the device exactly where the language is heard on it")
+        #expect(controller.contains("place == .onDevice || (place == .viaServers && mayUseServers)"), "and the servers only with the owner's word")
     }
 
     @Test("the recognizer keeps no recording and puts no audio or words in a file, a log, a report or the defaults")
@@ -98,14 +127,14 @@ struct VoiceGuardTests {
         #expect(project.components(separatedBy: "NSMicrophoneUsageDescription:").count == 3, "the iPhone's and the Mac's")
         #expect(project.components(separatedBy: "NSSpeechRecognitionUsageDescription:").count == 3)
         #expect(project.components(separatedBy: "com.apple.security.device.audio-input: true").count == 2, "the Mac's entitlement, once")
-        #expect(project.components(separatedBy: "Agency は音声を保存も送信もしません").count == 5, "each of the four says that Agency keeps and sends no audio")
+        #expect(project.components(separatedBy: "Agency 自身は音声を保存せず、ノードにも送りません").count == 5, "each of the four says that Agency itself keeps no audio and sends none to the node")
         #expect(project.components(separatedBy: "音声が Apple のサーバーに送られます").count == 3, "and each of the two of recognition says that Apple's servers may be asked, after the owner confirms")
         for language in ["en", "ja"] {
             let strings = try Self.code("Shared/\(language).lproj/InfoPlist.strings")
             #expect(strings.contains("\"NSMicrophoneUsageDescription\" =") && strings.contains("\"NSSpeechRecognitionUsageDescription\" ="), Comment(rawValue: "\(language) has both"))
         }
         let english = try Self.code("Shared/en.lproj/InfoPlist.strings")
-        #expect(english.contains("Agency does not keep or send the audio") && english.contains("sent to Apple's servers, after you confirm"))
+        #expect(english.contains("Agency itself does not keep the audio or send it to your node") && english.contains("sent to Apple's servers, after you confirm"))
         #expect(!project.contains("com.apple.security.personal-information") && !project.contains("device.camera") && !project.contains("device.bluetooth"), "no more of the sandbox than the audio input")
     }
 

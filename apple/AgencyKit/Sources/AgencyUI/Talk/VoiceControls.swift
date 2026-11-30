@@ -1,6 +1,9 @@
 #if canImport(SwiftUI)
 import AgencyModel
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// The voice button of the composer, the language of the voice, and what it says while it listens, when it cannot, or when it needs the owner's word. It
 /// writes into the field and nothing else: there is no send here, and what is heard is shown apart from the draft until it is written into it.
@@ -24,6 +27,7 @@ struct VoiceControls: View {
         // Another app, the background, the window closing or leaving the page: it stops and lets the audio go.
         .onDisappear { voice.leave() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { voice.leave() } }
+        .modifier(StopsWhenTheMacIsAway(voice: voice))
     }
 
     private var languagePicker: some View {
@@ -60,6 +64,23 @@ struct VoiceControls: View {
         case .unavailable(let words), .failed(let words):
             Text(words).font(.footnote).foregroundStyle(.secondary).wrapping()
         }
+    }
+}
+
+/// A Mac does not change the scene's phase when the screen sleeps or is locked, or when the user switches to another account or another app: it stops listening on
+/// those, so that a recognition left on does not hear the room and write it into the draft.
+private struct StopsWhenTheMacIsAway: ViewModifier {
+    let voice: VoiceInputStore
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidSleepNotification)) { _ in voice.leave() }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidResignActiveNotification)) { _ in voice.leave() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in voice.leave() }
+        #else
+        content
+        #endif
     }
 }
 #endif

@@ -99,6 +99,13 @@ struct VoiceDictationTests {
         #expect(conversation.draft == "お願いします今日中に")
         conversation.appendDictated("tomorrow", separator: " ")
         #expect(conversation.draft == "お願いします今日中に tomorrow")
+        conversation.draft = "Please look at it "
+        conversation.appendDictated("tomorrow", separator: " ")
+        #expect(conversation.draft == "Please look at it tomorrow", "no second space after a space")
+        conversation.draft = "Please look at it\n"
+        conversation.appendDictated("tomorrow", separator: " ")
+        #expect(conversation.draft == "Please look at it\ntomorrow", "and none after a line feed")
+        conversation.draft = "お願いします今日中に tomorrow"
         conversation.appendDictated("  \n ", separator: " ")
         #expect(conversation.draft == "お願いします今日中に tomorrow", "blank words are nothing")
         _ = voice

@@ -13,6 +13,8 @@ private final class FakeSpeech: SpeechInput, @unchecked Sendable {
     private var _asked = 0
     private var _listens: [(language: SpeechLanguage, mayUseServers: Bool)] = []
     private var _stops = 0
+    private var permissionGates: [CheckedContinuation<Void, Never>] = []
+    private var heldQuestions = 0
 
     init(permission: SpeechPermission = .granted, places: [SpeechLanguage: SpeechAvailability] = [.japanese: .onDevice, .english: .onDevice]) {
         answer = permission
@@ -24,7 +26,20 @@ private final class FakeSpeech: SpeechInput, @unchecked Sendable {
     var stops: Int { lock.withLock { _stops } }
     func set(permission: SpeechPermission) { lock.withLock { answer = permission } }
 
-    func permission() async -> SpeechPermission { lock.withLock { _asked += 1; return answer } }
+    /// The next `count` permission questions wait for the owner, each until `answerPermission()` (the oldest first).
+    func holdPermission(_ count: Int = 1) { lock.withLock { heldQuestions = count } }
+    func answerPermission() { lock.withLock { permissionGates.isEmpty ? nil : permissionGates.removeFirst() }?.resume() }
+    /// How many questions are waiting for the owner.
+    var questionsWaiting: Int { lock.withLock { permissionGates.count } }
+    var isAsking: Bool { questionsWaiting > 0 }
+
+    func permission() async -> SpeechPermission {
+        lock.withLock { _asked += 1 }
+        if lock.withLock({ let held = heldQuestions > 0; if held { heldQuestions -= 1 }; return held }) {
+            await withCheckedContinuation { continuation in lock.withLock { permissionGates.append(continuation) } }
+        }
+        return lock.withLock { answer }
+    }
     func availability(of language: SpeechLanguage) -> SpeechAvailability { lock.withLock { places[language] ?? .unavailable(.languageNotSupported) } }
 
     func listen(in language: SpeechLanguage, mayUseServers: Bool) -> AsyncStream<SpeechEvent> {
@@ -44,6 +59,22 @@ private final class FakeSpeech: SpeechInput, @unchecked Sendable {
     }
 }
 
+/// A recognizer whose every run is a stream of its own, so that the events of an earlier run can be sent after a later one began.
+private final class SequencedSpeech: SpeechInput, @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuations: [AsyncStream<SpeechEvent>.Continuation] = []
+    var streams: Int { lock.withLock { continuations.count } }
+    func permission() async -> SpeechPermission { .granted }
+    func availability(of language: SpeechLanguage) -> SpeechAvailability { .onDevice }
+    func listen(in language: SpeechLanguage, mayUseServers: Bool) -> AsyncStream<SpeechEvent> {
+        let (stream, continuation) = AsyncStream<SpeechEvent>.makeStream()
+        lock.withLock { continuations.append(continuation) }
+        return stream
+    }
+    func stop() {}
+    func emit(_ event: SpeechEvent, run: Int) { _ = lock.withLock { continuations[run] }.yield(event) }
+}
+
 @MainActor
 @Suite("VoiceInputStore")
 struct VoiceInputStoreTests {
@@ -53,7 +84,7 @@ struct VoiceInputStoreTests {
         var isBusy = false
     }
 
-    private func make(_ speech: FakeSpeech, preferences: MemorySpeechPreferences = MemorySpeechPreferences(), page: Page = Page()) -> (VoiceInputStore, Page) {
+    private func make(_ speech: any SpeechInput, preferences: MemorySpeechPreferences = MemorySpeechPreferences(), page: Page = Page()) -> (VoiceInputStore, Page) {
         let store = VoiceInputStore(input: speech, preferences: preferences, canListen: { !page.isBusy }, write: { page.written.append(($0, $1)) })
         return (store, page)
     }
@@ -90,15 +121,17 @@ struct VoiceInputStoreTests {
         #expect(page.written.map(\.words) == ["明日の会議について"] && voice.interim.isEmpty && voice.state == .idle)
     }
 
-    @Test("words that were heard and not finished when recognition ends are written, not lost")
-    func unfinishedWordsAreKept() async {
+    @Test("words that were heard and not finished when recognition ends are let go: the draft holds only what the recognizer said was final")
+    func unfinishedWordsAreLetGo() async {
         let speech = FakeSpeech()
         let (voice, page) = make(speech)
         await voice.press()
         speech.emit(.words("hello", isFinal: false))
+        await settle()
+        #expect(voice.interim == "hello")
         speech.finish()
         await settle()
-        #expect(page.written.map(\.words) == ["hello"] && voice.state == .idle)
+        #expect(page.written.isEmpty && voice.state == .idle && voice.interim.isEmpty)
     }
 
     @Test("phrases are joined as the language is written: Japanese with no space, English with one")
@@ -152,7 +185,7 @@ struct VoiceInputStoreTests {
         #expect(voice.state == .unavailable(Ja.Talk.Voice.languageNotSupported))
     }
 
-    @Test("recognition that ends by itself says why, and writes what it had heard")
+    @Test("recognition that ends by itself says why, and writes nothing of what was not finished")
     func failures() async {
         for (failure, words) in [(SpeechFailure.noSpeech, Ja.Talk.Voice.noSpeech), (.interrupted, Ja.Talk.Voice.interrupted), (.other, Ja.Talk.Voice.failed)] {
             let speech = FakeSpeech()
@@ -161,7 +194,7 @@ struct VoiceInputStoreTests {
             speech.emit(.words("half", isFinal: false))
             speech.emit(.failed(failure))
             await settle()
-            #expect(voice.state == .failed(words) && page.written.map(\.words) == ["half"], "\(failure)")
+            #expect(voice.state == .failed(words) && page.written.isEmpty && voice.interim.isEmpty, "\(failure)")
         }
     }
 
@@ -175,7 +208,7 @@ struct VoiceInputStoreTests {
         #expect(voice.state == .idle && speech.asked == 0 && speech.listens.isEmpty)
     }
 
-    @Test("leaving the screen stops at once, writes what was heard, lets the audio go, and drops what comes after")
+    @Test("leaving the screen stops at once, lets the audio go, keeps what was finished and lets go of what was not, and drops what comes after")
     func leaving() async {
         let speech = FakeSpeech()
         let (voice, page) = make(speech)
@@ -187,7 +220,7 @@ struct VoiceInputStoreTests {
         #expect(voice.state == .idle && speech.stops == 1 && voice.interim.isEmpty)
         speech.emit(.words("three", isFinal: true))
         await settle()
-        #expect(page.written.map(\.words) == ["one", "two"], "what was on the screen is kept, and what came after is not")
+        #expect(page.written.map(\.words) == ["one"], "the finished phrase is kept; the one still being said, and what came after, are not")
         voice.leave()
         #expect(speech.stops == 1, "it does nothing when nothing listens")
     }
@@ -221,6 +254,110 @@ struct VoiceInputStoreTests {
         #expect(voice.language == .english, "not under the words being heard")
         let again = VoiceInputStore(input: speech, preferences: preferences, canListen: { true }, write: { _, _ in })
         #expect(again.language == .english)
+    }
+
+    @Test("leaving while the owner is being asked starts nothing when the answer comes back, even if it is yes")
+    func leavingWhileAsking() async {
+        let speech = FakeSpeech()
+        speech.holdPermission()
+        let (voice, _) = make(speech)
+        let pressing = Task { await voice.press() }
+        for _ in 0..<1000 where !speech.isAsking { await Task.yield() }
+        #expect(voice.state == .asking)
+        voice.leave()
+        #expect(voice.state == .idle)
+        speech.answerPermission()
+        await pressing.value
+        #expect(voice.state == .idle && speech.listens.isEmpty && speech.stops == 0, "the microphone was not turned on for a page that is gone")
+        await voice.press()
+        #expect(voice.state == .listening && speech.listens.count == 1, "a later press works")
+    }
+
+    @Test("a press that was waiting when the page was left does not start when its answer comes, even though a later press is asking by then: only the later one starts")
+    func oldPressDoesNotStart() async {
+        let speech = FakeSpeech()
+        speech.holdPermission(2)
+        let (voice, _) = make(speech)
+        let first = Task { await voice.press() }
+        for _ in 0..<1000 where speech.questionsWaiting < 1 { await Task.yield() }
+        voice.leave()
+        let second = Task { await voice.press() }
+        for _ in 0..<1000 where speech.questionsWaiting < 2 { await Task.yield() }
+        #expect(voice.state == .asking)
+        speech.answerPermission()
+        await first.value
+        #expect(voice.state == .asking && speech.listens.isEmpty, "the answer of the press that was left does not start the microphone")
+        speech.answerPermission()
+        await second.value
+        #expect(voice.state == .listening && speech.listens.count == 1, "the later press starts it, once")
+    }
+
+    @Test("a message that began to be signed while the permission was asked, or while the question about the servers was on screen, is not met by the microphone")
+    func notWhileBusy() async {
+        let speech = FakeSpeech()
+        speech.holdPermission()
+        let (voice, page) = make(speech)
+        let pressing = Task { await voice.press() }
+        for _ in 0..<1000 where !speech.isAsking { await Task.yield() }
+        page.isBusy = true
+        speech.answerPermission()
+        await pressing.value
+        #expect(voice.state == .idle && speech.listens.isEmpty, "signing began while the owner was asked")
+
+        let servers = FakeSpeech(places: [.japanese: .viaServers])
+        let preferences = MemorySpeechPreferences()
+        let busyPage = Page()
+        let (second, _) = make(servers, preferences: preferences, page: busyPage)
+        await second.press()
+        #expect(second.state == .askingToUseServers(.japanese))
+        busyPage.isBusy = true
+        second.answerServers(accepting: true)
+        #expect(second.state == .idle && servers.listens.isEmpty, "signing began while the question was on screen")
+        #expect(preferences.acceptsServers(for: .japanese), "the answer is still the owner's, and is kept")
+        busyPage.isBusy = false
+        await second.press()
+        #expect(second.state == .listening && servers.listens.map(\.mayUseServers) == [true])
+    }
+
+    @Test("leaving while the question about the servers is on screen closes it, and an answer after that starts nothing")
+    func leavingWhileQuestionIsOn() async {
+        let speech = FakeSpeech(places: [.japanese: .viaServers])
+        let (voice, _) = make(speech)
+        await voice.press()
+        voice.leave()
+        #expect(voice.state == .idle)
+        voice.answerServers(accepting: true)
+        #expect(voice.state == .idle && speech.listens.isEmpty)
+    }
+
+    @Test("events that come after the run is over are not read: a failure after a send does not say a thing")
+    func lateEvents() async {
+        let speech = FakeSpeech()
+        let (voice, page) = make(speech)
+        await voice.press()
+        voice.stopForSending()
+        speech.emit(.failed(.other))
+        speech.emit(.words("late", isFinal: true))
+        await settle()
+        #expect(voice.state == .idle && voice.interim.isEmpty && page.written.isEmpty)
+    }
+
+    @Test("the events of an earlier run are not the later one's: an old `ended` does not stop the new run, and an old failure says nothing")
+    func eventsOfAnEarlierRun() async {
+        let speech = SequencedSpeech()
+        let (voice, page) = make(speech)
+        await voice.press()
+        voice.leave()
+        await voice.press()
+        #expect(voice.state == .listening && speech.streams == 2)
+        speech.emit(.ended, run: 0)
+        speech.emit(.failed(.other), run: 0)
+        speech.emit(.words("old", isFinal: true), run: 0)
+        await settle()
+        #expect(voice.state == .listening && page.written.isEmpty, "nothing of the old run is read")
+        speech.emit(.words("new", isFinal: true), run: 1)
+        await settle()
+        #expect(page.written.map(\.words) == ["new"])
     }
 
     @Test("presses while it is asking or stopping do nothing")
