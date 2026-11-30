@@ -35,6 +35,7 @@ struct EarlierReleasesTests {
         case "push-token-list": try decode(PushTokenList.self, data)
         case "session": try decode(Session.self, data)
         case "team-snapshot-local", "team-snapshot-replica": try decode(TeamSnapshot.self, data)
+        case "tickets": try decode(OrgTicketsAnswer.self, data)
         case "usage": try decode(TokenUsage.self, data)
         default: return false
         }
