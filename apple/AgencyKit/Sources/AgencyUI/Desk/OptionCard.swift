@@ -22,7 +22,7 @@ struct OptionCard: View {
                         .multilineTextAlignment(.leading)
                         .wrapping()
                     if option.isRecommended {
-                        Tag(text: Ja.Paper.recommended, color: .green)
+                        Tag(text: Ja.InboxItem.recommended, color: .green)
                     }
                     if let detail = option.detail {
                         Text(detail)

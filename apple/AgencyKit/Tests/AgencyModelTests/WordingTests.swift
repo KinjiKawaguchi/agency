@@ -21,21 +21,10 @@ struct WordingTests {
         #expect(Ago.text(from: now.addingTimeInterval(300), now: now) == "5 分後")
     }
 
-    @Test("an iPad is called an iPad in the list of devices, and an iPhone an iPhone")
-    func deviceLabel() {
-        #expect(Ja.Device.label(isPad: true) == "iPad" && Ja.Device.label(isPad: false) == "iPhone")
-    }
-
-    @Test("the desk's group names and the three request kinds")
-    func names() {
-        #expect(DeskGroup.allCases.map(Ja.Desk.group) == ["決裁する稟議", "あなたへの質問", "ボードで相談待ちのもの", "このアプリが知らない種類のリクエスト", "ほかの人の返事待ち"])
-        #expect([Request.Kind.proposal, .question, .pendingDecision].map(Ja.Paper.verb) == ["決裁する", "答える", "判断を送る"])
-        #expect(Ja.Paper.sendWith("決裁する", choice: "承認") == "「承認」で決裁する")
-        #expect([Request.Kind.proposal, .question, .pendingDecision, .unknown].map(Ja.Paper.type) == ["稟議", "質問", "相談", "リクエスト"], "the kinds' names are the glossary's")
-        #expect(Ja.Paper.commentExplain(.proposal).hasPrefix("決裁はしません。"))
-        #expect(Ja.Paper.commentExplain(.question).hasPrefix("決めません。"))
-        #expect(!Ja.Paper.commentExplain(.question).contains("決裁"))
-        #expect(!Ja.Paper.commentExplain(.pendingDecision).contains("決裁"))
+    @Test("the button of a request says it is decided, or for a question replied to, whatever the option")
+    func verbs() {
+        #expect([Request.Kind.proposal, .question, .pendingDecision, .unknown].map(Ja.Paper.verb) == ["決める", "返信する", "決める", "決める"])
+        #expect(Ja.InboxItem.decideWith("承認") == "「承認」で決める" && Ja.InboxItem.replyWith("承認") == "「承認」で返信する")
     }
 
     @Test("the tab names are the web client's navigation labels")
@@ -61,7 +50,7 @@ struct WordingTests {
     }
 
     @Test("the words never explain a keyboard", arguments: [
-        Ja.Paper.commentExplain(.proposal), Ja.Paper.commentExplain(.question), Ja.Paper.notePlaceholderWithOptions, Ja.Key.confirmSend(.faceID), Ja.Key.confirmSend(.touchIDOrPassword), Ja.Desk.empty,
+        Ja.InboxItem.commentLabel(from: "Lead"), Ja.InboxItem.replyLabel, Ja.Key.confirmSend(.faceID), Ja.Key.confirmSend(.touchIDOrPassword), Ja.Desk.empty,
     ])
     func noKeyboardHints(text: String) {
         for word in ["キー", "ショートカット", "Enter", "Cmd", "Ctrl", "⌘"] {

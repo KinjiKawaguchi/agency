@@ -242,11 +242,11 @@ struct UnknownKindRequestTests {
         return try #require(Desk.openItems([team]).first { $0.request.id == "r-future" })
     }
 
-    @Test("it is on the desk, counted, in a group of its own, and named by a plain word")
+    @Test("it is on the inbox, counted, among the decisions, where the owner acts, and its button says decide")
     func shown() throws {
         let item = try item()
         #expect(item.request.kind == .unknown && item.isMine && item.group == .unrecognized)
-        #expect(Ja.Desk.kind(.unknown) == "リクエスト" && Ja.Desk.group(.unrecognized) == "このアプリが知らない種類のリクエスト")
+        #expect(InboxKindGroups.heading(of: item) == "判断が必要" && Ja.Paper.verb(.unknown) == "決める")
     }
 
     @Test("when the node says how to answer it in a way the app knows, it is answered as any request is")
