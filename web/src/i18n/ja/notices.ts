@@ -7,7 +7,7 @@ export const notices: Messages['notices'] = {
   participant: (count, label) => (count === 1 ? `${label} があなたの返事を待っています` : `メンバー ${count} 人があなたの返事を待っています`),
   blocked: (count, title, team, reason) => (count === 1 ? `${team}: 「${title}」が止まりました${reason === undefined ? '' : ` (${reason})`}` : `${count} 件の仕事が止まりました`),
   aDevice: 'ブラウザやアプリ',
-  device: (count, label) => (count === 1 ? `ブラウザやアプリ「${label}」が追加を待っています` : `${count} 個のブラウザやアプリが追加を待っています`),
+  device: (count, label) => (count === 1 ? `ブラウザやアプリ「${label}」が追加を待っています` : `${count} つのブラウザやアプリが追加を待っています`),
   decision: (state, count, title, reason) => {
     if (count > 1) return `${count} 件の決定に変化がありました`
     const named = title === '' ? '決定' : `「${title}」の決定`
