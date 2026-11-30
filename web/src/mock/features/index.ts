@@ -19,9 +19,12 @@ import { usageFeature } from './usage.ts'
 /** What a node that ties a push registration to a device, and one that tells a team's node gone, say of themselves: the capabilities, which no route of its own goes with. */
 const pushDeviceFeature = listedFeature('pushDevice', 'pushDevice')
 const teamNodeNoticesFeature = listedFeature('teamNodeNotices', 'teamNodeNotices')
+/** A node that takes a priority decision, and one that serves a request's explanation: what each changes is read by the node where it happens. */
+const prioritizeFeature = listedFeature('prioritize', 'prioritize')
+const richRequestsFeature = listedFeature('richRequests', 'richRequests')
 
 /** The features, each with what it says of itself. */
-const FEATURES = [activityFeature, budgetFeature, chartFeature, conversationsFeature, evaluationFeature, historyFeature, membersFeature, outcomesFeature, pushDeviceFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, usageFeature, webPushFeature] as const
+const FEATURES = [activityFeature, budgetFeature, chartFeature, conversationsFeature, evaluationFeature, historyFeature, membersFeature, outcomesFeature, prioritizeFeature, pushDeviceFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, usageFeature, webPushFeature] as const
 
 /** The options of every feature, as one object type (each module declares its own). */
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never
