@@ -1,8 +1,8 @@
 // An in-memory stand-in for a home node's Client API. The same implementation serves the dev server
 // (through `vite/mock-node-plugin.ts`) and the component tests (through an injected `fetch`).
 import { metricsAnswer, type MetricsVariant } from './metrics'
-import { createMockTelemetry, type KeptSample } from './telemetry'
-import { createMockWebPush, idOf } from './webPush'
+import type { KeptSample } from './telemetry'
+import { idOf } from './webPush'
 import type { ClaimState } from '../claim/provisional'
 import { createMockClaim, type MockClaimOptions } from './claim'
 import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, Message, MessageResult, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource } from '../api/clientApi.ts'
@@ -86,10 +86,6 @@ type MockNodeOptions = FeatureOptions & {
   deviceCommand?: boolean
   /** Starts with no request waiting on anyone, as a desk that has been cleared. */
   nothingWaiting?: boolean
-  /** True for a node that ties a push registration to the device it names (the capability `pushDevice`): it takes `device` on a registration and drops the registrations of a device that is removed. Otherwise a registration that names one is refused as an unknown field, as an older node does. */
-  pushDevice?: boolean
-  /** True for a node that tells a team's node gone for 24 hours, and back (the capability `teamNodeNotices`): it takes the kind `teamNode` in the `events` of a registration. Otherwise it refuses the kind, as an older node does (400). */
-  teamNodeNotices?: boolean
   /** What a message is answered when it is taken: `queued` (202, the default) or `delivered` (200). Needs `conversations`. */
   messageOutcome?: 'queued' | 'delivered'
   /** A refusal (409) with this reason for every new message. Needs `conversations`. */
@@ -98,10 +94,6 @@ type MockNodeOptions = FeatureOptions & {
   prioritize?: boolean
   /** True for a node that serves a request's explanation (the capability `richRequests`): the proposal of the sample (`r-20261124-113000-c3d4`) carries the explanation of `testdata/request-explanation.sample.json`. Otherwise no request has one, as on an older node. A `view` given is served as it is. */
   richRequests?: boolean
-  /** True for a node with Web Push: it gives its key and keeps a subscription for each browser. Otherwise those routes answer 404, as a node without `webPush`. */
-  webPush?: boolean
-  /** With `webPush`: every browser's push service has refused the last notice it was sent. */
-  webPushFailing?: boolean
   /** The other home nodes the node's configuration names, as `GET /api/me` gives them to its owner; left out when not given. */
   homeNodes?: ReadonlyArray<{ label: string; url: string }>
   /** Says in `GET /api/me` whether the node hides titles (`hidesTitles`); left out when not given, as a node that does not say. */
@@ -154,10 +146,10 @@ const ORG_PATH = /^\/api\/orgs\/([^/]+)$/
 const TEAM_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/(view|envelopes)$/
 const MESSAGES_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/messages$/
 /** What the mock node says about itself: the capabilities it has by its options, as `testdata/about.sample.json` names them. */
-const aboutOf = (listed: readonly string[], options: { webPush?: boolean; pushDevice?: boolean; teamNodeNotices?: boolean; prioritize?: boolean; richRequests?: boolean }): About => ({
+const aboutOf = (listed: readonly string[], options: { prioritize?: boolean; richRequests?: boolean }): About => ({
   node: '0.4.0',
   contracts: { federation: [1], signedText: [1], runtime: [1], clientApi: { current: 1, oldest: 1 } },
-  capabilities: [...listed, ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : []), ...(options.teamNodeNotices === true ? ['teamNodeNotices'] : []), ...(options.prioritize === true ? ['prioritize'] : []), ...(options.richRequests === true ? ['richRequests'] : [])],
+  capabilities: [...listed, ...(options.prioritize === true ? ['prioritize'] : []), ...(options.richRequests === true ? ['richRequests'] : [])],
 })
 
 const DEVICES_PATH = '/api/devices'
@@ -231,9 +223,6 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     if (request.method !== 'DELETE' && request.headers.get('content-type') !== 'application/json') return failure(415, 'Send the body as application/json.')
     return { body: request.method === 'DELETE' ? null : await request.json().catch(() => null) }
   }
-
-  const telemetry = createMockTelemetry()
-  const webPush = createMockWebPush(() => now.toISOString(), options.webPushFailing === true, options.pushDevice === true ? () => devices.deviceIds() : undefined, options.teamNodeNotices === true)
 
   /** The node's own account, with the devices it holds: the signed routes check against them. */
   const devices = createMockDevices(options.deviceOrgs ?? [ORG_DEFINITION.org], me.account.id, options.devices ?? [])
@@ -332,6 +321,9 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     return json({})
   }
 
+  /** What the features keep of a device goes when the device does: they say so here. */
+  const deviceRemovedListeners: Array<() => void> = []
+
   const handleDevices = async (request: Request, url: URL): Promise<Response> => {
     // The node tells its owner the command that approves a device on its machine; a loopback request is the owner's.
     if (request.method === 'GET' && url.pathname === DEVICES_PATH) return json(options.deviceCommand === false || options.guest !== undefined ? devices.list() : { ...devices.list(), node: { url: 'http://127.0.0.1:4400', dataDir: '/var/agency', command: MOCK_DEVICE_COMMAND } })
@@ -350,7 +342,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
         // A node that ties registrations to devices drops the ones that name a device that is no longer the account's.
         const body = (write.body as { body?: { op?: string } } | null)?.body
         if (options.pushDevice === true && body?.op === 'remove') {
-          webPush.dropWithoutDevice(devices.deviceIds())
+          for (const listener of deviceRemovedListeners) listener()
           pushTokenEntries = pushTokenEntries.filter((one) => one.device === undefined || devices.deviceIds().has(one.device))
         }
       }
@@ -360,7 +352,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   }
 
   // The features of the Client API, started once for this node: each looks at the options here and keeps what it needs between requests.
-  const features = startFeatures({ ...options, sentMessages: () => sentMessages }, { now, views: () => views, teamView, teamsOf: (org) => me.orgs.find((one) => one.id === org)?.teams.map((team) => team.id), readWrite })
+  const features = startFeatures({ ...options, sentMessages: () => sentMessages }, { now, views: () => views, teamView, teamsOf: (org) => me.orgs.find((one) => one.id === org)?.teams.map((team) => team.id), readWrite, deviceIds: () => devices.deviceIds(), onDeviceRemoved: (listener) => void deviceRemovedListeners.push(listener) })
 
   const claim = createMockClaim(options.claim)
 
@@ -389,12 +381,6 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
       pushTokenEntries = pushTokenEntries.filter((one) => one.id !== named && one.token !== named)
       return new Response(null, { status: 204 })
     }
-    if (options.webPush === true) {
-      const answered = webPush.handle(request, url, () => readWrite(request))
-      if (answered !== undefined) return answered
-    }
-    const reported = telemetry.handle(request, url, () => readWrite(request))
-    if (reported !== undefined) return reported
     if (url.pathname.startsWith(DEVICES_PATH)) return handleDevices(request, url)
     const messagesMatch = MESSAGES_PATH.exec(url.pathname)
     if (messagesMatch !== null && request.method === 'POST' && options.conversations === true) return sendMessage(request, decodeURIComponent(messagesMatch[1] ?? ''), decodeURIComponent(messagesMatch[2] ?? ''))
@@ -424,9 +410,9 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     messages: () => sentMessages,
     pushTokens: () => pushTokenEntries.map(({ token, environment, label }) => ({ token, environment, label })),
     pushTokenEntries: () => pushTokenEntries,
-    pushSubscriptions: () => webPush.subscriptions(),
-    telemetry: telemetry.kept,
-    recordPushDelivery: webPush.recordDelivery,
+    pushSubscriptions: features.api.pushSubscriptions,
+    telemetry: features.api.telemetry,
+    recordPushDelivery: features.api.recordPushDelivery,
     addDeviceFromTerminal: devices.addFromTerminal,
     signRootChanges: () => {
       rootChanges = []
