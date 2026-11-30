@@ -22,7 +22,7 @@ emulator_pid=
 adb() { "$sdk/platform-tools/adb" -P 4701 "$@"; }
 device() { timeout 30 "$sdk/platform-tools/adb" -P 4701 -s 127.0.0.1:4721 "$@"; }
 # Invoked by the EXIT trap, including on failed boot or fixture checks.
-# shellcheck disable=SC2329
+# shellcheck disable=SC2317,SC2329
 cleanup() {
   if [[ -n "$emulator_pid" ]]; then
     kill "$emulator_pid" 2>/dev/null || true
