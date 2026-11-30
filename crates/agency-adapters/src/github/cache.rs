@@ -446,6 +446,7 @@ mod tests {
         let since = at("2026-11-10T00:00:00Z");
         // The read cannot end until the gate is opened, so a question that gave up did not wait for it. The guard only
         // turns a question that waits for the read after all into a failure, instead of a test that never ends.
+        let began = Instant::now();
         let early = tokio::time::timeout(
             Duration::from_secs(30),
             delivery.facts_within(&repos, since, Duration::from_millis(40)),
@@ -454,6 +455,13 @@ mod tests {
         .expect("the question waited for the read, not only as long as it was given")
         .unwrap_err();
         assert_eq!(early.0, STILL_BEING_READ);
+        // It waited as long as it was given: a question that gives up at once would also return while the read is held.
+        // (Only a lower bound: a slow machine cannot make this fail.)
+        assert!(
+            began.elapsed() >= Duration::from_millis(40),
+            "it gave up before the time it was given: {:?}",
+            began.elapsed()
+        );
         // A second question while it is under way joins it, and does not make another read.
         let joined = delivery.facts_within(&repos, since, Duration::from_secs(30));
         gate.notify_one();
