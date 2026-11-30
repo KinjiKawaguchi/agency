@@ -87,6 +87,8 @@ type MockNodeOptions = FeatureOptions & {
   nothingWaiting?: boolean
   /** True for a node that ties a push registration to the device it names (the capability `pushDevice`): it takes `device` on a registration and drops the registrations of a device that is removed. Otherwise a registration that names one is refused as an unknown field, as an older node does. */
   pushDevice?: boolean
+  /** True for a node that tells a team's node gone for 24 hours, and back (the capability `teamNodeNotices`): it takes the kind `teamNode` in the `events` of a registration. Otherwise it refuses the kind, as an older node does (400). */
+  teamNodeNotices?: boolean
   /** What a message is answered when it is taken: `queued` (202, the default) or `delivered` (200). Needs `conversations`. */
   messageOutcome?: 'queued' | 'delivered'
   /** A refusal (409) with this reason for every new message. Needs `conversations`. */
@@ -149,10 +151,10 @@ const ORG_PATH = /^\/api\/orgs\/([^/]+)$/
 const TEAM_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/(view|envelopes)$/
 const MESSAGES_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/messages$/
 /** What the mock node says about itself: the capabilities it has by its options, as `testdata/about.sample.json` names them. */
-const aboutOf = (listed: readonly string[], options: { webPush?: boolean; pushDevice?: boolean; prioritize?: boolean }): About => ({
+const aboutOf = (listed: readonly string[], options: { webPush?: boolean; pushDevice?: boolean; teamNodeNotices?: boolean; prioritize?: boolean }): About => ({
   node: '0.4.0',
   contracts: { federation: [1], signedText: [1], runtime: [1], clientApi: { current: 1, oldest: 1 } },
-  capabilities: [...listed, ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : []), ...(options.prioritize === true ? ['prioritize'] : [])],
+  capabilities: [...listed, ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : []), ...(options.teamNodeNotices === true ? ['teamNodeNotices'] : []), ...(options.prioritize === true ? ['prioritize'] : [])],
 })
 
 const DEVICES_PATH = '/api/devices'
@@ -227,7 +229,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   }
 
   const telemetry = createMockTelemetry()
-  const webPush = createMockWebPush(() => now.toISOString(), options.webPushFailing === true, options.pushDevice === true ? () => devices.deviceIds() : undefined)
+  const webPush = createMockWebPush(() => now.toISOString(), options.webPushFailing === true, options.pushDevice === true ? () => devices.deviceIds() : undefined, options.teamNodeNotices === true)
 
   /** The node's own account, with the devices it holds: the signed routes check against them. */
   const devices = createMockDevices(options.deviceOrgs ?? [ORG_DEFINITION.org], me.account.id, options.devices ?? [])

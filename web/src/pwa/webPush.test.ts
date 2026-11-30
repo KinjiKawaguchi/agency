@@ -1,4 +1,4 @@
-import { deliveryOf, browserLabel, isMadeWith, isWebPushOffered, keyBytes, subscriptionInput, type BrowserSupport } from './webPush'
+import { deliveryOf, browserLabel, isMadeWith, isWebPushOffered, keyBytes, subscriptionInput, type BrowserSupport, type NodeTakes } from './webPush'
 
 const CHROME_MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
 const support = (overrides: Partial<BrowserSupport> = {}): BrowserSupport => ({ userAgent: CHROME_MAC, touchPoints: 0, isSecureContext: true, hasServiceWorker: true, hasPushManager: true, hasNotification: true, ...overrides })
@@ -66,11 +66,18 @@ describe('what the node takes of a subscription', () => {
 
   it('names the device it belongs to when it is given one, and says nothing of one when it is not', () => {
     const subscription = { endpoint: 'https://push.example/x', keys: { p256dh: 'P', auth: 'A' } }
-    expect(subscriptionInput(subscription, 'Chrome on macOS', 'd-0123456789ab')).toMatchObject({ device: 'd-0123456789ab' })
+    expect(subscriptionInput(subscription, 'Chrome on macOS', { device: 'd-0123456789ab' })).toMatchObject({ device: 'd-0123456789ab' })
     expect(subscriptionInput(subscription, 'Chrome on macOS')).not.toHaveProperty('device')
-    // A reply is asked for only when the caller says the node takes it.
-    expect(subscriptionInput(subscription, 'Chrome on macOS', undefined, true)).toMatchObject({ events: ['request', 'root', 'reply'] })
-    expect(subscriptionInput(subscription, 'Chrome on macOS', undefined, false)).toMatchObject({ events: ['request', 'root'] })
+  })
+
+  it('asks for a reply and for a team’s node only when the caller says the node takes the kind', () => {
+    const subscription = { endpoint: 'https://push.example/x', keys: { p256dh: 'P', auth: 'A' } }
+    const eventsOf = (takes: NodeTakes) => subscriptionInput(subscription, 'Chrome on macOS', takes)?.events
+    expect(eventsOf({})).toEqual(['request', 'root'])
+    expect(eventsOf({ hearsReplies: false, hearsTeamNodes: false })).toEqual(['request', 'root'])
+    expect(eventsOf({ hearsReplies: true })).toEqual(['request', 'root', 'reply'])
+    expect(eventsOf({ hearsTeamNodes: true })).toEqual(['request', 'root', 'teamNode'])
+    expect(eventsOf({ hearsReplies: true, hearsTeamNodes: true })).toEqual(['request', 'root', 'reply', 'teamNode'])
   })
 })
 
