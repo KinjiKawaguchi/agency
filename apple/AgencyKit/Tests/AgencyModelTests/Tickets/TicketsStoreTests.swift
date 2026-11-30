@@ -243,4 +243,19 @@ struct TicketsStoreTests {
         await fresh.refresh()
         #expect(fresh.loading == .idle && !fresh.hasAnswered, "a first read that was cancelled leaves the store as it was")
     }
+
+    @Test("what the screen draws is worked out when the orgs are read: each org's content is kept, and is the content its answer gives")
+    func contentIsKept() async throws {
+        let source = FakeTicketsSource()
+        let store = TicketsStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(!store.orgs.isEmpty && Set(store.contents.keys) == Set(store.orgs.map(\.id)))
+        for org in store.orgs {
+            #expect(store.content(of: org) == TicketsScreenContent(org))
+            #expect(store.contents[org.id] == store.content(of: org))
+        }
+        source.set(capabilities: [])
+        await store.refresh()
+        #expect(store.orgs.isEmpty && store.contents.isEmpty, "an answer with no org leaves no content behind")
+    }
 }

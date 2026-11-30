@@ -11,6 +11,9 @@ extension Ja {
         public static let epics = "エピック"
         public static let withoutEpic = "エピックに属さないチケット"
         public static func finished(_ count: Int) -> String { "完了したエピック(\(count))" }
+        /// A group's tickets that are not done, folded to their count when there are many; and its done ones, folded to theirs.
+        public static func open(_ count: Int) -> String { "未完了(\(JaFormat.integer(count)))" }
+        public static func done(_ count: Int) -> String { "完了(\(JaFormat.integer(count)))" }
         public static let notHandedOut = "配られません"
         public static func fromEpic(_ priority: String) -> String { "\(priority)(エピックから)" }
         public static func progress(done: Int, total: Int) -> String { "\(total) 件中 \(done) 件完了" }

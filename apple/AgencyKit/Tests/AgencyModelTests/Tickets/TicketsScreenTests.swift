@@ -25,6 +25,61 @@ struct TicketsScreenTests {
         #expect(epic.ticket.isHandedOut)
     }
 
+    /// An answer of one team with `open` made-up open tickets and `done` made-up done ones in no epic, none with a priority.
+    private func answer(open: Int, done: Int = 0) -> OrgTicketsAnswer {
+        let make = { (number: Int, status: String) in #"{"points":1,"pullRequests":[],"ref":"app#\#(number)","status":"\#(status)","team":"App","title":"Made-up ticket \#(number)"}"# }
+        let tickets = ((0..<open).map { make($0 + 1, "next") } + (0..<done).map { make(open + $0 + 1, "done") }).joined(separator: ",")
+        let json = #"{"org":"acme","generatedAt":"2026-11-24T12:00:00Z","teams":[{"org":"acme","team":"app","generatedAt":"2026-11-24T12:00:00Z","epics":[],"withoutEpic":[\#(tickets)]}],"unavailable":[]}"#
+        return try! JSONDecoder().decode(OrgTicketsAnswer.self, from: Data(json.utf8))
+    }
+
+    @Test("100 open tickets of a group are drawn open, and 101 are folded to their count")
+    func foldsAboveTheLimit() throws {
+        #expect(TicketsScreenContent.foldAbove == 100)
+        let open = try #require(content(answer(open: 100)).looseSections.first)
+        #expect(open.openLines.count == 100 && !open.isFolded)
+        let folded = try #require(content(answer(open: 101)).looseSections.first)
+        #expect(folded.openLines.count == 101 && folded.isFolded)
+        #expect(folded.foldedTitle == "未完了(101)")
+    }
+
+    @Test("thousands of open tickets in no epic are one folded group that keeps every ticket, once and in the node's order")
+    func thousandsAreFolded() throws {
+        let screen = content(answer(open: 5_000))
+        let section = try #require(screen.looseSections.first)
+        #expect(screen.looseSections.count == 1 && section.isFolded && section.openLines.count == 5_000 && section.doneLines.isEmpty)
+        #expect(section.foldedTitle == "未完了(5,000)")
+        #expect(Set(section.lines.map(\.id)).count == 5_000, "none is dropped or drawn twice")
+        #expect(section.lines.first?.title == "Made-up ticket 1" && section.lines.last?.title == "Made-up ticket 5000")
+    }
+
+    @Test("the done tickets of a group are apart from its open ones, folded to their count: the open stay open, in the node's order")
+    func doneAreApart() throws {
+        let section = try #require(content(answer(open: 25, done: 2_400)).looseSections.first)
+        #expect(section.lines.count == 2_425 && section.openLines.count == 25 && section.doneLines.count == 2_400)
+        #expect(!section.isFolded, "25 open tickets are drawn as they are")
+        #expect(section.doneTitle == "完了(2,400)")
+        #expect(section.openLines.allSatisfy { !$0.isDone } && section.doneLines.allSatisfy(\.isDone))
+        #expect(section.openLines.map(\.title) == (1...25).map { "Made-up ticket \($0)" })
+        #expect(section.doneLines.first?.title == "Made-up ticket 26" && section.doneLines.last?.title == "Made-up ticket 2425")
+    }
+
+    @Test("a group with only done tickets has no open line and its fold, and one with none done has no fold of done")
+    func onlyDoneOrNoneDone() throws {
+        let allDone = try #require(content(answer(open: 0, done: 7)).looseSections.first)
+        #expect(allDone.openLines.isEmpty && allDone.doneLines.count == 7 && !allDone.isFolded && allDone.doneTitle == "完了(7)")
+        let none = try #require(content(answer(open: 7)).looseSections.first)
+        #expect(none.doneLines.isEmpty && none.openLines.count == 7)
+    }
+
+    @Test("the limit counts the open tickets only: 100 open with thousands done are not folded, 101 open with them are")
+    func limitCountsOpenOnly() throws {
+        let hundred = try #require(content(answer(open: 100, done: 3_000)).looseSections.first)
+        #expect(!hundred.isFolded && hundred.doneLines.count == 3_000)
+        let more = try #require(content(answer(open: 101, done: 3_000)).looseSections.first)
+        #expect(more.isFolded && more.foldedTitle == "未完了(101)" && more.doneTitle == "完了(3,000)")
+    }
+
     @Test("what the node left out is not said: no team, no points; nobody holding it is said as such")
     func leftOut() throws {
         let screen = content()
