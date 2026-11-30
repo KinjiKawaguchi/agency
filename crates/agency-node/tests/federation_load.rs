@@ -309,6 +309,7 @@ async fn decide(alice: &Running, members: &[&Running]) -> Duration {
             Payload {
                 text: "ok".into(),
                 choice: None,
+                intent: None,
             },
         )
         .await

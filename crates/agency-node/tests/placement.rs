@@ -76,6 +76,7 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
     let payload = Payload {
         text: "Go".into(),
         choice: None,
+        intent: None,
     };
     let (org, team) = (id("acme"), id("app"));
     let decided = decide_with_device(

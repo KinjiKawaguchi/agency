@@ -187,6 +187,7 @@ async fn refused_decision(is_hidden: bool) -> (Vec<Notice>, Running) {
     let payload = agency_proto::Payload {
         text: "Go".into(),
         choice: Some("a".into()),
+        intent: None,
     };
     let envelope = sign_answer(&bob, &key, "r-404", payload);
     let input = json!({ "envelope": envelope, "title": "Unknown" });

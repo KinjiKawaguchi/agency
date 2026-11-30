@@ -93,6 +93,7 @@ fn question(id: &str, title: &str, to: Option<&String>, at: &Timestamp) -> Reque
         blocks: vec![],
         options: vec![],
         thread: None,
+        explanation: None,
         answer_with: AnswerWith {
             kind: EnvelopeKind::Answer,
             target: id.to_owned(),
@@ -104,6 +105,7 @@ fn pending_decision(item: &str, title: &str, to: Option<&String>, at: &Timestamp
     Request {
         id: format!("d-{item}"),
         kind: RequestKind::PendingDecision,
+        explanation: None,
         answer_with: AnswerWith {
             kind: EnvelopeKind::Judge,
             target: item.to_owned(),

@@ -3,7 +3,8 @@
 //! The node reads it from the team runtime (`view` in agency-runtime/1), keeps replicas of
 //! other nodes' views, and serves it to clients. See "TeamView" in docs/protocol.md.
 //! Every `Option` is omitted from JSON when absent; it is never written as `null`.
-use crate::envelope::EnvelopeKind;
+use crate::envelope::{AnswerIntent, EnvelopeKind};
+use crate::explanation::Explanation;
 use crate::ids::Id;
 use crate::timestamp::{Date, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -124,6 +125,10 @@ pub struct Request {
     /// Earlier messages, oldest first. Absent when the request has never been answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thread: Option<Vec<ThreadMessage>>,
+    /// What a reader with no context needs to decide, as typed parts the clients draw (capability `richRequests`).
+    /// `context` stays the plain-text version of the same content.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explanation: Option<Explanation>,
     /// The decision envelope that answers this request.
     pub answer_with: AnswerWith,
 }
@@ -159,6 +164,10 @@ pub struct ThreadMessage {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub choice: Option<String>,
+    /// What an answer without a choice meant, as the member said it (capability `answerIntent`). Absent when they
+    /// did not say, and on every message of the team.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intent: Option<AnswerIntent>,
     /// The org member who decided, when the message carries a decision: their member id, the one the
     /// node passes to the runtime as `decision.by`, not a participant name. Absent on a message the
     /// team wrote.
@@ -478,6 +487,14 @@ impl PersonStatus {
 }
 
 impl Request {
+    /// Gives a request that has an explanation and no `context` the plain text of the explanation as its
+    /// `context`, so that every client reads the same text (`Explanation::plain_text`).
+    pub fn fill_context(&mut self) {
+        if let (Some(explanation), true) = (&self.explanation, self.context.is_empty()) {
+            self.context = explanation.plain_text(limits::CONTEXT);
+        }
+    }
+
     fn check_limits(&self) -> Result<(), String> {
         if self.answer_with.kind == EnvelopeKind::Prioritize {
             return Err("a request is answered with an answer or a judge".into());
@@ -512,7 +529,13 @@ impl Request {
             )?;
             within("a message", &message.text, limits::TEXT)?;
         }
-        Ok(())
+        match &self.explanation {
+            Some(explanation) => {
+                explanation.check_context(&self.context)?;
+                explanation.check_limits()
+            }
+            None => Ok(()),
+        }
     }
 }
 
@@ -541,6 +564,13 @@ impl EpicForecast {
 }
 
 impl TeamView {
+    /// The view with the `context` of each request that has an explanation and none filled in.
+    #[must_use]
+    pub fn with_contexts_filled(mut self) -> Self {
+        self.requests.iter_mut().for_each(Request::fill_context);
+        self
+    }
+
     /// Checks the view against `limits`, and says what is over.
     pub fn check_limits(&self) -> Result<(), String> {
         within("the team's label", &self.label, limits::NAME)?;

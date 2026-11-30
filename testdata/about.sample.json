@@ -18,6 +18,7 @@
   "capabilities": [
     "activity",
     "agentMessages",
+    "answerIntent",
     "appliedDecisions",
     "budget",
     "claimLinks",
@@ -38,6 +39,7 @@
     "prioritize",
     "pushDevice",
     "readAudience",
+    "richRequests",
     "teamNodeNotices",
     "tickets",
     "unitKeys",

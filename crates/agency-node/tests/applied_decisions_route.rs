@@ -29,6 +29,7 @@ fn prioritize(running: &Running, key: &AccountKey, byte: u8) -> Signed<Envelope>
         payload: Payload {
             text: String::new(),
             choice: Some("high".into()),
+            intent: None,
         },
         account: running.node.account(),
         at: running.node.now_text(),

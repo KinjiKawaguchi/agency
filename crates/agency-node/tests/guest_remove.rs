@@ -43,6 +43,7 @@ fn signed_by(alice: &Running, laptop: &AccountKey, target: &str) -> Signed<Envel
         payload: Payload {
             text: "ok".into(),
             choice: None,
+            intent: None,
         },
         account: id("carol"),
         at: alice.node.now_text(),

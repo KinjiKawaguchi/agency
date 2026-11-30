@@ -119,6 +119,7 @@ async fn with_a_decision_waiting_for_far() -> Fixture {
         Payload {
             text: "yes".into(),
             choice: None,
+            intent: None,
         },
     )
     .await

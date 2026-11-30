@@ -71,6 +71,7 @@ pub fn envelope(at: &str) -> Envelope {
         payload: Payload {
             text: String::new(),
             choice: Some("ア".into()),
+            intent: None,
         },
         account: id("alice"),
         at: at.into(),
@@ -86,6 +87,7 @@ pub fn prioritize_envelope() -> Envelope {
     body.payload = Payload {
         text: String::new(),
         choice: Some("high".into()),
+        intent: None,
     };
     body
 }
@@ -114,6 +116,18 @@ pub fn message_with_reply() -> agency_proto::Message {
     }
 }
 
+/// A question: text, no choice, and the member's word for what the text is (`intent`).
+pub fn question_envelope() -> Envelope {
+    let mut body = comment_envelope();
+    body.id = EnvelopeId::try_from("00112233445566778899aabbccddeeff".to_owned()).unwrap();
+    body.payload = Payload {
+        text: "先月の集計はどうなりますか?".into(),
+        choice: None,
+        intent: Some(agency_proto::AnswerIntent::Question),
+    };
+    body
+}
+
 /// A comment: text and no choice.
 pub fn comment_envelope() -> Envelope {
     let mut body = envelope(AT);
@@ -121,6 +135,7 @@ pub fn comment_envelope() -> Envelope {
     body.payload = Payload {
         text: "来週にしてください 🙏\n\"理由\"は別途".into(),
         choice: None,
+        intent: None,
     };
     body
 }

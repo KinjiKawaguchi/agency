@@ -1,0 +1,141 @@
+{
+  "id": "r-20261124-113000-c3d4",
+  "kind": "proposal",
+  "title": "Add a second frontend agent",
+  "context": "Decide whether a second frontend agent works on the web client for two weeks.\nThe web client epic is the one thing that holds the release. One frontend agent works on it now.",
+  "document": "## Proposal\n\nAdd one frontend agent for two weeks.\n\n## Cost\n\nAbout 15% more of the weekly usage limit.",
+  "from": "lead",
+  "to": "owner",
+  "createdAt": "2026-11-24T11:30:00Z",
+  "blocks": [],
+  "options": [
+    {
+      "key": "approve",
+      "text": "Approve",
+      "isRecommended": true,
+      "detail": "Two weeks, then review"
+    },
+    {
+      "key": "reject",
+      "text": "Reject",
+      "isRecommended": false,
+      "detail": "The epic finishes about four days later"
+    }
+  ],
+  "explanation": {
+    "summary": "Decide whether a second frontend agent works on the web client for two weeks.",
+    "background": {
+      "about": "The web client epic is the one thing that holds the release. One frontend agent works on it now.",
+      "whyNow": "The forecast says the epic ends four days late, and the release date is in nine days.",
+      "ifNobodyDecides": "The epic ends about four days late, and the release moves with it.",
+      "terms": [
+        {
+          "term": "forecast",
+          "meaning": "The date the board's numbers say the epic is done, with 80% confidence."
+        }
+      ]
+    },
+    "parts": [
+      {
+        "type": "text",
+        "text": "One more agent costs usage, and it needs a day to read the code before it helps."
+      },
+      {
+        "type": "delta",
+        "title": "If a second agent is added",
+        "rows": [
+          {
+            "label": "Epic done",
+            "from": "Dec 1",
+            "to": "Nov 27",
+            "effect": "better"
+          },
+          {
+            "label": "Weekly usage",
+            "from": "70%",
+            "to": "85%",
+            "effect": "worse"
+          },
+          {
+            "label": "Open pull requests",
+            "from": "4",
+            "to": "4"
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "title": "The two options side by side",
+        "columns": [
+          "",
+          "Approve",
+          "Reject"
+        ],
+        "rows": [
+          [
+            "Epic done",
+            "Nov 27",
+            "Dec 1"
+          ],
+          [
+            "Weekly usage",
+            "85%",
+            "70%"
+          ]
+        ],
+        "recommended": 1
+      },
+      {
+        "type": "bars",
+        "title": "Weekly usage of the last four weeks (%)",
+        "items": [
+          {
+            "label": "Nov 3",
+            "value": 612
+          },
+          {
+            "label": "Nov 10",
+            "value": 655
+          },
+          {
+            "label": "Nov 17",
+            "value": 701
+          },
+          {
+            "label": "Nov 24",
+            "value": 698
+          }
+        ],
+        "decimals": 1,
+        "max": 1000,
+        "unit": "%"
+      },
+      {
+        "type": "checklist",
+        "title": "Before the agent starts",
+        "items": [
+          {
+            "text": "A branch for the agent",
+            "done": true
+          },
+          {
+            "text": "The usage limit raised",
+            "done": false
+          }
+        ]
+      },
+      {
+        "type": "caution",
+        "text": "The usage limit is shared with the other teams of the org."
+      },
+      {
+        "type": "source",
+        "text": "The board's forecast of Nov 24 and the usage report of the same day."
+      }
+    ]
+  },
+  "answerWith": {
+    "kind": "answer",
+    "target": "r-20261124-113000-c3d4"
+  }
+}

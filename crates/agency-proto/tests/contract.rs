@@ -149,6 +149,7 @@ fn runtime_requests_carry_the_version_and_the_op_inline() {
         payload: Payload {
             text: "Drop it".into(),
             choice: None,
+            intent: None,
         },
     };
     let decide = RuntimeRequest::new(id("acme"), id("app"), RuntimeCall::Decide { decision });

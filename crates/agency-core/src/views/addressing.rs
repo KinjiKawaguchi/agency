@@ -291,6 +291,7 @@ mod tests {
             blocks: vec![],
             options: vec![],
             thread: None,
+            explanation: None,
             answer_with: AnswerWith {
                 kind: agency_proto::EnvelopeKind::Answer,
                 target: "r-1".into(),

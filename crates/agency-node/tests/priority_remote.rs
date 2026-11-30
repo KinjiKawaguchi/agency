@@ -66,6 +66,7 @@ fn decision(
         payload: Payload {
             text: String::new(),
             choice: Some(choice.into()),
+            intent: None,
         },
         account: running.node.account(),
         at: running.node.now_text(),

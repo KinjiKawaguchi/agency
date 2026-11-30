@@ -17,6 +17,7 @@ pub fn check_view(view: TeamView, org: &Id, team: &Id) -> Result<TeamView, Strin
             view.org, view.team
         ));
     }
+    let view = view.with_contexts_filled();
     view.check_limits()
         .map_err(|over| format!("sent a view beyond the limits: {over}"))?;
     Ok(view)
@@ -97,6 +98,48 @@ mod tests {
             work: vec![],
             epics: vec![],
         }
+    }
+
+    fn with_explained_request(context: &str) -> TeamView {
+        let request: agency_proto::view::Request = serde_json::from_str(include_str!(
+            "../../../../testdata/request-explanation.sample.json"
+        ))
+        .unwrap();
+        let mut explained = view("acme", "app");
+        explained.requests.push(agency_proto::view::Request {
+            context: context.into(),
+            ..request
+        });
+        explained
+    }
+
+    #[test]
+    fn a_request_with_an_explanation_and_no_context_is_kept_with_the_text_of_the_explanation() {
+        let kept = check_view(with_explained_request(""), &id("acme"), &id("app")).unwrap();
+        let request = &kept.requests[0];
+        let summary = &request.explanation.as_ref().unwrap().summary;
+        assert!(
+            request.context.starts_with(summary.as_str()),
+            "{}",
+            request.context
+        );
+        assert!(
+            request.context.contains("holds the release"),
+            "{}",
+            request.context
+        );
+    }
+
+    #[test]
+    fn a_context_that_does_not_begin_with_the_summary_is_not_kept() {
+        let refused = check_view(
+            with_explained_request("Another text."),
+            &id("acme"),
+            &id("app"),
+        );
+        assert!(refused
+            .unwrap_err()
+            .contains("does not begin with the summary"));
     }
 
     #[test]

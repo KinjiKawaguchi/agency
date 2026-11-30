@@ -18,6 +18,7 @@ pub mod directory;
 pub mod effort;
 pub mod envelope;
 pub mod evaluation;
+pub mod explanation;
 pub mod funding;
 pub mod funding_overview;
 pub mod history;
@@ -50,7 +51,7 @@ pub mod view;
 pub mod wire;
 
 pub use device::{DeviceChange, DeviceOp};
-pub use envelope::{Envelope, EnvelopeKind, Payload};
+pub use envelope::{AnswerIntent, Envelope, EnvelopeKind, Payload};
 pub use ids::{EnvelopeId, Id};
 pub use invite::{Invite, JoinRequest};
 pub use keys::{AccountKey, PublicKey};

@@ -86,6 +86,7 @@ pub fn decision(text: &str) -> RuntimeDecision {
         payload: Payload {
             text: text.into(),
             choice: Some("a".into()),
+            intent: None,
         },
     }
 }

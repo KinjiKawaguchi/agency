@@ -1,0 +1,399 @@
+//! The typed explanation of a request (`Request.explanation`, agency#1181): a summary, the background a reader with no
+//! context needs, and parts from a closed catalog that the apps draw themselves. It is plain data: text, booleans and
+//! non-negative integers, no markup, no links, no images, and no floats, so its canonical JSON is the same on every
+//! client and node. See "Rich requests" in docs/protocol.md.
+use crate::org::is_hidden_char;
+use serde::{Deserialize, Deserializer, Serialize};
+use ts_rs::TS;
+
+/// The limits, in characters for text. Beyond them a view does not parse, like every other limit of a view.
+pub mod limits {
+    /// The sentence that says what is to be decided.
+    pub const SUMMARY: usize = 300;
+    /// Each of the three texts of the background.
+    pub const BACKGROUND: usize = 1_000;
+    pub const TERMS: usize = 20;
+    pub const TERM: usize = 80;
+    pub const MEANING: usize = 300;
+    pub const PARTS: usize = 20;
+    /// The title of a part.
+    pub const TITLE: usize = 100;
+    /// A `text` part.
+    pub const TEXT: usize = 2_000;
+    /// A `caution` part.
+    pub const CAUTION: usize = 1_000;
+    /// A `source` part.
+    pub const SOURCE: usize = 300;
+    pub const DELTA_ROWS: usize = 12;
+    pub const DELTA_LABEL: usize = 100;
+    /// What a delta row changes from and to.
+    pub const DELTA_VALUE: usize = 60;
+    pub const TABLE_COLUMNS: usize = 6;
+    pub const TABLE_ROWS: usize = 30;
+    pub const TABLE_CELL: usize = 120;
+    pub const BARS_ITEMS: usize = 20;
+    pub const BARS_LABEL: usize = 60;
+    pub const BARS_UNIT: usize = 12;
+    /// A value of `bars` has at most this many decimals.
+    pub const BARS_DECIMALS: u8 = 3;
+    pub const CHECKLIST_ITEMS: usize = 30;
+    pub const CHECKLIST_TEXT: usize = 200;
+    /// The whole explanation, as canonical JSON.
+    pub const WHOLE: usize = 30_000;
+}
+
+/// The part types this release draws. A part of another type is dropped when a view is read.
+const KNOWN_PARTS: [&str; 7] = [
+    "text",
+    "delta",
+    "table",
+    "bars",
+    "checklist",
+    "caution",
+    "source",
+];
+
+/// What a reader with no context needs to decide. `summary` and the three texts of the background are required
+/// members and may be empty: a node checks the shape and the limits, and a stricter rule belongs to where a
+/// request is filed, so that requests already kept stay as they are.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Explanation {
+    /// One sentence: what is to be decided.
+    pub summary: String,
+    pub background: Background,
+    /// In the order to draw. A part of a type this release does not know is left out when the view is read.
+    #[serde(deserialize_with = "known_parts")]
+    pub parts: Vec<Part>,
+}
+
+/// What it is about, why it is asked now, what happens if nobody decides, and the words used.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct Background {
+    pub about: String,
+    pub why_now: String,
+    pub if_nobody_decides: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terms: Option<Vec<Term>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Term {
+    pub term: String,
+    pub meaning: String,
+}
+
+/// One part of an explanation, by `type`. Texts are plain: a client draws them as text, never as markup.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub enum Part {
+    /// A paragraph.
+    Text {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        text: String,
+    },
+    /// Numbers that change: a row says what changes, from what and to what.
+    Delta {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        rows: Vec<DeltaRow>,
+    },
+    /// Cells in rows under columns. The first column holds the names of the rows and its header may be empty.
+    /// `recommended` is the index (from 0, counting that first column, so at least 1) of the column of the option
+    /// the author recommends.
+    Table {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        columns: Vec<String>,
+        rows: Vec<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        recommended: Option<u32>,
+    },
+    /// Values to compare by length. A value is `value` divided by 10 to the power of `decimals`, so that it is
+    /// an integer on the wire. `max` is the value that fills a bar (the largest value when absent).
+    Bars {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        items: Vec<BarsItem>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        decimals: Option<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<String>,
+    },
+    /// What is done and what is not.
+    Checklist {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        items: Vec<ChecklistItem>,
+    },
+    /// Something to take care of before deciding.
+    Caution { text: String },
+    /// Where the numbers or the claims come from.
+    Source { text: String },
+}
+
+/// A row of a `delta` part. The values are display text (`±8.0%`, `$4`), since the unit differs by row.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct DeltaRow {
+    pub label: String,
+    pub from: String,
+    pub to: String,
+    /// Whether the change is good or bad news. Absent is neutral.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effect: Option<Effect>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Effect {
+    Better,
+    Worse,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BarsItem {
+    pub label: String,
+    pub value: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ChecklistItem {
+    pub text: String,
+    pub done: bool,
+}
+
+/// The parts of the types this release knows. A part of a known type that does not parse fails the whole read, as
+/// any malformed field does; a part of another type (a newer release's) is left out, and the explanation stays.
+fn known_parts<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Part>, D::Error> {
+    use serde::de::Error;
+    let values = Vec::<serde_json::Value>::deserialize(deserializer)?;
+    let mut parts = Vec::new();
+    for value in values {
+        let kind = value
+            .get("type")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| D::Error::custom("a part has no type"))?;
+        if KNOWN_PARTS.contains(&kind) {
+            parts.push(serde_json::from_value(value).map_err(D::Error::custom)?);
+        }
+    }
+    Ok(parts)
+}
+
+fn within(what: &str, text: &str, limit: usize) -> Result<(), String> {
+    if text.chars().count() > limit {
+        return Err(format!("{what} is longer than {limit} characters"));
+    }
+    Ok(())
+}
+
+fn at_most<T>(what: &str, items: &[T], limit: usize) -> Result<(), String> {
+    if items.len() > limit {
+        return Err(format!("{what} has more than {limit} entries"));
+    }
+    Ok(())
+}
+
+/// A line of text: within the limit, with no hidden character (a control character, a newline included).
+fn line(what: &str, text: &str, limit: usize) -> Result<(), String> {
+    within(what, text, limit)?;
+    if text.chars().any(is_hidden_char) {
+        return Err(format!("{what} holds a control or hidden character"));
+    }
+    Ok(())
+}
+
+/// A paragraph: a line that may also hold newlines.
+fn paragraph(what: &str, text: &str, limit: usize) -> Result<(), String> {
+    within(what, text, limit)?;
+    if text.chars().any(|c| c != '\n' && is_hidden_char(c)) {
+        return Err(format!("{what} holds a control or hidden character"));
+    }
+    Ok(())
+}
+
+impl Explanation {
+    /// The text that stands for the explanation where a reader knows no parts: the summary, then the three
+    /// texts of the background that are not empty, then each term as `term: meaning`, one to a line. It stops
+    /// before the piece that would take it beyond `context_limit` characters, so the summary is always there.
+    pub fn plain_text(&self, context_limit: usize) -> String {
+        let background = &self.background;
+        let terms = background.terms.iter().flatten();
+        let pieces = [&self.summary, &background.about, &background.why_now]
+            .into_iter()
+            .chain([&background.if_nobody_decides])
+            .cloned()
+            .chain(terms.map(|term| format!("{}: {}", term.term, term.meaning)))
+            .filter(|piece| !piece.is_empty());
+        let mut text = String::new();
+        let mut count = 0;
+        for piece in pieces {
+            let size = piece.chars().count() + usize::from(!text.is_empty());
+            if count + size > context_limit {
+                break;
+            }
+            if !text.is_empty() {
+                text.push('\n');
+            }
+            text.push_str(&piece);
+            count += size;
+        }
+        text
+    }
+
+    /// The request's `context` begins with the summary, so that an app that draws the explanation and one that
+    /// shows only `context` never read different texts.
+    pub fn check_context(&self, context: &str) -> Result<(), String> {
+        if context.starts_with(&self.summary) {
+            return Ok(());
+        }
+        Err("a request's context does not begin with the summary of its explanation".into())
+    }
+
+    /// Checks the explanation against `limits`, and says what is over.
+    pub fn check_limits(&self) -> Result<(), String> {
+        line("the summary", &self.summary, limits::SUMMARY)?;
+        let background = &self.background;
+        paragraph(
+            "the background's about",
+            &background.about,
+            limits::BACKGROUND,
+        )?;
+        paragraph(
+            "the background's whyNow",
+            &background.why_now,
+            limits::BACKGROUND,
+        )?;
+        paragraph(
+            "the background's ifNobodyDecides",
+            &background.if_nobody_decides,
+            limits::BACKGROUND,
+        )?;
+        let terms = background.terms.as_deref().unwrap_or_default();
+        at_most("the background's terms", terms, limits::TERMS)?;
+        for term in terms {
+            line("a term", &term.term, limits::TERM)?;
+            line("a term's meaning", &term.meaning, limits::MEANING)?;
+        }
+        at_most("an explanation's parts", &self.parts, limits::PARTS)?;
+        self.parts.iter().try_for_each(Part::check_limits)?;
+        let whole = crate::canonical::canonical_of(self)
+            .map_err(|error| format!("an explanation does not encode: {error}"))?;
+        within("an explanation", &whole, limits::WHOLE)
+    }
+}
+
+impl Part {
+    fn check_limits(&self) -> Result<(), String> {
+        match self {
+            Part::Text { title, text } => {
+                check_title(title)?;
+                paragraph("a text part", text, limits::TEXT)
+            }
+            Part::Delta { title, rows } => {
+                check_title(title)?;
+                at_most("a delta part's rows", rows, limits::DELTA_ROWS)?;
+                for row in rows {
+                    line("a delta row's label", &row.label, limits::DELTA_LABEL)?;
+                    line("a delta row's from", &row.from, limits::DELTA_VALUE)?;
+                    line("a delta row's to", &row.to, limits::DELTA_VALUE)?;
+                }
+                Ok(())
+            }
+            Part::Table {
+                title,
+                columns,
+                rows,
+                recommended,
+            } => check_table(title, columns, rows, *recommended),
+            Part::Bars {
+                title,
+                items,
+                decimals,
+                max,
+                unit,
+            } => check_bars(title, items, *decimals, *max, unit),
+            Part::Checklist { title, items } => {
+                check_title(title)?;
+                at_most("a checklist's items", items, limits::CHECKLIST_ITEMS)?;
+                items.iter().try_for_each(|item| {
+                    line("a checklist item", &item.text, limits::CHECKLIST_TEXT)
+                })
+            }
+            Part::Caution { text } => paragraph("a caution part", text, limits::CAUTION),
+            Part::Source { text } => line("a source part", text, limits::SOURCE),
+        }
+    }
+}
+
+fn check_title(title: &Option<String>) -> Result<(), String> {
+    title
+        .as_deref()
+        .map_or(Ok(()), |title| line("a part's title", title, limits::TITLE))
+}
+
+fn check_table(
+    title: &Option<String>,
+    columns: &[String],
+    rows: &[Vec<String>],
+    recommended: Option<u32>,
+) -> Result<(), String> {
+    check_title(title)?;
+    at_most("a table's columns", columns, limits::TABLE_COLUMNS)?;
+    at_most("a table's rows", rows, limits::TABLE_ROWS)?;
+    if columns.is_empty() {
+        return Err("a table has no column".into());
+    }
+    for cell in columns.iter().chain(rows.iter().flatten()) {
+        line("a table's cell", cell, limits::TABLE_CELL)?;
+    }
+    if rows.iter().any(|row| row.len() != columns.len()) {
+        return Err("a table's row has as many cells as the table has columns".into());
+    }
+    if recommended.is_some_and(|index| index == 0 || index as usize >= columns.len()) {
+        return Err("a table's recommended column is not one of its option columns".into());
+    }
+    Ok(())
+}
+
+fn check_bars(
+    title: &Option<String>,
+    items: &[BarsItem],
+    decimals: Option<u8>,
+    max: Option<u32>,
+    unit: &Option<String>,
+) -> Result<(), String> {
+    check_title(title)?;
+    at_most("a bars part's items", items, limits::BARS_ITEMS)?;
+    for item in items {
+        line("a bars item's label", &item.label, limits::BARS_LABEL)?;
+    }
+    if decimals.is_some_and(|decimals| decimals > limits::BARS_DECIMALS) {
+        return Err(format!(
+            "a bars part has more than {} decimals",
+            limits::BARS_DECIMALS
+        ));
+    }
+    if max == Some(0) {
+        return Err("a bars part's max is 0".into());
+    }
+    unit.as_deref().map_or(Ok(()), |unit| {
+        line("a bars part's unit", unit, limits::BARS_UNIT)
+    })
+}
