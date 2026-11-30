@@ -297,7 +297,7 @@ struct PriorityWordsTests {
 
     @Test("a refusal of a priority is told in words of the app when it has them: 404, 403 and a newer decision")
     func refusals() {
-        #expect(Ja.Tickets.refusal(status: 404, reason: "not found") == "このチームのハーネスは、まだ優先度を受け付けません。")
+        #expect(Ja.Tickets.refusal(status: 404, reason: "not found") == "このチームは、まだ優先度を受け付けません。")
         #expect(Ja.Tickets.refusal(status: 403, reason: "only the owner of this team sets a priority") == "優先度を決められるのは、チームの既定の回答者だけです。")
         #expect(Ja.Tickets.refusal(status: 400, reason: "a newer decision for this item was already applied") == "このチケットには、より新しい決定がすでに適用されています。")
         #expect(Ja.Tickets.refusal(status: 400, reason: "the team's node runs release 0.2.0, which does not have a ticket's priority being set; it needs an update") == nil)
