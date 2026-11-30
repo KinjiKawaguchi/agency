@@ -3,7 +3,7 @@ import type { Messages } from '../en'
 
 export const evaluation: Messages['evaluation'] = {
   title: '評価',
-  lead: '組織が新機能をどれだけ速く出しているか、そのコストはいくらか。数字はノードが返すので、AI エージェントも同じ数字を引用できます。',
+  lead: '組織が新機能をどれだけ速く出しているか、そのコストはいくらか。数字はノードが返すので、エージェントも同じ数字を引用できます。',
   org: '組織',
   orgNotShown: (asked, shown) => `組織「${asked}」はありません。${shown} を表示しています。`,
   period: '期間',
@@ -12,7 +12,7 @@ export const evaluation: Messages['evaluation'] = {
   participants: {
     title: 'メンバー',
     lead: '期間中にメンバーがどう過ごしたか、トークンのコスト、そのメンバーの名前でマージされたプルリクエストです。読めるのはノードの管理者だけです。',
-    timeNote: 'メンバーのセッションが 1 つ以上生きていた時間を数えます。重なったセッションは 1 回として数えます。1 つのセッションが作業している間は、別のセッションが待っていても作業に数えます。相談待ちに数えるのは人の判断だけで、ほかの AI エージェントを待っているセッションは待機に数えます。そのため、ここに出る相談待ちは、人の判断を待っていた時間の下限です。',
+    timeNote: 'メンバーのセッションが 1 つ以上生きていた時間を数えます。重なったセッションは 1 回として数えます。1 つのセッションが作業している間は、別のセッションが待っていても作業に数えます。相談待ちに数えるのは人の判断だけで、ほかのエージェントを待っているセッションは待機に数えます。そのため、ここに出る相談待ちは、人の判断を待っていた時間の下限です。',
     working: '作業',
     waiting: '相談待ち（下限）',
     idle: '待機',
@@ -85,7 +85,7 @@ export const evaluation: Messages['evaluation'] = {
     reverts: 'リバート',
     cost: 'API 価格',
   },
-  source: (path) => `AI エージェントが引用する同じ数字: GET ${path}`,
+  source: (path) => `エージェントが引用する同じ数字: GET ${path}`,
   effort: {
     title: '労力の行き先',
     lead: '各チームが使ったコストを、仕事の種類別に、組織の意図と並べて見ます。コストは API 価格での概算です。',
@@ -120,6 +120,6 @@ export const evaluation: Messages['evaluation'] = {
     byDay: '1 日ごとのコスト',
     byDayHint: '作業種別別',
     table: { show: '数字を表で見る', caption: (team) => `${team}チームの作業種別別`, type: '作業種別', cost: 'API 価格', share: '割合', intended: '意図', total: '合計' },
-    source: (path) => `AI エージェントが引用する同じ数字: GET ${path}。意図する割合は組織定義（組織の構成と権限）の \`teams[].plan\` です。`,
+    source: (path) => `エージェントが引用する同じ数字: GET ${path}。意図する割合は組織定義（組織の構成と権限）の \`teams[].plan\` です。`,
   },
 }
