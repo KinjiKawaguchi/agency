@@ -11,6 +11,8 @@ struct PeopleChartView: View {
     var talking: ChartTalking?
     /// The screens linked from the heading of the team the chart is rooted at; `nil` offers none.
     var screenLinks: ChartScreenLinks?
+    /// The org the chart is of; the focused team's links need it.
+    var org: String?
     var onToggleFold: ((String) -> Void)?
     var onFoldAll: ((Bool) -> Void)?
     /// Roots the chart at a unit.
@@ -38,6 +40,12 @@ struct PeopleChartView: View {
         }
     }
 
+    /// The links on the heading of the team the chart is rooted at; `nil` for the org, a department, and when none is offered.
+    private func teamLinks(_ text: ChartAreaText) -> ChartScreenLinksView? {
+        guard text.isTeam, let screenLinks, let org, let unit = drawing.root.unit else { return nil }
+        return ChartScreenLinksView(links: screenLinks, scope: TeamScope(org: org, team: unit.id))
+    }
+
     /// What the chart is rooted at: the org, or the unit it is focused on, which is always open and has no fold button. The screens a team is reached from are links here.
     @ViewBuilder
     private var rootHeading: some View {
@@ -51,9 +59,9 @@ struct PeopleChartView: View {
                 Text(text.holds).font(.caption).foregroundStyle(.secondary).wrapping()
                 if let waiting = text.waiting { Text(waiting).font(.footnote.weight(.semibold)).foregroundStyle(Color.accentColor).wrapping() }
                 if let lead = text.runtimeLead { Text(lead).font(.caption).foregroundStyle(Theme.warning).wrapping() }
-                if text.isTeam, let screenLinks { ChartScreenLinksView(links: screenLinks).padding(.top, 4) }
+                if let links = teamLinks(text) { links.padding(.top, 4) }
             }
-            .accessibilityElement(children: text.isTeam && screenLinks != nil ? .contain : .ignore)
+            .accessibilityElement(children: teamLinks(text) != nil ? .contain : .ignore)
             .accessibilityLabel(text.summary)
         } else {
             HStack(spacing: 6) {

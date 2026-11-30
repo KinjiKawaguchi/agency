@@ -3,7 +3,7 @@
 //! or sandbox host that matches the device token.
 use crate::push_facts::recovery_facts;
 use agency_core::config::PushConfig;
-use agency_core::notice::{recovery_text, root_change_text};
+use agency_core::notice::{recovery_text, root_change_text, team_node_key, team_node_name};
 use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
 use agency_proto::client::{PushEnvironment, PushToken};
@@ -240,6 +240,24 @@ pub fn payload(notice: &Notice, node: Option<&str>) -> Value {
                 talk_with,
             ),
         ),
+        NoticeKind::TeamNode {
+            org,
+            team,
+            label,
+            teams,
+            is_back,
+        } => {
+            let name = team_node_name(org, team, label.as_deref());
+            let args = if *teams > 1 {
+                json!([name, teams.to_string()])
+            } else {
+                json!([name])
+            };
+            (
+                json!({ "loc-key": team_node_key(*teams, *is_back), "loc-args": args }),
+                team_node_facts(org, team, *teams, *is_back),
+            )
+        }
     };
     let mut aps = json!({
         "alert": alert,
@@ -254,6 +272,23 @@ pub fn payload(notice: &Notice, node: Option<&str>) -> Value {
         aps["content-available"] = json!(1);
     }
     json!({ "aps": aps, "agency": named(agency, node) })
+}
+
+/// What the app opens a team node's notice with: the first team that waits on the node, how many wait in all, and
+/// whether the node is gone or answers again.
+pub(crate) fn team_node_facts(
+    org: &agency_proto::Id,
+    team: &agency_proto::Id,
+    teams: u32,
+    is_back: bool,
+) -> Value {
+    json!({
+        "type": "teamNode",
+        "org": org,
+        "team": team,
+        "teams": teams,
+        "state": if is_back { "back" } else { "gone" },
+    })
 }
 
 /// `agency` with the node's id in it, when it has one.

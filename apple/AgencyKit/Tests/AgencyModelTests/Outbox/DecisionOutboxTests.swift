@@ -238,7 +238,7 @@ struct DecisionOutboxTests {
         let outbox = DecisionOutbox(storage: storage, submitter: gate, now: { clock.now })
         try outbox.keep(decision(1))
         let flush = Task { await outbox.flush() }
-        for _ in 0..<200_000 where !gate.isHolding { await Task.yield() }
+        await waitUntil { gate.isHolding }
         try storage.save([])
         outbox.reload()
         #expect(outbox.entries.map(\.id) == ["id-1"], "not replaced while it is being sent")
@@ -254,7 +254,7 @@ struct DecisionOutboxTests {
         let outbox = DecisionOutbox(storage: MemoryOutboxStorage(), submitter: gate, now: { clock.now })
         try outbox.keep(decision(1))
         let first = Task { await outbox.flush() }
-        for _ in 0..<200_000 where !gate.isHolding { await Task.yield() }
+        await waitUntil { gate.isHolding }
         #expect(gate.isHolding, "the first send is held")
         try outbox.keep(decision(2))
         let second = Task { await outbox.flush() }
@@ -296,7 +296,7 @@ struct DecisionOutboxTests {
         outbox.didTake = { await held.wait() }
         try outbox.keep(decision(1))
         let first = Task { await outbox.flush() }
-        for _ in 0..<200_000 where !held.isWaiting { await Task.yield() }
+        await waitUntil { held.isWaiting }
         #expect(held.isWaiting, "the first flush has taken its decision and is reading the desk")
         outbox.didTake = {}
         try outbox.keep(decision(2))
@@ -312,7 +312,7 @@ struct DecisionOutboxTests {
         let outbox = DecisionOutbox(storage: MemoryOutboxStorage(), submitter: SlowSubmitter(), now: { clock.now })
         try outbox.keep(decision(1))
         let flush = Task { await outbox.flush() }
-        for _ in 0..<200_000 where outbox.sending.isEmpty { await Task.yield() }
+        await waitUntil { !outbox.sending.isEmpty }
         #expect(outbox.sending.count == 1, "it is being sent")
         flush.cancel()
         await flush.value

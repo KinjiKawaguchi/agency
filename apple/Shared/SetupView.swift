@@ -1,4 +1,5 @@
 import AgencyKit
+import AgencyModel
 import SwiftUI
 
 /// Asks for the home node address on the first launch.
@@ -14,9 +15,9 @@ struct SetupView: View {
             Spacer()
             Text("Agency")
                 .font(.largeTitle.bold())
-            Text("Enter the address of your home node. You sign in on the next screen.")
+            Text(Ja.Setup.prompt)
                 .foregroundStyle(.secondary)
-            TextField("node.example.com", text: $input)
+            TextField(Ja.Setup.example, text: $input)
                 .textFieldStyle(.roundedBorder)
                 #if os(iOS)
                 .keyboardType(.URL)
@@ -32,7 +33,7 @@ struct SetupView: View {
                     .font(.footnote)
                     .foregroundStyle(.red)
             }
-            Button("Connect", action: connect)
+            Button(Ja.Setup.connect, action: connect)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -48,21 +49,9 @@ struct SetupView: View {
         do {
             onSave(try HomeNodeURL(validating: input))
         } catch let error as HomeNodeURLError {
-            errorMessage = error.message
+            errorMessage = Ja.Setup.problem(error)
         } catch {
-            errorMessage = HomeNodeURLError.invalid.message
-        }
-    }
-}
-
-extension HomeNodeURLError {
-    var message: String {
-        switch self {
-        case .empty: "Enter the address of your home node."
-        case .invalid: "That is not a valid address."
-        case .unsupportedScheme: "Use an https address."
-        case .hasCredentials: "Leave the user name and password out of the address."
-        case .insecureRemoteHost: "Use https. Plain http only works for this device and .local names."
+            errorMessage = Ja.Setup.problem(.invalid)
         }
     }
 }
