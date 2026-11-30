@@ -69,7 +69,7 @@ text of a decision or a request.
 
 ## What leaves the machine, and to whom
 
-- **Other nodes of an org**, over HTTPS, signed: the org's versions, this node's decisions for teams on them, device changes, join requests, and signed reads of their teams' views, usage, activity and numbers. A team this node runs answers those reads to the org's members, and to answerers only what is addressed to them.
+- **Other nodes of an org**, over HTTPS, signed: the org's versions, this node's decisions for teams on them, device changes, join requests, and signed reads of their teams' views, usage, activity and numbers, and, when the owner opens the view of the nodes' funding, signed reads of the funding of those that offer it (at most 16 a refresh, and none again for a minute; what they answer is kept in memory only, never written). A team this node runs answers those reads to the org's members, and to answerers only what is addressed to them.
 - **A team's runtime** (the harness, on the machine the team's node runs on): a message to one of its agents, with the device's signature, the org's definition version, and the writer's id and label. The harness keeps it until the agent's session has it, and its reply comes back the same way, as the team's conversation (`conversations`).
 - **Push services** (APNs; for browsers, the push service of each subscription): a notice's kind, its badge, and, unless `hideTitles` is set, a team's label and a request's or decision's title. Web Push messages are encrypted to the browser. The contact in the Web Push header names this node to the push services (`webPush.subject`).
 - **GitHub** (or the host a team's delivery names), with the login the machine has: read-only queries about the team's repositories, for delivery numbers.

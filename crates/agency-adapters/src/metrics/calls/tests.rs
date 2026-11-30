@@ -1,6 +1,7 @@
 use super::*;
 use crate::memory::ManualClock;
 use agency_core::config::RuntimeCommand;
+use agency_core::funding_overview::PeerFunding;
 use agency_core::ports::DefinitionAccess;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::{EnvelopeKind, Id, RuntimeDecision};
@@ -101,6 +102,9 @@ impl Peers for FakePeers {
         self.fail().await
     }
     async fn get_about(&self, _: &str, _: &str, _: &ReadAuth) -> Result<About, PeerError> {
+        self.fail().await
+    }
+    async fn get_funding(&self, _: &str, _: &str, _: &ReadAuth) -> Result<PeerFunding, PeerError> {
         self.fail().await
     }
     async fn get_definition(
