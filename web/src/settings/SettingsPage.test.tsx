@@ -115,9 +115,11 @@ describe('the rows of the connections', () => {
     await waitFor(() => expect(row).toHaveTextContent(/≤ \d/))
     await user.click(row)
     expect(await screen.findByRole('heading', { level: 2, name: 'Node response speed' })).toBeInTheDocument()
-    // The row's heading is the only one: the section does not say its name again, and keeps the sentence about what a time means.
+    // The row's heading and its line say what the section is: the section does not say its name again, and keeps only what a time means.
     expect(screen.queryByRole('heading', { name: 'Response time of this node' })).not.toBeInTheDocument()
+    expect(screen.getByText('The speeds the node measured, and the speeds this screen measured.')).toBeInTheDocument()
     expect(screen.getByText(/the upper bound of the bucket the requests fell in/)).toBeInTheDocument()
+    expect(screen.queryByText(/How long this node took to answer/)).not.toBeInTheDocument()
   })
 
   it('leaves the speed row out for a viewer the node does not give the measurements to, without an alert', async () => {
@@ -227,7 +229,8 @@ describe('a row whose reading is not there yet, or failed', () => {
     renderApp({ path: '/settings?item=browsers', node, client, enrolled: true })
     const alert = await screen.findByRole('alert', {}, { timeout: 4000 })
     expect(alert).toHaveTextContent('Could not be read.')
-    expect(screen.getByRole('button', { name: /^Browsers and apps that sign/ })).toHaveTextContent('Could not be read')
+    // The row's value is its own read of the same list, so it follows the block rather than coming with it.
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Browsers and apps that sign/ })).toHaveTextContent('Could not be read'), { timeout: 4000 })
     isFailing = false
     await user.click(within(alert).getByRole('button', { name: 'Read again' }))
     expect(await screen.findByLabelText('Pairing code of this device')).toBeInTheDocument()
