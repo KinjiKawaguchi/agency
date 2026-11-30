@@ -1,0 +1,34 @@
+import type { ComponentType } from 'react'
+import type { Messages } from '../i18n/en'
+import type { WebPushControl } from '../pwa/useWebPush'
+
+export type GroupId = 'security' | 'connections' | 'notices' | 'look'
+
+/** What a row may need that more than one of the rows share: who the viewer is, and Web Push in this browser (read once). */
+export interface SettingsContext {
+  isMember: boolean
+  webPush: WebPushControl
+}
+
+/** Whether the viewer has a row: it is left out of the list until it is known, so that a row never shows and then goes. */
+export type Offer = 'yes' | 'no' | 'loading'
+
+/**
+ * One row of the settings: what it is called, what it says of itself in the list, and what it opens to. A row is one file in `rows/` and one line in `rows/index.ts`;
+ * nothing else of the screen names it.
+ */
+export interface SettingsRow {
+  id: string
+  group: GroupId
+  title: (t: Messages) => string
+  /** The one line under the heading of the open row; none where the content opens with its own sentence. */
+  about?: (t: Messages) => string
+  /** A hook: whether the viewer has the row. */
+  useOffer: (context: SettingsContext) => Offer
+  /** What the row says of itself in the list: a value from the node, or a bar while it is read. */
+  Value: ComponentType<{ context: SettingsContext }>
+  Detail: ComponentType<{ context: SettingsContext }>
+}
+
+export const alwaysOffered = (): Offer => 'yes'
+export const offeredToMembers = (context: SettingsContext): Offer => (context.isMember ? 'yes' : 'no')

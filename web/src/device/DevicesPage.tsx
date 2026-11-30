@@ -9,6 +9,7 @@ import { approveRequest } from './approve'
 import { claimOf, custodyOf, holdFor, isCustody, THIS_BROWSER_CUSTODY } from './custody'
 import { viaOf } from './via'
 import { printable } from '../shared/printable'
+import { Loading, Skeleton } from '../shared/Skeleton'
 import { ApprovalSteps } from './ApprovalSteps'
 import { deviceKeyCapabilities, type DeviceKey } from './deviceKey'
 import { enrollmentOf, requestsFromOthers } from './enrollment'
@@ -197,8 +198,17 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
   const api = useApi()
   // While this screen is open the list is read every few seconds (not in a hidden tab), so a device that asks to be added, or that was approved, shows up by itself.
   const devices = useQuery(devicesQuery(api, DEVICES_LIVE_MS))
+  // Until the node has given the list, the card of the devices is drawn with a bar for each: the heading is a fixed word. A failed read is the row's (settings/rows/browsers.tsx).
   if (devices.data === undefined) {
-    return devices.error === null ? <p className="muted">{t.devicesPage.loadingList}</p> : <p className="empty" role="alert">{t.devicesPage.listFailed(messageOf(devices.error))}</p>
+    return (
+      <section className="device-card">
+        <h2 className="sub-head">{t.devicesPage.yourDevices}</h2>
+        <Loading>
+          <Skeleton kind="line" />
+          <Skeleton kind="line" />
+        </Loading>
+      </section>
+    )
   }
   const enrollment = enrollmentOf(deviceKey.publicKey, devices.data)
   return (

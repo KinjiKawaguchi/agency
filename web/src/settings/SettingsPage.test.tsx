@@ -1,6 +1,9 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test/render'
+import { createApiClient } from '../api/client'
+import { createMockNode } from '../mock/node'
+import { heldNode } from '../test/heldNode'
 import { createTestNode } from '../test/testDevice'
 
 const PHONE = '(max-width: 719px)'
@@ -87,6 +90,68 @@ describe('the settings screen', () => {
   })
 })
 
+describe('the rows of the connections', () => {
+  it('says what the node gave of itself: its address, its version and that it answers, and lists the other home nodes under them', async () => {
+    renderApp({ path: '/settings?item=node', enrolled: true })
+    const detail = within(await screen.findByRole('article'))
+    expect(await detail.findByText('0.4.0')).toBeInTheDocument()
+    expect(detail.getByText(window.location.host)).toBeInTheDocument()
+    expect(detail.getByText('Connected')).toBeInTheDocument()
+    expect(detail.getByRole('region', { name: 'Home nodes' })).toBeInTheDocument()
+  })
+
+  it('says the node’s median in its row, as the bound the node gave, and opens the speeds', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/settings', node: createMockNode({ metrics: 'usual' }), enrolled: true })
+    const row = await screen.findByRole('button', { name: /^Node response speed/ })
+    await waitFor(() => expect(row).toHaveTextContent(/≤ \d/))
+    await user.click(row)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Node response speed' })).toBeInTheDocument()
+    // The row's heading is the only one: the section does not say its name again, and keeps the sentence about what a time means.
+    expect(screen.queryByRole('heading', { name: 'Response time of this node' })).not.toBeInTheDocument()
+    expect(screen.getByText(/the upper bound of the bucket the requests fell in/)).toBeInTheDocument()
+  })
+
+  it('leaves the speed row out for a viewer the node does not give the measurements to, without an alert', async () => {
+    const node = createMockNode()
+    const answers: number[] = []
+    const client = createApiClient(async (request) => {
+      const answer = await node.handle(request)
+      if (new URL(request.url, 'http://mock.local').pathname === '/api/metrics') answers.push(answer.status)
+      return answer
+    })
+    renderApp({ path: '/settings?item=speed', node, client, enrolled: true })
+    await screen.findByRole('button', { name: /^Home node/ })
+    await waitFor(() => expect(answers).toEqual([403]))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('button', { name: /^Node response speed/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('lists the speed row only once the node has said the viewer has it, so that it never shows and goes', async () => {
+    const node = createMockNode({ metrics: 'usual' })
+    const { client, release } = heldNode(node, ['/api/metrics'])
+    renderApp({ path: '/settings', node, client, enrolled: true })
+    await screen.findByRole('button', { name: /^Home node/ })
+    expect(screen.queryByRole('button', { name: /^Node response speed/ })).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByRole('button', { name: /^Node response speed/ })).toBeInTheDocument()
+  })
+
+  it('does not ask a hosted member’s node for its measurements', async () => {
+    const asked: string[] = []
+    const node = createTestNode({ guest: { member: 'carol', label: 'Carol' } })
+    const client = createApiClient(async (request) => {
+      asked.push(new URL(request.url, 'http://mock.local').pathname)
+      return node.handle(request)
+    })
+    renderApp({ path: '/settings', node, client, enrolled: true })
+    await screen.findByRole('button', { name: /^Browsers and apps that sign/ })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(asked).not.toContain('/api/metrics')
+  })
+})
+
 /** Where the router is in its entries. */
 const indexOf = (history: { location: { state: { __TSR_index: number } } }): number => history.location.state.__TSR_index
 
@@ -124,5 +189,40 @@ describe('the back gesture of a phone', () => {
     const before = history.length
     await user.click(await screen.findByRole('button', { name: /^Home node/ }))
     expect(history.length).toBe(before)
+  })
+})
+
+describe('a row whose reading is not there yet, or failed', () => {
+  it('draws a bar for the list and keeps the words around it, then the list when the node answers', async () => {
+    const node = createMockNode()
+    const { client, release } = heldNode(node, ['/api/devices'])
+    renderApp({ path: '/settings?item=browsers', node, client, enrolled: true })
+    const row = await screen.findByRole('button', { name: /^Browsers and apps that sign/ })
+    const article = within(await screen.findByRole('article'))
+    expect(await article.findByRole('heading', { level: 2, name: 'Your devices' })).toBeInTheDocument()
+    expect(row.querySelector('.skeleton')).not.toBeNull()
+    expect(screen.queryByText('Could not be read.')).not.toBeInTheDocument()
+    release()
+    await waitFor(() => expect(row.querySelector('.skeleton')).toBeNull())
+    expect(row).toHaveTextContent(/sign\d+›$/)
+  })
+
+  it('says it could not be read, with the reason and a way to read it again, in the row and in the open row', async () => {
+    const user = userEvent.setup()
+    const node = createMockNode()
+    let isFailing = true
+    const client = createApiClient(async (request) => {
+      const path = new URL(request.url, 'http://mock.local').pathname
+      if (isFailing && path === '/api/devices') return new Response(JSON.stringify({ error: 'The node is down.' }), { status: 503, headers: { 'content-type': 'application/json' } })
+      return node.handle(request)
+    })
+    renderApp({ path: '/settings?item=browsers', node, client, enrolled: true })
+    const alert = await screen.findByRole('alert', {}, { timeout: 4000 })
+    expect(alert).toHaveTextContent('Could not be read.')
+    expect(screen.getByRole('button', { name: /^Browsers and apps that sign/ })).toHaveTextContent('Could not be read')
+    isFailing = false
+    await user.click(within(alert).getByRole('button', { name: 'Read again' }))
+    expect(await screen.findByLabelText('Pairing code of this device')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

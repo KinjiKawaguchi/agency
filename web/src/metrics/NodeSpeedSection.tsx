@@ -17,13 +17,14 @@ import '../i18n/areas/metrics'
 export const METRICS_PERIODS = [1, 7, 30] as const
 
 /**
- * The node's own response times, for the owner. Nothing of the section is drawn until the node has answered for the
+ * The node's own response times, for the owner. `hasTitle` is false where a heading already says what the section is (the settings row of it).
+ * Nothing of the section is drawn until the node has answered for the
  * first time (only a skeleton): a node that says this is not the viewer's to read (403) then leaves nothing behind, with
  * no heading and no hint that there is something; a node that does not measure (404) says so in one line; an answer
  * with no series says nothing was measured, which is not 0 ms. Another period keeps the section and draws a skeleton
  * where the numbers were, since numbers of the first period must not stand under the second one's button.
  */
-export function NodeSpeedSection() {
+export function NodeSpeedSection({ hasTitle = true }: { hasTitle?: boolean }) {
   const { t } = useI18n()
   const api = useApi()
   const [days, setDays] = useState<(typeof METRICS_PERIODS)[number]>(1)
@@ -34,8 +35,8 @@ export function NodeSpeedSection() {
   if (metrics.data === undefined && metrics.error === null) return <Skeleton kind="box" />
   const text = t.metrics
   return (
-    <section className="ev-team mt-section" aria-labelledby="mt-title">
-      <h2 className="sub-head" id="mt-title">{text.title}</h2>
+    <section className="ev-team mt-section" {...(hasTitle ? { 'aria-labelledby': 'mt-title' } : { 'aria-label': text.title })}>
+      {hasTitle ? <h2 className="sub-head" id="mt-title">{text.title}</h2> : null}
       <p className="muted">{text.lead}</p>
       <div className="period" role="group" aria-label={text.period}>
         {METRICS_PERIODS.map((one) => (
