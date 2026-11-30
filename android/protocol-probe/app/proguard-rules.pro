@@ -1,6 +1,6 @@
 # JNA resolves native methods and Structure fields by their names.
 -keep class com.sun.jna.** { *; }
--keep class uniffi.agency_protocol_probe.** { *; }
+-keep class uniffi.agency_client_protocol.** { *; }
 
 # JNA's optional desktop AWT entry points are never called by this Android probe.
 -dontwarn java.awt.Component

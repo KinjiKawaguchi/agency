@@ -1,4 +1,4 @@
-"""Build the pairing boundary on Linux and compare matched release APKs."""
+"""Build the client protocol boundary on Linux and compare matched release APKs."""
 
 import argparse
 import json
@@ -13,7 +13,7 @@ from fixtures import generate_fixtures
 PROJECT = Path(__file__).resolve().parents[1]
 REPOSITORY = PROJECT.parents[1]
 NDK = "28.2.13676358"
-LIBRARY = "libagency_protocol_probe.so"
+LIBRARY = "libagency_client_protocol.so"
 
 
 def run(command: list[str], env: dict[str, str], log: Path) -> float:
@@ -42,7 +42,7 @@ def environment(output: Path) -> dict[str, str]:
 
 def build_native(output: Path, env: dict[str, str]) -> dict:
     target = Path(env["CARGO_TARGET_DIR"])
-    manifest = str(PROJECT / "native/Cargo.toml")
+    manifest = str(REPOSITORY / "crates/agency-client-protocol/Cargo.toml")
     cargo = ["cargo", "build", "--locked", "--manifest-path", manifest, "--release"]
     host_time = run(cargo + ["--lib", "--features", "bindgen", "--bin", "uniffi-bindgen"],
                     env, output / "logs/rust-host.log")

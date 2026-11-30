@@ -65,9 +65,10 @@ which is another native dependency to package and check.
 
 ## Proposed boundary
 
-Add a separate `agency-client-protocol` crate that depends on `agency-proto` and
-UniFFI. Keep `agency-core`, `agency-adapters`, the runtime, HTTP, and storage out
-of its dependency graph. This is a proposed crate, not an existing API.
+The separate [`agency-client-protocol`](../crates/agency-client-protocol/README.md)
+crate depends on `agency-proto` and UniFFI. It keeps `agency-core`,
+`agency-adapters`, the runtime, HTTP, and storage out of its dependency graph.
+Its first exports cover public-key identity and two-phase envelope signing.
 
 Use a few immutable records and bounded strings or byte buffers at the boundary.
 Avoid exposing the entire Rust type graph. Kotlin's ordinary Client API response
@@ -90,11 +91,11 @@ explicit operation for each. Do not expose account/root key creation or a generi
 
 Preparation and completion are separate so a platform can await its presence
 prompt without a Rust-to-Kotlin callback or a native thread waiting on the UI.
-Use the two-phase helpers being added to `agency-proto` in #1256:
+Use the two-phase helpers in `agency-proto`:
 `Signed::<T>::signing_text` prepares the bytes, and `Signed::<T>::completed`
-verifies the signature before constructing the document. The wrapper must wait
-for those helpers before exposing prepare/finish; it must not duplicate document
-assembly or hold open `Signed::sign_with`'s synchronous closure across a prompt.
+verifies the signature before constructing the document. The wrapper uses those
+helpers without duplicating document assembly or holding open
+`Signed::sign_with`'s synchronous closure across a prompt.
 Keep necessary reusable validation in `agency-proto`, with tests there. In
 particular, `DeviceChange` uses a flattened
 operation: typed decoding alone is not proof that all unknown members were

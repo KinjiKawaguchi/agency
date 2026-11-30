@@ -1,14 +1,7 @@
+use crate::ProtocolError;
 use agency_proto::PublicKey;
 
-uniffi::setup_scaffolding!();
-
-#[derive(Debug, thiserror::Error, uniffi::Error)]
-pub enum ProtocolError {
-    #[error("Invalid public key")]
-    InvalidPublicKey,
-}
-
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
 pub struct KeyDetails {
     pub public_key: String,
     pub fingerprint: String,
@@ -17,12 +10,16 @@ pub struct KeyDetails {
     pub is_ed25519: bool,
 }
 
-#[uniffi::export]
-pub fn public_key_details(encoded: String) -> Result<KeyDetails, ProtocolError> {
+pub(crate) fn read_key(encoded: String) -> Result<PublicKey, ProtocolError> {
     if encoded.len() > 128 {
         return Err(ProtocolError::InvalidPublicKey);
     }
-    let key = PublicKey::try_from(encoded).map_err(|_| ProtocolError::InvalidPublicKey)?;
+    PublicKey::try_from(encoded).map_err(|_| ProtocolError::InvalidPublicKey)
+}
+
+#[uniffi::export]
+pub fn public_key_details(encoded: String) -> Result<KeyDetails, ProtocolError> {
+    let key = read_key(encoded)?;
     Ok(KeyDetails {
         public_key: key.encoded(),
         fingerprint: key.fingerprint(),

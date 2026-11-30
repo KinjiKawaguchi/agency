@@ -1,7 +1,7 @@
 package org.example.protocolprobe
 
-import uniffi.agency_protocol_probe.ProtocolException
-import uniffi.agency_protocol_probe.publicKeyDetails
+import uniffi.agency_client_protocol.ProtocolException
+import uniffi.agency_client_protocol.publicKeyDetails
 
 data class KeyCase(
     val key: String,

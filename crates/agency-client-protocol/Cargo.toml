@@ -1,5 +1,6 @@
 [package]
-name = "agency-protocol-probe"
+name = "agency-client-protocol"
+description = "A bounded UniFFI interface to Agency's device-key protocol"
 version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
@@ -17,9 +18,13 @@ path = "src/bin/uniffi-bindgen.rs"
 required-features = ["bindgen"]
 
 [dependencies]
-agency-proto = { path = "../../../crates/agency-proto" }
+agency-proto = { path = "../agency-proto" }
 uniffi = "=0.33.0"
 thiserror = "2"
+serde_json = "1"
+
+[dev-dependencies]
+base64 = "0.23"
 
 [profile.release]
 lto = true
