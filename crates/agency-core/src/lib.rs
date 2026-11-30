@@ -4,7 +4,9 @@
 
 pub mod about;
 pub mod activity;
+pub mod applied_decisions;
 pub mod audit;
+pub mod audit_config;
 pub mod budget;
 pub mod capabilities;
 pub mod change_plan;

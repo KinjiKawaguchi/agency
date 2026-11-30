@@ -7,7 +7,7 @@ use crate::node::Node;
 use crate::orgs;
 use crate::peer_about;
 use crate::ports::{DefinitionAccess, PeerError, ViewRead};
-use crate::read_auth::sign_team_read;
+use crate::read_auth::{sign_for_peer, sign_team_read};
 use crate::routes;
 use agency_proto::about::Capability;
 use agency_proto::clock;
@@ -129,9 +129,11 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
     node.store().save_replica(org, &place.id, &next)
 }
 
-/// Takes a newer org definition from one of the org's other nodes, if it has one: a node whose team was last read
-/// without an error, so that a node that does not answer is not the one asked every time.
-async fn refresh_definition(node: &Node, doc: &SignedOrg) {
+/// The node to take a newer org definition from: one of the org's other nodes that runs a team, preferring one whose
+/// team was last read without an error, so that a node that does not answer is not the one asked every time. With no
+/// team on another node, it is the root's node this node joined through (agency#1077): a member's node that runs no
+/// team yet would otherwise never learn the versions after its own join.
+fn definition_source(node: &Node, doc: &SignedOrg) -> Option<String> {
     let org = &doc.body.org;
     let elsewhere: Vec<TeamPlace> = doc
         .body
@@ -143,22 +145,31 @@ async fn refresh_definition(node: &Node, doc: &SignedOrg) {
             .load_replica(org, &place.id)
             .is_some_and(|replica| replica.error.is_none() && replica.fetched_at.is_some())
     };
-    let Some(place) = elsewhere
+    let team_node = elsewhere
         .iter()
         .find(answered)
         .or_else(|| elsewhere.first())
-    else {
+        .map(|place| place.node.clone());
+    let config = node.config();
+    team_node.or_else(|| {
+        config
+            .root_node(org)
+            .filter(|root_node| *root_node != config.url)
+            .map(str::to_owned)
+    })
+}
+
+/// Takes a newer org definition from the node `definition_source` names, with the versions in between.
+async fn refresh_definition(node: &Node, doc: &SignedOrg) {
+    let org = &doc.body.org;
+    let Some(source) = definition_source(node, doc) else {
         return;
     };
-    let path = routes::definition(&doc.body.org);
-    let access = DefinitionAccess::Signed(sign_team_read(node, &doc.body.org, place, &path));
-    if let Ok(newer) = node
-        .peers()
-        .get_definition(&place.node, &path, &access)
-        .await
-    {
+    let path = routes::definition(org);
+    let access = DefinitionAccess::Signed(sign_for_peer(node, org, &source, &path));
+    if let Ok(newer) = node.peers().get_definition(&source, &path, &access).await {
         if newer.body.version > doc.body.version + 1 {
-            let _ = orgs::catch_up(node, &place.node, org, newer.body.version).await;
+            let _ = orgs::catch_up(node, &source, org, newer.body.version).await;
         }
         let _ = orgs::receive(node, newer).await;
     }

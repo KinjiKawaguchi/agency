@@ -184,6 +184,10 @@ async fn stub_node(status: StatusCode, body: String) -> (String, Arc<AtomicUsize
 /// alice's node with a team `ext` on `url`, and `kept` as what alice has kept of that node.
 async fn alice_with_ext(url: &str, kept: Option<(About, Duration)>) -> Running {
     let (alice, _) = alice().await;
+    with_ext(alice, url, kept)
+}
+
+fn with_ext(alice: Running, url: &str, kept: Option<(About, Duration)>) -> Running {
     orgs::add_team(
         &alice.node,
         &id("acme"),
@@ -295,4 +299,99 @@ async fn a_reader_whose_reads_name_the_node_still_reads_the_tickets_there() {
     assert_eq!(status, StatusCode::OK, "{answer}");
     let tickets: OrgTickets = serde_json::from_value(answer.clone()).unwrap();
     assert_eq!(tickets.teams, vec![sample()], "read by name: {answer}");
+}
+
+fn about_without(release: &str, lacking: Capability) -> About {
+    let mut about = About::of_release(release);
+    about.capabilities.retain(|name| name != lacking.name());
+    about
+}
+
+/// Every `prioritizeWith` that the answer for `team` carries.
+fn targets_of(answer: &Value, team: &str) -> Vec<String> {
+    let served = answer["teams"].as_array().unwrap();
+    let ext = served.iter().find(|one| one["team"] == team).unwrap();
+    let mut tickets: Vec<&Value> = ext["withoutEpic"].as_array().unwrap().iter().collect();
+    for epic in ext["epics"].as_array().unwrap() {
+        tickets.push(epic);
+        tickets.extend(epic["children"].as_array().unwrap());
+    }
+    tickets
+        .iter()
+        .filter_map(|ticket| ticket["prioritizeWith"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_team_whose_node_was_read_lately_without_prioritize_is_given_no_target_and_is_named() {
+    let (url, hits) = stub_node(StatusCode::OK, ext_sample(|_| ())).await;
+    let about = about_without("0.2.0", Capability::Prioritize);
+    let alice = alice_with_ext(&url, Some((about, Duration::hours(1)))).await;
+
+    let (status, answer) = org_tickets(&alice).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(hits.load(Ordering::SeqCst), 1, "its tickets are still read");
+    assert!(targets_of(&answer, "ext").is_empty(), "{answer}");
+    let named = answer["prioritizeUnavailable"].as_array().unwrap();
+    assert_eq!(named.len(), 1, "{answer}");
+    assert_eq!(named[0]["team"], "ext");
+    let reason = named[0]["reason"].as_str().unwrap();
+    assert!(reason.contains("release 0.2.0"), "{reason}");
+    assert!(reason.contains("needs an update"), "{reason}");
+
+    // What else the answer says of the team is untouched: the same tickets, with the targets left out.
+    let mut expected: Value = serde_json::from_str(&ext_sample(|_| ())).unwrap();
+    let served = answer["teams"].as_array().unwrap();
+    let ext = served.iter().find(|one| one["team"] == "ext").unwrap();
+    for ticket in expected["withoutEpic"].as_array_mut().unwrap() {
+        ticket.as_object_mut().unwrap().remove("prioritizeWith");
+    }
+    for epic in expected["epics"].as_array_mut().unwrap() {
+        epic.as_object_mut().unwrap().remove("prioritizeWith");
+        for child in epic["children"].as_array_mut().unwrap() {
+            child.as_object_mut().unwrap().remove("prioritizeWith");
+        }
+    }
+    assert_eq!(ext, &expected);
+}
+
+#[tokio::test]
+async fn a_team_whose_node_lists_prioritize_or_was_not_read_lately_keeps_its_targets() {
+    for (case, kept) in [
+        (
+            "lists it",
+            Some((About::of_release("0.5.0"), Duration::hours(1))),
+        ),
+        (
+            "read too long ago",
+            Some((
+                about_without("0.2.0", Capability::Prioritize),
+                Duration::days(4),
+            )),
+        ),
+        ("never read", None),
+    ] {
+        let (url, _) = stub_node(StatusCode::OK, ext_sample(|_| ())).await;
+        let alice = alice_with_ext(&url, kept).await;
+        let (_, answer) = org_tickets(&alice).await;
+        assert!(!targets_of(&answer, "ext").is_empty(), "{case}: {answer}");
+        assert!(
+            answer.get("prioritizeUnavailable").is_none(),
+            "{case}: {answer}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_team_on_this_node_keeps_its_targets_whatever_is_kept_of_other_nodes() {
+    let (alice, memory) = alice().await;
+    reports(&memory);
+    let (url, _) = stub_node(StatusCode::OK, ext_sample(|_| ())).await;
+    let about = about_without("0.2.0", Capability::Prioritize);
+    let alice = with_ext(alice, &url, Some((about, Duration::hours(1))));
+    let (_, answer) = org_tickets(&alice).await;
+    assert!(!targets_of(&answer, "app").is_empty(), "{answer}");
+    assert!(targets_of(&answer, "ext").is_empty(), "{answer}");
+    let named = answer["prioritizeUnavailable"].as_array().unwrap();
+    assert_eq!(named.len(), 1, "only the team on the other node: {answer}");
 }

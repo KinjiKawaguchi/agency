@@ -275,6 +275,7 @@ pub(crate) async fn accept_envelope_for(
         crate::priorities::apply(node, &hosted, envelope, &person.id).await?;
         node.store()
             .record_applied(&envelope.id, &node.now_text())?;
+        crate::applied_decisions::note_applied(node, &signed, &person.id, None);
         return Ok((Accepted::Applied, None));
     }
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
@@ -293,6 +294,8 @@ pub(crate) async fn accept_envelope_for(
         .map_err(runtime_refusal)?;
     node.store()
         .record_applied(&envelope.id, &node.now_text())?;
+    let party = on_behalf_of.as_ref().map(|party| &party.id);
+    crate::applied_decisions::note_applied(node, &signed, &person.id, party);
     Ok((Accepted::Applied, on_behalf_of))
 }
 

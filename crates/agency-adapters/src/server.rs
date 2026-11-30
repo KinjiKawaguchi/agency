@@ -11,7 +11,7 @@ use agency_core::effort::hosted_effort;
 use agency_core::evaluation::hosted_evaluation;
 use agency_core::funding_read::read_funding;
 use agency_core::invites::accept_join;
-use agency_core::orgs::{read_definition, read_versions, receive};
+use agency_core::orgs::{read_definition, read_versions, receive_posted};
 use agency_core::pending_root::join_answer;
 use agency_core::read_auth::ReadAuth;
 use agency_core::routes;
@@ -211,7 +211,7 @@ async fn post_definition(
         if doc.body.org != org {
             return Err(Error::bad_request("the definition is for another org"));
         }
-        receive(&fed.node, doc).await
+        receive_posted(&fed.node, doc).await
     };
     let result = result.await.map(|()| json!({ "accepted": true }));
     respond(&fed, &method, &uri, result)

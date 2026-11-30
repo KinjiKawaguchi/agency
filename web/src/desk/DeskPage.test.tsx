@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
@@ -20,10 +20,28 @@ describe('decision desk filtered to a team', () => {
     expect(screen.getByRole('link', { name: 'Show all teams' })).toHaveAttribute('href', '/desk')
   })
 
-  it('shows every team’s requests when the team asked for is not one of the viewer’s', async () => {
+  it('says the team asked for is not one of the viewer’s, shows every team’s requests, and has a way to clear it', async () => {
     renderApp({ path: '/desk?team=nowhere%2Fnone' })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
+    const note = screen.getByText(/You do not have the team/).closest('p') as HTMLElement
+    expect(note).toHaveTextContent('You do not have the team “nowhere/none”. Every team is shown.')
+    expect(within(note).getByRole('link', { name: 'Show all teams' })).toHaveAttribute('href', '/desk')
     expect(screen.queryByText(/Showing only/)).not.toBeInTheDocument()
+  })
+
+  it('says nothing of it for a team the viewer has, or when no team is asked for', async () => {
+    renderApp({ path: '/desk?team=lab%2Fnotebook', moreOrgs: true })
+    await screen.findByText('Showing only Notebook.')
+    expect(screen.queryByText(/You do not have the team/)).not.toBeInTheDocument()
+    cleanup()
+    renderApp({ path: '/desk' })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    expect(screen.queryByText(/You do not have the team/)).not.toBeInTheDocument()
+  })
+
+  it('says it in Japanese, and names what was asked for as the node would print it', async () => {
+    renderApp({ path: '/desk?team=no%E2%80%AEwhere%2Fnone', locale: 'ja' })
+    expect(await screen.findByText(/はありません。すべてのチームを表示しています。/)).toHaveTextContent('チーム「no?where/none」はありません。すべてのチームを表示しています。')
   })
 })
 
@@ -120,7 +138,9 @@ describe('decision desk', () => {
     await user.click(await screen.findByRole('radio', { name: /Reject/ }))
     await user.click(screen.getByRole('button', { name: /^Approve with/ }))
     const list = await pile()
-    expect(list.queryByText(PROPOSAL)).not.toBeInTheDocument()
+    // The answer is signed before the page lets go of the document, so it is waited for: a check right after the click raced
+    // the signing on a busy machine.
+    await waitFor(() => expect(list.queryByText(PROPOSAL)).not.toBeInTheDocument())
     expect(screen.getByRole('article')).toHaveTextContent(QUESTION)
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending decisions' })).not.toBeInTheDocument())
     expect(list.queryByText(PROPOSAL)).not.toBeInTheDocument()

@@ -291,6 +291,12 @@ async fn serves_the_web_client_with_its_token_and_headers() {
     for path in ["/", "/desk/acme/app"] {
         let response = get(&alice, path).send().await.unwrap();
         assert_eq!(response.status(), 200, "{path}");
+        // Only the page itself may use the microphone (voice input), and nothing embedded in it.
+        assert_eq!(
+            response.headers()["permissions-policy"],
+            "microphone=(self)",
+            "{path}"
+        );
         assert!(response.headers()["content-security-policy"]
             .to_str()
             .unwrap()
@@ -303,6 +309,8 @@ async fn serves_the_web_client_with_its_token_and_headers() {
         );
     }
     let script = get(&alice, "/assets/app.js").send().await.unwrap();
+    // A built file carries it too, the shell the service worker keeps for offline among them.
+    assert_eq!(script.headers()["permissions-policy"], "microphone=(self)");
     assert_eq!(
         script.headers()["content-type"],
         "text/javascript; charset=utf-8"

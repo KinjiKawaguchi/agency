@@ -423,6 +423,12 @@ Once the node has `webPush` in `config.json` (it makes its own key in the data d
 
 To turn it off, click **Turn off for a closed app** on the card of each browser (the browser is then removed from the node, and the notifications stop), or remove `webPush` from `config.json` and restart the node: nothing is sent, and the browsers' subscriptions are kept for when it is on again. To stop one browser without opening it, delete its entry: `GET /api/push/subscriptions` lists them by `id`, and `DELETE /api/push/subscriptions/<id>` (with the page's write token) removes one. The iPhone's push tokens are listed the same way at `GET /api/push/tokens`, by `id` and the last 8 characters of the token, and `DELETE /api/push/tokens/<id>` removes one. A browser or an iPhone that registered with the id of its device (`device`) is dropped by the node when that device is removed, and the node's log says so, without the token or the endpoint; a registration that names no device stays until you remove it.
 
+### Speaking a message in the browser
+
+Where the browser offers speech recognition and the page is a secure context (the node's `https` address, or `http://127.0.0.1`), the box for a message to an agent has a **Speak** button. Press it to start and press **Stop** to stop: the words go into the box where the cursor is, in the language chosen beside the button (the page's language until you pick one; the choice is kept in the browser). You read them, change them, and send them with **Send** like a typed message; nothing is sent by the recognition, and sending while it listens stops it first. It also stops when the page is hidden or left. A browser that has no speech recognition (Firefox, for one) shows no button, and neither does a page that is not a secure context.
+
+The recognition is the browser's, not Agency's, and where the audio goes depends on the browser and the language. Where the browser can recognize on the device, the page asks it to. Otherwise the browser sends the audio to its maker's recognition service (Chrome and Edge do; Safari uses Apple's recognizer), and the page says so and asks before it listens, once for each language, and again for another language. Agency never receives the audio: the node does not see it, nothing keeps a recording, and only the text you send leaves the page, as a message. **Turn voice off** beside the button removes the microphone from the page (and **Turn voice on** brings it back). The node sends `Permissions-Policy: microphone=(self)` with every page, so a page embedded in it can never ask for the microphone; the permission itself is the browser's, set per site, and a refusal is said in the box while typing goes on.
+
 ## AI subscriptions and their usage
 
 The overview lists the node's funding sources with how much of each subscription's limits is used.
@@ -717,6 +723,28 @@ curl -s http://127.0.0.1:4400/metrics            # the text a Prometheus scrape 
 - The web client and the apps report to their node how long their own calls took, with `POST /api/telemetry` (a batch each minute); you do not set anything. Only the owner's clients are heard, a route that is not one of the node's is dropped, and the numbers appear as the `client` series of `GET /api/metrics`, so you can see what the person waited next to what the node took. A web client reports to the node that served it, and an app only to its own home node, so a node holds the numbers of the apps whose home node it is. The iPhone app reports and the Mac app does not (the node names a series by `web` or `ios`). An older app, from before the version that reports, sends nothing. An app that meets a node without the route (404), or that the node tells it is not the owner (403), stops reporting until it is opened again; the node's own `serve` and `call` series are complete without the reports.
 - It is the owner's alone: the direct local request, or Access signed in as the owner. Another person Access lets in gets 403. `/metrics` is read only on the node's own machine, so a Prometheus scrapes it there (not through the tunnel).
 - Nothing is recorded in the data directory by a command that is not `serve`. A node that cannot write its directory keeps what it has in memory and tries again.
+
+### The decision record
+
+A team's node keeps a lasting record of the decisions it applied to the team, so that "who decided this request, from which device, and when" has an answer after the week in which a copy of a decision is still refused. Nothing is set up: the node writes it as it applies decisions, under `audit/<org>/<team>/` in its data directory (one file for each UTC day, only appended), and only its account can read it. Read it on the node:
+
+```sh
+agency decisions --org acme --team app --since 2026-11-01T00:00:00Z
+agency decisions --org acme --team app --json | jq 'select(.member == "bob")'
+```
+
+A line says when the decision was applied, its kind, the request or ticket, the member, the device that signed it, and the seat or external party it answered for. It does not say what was decided: the text and the choice are kept only if you turn that on. Set it in `config.json`, then restart the node. Both fields are optional, and a value out of range stops the node at start and says which:
+
+```json
+"audit": { "keepDays": 365, "keepText": false }
+```
+
+| Field | Meaning | Allowed | Default |
+|---|---|---|---|
+| `keepDays` | How long a day's lines are kept; an older day's file is deleted whole when the next line is written | 1 to 3650 | 365 |
+| `keepText` | Whether a line also holds the decision's text and choice | `true`, `false` | `false` |
+
+If a line cannot be written (a full disk), the decision still stands and the log says so (`agency logs --event audit`); that line is missing from the record. The record is only on the node that runs the team: it does not hold the decisions of a team on another node.
 
 ### The log
 
