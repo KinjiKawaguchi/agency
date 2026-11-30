@@ -5,10 +5,12 @@ import SwiftUI
 
 /// The node's own response times, at the end of the evaluation screen, for the owner. A node that says the viewer is not its owner
 /// has nothing drawn here at all.
-struct NodeSpeedSection: View {
+public struct NodeSpeedSection: View {
     let store: NodeSpeedStore
 
-    var body: some View {
+    public init(store: NodeSpeedStore) { self.store = store }
+
+    public var body: some View {
         if !store.isHidden {
             NodeSpeedContent(
                 days: store.days, answer: store.answer, hasAnswered: store.hasAnswered,
