@@ -337,8 +337,8 @@ describe('removing one of the account’s devices', () => {
       renderApp({ path: '/devices', node, client: clientWith(node, [{ signer: OTHER_ID }, {}]), enrolled: true, locale: 'ja' })
       await user.click(await screen.findByRole('button', { name: 'Work laptopを外す' }))
       const panel = await screen.findByRole('group', { name: 'Work laptopを外しますか?' })
-      expect(await within(panel).findByText('保存済み・未配達の決定のうち、Work laptopで署名したものが 1 件あります。Work laptopを外すと、ノードはこれらを拒否します。')).toBeInTheDocument()
-      expect(within(panel).getByText('保存済み・未配達の決定のうち 1 件は、署名したブラウザやアプリが記録されていません。Work laptopで署名したものは、外すと拒否されます。')).toBeInTheDocument()
+      expect(await within(panel).findByText('保存済み・未配達の決定のうち、Work laptopで署名した決定が 1 件あります。Work laptopを外すと、ノードはこれらを拒否します。')).toBeInTheDocument()
+      expect(within(panel).getByText('保存済み・未配達の決定のうち 1 件は、署名したブラウザやアプリが記録されていません。Work laptopで署名した決定は、外すと拒否されます。')).toBeInTheDocument()
     })
 
     it('says "at least" of the ones it counts when the log is full', async () => {
