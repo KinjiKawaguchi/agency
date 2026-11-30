@@ -1,6 +1,9 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test/render'
+import { createApiClient } from '../api/client'
+import { createMockNode } from '../mock/node'
+import { heldNode } from '../test/heldNode'
 import { createTestNode } from '../test/testDevice'
 
 const PHONE = '(max-width: 719px)'
@@ -84,6 +87,65 @@ describe('the settings screen', () => {
     await screen.findByRole('heading', { level: 2, name: 'Browsers and apps that sign' })
     expect(history.location.pathname).toBe('/settings')
     expect(history.location.search).toContain('item=browsers')
+  })
+})
+
+describe('the rows of the connections', () => {
+  it('says what the node gave of itself: its address, its version and that it answers, and lists the other home nodes under them', async () => {
+    renderApp({ path: '/settings?item=node', enrolled: true })
+    const detail = within(await screen.findByRole('article'))
+    expect(await detail.findByText('0.4.0')).toBeInTheDocument()
+    expect(detail.getByText(window.location.host)).toBeInTheDocument()
+    expect(detail.getByText('Connected')).toBeInTheDocument()
+    expect(detail.getByRole('region', { name: 'Home nodes' })).toBeInTheDocument()
+  })
+
+  it('says the node’s median in its row, as the bound the node gave, and opens the speeds', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/settings', node: createMockNode({ metrics: 'usual' }), enrolled: true })
+    const row = await screen.findByRole('button', { name: /^Node response speed/ })
+    await waitFor(() => expect(row).toHaveTextContent(/≤ \d/))
+    await user.click(row)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Response time of this node' })).toBeInTheDocument()
+  })
+
+  it('leaves the speed row out for a viewer the node does not give the measurements to, without an alert', async () => {
+    const node = createMockNode()
+    const answers: number[] = []
+    const client = createApiClient(async (request) => {
+      const answer = await node.handle(request)
+      if (new URL(request.url, 'http://mock.local').pathname === '/api/metrics') answers.push(answer.status)
+      return answer
+    })
+    renderApp({ path: '/settings?item=speed', node, client, enrolled: true })
+    await screen.findByRole('button', { name: /^Home node/ })
+    await waitFor(() => expect(answers).toEqual([403]))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('button', { name: /^Node response speed/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('lists the speed row only once the node has said the viewer has it, so that it never shows and goes', async () => {
+    const node = createMockNode({ metrics: 'usual' })
+    const { client, release } = heldNode(node, ['/api/metrics'])
+    renderApp({ path: '/settings', node, client, enrolled: true })
+    await screen.findByRole('button', { name: /^Home node/ })
+    expect(screen.queryByRole('button', { name: /^Node response speed/ })).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByRole('button', { name: /^Node response speed/ })).toBeInTheDocument()
+  })
+
+  it('does not ask a hosted member’s node for its measurements', async () => {
+    const asked: string[] = []
+    const node = createTestNode({ guest: { member: 'carol', label: 'Carol' } })
+    const client = createApiClient(async (request) => {
+      asked.push(new URL(request.url, 'http://mock.local').pathname)
+      return node.handle(request)
+    })
+    renderApp({ path: '/settings', node, client, enrolled: true })
+    await screen.findByRole('button', { name: /^Browsers and apps that sign/ })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(asked).not.toContain('/api/metrics')
   })
 })
 
