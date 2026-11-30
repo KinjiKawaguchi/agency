@@ -43,7 +43,7 @@ pub struct FundingReading {
     pub account: Option<String>,
 }
 
-/// What the node keeps of the account `id` of `tool` (`claude`): SHA-256 over the tag, the tool and the id, each ended
+/// What the node keeps of the account `id` of `tool` (`claude` or `codex`): SHA-256 over the tag, the tool and the id, each ended
 /// by a line feed, written as 64 lowercase hex digits. The id is a random UUID, so the value cannot be turned back
 /// into it by guessing. It is never sent as it is: an answer carries `account_for` the reader.
 pub fn subscription_hash(tool: &str, id: &str) -> String {

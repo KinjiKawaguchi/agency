@@ -26,7 +26,7 @@ test.afterEach(() => {
 for (const width of [375, 430]) {
   test(`the node's name and the list stay inside the page at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
-    await page.goto('/devices')
+    await page.goto('/settings?item=node')
     await expect(page.locator('.node-chip')).toHaveText('Personal')
     await expect(page.getByRole('region', { name: 'Home nodes' }).getByRole('link', { name: 'Work' })).toBeVisible()
     expect(await pageScrollsSideways(page)).toBe(false)
@@ -44,7 +44,7 @@ test('every request of every screen goes to this origin, and a listed node is on
   })
   // The listed node is not there; answer for it so the click can be seen to land.
   await page.route('https://work.example.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>work</title>' }))
-  for (const path of ['/desk', '/overview', '/org', '/people', '/costs', '/devices']) {
+  for (const path of ['/desk', '/overview', '/org', '/people', '/costs', '/settings?item=node']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }
@@ -54,7 +54,7 @@ test('every request of every screen goes to this origin, and a listed node is on
 })
 
 test('adds a node from the form, and the name chip follows', async ({ page }) => {
-  await page.goto('/devices')
+  await page.goto('/settings?item=node')
   const card = page.getByRole('region', { name: 'Home nodes' })
   await card.getByLabel('Name', { exact: true }).fill('Lab')
   await card.getByLabel('Address').fill('lab.example.org')
@@ -73,7 +73,7 @@ for (const view of [
     mkdirSync('e2e-screenshots', { recursive: true })
     await resetNode(request, { usage: true, homeNodes: true })
     await page.setViewportSize({ width: view.width, height: view.height })
-    await page.goto(`/devices?theme=${view.theme}`)
+    await page.goto(`/settings?item=node&theme=${view.theme}`)
     const card = page.getByRole('region', { name: 'Home nodes' })
     await expect(card.getByRole('link', { name: 'Lab (on this machine)' })).toBeVisible()
     // The node's two come first, then the owner's own one (from storage, its label cut at 40 characters as the page keeps it).

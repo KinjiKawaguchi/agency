@@ -129,6 +129,28 @@ struct InboxSeenTests {
         #expect(store.seen.unread(for: item) == 1, "the reply that came while the app was closed is new")
     }
 
+    @Test("when every team has answered and a request is gone from the read, what the owner saw of it is forgotten")
+    func goneThroughTheDesk() async throws {
+        let source = DeskStoreTests.FakeSource()
+        let thread = Locked<[(who: String, text: String)]>([reply])
+        let isThere = Locked(true)
+        source.set(snapshot: { _, _ in
+            Teams.snapshot(mine: isThere.value ? ["r-seen"] : [], addRequests: isThere.value ? [InboxSeenTests.request("r-seen", thread: thread.value)] : [])
+        })
+        let store = DeskStore(
+            source: source, signer: DeskStoreTests.FakeSigner(), outbox: DecisionOutbox(storage: MemoryOutboxStorage(), submitter: DeskStoreTests.FakeSubmitter()),
+            storage: DeskStoreTests.MemoryStorage(), retry: .never, seen: InboxSeen(storage: MemorySeen())
+        )
+        await store.refresh()
+        let key = DeskItem.key(org: "acme", team: "app", request: "r-seen")
+        #expect(store.seen.counts[key] == 1)
+        // Decided elsewhere: the request is no longer the owner's, and the read says so.
+        isThere.set(false)
+        await store.refresh()
+        #expect(store.item(key) == nil)
+        #expect(store.seen.counts[key] == nil, "gone, so forgotten")
+    }
+
     @Test("a request that is gone is forgotten when every team was read, and kept when one could not be")
     func forgetting() throws {
         let seen = InboxSeen(storage: MemorySeen())

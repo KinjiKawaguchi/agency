@@ -24,7 +24,7 @@ test.afterEach(() => {
 })
 
 async function askToBeAdded(page: Page, label: string): Promise<void> {
-  await page.goto('/devices')
+  await page.goto('/settings?item=browsers')
   await page.getByRole('textbox', { name: 'Name for this device' }).fill(label)
   await page.getByRole('button', { name: 'Add this device' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
@@ -36,7 +36,7 @@ async function confirmInTerminal(request: APIRequestContext, page: Page): Promis
 }
 
 test('turns on from the devices screen, and is still on after a reload', async ({ page }) => {
-  await page.goto('/devices')
+  await page.goto('/settings?item=notices')
   await page.getByRole('button', { name: 'Turn on notifications' }).click()
   await expect(page.getByRole('button', { name: 'Turn off notifications' })).toBeVisible()
   await page.reload()
@@ -78,7 +78,7 @@ test('shows a notification of the browser for what is new while the page is hidd
     await expect.poll(() => page.evaluate(() => (window as unknown as { __made: unknown[] }).__made.length)).toBe(1)
     expect(await page.evaluate(() => (window as unknown as { __made: unknown[] }).__made)).toEqual([{ title: 'Agency', body: 'Phone asks to be added as a device.' }])
     await page.evaluate(() => (window as unknown as { __instances: Notification[] }).__instances[0]?.onclick?.(new Event('click')))
-    await expect(page).toHaveURL(/\/devices$/)
+    await expect(page).toHaveURL(/\/settings\?item=browsers$/)
   } finally {
     await other.close()
   }
@@ -91,7 +91,7 @@ for (const view of [
   test(`shows the switch, off and on, in ${view.theme} at ${view.name} width`, async ({ page }) => {
     mkdirSync('e2e-screenshots', { recursive: true })
     await page.setViewportSize({ width: view.width, height: view.height })
-    await page.goto(`/devices?theme=${view.theme}`)
+    await page.goto(`/settings?item=notices&theme=${view.theme}`)
     const card = page.locator('section[aria-labelledby="os-notices"]')
     await expect(card).toBeVisible()
     await card.screenshot({ path: `e2e-screenshots/os-notices-off-${view.theme}-${view.name}.png`, animations: 'disabled' })

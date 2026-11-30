@@ -1,0 +1,152 @@
+/* The settings: a list of rows in four groups, and the row that is open. One screen at a time on a phone; side by side from 720px, each scrolling by itself. */
+.settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.settings[data-screen='list'] > .settings-detail,
+.settings[data-screen='detail'] > .settings-list {
+  display: none;
+}
+
+.settings-list {
+  min-width: 0;
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.settings-group-title {
+  margin: 6px 4px 0;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.settings-rows {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.settings-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 16px;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.settings-row:first-child {
+  border-top: none;
+}
+
+.settings-row[aria-current='true'] {
+  background: var(--accent-soft);
+}
+
+.settings-value {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  max-width: 55%;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.settings-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.settings-detail h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+
+.settings-back {
+  align-self: flex-start;
+  min-height: 44px;
+  margin: -8px 0 -4px -6px;
+  padding: 0 12px 0 6px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+
+.settings-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.settings-line:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.settings-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--raised);
+}
+
+.settings-seg button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+}
+
+.settings-seg button[aria-pressed='true'] {
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
+
+@media (min-width: 720px) {
+  .settings {
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .settings-list,
+  .settings-detail {
+    position: sticky;
+    top: 72px;
+    max-height: calc(100dvh - 72px - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

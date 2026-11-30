@@ -50,6 +50,37 @@ struct InboxLayoutTests {
         #expect(selection.itemID == nil, "once let go of it does not come back by itself")
     }
 
+    @Test("one column pushes the open request and a split layout does not, from one value")
+    func stack() throws {
+        let first = try #require(Desk.openItems([Teams.team()]).first)
+        let selection = InboxSelection(itemID: first.id)
+        #expect(selection.stack(in: .phone) == [first.id])
+        #expect(selection.stack(in: .wide).isEmpty && selection.stack(in: .veryWide).isEmpty, "beside the list, nothing is pushed over it")
+        #expect(InboxSelection().stack(in: .phone).isEmpty)
+    }
+
+    @Test("a change of width keeps the open request, because the stack is derived from it")
+    func widthChange() throws {
+        let first = try #require(Desk.openItems([Teams.team()]).first)
+        var selection = InboxSelection()
+        selection.follow(stack: [first.id], in: .phone)
+        #expect(selection.itemID == first.id && selection.stack(in: .wide).isEmpty, "phone to wide: it is beside the list")
+        #expect(selection.stack(in: .phone) == [first.id], "and wide to phone: it is pushed again")
+        var wide = InboxSelection(itemID: first.id)
+        wide.follow(stack: [], in: .wide)
+        #expect(wide.itemID == first.id, "a stack that a split layout reports empty is not a request closed")
+    }
+
+    @Test("the back button of one column closes the request, and a link opens one")
+    func backAndLink() throws {
+        let first = try #require(Desk.openItems([Teams.team()]).first)
+        var selection = InboxSelection(itemID: first.id)
+        selection.follow(stack: [], in: .phone)
+        #expect(selection.itemID == nil)
+        selection.follow(stack: [first.id], in: .phone)
+        #expect(selection.itemID == first.id)
+    }
+
     @Test("clearing takes off the kind and every condition together")
     func clearAll() {
         let controller = InboxController(filter: .group("question"), query: InboxQuery(text: "plan", drafters: ["Lead"]), isFilterOpen: true)

@@ -26,6 +26,8 @@ export interface NodeOptions extends AskedOfFeatures {
   pendingRoot?: boolean
   /** A request is addressed to a seat the viewer answers for: the desk says whom it is for. */
   relayedFor?: boolean
+  /** The node lists `richRequests`, and the proposal of the sample carries an explanation. */
+  richRequests?: boolean
   /** Adds the orgs Lab and Club: a stuck team, a stale copy, a large team, and one that cannot be read. */
   moreOrgs?: boolean
   /** The account has a second device, Work laptop, which can be removed. */
@@ -52,6 +54,7 @@ export async function resetNode(request: APIRequestContext, options: NodeOptions
   if (options.rootChanges === true) query.set('rootChanges', '1')
   if (options.pendingRoot === true) query.set('pendingRoot', '1')
   if (options.relayedFor === true) query.set('relayedFor', '1')
+  if (options.richRequests === true) query.set('richRequests', '1')
   if (options.guest !== undefined) query.set('guest', options.guest)
   if (options.laptop === true) query.set('laptop', '1')
   if (options.pushDevice === true) query.set('pushDevice', '1')
@@ -61,6 +64,14 @@ export async function resetNode(request: APIRequestContext, options: NodeOptions
   }
   const reply = await request.post(`/__mock/reset?${query.toString()}`)
   expect(reply.status()).toBe(204)
+}
+
+/** Shows a request of the inbox: where the list and the open request are side by side one is open already, and on a phone the first card is opened. */
+export async function showFirstRequest(page: Page): Promise<void> {
+  const article = page.getByRole('article')
+  await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
+  if (!(await article.isVisible())) await page.locator('.inbox').getByRole('option').first().click()
+  await expect(article).toBeVisible()
 }
 
 /** Collects what the page logs as errors, so a test can fail on a broken page that still looks right. */
@@ -85,6 +96,10 @@ export const pageScrollsSideways = (page: Page): Promise<boolean> =>
  * URL: a browser keeps its key per origin.
  */
 export async function enrolBrowser(page: Page, request: APIRequestContext, origin = ''): Promise<string> {
+  // The confirmation before deciding is left off, so that the button that decides is what sends; the specs of the confirmation turn it on.
+  await page.addInitScript(() => {
+    if (window.localStorage.getItem('agency.inbox.confirmBefore') === null) window.localStorage.setItem('agency.inbox.confirmBefore', 'off')
+  })
   await page.goto(`${origin}/devices`)
   await page.getByRole('button', { name: 'Add this device' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
@@ -145,10 +160,10 @@ export async function acceptedEnvelopes(request: APIRequestContext): Promise<num
   return ((await (await request.get('/__mock/envelopes')).json()) as unknown[]).length
 }
 
-/** Waits for a decision to have been sent and taken: first the mock node's own record of it (never a guess at how long a loaded runner takes), then the tray, which empties after that. */
+/** Waits for a decision to have been sent and taken: first the mock node's own record of it (never a guess at how long a loaded runner takes), then the browser's keeping of it, which ends after that. */
 export async function decisionsTaken(page: Page, request: APIRequestContext, count = 1): Promise<void> {
   // The test's own time is lengthened by what this waits for, so that this wait's message is the one that fails, not the test's clock.
   test.info().setTimeout(test.info().timeout + 60_000)
   await expect.poll(() => acceptedEnvelopes(request), { timeout: 30_000 }).toBe(count)
-  await expect(page.getByRole('region', { name: 'Sending decisions' })).toHaveCount(0, { timeout: 30_000 })
+  await expect.poll(() => page.evaluate(() => (JSON.parse(window.localStorage.getItem('agency.outbox') ?? '[]') as unknown[]).length), { timeout: 30_000 }).toBe(0)
 }

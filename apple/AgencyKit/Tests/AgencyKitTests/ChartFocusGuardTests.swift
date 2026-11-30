@@ -54,10 +54,13 @@ struct ChartFocusGuardTests {
         ("Shared/Native/NativeSession.swift", "confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults())", "the desk keeps the choice on this device"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "decided: store.decidedRows", "what the owner decided is a row of the inbox at once, kept on this device or listed by the node"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "onSendAgain: { id in Task { await store.outbox.sendAgain(id) } }, onDiscard: { id in store.discardDecision(id) }", "a decision that did not get through can be sent again and discarded"),
-        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "DecidedRowsView(rows: shownRecent, failure: recentFailure, now: now, onSendAgain: onSendAgain, onDiscard: onDiscard, words: query.words)", "the rows of what was decided are drawn with their buttons"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "DecidedRowsView(rows: DecidedRows.visible(shownRecent, isFolded: isFolded(.recent)), failure: recentFailure, now: now, onSendAgain: onSendAgain, onDiscard: onDiscard, words: query.words)", "the rows of what was decided are drawn with their buttons"),
         ("AgencyKit/Sources/AgencyUI/Inbox/DecidedRowsView.swift", "if canSendAgain { Button(Ja.InboxItem.resend) { onSendAgain(row.id) }", "a row that did not get through has the button that sends it again"),
         ("AgencyKit/Sources/AgencyUI/Inbox/DecidedRowsView.swift", "if canDiscard { Button(Ja.InboxItem.discard, role: .destructive) { onDiscard(row.id) }", "a row refused for good has the button that discards it"),
-        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "list.presentation(decidedCount: shownRecent.count, hasDecidedFailure: recentFailure != nil)", "what is drawn below the groups follows the rule of the model"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "private var shownRecent: [DecidedRow] { DecidedRows.shown(decided, filter: filter, query: query) }", "the rows left follow the rule of the model, which never hides a decision that did not get through"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "if !isFolded(.recent) || shownRecent.contains(where: \\.isFailed) {", "a folded group is still drawn when a decision in it did not get through"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "rows: DecidedRows.visible(shownRecent, isFolded: isFolded(.recent))", "a folded group still draws what did not get through"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "list.presentation(decidedCount: shownRecent.count, hasFailedDecision: shownRecent.contains(where: \\.isFailed), hasDecidedFailure: recentFailure != nil)", "what is drawn below the groups follows the rule of the model"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", ".disabled(query.isSearching)", "a heading cannot be tapped while every group is open for a search"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "if presentation.showsDecided { recentSection }", "the decisions made lately are drawn when the rule says so"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "if presentation.isNothing { nothing(list) }", "nothing shown says so"),
@@ -66,8 +69,11 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "onJumpToFirst: { withAnimation { proxy.scrollTo(RequestDetail.firstPostID, anchor: .top) } }", "a long exchange has a way to its first explanation"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".onPreferenceChange(DecideBoxBottomKey.self) { boxBottom = $0 }", "the screen knows where the box to decide is"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "DecideBar.isShown(item: item, boxBottom: boxBottom)", "the bar is shown while the box is out of sight"),
+        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "ToolbarItem(placement: .cancellationAction) { Button(Ja.InboxItem.close) { sheet = nil } }", "the sheet can be closed, where a way to give up goes"),
+        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".sheet(item: $sheet) { sheetContent($0) }", "the one sheet holds the box to decide or the confirmation"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID))) { sheet = .box }", "the bar opens the box in a sheet"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "sheet = nil onMoveOn(Desk.next(after: itemID, in: pile))", "the sheet closes when the decision is kept, and the next request opens"),
+        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".presentationDetents([.large])", "the sheet of the box is as tall as it can be, so that the box is in reach with the keyboard up"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "Text(InboxSummary(situation: situation, signatures: signatures.count).sentence)", "the sentence over the inbox counts the requests and the changes to sign it shows"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "Ago.text(from: InboxCardWords.lastMoved(item).date, now: now)", "a card says when its request last moved"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "InboxCardWords.line(of: item)", "a card says who drafted it and who waits"),
@@ -79,12 +85,16 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact)", "the layout follows the width the desk has and its size class, not the device"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if layout.isSplit { split(layout) } else { phone }", "a wide window has the list beside the open request"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "itemID: id, layout: layout, onMoveOn: moveOn", "the open request knows whether the box to decide has a column of its own"),
-        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if let next { path = [next] } else { path = [] } selection = next", "a decision that is kept opens the next request in a wide layout too"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "private func moveOn(to next: String?) { open.select(next) }", "a decision that is kept opens the next request, in one column and in a wide layout alike"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) }))", "the stack is derived from the one open request, so a change of width carries it over"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "open.select(id) openItemID = nil", "a link opens the request in the one state, and is taken"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "open.keep(among: items)", "what is open is let go of when it leaves the inbox"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "Button { selection.wrappedValue = item.id } label: { card }", "a card of the list beside the open request opens that request"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if layout.hasBoxColumn, let item = store.item(itemID) { columns(item) }", "the widest layout has the box to decide in a column of its own"),
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationScreen.swift", "notice: store.missingOrgNotice,", "the evaluation says that an org it was asked for is not the account's"),
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationContent.swift", "if let notice { Text(notice)", "and draws what it says"),
         ("Shared/Shell/ShellScreen.swift", "onOpenDesk: { model.router.tab = .desk }", "the requests are the desk"),
+        ("App/Native/HomeShell.swift", "Ja.Device.label(isPad: UIDevice.current.userInterfaceIdiom == .pad)", "an iPad is listed as an iPad"),
     ]
 
     /// Lines that must not come back: a task keyed by the route it clears is cancelled by the clearing.
@@ -92,6 +102,7 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".task(id: orgToOpen)", "the route is cleared inside the task, which changes its id and cancels the read half-way"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", "ProgressView", "nothing is said of a decision being signed or sent, and nothing is covered"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "SendingTray", "the tray of what is being sent is gone: a decision is a row of what was decided"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "@State private var path", "the open request is one value (`open`); a stack of its own would disagree with the list beside it after a change of width"),
     ]
 
     static func found(in files: [String: String]) -> [String] {
