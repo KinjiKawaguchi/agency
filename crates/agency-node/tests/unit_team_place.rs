@@ -276,3 +276,26 @@ async fn a_team_that_runs_here_is_not_left_without_a_place_in_the_org() {
     assert!(said.contains("config.json"), "{said}");
     assert_eq!(current(&alice).body.version, before, "nothing was signed");
 }
+
+/// The guard of `--no-node` is for taking a team away: placing a unit that `config.json` already runs is what the
+/// node waits for, through `org-apply` as through `unit-set`.
+#[tokio::test]
+async fn org_apply_places_a_unit_that_config_json_already_runs() {
+    let alice = with_studio().await;
+    alice
+        .node
+        .update_config(|config| {
+            let runtime = RuntimeCommand::of(vec!["/nonexistent".into()]);
+            config
+                .teams
+                .push(HostedTeam::new(acme(), id("studio"), id("alice"), runtime));
+        })
+        .unwrap();
+    let change: Reorganization = serde_json::from_value(
+        serde_json::json!({"units": [{"id": "studio", "node": alice.url()}]}),
+    )
+    .unwrap();
+    let doc = reorganize::reorganize(&alice.node, &acme(), &change).unwrap();
+    assert_eq!(node_of(&doc, "studio"), Some(alice.url()));
+    assert!(alice.node.hosted(&acme(), &id("studio")).is_some());
+}
