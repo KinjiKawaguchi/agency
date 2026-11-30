@@ -9,6 +9,7 @@ struct InboxWordsTieTests {
     /// The web's key, and the app's word for it.
     private static func pairs() -> [(key: String, args: [String], app: String)] {
         typealias W = Ja.Inbox
+        typealias I = Ja.InboxItem
         return [
             ("title", [], W.title),
             ("summary", ["3", "4"], W.summary(requests: 3, waiting: 4)),
@@ -42,6 +43,23 @@ struct InboxWordsTieTests {
             ("noMatch.clear", [], W.clearConditions),
             ("failed.retry", [], W.readAgain),
             ("decided.title", [], W.recent),
+            // The open request, the box to decide, the bar, the posts, the confirmation, what was decided, the explanation and the settings' row.
+            ("detail.from", ["Lead", "4 時間前"], I.from("Lead", when: "4 時間前")), ("detail.blocked", ["3"], I.blocked(3)), ("detail.nothingOpen", [], I.nothingOpen),
+            ("box.options", [], I.options), ("box.recommended", [], I.recommended), ("box.replyLabel", [], I.replyLabel), ("box.commentLabel", ["Lead"], I.commentLabel(from: "Lead")),
+            ("box.decide", [], I.decide), ("box.reply", [], I.reply), ("box.decideWith", ["Yes"], I.decideWith("Yes")), ("box.replyWith", ["Yes"], I.replyWith("Yes")),
+            ("box.comment", [], I.comment), ("box.needOption", [], I.needOption),
+            ("bar.label", [], I.barLabel), ("bar.decideOrComment", [], I.decideOrComment), ("bar.comment", [], I.barComment), ("bar.sheet", [], I.sheetTitle), ("bar.close", [], I.close),
+            ("thread.label", [], I.threadLabel), ("thread.you", [], I.you), ("thread.jumpToFirst", [], I.jumpToFirst), ("thread.showOlder", ["5"], I.showOlder(5)),
+            ("thread.foldOlder", [], I.foldOlder),
+            ("confirm.label", [], I.confirmLabel), ("confirm.title", [], I.confirmTitle), ("confirm.commentOnly", [], I.commentOnly), ("confirm.chose", ["Yes"], I.chose("Yes")),
+            ("confirm.note", ["Thanks"], I.note("Thanks")), ("confirm.skip", [], I.confirmSkip), ("confirm.send", [], I.confirmSend), ("confirm.cancel", [], I.confirmCancel),
+            ("decided.failed", [], I.decidedFailed), ("decided.resend", [], I.resend), ("decided.discard", [], I.discard), ("decided.failedNote", [], I.failedNote),
+            ("explanation.background", [], I.explanationBackground), ("explanation.about", [], I.explanationAbout), ("explanation.whyNow", [], I.explanationWhyNow),
+            ("explanation.ifNobodyDecides", [], I.explanationIfNobodyDecides), ("explanation.terms", [], I.explanationTerms), ("explanation.caution", ["Lead"], I.explanationCaution(author: "Lead")),
+            ("explanation.recommended", [], I.explanationRecommended), ("explanation.effectBetter", [], I.explanationEffectBetter), ("explanation.effectWorse", [], I.explanationEffectWorse),
+            ("explanation.done", [], I.explanationDone), ("explanation.todo", [], I.explanationTodo), ("explanation.changed", [], I.explanationChanged), ("explanation.changedRead", [], I.explanationChangedRead),
+            ("settings.title", [], I.confirmRow), ("settings.on", [], I.confirmShown), ("settings.off", [], I.confirmHidden), ("settings.label", [], Ja.Settings.confirmSwitch),
+            ("settings.onNote", [], Ja.Settings.confirmShown), ("settings.offNote", [], Ja.Settings.confirmHidden), ("settings.hint", [], Ja.Settings.confirmHint),
         ]
     }
 
@@ -50,16 +68,8 @@ struct InboxWordsTieTests {
     /// title (the app's failure is the desk's banner).
     private static let notInTheListYet: Set<String> = [
         "card.posts", "card.newReplies", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "applied.matching", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title",
-        "detail.back", "detail.from", "detail.blocked", "detail.onlyThisTeam", "detail.nothingOpen", "detail.signHere", "detail.copy", "detail.copied",
-        "box.options", "box.recommended", "box.replyLabel", "box.commentLabel", "box.decide", "box.reply", "box.decideWith", "box.replyWith", "box.comment", "box.needOption", "box.keys",
-        "bar.label", "bar.decideOrComment", "bar.comment", "bar.sheet", "bar.close",
-        "thread.label", "thread.you", "thread.writing", "thread.jumpToFirst", "thread.showOlder", "thread.foldOlder",
-        "confirm.label", "confirm.title", "confirm.commentOnly", "confirm.chose", "confirm.note", "confirm.hint", "confirm.skip", "confirm.send", "confirm.cancel",
-        "decided.commentOnly", "decided.failed", "decided.resend", "decided.discard", "decided.failedNote",
-        "explanation.background", "explanation.about", "explanation.whyNow", "explanation.ifNobodyDecides", "explanation.terms", "explanation.caution", "explanation.done", "explanation.todo",
-        "decided.discardFor", "decided.resendFor", "thread.chose", "thread.readDocument",
-        "explanation.changed", "explanation.changedRead", "explanation.deltaTo", "explanation.effectBetter", "explanation.effectWorse", "explanation.recommended", "explanation.source",
-        "settings.hint", "settings.label", "settings.off", "settings.offNote", "settings.on", "settings.onNote", "settings.title",
+        "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "thread.writing", "thread.chose", "thread.readDocument",
+        "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
     ]
 
     @Test("each word of the list is the web's, read from the web's file")
@@ -87,6 +97,13 @@ struct InboxWordsTieTests {
         let seen = Set(Self.pairs().map(\.key)).union(Self.notInTheListYet)
         #expect(Set(web.entries.keys).subtracting(seen).isEmpty, "the web has words that are neither compared nor named: \(Set(web.entries.keys).subtracting(seen).sorted())")
         #expect(seen.subtracting(Set(web.entries.keys)).isEmpty, "named here and gone from the web: \(seen.subtracting(Set(web.entries.keys)).sorted())")
+    }
+
+    @Test("the confirmation's hint is the web's with Face ID where the web says the browser, the one difference of the words")
+    func confirmHint() throws {
+        let web = try #require(try WebWords.inbox().text("confirm.hint"))
+        #expect(Ja.InboxItem.confirmHint == web.replacingOccurrences(of: "このブラウザで署名してから", with: "Face ID で署名してから"))
+        #expect(Ja.InboxItem.confirmHint != web)
     }
 
     @Test("the reading of the web's file sees a word, a word with holes, and a change")

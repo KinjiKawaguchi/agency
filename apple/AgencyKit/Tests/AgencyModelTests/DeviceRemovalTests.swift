@@ -50,7 +50,7 @@ struct DeviceRemovalPlanTests {
     func lastDevice() throws {
         let alone = try plan(for: Keys.phone, in: list([("acme", [device(Keys.phone, "Old phone")])]))
         #expect(alone.isBlocked && alone.targets.isEmpty && alone.lastIn == ["acme"] && !alone.canConfirm)
-        #expect(alone.message == "Old phoneは、acmeでのただ 1 つの署名に使うブラウザかアプリです。外すと、そこでは誰も署名できなくなるため、ここでは外せません。先に別のブラウザかアプリを追加してください。このノードを動かしているマシンで agency device-add を実行しても、追加できます。")
+        #expect(alone.message == "Old phoneは、acmeでのただ 1 つのブラウザかアプリです。外すと、そこでは誰も署名できなくなるため、ここでは外せません。先に別のブラウザかアプリを追加してください。このノードを動かしているマシンで agency device-add を実行しても、追加できます。")
         let oneOfTwo = try plan(for: Keys.phone, in: list([("acme", both), ("beta", [device(Keys.own, "This phone"), device(Keys.phone, "Old phone")]), ("lab", [device(Keys.phone, "Old phone")])]))
         #expect(oneOfTwo.isBlocked && oneOfTwo.targets.isEmpty && oneOfTwo.lastIn == ["lab"], "no part of it is removed")
     }
@@ -71,7 +71,7 @@ struct DeviceRemovalPlanTests {
         #expect(removal.isThisDevice && removal.targets.first?.signer == Keys.id(Keys.own) && removal.targets.first?.deviceID == Keys.id(Keys.own))
         #expect(removal.confirmation.last == Ja.Devices.Remove.thisDevice)
         #expect(Ja.Devices.Remove.thisDevice == "いま使っているアプリです。外すと、このアプリはこの鍵では署名できなくなり、この鍵をもう一度追加することもできません。そのあとアプリは新しい鍵を作り、それは新しいアプリとして追加する必要があります。")
-        #expect(Ja.Devices.Remove.thisDeviceRemoved == "このアプリを外しました。このアプリは新しい鍵を作りました。まだ追加されていません。また決めるには、この画面で追加をリクエストしてください。")
+        #expect(Ja.Devices.Remove.thisDeviceRemoved == "このアプリを外しました。このアプリは新しい鍵を作りました。まだ追加されていません。このアプリからまた決めるには、この画面で追加をリクエストしてください。")
         #expect(Ja.Devices.Remove.keyNotMade("no key") == "ブラウザやアプリは外しましたが、このアプリは新しい鍵を作れませんでした: no key")
         #expect(try plan(for: Keys.own, in: list([("acme", [device(Keys.own, "This phone")])])).isBlocked)
     }
@@ -413,7 +413,7 @@ struct DeviceRemovalStoreTests {
         let target = try row(store, Keys.phone)
         await store.remove(target)
         #expect(remover.plans.isEmpty)
-        #expect(store.removalFailures[target.id]?.contains("betaでのただ 1 つの署名に使うブラウザかアプリです") == true)
+        #expect(store.removalFailures[target.id]?.contains("betaでのただ 1 つのブラウザかアプリです") == true)
     }
 
     @Test("this device's own removal that took effect says so, for the shell to make a new key; held by the root's node it does not")
