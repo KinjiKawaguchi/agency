@@ -92,3 +92,16 @@ fn acknowledged_request_has_no_new_marker_on_first_paint(cx: &mut TestAppContext
     assert!(cx.debug_bounds("new-reply-request-0").is_none());
     assert!(cx.debug_bounds("acknowledged-request-0").is_some());
 }
+
+#[gpui::test]
+fn row_content_stays_inside_its_clickable_bounds(cx: &mut TestAppContext) {
+    let (_, cx) = setup(cx, ReadState::Ready(requests()));
+    for id in ["request-0", "request-3"] {
+        let row = cx.debug_bounds(id).expect("row rendered");
+        let content = cx
+            .debug_bounds(&format!("row-content-{id}"))
+            .expect("row content rendered");
+        assert!(content.origin.x >= row.origin.x);
+        assert!(content.right() <= row.right());
+    }
+}

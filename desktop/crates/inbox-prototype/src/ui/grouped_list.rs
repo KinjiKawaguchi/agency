@@ -1,6 +1,6 @@
 use super::InboxView;
 use gpui::{App, Div, FontWeight, HighlightStyle, SharedString, StyledText, div, prelude::*};
-use gpui_component::{ActiveTheme, Selectable, button::*};
+use gpui_component::{ActiveTheme, button::*, list::ListItem};
 use inbox_model::{Kind, Request, highlights, matching_excerpt};
 
 pub(super) fn marked(text: String, query: &str, cx: &App) -> StyledText {
@@ -73,11 +73,14 @@ impl InboxView {
 
     fn row_content(&self, row: &Request, cx: &App) -> Div {
         let query = &self.state.filters.query;
+        let id = row.id.clone();
         div()
+            .debug_selector(move || format!("row-content-{id}"))
             .flex()
             .flex_col()
             .gap_2()
             .w_full()
+            .min_w_0()
             .text_left()
             .child(
                 div()
@@ -132,12 +135,13 @@ impl InboxView {
         let selector = id.clone();
         let content = self.row_content(row, cx);
         div().debug_selector(move || selector).child(
-            Button::new(SharedString::from(id.clone()))
-                .ghost()
+            ListItem::new(SharedString::from(id.clone()))
+                .selected(self.state.selected.as_ref() == Some(&id))
                 .w_full()
                 .h_auto()
                 .p_3()
-                .selected(self.state.selected.as_ref() == Some(&id))
+                .rounded_md()
+                .text_sm()
                 .child(content)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.state = this.state.open(&id);

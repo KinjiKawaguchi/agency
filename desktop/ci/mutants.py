@@ -45,3 +45,7 @@ run_case(("failure", "ui/read_region.rs",
           "failed_read_renders_retry_region_instead_of_empty"), "inbox-prototype")
 run_case(("open-row", "ui/grouped_list.rs", "this.state = this.state.open(&id);",
           "let _ = &id;", "opening_a_row_removes_its_rendered_new_reply_marker"), "inbox-prototype")
+run_case(("row-layout", "ui/grouped_list.rs",
+          "ListItem::new(SharedString::from(id.clone()))\n                .selected(self.state.selected.as_ref() == Some(&id))",
+          "gpui_component::Selectable::selected(Button::new(SharedString::from(id.clone())), self.state.selected.as_ref() == Some(&id))",
+          "row_content_stays_inside_its_clickable_bounds"), "inbox-prototype")

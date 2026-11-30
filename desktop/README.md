@@ -14,7 +14,7 @@ This is an isolated evaluation of the older official baseline described in the s
 The Linux dependency constraint on `libc 0.2.182` retains the `ENOATTR` alias used by GPUI's archive dependency (`zed-async-tar` through `xattr 0.2.3`); resolving current `libc` fails before the app builds. The lockfile also selects compatible transitive packages. No dependency source is patched.
 Production work and the reusable library's public API still wait for the official release and a reviewed compatibility decision.
 
-The component library supplies retained text input, focus handling, buttons and themes.
+The component library supplies retained text input, focus handling, list items, buttons and themes.
 The app composes a read region, filter bar and grouped list in private modules; it does not create the proposed public library or promise to keep these APIs.
 Original code uses MIT OR Apache-2.0; dependencies keep their own licences. No upstream source or assets are copied here.
 
@@ -37,7 +37,7 @@ The fixture's Reload and Read again actions restore the fictional data; they are
 
 GPUI builds and tests run **only in GitHub Linux and Windows CI** for this prototype.
 The workflow builds the native executable, runs the workspace's behavior and GPUI interaction tests, checks formatting and clippy, and runs explicit deciding-line mutants.
-The mutants remove search, scope or author predicates, reply acknowledgement, search expansion and the row-opening callback, and replace the failed-read presentation with empty. Their logs are uploaded as review artifacts.
+The mutants remove search, scope or author predicates, reply acknowledgement, search expansion and the row-opening callback, replace the failed-read presentation with empty, and replace the bounded list item with a button. Their logs are uploaded as review artifacts.
 Linux CI additionally captures light/dark rendering at three widths and loading/empty/failure states in an isolated display.
 The workflow's artifact is review evidence, not a release or an installation package.
 

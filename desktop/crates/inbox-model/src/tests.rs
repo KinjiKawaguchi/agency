@@ -16,8 +16,14 @@ fn search_reads_posts_and_returns_a_matching_unicode_excerpt() {
     assert!(excerpt.contains("日本語"));
     let ranges = highlights(&excerpt, "日本語");
     assert_eq!(&excerpt[ranges[0].clone()], "日本語");
-    assert_eq!(highlights("École [a]", "éCOLE"), [0..6]);
-    assert_eq!(highlights("École [a]", "[a]"), [7..10]);
+    assert_eq!(
+        highlights("École [a]", "éCOLE"),
+        std::slice::from_ref(&(0..6))
+    );
+    assert_eq!(
+        highlights("École [a]", "[a]"),
+        std::slice::from_ref(&(7..10))
+    );
 }
 
 #[test]

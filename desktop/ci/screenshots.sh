@@ -22,12 +22,17 @@ capture() {
     sleep 1
   done
   [[ -n "$window" ]]
+  xdotool windowfocus --sync "$window"
+  xdotool mousemove --window "$window" 20 20
+  xdotool windowsize --sync "$window" "$width" 821
+  xdotool windowsize --sync "$window" "$width" 820
   sleep 2
   if [[ "$width" -ge 720 && "$state" == ready ]]; then
     xdotool mousemove --window "$window" 160 235 click 1
     sleep 1
   fi
   import -window "$window" "artifacts/$width-$theme-$state.png"
+  [[ "$(identify -format '%k' "artifacts/$width-$theme-$state.png")" -gt 1 ]]
   cleanup
 }
 for theme in light dark; do
