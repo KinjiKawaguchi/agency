@@ -134,7 +134,27 @@ describe('a notice pushed by the node', () => {
       const reply = { type: 'reply', org: 'acme', team: 'app', talkWith: 'lead' }
       expect(await body(reply), `${language} reply`).toBe(phone.get('PUSH_AGENT_REPLIED_HIDDEN'))
       expect(await body(reply, { detail: 'Lead' }), `${language} named reply`).toBe(named(phone.get('PUSH_AGENT_REPLIED'), 'Lead'))
+      const node = { type: 'teamNode', org: 'acme', team: 'app', teams: 1, state: 'gone' }
+      const filled = (template: string | undefined, ...texts: string[]): string => texts.reduce((text, one) => text.replace('%@', one), template ?? '')
+      expect(await body(node, { detail: 'App' }), `${language} node gone`).toBe(filled(phone.get('PUSH_TEAM_NODE_GONE'), 'App'))
+      expect(await body({ ...node, teams: 3 }), `${language} node gone, more teams`).toBe(filled(phone.get('PUSH_TEAM_NODE_GONE_MORE'), 'acme/app', '3'))
+      expect(await body({ ...node, state: 'back' }, { detail: 'App' }), `${language} node back`).toBe(filled(phone.get('PUSH_TEAM_NODE_BACK'), 'App'))
+      expect(await body({ ...node, teams: 2, state: 'back' }, { detail: 'App' }), `${language} node back, more teams`).toBe(filled(phone.get('PUSH_TEAM_NODE_BACK_MORE'), 'App', '2'))
     }
+  })
+
+  it('words a team’s node that is gone or back by the label or the ids, how many teams wait on it, and tags it by its team', async () => {
+    const node = { type: 'teamNode', org: 'acme', team: 'app', teams: 1, state: 'gone' }
+    const shown = (await pushed(payload({ agency: node, detail: 'App' }))).shown[0]
+    expect(shown).toEqual({
+      title: 'Agency',
+      options: { body: 'The node of team App has not answered for 24 hours', icon: '/icons/icon-192.png', tag: 'team-node/acme/app', data: { url: '/desk' } },
+    })
+    expect((await pushed(payload({ agency: node }))).shown[0]?.options.body).toBe('The node of team acme/app has not answered for 24 hours')
+    expect((await pushed(payload({ agency: { ...node, teams: 3, state: 'back' } }), [], 'ja-JP')).shown[0]?.options.body).toBe('チーム acme/app のノード（計 3 チーム）がまた応答しています')
+    // Identifiers that are not plain name nothing and make no tag.
+    const bad = (await pushed(payload({ agency: { ...node, team: 'a/b' } }))).shown[0]
+    expect([bad?.options.body, bad?.options.tag]).toEqual(['', undefined])
   })
 
   it('cuts a long title and body', async () => {

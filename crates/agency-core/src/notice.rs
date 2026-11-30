@@ -53,6 +53,16 @@ pub enum NoticeKind {
         id: String,
         label: Option<String>,
     },
+    /// A team's node has not answered for 24 hours (`is_back` false), or answers again after that was told (`is_back`
+    /// true). It names the org and the first of the teams that wait on the node by id, the team's label (absent when
+    /// the node hides titles or knows none), and how many teams wait on the node in all. Never what the node said.
+    TeamNode {
+        org: Id,
+        team: Id,
+        label: Option<String>,
+        teams: u32,
+        is_back: bool,
+    },
 }
 
 /// One notification, and the badge: how many requests are the owner's to decide across all their teams
@@ -123,6 +133,19 @@ impl Notice {
                 id: id.clone(),
                 label: shown(label),
             },
+            NoticeKind::TeamNode {
+                org,
+                team,
+                label,
+                teams,
+                is_back,
+            } => NoticeKind::TeamNode {
+                org: org.clone(),
+                team: team.clone(),
+                label: shown(label),
+                teams: *teams,
+                is_back: *is_back,
+            },
             recovery @ NoticeKind::Recovery { .. } => recovery.clone(),
         };
         Notice {
@@ -139,6 +162,7 @@ impl Notice {
             NoticeKind::Recovery { .. } => PushEvent::Recovery,
             NoticeKind::RootChange { .. } => PushEvent::Root,
             NoticeKind::Reply { .. } => PushEvent::Reply,
+            NoticeKind::TeamNode { .. } => PushEvent::TeamNode,
         }
     }
 
@@ -169,11 +193,12 @@ impl Notice {
                 talk_with,
                 ..
             } => format!("reply/{org}/{team}/{talk_with}"),
+            NoticeKind::TeamNode { org, .. } => format!("team-node/{org}"),
         }
     }
 
     /// What replaces an earlier notification about the same thing: the request, the device, the decision,
-    /// or the reply. A reply's id is unique only in its team, so its own is 32 hex digits of the SHA-256 of its
+    /// the reply, or a team node's outage and its end (the one that tells it is back replaces the one that told it was gone). A reply's id is unique only in its team, so its own is 32 hex digits of the SHA-256 of its
     /// key (`reply/<org>/<team>/<id>`): two teams' replies with the same id never replace each other, and it fits
     /// APNs' 64 bytes whatever the ids' lengths.
     pub fn collapse_id(&self) -> String {
@@ -185,6 +210,10 @@ impl Notice {
             NoticeKind::Reply { org, team, id, .. } => {
                 agency_proto::digest::sha256_hex(format!("reply/{org}/{team}/{id}").as_bytes())
                     [..32]
+                    .to_owned()
+            }
+            NoticeKind::TeamNode { org, team, .. } => {
+                agency_proto::digest::sha256_hex(format!("team-node/{org}/{team}").as_bytes())[..32]
                     .to_owned()
             }
         }
@@ -213,4 +242,41 @@ pub fn root_change_text(org: &Id, what: Option<&str>) -> (String, String) {
         None => "Run agency root-sign on the root key's node to sign it.".to_owned(),
     };
     (title, body)
+}
+
+/// How a team node's notice names the first team that waits on the node: its label when it is given, else its org and
+/// team ids. The apps and the browser word the rest in the viewer's language (`PUSH_TEAM_NODE_*`).
+pub fn team_node_name(org: &Id, team: &Id, label: Option<&str>) -> String {
+    match label {
+        Some(label) => label.to_owned(),
+        None => format!("{org}/{team}"),
+    }
+}
+
+/// The string an app words a team node's notice with, by whether the node is gone or back and whether more than one
+/// team waits on it (`apple/Shared/<language>.lproj/Localizable.strings`).
+pub fn team_node_key(teams: u32, is_back: bool) -> &'static str {
+    match (is_back, teams > 1) {
+        (false, false) => "PUSH_TEAM_NODE_GONE",
+        (false, true) => "PUSH_TEAM_NODE_GONE_MORE",
+        (true, false) => "PUSH_TEAM_NODE_BACK",
+        (true, true) => "PUSH_TEAM_NODE_BACK_MORE",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_team_node_is_named_by_its_label_or_else_by_its_ids_and_worded_by_how_many_teams_wait() {
+        let (org, team) = (Id::parse("acme").unwrap(), Id::parse("app").unwrap());
+        assert_eq!(team_node_name(&org, &team, None), "acme/app");
+        assert_eq!(team_node_name(&org, &team, Some("App")), "App");
+        assert_eq!(team_node_key(0, false), "PUSH_TEAM_NODE_GONE");
+        assert_eq!(team_node_key(1, false), "PUSH_TEAM_NODE_GONE");
+        assert_eq!(team_node_key(2, false), "PUSH_TEAM_NODE_GONE_MORE");
+        assert_eq!(team_node_key(1, true), "PUSH_TEAM_NODE_BACK");
+        assert_eq!(team_node_key(3, true), "PUSH_TEAM_NODE_BACK_MORE");
+    }
 }

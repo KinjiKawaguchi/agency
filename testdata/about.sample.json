@@ -42,6 +42,7 @@
     "deviceCustody",
     "unitKeys",
     "appliedDecisions",
-    "fundingReads"
+    "fundingReads",
+    "teamNodeNotices"
   ]
 }

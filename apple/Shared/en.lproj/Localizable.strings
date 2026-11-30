@@ -6,3 +6,7 @@
 "PUSH_AGENT_REPLIED" = "AI agent “%@” replied";
 "PUSH_AGENT_REPLIED_HIDDEN" = "An AI agent replied";
 "PUSH_REQUEST_WAITING_HIDDEN" = "A request is waiting for you";
+"PUSH_TEAM_NODE_GONE" = "The node of team %@ has not answered for 24 hours";
+"PUSH_TEAM_NODE_GONE_MORE" = "The node of team %@ (%@ teams in all) has not answered for 24 hours";
+"PUSH_TEAM_NODE_BACK" = "The node of team %@ answers again";
+"PUSH_TEAM_NODE_BACK_MORE" = "The node of team %@ (%@ teams in all) answers again";
