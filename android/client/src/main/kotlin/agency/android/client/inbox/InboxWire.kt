@@ -1,0 +1,50 @@
+package agency.android.client.inbox
+
+import kotlinx.serialization.Serializable
+
+@Serializable data class Account(val id: String, val label: String)
+@Serializable data class Org(val id: String, val label: String, val teams: List<Team>)
+@Serializable data class Team(val id: String, val label: String)
+
+data class Me(val account: Account, val orgs: List<Org>, val rootChanges: List<RootChange>, val isGuest: Boolean)
+
+@Serializable
+internal data class MeWire(
+    val account: Account,
+    val orgs: List<Org>,
+    val rootChanges: List<RootChange>? = null,
+)
+
+@Serializable
+data class RootChange(val id: String, val org: String, val kind: String, val what: String, val receivedAt: String)
+
+@Serializable
+data class TeamSnapshot(
+    val view: TeamView,
+    val mine: List<String>,
+    val waitingOnViewer: List<String>,
+)
+
+@Serializable
+data class TeamView(val org: String, val team: String, val label: String, val requests: List<Request>)
+
+@Serializable
+data class Request(
+    val id: String,
+    val kind: String,
+    val title: String,
+    val context: String,
+    val from: String,
+    val createdAt: String,
+    val options: List<RequestOption>,
+    val answerWith: AnswerWith,
+    val waiting: String? = null,
+    val thread: List<Post>? = null,
+) {
+    val isOwnerTurn: Boolean get() = waiting == null || waiting == "owner"
+    val isKnownKind: Boolean get() = kind in setOf("question", "proposal", "pendingDecision")
+}
+
+@Serializable data class RequestOption(val key: String, val text: String, val isRecommended: Boolean)
+@Serializable data class AnswerWith(val kind: String, val target: String)
+@Serializable data class Post(val from: String, val text: String, val at: String, val by: String? = null)

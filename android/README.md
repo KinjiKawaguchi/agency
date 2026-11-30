@@ -1,0 +1,51 @@
+# Android client
+
+The Kotlin Client API module reads an admitted home node and checks device
+enrollment. It has no UI or private-key implementation. It provides the API boundary
+for the planned Compose app and hardware key adapter; signing is described in
+[the Android signing note](../docs/android-signing.md).
+
+`client` is a JVM module so its API and pairing tests run on Linux without an
+emulator. `protocol-probe` is a separate build that measures Rust/JNA packaging
+and exercises it on a hosted 16 KB Android runtime.
+
+## Client boundary
+
+- `NodeAddress` accepts an HTTPS origin, or literal loopback HTTP for a test node.
+  It refuses credentials, paths, query strings, fragments and invalid ports.
+- `NodeClient` sends the Android release and Client API headers, checks discovery,
+  and reads every team before returning a complete `InboxSnapshot`. Call its
+  blocking operations on the app's I/O dispatcher. Redirects are refused; reads
+  have 10-second connection/read timeouts and a 4 MiB response limit.
+- Ordinary API fields are extensible. Unknown request kinds are inert and grouped
+  under Needs a decision; unknown turns are not treated as the owner's turn.
+  `mine` and `waitingOnViewer` come from the node. Missing required lists fail the
+  read. An omitted optional thread or root-change list means none, as specified by
+  the API. Any present `guest` field suppresses owner-only root changes.
+- `requestHardwareDevice` takes public identity derived by the Rust facade from
+  a key whose hardware custody the platform adapter has checked. It requires
+  `deviceCustody`, sends `hardware`, and compares the returned key, id, code and
+  custody. The exact stale write-token error permits one fresh-session retry;
+  other failures do not. A request remains waiting until the selected org lists
+  the key. Signing uses that membership's id, including an owner-chosen device id.
+- The module neither obtains nor persists admission credentials. Production
+  Android sign-in is separate from enrollment; it does not reuse Apple's app
+  handoff. Tests use a disposable loopback fixture node and public pairing data.
+  Software key generation and a production fallback are absent.
+
+## Checks
+
+Use JDK 17. The wrapper pins Gradle 8.13 and verifies its distribution hash;
+Kotlin is 2.3.21. Build outputs must go to an absolute disposable directory:
+
+```sh
+export ANDROID_OUTPUT_DIR="$(mktemp -d)"
+android/gradlew -p android :client:build --console=plain
+rm -rf "$ANDROID_OUTPUT_DIR"
+```
+
+The tests read [shared Client API fixtures](../testdata/client), including a
+loopback HTTP server bound only in ports 4700–4799. They cover compatibility,
+origin and redirect boundaries, complete reads, owner turns, unknown fields and
+kinds, guest restrictions, enrollment identity and one-time token refresh.
+No live node is contacted. CI runs on Ubuntu with a Gradle dependency cache.

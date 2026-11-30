@@ -1,0 +1,61 @@
+name: android-client
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android-client.yml'
+      - 'android/*.gradle.kts'
+      - 'android/gradle.properties'
+      - 'android/gradle/**'
+      - 'android/gradlew*'
+      - 'android/client/**'
+      - 'testdata/client/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-client.yml'
+      - 'android/*.gradle.kts'
+      - 'android/gradle.properties'
+      - 'android/gradle/**'
+      - 'android/gradlew*'
+      - 'android/client/**'
+      - 'testdata/client/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-client-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kotlin-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use disposable build outputs
+        run: printf 'ANDROID_OUTPUT_DIR=%s/android-client\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle.kts
+            android/gradle.properties
+            android/gradle/wrapper/gradle-wrapper.properties
+            android/client/build.gradle.kts
+      - name: Build and test the Kotlin Client API
+        run: android/gradlew -p android :client:build --console=plain
+      - name: Keep test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-client-tests
+          if-no-files-found: ignore
+          retention-days: 7
+          path: ${{ env.ANDROID_OUTPUT_DIR }}/gradle/client/test-results/test/*.xml
