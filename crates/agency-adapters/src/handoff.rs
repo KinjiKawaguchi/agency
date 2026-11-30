@@ -236,10 +236,11 @@ pub(crate) async fn handoff(
             }
         }
         (None, Some(state)) => {
-            // Deprecated: the token travels in the fragment of the universal link. Logged so that it is known when
-            // no app uses it any more; the line holds no URL, no token and no state.
-            eprintln!(
-                "agency: the app handoff was used in its deprecated form (state only, no code exchange)"
+            // Deprecated: the token travels in the fragment of the universal link. Logged in the node's log, with
+            // the node's time, so that it can be told when it was last used; the line holds no URL, no token and
+            // no state. The request comes from a browser session, which carries no app version.
+            (api.log)(
+                "the app handoff was used in its deprecated form (state only, no code exchange)",
             );
             format!(
                 "https://{}{CALLBACK_PATH}#token={token}&state={state}",
