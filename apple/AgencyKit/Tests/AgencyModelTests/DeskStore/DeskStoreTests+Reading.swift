@@ -67,7 +67,7 @@ extension DeskStoreTests {
 
         source.holdNextMe()
         let refreshing = Task { await store.refresh() }
-        while !source.isHolding { await Task.yield() }
+        await waitUntil { source.isHolding }
         #expect(store.loading == .loading)
         #expect(store.hasAnswer)
         #expect(store.knownWaitingCount == 0)
@@ -95,7 +95,7 @@ extension DeskStoreTests {
         source.set(me: .success(Fixture.decode(Me.self, "me")))
         source.holdNextMe()
         let refreshing = Task { await store.refresh() }
-        while !source.isHolding { await Task.yield() }
+        await waitUntil { source.isHolding }
         #expect(store.loading == .loading)
         #expect(store.isReadFailing, "a refresh under way is not a read that worked")
         source.release()

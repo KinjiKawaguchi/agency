@@ -105,7 +105,7 @@ extension DeskStoreTests {
         source.set(me: .success(try me(#","recovery":{}"#)))
         source.hold(team: "app")
         let reading = Task { await store.refresh() }
-        while !source.isHoldingTeam { await Task.yield() }
+        await waitUntil { source.isHoldingTeam }
         reading.cancel()
         source.releaseTeam()
         await reading.value

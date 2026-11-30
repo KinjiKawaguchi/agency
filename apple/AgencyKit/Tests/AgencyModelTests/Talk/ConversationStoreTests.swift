@@ -192,7 +192,7 @@ struct ConversationStoreTests {
         await store.refresh()
         store.draft = "hello"
         let first = Task { await store.send() }
-        for _ in 0..<1000 where gate.arrived == 0 { await Task.yield() }
+        await waitUntil { gate.arrived > 0 }
         #expect(gate.arrived == 1 && store.isSigning && !store.canSend)
         let second = Task { await store.send() }
         for _ in 0..<100 { await Task.yield() }
@@ -210,7 +210,7 @@ struct ConversationStoreTests {
         await store.refresh()
         store.draft = "hello"
         let sending = Task { await store.send() }
-        for _ in 0..<1000 where gate.arrived == 0 { await Task.yield() }
+        await waitUntil { gate.arrived > 0 }
         store.draft = "hello, and another thing"
         gate.release()
         await sending.value
@@ -226,7 +226,7 @@ struct ConversationStoreTests {
             await store.refresh()
             store.draft = "hello"
             let sending = Task { await store.send() }
-            for _ in 0..<1000 where gate.arrived == 0 { await Task.yield() }
+            await waitUntil { gate.arrived > 0 }
             store.draft = typed
             gate.release()
             await sending.value
@@ -250,7 +250,7 @@ struct ConversationStoreTests {
         await store.refresh()
         store.draft = "next"
         let sending = Task { await store.send() }
-        for _ in 0..<1000 where gate.arrived == 0 { await Task.yield() }
+        await waitUntil { gate.arrived > 0 }
         #expect(!store.discard(refused.id) && store.keptMessages.map(\.id) == [refused.id] && store.draft == "next", "nothing is let go of or put in front of the words that are signed")
         gate.release()
         await sending.value
