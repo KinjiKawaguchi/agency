@@ -1,5 +1,6 @@
 // The decision desk.
 import type { Messages } from '../en'
+import { inbox } from './inbox'
 
 export const desk: Messages['desk'] = {
   briefing: {
@@ -36,6 +37,7 @@ export const desk: Messages['desk'] = {
     newRootKey: (fingerprint) => `新しいルートキー: ${fingerprint}`,
     replacesRecoveryKey: 'リカバリーキーも取り替えます。',
   },
+  inbox,
   pile: {
     label: '届いている書類',
     empty: '待っているものはありません。チームからの新しいリクエストは、ここに出ます。',

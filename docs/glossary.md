@@ -79,6 +79,11 @@ Wire and type names (`people`, `Person`, `PersonStatus`, `answerWith`, ...) are 
   - **Proposal** (稟議, `proposal`): approval of a document, with options. 稟議書 means the document itself, and only that.
   - **Question** (質問, `question`): the team asks something, with options or free text.
   - **Pending decision** (相談, `pendingDecision`): a board item is blocked until someone decides. It is answered with `judge`.
+- **Inbox** (インボックス). The one screen that lists what waits for the viewer, in the three groups below, and opens one item at a time. It was the desk (机); the word 机 is not used any more. A client groups by what the viewer is asked for, and the grouping is one setting of the client (`InboxKindGroups`), the same on the web and the iPhone:
+  - **Needs a decision** (判断が必要): a proposal, a pending decision, and a kind this client does not know.
+  - **Questions** (質問): a question.
+  - **Needs a signature** (署名が必要): a change that waits for the root key's signature (`Me.rootChanges`). It is no request and is signed on the root key's node, so the inbox shows the command and does not offer to decide it.
+- **Waiting for another member's reply** (ほかのメンバーの返信待ち). A request the viewer can read but is not asked to answer: it is listed under the inbox's other items, and has no box to decide.
 - **Item reference**. The opaque string that names a work item, chosen by the team's harness: `WorkItem.ref` on the wire, and the same string in an epic's `ref`, a request's `issue`, and a participant's `holding`. Nothing in Agency parses it. The one that decides a pending decision (`answerWith.target`) must be 1 to 120 bytes of letters, digits, and `._#-`, so a runtime maps a tracker's id that does not fit into one that does (see "Item references" in the protocol). Not shown to people as a term.
 - **Envelope**. The signed document that carries a decision to the team's node (`kind` `answer` or `judge`). Not shown to people.
 - **Decision** (決定). A member's answer to a request, sent as an envelope signed by one of the member's devices. It is also what the log lists ("Recently decided" / 最近の決定).
@@ -187,7 +192,8 @@ The English names stay as they are. The Japanese ones say what a screen is for: 
 | エージェント (on its own); リード, for the team role | AI エージェント; リーダー | リードタイム is a different word and stays. |
 | 席の受け取りリンク; 申請する人 | 招待リンク; 申請者 | |
 | 外部の相談先 | 外部の関係者 | |
-| 依頼; 稟議, 質問, 判断待ち as the three kinds | リクエスト; the kinds are 稟議, 質問, 相談 | One word for a request, and its kinds. |
+| 依頼; 判断待ち | リクエスト | One word for a request. |
+| 稟議, 相談, 決裁 as a group of the inbox or a verb on it; 机; 自分待ち | 判断が必要 (the group), 質問, 署名が必要; 決める; インボックス; 返信待ち | The wire's kinds (`proposal`, `pendingDecision`) keep their names in the protocol; the inbox groups them by what the viewer is asked for. |
 | 通知の送り先 | 通知の送信先 | |
 | 計画; 週の予算; 予算の状況; 応答時間の予算 | プラン; 週次予算; 予算状況; 応答時間の上限 | |
 | main が赤 | main の CI の失敗 | |
