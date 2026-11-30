@@ -104,4 +104,17 @@ mod tests {
             ["Oldest app served (oldestApp): ios 0.4.0"]
         );
     }
+
+    #[test]
+    fn the_floor_line_names_every_platform_that_has_one_in_a_fixed_order() {
+        let floor: AppFloor =
+            serde_json::from_str(r#"{ "android": "1.0.2", "macos": "0.4.1", "ios": "0.4.0" }"#)
+                .unwrap();
+        assert_eq!(
+            lines(&ClientsSeen::new(), &floor),
+            ["Oldest app served (oldestApp): ios 0.4.0, macos 0.4.1, android 1.0.2"]
+        );
+        let below = AppFloor::default();
+        assert_eq!(floor_line(&below), None, "no floor, no line");
+    }
 }

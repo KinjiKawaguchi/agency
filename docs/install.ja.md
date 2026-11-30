@@ -758,6 +758,8 @@ scripts/deploy-macos.sh --agency ~/.local/bin/agency --dir ~/.agency --label loc
 - `agency status` は、見たアプリの上にこれを書き、これより古いリリースに印を付けます。
 - プラットフォームは `ios`、`macos`、`android` のどれかで、リリースはちょうど `MAJOR.MINOR.PATCH` の形です。それ以外は、`config.json` のほかの設定と同じく、起動時にノードを止めます。
 - 必要な変更がないあいだは書きません。書かないノードは、受け付けるリリースに下限を設けません。
+- 動いているノードは、次に `config.json` を書くとき、または再起動したときに変更を取り込みます。すぐに反映するには再起動します。
+- これより前のリリースは、`oldestApp` を含む `config.json` を断ります。前のリリースに戻す前に、この行を消します。
 
 ### 計測
 

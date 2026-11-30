@@ -1,24 +1,20 @@
 //! The oldest app release this node serves on each platform (`oldestApp` in `config.json`; docs/compatibility.md,
 //! "Node and apps"; agency#1092). The owner sets it, reading which releases connect in `agency status`, when a
-//! breaking Client API change needs one; until then it is empty, and discovery says nothing of it. It is read
-//! strictly, as all of `config.json` is: a platform or a version that does not read stops the node at start.
+//! breaking Client API change needs one; until then it is empty, and discovery says nothing of it. A platform or a
+//! version that does not read stops the node at start (`check`), with what is wrong, as a setting out of range does.
 use agency_proto::client_version::{is_older, is_version, Platform};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// For each platform (`ios`, `macos`, `android`), the oldest release served, as `MAJOR.MINOR.PATCH`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "BTreeMap<String, String>",
-    into = "BTreeMap<String, String>"
-)]
+#[serde(transparent)]
 pub struct AppFloor(BTreeMap<String, String>);
 
-impl TryFrom<BTreeMap<String, String>> for AppFloor {
-    type Error = String;
-
-    fn try_from(floor: BTreeMap<String, String>) -> Result<Self, Self::Error> {
-        for (platform, version) in &floor {
+impl AppFloor {
+    /// Whether every platform is one and every release is `MAJOR.MINOR.PATCH`; else what is wrong, naming the setting.
+    pub fn check(&self) -> Result<(), String> {
+        for (platform, version) in &self.0 {
             if Platform::parse(platform).is_none() {
                 return Err(format!(
                     "oldestApp names {platform}, which is no platform (ios, macos, android)"
@@ -30,13 +26,7 @@ impl TryFrom<BTreeMap<String, String>> for AppFloor {
                 ));
             }
         }
-        Ok(Self(floor))
-    }
-}
-
-impl From<AppFloor> for BTreeMap<String, String> {
-    fn from(floor: AppFloor) -> Self {
-        floor.0
+        Ok(())
     }
 }
 
@@ -71,7 +61,8 @@ mod tests {
             .iter()
             .map(|(platform, version)| ((*platform).to_owned(), (*version).to_owned()))
             .collect();
-        AppFloor::try_from(map)
+        let floor = AppFloor(map);
+        floor.check().map(|()| floor)
     }
 
     #[test]
@@ -83,8 +74,12 @@ mod tests {
         for bad in ["0.4", "0.4.0.1", "v0.4.0", "0.4.x", "1234567.0.0"] {
             assert!(floor(&[("ios", bad)]).is_err(), "{bad}");
         }
-        let read: Result<AppFloor, _> = serde_json::from_str(r#"{ "ios": "0.4" }"#);
-        assert!(read.is_err(), "refused as config.json is read");
+        let read: AppFloor = serde_json::from_str(r#"{ "ios": "0.4" }"#).unwrap();
+        let said = read.check().unwrap_err();
+        assert!(
+            said.contains("oldestApp"),
+            "checked at start, naming the setting: {said}"
+        );
     }
 
     #[test]

@@ -2,8 +2,11 @@
 //! federation read. A stranger learns nothing, not even the version.
 mod common;
 
+use agency_adapters::files::DataDir;
 use agency_adapters::peers::read_headers;
 use agency_core::about::{this_node, NODE_VERSION};
+use agency_core::config::{Account, NodeConfig};
+use agency_core::ports::ConfigStore as _;
 use agency_core::read_auth::sign_read;
 use agency_core::routes;
 use agency_proto::about::{About, Capability};
@@ -164,5 +167,52 @@ async fn the_floor_the_owner_sets_reaches_the_apps_of_the_owner_and_of_a_guest_a
     assert!(
         peer.get("oldestApp").is_none(),
         "a peer never reads it: {peer}"
+    );
+}
+
+#[test]
+fn the_floor_is_in_config_json_only_when_set_and_is_read_back_from_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = DataDir::new(dir.path().join("node"));
+    let account = Account {
+        id: id("alice"),
+        label: "Alice".into(),
+    };
+    let mut config = NodeConfig::new("http://127.0.0.1:4400", "127.0.0.1:4400", account, "scrum");
+    data.save_config(&config).unwrap();
+    let text = std::fs::read_to_string(data.config_path()).unwrap();
+    assert!(!text.contains("oldestApp"), "no floor, no setting: {text}");
+
+    config.oldest_app =
+        serde_json::from_value(serde_json::json!({ "ios": "0.4.0", "android": "1.0.2" })).unwrap();
+    data.save_config(&config).unwrap();
+    let written: Value =
+        serde_json::from_str(&std::fs::read_to_string(data.config_path()).unwrap()).unwrap();
+    assert_eq!(
+        written["oldestApp"],
+        serde_json::json!({ "ios": "0.4.0", "android": "1.0.2" })
+    );
+    assert_eq!(data.load_config().unwrap().oldest_app, config.oldest_app);
+}
+
+#[test]
+fn a_floor_that_does_not_read_stops_the_node_and_says_what_is_wrong() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = DataDir::new(dir.path().join("node"));
+    data.create_key().unwrap();
+    let account = Account {
+        id: id("alice"),
+        label: "Alice".into(),
+    };
+    let mut config = NodeConfig::new("http://127.0.0.1:1", "127.0.0.1:1", account, "scrum");
+    config.oldest_app = serde_json::from_value(serde_json::json!({ "ios": "0.4" })).unwrap();
+    data.save_config(&config).unwrap();
+    let error = match agency_node::open(data, agency_node::Overrides::default()) {
+        Ok(_) => panic!("the node started"),
+        Err(error) => error,
+    };
+    assert_eq!(
+        error.to_string(),
+        "oldestApp gives ios 0.4, which is not MAJOR.MINOR.PATCH"
     );
 }

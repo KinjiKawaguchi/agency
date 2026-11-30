@@ -723,6 +723,8 @@ The apps say which release they are on every call, and `agency status` lists the
 - `agency status` prints it above the apps seen, and marks each release seen that is older than it.
 - A platform is `ios`, `macos` or `android`, and a release is exactly `MAJOR.MINOR.PATCH`. Anything else stops the node at start, as every setting of `config.json` does.
 - Leave it out while no change needs it. A node without it sets no floor.
+- A running node takes a change at its next write of `config.json`, or when it restarts: restart it to take it now.
+- A release before this one refuses a `config.json` that has `oldestApp`. Take the line out before you go back to an earlier release.
 
 ### The measurements
 
