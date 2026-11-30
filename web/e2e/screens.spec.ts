@@ -113,8 +113,10 @@ test('costs: token use by day and by person when the node serves it', async ({ p
 })
 
 test('switches the language and keeps it across a reload', async ({ page }) => {
+  await page.goto('/settings?item=look')
+  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: '日本語' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('設定')
   await page.goto('/desk')
-  await page.getByRole('combobox', { name: 'Language' }).selectOption('ja')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('インボックス')
   await expect(page.locator('.inbox-summary')).toContainText('メンバー 1 人が返信を待っています。')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja')
@@ -124,8 +126,8 @@ test('switches the language and keeps it across a reload', async ({ page }) => {
 })
 
 test('follows the theme the viewer picks', async ({ page }) => {
-  await page.goto('/desk')
-  await page.getByRole('combobox', { name: 'Theme' }).selectOption('dark')
+  await page.goto('/settings?item=look')
+  await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
   expect(background).toBe('rgb(12, 13, 16)')

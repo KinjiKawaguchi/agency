@@ -17,6 +17,7 @@ export const settingsScreen: Messages['settingsScreen'] = {
     browsers: 'この名前のブラウザとアプリが、あなたの決定に署名できます。',
     confirm: '決定に署名する前に、確認の画面を出すかどうかです。',
     node: 'あなた専用の窓口です。チームとのやりとりは、すべてここを通ります。',
+    speed: 'ノードが測った速さと、この画面が測った速さです。',
     notices: 'あなたを待っているリクエストを、知らせる方法です。',
     look: 'このブラウザでの、アプリの見え方です。',
   },
@@ -31,5 +32,4 @@ export const settingsScreen: Messages['settingsScreen'] = {
   node: { address: 'アドレス', version: 'バージョン', state: '状態' },
   back: '設定',
   failed: { title: '読み込めませんでした。', retry: 'もう一度読み込む' },
-  look: { theme: '配色', language: '言語' },
 }

@@ -17,7 +17,7 @@ class PackagingChecksTest(unittest.TestCase):
         self.apk = output / "apks/app-ffi-x86_64-release.apk"
         self.zipalign = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0/zipalign"
         with zipfile.ZipFile(self.apk) as archive:
-            self.library = archive.read("lib/x86_64/libagency_protocol_probe.so")
+            self.library = archive.read("lib/x86_64/libagency_client_protocol.so")
             self.jna = archive.read("lib/x86_64/libjnidispatch.so")
 
     def test_accepts_aligned_relro_with_trailing_writable_data(self):
@@ -51,7 +51,7 @@ class PackagingChecksTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=os.environ["PROBE_OUTPUT_DIR"]) as temporary:
             apk = Path(temporary) / "unaligned.apk"
             with zipfile.ZipFile(apk, "w") as archive:
-                archive.writestr("lib/x86_64/libagency_protocol_probe.so", self.library)
+                archive.writestr("lib/x86_64/libagency_client_protocol.so", self.library)
             with self.assertRaises(subprocess.CalledProcessError):
                 check_zip(apk, self.zipalign)
 
