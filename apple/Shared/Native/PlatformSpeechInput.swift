@@ -71,8 +71,15 @@ final class PlatformSpeech: SpeechPlatform {
         for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: nil) { _ in action() }
         }
+        // Locking the screen with the display still on (Control-Command-Q, a hot corner) fires none of the four above: the system posts this one, a name that is not
+        // documented, so a Mac that stops posting it is the thing to look for.
+        DistributedNotificationCenter.default().addObserver(forName: screenLocked, object: nil, queue: nil) { _ in action() }
         #endif
     }
+
+    #if os(macOS)
+    private static let screenLocked = Notification.Name("com.apple.screenIsLocked")
+    #endif
 }
 
 enum SpeechStartError: Error { case notRecognized }
