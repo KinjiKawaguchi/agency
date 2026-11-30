@@ -16,21 +16,39 @@ pub const MAX_RELEASE_CHARS: usize = 40;
 /// A window's `utilization` (a percent) is shown as at most this.
 pub const MAX_UTILIZATION: u32 = 1000;
 
-/// A node's answer to `GET /fed/v1/orgs/{org}/funding` as it is parsed here: `NodeFunding`, with each source's `id`
-/// and `account` left as text until they are checked.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+/// A node's answer to `GET /fed/v1/orgs/{org}/funding` as it is parsed here: `NodeFunding`, with each source parsed on
+/// its own, so that a source a newer node writes (a kind or a window this node does not know) hides only itself, and
+/// each source's `id` and `account` left as text until they are checked.
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct PeerFunding {
-    pub sources: Vec<PeerSource>,
+    pub sources: Vec<Lenient<PeerSource>>,
+}
+
+/// One item of a list, parsed on its own: what this node can read, or something else, which is skipped.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum Lenient<T> {
+    Known(T),
+    Other(serde::de::IgnoredAny),
+}
+
+impl<T> Lenient<T> {
+    fn known(self) -> Option<T> {
+        match self {
+            Self::Known(item) => Some(item),
+            Self::Other(_) => None,
+        }
+    }
 }
 
 /// One source of a `PeerFunding`.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PeerSource {
     pub id: String,
     pub label: String,
     pub kind: FundingKind,
-    pub windows: Vec<UsageWindow>,
+    pub windows: Vec<Lenient<UsageWindow>>,
     #[serde(default)]
     pub read_at: Option<Timestamp>,
     #[serde(default)]
@@ -44,11 +62,15 @@ pub struct Shown {
     pub account: Option<String>,
 }
 
-/// The sources of a peer's answer that may be shown: at most `MAX_SOURCES`, without those whose id is not an `Id`, each
+/// The sources of a peer's answer that may be shown: of its first `MAX_SOURCES`, those this node can read and whose id is
+/// an `Id`, each
 /// label printable and cut to `MAX_LABEL_CHARS`, and an account only when it is written as `account_for` writes one.
 pub fn shown_of_peer(answer: PeerFunding) -> Vec<Shown> {
     let sources = answer.sources.into_iter().take(MAX_SOURCES);
-    sources.filter_map(shown_source).collect()
+    sources
+        .filter_map(Lenient::known)
+        .filter_map(shown_source)
+        .collect()
 }
 
 fn shown_source(source: PeerSource) -> Option<Shown> {
@@ -67,11 +89,12 @@ fn shown_source(source: PeerSource) -> Option<Shown> {
     })
 }
 
-/// The windows of a peer's source that may be shown: those whose length is their name's, the first of each name (so at
-/// most one a name), each with its utilization at most `MAX_UTILIZATION`.
-fn shown_windows(windows: Vec<UsageWindow>) -> Vec<UsageWindow> {
+/// The windows of a peer's source that may be shown: those this node can read whose length is their name's, the first
+/// of each name (so at most one a name), each with its utilization at most `MAX_UTILIZATION`.
+fn shown_windows(windows: Vec<Lenient<UsageWindow>>) -> Vec<UsageWindow> {
     let fitting = windows
         .into_iter()
+        .filter_map(Lenient::known)
         .filter(|window| window.length_hours == window.name.length_hours());
     let mut shown: Vec<UsageWindow> = Vec::new();
     for window in fitting {
@@ -192,6 +215,43 @@ mod tests {
         assert_eq!(
             parsed(vec![huge])[0].card.windows[0].utilization,
             MAX_UTILIZATION
+        );
+    }
+
+    #[test]
+    fn a_source_of_a_kind_this_node_does_not_know_hides_only_itself() {
+        let mut newer = source("credits", "Credits", None);
+        newer["kind"] = json!("credits");
+        let shown = parsed(vec![newer, source("claude", "Claude", None)]);
+        let ids: Vec<&str> = shown.iter().map(|one| one.card.id.as_str()).collect();
+        assert_eq!(ids, ["claude"]);
+    }
+
+    #[test]
+    fn a_window_this_node_does_not_know_hides_only_itself() {
+        let mut sent = source("claude", "Claude", None);
+        sent["windows"] = json!([window("oneMonth", 720, 3), window("fiveHour", 5, 40)]);
+        let shown = &parsed(vec![sent])[0].card.windows;
+        assert_eq!(shown.len(), 1);
+        assert_eq!(
+            (shown[0].name, shown[0].utilization),
+            (UsageWindowName::FiveHour, 40)
+        );
+    }
+
+    #[test]
+    fn the_cap_of_sources_counts_those_this_node_cannot_read() {
+        let mut sent: Vec<serde_json::Value> = (0..MAX_SOURCES)
+            .map(|at| {
+                let mut newer = source(&format!("n{at}"), "n", None);
+                newer["kind"] = json!("credits");
+                newer
+            })
+            .collect();
+        sent.push(source("claude", "Claude", None));
+        assert!(
+            parsed(sent).is_empty(),
+            "the source past the cap is not read"
         );
     }
 
