@@ -1,0 +1,48 @@
+use super::*;
+use gpui_component::Root;
+
+fn setup(cx: &mut TestAppContext, state: ReadState) -> (Entity<InboxView>, &mut VisualTestContext) {
+    cx.update(gpui_component::init);
+    let mut view = None;
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let inbox = cx.new(|cx| InboxView::new(state, false, window, cx));
+        view = Some(inbox.clone());
+        Root::new(inbox, window, cx)
+    });
+    (view.unwrap(), visual)
+}
+
+#[gpui::test]
+fn typing_search_changes_rendered_rows_and_does_not_navigate(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, ReadState::Ready(requests()));
+    view.update_in(cx, |view, window, cx| {
+        view.search.update(cx, |input, cx| input.focus(window, cx))
+    });
+    cx.simulate_input("captioning");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("request-0").is_some());
+    assert!(cx.debug_bounds("request-1").is_none());
+    assert!(view.read_with(cx, |view, _| view.state.selected.is_none()));
+    cx.simulate_input("j");
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |view, _| view.state.selected.is_none()));
+}
+
+#[gpui::test]
+fn clicking_group_changes_the_rendered_list(cx: &mut TestAppContext) {
+    let (_, cx) = setup(cx, ReadState::Ready(requests()));
+    let bounds = cx.debug_bounds("group-decisions").expect("group rendered");
+    cx.simulate_click(bounds.center(), Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("group-decisions").is_some());
+    assert!(cx.debug_bounds("request-0").is_none());
+    assert!(cx.debug_bounds("request-1").is_some());
+}
+
+#[gpui::test]
+fn failed_read_renders_retry_region_instead_of_empty(cx: &mut TestAppContext) {
+    let (_, cx) = setup(cx, ReadState::Failed("Sample read failed".into()));
+    assert!(cx.debug_bounds("failed").is_some());
+    assert!(cx.debug_bounds("empty").is_none());
+    assert!(cx.debug_bounds("loading").is_none());
+}

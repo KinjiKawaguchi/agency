@@ -1,0 +1,129 @@
+use super::InboxView;
+use gpui::{prelude::*, *};
+use gpui_component::{ActiveTheme, Selectable, button::*};
+use inbox_model::{Kind, Request, highlights, matching_excerpt};
+
+pub(super) fn marked(text: String, query: &str, cx: &App) -> StyledText {
+    let spans = highlights(&text, query)
+        .into_iter()
+        .map(|range| {
+            (
+                range,
+                HighlightStyle {
+                    background_color: Some(cx.theme().accent),
+                    font_weight: Some(FontWeight::BOLD),
+                    ..Default::default()
+                },
+            )
+        })
+        .collect::<Vec<_>>();
+    StyledText::new(text).with_highlights(spans)
+}
+
+impl InboxView {
+    pub(super) fn grouped_list(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p_3()
+            .children(Kind::ALL.map(|kind| {
+                let rows: Vec<_> = self
+                    .state
+                    .visible()
+                    .into_iter()
+                    .filter(|row| row.kind == kind)
+                    .collect();
+                let expanded = self.state.expanded(kind);
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .debug_selector(move || format!("group-{}", kind.key()))
+                            .child(
+                                Button::new(kind.key())
+                                    .ghost()
+                                    .w_full()
+                                    .label(format!(
+                                        "{} {}   {}",
+                                        if expanded { "▾" } else { "▸" },
+                                        kind.label(),
+                                        rows.len()
+                                    ))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.state = this.state.toggle_group(kind);
+                                        cx.notify();
+                                    })),
+                            ),
+                    )
+                    .when(expanded, |el| {
+                        el.children(rows.into_iter().map(|row| self.request_row(row, cx)))
+                    })
+            }))
+    }
+
+    fn row_content(&self, row: &Request, cx: &App) -> Div {
+        let query = &self.state.filters.query;
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .w_full()
+            .text_left()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(marked(
+                        format!("{} / {} · {}", row.org, row.team, row.author),
+                        query,
+                        cx,
+                    )),
+            )
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .whitespace_normal()
+                    .child(marked(row.title.clone(), query, cx)),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .whitespace_normal()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(marked(matching_excerpt(row, query), query, cx)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap_3()
+                    .text_xs()
+                    .child(format!("{} posts", row.posts.len() + 1))
+                    .when(self.state.has_new_reply(row), |el| {
+                        el.child(div().font_weight(FontWeight::SEMIBOLD).child("New reply"))
+                    }),
+            )
+    }
+
+    fn request_row(&self, row: &Request, cx: &mut Context<Self>) -> Div {
+        let id = row.id.clone();
+        let selector = id.clone();
+        let content = self.row_content(row, cx);
+        div().debug_selector(move || selector).child(
+            Button::new(SharedString::from(id.clone()))
+                .ghost()
+                .w_full()
+                .h_auto()
+                .p_3()
+                .selected(self.state.selected.as_ref() == Some(&id))
+                .child(content)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.state = this.state.open(&id);
+                    window.focus(&this.focus);
+                    cx.notify();
+                })),
+        )
+    }
+}

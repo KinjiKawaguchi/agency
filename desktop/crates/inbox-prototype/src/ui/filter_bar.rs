@@ -1,0 +1,157 @@
+use super::InboxView;
+use gpui::{prelude::*, *};
+use gpui_component::{ActiveTheme, Selectable, button::*, input::Input};
+use inbox_model::{ReadState, Scope};
+use std::collections::BTreeSet;
+
+impl InboxView {
+    pub(super) fn filter_bar(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .debug_selector(|| "search".into())
+                            .child(Input::new(&self.search)),
+                    )
+                    .child(
+                        Button::new("filters")
+                            .label("Filter")
+                            .selected(self.filters_open)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.filters_open = !this.filters_open;
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .when(self.filters_open, |el| el.child(self.filter_choices(cx)))
+            .child(self.conditions(cx))
+            .child(match &self.state.read {
+                ReadState::Ready(_) => div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(format!("{} requests", self.state.visible().len())),
+                _ => div()
+                    .text_xs()
+                    .child("Requests")
+                    .child(super::read_region::bar(40.)),
+            })
+    }
+
+    fn filter_choices(&self, cx: &mut Context<Self>) -> Div {
+        let ReadState::Ready(rows) = &self.state.read else {
+            return div();
+        };
+        let scopes: BTreeSet<_> = rows
+            .iter()
+            .flat_map(|row| {
+                [
+                    Scope::Org(row.org.clone()),
+                    Scope::Team(row.org.clone(), row.team.clone()),
+                ]
+            })
+            .collect();
+        let authors: BTreeSet<_> = rows.iter().map(|row| row.author.clone()).collect();
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(div().text_xs().child("Org and team"))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .children(scopes.into_iter().map(|scope| self.scope_choice(scope, cx))),
+            )
+            .child(div().text_xs().child("Author"))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .children(authors.into_iter().map(|author| {
+                        Button::new(SharedString::from(format!("author-{author}")))
+                            .label(author.clone())
+                            .selected(self.state.filters.authors.contains(&author))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.state = this
+                                    .state
+                                    .with_filters(this.state.filters.toggle_author(author.clone()));
+                                cx.notify();
+                            }))
+                    })),
+            )
+    }
+
+    fn scope_choice(&self, scope: Scope, cx: &mut Context<Self>) -> Button {
+        Button::new(SharedString::from(format!("scope-{}", scope.label())))
+            .label(scope.label())
+            .selected(self.state.filters.scopes.contains(&scope))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.state = this
+                    .state
+                    .with_filters(this.state.filters.toggle_scope(scope.clone()));
+                cx.notify();
+            }))
+    }
+
+    fn conditions(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_1()
+            .when(!self.state.filters.query.trim().is_empty(), |el| {
+                el.child(
+                    Button::new("remove-query")
+                        .ghost()
+                        .label(format!("Search: {} ×", self.state.filters.query))
+                        .tooltip("Remove search")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.search
+                                .update(cx, |input, cx| input.set_value("", window, cx));
+                        })),
+                )
+            })
+            .children(self.state.filters.scopes.iter().cloned().map(|scope| {
+                Button::new(SharedString::from(format!("remove-{}", scope.label())))
+                    .ghost()
+                    .label(format!("{} ×", scope.label()))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.state = this
+                            .state
+                            .with_filters(this.state.filters.toggle_scope(scope.clone()));
+                        cx.notify();
+                    }))
+            }))
+            .children(self.state.filters.authors.iter().cloned().map(|author| {
+                Button::new(SharedString::from(format!("remove-{author}")))
+                    .ghost()
+                    .label(format!("{author} ×"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.state = this
+                            .state
+                            .with_filters(this.state.filters.toggle_author(author.clone()));
+                        cx.notify();
+                    }))
+            }))
+            .when(self.state.filters.count() >= 2, |el| {
+                el.child(
+                    Button::new("clear-all")
+                        .ghost()
+                        .label("Clear all")
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.clear_filters(window, cx)),
+                        ),
+                )
+            })
+    }
+}

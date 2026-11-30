@@ -1,0 +1,45 @@
+"""Run small, explicit behavior mutations in CI and restore every source."""
+import os
+import pathlib
+import subprocess
+
+assert os.environ.get("CI") == "true", "Prototype tests run in GitHub CI only"
+root = pathlib.Path(__file__).resolve().parents[1]
+output = root / "artifacts"
+output.mkdir(exist_ok=True)
+cases = [
+    ("query", "search.rs", "&& query_matches(request, &self.query)", "&& true",
+     "search_reads_posts_and_returns_a_matching_unicode_excerpt"),
+    ("scope", "search.rs", "scope_matches && author_matches", "true && author_matches",
+     "combined_filters_intersect_while_multiple_values_are_unioned"),
+    ("author", "search.rs", "scope_matches && author_matches", "scope_matches && true",
+     "combined_filters_intersect_while_multiple_values_are_unioned"),
+    ("reply", "state.rs", "row.new_reply && !self.acknowledged.contains(&row.id)", "row.new_reply",
+     "opening_acknowledges_only_the_opened_request"),
+    ("expansion", "state.rs", "!self.filters.query.trim().is_empty() ||", "false ||",
+     "search_expands_groups_without_losing_the_previous_collapsed_state"),
+]
+
+
+def run_case(case, package="inbox-model"):
+    name, file, deciding, replacement, test = case
+    path = root / "crates" / package / "src" / file
+    original = path.read_text()
+    assert original.count(deciding) == 1, (name, "deciding line changed")
+    try:
+        path.write_text(original.replace(deciding, replacement))
+        result = subprocess.run(["cargo", "test", "--locked", "-p", package, test],
+                                cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        (output / f"mutant-{name}.txt").write_text(result.stdout)
+        assert result.returncode != 0 and f"tests::{test} ... FAILED" in result.stdout, (name, result.stdout)
+        print(f"KILLED {name}: {test}", flush=True)
+    finally:
+        path.write_text(original)
+
+
+for case in cases:
+    run_case(case)
+run_case(("failure", "ui/read_region.rs",
+          "ReadState::Failed(reason) => self.failure(reason, cx).into_any_element(),",
+          "ReadState::Failed(_) => self.empty(cx).into_any_element(),",
+          "failed_read_renders_retry_region_instead_of_empty"), "inbox-prototype")
