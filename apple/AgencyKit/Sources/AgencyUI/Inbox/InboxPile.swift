@@ -11,8 +11,10 @@ struct InboxPile: View {
     let situation: Situation
     let now: Date
     /// What the owner decided lately, and why that could not be read: the inbox's last group, which the same conditions narrow.
-    var recent: [DecisionEntry] = []
+    var decided: [DecidedRow] = []
     var recentFailure: String?
+    var onSendAgain: (String) -> Void = { _ in }
+    var onDiscard: (String) -> Void = { _ in }
     var groups = InboxKindGroups.standard
     /// How many replies of a request the owner has not seen; none when nothing is kept.
     var unread: (DeskItem) -> Int = { _ in 0 }
@@ -27,7 +29,8 @@ struct InboxPile: View {
     enum Part { case all, top, list }
 
     init(
-        items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, recent: [DecisionEntry] = [], recentFailure: String? = nil,
+        items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, decided: [DecidedRow] = [], recentFailure: String? = nil,
+        onSendAgain: @escaping (String) -> Void = { _ in }, onDiscard: @escaping (String) -> Void = { _ in },
         groups: [InboxKindGroup] = InboxKindGroups.standard, unread: @escaping (DeskItem) -> Int = { _ in 0 }, filter: InboxFilter = .all, query: InboxQuery = InboxQuery(), folds: InboxFolds = InboxFolds(),
         isFilterOpen: Bool = false, isStatic: Bool = false, part: Part = .all, selection: Binding<String?>? = nil, controller: InboxController? = nil
     ) {
@@ -35,8 +38,10 @@ struct InboxPile: View {
         self.signatures = signatures
         self.situation = situation
         self.now = now
-        self.recent = recent
+        self.decided = decided
         self.recentFailure = recentFailure
+        self.onSendAgain = onSendAgain
+        self.onDiscard = onDiscard
         self.groups = groups
         self.unread = unread
         self.isStatic = isStatic
@@ -49,7 +54,7 @@ struct InboxPile: View {
     private var query: InboxQuery { controller.query }
     private var list: InboxList { InboxList(items: items, signatures: signatures, filter: filter, query: query, groups: groups) }
     /// What the same conditions leave of the decisions made lately: they are shown with every kind, and the kind chosen takes them off.
-    private var shownRecent: [DecisionEntry] { filter == .all ? recent.filter(query.matches) : [] }
+    private var shownRecent: [DecidedRow] { filter == .all ? decided.filter(query.matches) : [] }
     private var isNothingShown: Bool { list.isEmpty && shownRecent.isEmpty && recentFailure == nil }
     private func isFolded(_ key: InboxSection.Key) -> Bool { controller.folds.isFolded(key, isSearching: query.isSearching) }
 
@@ -146,7 +151,7 @@ struct InboxPile: View {
     private var recentSection: some View {
         if !shownRecent.isEmpty || (recentFailure != nil && filter == .all) {
             header(.recent, Ja.Inbox.recent, count: shownRecent.count)
-            if !isFolded(.recent) { RecentDecisions(entries: shownRecent, failure: recentFailure, now: now) }
+            if !isFolded(.recent) { DecidedRowsView(rows: shownRecent, failure: recentFailure, now: now, onSendAgain: onSendAgain, onDiscard: onDiscard, words: query.words) }
         }
     }
 }

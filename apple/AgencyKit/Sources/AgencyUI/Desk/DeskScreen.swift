@@ -156,17 +156,16 @@ public struct DeskScreen: View {
     private var aboveTheList: some View {
         banners
         DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })
-        SendingTray(
-            entries: store.outbox.entries, sending: store.outbox.sending, needsSignIn: store.outbox.needsSignIn,
-            onSendAgain: { id in Task { await store.outbox.sendAgain(id) } },
-            onDiscard: { id in store.discardDecision(id) }
-        )
+        if store.outbox.needsSignIn {
+            Text(Ja.InboxItem.signInEnded).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+        }
     }
 
     private func pile(part: InboxPile.Part) -> some View {
         InboxPile(
             items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),
-            situation: store.scopedSituation(scope), now: Date(), recent: store.recent, recentFailure: store.recentFailure,
+            situation: store.scopedSituation(scope), now: Date(), decided: store.decidedRows, recentFailure: store.recentFailure,
+            onSendAgain: { id in Task { await store.outbox.sendAgain(id) } }, onDiscard: { id in store.discardDecision(id) },
             unread: { store.seen.unread(for: $0) }, part: part, selection: part == .all ? nil : $selection, controller: inbox
         )
     }

@@ -30,6 +30,13 @@ extension Ja {
         public static let sheetTitle = "決める"
         public static let close = "閉じる"
 
+        // What was decided lately
+        public static let decidedFailed = "送信できませんでした"
+        public static let resend = "再送信"
+        public static let discard = "破棄"
+        public static let failedNote = "ホームノードに届きません。破棄すると、書いた内容つきでリクエストが一覧に戻ります。"
+        public static let signInEnded = "サインインが切れています。サインインし直すと、続きを送ります。"
+
         // The posts
         public static let threadLabel = "説明と返信、新しいものが上"
         public static let jumpToFirst = "最初の説明へ ↓"

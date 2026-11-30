@@ -129,7 +129,8 @@ struct DecideBox: View {
         case .idle:
             EmptyView()
         case .sending:
-            HStack(spacing: 8) { ProgressView(); Text(Ja.Paper.sending).font(.footnote) }
+            // The owner is confirming with Face ID: nothing is said, and nothing is covered.
+            EmptyView()
         case .failed(let reason):
             Label(Ja.Paper.sendFailed(reason), systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote).foregroundStyle(Theme.danger).wrapping()

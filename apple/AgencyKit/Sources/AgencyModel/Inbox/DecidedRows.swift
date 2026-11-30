@@ -1,0 +1,78 @@
+import AgencyAPI
+import Foundation
+
+/// One row of what the owner decided lately. A decision leaves the list the moment it is made and is a row here at once, with nothing said of how far it
+/// has got (not signing, not sending, not undelivered, not delivered): a row says only what was chosen, and, when it did not get through, that it did not.
+public struct DecidedRow: Identifiable, Equatable, Sendable {
+    public enum Outcome: Equatable, Sendable {
+        /// Nothing to say: the decision was made, and is on its way or has arrived.
+        case made
+        /// It did not get through. The reason is as the node or the network gave it; a decision kept on this device can be sent again, and, when the node
+        /// refused it for good, discarded (the request comes back on the list with what was written).
+        case failed(reason: String?, canSendAgain: Bool, canDiscard: Bool)
+    }
+
+    /// The decision envelope's id.
+    public let id: String
+    public let org: String
+    public let team: String
+    public let title: String
+    /// What was chosen, or that it was a comment.
+    public let line: String?
+    public let at: Date
+    public let outcome: Outcome
+
+    public var isFailed: Bool {
+        if case .failed = outcome { true } else { false }
+    }
+}
+
+public enum DecidedRows {
+    /// The rows, the newest first: the decisions kept on this device (they are on the list of decisions at once, and stay until the node has taken them) and
+    /// the node's own list of the last decisions, without those that are both. A decision the node refused for good is a row that did not get through, with its
+    /// reason; one it holds for the team to take, or has taken, says nothing of how far it has got.
+    public static func rows(pending: [PendingDecision], recent: [DecisionEntry]) -> [DecidedRow] {
+        let kept = pending.map(row)
+        let keptIDs = Set(pending.map(\.id))
+        let logged = recent.filter { !keptIDs.contains($0.id) }.map(row)
+        return (kept + logged).sorted { $0.at > $1.at }
+    }
+
+    private static func row(_ entry: PendingDecision) -> DecidedRow {
+        let outcome: DecidedRow.Outcome = entry.failure.map {
+            .failed(reason: entry.shownReason(of: $0).nonEmpty, canSendAgain: true, canDiscard: $0.isFinal)
+        } ?? .made
+        return DecidedRow(
+            id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.chosenWords, at: entry.createdAt, outcome: outcome
+        )
+    }
+
+    private static func row(_ entry: DecisionEntry) -> DecidedRow {
+        let outcome: DecidedRow.Outcome
+        if case .refused(let message) = entry.state {
+            outcome = .failed(reason: message.nonEmpty, canSendAgain: false, canDiscard: false)
+        } else {
+            outcome = .made
+        }
+        return DecidedRow(
+            id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.summaryWords, at: entry.decidedAt.date, outcome: outcome
+        )
+    }
+}
+
+private extension String {
+    var nonEmpty: String? { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : self }
+}
+
+extension DeskStore {
+    /// What the owner decided lately, as the inbox's last group: what is kept on this device and what the node lists.
+    public var decidedRows: [DecidedRow] { DecidedRows.rows(pending: outbox.entries, recent: recent) }
+}
+
+extension InboxQuery {
+    /// Whether a row of what was decided lately is left by the words and the places. A drafter is not asked of it: a decision has none.
+    public func matches(_ row: DecidedRow) -> Bool {
+        guard drafters.isEmpty, allows(org: row.org, team: row.team) else { return false }
+        return !isSearching || [row.title, row.line ?? ""].contains { Self.contains($0, words) }
+    }
+}
