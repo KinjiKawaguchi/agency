@@ -343,3 +343,57 @@ async fn a_line_that_cannot_be_kept_does_not_undo_the_decision() {
         "and its id is kept, so a sender's retry is not applied again"
     );
 }
+
+#[test]
+fn a_keep_of_no_days_or_of_more_than_ten_years_stops_the_node_and_names_the_setting() {
+    for days in [0, 3651] {
+        let dir = tempfile::tempdir().unwrap();
+        let data = agency_adapters::files::DataDir::new(dir.path().join("node"));
+        data.create_key().unwrap();
+        let account = agency_core::config::Account {
+            id: id("alice"),
+            label: "ALICE".into(),
+        };
+        let mut config = agency_core::config::NodeConfig::new(
+            "http://127.0.0.1:1",
+            "127.0.0.1:1",
+            account,
+            "scrum",
+        );
+        config.audit.keep_days = days;
+        agency_core::ports::ConfigStore::save_config(&data, &config).unwrap();
+        let error = match agency_node::open(data, agency_node::Overrides::default()) {
+            Ok(_) => panic!("the node started with keepDays {days}"),
+            Err(error) => error,
+        };
+        assert_eq!(error.to_string(), "audit.keepDays must be 1 to 3650");
+    }
+}
+
+#[tokio::test]
+async fn a_line_with_a_field_this_release_does_not_know_is_still_read() {
+    let (alice, _) = alice().await;
+    let key = device(&alice).await;
+    accept(&alice, signed_answer(&alice, &key, "r-1", "a"))
+        .await
+        .unwrap();
+    let file = team_dir(&alice).join(&day_files(&alice)[0]);
+    let mut line: Value =
+        serde_json::from_str(std::fs::read_to_string(&file).unwrap().trim()).unwrap();
+    line["fieldOfALaterRelease"] = Value::from("kept");
+    std::fs::write(&file, format!("{line}\n")).unwrap();
+
+    let read = agency_core::applied_decisions::applied_decisions(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        &agency_core::applied_decisions::RecordQuery::all(None),
+    )
+    .unwrap();
+    assert_eq!(
+        read.entries.len(),
+        1,
+        "a record written by a later release stays readable"
+    );
+    assert_eq!(read.entries[0].target, "r-1");
+}

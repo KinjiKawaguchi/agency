@@ -6,10 +6,11 @@ use crate::{EnvelopeId, EnvelopeKind, Id};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// One decision the node applied to a team it runs. The member and the device are the ones the node verified
+/// One decision the node applied to a team it runs. A line is read with the fields it has, so that a record written by
+/// a later release, which may add one, stays readable by this one. The member and the device are the ones the node verified
 /// (the member the signing device belongs to, and the device whose signature matched), never what the envelope says.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 #[ts(export, optional_fields)]
 pub struct AppliedDecision {
     /// The envelope's id.
@@ -91,8 +92,9 @@ mod tests {
     }
 
     #[test]
-    fn a_line_with_a_field_it_does_not_know_is_refused() {
+    fn a_line_with_a_field_it_does_not_know_is_still_read() {
         let line = r#"{"id":"00000000000000000000000000000000","appliedAt":"2026-11-24T12:00:00Z","kind":"answer","target":"r-1","member":"alice","device":"d-1","extra":1}"#;
-        assert!(serde_json::from_str::<AppliedDecision>(line).is_err());
+        let read: AppliedDecision = serde_json::from_str(line).unwrap();
+        assert_eq!(read.target, "r-1");
     }
 }

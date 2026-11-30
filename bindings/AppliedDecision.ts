@@ -4,7 +4,8 @@ import type { EnvelopeKind } from "./EnvelopeKind.js";
 import type { Id } from "./Id.js";
 
 /**
- * One decision the node applied to a team it runs. The member and the device are the ones the node verified
+ * One decision the node applied to a team it runs. A line is read with the fields it has, so that a record written by
+ * a later release, which may add one, stays readable by this one. The member and the device are the ones the node verified
  * (the member the signing device belongs to, and the device whose signature matched), never what the envelope says.
  */
 export type AppliedDecision = { 
