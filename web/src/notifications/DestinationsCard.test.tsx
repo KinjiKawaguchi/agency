@@ -165,7 +165,7 @@ describe('where the node sends notices', () => {
     const node = await nodeWith(['old-ipad'])
     renderApp({ path: '/settings?item=notices', node, enrolled: true, locale: 'ja' })
     const card = within(await screen.findByRole('region', { name: '通知の送信先' }))
-    expect(await card.findByText('どの端末にも紐づいていません。止めるまで残ります。')).toBeInTheDocument()
+    expect(await card.findByText('どのブラウザやアプリにも紐づいていません。止めるまで残ります。')).toBeInTheDocument()
     await user.click(card.getByRole('button', { name: 'Old iPadへの通知を止める' }))
     await user.click(await screen.findByRole('button', { name: '通知を止める' }))
     expect(await screen.findByText('Old iPadへの通知を止めました。')).toBeInTheDocument()
