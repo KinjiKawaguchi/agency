@@ -5,6 +5,7 @@
 use agency_core::config::FundingConfig;
 use agency_core::ports::FundingSource;
 use agency_proto::client::{UsageWindow, UsageWindowName};
+use agency_proto::funding::is_subscription_hash;
 use agency_proto::{clock, Timestamp};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -49,6 +50,14 @@ pub fn windows_of(text: &str) -> Vec<UsageWindow> {
         .collect()
 }
 
+/// The hash of the account a usage file's collector wrote beside the windows (`subscription`), when it is written as
+/// one: anything else in that field is no account.
+pub fn subscription_of(text: &str) -> Option<String> {
+    let raw = serde_json::from_str::<Value>(text).ok()?;
+    let hash = raw.get("subscription")?.as_str()?;
+    is_subscription_hash(hash).then(|| hash.to_owned())
+}
+
 /// The file's contents and when it was last written, which is when its usage was read from the
 /// subscription: a client can tell that nothing has refreshed it for a while.
 fn read(path: &Path) -> Option<(String, SystemTime)> {
@@ -69,6 +78,11 @@ impl FundingSource for UsageFiles {
             return (vec![], None);
         };
         (windows_of(&text), timestamp(written))
+    }
+
+    fn subscription(&self, source: &FundingConfig) -> Option<String> {
+        let (text, _) = read(&source.usage_path(&self.data_dir)?)?;
+        subscription_of(&text)
     }
 }
 
@@ -95,5 +109,22 @@ mod tests {
                 .is_empty(),
             "over 100 percent"
         );
+    }
+
+    #[test]
+    fn the_account_hash_is_read_only_when_it_is_written_as_one() {
+        let hash = "68e5cbd3a5fba10b056e347d07fac66edd703d986da9394b4570663b20d760cc";
+        let text = format!(r#"{{"five_hour":null,"subscription":"{hash}"}}"#);
+        assert_eq!(subscription_of(&text), Some(hash.to_owned()));
+        for bad in [
+            r#"{"five_hour":null}"#.to_owned(),
+            r#"{"subscription":"alice@example.com"}"#.to_owned(),
+            format!(r#"{{"subscription":"{}"}}"#, hash.to_uppercase()),
+            format!(r#"{{"subscription":"{}"}}"#, &hash[..32]),
+            r#"{"subscription":7}"#.to_owned(),
+            "not json".to_owned(),
+        ] {
+            assert_eq!(subscription_of(&bad), None, "{bad}");
+        }
     }
 }

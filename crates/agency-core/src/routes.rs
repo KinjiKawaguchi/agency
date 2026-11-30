@@ -21,6 +21,11 @@ pub fn about(org: &Id) -> String {
     format!("/fed/v1/orgs/{org}/about")
 }
 
+/// The node's funding, for a member of `org` its owner lets read it.
+pub fn funding(org: &Id) -> String {
+    format!("/fed/v1/orgs/{org}/funding")
+}
+
 pub fn devices(org: &Id) -> String {
     format!("/fed/v1/orgs/{org}/devices")
 }

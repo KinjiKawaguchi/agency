@@ -89,6 +89,40 @@ async fn asks_with_the_token_and_keeps_only_the_windows() {
 }
 
 #[tokio::test]
+async fn names_the_logins_account_by_its_hash_and_never_by_its_id_or_email() {
+    let server = endpoint(200, ANSWER, &[]).await;
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(".claude.json");
+    let id = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5";
+    std::fs::write(
+        &file,
+        format!(
+            r#"{{"oauthAccount":{{"accountUuid":"{id}","emailAddress":"alice@example.com"}}}}"#
+        ),
+    )
+    .unwrap();
+    let usage =
+        claude(vec![login_text("tok", NOW_MS + 1000)], &server.url).with_account_file(file.clone());
+    let read = usage.read().await.unwrap();
+    assert_eq!(
+        read["subscription"],
+        json!(agency_proto::funding::subscription_hash("claude", id))
+    );
+    let text = read.to_string();
+    assert!(
+        !text.contains(id) && !text.contains("alice@example.com"),
+        "{text}"
+    );
+
+    std::fs::write(&file, r#"{"oauthAccount":{}}"#).unwrap();
+    assert_eq!(
+        usage.read().await,
+        Ok(json!({"five_hour": {"utilization": 23.0, "resets_at": "2026-11-24T15:00:00Z"}})),
+        "no account: the windows all the same, and no hash"
+    );
+}
+
+#[tokio::test]
 async fn uses_the_login_that_lasts_longest_and_never_one_that_ran_out() {
     let server = endpoint(200, ANSWER, &[]).await;
     let logins = vec![
