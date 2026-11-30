@@ -50,11 +50,14 @@ struct ReplyControlsTests {
     @Test("the main button says the verb of the request, and with an option picked, which one")
     func label() throws {
         let question = try item(Teams.questionID)
-        #expect(controls(question).decideLabel == "答える")
+        #expect(controls(question).decideLabel == "返信する")
         let picked = controls(question, DeskDraft(optionKey: "b"))
-        #expect(picked.decideLabel == "「\(question.request.options[1].text)」で答える")
-        #expect(controls(try item(Teams.proposalID)).decideLabel == "決裁する")
-        #expect(controls(try item(Teams.decisionID)).decideLabel == "判断を送る")
+        #expect(picked.decideLabel == "「\(question.request.options[1].text)」で返信する")
+        #expect(controls(try item(Teams.proposalID)).decideLabel == "決める")
+        #expect(controls(try item(Teams.decisionID)).decideLabel == "決める")
+        let proposal = try item(Teams.proposalID)
+        let option = try #require(proposal.request.options.first)
+        #expect(controls(proposal, DeskDraft(optionKey: option.key)).decideLabel == "「\(option.text)」で決める")
     }
 
     @Test("until this phone is added, the owner can read, pick and type, and cannot send")

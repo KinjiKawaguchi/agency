@@ -39,6 +39,14 @@ public enum InboxKindGroups {
     public static let standard: [InboxKindGroup] = InboxKind.allCases.map { InboxKindGroup(kinds: [$0], heading: Ja.Inbox.heading($0)) }
 }
 
+extension InboxKindGroups {
+    /// The heading a request is under, as the setting says; none for a request of someone else, which is no kind of what is asked of the owner.
+    public static func heading(of item: DeskItem, in groups: [InboxKindGroup] = standard) -> String? {
+        guard let kind = InboxKind(item.group) else { return nil }
+        return groups.first { $0.kinds.contains(kind) }?.heading
+    }
+}
+
 /// Which group of the inbox is shown: all of them, or one.
 public enum InboxFilter: Hashable, Sendable {
     case all

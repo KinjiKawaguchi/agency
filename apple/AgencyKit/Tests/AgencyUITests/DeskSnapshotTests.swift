@@ -95,6 +95,29 @@ struct DeskSnapshotTests {
         }
     }
 
+    @Test("a long exchange shows its newest posts under the box to decide, folds the rest, and shows them all when asked")
+    func longExchange() {
+        let thread: [[String: Any]] = (0..<14).map { index in
+            [
+                "from": index.isMultiple(of: 2) ? "owner" : "lead",
+                "text": index.isMultiple(of: 2) ? "Question \(index): what happens to the archived projects if we choose the long option?" : "Answer \(index): they stay where they are, and the export only reads them.",
+                "at": String(format: "2026-11-24T12:%02d:00Z", 10 + index * 3),
+            ]
+        }
+        let team = UIFixtures.team(extra: [
+            UIFixtures.request(
+                id: "r-long-exchange", kind: "proposal", title: "Choose the export format", context: "The nightly export can be CSV or JSON.",
+                blocks: ["backend", "frontend"], options: [UIFixtures.option("csv", "CSV", recommended: true, detail: "Opens in a spreadsheet."), UIFixtures.option("json", "JSON")],
+                thread: thread
+            ),
+        ])
+        let item = UIFixtures.item("r-long-exchange", in: team)
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("detail-long-exchange", detail(item, draft: DeskDraft(text: "Let us go with CSV.", optionKey: "csv")), scheme: scheme), "a long exchange (\(scheme))")
+        }
+        expectFits(Snapshot.capture("detail-long-exchange-open", detail(item, startsExpanded: true)), "a long exchange with every post")
+    }
+
     @Test("the inbox before the node has answered keeps its words and draws bars where the values go")
     func loading() {
         for scheme in [ColorScheme.light, .dark] {
@@ -112,9 +135,9 @@ struct DeskSnapshotTests {
     // MARK: A request open
 
     private func detail(
-        _ item: DeskItem, draft: DeskDraft = DeskDraft(), status: ReplyStatus = .idle
+        _ item: DeskItem, draft: DeskDraft = DeskDraft(), status: ReplyStatus = .idle, startsExpanded: Bool = false
     ) -> RequestDetail {
-        RequestDetail(item: item, draft: draft, status: status, now: now, isStatic: true, onText: { _ in }, onPick: { _ in }, onDecide: {}, onComment: {})
+        RequestDetail(item: item, draft: draft, status: status, now: now, isStatic: true, startsExpanded: startsExpanded, onText: { _ in }, onPick: { _ in }, onDecide: {}, onComment: {})
     }
 
     @Test("a question with options: none picked, one picked with a note")

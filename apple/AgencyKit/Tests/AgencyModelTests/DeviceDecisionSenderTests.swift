@@ -188,7 +188,7 @@ struct DeviceDecisionSignerTests {
         let poster = FakePoster(devices: try list())
         _ = try await sender(poster).sign(decision(Teams.proposalID, .choose(optionKey: "approve", note: "")))
         _ = try await DeviceDecisionSigner(poster: FakePoster(devices: try list()), signer: signer).sign(decision(Teams.proposalID, .comment("x")))
-        #expect(signer.reasons == ["決裁する: Add a second frontend agent", "コメントを送る: Add a second frontend agent"])
+        #expect(signer.reasons == ["決める: Add a second frontend agent", "コメントを送る: Add a second frontend agent"])
     }
 
     @Test("a key that is not among the devices of the org is refused before Face ID")

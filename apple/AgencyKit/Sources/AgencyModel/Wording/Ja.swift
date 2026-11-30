@@ -13,10 +13,8 @@ public enum Ja {
         /// The desk was asked for a team the account does not have: it shows every team, and says so.
         public static func noSuchTeam(_ id: String) -> String { "チーム「\(id)」はありません。すべてのチームを表示しています。" }
         public static let showAllTeams = "すべてのチームを表示"
-        public static let pileLabel = "届いている書類"
         public static let empty = "待っているものはありません。チームからの新しいリクエストは、ここに出ます。"
         public static let nothingToDecide = "今、あなた宛てのリクエストはありません。"
-        public static let recentHead = "最近決めたもの"
         public static let loading = "読み込み中…"
         public static let reload = "再読み込み"
         public static let signInEnded = "サインインの有効期限が切れました。もう一度サインインしてください。"
@@ -27,30 +25,6 @@ public enum Ja {
         public static let homeNode = "ホームノード"
         public static let close = "閉じる"
 
-        public static func group(_ group: DeskGroup) -> String {
-            switch group {
-            case .proposal: "決裁する稟議"
-            case .question: "あなたへの質問"
-            case .pendingDecision: "ボードで相談待ちのもの"
-            case .unrecognized: "このアプリが知らない種類のリクエスト"
-            case .others: "ほかの人の返事待ち"
-            }
-        }
-
-        public static func kind(_ kind: Request.Kind) -> String {
-            switch kind {
-            case .proposal: "稟議"
-            case .question: "質問"
-            case .pendingDecision: "相談"
-            case .unknown: "リクエスト"
-            }
-        }
-
-        public static func itemsOnDesk(_ count: Int) -> String { "机の上に \(count) 件あります。" }
-        public static func someoneWaiting(_ count: Int) -> String { "メンバー \(count) 人があなたの返事を待っています。" }
-        public static func peopleWorking(working: Int, total: Int) -> String { "メンバー \(total) 人のうち \(working) 人が作業中です。" }
-        public static func blocking(_ count: Int) -> String { "メンバー \(count) 人が待機" }
-        public static func drafter(_ name: String) -> String { "起案: \(name)" }
         /// A request addressed to a seat or an external party that the viewer answers for: whom it is for (the web's words).
         public static func answerFor(_ label: String) -> String { "\(label) の代理回答" }
         public static func unreadableTeam(_ team: String, reason: String) -> String { "\(team) を読み込めませんでした: \(reason)" }
@@ -64,43 +38,13 @@ public enum Ja {
     }
 
     public enum Paper {
-        public static let options = "選択肢"
-        public static let recommended = "起案者のおすすめ"
-        public static let note = "補足 (任意)"
-        public static let notePlaceholderWithOptions = "条件や補足があれば書いてください (任意)"
-        public static let notePlaceholderOpen = "答えを書いてください"
-        public static let noteLabelOpen = "答え"
-        public static let sendComment = "コメントだけ送る"
-        /// What the comment button does. 決裁 is a proposal's word; a question or a decision is "decided".
-        public static func commentExplain(_ kind: Request.Kind) -> String {
-            let nothing = kind == .proposal ? "決裁はしません。" : "決めません。"
-            return nothing + "この文章だけがチームに届きます。選択肢を選んでいても、選択は送られません。"
-        }
         public static let sending = "送信中…"
-        public static let earlierMessages = "これまでのやりとり"
-        public static let decisionLog = "決定の記録"
-        public static let needChoiceOrComment = "選択肢を選ぶか、コメントを書いてください。"
-        public static let needAnswer = "答えを書いてください。"
-        public static let needDecision = "判断を書いてください。"
         public static let queued = "保存しました。チームのノードが休止中なので、起動したときに届きます。"
         public static let cannotAnswerHere = "このリクエストには、このアプリではまだ答えられません。アプリを新しくするか、ほかの端末で答えてください。"
 
-        public static func type(_ kind: Request.Kind) -> String {
-            switch kind {
-            case .proposal: "稟議"
-            case .question: "質問"
-            case .pendingDecision: "相談"
-            case .unknown: "リクエスト"
-            }
-        }
-
+        /// What the main button of a request says: a question is replied to, every other request is decided.
         public static func verb(_ kind: Request.Kind) -> String {
-            switch kind {
-            case .proposal: "決裁する"
-            case .question: "答える"
-            case .pendingDecision: "判断を送る"
-            case .unknown: "返事を送る"
-            }
+            kind == .question ? Ja.InboxItem.reply : Ja.InboxItem.decide
         }
 
         /// What Face ID says it is for: the action, then the request's title.
@@ -109,13 +53,9 @@ public enum Ja {
             return "\(action): \(NodeLabel.shown(decision.title))"
         }
 
-        public static func sendWith(_ verb: String, choice: String) -> String { "「\(choice)」で\(verb)" }
-        public static func stoppedBy(_ names: String) -> String { "\(names) は、これが決まるまで先に進めません" }
-        public static func waitingOn(_ name: String) -> String { "\(name) さんへの相談です。ここで読むことはできますが、答えることはできません。" }
         public static func readDocument(characters: Int) -> String { "本文を読む (約 \(characters) 文字)" }
         public static func sendFailed(_ reason: String) -> String { "送れませんでした: \(reason)" }
         public static func team(org: String, team: String) -> String { "\(org) / \(team)" }
-        public static func thread(name: String, choice: String?) -> String { choice.map { "\(name) は「\($0)」を選びました" } ?? name }
     }
 
     public enum Device {
