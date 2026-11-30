@@ -127,7 +127,7 @@ register_bundle_id "$BUNDLE_ID.notifications" "$NOTIFICATIONS_NAME" "APP_GROUPS:
 # that one, so no other, empty version stays on the record.
 marketing_version() {
   local version
-  version=$(awk -F: '/MARKETING_VERSION:/ { gsub(/[ "]/, "", $2); print $2; exit }' "$APPLE_DIR/project.yml" 2> /dev/null)
+  version=$(read_marketing_version "$APPLE_DIR/project.yml")
   [ -n "$version" ] || die "cannot read MARKETING_VERSION from apple/project.yml"
   printf '%s' "$version"
 }
