@@ -138,7 +138,9 @@ describe('decision desk', () => {
     await user.click(await screen.findByRole('radio', { name: /Reject/ }))
     await user.click(screen.getByRole('button', { name: /^Approve with/ }))
     const list = await pile()
-    expect(list.queryByText(PROPOSAL)).not.toBeInTheDocument()
+    // The answer is signed before the page lets go of the document, so it is waited for: a check right after the click raced
+    // the signing on a busy machine.
+    await waitFor(() => expect(list.queryByText(PROPOSAL)).not.toBeInTheDocument())
     expect(screen.getByRole('article')).toHaveTextContent(QUESTION)
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending decisions' })).not.toBeInTheDocument())
     expect(list.queryByText(PROPOSAL)).not.toBeInTheDocument()
