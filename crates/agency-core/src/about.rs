@@ -16,12 +16,21 @@ pub fn this_node() -> About {
     About::of_release(NODE_VERSION)
 }
 
-/// What this node tells an app: `this_node`, and the commit it was built from when the build knew it. Only the
-/// Client API says it; the federation answer (`of_node`) does not, so a peer never learns the exact commit.
+/// What this node tells the app of a guest or a claimant: `this_node`, and the oldest app release it serves on each
+/// platform when the owner set a floor (`oldestApp`). An app compares it with itself at start; a peer never reads it.
+pub fn for_guests(node: &Node) -> About {
+    About {
+        oldest_app: node.config().oldest_app.for_discovery(),
+        ..this_node()
+    }
+}
+
+/// What this node tells the owner's apps: `for_guests`, and the commit it was built from when the build knew it.
+/// Only the Client API says it; the federation answer (`of_node`) does not, so a peer never learns the exact commit.
 pub fn for_apps(node: &Node) -> About {
     About {
         build: node.build().cloned(),
-        ..this_node()
+        ..for_guests(node)
     }
 }
 

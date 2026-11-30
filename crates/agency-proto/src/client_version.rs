@@ -27,7 +27,8 @@ impl Platform {
         }
     }
 
-    fn parse(raw: &str) -> Option<Self> {
+    /// The platform of this name (`ios`, `macos`, `android`), or `None`.
+    pub fn parse(raw: &str) -> Option<Self> {
         [Platform::Ios, Platform::Macos, Platform::Android]
             .into_iter()
             .find(|one| one.name() == raw)
@@ -47,6 +48,23 @@ fn is_number(raw: &str) -> bool {
     (1..=MAX_DIGITS).contains(&raw.len()) && raw.bytes().all(|byte| byte.is_ascii_digit())
 }
 
+/// Whether `raw` is a version as an app writes it: exactly `MAJOR.MINOR.PATCH`, each of 1 to 6 digits.
+pub fn is_version(raw: &str) -> bool {
+    let numbers: Vec<&str> = raw.split('.').collect();
+    numbers.len() == 3 && numbers.iter().all(|one| is_number(one))
+}
+
+/// Whether the version `a` is older than `b`, number by number; `false` when either is no version.
+pub fn is_older(a: &str, b: &str) -> bool {
+    let numbers = |raw: &str| -> Option<Vec<u64>> {
+        is_version(raw).then(|| raw.split('.').filter_map(|one| one.parse().ok()).collect())
+    };
+    match (numbers(a), numbers(b)) {
+        (Some(a), Some(b)) => a < b,
+        _ => false,
+    }
+}
+
 /// Reads a header value, or `None` when it is not exactly this form.
 pub fn parse(raw: &str) -> Option<ClientVersion> {
     if raw.len() > MAX_LENGTH {
@@ -64,8 +82,7 @@ pub fn parse(raw: &str) -> Option<ClientVersion> {
         None => (raw, None),
     };
     let (platform, version) = app.split_once('/')?;
-    let numbers: Vec<&str> = version.split('.').collect();
-    if numbers.len() != 3 || !numbers.iter().all(|one| is_number(one)) {
+    if !is_version(version) {
         return None;
     }
     Some(ClientVersion {
