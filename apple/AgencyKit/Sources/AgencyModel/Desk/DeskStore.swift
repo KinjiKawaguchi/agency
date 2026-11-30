@@ -162,11 +162,11 @@ public final class DeskStore {
         } catch NodeError.sessionExpired {
             needsSignIn = true
             isReadFailing = true
-            loading = .failed("The sign-in has ended.")
+            loading = .failed(Ja.Desk.signInEnded)
         } catch NodeError.notSignedIn {
             needsSignIn = true
             isReadFailing = true
-            loading = .failed("Not signed in.")
+            loading = .failed(Ja.Failure.notSignedIn)
         } catch {
             isReadFailing = true
             // Nothing earlier to go by: the viewer is taken for anyone else, whose screens show their own failures. A sign-in that has
@@ -279,11 +279,11 @@ public final class DeskStore {
         case NodeError.http(let status, nil): "HTTP \(status)"
         case NodeError.busy(_, let message?, _): message
         case NodeError.busy(let status, nil, _): "HTTP \(status)"
-        case NodeError.notSignedIn: "Not signed in."
-        case NodeError.sessionExpired: "The sign-in has ended."
-        case NodeError.unreadable: "The node's answer was not understood."
-        case EnvelopeError.unknownKind: "This kind of request cannot be answered in this version of the app."
-        case let error as DeskReplyError: String(describing: error)
+        case NodeError.notSignedIn: Ja.Failure.notSignedIn
+        case NodeError.sessionExpired: Ja.Desk.signInEnded
+        case NodeError.unreadable: Ja.Failure.unreadable
+        case EnvelopeError.unknownKind: Ja.Paper.cannotAnswerHere
+        case let error as DeskReplyError: Ja.Failure.reply(error)
         default: error.localizedDescription
         }
     }
