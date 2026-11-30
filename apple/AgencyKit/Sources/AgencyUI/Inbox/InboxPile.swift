@@ -34,7 +34,7 @@ struct InboxPile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
-            Text(Ja.Inbox.summary(requests: situation.mine + signatures.count, waiting: situation.waitingOnYou)).font(.subheadline).wrapping()
+            Text(InboxSummary(situation: situation, signatures: signatures.count).sentence).font(.subheadline).wrapping()
             kinds
             if list.isEmpty { nothing } else { ForEach(list.sections) { section($0) } }
         }

@@ -35,7 +35,7 @@ struct InboxListTests {
 
     @Test("the changes to sign are a group of their own, and are counted with it")
     func signatures() {
-        let change = RootChangeNotice.Item(id: "c1", what: "add member carol", org: "acme", receivedAt: nil)
+        let change = RootChangeNotice.Item(id: "c1", what: "add member carol", org: "acme", orgID: "acme", receivedAt: nil)
         let list = InboxList(items: [], signatures: [change])
         #expect(list.sections.map(\.key) == [.group("sign")])
         #expect(list.sections.first?.count == 1 && list.sections.first?.signatures == [change])

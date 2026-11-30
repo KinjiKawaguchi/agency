@@ -28,38 +28,23 @@ struct InboxCard: View {
             HStack(spacing: 8) {
                 PlaceTag(text: Ja.Paper.team(org: item.org, team: item.team))
                 Spacer(minLength: 0)
-                Text(Ago.text(from: Self.lastMoved(item).date, now: now)).font(.caption).foregroundStyle(.secondary)
+                Text(Ago.text(from: InboxCardWords.lastMoved(item).date, now: now)).font(.caption).foregroundStyle(.secondary)
             }
             Text(item.request.title)
                 .font(.headline)
                 .multilineTextAlignment(.leading)
                 .lineLimit(4)
                 .wrapping()
-            Text(Self.line(of: item))
+            Text(InboxCardWords.line(of: item))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .lineLimit(3)
                 .wrapping()
             // Whom it is answered for has a line of its own, whole: the label is the owner's own text and may be long.
-            if let answered = item.answersFor {
-                Text(Ja.Desk.answerFor(answered)).font(.footnote.weight(.semibold)).wrapping()
-            }
+            if let line = InboxCardWords.answerLine(of: item) { Text(line).font(.footnote.weight(.semibold)).wrapping() }
         }
         .card()
         .accessibilityElement(children: .combine)
-    }
-
-    /// The last thing that happened to it: the newest message of its thread, else when it was made.
-    static func lastMoved(_ item: DeskItem) -> Instant {
-        item.request.thread?.last?.at ?? item.request.createdAt
-    }
-
-    /// Who drafted it, and how many members cannot go on until it is decided; for someone else's, whose it is.
-    static func line(of item: DeskItem) -> String {
-        guard item.isMine else { return Ja.Inbox.othersWaiting(item.deciderName ?? "—") }
-        var parts = [Ja.Inbox.from(item.drafterName)]
-        if !item.blockedPeople.isEmpty { parts.append(Ja.Inbox.membersWaiting(item.blockedPeople.count)) }
-        return parts.joined(separator: " · ")
     }
 }
 
