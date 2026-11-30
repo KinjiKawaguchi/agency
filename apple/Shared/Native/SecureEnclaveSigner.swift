@@ -1,3 +1,4 @@
+import AgencyModel
 import AgencyProtocol
 import CryptoKit
 import Foundation
@@ -10,8 +11,8 @@ enum SecureEnclaveError: Error, CustomStringConvertible {
 
     var description: String {
         switch self {
-        case .unavailable: "This device has no Secure Enclave."
-        case .accessControl(let reason): "The key's protection could not be set: \(reason)"
+        case .unavailable: Ja.Failure.noSecureEnclave
+        case .accessControl(let reason): Ja.Failure.keyProtectionNotSet(reason)
         }
     }
 }
@@ -53,7 +54,7 @@ struct SecureEnclaveSigner: DeviceSigner {
         guard let control = SecAccessControlCreateWithFlags(
             nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, confirmation, &error
         ) else {
-            throw SecureEnclaveError.accessControl(error?.takeRetainedValue().localizedDescription ?? "unknown")
+            throw SecureEnclaveError.accessControl(error?.takeRetainedValue().localizedDescription ?? Ja.Failure.unknownReason)
         }
         let key = try SecureEnclave.P256.Signing.PrivateKey(accessControl: control)
         try service.add(key.dataRepresentation, account: account(for: host), accessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly)
