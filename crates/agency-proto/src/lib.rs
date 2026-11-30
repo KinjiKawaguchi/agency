@@ -59,7 +59,7 @@ pub use keys::{AccountKey, PublicKey};
 pub use message::Message;
 pub use org::{Custody, Device, OrgDefinition, Person, Role};
 pub use runtime::{RuntimeCall, RuntimeDecision, RuntimeRequest, RuntimeResponse, RUNTIME_VERSION};
-pub use signed::{Kind, Signed};
+pub use signed::{Kind, NotCompleted, Signed};
 pub use timestamp::{Date, Timestamp};
 pub use usage::TokenUsage;
 pub use view::TeamView;
