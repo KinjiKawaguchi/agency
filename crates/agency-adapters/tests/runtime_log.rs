@@ -272,3 +272,39 @@ async fn an_op_that_ran_the_command_still_says_how_the_team_is_doing() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_describe_that_fails_is_logged_as_a_run_of_the_command() {
+    let fake = Fake::new();
+    fake.answer("describe", LOCKED, 0);
+    let (runtimes, lines) = logging_runtime();
+    let team = fake.team("app");
+    let since = agency_proto::Timestamp::parse("2026-11-24T11:00:00Z").unwrap();
+    assert!(runtimes.activity(&team, &since, 10).await.is_err());
+    assert_eq!(
+        std::mem::take(&mut *lines.lock().unwrap()),
+        ["agency: team acme/app: the team runtime fails: the board is locked"]
+    );
+}
+
+#[tokio::test]
+async fn a_priority_that_the_command_refuses_with_a_failure_is_logged() {
+    let fake = Fake::new();
+    fake.answer(
+        "describe",
+        r#"{"result":{"runtimes":["agency-runtime/1"],"ops":["describe","view","decide","tickets","prioritize"],"label":"App"}}"#,
+        0,
+    );
+    fake.answer("prioritize", LOCKED, 0);
+    let (runtimes, lines) = logging_runtime();
+    let team = fake.team("app");
+    let high = PriorityChoice::High;
+    let sent = runtimes
+        .prioritize(&team, "app#12", high, &id("alice"), None)
+        .await;
+    assert!(sent.is_err());
+    assert_eq!(
+        std::mem::take(&mut *lines.lock().unwrap()),
+        ["agency: team acme/app: the team runtime fails: the board is locked"]
+    );
+}
