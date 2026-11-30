@@ -31,6 +31,8 @@ export function useDeskKeys(actions: DeskKeyActions): void {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (isTextField(event.target)) return
       if (event.key === 'j' || event.key === 'k') {
+        // A sheet over the page (the box to decide, the confirmation) holds the keys: the list behind it does not move.
+        if (document.querySelector('[role="dialog"][aria-modal="true"]') !== null) return
         event.preventDefault()
         latest.current.onMove(event.key === 'j' ? 1 : -1)
       } else if (/^[1-9]$/.test(event.key)) {

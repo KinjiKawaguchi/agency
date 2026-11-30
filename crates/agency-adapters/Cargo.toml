@@ -6,6 +6,10 @@ version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# A route served in two Client API versions, for the node's tests only (agency#1092). Never in a release build.
+test-routes = []
+
 [dependencies]
 agency-core.workspace = true
 aes-gcm.workspace = true

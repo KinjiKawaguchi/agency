@@ -22,14 +22,14 @@ test.afterEach(() => {
 
 for (const theme of ['light', 'dark'] as const) {
   for (const viewport of VIEWPORTS) {
-    test(`changes that wait for the root key are an item at the top of the desk, in ${theme} at ${viewport.name} width`, async ({ page }) => {
+    test(`changes that wait for the root key are a group of the inbox, in ${theme} at ${viewport.name} width`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await page.goto(`/desk?theme=${theme}`)
-      const notice = page.getByRole('status', { name: 'Changes waiting for the root key' })
-      await expect(notice).toBeVisible()
-      await expect(notice).toContainText('2 changes wait for the root key’s signature.')
-      await expect(notice).toContainText('Add member Carol (carol) (Acme, asked')
-      await expect(notice).toContainText('run agency root-sign there.')
+      const group = page.getByRole('heading', { level: 2, name: /Needs a signature/ }).locator('..')
+      await expect(group).toBeVisible()
+      await expect(group).toContainText('Needs a signature2')
+      await expect(group.getByRole('listitem').first()).toContainText('Add member Carol (carol)')
+      await expect(group.getByRole('listitem').first()).toContainText('Signed on the root key’s node: agency root-sign')
       expect(await pageScrollsSideways(page)).toBe(false)
       await page.screenshot({ path: `${DIRECTORY}/rootchanges-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })

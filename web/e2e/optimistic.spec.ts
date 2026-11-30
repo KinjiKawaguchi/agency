@@ -1,10 +1,10 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
+import { decisionsTaken, enrolBrowser, resetNode, showFirstRequest, trackErrors } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const PROPOSAL = 'Add a second frontend agent'
-const QUESTION = 'Which database should the app use in production?'
+const NEXT = 'Drop support for the old export format?'
 const ENVELOPES = '**/api/orgs/*/teams/*/envelopes'
 const TRAY = 'Sending decisions'
 
@@ -18,9 +18,10 @@ test.beforeEach(async ({ page, request }) => {
 
 async function approve(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/desk')
+  await showFirstRequest(page)
   const paper = page.getByRole('article')
-  await paper.locator('label.choice').filter({ hasText: 'Approve' }).click()
-  await paper.getByRole('button', { name: 'Approve with “Approve”' }).click()
+  await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
 }
 
 test('moves to the next request at once while a slow node has not answered, and the decision still arrives', async ({ page, request }) => {
@@ -34,14 +35,14 @@ test('moves to the next request at once while a slow node has not answered, and 
   })
   await approve(page)
   // The node has not answered: the next request is open at once, the decided one is off the pile, and the tray says it is on its way.
-  await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(QUESTION, { timeout: 2_000 })
-  await expect(page.getByRole('listbox').getByText(PROPOSAL)).toHaveCount(0)
+  await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(NEXT, { timeout: 2_000 })
+  await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
   await expect(page.getByRole('region', { name: TRAY })).toContainText('Sending…')
   expect(((await (await request.get('/__mock/envelopes')).json()) as unknown[]).length).toBe(0)
   release()
   await decisionsTaken(page, request)
   expect(((await (await request.get('/__mock/envelopes')).json()) as unknown[]).length).toBe(1)
-  await expect(page.getByRole('listbox').getByText(PROPOSAL)).toHaveCount(0)
+  await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
   expect(errors()).toEqual([])
 })
 
@@ -53,7 +54,7 @@ test('keeps a decision the node did not take, survives a reload, and sends the s
   // A reload loses nothing: the decision is kept in the browser and the request is still off the pile.
   await page.reload()
   await expect(tray).toBeVisible()
-  await expect(page.getByRole('listbox').getByText(PROPOSAL)).toHaveCount(0)
+  await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
   await page.unroute(ENVELOPES)
   await tray.getByRole('button', { name: `Send again: ${PROPOSAL}` }).click()
   await decisionsTaken(page, request)
@@ -67,9 +68,10 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
     await page.setViewportSize({ width, height })
     await page.route(ENVELOPES, (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'the team’s node refused: That request is not open.' }) }))
     await page.goto(`/desk?theme=${theme}`)
+    await showFirstRequest(page)
     const paper = page.getByRole('article')
-    await paper.locator('label.choice').filter({ hasText: 'Approve' }).click()
-    await paper.getByRole('button', { name: 'Approve with “Approve”' }).click()
+    await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+    await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
     const tray = page.getByRole('region', { name: TRAY })
     await expect(tray).toContainText('Not sent: the team’s node refused: That request is not open.')
     await expect(tray.getByRole('button', { name: `Send again: ${PROPOSAL}` })).toBeVisible()
@@ -78,6 +80,6 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     // Discarding gives the request back to the pile.
     await tray.getByRole('button', { name: `Discard: ${PROPOSAL}` }).click()
-    await expect(page.getByRole('listbox').getByText(PROPOSAL)).toHaveCount(1)
+    await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(1)
   })
 }

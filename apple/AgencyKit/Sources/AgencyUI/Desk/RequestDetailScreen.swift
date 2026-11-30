@@ -110,7 +110,7 @@ struct RequestDetailScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button(Ja.InboxItem.close) { showsSheet = false } }
+                ToolbarItem(placement: .cancellationAction) { Button(Ja.InboxItem.close) { showsSheet = false } }
             }
         }
         .presentationDetents([.large])

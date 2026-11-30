@@ -66,10 +66,10 @@ test('a guest decides a request and moves on, and every request is one of their 
   await enrolBrowser(page, request)
   await page.goto('/desk')
   const paper = page.getByRole('article')
-  await paper.locator('label.choice').filter({ hasText: 'Approve' }).click()
-  await paper.getByRole('button', { name: 'Approve with “Approve”' }).click()
+  await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
   // The request leaves the pile and the next one opens at once; the kept decision is sent from the tray, with the routes a guest has.
-  await expect(page.getByRole('listbox').getByText('Add a second frontend agent')).toHaveCount(0)
+  await expect(page.getByRole('option', { name: /Add a second frontend agent/ })).toHaveCount(0)
   await decisionsTaken(page, request)
   await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: /^Devices/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible()

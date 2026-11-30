@@ -13,17 +13,12 @@ public struct DecideBar: Equatable, Sendable {
     public let showsComment: Bool
 
     public init(item: DeskItem, draft: DeskDraft) {
-        let request = item.request
-        let isQuestion = request.kind == .question
-        let picked = draft.optionKey.flatMap { key in request.options.first { $0.key == key } }
-        let hasText = !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        isReady = isQuestion ? (picked != nil || hasText) : picked != nil
-        switch (isReady, picked) {
-        case (true, let option?): mainLabel = isQuestion ? Ja.InboxItem.replyWith(option.text) : Ja.InboxItem.decideWith(option.text)
-        case (true, nil): mainLabel = isQuestion ? Ja.InboxItem.reply : Ja.InboxItem.decide
-        case (false, _): mainLabel = isQuestion ? Ja.InboxItem.reply : Ja.InboxItem.decideOrComment
-        }
-        showsComment = isReady && !isQuestion
+        // What the box offers for this draft, whatever the phone's key or a send in flight: the bar says the same, so that the two cannot differ.
+        let controls = ReplyControls(item: item, draft: draft, isSending: false, isDeviceReady: true)
+        let isQuestion = item.request.kind == .question
+        isReady = controls.canDecide || controls.canComment
+        mainLabel = controls.canDecide ? controls.decideLabel : (isQuestion ? Ja.InboxItem.reply : Ja.InboxItem.decideOrComment)
+        showsComment = controls.canComment
     }
 
     /// Whether the bar is shown at all: the viewer can answer the request here, and its box is out of sight.

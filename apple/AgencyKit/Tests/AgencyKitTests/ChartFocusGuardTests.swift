@@ -55,6 +55,8 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".onPreferenceChange(DecideBoxBottomKey.self) { boxBottom = $0 }", "the screen knows where the box to decide is"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "DecideBar.isShown(item: item, boxBottom: boxBottom)", "the bar is shown while the box is out of sight"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID))) { showsSheet = true }", "the bar opens the box in a sheet"),
+        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "ToolbarItem(placement: .cancellationAction) { Button(Ja.InboxItem.close) { showsSheet = false } }", "the sheet can be closed, where a way to give up goes"),
+        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".presentationDetents([.large])", "the sheet of the box is as tall as it can be, so that the box is in reach with the keyboard up"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".sheet(isPresented: $showsSheet) { sheet }", "the sheet holds the box to decide"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "showsSheet = false onMoveOn(Desk.next(after: itemID, in: pile))", "the sheet closes when the decision is kept, and the next request opens"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "Text(InboxSummary(situation: situation, signatures: signatures.count).sentence)", "the sentence over the inbox counts the requests and the changes to sign it shows"),
@@ -74,6 +76,7 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationScreen.swift", "notice: store.missingOrgNotice,", "the evaluation says that an org it was asked for is not the account's"),
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationContent.swift", "if let notice { Text(notice)", "and draws what it says"),
         ("Shared/Shell/ShellScreen.swift", "onOpenDesk: { model.router.tab = .desk }", "the requests are the desk"),
+        ("App/Native/HomeShell.swift", "Ja.Device.label(isPad: UIDevice.current.userInterfaceIdiom == .pad)", "an iPad is listed as an iPad"),
     ]
 
     /// Lines that must not come back: a task keyed by the route it clears is cancelled by the clearing.

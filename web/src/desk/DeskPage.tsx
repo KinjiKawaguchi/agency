@@ -1,4 +1,6 @@
 import { Link } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { useMediaQuery } from '../shared/useMediaQuery'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../api/client'
 import { CannotSignError, useSignDecision, useSigningState } from '../device/useDecide'
@@ -8,21 +10,24 @@ import { useTeams } from '../api/queries'
 import { requestKey, teamKey } from '../api/teams'
 import { behaviorOf } from '../outbox/kinds'
 import { useOutbox } from '../outbox/OutboxProvider'
-import { failureText } from '../api/failure'
 import { useI18n } from '../i18n'
 import { RecoveryNotice } from '../recovery/RecoveryNotice'
-import { RootChangesNotice } from '../rootchange/RootChangesNotice'
 import { ReplicaNotice } from '../shared/ReplicaNotice'
 import { useToast } from '../shared/Toasts'
-import { Briefing } from './Briefing'
 import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Draft, type Drafts } from './drafts'
-import { canDecide, openItems, resolveSelection, situationOf, stepSelection, type DeskItem } from './items'
-import { Paper } from './Paper'
-import { Pile, PileSkeleton } from './Pile'
+import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from './items'
+import { actionsOf } from './inbox/DecideBox'
+import { InboxItem } from './inbox/InboxItem'
+import { SignDetail } from './inbox/SignDetail'
+import { NO_CONDITIONS, type Conditions } from './inbox/conditions'
+import { signEntryOf } from './inbox/entries'
+import { rootChangesOf } from '../rootchange/changes'
+import { InboxItemSkeleton } from './inbox/InboxSkeleton'
+import { InboxList, InboxUnread } from './inbox/InboxList'
 import { asGiven, printable } from '../shared/printable'
-import { RecentDecisions } from './RecentDecisions'
 import { useDeskKeys } from './useDeskKeys'
 import './desk.css'
+import './inbox/layout.css'
 
 /** The option the draft picked, with its label as the node gave it (what is sent back is never the shown form). */
 function chosenOf(item: DeskItem, draft: Draft): { choice?: string; choiceLabel?: string } {
@@ -38,10 +43,14 @@ function sendFailureText(t: Messages, failure: unknown, reason: string): string 
   return failure instanceof ApiError && failure.status === 409 ? t.desk.paper.refused(reason) : t.desk.paper.sendFailed(reason)
 }
 
+/** Below this width the inbox is a list, and a request opened from it is a screen of its own. */
+const PHONE = '(max-width: 719px)'
+
 interface DeskPageProps {
   /** The open item's key, kept in the address so a link opens the same document. */
   selected: string | undefined
-  onSelect: (key: string) => void
+  /** Opens a request (or a change that waits for a signature) by its key, or none: back to the list. */
+  onSelect: (key: string | undefined) => void
   /** Shows only this team's requests (`org/team`), as a link from the overview does. */
   team?: string | undefined
 }
@@ -54,32 +63,40 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   // A team the viewer is not in is said, and every team is shown: it is held (or not) by the viewer's own orgs, not by which teams have been read so far.
   const unheldTeam = onlyTeam !== undefined && me !== undefined && !me.orgs.some((org) => org.teams.some((team) => `${org.id}/${team.id}` === onlyTeam)) ? onlyTeam : undefined
   const sign = useSignDecision()
+  const queryClient = useQueryClient()
+  const retry = useCallback(() => void queryClient.refetchQueries({ type: 'active' }), [queryClient])
   const outbox = useOutbox()
   const toast = useToast()
   const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
+  const [conditions, setConditions] = useState<Conditions>(NO_CONDITIONS)
   useEffect(() => saveDrafts(drafts), [drafts])
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
   useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
 
   /** Opens the document; where the paper sits below the pile, brings it into view so the tap visibly does something. */
-  const pick = useCallback(
-    (key: string) => {
-      onSelect(key)
-      if (window.matchMedia?.('(max-width: 960px)').matches) window.requestAnimationFrame(() => document.querySelector('article.paper')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
-    },
-    [onSelect],
-  )
+  const pick = useCallback((key: string) => onSelect(key), [onSelect])
+  // On a phone the list and the open request are two screens, one at a time; wider, they are side by side and a request is always open.
+  const isPhone = useMediaQuery(PHONE)
+  // stand-in-ok(device): the order the list shows the requests in, kept by the page until the list says it; none is a list that has not drawn yet
+  const [order, setOrder] = useState<readonly string[]>([])
 
   const items = useMemo(() => openItems(teams), [teams])
-  const selectedKey = resolveSelection(items, requested)
-  const current = items.find((item) => item.key === selectedKey)
+  const signs = useMemo(() => (me === undefined ? [] : rootChangesOf(me).map((change) => signEntryOf(me, change))), [me])
+  // A change that waits for the root key's signature may be the open one: it is opened by its key, which no request has.
+  const selectedSign = signs.find((entry) => entry.key === requested)
+  const selectedKey = selectedSign === undefined ? resolveSelection(items, requested) : undefined
+  // On a phone the first screen is the list: nothing is open in it, so no card is selected, no reply is read as it is shown, and no request is drawn behind it.
+  const isListScreen = isPhone && requested === undefined
+  const current = isListScreen ? undefined : items.find((item) => item.key === selectedKey)
   const signing = useSigningState(current?.view.org ?? '' /* stand-in-ok(routing): which org signs for the open request; there is none when no request is open */)
 
   const send = useCallback(
-    async (item: DeskItem) => {
+    async (item: DeskItem, asComment = false) => {
       if (!canDecide(item)) return
-      const draft = draftOf(drafts, item.key)
+      // A comment decides nothing: what was picked is left out of it, and stays in the draft.
+      const kept = draftOf(drafts, item.key)
+      const draft = asComment ? { ...kept, choice: null } : kept
       const hasAnswer = draft.text.trim() !== '' || draft.choice !== null
       if (!hasAnswer) return toast(item.request.kind === 'pendingDecision' ? t.desk.paper.needDecision : t.desk.paper.needAnswer, 'error')
       setSending((keys) => new Set([...keys, item.key]))
@@ -97,7 +114,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           itemTitle: item.request.title,
           ...(chosenLabel === undefined ? {} : { chosenLabel }),
           text: draft.text.trim(),
-          draft,
+          draft: kept,
           envelope: signed.envelope,
           title: signed.title,
           ...(signed.choiceLabel === undefined ? {} : { choiceLabel: signed.choiceLabel }),
@@ -106,9 +123,13 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           phase: 'sending',
         })
         setDrafts((current) => withoutDraft(current, item.key))
-        const after = stepSelection(items, item.key, 1)
-        const next = after !== item.key ? after : stepSelection(items, item.key, -1)
-        if (next !== undefined && next !== item.key) onSelect(next)
+        // On a phone the list is where a decision goes back to; wider, the next request opens at once.
+        if (isPhone) onSelect(undefined)
+        else {
+          const after = stepSelection(items, item.key, 1)
+          const next = after !== item.key ? after : stepSelection(items, item.key, -1)
+          if (next !== undefined && next !== item.key) onSelect(next)
+        }
       } catch (failure) {
         const reason = failure instanceof Error ? failure.message : String(failure)
         toast(sendFailureText(t, failure, reason), 'error')
@@ -116,12 +137,12 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
         setSending((keys) => new Set([...keys].filter((key) => key !== item.key)))
       }
     },
-    [drafts, items, onSelect, outbox, sign, t, toast],
+    [drafts, isPhone, items, onSelect, outbox, sign, t, toast],
   )
 
   useDeskKeys({
     onMove: (step) => {
-      const next = stepSelection(items, selectedKey, step)
+      const next = stepKey(order.length > 0 ? order : items.map((item) => item.key), selectedKey, step)
       if (next !== undefined) onSelect(next)
     },
     onPick: (position) => {
@@ -129,21 +150,15 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       if (current !== undefined && option !== undefined) setDrafts((now) => withDraft(now, current.key, { choice: option.key }))
     },
     onSend: () => {
-      if (current !== undefined && !sending.has(current.key)) void send(current)
+      if (current !== undefined && canDecide(current) && !sending.has(current.key) && actionsOf(current, draftOf(drafts, current.key)).isPrimaryReady) void send(current)
     },
   })
 
-  if (me === undefined) {
-    return <p className={error === null ? 'muted' : 'empty'} role={error === null ? undefined : 'alert'}>{error === null ? t.app.loading : failureText(t, error)}</p>
-  }
+  if (me === undefined) return <InboxUnread error={error} onRetry={retry} />
 
-  const orgLabelOf = (id: string): string => me.orgs.find((org) => org.id === id)?.label ?? id
-  const situation = situationOf(teams, items)
   return (
     <>
       <RecoveryNotice me={me} />
-      <RootChangesNotice me={me} />
-      {error === null ? null : <p className="empty" role="alert">{failureText(t, error)}</p>}
       {teams.map((team) => (
         <ReplicaNotice key={`${team.view.org}/${team.view.team}`} source={team.source} />
       ))}
@@ -157,27 +172,29 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           {t.desk.pile.scope.unheld(printable(unheldTeam))} <Link to="/desk">{t.desk.pile.scope.all}</Link>
         </p>
       )}
-      <Briefing me={me} teams={teams} items={items} situation={situation} now={new Date()} isLoading={isLoading} />
-      <div className="desk">
+      <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined}>
         <div className="desk-pile">
-          {isLoading && items.length === 0 ? <PileSkeleton /> : <Pile items={items} selected={selectedKey} orgLabelOf={me.orgs.length > 1 ? orgLabelOf : null} onSelect={pick} />}
-          {isLoading && items.length > 0 ? <PileSkeleton rows={1} /> : null}
+          {isLoading && items.length === 0 ? <InboxUnread error={null} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={error} onRetry={retry} />}
         </div>
-        {current === undefined ? null : (
-          <Paper
+        {selectedSign !== undefined ? (
+          <SignDetail entry={selectedSign} />
+        ) : current === undefined ? (
+          isLoading && items.length === 0 ? <InboxItemSkeleton /> : null
+        ) : (
+          <InboxItem
+            key={current.key}
+            me={me}
             item={current}
-            orgLabel={orgLabelOf(current.view.org)}
-            viewerLabel={me.account.label}
             draft={draftOf(drafts, current.key)}
-            sealedAt={null}
-            wasComment={false}
             isSending={sending.has(current.key)}
             signing={signing}
+            conditions={conditions}
+            onConditionsChange={setConditions}
             onChange={(change: Partial<Draft>) => setDrafts((now) => withDraft(now, current.key, change))}
-            onSend={() => void send(current)}
+            onSend={(asComment) => void send(current, asComment)}
+            onBack={isPhone ? () => onSelect(undefined) : undefined}
           />
         )}
-        <RecentDecisions me={me} />
       </div>
     </>
   )
