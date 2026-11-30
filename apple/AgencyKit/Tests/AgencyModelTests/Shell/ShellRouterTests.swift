@@ -92,6 +92,35 @@ struct ShellRouterTests {
         #expect(router.tab == .desk && router.openConversation == nil)
     }
 
+    @Test("a reply tapped before the node has answered takes a viewer who turns out to be a guest to the desk, from any screen they are on")
+    func replyBeforeStandingForAGuestOnDevices() throws {
+        let router = ShellRouter(standing: .loading)
+        router.tab = .devices
+        router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
+        #expect(router.tab == .devices, "the tap waits: the screen the viewer is on stays until the node answers")
+        router.standing = .guest(GuestRef(member: "erin", org: "acme"))
+        #expect(router.tab == .desk && router.openConversation == nil)
+    }
+
+    @Test("a tab chosen while a reply waits for the node ends the wait: a late answer neither moves the app nor opens the conversation")
+    func tabChosenWhileWaiting() throws {
+        let router = ShellRouter(standing: .loading)
+        router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
+        router.tab = .devices
+        router.standing = .member
+        #expect(router.tab == .devices, "the viewer's own choice is not taken back")
+        #expect(router.openConversation == nil, "a conversation is not kept for a screen that will not be opened")
+    }
+
+    @Test("a banner opened while a reply waits for the node ends the wait too")
+    func bannerOpenedWhileWaiting() throws {
+        let router = ShellRouter(standing: .loading)
+        router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
+        router.open(banner(.device, .devices))
+        router.standing = .member
+        #expect(router.tab == .devices && router.openConversation == nil)
+    }
+
     @Test("a screen the viewer turns out not to have is left for the desk when the node says what the viewer is")
     func standingTakesAScreenAway() {
         let router = ShellRouter(standing: .member)
