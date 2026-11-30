@@ -53,8 +53,15 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(loose.locator('li.tk-ticket')).toHaveCount(21)
     expect(await pageScrollsSideways(page)).toBe(false)
     await page.screenshot({ path: `${DIRECTORY}/tickets-folded-${theme}.png`, fullPage: true, animations: 'disabled' })
-    await loose.getByText('Done (2,424)').click()
+    const fold = loose.locator('details', { hasText: 'Done (2,424)' })
+    await fold.getByText('Done (2,424)').click()
     await expect(loose.locator('li.tk-ticket')).toHaveCount(21 + 2_424)
+    // Open on the screen, not only rows in the page.
+    await expect(fold).toHaveAttribute('open', '')
+    await expect(fold.getByText('d ticket 1', { exact: true })).toBeVisible()
+    await fold.getByText('Done (2,424)').click()
+    await expect(fold).not.toHaveAttribute('open')
+    await expect(loose.locator('li.tk-ticket')).toHaveCount(21)
   })
 }
 

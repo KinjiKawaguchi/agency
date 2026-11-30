@@ -1,7 +1,7 @@
 import sample from '../../../testdata/client/tickets.json' with { type: 'json' }
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../api/client'
-import { renderApp } from '../test/render'
+import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
 const ticketsTab = () => screen.queryByRole('link', { name: 'Tickets' })
@@ -119,9 +119,13 @@ describe('the owner’s screen of all the work', () => {
       expect(details.open).toBe(false)
       act(() => fold.click())
       await waitFor(() => expect(rows(loose)).toBe(21 + 2_424))
-      expect(within(details).getByText('d 2424')).toBeInTheDocument()
+      // Open means open on the screen too, not only rows in the page.
+      expect(details.open).toBe(true)
+      expect(within(details).getByText('d 2424')).toBeVisible()
       act(() => fold.click())
       await waitFor(() => expect(rows(loose)).toBe(21))
+      expect(details.open).toBe(false)
+      expect(within(loose).queryByText('d 2424')).not.toBeInTheDocument()
     })
 
     it('draws 100 open tickets of a group as they are and folds 101 under their count', async () => {
@@ -148,6 +152,23 @@ describe('the owner’s screen of all the work', () => {
       expect(within(loose).getAllByText(/^Done/)).toHaveLength(1)
       expect(loose.querySelectorAll('ul.tk-children')).toHaveLength(1)
       expect(rows(loose)).toBe(2)
+    })
+
+    it('follows a read again: a ticket that was open and is done now moves into the fold, and a group of 100 open is drawn as it is', async () => {
+      let withoutEpic = [...made('o', 101, 'next'), ...made('d', 1, 'done')]
+      const team = () => ({ ...structuredClone(sample.teams[0]), epics: [], withoutEpic })
+      const { node, client } = answering(() => json({ ...sample, teams: [team()] }))
+      renderApp({ path: '/tickets', node, client, enrolled: true })
+      const loose = await screen.findByRole('region', { name: 'Tickets in no epic' })
+      expect(await within(loose).findByText('Open (101)')).toBeInTheDocument()
+      expect(within(loose).getByText('Done (1)')).toBeInTheDocument()
+      expect(rows(loose)).toBe(0)
+      withoutEpic = [...made('o', 101, 'next').map((one) => (one.ref === 'o#1' ? { ...one, status: 'done' } : one)), ...made('d', 1, 'done')]
+      await refreshQueries(['tickets'])
+      expect(await within(loose).findByText('Done (2)')).toBeInTheDocument()
+      expect(within(loose).queryByText(/^Open/)).not.toBeInTheDocument()
+      expect(rows(loose)).toBe(100)
+      expect(within(loose).queryByText('o 1')).not.toBeInTheDocument()
     })
 
     it('says it in Japanese, with the thousands separated', async () => {
