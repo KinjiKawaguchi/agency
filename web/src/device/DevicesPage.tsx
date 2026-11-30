@@ -1,5 +1,3 @@
-import { ConfirmBeforeCard } from '../desk/ConfirmBeforeCard'
-import { InstallCard } from '../pwa/InstallCard'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '../api/context'
@@ -16,13 +14,6 @@ import { deviceKeyCapabilities, type DeviceKey } from './deviceKey'
 import { enrollmentOf, requestsFromOthers } from './enrollment'
 import { KeyKeepingNotes } from './KeyKeepingNotes'
 import { useKeyKeeping, type KeyKeeping } from './keyKeeping'
-import { useStanding } from '../guest/useStanding'
-import { HomeNodesCard } from '../nodes/HomeNodesCard'
-import { DestinationsCard } from '../notifications/DestinationsCard'
-import { OsNoticesCard } from '../notifications/OsNoticesCard'
-import { useWebPushBrowser } from '../pwa/WebPushBrowserContext'
-import { useWebPush } from '../pwa/useWebPush'
-import { useThisDeviceId } from './useThisDeviceId'
 import { isHeldFor } from '../rootchange/held'
 import { RemoveDevice } from './RemoveDevice'
 import { useDeviceKey } from './useDeviceKey'
@@ -236,25 +227,16 @@ function Unsupported() {
 }
 
 /** This device's key and pairing code, asking to be added, and confirming other devices that ask. */
-export function DevicesPage() {
+/** The browsers and apps that sign, as the settings row of them shows it: this one (asking to be added, or added), the ones that are, and the ones that ask. */
+export function BrowsersSettings() {
   const { t } = useI18n()
   const key = useDeviceKey()
-  const standing = useStanding()
-  // One reading of Web Push in this browser for the two cards that speak of it: the switch, and the list of where notices are sent.
-  const webPush = useWebPush(useApi(), useWebPushBrowser(), useThisDeviceId())
   return (
     <>
-      <h1 className="page-title">{t.devicesPage.title}</h1>
-      <p className="muted">{t.devicesPage.intro}</p>
       {key.status === 'loading' ? <p className="muted">{t.devicesPage.loading}</p> : null}
       {key.status === 'unsupported' ? <Unsupported /> : null}
       {key.status === 'failed' ? <p className="empty" role="alert">{t.devicesPage.failed(key.reason)}</p> : null}
       {key.status === 'ready' ? <WithDeviceKey deviceKey={key.key} /> : null}
-      <ConfirmBeforeCard />
-      {standing.status === 'member' ? <HomeNodesCard /> : null}
-      <OsNoticesCard webPush={webPush} />
-      {standing.status === 'member' ? <DestinationsCard webPush={webPush} /> : null}
-      <InstallCard />
     </>
   )
 }
