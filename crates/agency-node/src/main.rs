@@ -14,6 +14,7 @@ mod init_cli;
 mod invite_cli;
 mod kpi_cli;
 mod logs_cli;
+mod mcp_cli;
 mod member_cli;
 mod metrics_cli;
 mod org_cli;
@@ -129,6 +130,7 @@ enum Command {
         command: funding_cli::FundingCommand,
     },
     Budget(budget_cli::Budget),
+    Mcp(mcp_cli::Mcp),
     /// Prints the node's log (logs/node.jsonl and the closed files), oldest first, filtered; reads no key and needs no running node
     Logs(logs_cli::LogsArgs),
     /// Prints the node's own measurements (how long routes and calls take) as a table, from the files in the data directory; reads no key and needs no running node
@@ -169,6 +171,9 @@ async fn run(cli: Cli) -> Result<()> {
         let none = funding_cli::run(&data, command)?;
         std::process::exit(if none { 3 } else { 0 });
     }
+    if let Command::Mcp(args) = cli.command {
+        return mcp_cli::run(&data, args).await;
+    }
     if let Command::Logs(args) = &cli.command {
         return logs_cli::run(&data, args);
     }
@@ -184,7 +189,11 @@ async fn run(cli: Cli) -> Result<()> {
     let opened = agency_node::open(data, Overrides::default())?;
     let node = opened.node.clone();
     match cli.command {
-        Command::Init(_) | Command::Funding { .. } | Command::Logs(_) | Command::Metrics(_) => {
+        Command::Init(_)
+        | Command::Funding { .. }
+        | Command::Logs(_)
+        | Command::Metrics(_)
+        | Command::Mcp(_) => {
             unreachable!()
         }
         Command::Budget(args) => budget_cli::run(&node, args).await?,
@@ -194,9 +203,9 @@ async fn run(cli: Cli) -> Result<()> {
         Command::DeptSet(args) => dept_cli::dept_set(&node, args)?,
         Command::DeptRemove(args) => dept_cli::dept_remove(&node, args)?,
         Command::OrgShape(args) => unit_cli::org_shape(&node, args).await?,
-        Command::OrgApply(args) => unit_cli::org_apply(&node, args)?,
+        Command::OrgApply(args) => unit_cli::org_apply(&node, args).await?,
         Command::UnitAdd(args) => unit_cli::unit_add(&node, args)?,
-        Command::UnitSet(args) => unit_cli::unit_set(&node, args)?,
+        Command::UnitSet(args) => unit_cli::unit_set(&node, args).await?,
         Command::UnitRemove(args) => unit_cli::unit_remove(&node, args)?,
         Command::AgentAdd(args) => unit_cli::agent_add(&node, args)?,
         Command::AgentSet(args) => unit_cli::agent_set(&node, args)?,

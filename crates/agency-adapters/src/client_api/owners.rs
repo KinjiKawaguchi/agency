@@ -97,6 +97,7 @@ mod tests {
         routes.sort();
         let numbers = "only the node's owner may read or enter the org's numbers";
         let talks = "only the node's owner talks to agents";
+        let tools = "only the node's owner, and the agents on its machine, use an agent's tools";
         assert_eq!(
             routes,
             [
@@ -124,6 +125,14 @@ mod tests {
                 ),
                 ("GET /api/orgs/{org}/outcomes/readings".to_owned(), numbers),
                 (
+                    "GET /api/orgs/{org}/teams/{team}/agents/{name}/directory".to_owned(),
+                    tools
+                ),
+                (
+                    "GET /api/orgs/{org}/teams/{team}/agents/{name}/requests".to_owned(),
+                    tools
+                ),
+                (
                     "GET /api/orgs/{org}/teams/{team}/applied-decisions".to_owned(),
                     "only the node's owner may read a team's decision record"
                 ),
@@ -138,6 +147,18 @@ mod tests {
                 (
                     "POST /api/orgs/{org}/outcomes/observations".to_owned(),
                     numbers
+                ),
+                (
+                    "POST /api/orgs/{org}/teams/{team}/agents/{name}/ask".to_owned(),
+                    tools
+                ),
+                (
+                    "POST /api/orgs/{org}/teams/{team}/agents/{name}/reply".to_owned(),
+                    tools
+                ),
+                (
+                    "POST /api/orgs/{org}/teams/{team}/agents/{name}/talk-reply".to_owned(),
+                    tools
                 ),
             ]
         );

@@ -1,0 +1,116 @@
+//! The routes of an agent's tools (docs/protocol.md, "Agents' tools"; agency#1167), which `agency mcp` calls over
+//! loopback for an agent of a team this node runs: file a request, read its own, reply in its thread, and answer a
+//! message written to it. They are the owner's routes, since on the node's machine every loopback client is the
+//! owner; the agent's name in the path is what the checks of `agency_core::agent_tools` hold each call to.
+use super::{json_body, parse_id, respond, ClientApi, Route, Shared};
+use agency_core::agent_tools;
+use agency_core::error::Error;
+use agency_proto::agent_tools::{AgentReply, AgentTalkReply, Ask};
+use agency_proto::runtime::Decided;
+use agency_proto::Id;
+use axum::body::Bytes;
+use axum::extract::{DefaultBodyLimit, Path};
+use axum::response::Response;
+use axum::routing::{get, post};
+use axum::Router;
+use std::sync::Arc;
+
+const ASK: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/ask";
+const REQUESTS: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/requests";
+const REPLY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/reply";
+const TALK_REPLY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/talk-reply";
+const DIRECTORY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/directory";
+
+/// A request's document is up to 40,000 characters, which is more than the Client API's 64 KiB in most scripts.
+const ASK_BODY_LIMIT: usize = 256 * 1024;
+
+const OWNER_ONLY: &str =
+    "only the node's owner, and the agents on its machine, use an agent's tools";
+
+/// The routes below.
+pub(super) const ROUTES: &[Route] = &[
+    Route::post(ASK).owner_only(OWNER_ONLY),
+    Route::get(REQUESTS).owner_only(OWNER_ONLY),
+    Route::post(REPLY).owner_only(OWNER_ONLY),
+    Route::post(TALK_REPLY).owner_only(OWNER_ONLY),
+    Route::get(DIRECTORY).owner_only(OWNER_ONLY),
+];
+
+pub(super) fn routes() -> Router<Arc<ClientApi>> {
+    Router::new()
+        .route(
+            ASK,
+            post(post_ask).layer(DefaultBodyLimit::max(ASK_BODY_LIMIT)),
+        )
+        .route(REQUESTS, get(get_requests))
+        .route(REPLY, post(post_reply))
+        .route(TALK_REPLY, post(post_talk_reply))
+        .route(DIRECTORY, get(get_directory))
+}
+
+async fn get_directory(
+    api: Shared,
+    Path((org, team, name)): Path<(String, String, String)>,
+) -> Response {
+    let result = async {
+        let (org, team) = team_of(&org, &team)?;
+        agent_tools::directory(&api.node, &org, &team, &name).await
+    };
+    respond(result.await)
+}
+
+/// The org and the team of the path, or 404 as for any malformed id.
+fn team_of(org: &str, team: &str) -> Result<(Id, Id), Error> {
+    Ok((parse_id(org)?, parse_id(team)?))
+}
+
+async fn post_ask(
+    api: Shared,
+    Path((org, team, name)): Path<(String, String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let result = async {
+        let (org, team) = team_of(&org, &team)?;
+        let ask: Ask = json_body(&bytes, "request")?;
+        agent_tools::ask(&api.node, &org, &team, &name, ask).await
+    };
+    respond(result.await)
+}
+
+async fn get_requests(
+    api: Shared,
+    Path((org, team, name)): Path<(String, String, String)>,
+) -> Response {
+    let result = async {
+        let (org, team) = team_of(&org, &team)?;
+        agent_tools::inbox(&api.node, &org, &team, &name).await
+    };
+    respond(result.await)
+}
+
+async fn post_reply(
+    api: Shared,
+    Path((org, team, name)): Path<(String, String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let result = async {
+        let (org, team) = team_of(&org, &team)?;
+        let reply: AgentReply = json_body(&bytes, "reply")?;
+        agent_tools::reply(&api.node, &org, &team, &name, reply).await?;
+        Ok(Decided {})
+    };
+    respond(result.await)
+}
+
+async fn post_talk_reply(
+    api: Shared,
+    Path((org, team, name)): Path<(String, String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let result = async {
+        let (org, team) = team_of(&org, &team)?;
+        let reply: AgentTalkReply = json_body(&bytes, "answer")?;
+        agent_tools::talk_reply(&api.node, &org, &team, &name, reply).await
+    };
+    respond(result.await)
+}

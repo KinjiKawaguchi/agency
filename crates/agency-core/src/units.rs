@@ -7,16 +7,18 @@ use crate::departments::held_by;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::amend;
-use agency_proto::org::SignedOrg;
+use agency_proto::org::{is_node_origin, SignedOrg};
 use agency_proto::org_units::{Agent, OrgUnit};
 use agency_proto::{Id, OrgDefinition};
 
-/// What to change in a unit. `None` leaves a field as it is; `Some(None)` clears it.
+/// What to change in a unit. `None` leaves a field as it is; `Some(None)` clears it. `team` is the origin of the
+/// node whose harness runs the unit, which makes it a team (agency#1168).
 #[derive(Clone, Debug, Default)]
 pub struct UnitChange {
     pub label: Option<String>,
     pub parent: Option<Option<Id>>,
     pub head: Option<Option<Id>>,
+    pub team: Option<Option<String>>,
 }
 
 /// What to change in an agent. `None` leaves a field as it is; `Some(None)` takes it out of its unit.
@@ -47,6 +49,35 @@ pub(crate) fn require_units(body: &OrgDefinition) -> Result<()> {
 
 pub(crate) fn not_found(what: &str, id: &Id, org: &Id) -> Error {
     Error::not_found(format!("no {what} {id} in org {org}"))
+}
+
+/// `unit` with its team place as `team` says: `None` leaves it, `Some(origin)` makes the unit a team on that node,
+/// `Some(None)` makes it no team. A team already on another node is moved with `team-move`, which says what moving
+/// it means, and a team with a plan keeps its place until the plan is cleared, since only a team has one.
+pub(crate) fn placed(org: &Id, unit: OrgUnit, team: Option<Option<String>>) -> Result<OrgUnit> {
+    let id = &unit.id;
+    match (team, &unit.team) {
+        (None, _) => Ok(unit),
+        (Some(Some(origin)), Some(now)) if now.node == origin => Ok(unit),
+        (Some(Some(_)), Some(now)) => Err(Error::new(
+            ErrorKind::Conflict,
+            format!(
+                "unit {id} of org {org} is a team on {} already: move it with agency team-move",
+                now.node
+            ),
+        )),
+        (Some(Some(origin)), None) if !is_node_origin(&origin) => Err(Error::bad_request(
+            "a team's node must be http(s)://host[:port]",
+        )),
+        (Some(Some(origin)), None) => Ok(unit.with_team(origin)),
+        (Some(None), _) if unit.plan.is_some() => Err(Error::new(
+            ErrorKind::Conflict,
+            format!(
+                "team {id} of org {org} has a plan, which only a team has: clear it first (agency team-plan --org {org} --team {id} --none)"
+            ),
+        )),
+        (Some(None), _) => Ok(unit.without_team()),
+    }
 }
 
 /// A head is a person of the org (not an account that only hosts teams) or one of its agents.
@@ -92,6 +123,9 @@ pub fn add(node: &Node, org: &Id, unit: OrgUnit) -> Result<SignedOrg> {
 /// Changes a unit's label, parent or head (a team's too: where it runs is `orgs::move_team`). A parent that would
 /// put the unit under itself, or deeper than the definition allows, is refused by the definition's own check.
 pub fn change(node: &Node, org: &Id, id: &Id, change: UnitChange) -> Result<SignedOrg> {
+    if change.team == Some(None) {
+        crate::teams::refuse_if_hosted(node, org, id)?;
+    }
     amend(node, org, |body| {
         require_units(body)?;
         let at = body
@@ -103,6 +137,7 @@ pub fn change(node: &Node, org: &Id, id: &Id, change: UnitChange) -> Result<Sign
         unit.label = change.label.unwrap_or(unit.label);
         unit.parent = change.parent.unwrap_or(unit.parent);
         unit.head = change.head.unwrap_or(unit.head);
+        let unit = placed(org, unit, change.team)?;
         check_unit_links(body, &unit)?;
         body.units_mut()[at] = unit;
         Ok(())
