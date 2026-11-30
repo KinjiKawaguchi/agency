@@ -1,7 +1,7 @@
 # Sharing signing rules with the Android client
 
-Status: proposed for the Android first steps (#1247). The implementation choice
-needs a decision before the app depends on it. This note changes no wire format.
+Status: UniFFI is the selected direction for the Android first steps (#1247),
+subject to the feasibility checks below. This note changes no wire format.
 
 ## Recommendation
 
@@ -52,9 +52,10 @@ do not make that crate depend on Android, Swift, a UI, or the node's adapters.
 | Swift sharing | No Swift packaging changes, but no reduction in duplicated rules. | Swift bindings can call the same wrapper after parity and platform-build checks. |
 | Reversal | A Kotlin protocol module can later be replaced, at the cost of writing and reviewing it first. | The app depends on a small internal interface, so replacing the binding leaves networking and screens in place. |
 
-Both are viable. The recommendation favors avoiding repeated security fixes as
-the native clients grow. If the native-library feasibility check fails, bring
-that result back for a decision; do not silently introduce a Kotlin fallback.
+Both are viable. The choice favors avoiding repeated security fixes as the native
+clients grow. If native packaging or 16 KB support fails, or the library adds more
+than about 5 MB to the APK, use Kotlin against the shared vectors and report the
+measurement that caused the fallback. Record build time as part of that evidence.
 
 UniFFI supports Kotlin and Swift and generates bindings, but leaves shipping the
 Rust library to the application. Its documented Kotlin integration uses JNA,
@@ -89,9 +90,13 @@ explicit operation for each. Do not expose account/root key creation or a generi
 
 Preparation and completion are separate so a platform can await its presence
 prompt without a Rust-to-Kotlin callback or a native thread waiting on the UI.
-Use the same typed body and kind construction as `Signed::sign_with`. Keep any
-necessary reusable validation in `agency-proto`, with tests there, instead of
-copying it into the wrapper. In particular, `DeviceChange` uses a flattened
+Use the two-phase helpers being added to `agency-proto` in #1256:
+`Signed::<T>::signing_text` prepares the bytes, and `Signed::<T>::completed`
+verifies the signature before constructing the document. The wrapper must wait
+for those helpers before exposing prepare/finish; it must not duplicate document
+assembly or hold open `Signed::sign_with`'s synchronous closure across a prompt.
+Keep necessary reusable validation in `agency-proto`, with tests there. In
+particular, `DeviceChange` uses a flattened
 operation: typed decoding alone is not proof that all unknown members were
 rejected. The boundary tests must cover unknown and duplicate members explicitly.
 
@@ -118,15 +123,32 @@ replacement key. Swift keeps its existing Secure Enclave and `DeviceSigner`
 boundary. [Android Keystore](https://developer.android.com/privacy-and-security/keystore)
 supports non-exportable keys and restrictions on their use.
 
-Report `hardware` only after checking the actual key: on API 31 and later,
-`KeyInfo.getSecurityLevel()` must identify a trusted environment or StrongBox;
-on earlier supported releases use `isInsideSecureHardware()`. Keystore alone is
-not proof of hardware custody. The recommendation is to require confirmed
-hardware for production enrollment and keep software signers in tests. Supporting
-software-only production keys needs a separate explicit policy; never call one
-`hardware` or `browser`. Custody is the approver's signed claim, not remote
-attestation by this wrapper.
-([KeyInfo reference](https://developer.android.com/reference/android/security/keystore/KeyInfo#getSecurityLevel()))
+Report `hardware` only after checking the actual key. On API 31 and later,
+`KeyInfo.getSecurityLevel()` accepts `SECURITY_LEVEL_TRUSTED_ENVIRONMENT`,
+`SECURITY_LEVEL_STRONGBOX`, and `SECURITY_LEVEL_UNKNOWN_SECURE`. The last value
+counts because Android guarantees at least trusted-environment security, even
+when the caller cannot identify its exact kind. Refuse `SECURITY_LEVEL_SOFTWARE`,
+`SECURITY_LEVEL_UNKNOWN`, and any unrecognized value. Earlier supported releases
+must return true from `isInsideSecureHardware()`.
+([KeyInfo reference](https://developer.android.com/reference/android/security/keystore/KeyInfo#getSecurityLevel()),
+[security levels](https://developer.android.com/reference/android/security/keystore/KeyProperties#SECURITY_LEVEL_UNKNOWN_SECURE))
+
+Also inspect the created key's authentication policy. A decision signer requires
+`isUserAuthenticationRequired()` and authentication for each use, with no reusable
+timeout window. Verify the actual per-use setting through
+`getUserAuthenticationValidityDurationSeconds()` (documented as `-1` for each
+use), plus the permitted authentication types where available; setting builder
+flags without checking the resulting key is insufficient. A key without this
+policy must not become a decision signer.
+([authentication policy](https://developer.android.com/reference/android/security/keystore/KeyInfo#getUserAuthenticationValidityDurationSeconds()))
+
+Production enrollment requires confirmed hardware; software signers stay in
+tests. The protocol has `hardware`, `browser` (non-extractable WebCrypto), and
+`file`. A software Keystore key fits none of these names and is refused for
+production enrollment. Agent messages require `hardware` by default under the
+team's `talk.custody` and never accept `file`; relabeling a software Keystore key
+does not make it eligible. Supporting it needs a separate policy. Custody is the
+approver's signed claim, not remote attestation by this wrapper.
 
 The adapter supplies an uncompressed SEC1 public point (`0x04`, x, y; 65 bytes),
 not an X.509 SubjectPublicKeyInfo blob. Rust encodes `p256:` plus padded standard
@@ -135,6 +157,12 @@ with SHA-256 over the complete signed text: do not prehash it and then pass that
 digest to `SHA256withECDSA`. Convert the platform signature's DER form with a
 checked parser to the protocol's 64 bytes, `r || s`, before completion. Swift's
 raw signature takes the same completion path. Both forms of `s` remain accepted.
+
+Conversion tests cover a required leading `0x00` on a 33-byte positive DER
+integer, and integers shorter than 32 bytes that need left-padding. Refuse
+negative or non-minimal integers, more than 32 significant bytes, wrong tags or
+lengths, and trailing bytes. Completion also rejects invalid scalar values such
+as zero or values outside the P-256 order; conversion is not signature verification.
 
 Keep access credentials and write tokens in the client transport/storage layer.
 They are unrelated to a device signature and never enter the Rust interface.
@@ -176,7 +204,10 @@ libraries for the supported ABIs (initial candidates: `arm64-v8a` and `x86_64`).
 Pin the Rust crate, binding generator, JNA, Gradle, Kotlin, JDK, SDK, and NDK
 versions. Build the library and bindings from the same revision. Check loading
 with release shrinking as well as debug builds; a Linux JVM test does not check
-the APK. Measure clean-build disk use, APK size, and library load time.
+the APK. Compare matching release APKs with and without the facade, including
+JNA and generated bindings, using identical ABI and shrinking settings. Record
+both per-ABI and combined size, clean-build disk use, build time, and library load
+time. The fallback threshold is about 5 MB of added APK size.
 
 Native dependencies, including JNA, must satisfy Android's 16 KB page-size and
 packaging requirements. The official guide describes both library alignment and
@@ -211,8 +242,12 @@ Implementation review requires these checks through the actual language binding:
   protocol signs the body and kind, not the outer `signer` field; the node checks
   the signer against the member's devices.
 - Android Keystore integration covers presence cancellation, key invalidation,
-  custody detection, and DER/raw conversion. JVM software tests cannot establish
-  hardware custody or exercise a real presence prompt.
+  every security-level result, authentication policy, and the DER/raw cases
+  above. JVM software tests cannot establish hardware custody or exercise a real
+  presence prompt.
+- The exported wrapper surface contains no private-key generation or signing
+  operation from `AccountKey`, and errors use fixed variants that cannot echo
+  input. Prepare/finish delegates to the tested two-phase helpers in `agency-proto`.
 - The inbox decodes current and earlier response fixtures, keeps unknown enum
   values safe, uses `mine` directly, and shows read failures without fake counts.
 
