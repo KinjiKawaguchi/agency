@@ -26,6 +26,8 @@ struct InboxCard: View {
     var words = ""
     /// How many replies the owner has not seen.
     var unreadReplies = 0
+    /// The request is the one that is open beside the list.
+    var isSelected = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -52,8 +54,9 @@ struct InboxCard: View {
             // Whom it is answered for has a line of its own, whole: the label is the owner's own text and may be long.
             if let line = InboxCardWords.answerLine(of: item) { Text(line).font(.footnote.weight(.semibold)).wrapping() }
         }
-        .card()
+        .card(selected: isSelected)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityValue(unreadReplies > 0 ? Ja.Inbox.newReplyMark : "")
     }
 

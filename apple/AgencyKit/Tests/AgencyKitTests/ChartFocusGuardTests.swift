@@ -65,7 +65,17 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", ".accessibilityValue(unreadReplies > 0 ? Ja.Inbox.newReplyMark : \"\")", "a screen reader is told of a new reply, as the dot tells the eye"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "if let line = InboxCardWords.answerLine(of: item) {", "a card says whom the viewer answers for, when it is a seat or an outside party"),
         ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".onChange(of: orgToOpen, initial: true) { _, org in guard let org else { return } orgToOpen = nil page = .evaluation Task { await evaluation.open(org: org) } }", "the results open the evaluation on the org a link asked for, once, in a task of their own that clearing the route does not cancel"),
-        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if store.hasAnswer && store.scope(scope) != .reading {", "a desk asked for one team draws its loading state, not another team's requests, until that team is known"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "private var isRead: Bool { store.hasAnswer && store.scope(scope) != .reading }", "a desk asked for one team draws its loading state, not another team's requests, until that team is known"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if isRead { pile(part: .all) } else if isLoading { InboxSkeleton() }", "one column draws the inbox, or its loading state"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact)", "the layout follows the width the desk has and its size class, not the device"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if layout.isSplit { split(layout) } else { phone }", "a wide window has the list beside the open request"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "itemID: id, layout: layout, onMoveOn: moveOn", "the open request knows whether the box to decide has a column of its own"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "private func moveOn(to next: String?) { open.select(next) }", "a decision that is kept opens the next request, in one column and in a wide layout alike"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) }))", "the stack is derived from the one open request, so a change of width carries it over"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "open.select(id) openItemID = nil", "a link opens the request in the one state, and is taken"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "open.keep(among: items)", "what is open is let go of when it leaves the inbox"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "Button { selection.wrappedValue = item.id } label: { card }", "a card of the list beside the open request opens that request"),
+        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if layout.hasBoxColumn, let item = store.item(itemID) { columns(item) }", "the widest layout has the box to decide in a column of its own"),
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationScreen.swift", "notice: store.missingOrgNotice,", "the evaluation says that an org it was asked for is not the account's"),
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationContent.swift", "if let notice { Text(notice)", "and draws what it says"),
         ("Shared/Shell/ShellScreen.swift", "onOpenDesk: { model.router.tab = .desk }", "the requests are the desk"),
@@ -75,6 +85,7 @@ struct ChartFocusGuardTests {
     /// Lines that must not come back: a task keyed by the route it clears is cancelled by the clearing.
     static let forbidden: [(file: String, code: String, why: String)] = [
         ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".task(id: orgToOpen)", "the route is cleared inside the task, which changes its id and cancels the read half-way"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "@State private var path", "the open request is one value (`open`); a stack of its own would disagree with the list beside it after a change of width"),
     ]
 
     static func found(in files: [String: String]) -> [String] {
