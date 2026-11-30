@@ -1,0 +1,47 @@
+import Foundation
+
+extension Ja {
+    /// The settings: four headings and a row for each screen, from the owner's settings design (the web's are the same names).
+    public enum Settings {
+        public static let title = "設定"
+
+        // The headings
+        public static let security = "セキュリティ"
+        public static let connections = "つながり"
+        public static let notifications = "通知"
+        public static let display = "表示"
+
+        // The rows
+        public static func title(of row: SettingsRow) -> String {
+            switch row {
+            case .devices: "署名に使うブラウザとアプリ"
+            case .confirm: Ja.InboxItem.confirmRow
+            case .node: "ホームノード"
+            case .speed: "ノードの応答速度"
+            case .notice: "通知とウィジェット"
+            }
+        }
+
+        /// The sentence under the title of a screen.
+        public static func lead(of row: SettingsRow) -> String {
+            switch row {
+            case .devices: "この名前のブラウザとアプリが、あなたの決定に署名できます。"
+            case .confirm: "決定に署名する前に、確認の画面を出すかどうかです。"
+            case .node: "あなた専用の窓口です。チームとのやりとりは、すべてここを通ります。"
+            case .speed: "ノードが測った速さと、この画面が測った速さです。"
+            case .notice: "あなたを待っているリクエストを、知らせる方法です。"
+            }
+        }
+
+        // The values at the right of a row
+        public static func devicesCount(_ count: Int) -> String { "\(count) つ" }
+        public static let on = "オン"
+        public static let off = "オフ"
+
+        // The confirmation's screen
+        public static let confirmSwitch = "決める前に、確認の画面を出す"
+        public static let confirmShown = "「決める」を押すと、確認の画面が出ます。"
+        public static let confirmHidden = "「決める」を押した瞬間に、署名して送ります。"
+        public static let confirmHint = "署名のあとは取り消せません。インボックスで確認の画面の「次回から表示しない」を入れると、ここがオフになります。"
+    }
+}

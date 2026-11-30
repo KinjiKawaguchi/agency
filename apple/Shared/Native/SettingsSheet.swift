@@ -4,45 +4,32 @@ import AgencyUI
 import AgencyWidget
 import SwiftUI
 
-/// The home nodes (switch, add, forget), what the app tells the owner, and the way to leave this one.
+/// The settings: a list of rows under four headings, and the screen of the row that is open (`SettingsScreen` arranges them by the width). What each screen holds is what only
+/// the app has: the home nodes, the key, what it tells the owner, the widgets.
 struct SettingsSheet: View {
     let homeNode: HomeNodeURL
     let nodes: any HomeNodeSwitching
     let notifications: NotificationPreferencesStore
     let confirmation: DecisionConfirmation
     let widgets: WidgetPreferencesStore
+    let devices: DevicesStore?
+    let nodeSpeed: NodeSpeedStore?
     let nodeSendsPushKinds: Bool?
     let pushKinds: [PushKind]
     let onSwitchHomeNode: (HomeNodeURL) -> Void
     let onStopPush: (HomeNodeURL) async -> Bool
     let onChangeHomeNode: () -> Void
     let onResetKey: () -> Void
+    /// Closes the settings and opens the list of the devices that can sign.
+    let onOpenDevices: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var confirmsReset = false
     @State private var isStoppingPush = false
     @State private var cannotStopPush = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                HomeNodeSwitcherSections(homeNode: homeNode, nodes: nodes, onSwitch: onSwitchHomeNode, onStopPush: onStopPush)
-                NotificationSettingsSections(store: notifications, nodeSendsKinds: nodeSendsPushKinds, pushKinds: pushKinds)
-                confirmationSection
-                widgetSection
-                Section(footer: Text(Ja.Key.resetExplain(.platform))) {
-                    Button(Ja.Device.reset, role: .destructive) { confirmsReset = true }
-                }
-                Section {
-                    Button(Ja.Desk.changeNode, role: .destructive, action: leave).disabled(isStoppingPush)
-                }
-            }
-            .navigationTitle(Ja.Desk.settings)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button(Ja.Desk.close) { dismiss() } }
-            }
+        SettingsScreen(values: values, onClose: { dismiss() }) { row in
+            detail(row)
         }
         .confirmationDialog(Ja.Device.reset, isPresented: $confirmsReset, titleVisibility: .visible) {
             Button(Ja.Device.resetConfirm, role: .destructive, action: onResetKey)
@@ -55,7 +42,81 @@ struct SettingsSheet: View {
         } message: {
             Text(Ja.HomeNodes.stopFailed(homeNode.host))
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+    }
+
+    private var values: SettingsValues {
+        SettingsValues(
+            deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
+            isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host
+        )
+    }
+
+    // MARK: The screen of a row
+
+    @ViewBuilder
+    private func detail(_ row: SettingsRow) -> some View {
+        switch row {
+        case .devices: devicesScreen
+        case .confirm: confirmScreen
+        case .node: nodeScreen
+        case .speed: speedScreen
+        case .notice: noticeScreen
+        }
+    }
+
+    /// The devices that can sign are the devices screen's: this opens it. The key of this device can be made again from here.
+    private var devicesScreen: some View {
+        Form {
+            Section { SettingsHead(.devices) }
+            Section { Button(Ja.Tabs.devices, action: onOpenDevices) }
+            Section(footer: Text(Ja.Key.resetExplain(.platform))) {
+                Button(Ja.Device.reset, role: .destructive) { confirmsReset = true }
+            }
+        }
+    }
+
+    /// The same value as the confirmation's own "次回から、この確認を表示しない".
+    private var confirmScreen: some View {
+        Form {
+            Section { SettingsHead(.confirm) }
+            Section(footer: Text(Ja.Settings.confirmHint)) {
+                Toggle(isOn: Binding(get: { confirmation.isRequired }, set: { confirmation.set(isRequired: $0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Ja.Settings.confirmSwitch)
+                        Text(confirmation.isRequired ? Ja.Settings.confirmShown : Ja.Settings.confirmHidden).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private var nodeScreen: some View {
+        Form {
+            Section { SettingsHead(.node) }
+            HomeNodeSwitcherSections(homeNode: homeNode, nodes: nodes, onSwitch: onSwitchHomeNode, onStopPush: onStopPush)
+            Section {
+                Button(Ja.Desk.changeNode, role: .destructive, action: leave).disabled(isStoppingPush)
+            }
+        }
+    }
+
+    private var speedScreen: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                SettingsHead(.speed)
+                if let nodeSpeed { NodeSpeedSection(store: nodeSpeed) }
+            }
+            .padding(16)
+        }
+    }
+
+    private var noticeScreen: some View {
+        Form {
+            Section { SettingsHead(.notice) }
+            NotificationSettingsSections(store: notifications, nodeSendsKinds: nodeSendsPushKinds, pushKinds: pushKinds)
+            widgetSection
+        }
     }
 
     /// Leaving tells the node to stop its notifications first, while the sign-in still works; when it cannot be told, the
