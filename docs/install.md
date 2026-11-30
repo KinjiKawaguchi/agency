@@ -861,6 +861,7 @@ An agent of a team on this node can ask you things, read your answers, and answe
   - `ask_owner`: a question or a proposal to you, or to the person that `to` names.
   - `my_requests`: its requests, with your answers in their threads, and your messages to it.
   - `reply`: a reply in the thread of its own request.
+  - `close_request`: closes its own request once it has acted on your answer, with a note of what it did.
   - `directory`: whom to ask about what.
   - `talk_reply`: an answer to your message.
 

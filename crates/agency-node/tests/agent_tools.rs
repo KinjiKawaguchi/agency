@@ -584,3 +584,66 @@ async fn only_requests_that_wait_for_an_answer_count_toward_the_limit() {
         "an answered request waits no more: {said}"
     );
 }
+
+fn closes(memory: &Memory) -> usize {
+    let state = memory.lock().unwrap();
+    state
+        .agent_calls
+        .iter()
+        .filter(|(op, _)| op == "close")
+        .count()
+}
+
+#[tokio::test]
+async fn an_agent_closes_its_answered_request_and_it_leaves_my_requests() {
+    let (alice, memory) = team().await;
+    let (_, asked) = ask(&alice, "backend", question("May I merge?")).await;
+    let request = asked["id"].as_str().unwrap().to_owned();
+    answered(&memory, &request, "Yes.", None).await;
+    let closing = json!({ "request": request, "note": "Merged as #12." });
+    let (status, said) = send(&alice, "backend", "close", closing).await;
+    assert_eq!((status, said), (StatusCode::OK, json!({})));
+    assert!(
+        listed(&alice, "backend", &request).await.is_none(),
+        "closed"
+    );
+    assert_eq!(closes(&memory), 1);
+}
+
+#[tokio::test]
+async fn an_agent_closes_none_of_anothers_requests_and_none_that_still_waits() {
+    let (alice, memory) = team().await;
+    let (_, theirs) = ask(&alice, "frontend", question("Theirs")).await;
+    answered(&memory, theirs["id"].as_str().unwrap(), "Yes.", None).await;
+    let (status, _) = send(
+        &alice,
+        "backend",
+        "close",
+        json!({ "request": theirs["id"] }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        closes(&memory),
+        0,
+        "the runtime was never run for another's request"
+    );
+
+    let (_, mine) = ask(&alice, "backend", question("Mine")).await;
+    let (status, said) = send(&alice, "backend", "close", json!({ "request": mine["id"] })).await;
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "it still waits for the owner: {said}"
+    );
+    let (status, _) = send(&alice, "backend", "close", json!({ "request": "r-404" })).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let bell = json!({ "request": mine["id"], "note": "ring\u{7}" });
+    let (status, _) = send(&alice, "backend", "close", bell).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        closes(&memory),
+        1,
+        "only the request that waits reached the runtime"
+    );
+}

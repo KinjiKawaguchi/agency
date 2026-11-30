@@ -1,8 +1,8 @@
-//! The five tools of `agency mcp`, each said in words an agent reads to know when to use it, and each one call to the
+//! The tools of `agency mcp`, each said in words an agent reads to know when to use it, and each one call to the
 //! node's agent routes. What the node refuses comes back as a tool error with the node's status and reason.
 use super::node_calls::{path_segment, Answer, NodeCalls};
 use super::Agent;
-use agency_proto::agent_tools::{AgentReply, AgentTalkReply, Ask};
+use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
 use serde_json::{json, Map, Value};
 
 const ASK_OWNER: &str = "ask_owner";
@@ -10,6 +10,7 @@ const MY_REQUESTS: &str = "my_requests";
 const REPLY: &str = "reply";
 const DIRECTORY: &str = "directory";
 const TALK_REPLY: &str = "talk_reply";
+const CLOSE_REQUEST: &str = "close_request";
 
 fn option_schema() -> Value {
     json!({
@@ -76,6 +77,21 @@ fn directory() -> Value {
     })
 }
 
+fn close_request() -> Value {
+    json!({
+        "name": CLOSE_REQUEST,
+        "description": "Close one of your own requests once you have acted on its answer, with a short note of what you did. Do it as soon as the answer has been used, so that the request leaves my_requests and the team is not reminded of it again. Only an answered request closes: one that still waits for the person's answer is refused.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "request": { "type": "string", "description": "The request's id, as my_requests gives it" },
+                "note": { "type": "string", "description": "What you did with the answer, in a line or a few, up to 4000 characters" }
+            },
+            "required": ["request"]
+        }
+    })
+}
+
 fn talk_reply() -> Value {
     json!({
         "name": TALK_REPLY,
@@ -98,6 +114,7 @@ pub fn list() -> Vec<Value> {
         my_requests(),
         reply(),
         directory(),
+        close_request(),
         talk_reply(),
     ]
 }
@@ -155,6 +172,7 @@ pub async fn call<N: NodeCalls>(agent: &Agent, node: &N, params: &Value) -> Valu
             shown,
         )),
         TALK_REPLY => answer_message(node, &base, given).await,
+        CLOSE_REQUEST => close(node, &base, given).await,
         _ => Err(said(format!("There is no tool {name}."), true)),
     };
     result.unwrap_or_else(|refused| refused)
@@ -171,6 +189,15 @@ async fn ask<N: NodeCalls>(node: &N, base: &str, given: Value) -> Result<Value, 
     Ok(answered(answer, |body| {
         let id = body.get("id").and_then(Value::as_str).unwrap_or("?");
         format!("Filed request {id}. Its answer will be in its thread in my_requests.")
+    }))
+}
+
+async fn close<N: NodeCalls>(node: &N, base: &str, given: Value) -> Result<Value, Value> {
+    let close: AgentClose = arguments(given, "a closing")?;
+    let body = serde_json::to_value(&close).unwrap_or_default();
+    let answer = node.post(&format!("{base}/close"), body).await;
+    Ok(answered(answer, |_| {
+        format!("Closed request {}.", close.request)
     }))
 }
 

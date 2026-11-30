@@ -11,7 +11,8 @@ use agency_core::talk_check::TalkSetup;
 use agency_core::views::check_view;
 use agency_proto::activity::{Activity, MAX_LIMIT};
 use agency_proto::agent_tools::{
-    AgentReply, AgentTalkReply, Ask, Asked, TalkReplied, ASK_OP, REPLY_OP, TALK_REPLY_OP,
+    AgentClose, AgentReply, AgentTalkReply, Ask, Asked, TalkReplied, ASK_OP, CLOSE_OP, REPLY_OP,
+    TALK_REPLY_OP,
 };
 use agency_proto::clock;
 use agency_proto::conversation::{ConversationFeed, RuntimeMessage, MAX_FEED_LIMIT};
@@ -714,6 +715,23 @@ impl TeamRuntime for CommandRuntime {
             text: reply.text,
         };
         self.agent_write::<Decided>(team, REPLY_OP, call_with)
+            .await
+            .map(|_| ())
+    }
+
+    /// Called only if the runtime listed `close` in `describe`; otherwise 404 without running the command.
+    async fn close(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        close: AgentClose,
+    ) -> Result<(), RuntimeError> {
+        let call_with = RuntimeCall::Close {
+            request: close.request,
+            from: from.to_owned(),
+            note: close.note,
+        };
+        self.agent_write::<Decided>(team, CLOSE_OP, call_with)
             .await
             .map(|_| ())
     }
