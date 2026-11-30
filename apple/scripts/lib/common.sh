@@ -27,6 +27,22 @@ exit_if_problems() {
   exit 1
 }
 
+# Prints the value of MARKETING_VERSION in a project.yml: as release-please writes it (bare), or in double or single
+# quotes, without a trailing comment. Prints nothing when the file does not set it.
+read_marketing_version() {
+  awk '
+    /^[[:space:]]*MARKETING_VERSION:/ {
+      value = $0
+      sub(/^[^:]*:[[:space:]]*/, "", value)
+      sub(/[[:space:]]+#.*$/, "", value)
+      sub(/[[:space:]]+$/, "", value)
+      gsub(/^["\047]|["\047]$/, "", value)
+      print value
+      exit
+    }
+  ' "$1" 2> /dev/null || true
+}
+
 # Prints the value of KEY in an .xcconfig file: the text after "=", without a trailing comment.
 # Prints nothing when the file does not set it.
 xcconfig_value() {

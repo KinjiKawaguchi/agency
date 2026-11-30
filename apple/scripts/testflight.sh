@@ -59,7 +59,7 @@ exit_if_problems
 # Where the build comes from. Outside a git checkout, or without a tag, these say so.
 BUILD_COMMIT=$(git -C "$REPOSITORY_ROOT" rev-parse --short=12 HEAD 2> /dev/null || echo unknown)
 BUILD_DESCRIBE=$(git -C "$REPOSITORY_ROOT" describe --tags --match 'apple-v*' --long --dirty --always --abbrev=12 2> /dev/null || echo unknown)
-MARKETING_VERSION=$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' "$APPLE_DIR/project.yml" 2> /dev/null | head -n 1 || true)
+MARKETING_VERSION=$(read_marketing_version "$APPLE_DIR/project.yml")
 case "$BUILD_DESCRIBE" in
   *-dirty) printf 'Warning: the working tree has uncommitted changes; this build is recorded as %s.\n' "$BUILD_DESCRIBE" ;;
 esac

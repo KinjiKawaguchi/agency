@@ -395,6 +395,29 @@ echo changed >> "$ROOT/apple/project.yml"
 run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611260901
 check "a working tree with changes is built, and says so" contains "$OUTPUT" "uncommitted changes; this build is recorded as apple-v0.4.2-1-g$COMMIT-dirty"
 check "and the record says -dirty" contains "$(tail -n 1 "$ROOT/apple/uploads.log")" "apple-v0.4.2-1-g$COMMIT-dirty"
+# The version is read from the line as release-please writes it (bare), and from the quoted forms, by both scripts. Each form has a repository of its own,
+# and the record is the last line of its uploads.log.
+VERSION_FORMS=('0.3.7' '"0.3.7"' "'0.3.7'" '0.3.7 # kept by release-please')
+FORM_NUMBER=0
+for FORM in "${VERSION_FORMS[@]}"; do
+  FORM_NUMBER=$((FORM_NUMBER + 1))
+  PROJECT_YML=$(printf 'settings:\n  base:\n    MARKETING_VERSION: %s\n    CURRENT_PROJECT_VERSION: '"'"'1'"'"'\n' "$FORM")
+  ROOT=$(new_repository "tf-version-$FORM_NUMBER")
+  printf '%s\n' "$PROJECT_YML" > "$ROOT/apple/project.yml"
+  run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611300900
+  check "an upload is recorded with the version when project.yml has $FORM" \
+    contains "$(tail -n 1 "$ROOT/apple/uploads.log")" "platform ios"$'\t'"version 0.3.7"$'\t'"commit"
+  ROOT=$(new_repository "reg-version-$FORM_NUMBER")
+  printf '%s\n' "$PROJECT_YML" > "$ROOT/apple/project.yml"
+  printf '%s' "$APP_RECORD" > "$ROOT/../fake/apps.json"
+  run_script "$ROOT" register-bundle-id.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" ADD_MACOS_PLATFORM=1
+  check "the macOS version of the app record is the app's own when project.yml has $FORM" \
+    contains "$(grep '^POST .*/v1/appStoreVersions' "$ROOT/../fake/log")" '"versionString":"0.3.7"'
+done
+check "the reader takes the first MARKETING_VERSION and nothing after it" \
+  [ "$(printf 'a:\n  MARKETING_VERSION: 1.2.3\n  MARKETING_VERSION: 9.9.9\n' | read_marketing_version /dev/stdin)" = "1.2.3" ]
+check "the reader prints nothing for a file without it" [ -z "$(printf 'a: 1\n' | read_marketing_version /dev/stdin)" ]
+check "the reader prints nothing for a file that is not there" [ -z "$(read_marketing_version "$WORK/none.yml")" ]
 ROOT=$(new_repository tf-failed-upload)
 run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" FAKE_FAIL=export
 check "an upload that failed is not recorded" [ ! -e "$ROOT/apple/uploads.log" ]
