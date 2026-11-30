@@ -123,6 +123,40 @@ fn memory_time() -> Timestamp {
     Timestamp::parse("2026-01-01T00:00:00Z").expect("a valid time")
 }
 
+/// The entry of the conversation feed a `talkReply` makes, as a harness puts it there for the node to read back: a
+/// `reply` answering the message, or a `held` one with no text. Only for a message this runtime was handed, whose
+/// writer it knows; it comes after the feed's last entry.
+fn talk_reply_entry(
+    state: &MemoryRuntimeState,
+    from: &str,
+    reply: &AgentTalkReply,
+    held: bool,
+) -> Option<agency_proto::conversation::ConversationEntry> {
+    use agency_proto::conversation::{ConversationEntry, ConversationEntryKind};
+    let message = state
+        .messages
+        .iter()
+        .find(|message| message.signed.body.id == reply.in_reply_to)?;
+    let at = state
+        .conversation
+        .last()
+        .map_or_else(memory_time, |last| last.at.clone());
+    Some(ConversationEntry {
+        id: format!("talk-reply-{}", state.conversation.len() + 1),
+        at,
+        kind: if held {
+            ConversationEntryKind::Held
+        } else {
+            ConversationEntryKind::Reply
+        },
+        member: message.by.clone(),
+        participant: from.to_owned(),
+        message: None,
+        in_reply_to: vec![reply.in_reply_to.clone()],
+        text: (!held).then(|| reply.text.clone()),
+    })
+}
+
 /// Whether the agent ops are taken: a runtime that lists none answers 404, and a set refusal is answered instead.
 fn agent_op_allowed(state: &MemoryRuntimeState, op: &str) -> Result<(), RuntimeError> {
     if state.takes_no_agent_ops {
@@ -290,6 +324,9 @@ impl TeamRuntime for MemoryRuntime {
         state.agent_calls.push((TALK_REPLY_OP.into(), from.into()));
         agent_op_allowed(&state, TALK_REPLY_OP)?;
         let held = state.holds_talk_replies;
+        if let Some(entry) = talk_reply_entry(&state, from, &reply, held) {
+            state.conversation.push(entry);
+        }
         state
             .talk_replies
             .push((reply.in_reply_to, from.to_owned(), reply.text));
