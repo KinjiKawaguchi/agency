@@ -13,6 +13,8 @@ pub const MAX_SOURCES: usize = 32;
 pub const MAX_LABEL_CHARS: usize = 80;
 /// The release a node names in its `about` is cut to this many characters.
 pub const MAX_RELEASE_CHARS: usize = 40;
+/// A window's `utilization` (a percent) is shown as at most this.
+pub const MAX_UTILIZATION: u32 = 1000;
 
 /// A node's answer to `GET /fed/v1/orgs/{org}/funding` as it is parsed here: `NodeFunding`, with each source's `id`
 /// and `account` left as text until they are checked.
@@ -57,12 +59,30 @@ fn shown_source(source: PeerSource) -> Option<Shown> {
             id,
             label: cut(&printable(&source.label)),
             kind: source.kind,
-            windows: source.windows,
+            windows: shown_windows(source.windows),
             read_at: source.read_at,
             same_as: vec![],
         },
         account,
     })
+}
+
+/// The windows of a peer's source that may be shown: those whose length is their name's, the first of each name (so at
+/// most one a name), each with its utilization at most `MAX_UTILIZATION`.
+fn shown_windows(windows: Vec<UsageWindow>) -> Vec<UsageWindow> {
+    let fitting = windows
+        .into_iter()
+        .filter(|window| window.length_hours == window.name.length_hours());
+    let mut shown: Vec<UsageWindow> = Vec::new();
+    for window in fitting {
+        if shown.iter().all(|one| one.name != window.name) {
+            shown.push(UsageWindow {
+                utilization: window.utilization.min(MAX_UTILIZATION),
+                ..window
+            });
+        }
+    }
+    shown
 }
 
 /// The home node's own sources, as `funding_for` gives them for its own key.
@@ -93,6 +113,7 @@ fn cut(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agency_proto::client::UsageWindowName;
     use serde_json::json;
 
     const ACCOUNT: &str = "591cc289b6f440ea8f828655ac850633";
@@ -134,6 +155,44 @@ mod tests {
         ]);
         let accounts: Vec<Option<&str>> = shown.iter().map(|one| one.account.as_deref()).collect();
         assert_eq!(accounts, [Some(ACCOUNT), None, None]);
+    }
+
+    fn window(name: &str, length_hours: u32, utilization: u32) -> serde_json::Value {
+        json!({"name": name, "lengthHours": length_hours, "utilization": utilization, "resetsAt": "2026-11-24T15:00:00Z"})
+    }
+
+    #[test]
+    fn a_source_shows_one_window_a_name_of_its_names_length_and_a_capped_utilization() {
+        let mut many = vec![window("fiveHour", 999, 1)];
+        many.extend((0..100).map(|at| {
+            window(
+                if at % 2 == 0 { "fiveHour" } else { "sevenDay" },
+                if at % 2 == 0 { 5 } else { 168 },
+                at,
+            )
+        }));
+        many.push(window("sevenDay", 168, 5_000_000));
+        let mut sent = source("claude", "Claude", None);
+        sent["windows"] = json!(many);
+        let shown = &parsed(vec![sent])[0].card.windows;
+        let seen: Vec<(UsageWindowName, u32, u32)> = shown
+            .iter()
+            .map(|one| (one.name, one.length_hours, one.utilization))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                (UsageWindowName::FiveHour, 5, 0),
+                (UsageWindowName::SevenDay, 168, 1)
+            ],
+            "the window of the wrong length is dropped, and only the first of each name stays"
+        );
+        let mut huge = source("claude", "Claude", None);
+        huge["windows"] = json!([window("sevenDay", 168, 5_000_000)]);
+        assert_eq!(
+            parsed(vec![huge])[0].card.windows[0].utilization,
+            MAX_UTILIZATION
+        );
     }
 
     #[test]

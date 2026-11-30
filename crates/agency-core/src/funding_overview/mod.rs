@@ -23,7 +23,7 @@ use agency_proto::funding_overview::{
 };
 use agency_proto::Id;
 use peer_words::{shown_of_home, shown_of_peer, shown_release, Shown};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// The most reads one refresh makes of other nodes, counting each org a node is tried in.
 pub const MAX_READS: usize = 16;
@@ -133,28 +133,32 @@ fn label_of(config: &crate::config::NodeConfig, origin: &str) -> String {
     }
 }
 
-/// The other nodes of the account's orgs, each with the orgs it shares with this node, by origin.
-fn peers(node: &Node) -> BTreeMap<String, BTreeSet<Id>> {
+/// The orgs a node shares with this node, each with the node's origin as that org's definition writes it.
+type Spellings = BTreeMap<Id, String>;
+
+/// The other nodes of the account's orgs, by their origin as the node writes it (`home_node_origin`), so that two
+/// spellings of one node (the letter case of its host, a default port) are one node, read once.
+fn peers(node: &Node) -> BTreeMap<String, Spellings> {
     let account = node.account();
-    let mut shared: BTreeMap<String, BTreeSet<Id>> = BTreeMap::new();
+    let mut shared: BTreeMap<String, Spellings> = BTreeMap::new();
     for doc in node.store().orgs() {
         if doc.body.member(&account).is_none() {
             continue;
         }
         for origin in peer_origins(node, &doc.body) {
-            shared
-                .entry(origin)
-                .or_default()
-                .insert(doc.body.org.clone());
+            let written = home_node_origin(&origin).unwrap_or_else(|| origin.clone());
+            let orgs = shared.entry(written).or_default();
+            orgs.insert(doc.body.org.clone(), origin);
         }
     }
     shared
 }
 
-/// A node still to be read, and the shared orgs it has not been tried in yet, in id order.
+/// A node still to be read, and the shared orgs it has not been tried in yet, in id order, each with the node's origin
+/// as that org writes it (what this node kept of the node in that org is kept under it).
 struct ToRead {
     origin: String,
-    orgs: Vec<Id>,
+    orgs: Vec<(Id, String)>,
 }
 
 /// Reads each other node that offers its funding in the orgs it shares with this node, in id order, until one answer
@@ -164,7 +168,7 @@ async fn read_peers(node: &Node) -> Vec<(String, Outcome)> {
     let mut done: BTreeMap<String, Outcome> = BTreeMap::new();
     let mut waiting = Vec::new();
     for (origin, orgs) in peers(node) {
-        match offered(node, &origin, &orgs) {
+        match offered(node, &orgs) {
             Ok(()) => waiting.push(ToRead {
                 origin,
                 orgs: orgs.into_iter().collect(),
@@ -183,7 +187,7 @@ async fn read_peers(node: &Node) -> Vec<(String, Outcome)> {
         budget -= waiting.len();
         let reads = waiting
             .iter()
-            .map(|one| read_in(node, &one.orgs[0], &one.origin));
+            .map(|one| read_in(node, &one.orgs[0].0, &one.orgs[0].1));
         let answers = futures_util::future::join_all(reads).await;
         let mut next = Vec::new();
         for (mut one, answer) in waiting.into_iter().zip(answers) {
@@ -205,12 +209,12 @@ async fn read_peers(node: &Node) -> Vec<(String, Outcome)> {
     done.into_iter().collect()
 }
 
-/// Whether the node at `origin` is asked: it lists `fundingReads` in what this node kept of it in any shared org. The
-/// state it shows when it is not.
-fn offered(node: &Node, origin: &str, orgs: &BTreeSet<Id>) -> Result<(), NodeFundingState> {
+/// Whether a node is asked: it lists `fundingReads` in what this node kept of it in any shared org. The state it shows
+/// when it is not.
+fn offered(node: &Node, orgs: &Spellings) -> Result<(), NodeFundingState> {
     let supports: Vec<Support> = orgs
         .iter()
-        .map(|org| support_of_peer(node, org, origin, Capability::FundingReads))
+        .map(|(org, origin)| support_of_peer(node, org, origin, Capability::FundingReads))
         .collect();
     if supports.contains(&Support::Listed) {
         return Ok(());

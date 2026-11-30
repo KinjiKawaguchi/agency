@@ -278,3 +278,22 @@ async fn the_home_nodes_own_source_and_a_peers_source_of_one_account_are_the_sam
         "the value stays on the home node"
     );
 }
+
+#[tokio::test]
+async fn two_spellings_of_one_node_are_one_node_read_once() {
+    let home = node("alice", memory_runtime().0).await;
+    orgs::create(&home.node, id("acme"), "Acme".into()).unwrap();
+    orgs::create(&home.node, id("beta"), "Beta".into()).unwrap();
+    let reads = Arc::new(AtomicUsize::new(0));
+    let fake = fake_node(&[], reads.clone()).await;
+    let port = fake.rsplit(':').next().unwrap();
+    let lower = format!("http://localhost:{port}");
+    let upper = format!("http://LOCALHOST:{port}");
+    place_on(&home, "acme", "a", &lower, true);
+    place_on(&home, "beta", "b", &upper, true);
+    let answer = overview(&home).await;
+    let shown = states(&answer);
+    assert_eq!(shown.keys().collect::<Vec<_>>(), [&lower], "{answer}");
+    assert_eq!(shown[&lower]["state"], "read", "{answer}");
+    assert_eq!(reads.load(Ordering::SeqCst), 1);
+}
