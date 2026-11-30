@@ -7,10 +7,7 @@ export function ConfirmBeforeCard() {
   const text = t.desk.inbox.settings
   const isOn = useConfirmBefore()
   return (
-    <section className="device-card" aria-labelledby="confirm-before">
-      <h2 className="sub-head" id="confirm-before">
-        {text.title}
-      </h2>
+    <section className="device-card">
       <label className="inbox-skip">
         <input type="checkbox" role="switch" checked={isOn} onChange={(event) => setConfirmBefore(event.target.checked)} />
         <span>

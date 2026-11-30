@@ -125,7 +125,7 @@ test('asks before it signs: a confirmation says what is sent, can be cancelled, 
   await decisionsTaken(page, request)
   expect(await page.evaluate(() => window.localStorage.getItem('agency.inbox.confirmBefore'))).toBe('off')
   // The settings hold the same value, and turn it back on.
-  await page.goto('/devices')
+  await page.goto('/settings?item=confirm')
   const toggle = page.getByRole('switch', { name: /Ask for a confirmation before deciding/ })
   await expect(toggle).not.toBeChecked()
   await toggle.check()

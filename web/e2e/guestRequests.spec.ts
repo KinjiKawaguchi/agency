@@ -71,8 +71,8 @@ test('a guest decides a request and moves on, and every request is one of their 
   // The request leaves the pile and the next one opens at once; the kept decision is sent from the tray, with the routes a guest has.
   await expect(page.getByRole('option', { name: /Add a second frontend agent/ })).toHaveCount(0)
   await decisionsTaken(page, request)
-  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: /^Devices/ }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: /^Settings/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
 
   expect(asked.some((one) => one.method() === 'POST' && /\/envelopes$/.test(one.url())), 'the decision was sent').toBe(true)
   expect(asked.filter((one) => !isAllowed(one)).map(describe)).toEqual([])

@@ -49,7 +49,7 @@ export function Notices() {
     // A title leaves the page for the operating system's notification centre and lock screen only when the node, which has answered, does not hide titles: nothing is shown on a guess.
     const isTitleShown = me !== undefined && me.hidesTitles !== true
     const open = (target: NoticeTarget): void => void navigate(navigationOf(target))
-    for (const notice of noticesFor(next.events, { teams, devices: devices.data, decisions: decisions.data, conversations: read }, t, { onDevices: path === '/devices', onConversation: onScreen })) {
+    for (const notice of noticesFor(next.events, { teams, devices: devices.data, decisions: decisions.data, conversations: read }, t, { onDevices: path === '/devices' || path === '/settings', onConversation: onScreen })) {
       toast(notice.message, notice.tone)
       if (tellOs) showOsNotice(notice, t.app.name, open, { isTitleShown })
     }

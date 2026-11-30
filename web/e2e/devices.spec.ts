@@ -17,7 +17,7 @@ test.afterEach(() => {
 
 test('makes a key on first use, keeps the same one across reloads, and keeps it from being read out', async ({ page }) => {
   await page.goto('/desk')
-  await page.getByRole('link', { name: 'Devices' }).click()
+  await page.getByRole('link', { name: 'Settings' }).click()
   const code = page.getByLabel('Pairing code of this device')
   await expect(code).toHaveText(CODE)
   const first = await code.textContent()
@@ -89,7 +89,7 @@ test('confirms a second device from the first, by comparing codes', async ({ pag
   await expect(page.getByText(/This device is added\./)).toBeVisible()
 
   // A second browser profile is another device: its own IndexedDB, its own key.
-  const phoneContext = await browser.newContext({ baseURL: page.url().replace(/\/devices.*$/, '') })
+  const phoneContext = await browser.newContext({ baseURL: page.url().replace(/\/(devices|settings).*$/, '') })
   try {
     const phone = await phoneContext.newPage()
     const phoneCode = await askToBeAdded(phone, 'Phone')
@@ -120,7 +120,7 @@ test('tells the owner on another screen that a device asks to be added, and mark
     await askToBeAdded(await phoneContext.newPage(), 'Phone')
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
     await expect(page.getByText('Phone asks to be added as a device.')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Devices, 1 waiting to be approved' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Settings, 1 waiting to be approved' })).toBeVisible()
   } finally {
     await phoneContext.close()
   }
@@ -138,7 +138,7 @@ for (const view of VIEWS) {
     const shoot = (state: string, target: Page) =>
       target.screenshot({ path: `e2e-screenshots/devices-${state}-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
     await page.setViewportSize({ width: view.width, height: view.height })
-    await page.goto(`/devices?theme=${view.theme}`)
+    await page.goto(`/settings?item=browsers&theme=${view.theme}`)
     await expect(page.getByRole('button', { name: 'Add this device' })).toBeVisible()
     await shoot('not-added', page)
 
