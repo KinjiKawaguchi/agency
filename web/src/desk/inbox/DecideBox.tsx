@@ -15,6 +15,8 @@ interface DecideBoxProps {
   onChange: (change: Partial<Draft>) => void
   /** Sends what was picked and written as it is, or as a comment only (what was picked is left out). */
   onSend: (asComment: boolean) => void
+  /** Tells this box from another of the same request (the one in the sheet), whose controls must not share ids or radio names with it. */
+  idPrefix?: string
 }
 
 /** What the buttons of the box offer for a request, from its kind and what the viewer has picked and written. */
@@ -48,7 +50,8 @@ function CannotSign({ signing }: { signing: 'not-added' | 'unsupported' }) {
 }
 
 /** The box to decide: the options, the words to send with them or alone, and the buttons. It comes before the posts, and is the same wherever it is drawn. */
-export function DecideBox({ item, draft, isSending, signing, onChange, onSend }: DecideBoxProps) {
+// stand-in-ok(routing): no prefix is a box that is not the sheet's, which names its controls as they are
+export function DecideBox({ item, draft, isSending, signing, onChange, onSend, idPrefix = '' }: DecideBoxProps) {
   const { t } = useI18n()
   const text = t.desk.inbox.box
   const { options } = item.request
@@ -56,7 +59,7 @@ export function DecideBox({ item, draft, isSending, signing, onChange, onSend }:
   const chosen = options.find((option) => option.key === draft.choice)
   const verb = actions.primary === 'reply' ? text.reply : text.decide
   const primaryText = isSending ? t.desk.paper.sending : chosen === undefined ? verb : actions.primary === 'reply' ? text.replyWith(chosen.text) : text.decideWith(chosen.text)
-  const noteId = `note-${item.key}`
+  const noteId = `${idPrefix}note-${item.key}`
   const isQuestion = actions.primary === 'reply'
   return (
     <div className="inbox-box">
@@ -64,7 +67,7 @@ export function DecideBox({ item, draft, isSending, signing, onChange, onSend }:
         <div className="inbox-options" role="radiogroup" aria-label={text.options}>
           {options.map((option, index) => (
             <label key={option.key} className={`inbox-option${draft.choice === option.key ? ' is-picked' : ''}`}>
-              <input className="sr-only" type="radio" name={`choice-${item.key}`} value={option.key} checked={draft.choice === option.key} disabled={isSending} onChange={() => onChange({ choice: option.key })} />
+              <input className="sr-only" type="radio" name={`${idPrefix}choice-${item.key}`} value={option.key} checked={draft.choice === option.key} disabled={isSending} onChange={() => onChange({ choice: option.key })} />
               <span className="inbox-option-key" aria-hidden="true">
                 {index + 1}
               </span>
