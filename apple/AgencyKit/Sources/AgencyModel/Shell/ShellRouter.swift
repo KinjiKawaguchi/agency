@@ -11,6 +11,8 @@ public final class ShellRouter {
         // A screen the viewer does not have is not opened: a banner or a notification that leads there leads to the desk.
         didSet {
             if !availableTabs.contains(tab) { tab = .desk }
+            // A tapped reply that is waiting for the standing ends when the viewer, or a banner, goes to a screen meanwhile: a late answer does not take the app back.
+            endWaitingTap()
             // The desk shows only one team until the person goes to another screen, as the web's address drops it (`/desk` has no `team`).
             if tab != .desk { deskScope = nil }
         }
@@ -122,10 +124,22 @@ public final class ShellRouter {
     /// A tapped reply is waiting for the node to say what the viewer is.
     @ObservationIgnored private var isOrganizationWaiting = false
 
+    /// The viewer went to a screen while the tap waited: nothing is kept for a screen they did not ask for.
+    private func endWaitingTap() {
+        guard isOrganizationWaiting else { return }
+        isOrganizationWaiting = false
+        openConversation = nil
+    }
+
     private func settleStanding() {
         if isOrganizationWaiting, standing != .loading {
             isOrganizationWaiting = false
-            if availableTabs.contains(.organization) { tab = .organization } else { openConversation = nil }
+            if availableTabs.contains(.organization) {
+                tab = .organization
+            } else {
+                openConversation = nil
+                tab = .desk
+            }
         }
         if !availableTabs.contains(tab) { tab = .desk }
     }
