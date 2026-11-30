@@ -32,6 +32,14 @@ extension DeskStore {
         return items.filter { $0.org == scope.org && $0.team == scope.team }
     }
 
+    /// The changes to sign for `scope`: a change belongs to an org and not to a team, so a desk opened on one team shows those of that team's org,
+    /// and the whole list when the account has no such team.
+    public func scopedSignatures(_ scope: TeamScope?) -> [RootChangeNotice.Item] {
+        guard let scope else { return signatures }
+        if case .missing = self.scope(scope) { return signatures }
+        return signatures.filter { $0.orgID == scope.org }
+    }
+
     /// What the pile says of itself, for the same teams as the pile.
     public func scopedSituation(_ scope: TeamScope?) -> Situation {
         guard let scope else { return situation }

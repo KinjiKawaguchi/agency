@@ -131,6 +131,10 @@ public final class DeskStore {
 
     public func item(_ id: String) -> DeskItem? { items.first { $0.id == id } }
 
+    /// The changes that wait for the root key's owner, as cards of the inbox. None when the node says none wait; the inbox is drawn only once the
+    /// node has answered, so an empty list here is the node's word.
+    public var signatures: [RootChangeNotice.Item] { rootChanges?.items ?? [] }
+
     // MARK: Reading
 
     /// Reads every team's view and the recent decisions. A team that cannot be read does not hide the others.

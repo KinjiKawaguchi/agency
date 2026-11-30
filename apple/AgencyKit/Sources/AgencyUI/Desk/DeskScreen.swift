@@ -47,13 +47,16 @@ public struct DeskScreen: View {
                         onDiscard: { id in store.discardDecision(id) }
                     )
                     if store.hasAnswer && store.scope(scope) != .reading {
-                        DeskPile(items: store.scopedItems(scope), situation: store.scopedSituation(scope), now: Date())
+                        InboxPile(
+                            items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),
+                            situation: store.scopedSituation(scope), now: Date()
+                        )
                         if !store.recent.isEmpty || store.recentFailure != nil {
                             RecentDecisions(entries: store.recent, failure: store.recentFailure, now: Date()).padding(.top, 16)
                         }
                     } else if store.loading == .idle || store.loading == .loading {
                         // Until the node answers there is no pile to say is empty.
-                        ForEach(0..<3, id: \.self) { _ in SkeletonCard() }
+                        InboxSkeleton()
                     }
                 }
                 .padding(Theme.gutter)
@@ -62,7 +65,7 @@ public struct DeskScreen: View {
                 await store.refresh()
                 await pairing?.refresh()
             }
-            .navigationTitle(Ja.Desk.title)
+            .navigationTitle(Ja.Inbox.title)
             .navigationDestination(for: String.self) { id in
                 RequestDetailScreen(
                     store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,
@@ -107,7 +110,6 @@ public struct DeskScreen: View {
     private var banners: some View {
         // A started recovery comes first and cannot be hidden: the owner can cancel it only while it waits.
         ForEach(store.recoveries) { RecoveryBanner(notice: $0) }
-        if let rootChanges = store.rootChanges { RootChangeBanner(notice: rootChanges) }
         if let notice {
             Text(notice).font(.subheadline).foregroundStyle(Theme.danger).wrapping().card()
         }
@@ -127,7 +129,7 @@ public struct DeskScreen: View {
         } else if case .failed(let reason) = store.loading {
             VStack(alignment: .leading, spacing: 8) {
                 Text(Ja.Desk.loadFailed(reason)).font(.subheadline).foregroundStyle(Theme.danger).wrapping()
-                Button(Ja.Desk.reload) { Task { await store.refresh() } }.buttonStyle(.bordered)
+                Button(Ja.Inbox.readAgain) { Task { await store.refresh() } }.buttonStyle(.bordered)
             }
             .card()
         }

@@ -31,7 +31,7 @@ struct RootChangeSnapshotTests {
             change(#","what":"add member carol (Carol)","kind":"somethingNew""#, org: UIFixtures.unbrokenID),
         ])
         for scheme in [ColorScheme.light, .dark] {
-            let view = VStack(alignment: .leading, spacing: 12) { RootChangeBanner(notice: one, now: now); RootChangeBanner(notice: many, now: now) }
+            let view = VStack(alignment: .leading, spacing: 12) { ForEach(one.items + many.items) { SignatureCard(item: $0, now: now) } }
             let result = Snapshot.capture("root-changes", view, scheme: scheme)
             #expect(!result.png.isEmpty)
             #expect(result.size.width == Snapshot.phoneWidth, "\(result.size.width) points wide, the screen is \(Snapshot.phoneWidth)")
