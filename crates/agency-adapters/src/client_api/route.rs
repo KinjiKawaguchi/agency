@@ -12,6 +12,7 @@ pub struct Route {
     is_for_guests: bool,
     is_for_claimants: bool,
     is_reported: bool,
+    is_for_local_agents: bool,
     owner_refusal: Option<&'static str>,
 }
 
@@ -23,6 +24,7 @@ impl Route {
             is_for_guests: false,
             is_for_claimants: false,
             is_reported: false,
+            is_for_local_agents: false,
             owner_refusal: None,
         }
     }
@@ -65,6 +67,20 @@ impl Route {
 
     /// The same route, which only the node's owner reaches (`owners`): anyone else is refused with 403 and
     /// `refusal`, a read too. Such a route is for no guest and no claimant.
+    /// A write an agent of this node's machine makes through `agency mcp` (agency#1167): admitted over loopback with
+    /// the write token even on a node with a sign-in, where every other loopback write is refused. It acts as one
+    /// agent of a team, never as the owner.
+    pub const fn for_local_agents(self) -> Self {
+        Self {
+            is_for_local_agents: true,
+            ..self
+        }
+    }
+
+    pub fn is_for_local_agents(&self) -> bool {
+        self.is_for_local_agents
+    }
+
     pub const fn owner_only(self, refusal: &'static str) -> Self {
         Self {
             owner_refusal: Some(refusal),

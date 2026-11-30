@@ -46,25 +46,26 @@ describe('locale', () => {
   it('shows Japanese when asked and switches back from the language menu', async () => {
     const user = userEvent.setup()
     renderApp({ locale: 'ja' })
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('メンバー 1 人があなたの返事を待っています。'))
+    await waitFor(() => expect(screen.getByText('あなた宛てのリクエストが 3 件あります。メンバー 1 人が返信を待っています。')).toBeInTheDocument())
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('インボックス')
     expect(document.documentElement.lang).toBe('ja')
     await user.selectOptions(screen.getByRole('combobox', { name: '言語' }), 'en')
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 participant is waiting for your answer.'))
+    await waitFor(() => expect(screen.getByText('Requests for you: 3. Participants waiting for a reply: 1.')).toBeInTheDocument())
     expect(document.documentElement.lang).toBe('en')
     expect(window.localStorage.getItem('agency.locale')).toBe('en')
   })
 
   it('labels the options in Japanese too', async () => {
     renderApp({ locale: 'ja' })
-    const pile = within(await screen.findByRole('listbox', { name: '届いている書類' }))
-    expect(pile.getByText('決裁する稟議')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '決裁する' })).toBeInTheDocument()
+    const group = within((await screen.findByRole('heading', { level: 2, name: /判断が必要/ })).closest('section') as HTMLElement)
+    expect(group.getByRole('listbox', { name: '判断が必要' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '決める' })).toBeInTheDocument()
   })
 
   it('says a comment is a comment in Japanese, on the button, and sends it as one', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ locale: 'ja' })
-    await user.type(await screen.findByLabelText(/^補足/), '十二月からにできませんか。')
+    await user.type(await screen.findByLabelText(/^コメント/), '十二月からにできませんか。')
     await user.click(screen.getByRole('button', { name: 'コメントを送る' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ text: '十二月からにできませんか。' })

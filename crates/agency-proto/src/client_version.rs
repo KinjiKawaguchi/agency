@@ -5,6 +5,8 @@
 
 /// The header's name.
 pub const HEADER: &str = "x-agency-client";
+/// The header in which an app says which Client API version it speaks (docs/compatibility.md, "Node and apps").
+pub const API_HEADER: &str = "x-agency-client-api";
 
 /// The longest header value read.
 const MAX_LENGTH: usize = 64;

@@ -1,6 +1,6 @@
-# Agency for iPhone
+# Agency for iPhone and iPad
 
-`apple/` holds the iPhone app: native SwiftUI screens that talk to the owner's home node's Client API, and sign decisions with a key in the phone's Secure Enclave.
+`apple/` holds the iPhone and iPad app: native SwiftUI screens that talk to the owner's home node's Client API, and sign decisions with a key in the phone's Secure Enclave.
 
 ```
 apple/
