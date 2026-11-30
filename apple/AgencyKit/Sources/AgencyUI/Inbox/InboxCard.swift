@@ -54,6 +54,7 @@ struct InboxCard: View {
         }
         .card()
         .accessibilityElement(children: .combine)
+        .accessibilityValue(unreadReplies > 0 ? Ja.Inbox.newReplyMark : "")
     }
 
     /// The title, with a dot before it while there is a reply the owner has not seen.

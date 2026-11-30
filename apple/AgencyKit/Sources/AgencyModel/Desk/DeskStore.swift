@@ -206,7 +206,10 @@ public final class DeskStore {
         teams = loaded
         teamFailures = failures
         openItems = Desk.openItems(loaded)
-        seen.observe(openItems, isComplete: failures.isEmpty)
+        // What the owner saw of a request is forgotten only when every team of the account has answered in this read: a team that has not answered yet
+        // (the teams are shown as they answer) may still hold the requests it is kept for.
+        let answered = Set(snapshots.compactMap { entry in if case .success = entry.result { entry.key } else { nil } })
+        seen.observe(openItems, isComplete: answered == keys)
     }
 
     private func refreshRecent() async {
