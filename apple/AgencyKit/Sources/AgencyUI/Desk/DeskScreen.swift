@@ -13,9 +13,9 @@ public struct DeskScreen: View {
     @Binding private var openItemID: String?
     /// The team the desk is asked to show only; the screen says whether the account has it, and clears it on the link that shows every team.
     @Binding private var scope: TeamScope?
-    @State private var path: [String] = []
-    /// The request open beside the list in a wide layout.
-    @State private var selection: String?
+    /// The request that is open: one value for every width. One column pushes it over the list, a wider layout draws it beside the list, and a change of
+    /// width (rotation, Split View) carries it from one to the other.
+    @State private var open = InboxSelection()
     @State private var inbox = InboxController()
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -42,7 +42,7 @@ public struct DeskScreen: View {
     public var body: some View {
         GeometryReader { geometry in
             let layout = InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact)
-            NavigationStack(path: $path) {
+            NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) })) {
                 Group {
                     if layout.isSplit { split(layout) } else { phone }
                 }
@@ -63,15 +63,12 @@ public struct DeskScreen: View {
         }
         .onChange(of: openItemID, initial: true) { _, id in
             guard let id else { return }
-            path = [id]
-            selection = id
+            open.select(id)
             openItemID = nil
         }
         // What is open is dropped when the request leaves the inbox (decided, or no longer the owner's).
         .onChange(of: store.items) { _, items in
-            var next = InboxSelection(itemID: selection)
-            next.keep(among: items)
-            selection = next.itemID
+            open.keep(among: items)
         }
         .task {
             await pairing?.refresh()
@@ -88,8 +85,7 @@ public struct DeskScreen: View {
 
     /// A decision of the open item is kept: the next item opens at once, or the pile shows when no other waits for the owner.
     private func moveOn(to next: String?) {
-        if let next { path = [next] } else { path = [] }
-        selection = next
+        open.select(next)
     }
 
     // MARK: One column
@@ -129,7 +125,7 @@ public struct DeskScreen: View {
 
     @ViewBuilder
     private func detail(_ layout: InboxLayout) -> some View {
-        if let id = selection {
+        if let id = open.itemID {
             RequestDetailScreen(
                 store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,
                 itemID: id, layout: layout, onMoveOn: moveOn
@@ -167,9 +163,11 @@ public struct DeskScreen: View {
         InboxPile(
             items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),
             situation: store.scopedSituation(scope), now: Date(), recent: store.recent, recentFailure: store.recentFailure,
-            unread: { store.seen.unread(for: $0) }, part: part, selection: part == .all ? nil : $selection, controller: inbox
+            unread: { store.seen.unread(for: $0) }, part: part, selection: part == .all ? nil : openBinding, controller: inbox
         )
     }
+
+    private var openBinding: Binding<String?> { Binding(get: { open.itemID }, set: { open.select($0) }) }
 
     private var isWaitingToBeAdded: Bool {
         if case .waiting? = pairing?.status { true } else { false }

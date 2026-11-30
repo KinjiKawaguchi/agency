@@ -91,6 +91,7 @@ struct InboxLayoutSnapshotTests {
         expectDrawn(834, .wide, scheme: .light, name: "inbox-ipad-portrait")
         expectDrawn(834, .wide, scheme: .dark, name: "inbox-ipad-portrait")
         expectDrawn(1194, .wide, name: "inbox-ipad-landscape")
+        expectDrawn(1024, .wide, name: "inbox-ipad-12-portrait")
     }
 
     @Test("a window 1,400 points wide has three columns, and the box to decide is the right one")

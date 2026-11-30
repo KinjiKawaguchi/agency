@@ -70,7 +70,10 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact)", "the layout follows the width the desk has and its size class, not the device"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if layout.isSplit { split(layout) } else { phone }", "a wide window has the list beside the open request"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "itemID: id, layout: layout, onMoveOn: moveOn", "the open request knows whether the box to decide has a column of its own"),
-        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if let next { path = [next] } else { path = [] } selection = next", "a decision that is kept opens the next request in a wide layout too"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "private func moveOn(to next: String?) { open.select(next) }", "a decision that is kept opens the next request, in one column and in a wide layout alike"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) }))", "the stack is derived from the one open request, so a change of width carries it over"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "open.select(id) openItemID = nil", "a link opens the request in the one state, and is taken"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "open.keep(among: items)", "what is open is let go of when it leaves the inbox"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "Button { selection.wrappedValue = item.id } label: { card }", "a card of the list beside the open request opens that request"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if layout.hasBoxColumn, let item = store.item(itemID) { columns(item) }", "the widest layout has the box to decide in a column of its own"),
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationScreen.swift", "notice: store.missingOrgNotice,", "the evaluation says that an org it was asked for is not the account's"),
@@ -82,6 +85,7 @@ struct ChartFocusGuardTests {
     /// Lines that must not come back: a task keyed by the route it clears is cancelled by the clearing.
     static let forbidden: [(file: String, code: String, why: String)] = [
         ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".task(id: orgToOpen)", "the route is cleared inside the task, which changes its id and cancels the read half-way"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "@State private var path", "the open request is one value (`open`); a stack of its own would disagree with the list beside it after a change of width"),
     ]
 
     static func found(in files: [String: String]) -> [String] {
