@@ -20,7 +20,7 @@ extension Ja {
         public static let compare = "このコードを新しいブラウザやアプリのコードと見比べてください。1 文字でも違えば、追加しないでください。"
         public static let confirm = "コードが一致したので承認する"
         public static let confirming = "追加しています…"
-        public static let nowhereToAdd = "追加できる組織がありません。このアプリが追加されている組織が必要です。"
+        public static let nowhereToAdd = "新しいブラウザやアプリを追加できる組織に、このアプリは追加されていません。"
         public static let accountUnknown = "アカウントを読めませんでした。"
         public static let codeMismatch = "ノードが示したコードが、このアプリの鍵から計算したコードと違います。追加しないでください。"
         public static let malformedRequest = "このリクエストの鍵が正しくありません。追加しないでください。"
@@ -80,7 +80,7 @@ extension Ja {
             public static func fromOrgs(_ orgs: String) -> String { "\(orgs) から外されます。" }
             public static let thisDevice = "いま使っているアプリです。外すと、このアプリはこの鍵では署名できなくなり、この鍵をもう一度追加することもできません。そのあとアプリは新しい鍵を作り、それは新しいアプリとして追加する必要があります。"
             /// Said after this device's own removal took effect and it made a new key: the removed key cannot sign, and the new one is not added yet.
-            public static let thisDeviceRemoved = "このアプリを外しました。このアプリは新しい鍵を作りました。まだ追加されていません。また決めるには、この画面で追加をリクエストしてください。"
+            public static let thisDeviceRemoved = "このアプリを外しました。このアプリは新しい鍵を作りました。まだ追加されていません。このアプリからまた決めるには、この画面で追加をリクエストしてください。"
             /// Said instead of the confirmation when the decisions kept on this phone cannot be read now, so that nothing is known of which device
             /// signed them: there is nothing to send or discard, and the cause is said.
             public static let keptDecisionsUnreadable = "このアプリに残した決定を、いま読めないため、外せません。画面のロックを解除し、アプリを開き直してから、もう一度外してください。"
@@ -95,7 +95,7 @@ extension Ja {
             public static func removed(_ label: String) -> String { "\(label)を外しました。二度と署名できません。" }
             public static func stillIn(_ orgs: String) -> String { "\(orgs) にはまだ載っています。このアプリはそこに追加されていないため、外す操作に署名できません。" }
             public static func last(_ label: String, orgs: String) -> String {
-                "\(label)は、\(orgs)でのただ 1 つの署名に使うブラウザかアプリです。外すと、そこでは誰も署名できなくなるため、ここでは外せません。先に別のブラウザかアプリを追加してください。このノードを動かしているマシンで agency device-add を実行しても、追加できます。"
+                "\(label)は、\(orgs)でのただ 1 つのブラウザかアプリです。外すと、そこでは誰も署名できなくなるため、ここでは外せません。先に別のブラウザかアプリを追加してください。このノードを動かしているマシンで agency device-add を実行しても、追加できます。"
             }
             public static func failed(_ reason: String) -> String { "ブラウザやアプリを外せませんでした: \(reason)" }
             /// The removal is one the app does not make (it checks first, so this is for a list that changed meanwhile).

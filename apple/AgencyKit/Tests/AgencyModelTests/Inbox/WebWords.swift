@@ -21,10 +21,13 @@ struct WebWords {
     }
 
     /// The words of the web's Japanese inbox file.
-    static func inbox(from file: String = #filePath) throws -> WebWords {
+    static func inbox(from file: String = #filePath) throws -> WebWords { try named("inbox", from: file) }
+
+    /// The words of one of the web's Japanese files (`web/src/i18n/ja/<name>.ts`).
+    static func named(_ name: String, from file: String = #filePath) throws -> WebWords {
         var url = URL(fileURLWithPath: file)
         for _ in 0..<6 { url.deleteLastPathComponent() }
-        return try WebWords(source: String(contentsOf: url.appendingPathComponent("web/src/i18n/ja/inbox.ts"), encoding: .utf8))
+        return try WebWords(source: String(contentsOf: url.appendingPathComponent("web/src/i18n/ja/\(name).ts"), encoding: .utf8))
     }
 
     init(source: String) throws {
@@ -80,7 +83,8 @@ struct WebWords {
             while true {
                 space()
                 if current == "}" { pos += 1; return }
-                guard let key = identifier() else { throw ReadError.unexpected("expected a key", at: pos) }
+                let isQuoted = current == "'"
+                guard let key = isQuoted ? try literal() : identifier() else { throw ReadError.unexpected("expected a key", at: pos) }
                 space()
                 guard current == ":" else { throw ReadError.unexpected("expected : after \(key)", at: pos) }
                 pos += 1
@@ -88,16 +92,36 @@ struct WebWords {
                 let here = path + [key]
                 if current == "{" {
                     try object(path: here, into: &found)
+                } else if current == "[" {
+                    // A list of pieces (a sentence around a command) is not a word to compare.
+                    try skipBalanced(open: "[", close: "]")
                 } else if current == "(" {
                     let parameters = try parameterList()
                     space()
                     guard skip(exact: "=>") else { throw ReadError.unexpected("expected =>", at: pos) }
                     space()
-                    found[here.joined(separator: ".")] = Entry(parameters: parameters, template: try literal())
+                    if current == "(" {
+                        // A word that depends on its numbers (`count === 1 ? … : …`) is two words, which this reading does not tell apart.
+                        try skipBalanced(open: "(", close: ")")
+                    } else {
+                        found[here.joined(separator: ".")] = Entry(parameters: parameters, template: try literal())
+                    }
                 } else {
                     found[here.joined(separator: ".")] = Entry(parameters: [], template: try literal())
                 }
             }
+        }
+
+        /// Steps over a bracketed value, strings inside it included.
+        mutating func skipBalanced(open: Unicode.Scalar, close: Unicode.Scalar) throws {
+            var depth = 0
+            while let c = current {
+                if c == "'" || c == "`" || c == "\"" { _ = try literal(); continue }
+                if c == open { depth += 1 } else if c == close { depth -= 1 }
+                pos += 1
+                if depth == 0 { return }
+            }
+            throw ReadError.unexpected("a bracket that does not close", at: pos)
         }
 
         mutating func skip(exact marker: String) -> Bool {
