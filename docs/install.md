@@ -330,6 +330,7 @@ Add `oidc` to `~/.agency/config.json` (and no `access`), and restart the node:
   A `sub` taken from another application's token will not match: some providers give each application registration its own `sub` for the same person.
 - Guests (the members this node hosts) are named by an email, and only by one the token marks verified: `email_verified` is `true`, or the text `true`. A token with an email that is not marked so names no guest, and the log says that. A provider that sends no `email_verified` (some send none unless you turn it on) can sign the owner in by `sub`, but cannot admit a guest by email: turn the claim on at the provider, or the node's guests will not work with it. Any other token gets 403, and so does a request with none. Only the owner may write as the owner (decide, add devices).
 - As with Access, once `oidc` is set, `http://127.0.0.1:4400/` on the node's machine is for reading only: write through the public host name, signed in.
+- A gateway on the node's machine must pass the public host name on in `Host`. One that rewrites `Host` to `127.0.0.1:4400` or `localhost:4400` hands another machine's request to the node as a local one. The node refuses a request as local when it carries `Forwarded`, `X-Forwarded-*`, `Via` or `X-Real-IP`, but it cannot tell a gateway that sends none of them.
 - The iPhone app's own sign-in (`appId`) is Cloudflare Access's and is not available with `oidc`; use the web client in the browser.
 
 ### What the path must keep
