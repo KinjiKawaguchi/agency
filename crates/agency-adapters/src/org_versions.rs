@@ -147,6 +147,22 @@ fn write_new(tmp: &Path, text: &str) -> Result<()> {
         .map_err(|error| io_error(tmp, error))
 }
 
+/// Refuses to write `doc` as the current version when the node keeps the version after it (`next` is that version's
+/// history file): a copy that lagged behind its file could otherwise take a repost of a version the node already went
+/// past, and roll the file back.
+pub(crate) fn refuse_older(next: &Path, doc: &SignedOrg) -> Result<()> {
+    if !next.exists() {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::Conflict,
+        format!(
+            "this node has a version of {} after {}",
+            doc.body.org, doc.body.version
+        ),
+    ))
+}
+
 /// Whether the version kept at `path` is `doc`; another one there is refused, and the writer is told to run again.
 fn is_kept(path: &Path, doc: &SignedOrg) -> Result<()> {
     let kept: Option<SignedOrg> = read_json(path);

@@ -423,7 +423,7 @@ impl Node {
         let hosted = self.config().hosted(org, team).cloned()?;
         let is_listed = self
             .store()
-            .load_org(org)
+            .load_org_shared(org)
             .is_none_or(|doc| doc.body.team(team).is_some());
         is_listed.then_some(hosted)
     }
