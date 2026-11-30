@@ -64,6 +64,19 @@ struct TicketsScreenTests {
         #expect(section.doneLines.first?.title == "Made-up ticket 26" && section.doneLines.last?.title == "Made-up ticket 2425")
     }
 
+    @Test("only a ticket whose status is done is done: backlog, next, in progress, release and a status the app does not know stay open")
+    func onlyDoneIsDone() throws {
+        let statuses = ["backlog", "next", "inProgress", "release", "done", "blocked"]
+        let tickets = statuses.enumerated().map { index, status in
+            #"{"points":1,"pullRequests":[],"ref":"app#\#(index + 1)","status":"\#(status)","team":"App","title":"Made-up ticket \#(index + 1)"}"#
+        }.joined(separator: ",")
+        let json = #"{"org":"acme","generatedAt":"2026-11-24T12:00:00Z","teams":[{"org":"acme","team":"app","generatedAt":"2026-11-24T12:00:00Z","epics":[],"withoutEpic":[\#(tickets)]}],"unavailable":[]}"#
+        let section = try #require(content(try JSONDecoder().decode(OrgTicketsAnswer.self, from: Data(json.utf8))).looseSections.first)
+        #expect(section.lines.map(\.isDone) == [false, false, false, false, true, false], "each status, in the order given")
+        #expect(section.doneLines.map(\.title) == ["Made-up ticket 5"])
+        #expect(section.openLines.map(\.title) == ["Made-up ticket 1", "Made-up ticket 2", "Made-up ticket 3", "Made-up ticket 4", "Made-up ticket 6"])
+    }
+
     @Test("a group with only done tickets has no open line and its fold, and one with none done has no fold of done")
     func onlyDoneOrNoneDone() throws {
         let allDone = try #require(content(answer(open: 0, done: 7)).looseSections.first)
