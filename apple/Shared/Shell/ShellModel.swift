@@ -13,7 +13,11 @@ final class ShellModel {
     private(set) var session: NativeSession?
     /// Which screen is open, and where a banner or a notification leads.
     let router = ShellRouter()
-    var showsSettings = false
+    /// Whether the settings are open: the router holds which row is open in them, so that a banner or a tapped notification can open one.
+    var showsSettings: Bool {
+        get { router.settings != nil }
+        set { router.settings = newValue ? (router.settings ?? SettingsOpen()) : nil }
+    }
     /// Said once when a tapped notification belongs to a home node this device does not have.
     var linkNotice: String?
     /// Whether the account has been read once (with an answer or without), after which a node's id is as settled as it will be.

@@ -29,8 +29,8 @@ struct WordingTests {
 
     @Test("the tab names are the web client's navigation labels")
     func tabs() {
-        #expect([Ja.Tabs.desk, Ja.Tabs.overview, Ja.Tabs.people, Ja.Tabs.costs, Ja.Tabs.devices, Ja.Tabs.orgChart]
-            == ["あなた宛てのリクエスト", "チームの状況", "メンバーの作業状況", "コスト", "署名に使うブラウザとアプリ", "組織図"])
+        #expect([Ja.Tabs.desk, Ja.Tabs.overview, Ja.Tabs.people, Ja.Tabs.costs, Ja.Tabs.orgChart]
+            == ["あなた宛てのリクエスト", "チームの状況", "メンバーの作業状況", "コスト", "組織図"])
     }
 
     @Test("the pairing card says how the device gets approved, by labels or by the node's command")

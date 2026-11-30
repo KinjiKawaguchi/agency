@@ -60,7 +60,10 @@ struct ChartFocusGuardTests {
         ("Shared/Native/SettingsSheet.swift", "await nodeSpeed.refresh(days: 1)", "the last day is read for the row without choosing it: the evaluation's period stays the owner's"),
         ("Shared/Native/SettingsSheet.swift", "deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }", "the count of devices is said only once the list is read"),
         ("Shared/Native/SettingsSheet.swift", "Text(confirmation.isRequired ? Ja.Settings.confirmShown : Ja.Settings.confirmHidden)", "the confirmation's screen says what the switch does now"),
-        ("Shared/Shell/ShellChrome.swift", "onOpenDevices: openDevices", "the settings' row of the browsers and apps opens the devices tab"),
+        ("Shared/Shell/ShellChrome.swift", "open: Binding(get: { model.router.settings ?? SettingsOpen() }, set: { model.router.settings = $0 })", "the settings' open row is the router's, so that a banner or a tapped notification opens the devices row"),
+        ("Shared/Shell/ShellChrome.swift", "devicesRow: AnyView(DevicesRow(model: model, session: session))", "the devices are a row of the settings, with the app's state of this device's key"),
+        ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) }))", "the stack of one column is derived from the one open row, so a change of width carries it over"),
+        ("Shared/Native/SettingsSheet.swift", "case .devices: devicesRow", "the devices row is the devices' own screen, with its cards and the way to make this device's key again"),
         ("Shared/Native/NativeSession.swift", "confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults())", "the desk keeps the choice on this device"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "guard !isHeld else { return }", "nothing is signed on an explanation the owner has not been shown"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if store.confirmation.isRequired || watch?.isConfirmationForced == true { watch?.confirmationShown()", "the first decision after a replaced explanation is confirmed whatever the setting says"),
@@ -125,6 +128,8 @@ struct ChartFocusGuardTests {
     /// Lines that must not come back: a task keyed by the route it clears is cancelled by the clearing.
     static let forbidden: [(file: String, code: String, why: String)] = [
         ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".task(id: orgToOpen)", "the route is cleared inside the task, which changes its id and cancels the read half-way"),
+        ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "@State private var path", "the open row is one value (`open`); a stack of its own would disagree with the list beside it after a change of width"),
+        ("Shared/Shell/ShellScreen.swift", "DevicesScreen(", "the devices are a row of the settings, not a tab"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "AttributedString(markdown", "an explanation is never read as Markdown"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "LocalizedStringKey", "an explanation is plain text, never a localized string that reads Markdown"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "Link(", "nothing in an explanation is a link"),

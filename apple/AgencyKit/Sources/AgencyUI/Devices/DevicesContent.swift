@@ -223,16 +223,21 @@ public struct KeyUnusableSupport {
     }
 }
 
-/// The devices tab: this phone and the others, and confirming a device that asked to be added.
-public struct DevicesScreen: View {
+/// The devices row of the settings: this phone and the others, and confirming a device that asked to be added. It scrolls by itself and has no stack of its own: the
+/// settings title it.
+public struct DevicesPane<Header: View, Footer: View>: View {
     private let store: DevicesStore
     private let pairing: PairingStore?
     private let notice: String?
     private let noticeIsFailure: Bool
     private let pushDelivery: PushDeliveryStore?
     private let keyUnusable: KeyUnusableSupport?
+    private let header: Header
+    private let footer: Footer
 
     /// - Parameters:
+    ///   - header: what stands above the cards (the settings' title and sentence of the row).
+    ///   - footer: what stands below them (making this device's key again).
     ///   - keyUnusable: set when this device's key is stored and cannot be used now: the screen says so, and offers to try again or to make a new key.
     ///   - pairing: this phone's state; `nil` when it has no key.
     ///   - notice: something the app has to say, such as why there is no key.
@@ -240,8 +245,10 @@ public struct DevicesScreen: View {
     ///   - noticeIsFailure: whether the notice is a trouble (red), and not only something the person should know (a key made again).
     public init(
         store: DevicesStore?, pairing: PairingStore?, notice: String?, noticeIsFailure: Bool = true, pushDelivery: PushDeliveryStore? = nil,
-        keyUnusable: KeyUnusableSupport? = nil
+        keyUnusable: KeyUnusableSupport? = nil, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer
     ) {
+        self.header = header()
+        self.footer = footer()
         self.keyUnusable = keyUnusable
         self.store = store ?? DevicesStore.empty
         self.pairing = pairing
@@ -251,41 +258,40 @@ public struct DevicesScreen: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.spacing) {
-                    if let keyUnusable { KeyUnusableCard(problem: keyUnusable.problem, onTryAgain: keyUnusable.onTryAgain, onMakeNew: keyUnusable.onMakeNew) }
-                    if let notice { Text(notice).font(.subheadline).foregroundStyle(noticeIsFailure ? Theme.danger : Color.primary).wrapping().card() }
-                    if let pushDelivery, let lines = pushDelivery.lines { PushDeliveryCard(lines: lines) }
-                    if let removed = store.removedNotice {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label(removed, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(.green).wrapping()
-                            Button(Ja.Desk.close) { store.dismissRemovedNotice() }.font(.footnote)
-                        }
-                        .card()
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.spacing) {
+                header
+                if let keyUnusable { KeyUnusableCard(problem: keyUnusable.problem, onTryAgain: keyUnusable.onTryAgain, onMakeNew: keyUnusable.onMakeNew) }
+                if let notice { Text(notice).font(.subheadline).foregroundStyle(noticeIsFailure ? Theme.danger : Color.primary).wrapping().card() }
+                if let pushDelivery, let lines = pushDelivery.lines { PushDeliveryCard(lines: lines) }
+                if let removed = store.removedNotice {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(removed, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(.green).wrapping()
+                        Button(Ja.Desk.close) { store.dismissRemovedNotice() }.font(.footnote)
                     }
-                    if let pairing {
-                        DevicesContent(
-                            code: pairing.pairingCode, pairing: pairing.status, isAsking: pairing.isAsking,
-                            rows: store.rows, requests: store.requests, isLoaded: store.isLoaded, loadFailure: store.loadFailure,
-                            confirming: store.confirming, confirmed: store.confirmed, held: store.held, confirmFailures: store.confirmFailures, now: Date(),
-                            onAdd: { Task { await pairing.requestAdd() } },
-                            onCheck: { Task { await refresh(pairing) } },
-                            onConfirm: { request in Task { await store.confirm(request) } },
-                            removal: store.offersRemoval ? RemovalSupport(
-                                plan: { store.removalPlan(for: $0) }, removing: store.removing, notes: store.removalNotes,
-                                failures: store.removalFailures, onRemove: { row in Task { await store.remove(row) } }
-                            ) : nil
-                        )
-                    }
+                    .card()
                 }
-                .padding(Theme.gutter)
+                if let pairing {
+                    DevicesContent(
+                        code: pairing.pairingCode, pairing: pairing.status, isAsking: pairing.isAsking,
+                        rows: store.rows, requests: store.requests, isLoaded: store.isLoaded, loadFailure: store.loadFailure,
+                        confirming: store.confirming, confirmed: store.confirmed, held: store.held, confirmFailures: store.confirmFailures, now: Date(),
+                        onAdd: { Task { await pairing.requestAdd() } },
+                        onCheck: { Task { await refresh(pairing) } },
+                        onConfirm: { request in Task { await store.confirm(request) } },
+                        removal: store.offersRemoval ? RemovalSupport(
+                            plan: { store.removalPlan(for: $0) }, removing: store.removing, notes: store.removalNotes,
+                            failures: store.removalFailures, onRemove: { row in Task { await store.remove(row) } }
+                        ) : nil
+                    )
+                }
+                footer
             }
-            .refreshable {
-                if let pairing { await refresh(pairing) }
-                await pushDelivery?.refresh(force: true)
-            }
-            .navigationTitle(Ja.Devices.title)
+            .padding(Theme.gutter)
+        }
+        .refreshable {
+            if let pairing { await refresh(pairing) }
+            await pushDelivery?.refresh(force: true)
         }
         .task {
             // The screen asks again while it is open, so a device that asks to be added, or is approved,

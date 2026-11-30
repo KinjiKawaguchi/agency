@@ -19,25 +19,20 @@ struct SettingsSheet: View {
     let onSwitchHomeNode: (HomeNodeURL) -> Void
     let onStopPush: (HomeNodeURL) async -> Bool
     let onChangeHomeNode: () -> Void
-    let onResetKey: () -> Void
-    /// Closes the settings and opens the list of the devices that can sign.
-    let onOpenDevices: () -> Void
+    /// The devices row (`DevicesRow`), which the shell builds: it holds what the session says of this device's key.
+    let devicesRow: AnyView
+    /// Which row is open: the router's, so that a banner or a tapped notification opens the devices.
+    @Binding var open: SettingsOpen
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmsReset = false
     @State private var isStoppingPush = false
     @State private var cannotStopPush = false
 
     var body: some View {
-        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed), values: values, onClose: { dismiss() }) { row in
+        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed), values: values, open: $open, onClose: { dismiss() }) { row in
             detail(row)
         }
         // The speed row says the median of the last day, as the web's does: the node is asked once the settings open.
         .task { await readSpeed() }
-        .confirmationDialog(Ja.Device.reset, isPresented: $confirmsReset, titleVisibility: .visible) {
-            Button(Ja.Device.resetConfirm, role: .destructive, action: onResetKey)
-        } message: {
-            Text(Ja.Key.resetExplain(.platform))
-        }
         .alert(Ja.HomeNodes.stopFailedTitle, isPresented: $cannotStopPush) {
             Button(Ja.HomeNodes.leaveAnyway, role: .destructive, action: onChangeHomeNode)
             Button(Ja.HomeNodes.cancel, role: .cancel) {}
@@ -64,22 +59,11 @@ struct SettingsSheet: View {
     @ViewBuilder
     private func detail(_ row: SettingsRow) -> some View {
         switch row {
-        case .devices: devicesScreen
+        case .devices: devicesRow
         case .confirm: confirmScreen
         case .node: nodeScreen
         case .speed: speedScreen
         case .notice: noticeScreen
-        }
-    }
-
-    /// The devices that can sign are the devices screen's: this opens it. The key of this device can be made again from here.
-    private var devicesScreen: some View {
-        Form {
-            Section { SettingsHead(.devices) }
-            Section { Button(Ja.Tabs.devices, action: onOpenDevices) }
-            Section(footer: Text(Ja.Key.resetExplain(.platform))) {
-                Button(Ja.Device.reset, role: .destructive) { confirmsReset = true }
-            }
         }
     }
 
