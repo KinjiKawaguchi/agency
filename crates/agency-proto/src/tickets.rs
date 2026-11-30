@@ -47,6 +47,12 @@ pub struct OrgTickets {
     /// Each team's answer, which names its team.
     pub teams: Vec<Tickets>,
     pub unavailable: Vec<TeamUnavailable>,
+    /// The teams of `teams` whose tickets carry no target for a priority (`prioritizeWith`), because the team's node was read lately
+    /// and does not list the capability `prioritize`, each with the reason (its release, and that it needs an
+    /// update). Left out when there is none, and by a node that does not know of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<TeamUnavailable>>", optional)]
+    pub prioritize_unavailable: Vec<TeamUnavailable>,
 }
 
 /// An epic: a ticket of its own, and its children, open and closed.
@@ -164,6 +170,26 @@ impl Tickets {
                 .into_iter()
                 .map(Ticket::printable)
                 .collect(),
+            ..self
+        }
+    }
+
+    /// The answer without any `prioritize_with`: no ticket of it can have its priority set.
+    pub fn without_priority_targets(self) -> Self {
+        let clear = |ticket: Ticket| Ticket {
+            prioritize_with: None,
+            ..ticket
+        };
+        Self {
+            epics: self
+                .epics
+                .into_iter()
+                .map(|epic| Epic {
+                    ticket: clear(epic.ticket),
+                    children: epic.children.into_iter().map(clear).collect(),
+                })
+                .collect(),
+            without_epic: self.without_epic.into_iter().map(clear).collect(),
             ..self
         }
     }
