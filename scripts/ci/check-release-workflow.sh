@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Fails when the release workflow no longer makes what a release promises: the SBOMs, and the signed
 # checksums over them and the builds (docs/releasing.md, "Checking a release"), and Linux builds that run on
-# the glibc that docs/install.md names, with checkouts that leave the job's token out of .git/config. Removing a step of release.yml breaks nothing that runs on a pull
-# request, so a release would simply go out without it.
+# the glibc that docs/install.md names. Its checkouts must also leave the job's token out of .git/config.
+# Removing a step of release.yml breaks nothing that runs on a pull request, so a release would simply go out
+# without it.
 #
 #   scripts/ci/check-release-workflow.sh [repository root]
 #
@@ -27,11 +28,12 @@ require() {
   fi
 }
 
-# require_no_kept_token <job> <job block>: every checkout of the job leaves the job's token out of .git/config.
+# require_no_kept_token <job> <job block>: every checkout of the job leaves the job's token out of .git/config. Both
+# are counted as whole lines, so a comment that carries the text is not taken for a step or for the setting.
 require_no_kept_token() {
   local checkouts kept
-  checkouts="$(printf '%s\n' "$2" | grep -cF 'uses: actions/checkout@' || true)"
-  kept="$(printf '%s\n' "$2" | grep -cF 'persist-credentials: false' || true)"
+  checkouts="$(printf '%s\n' "$2" | grep -cE '^[[:space:]]*(- )?uses: actions/checkout@' || true)"
+  kept="$(printf '%s\n' "$2" | grep -cE '^[[:space:]]+persist-credentials: false[[:space:]]*(#.*)?$' || true)"
   if [ "$checkouts" -eq 0 ] || [ "$checkouts" -ne "$kept" ]; then
     echo "a checkout of the '$1' job does not set persist-credentials: false: the job's token would stay in .git/config, where every later step (npm install scripts, build.rs files, apt packages, signing) can read it, and none of them needs it." >&2
     failures=$((failures + 1))
