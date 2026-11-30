@@ -45,6 +45,15 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })", "the desk says that it shows one team, or that the account has none such, and has the way back to every team"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),", "the pile and the changes to sign are the team's when the desk is asked for one"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "situation: store.scopedSituation(scope), now: Date()", "the sentence over the pile counts the team's, when the desk is asked for one"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "decided: store.decidedRows", "what the owner decided is a row of the inbox at once, kept on this device or listed by the node"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "onSendAgain: { id in Task { await store.outbox.sendAgain(id) } }, onDiscard: { id in store.discardDecision(id) }", "a decision that did not get through can be sent again and discarded"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "DecidedRowsView(rows: shownRecent, failure: recentFailure, now: now, onSendAgain: onSendAgain, onDiscard: onDiscard, words: query.words)", "the rows of what was decided are drawn with their buttons"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/DecidedRowsView.swift", "if canSendAgain { Button(Ja.InboxItem.resend) { onSendAgain(row.id) }", "a row that did not get through has the button that sends it again"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/DecidedRowsView.swift", "if canDiscard { Button(Ja.InboxItem.discard, role: .destructive) { onDiscard(row.id) }", "a row refused for good has the button that discards it"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "list.presentation(decidedCount: shownRecent.count, hasDecidedFailure: recentFailure != nil)", "what is drawn below the groups follows the rule of the model"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", ".disabled(query.isSearching)", "a heading cannot be tapped while every group is open for a search"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "if presentation.showsDecided { recentSection }", "the decisions made lately are drawn when the rule says so"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "if presentation.isNothing { nothing(list) }", "nothing shown says so"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetail.swift", "preference(key: DecideBoxBottomKey.self, value: box.frame(in: .named(Self.scrollSpace)).maxY) }) } posts", "the box to decide is above the posts, so that nothing has to be scrolled past to decide"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetail.swift", ".id(Self.firstPostID)", "the first explanation can be scrolled to"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "onJumpToFirst: { withAnimation { proxy.scrollTo(RequestDetail.firstPostID, anchor: .top) } }", "a long exchange has a way to its first explanation"),
@@ -56,6 +65,7 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "Text(InboxSummary(situation: situation, signatures: signatures.count).sentence)", "the sentence over the inbox counts the requests and the changes to sign it shows"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "Ago.text(from: InboxCardWords.lastMoved(item).date, now: now)", "a card says when its request last moved"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "InboxCardWords.line(of: item)", "a card says who drafted it and who waits"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", ".accessibilityValue(unreadReplies > 0 ? Ja.Inbox.newReplyMark : \"\")", "a screen reader is told of a new reply, as the dot tells the eye"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "if let line = InboxCardWords.answerLine(of: item) {", "a card says whom the viewer answers for, when it is a seat or an outside party"),
         ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".onChange(of: orgToOpen, initial: true) { _, org in guard let org else { return } orgToOpen = nil page = .evaluation Task { await evaluation.open(org: org) } }", "the results open the evaluation on the org a link asked for, once, in a task of their own that clearing the route does not cancel"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "private var isRead: Bool { store.hasAnswer && store.scope(scope) != .reading }", "a desk asked for one team draws its loading state, not another team's requests, until that team is known"),
@@ -74,6 +84,8 @@ struct ChartFocusGuardTests {
     /// Lines that must not come back: a task keyed by the route it clears is cancelled by the clearing.
     static let forbidden: [(file: String, code: String, why: String)] = [
         ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".task(id: orgToOpen)", "the route is cleared inside the task, which changes its id and cancels the read half-way"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", "ProgressView", "nothing is said of a decision being signed or sent, and nothing is covered"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "SendingTray", "the tray of what is being sent is gone: a decision is a row of what was decided"),
     ]
 
     static func found(in files: [String: String]) -> [String] {

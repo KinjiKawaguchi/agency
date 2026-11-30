@@ -157,7 +157,7 @@ public struct DeskScreen: View {
         banners
         DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })
         if store.outbox.needsSignIn {
-            Text(Ja.InboxItem.signInEnded).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+            Text(Ja.Outbox.signInEnded).font(.footnote).foregroundStyle(Theme.warning).wrapping()
         }
     }
 

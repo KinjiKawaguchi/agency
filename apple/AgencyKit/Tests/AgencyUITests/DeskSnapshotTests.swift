@@ -259,14 +259,28 @@ struct DeskSnapshotTests {
         expectFits(Snapshot.capture("detail-not-added", view), "a request before the phone is added")
     }
 
-    // MARK: Recent decisions
+    // MARK: What was decided lately
 
-    @Test("recent decisions: a queued one with its attempts, and the Japanese comment of the fixture")
-    func recent() {
-        let queued = UIFixtures.decisionLog("decision-log-member").entries
-        let applied = UIFixtures.decisionLog("decision-log").entries
-        let view = RecentDecisions(entries: queued + applied, failure: nil, now: now)
-        expectFits(Snapshot.capture("recent", view), "recent decisions")
+    @Test("what was decided lately: a decision made, one that did not get through (kept, refused for good, and refused by the node), with the long ones")
+    func decided() {
+        let log = UIFixtures.decisionLog("decision-log-member").entries + UIFixtures.decisionLog("decision-log").entries
+        var retry = pending(2)
+        retry.failedForTest(.init(reason: "HTTP 503", isFinal: false))
+        var refused = pending(3, title: UIFixtures.longJapaneseTitle)
+        refused.failedForTest(.init(reason: "refused: " + UIFixtures.unbrokenID, isFinal: true))
+        let rows = DecidedRows.rows(pending: [pending(1), retry, refused], recent: log)
+        let view = DecidedRowsView(rows: rows, failure: nil, now: now, onSendAgain: { _ in }, onDiscard: { _ in })
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("decided", view, scheme: scheme), "what was decided lately (\(scheme))")
+        }
+    }
+
+    private func pending(_ number: Int, title: String = "Pay the invoice?") -> PendingDecision {
+        let envelope = DecisionEnvelope(id: "id-\(number)", kind: .answer, org: "acme", team: "app", target: "r-\(number)", text: "ok", choice: "a", account: "alice", at: "2026-11-27T10:00:00Z")
+        return PendingDecision(
+            itemID: "acme:app:r-\(number)", signed: SignedDecision(envelope: envelope, signer: "d-1", signature: "c2ln", title: title, choiceLabel: "Approve"),
+            isComment: false, createdAt: now.addingTimeInterval(-Double(number) * 60)
+        )
     }
 }
 
@@ -275,38 +289,5 @@ enum Teams {
     static let q = "r-20261124-110000-a1b2"
     static let p = "r-20261124-113000-c3d4"
     static let d = "app#14"
-}
-
-@MainActor
-@Suite("The sending tray", .serialized)
-struct SendingTraySnapshotTests {
-    private let width = Snapshot.phoneWidth
-    private func entry(_ number: Int, title: String = "Pay the invoice?") -> PendingDecision {
-        let envelope = DecisionEnvelope(id: "id-\(number)", kind: .answer, org: "acme", team: "app", target: "r-\(number)", text: "ok", choice: "a", account: "alice", at: "2026-11-27T10:00:00Z")
-        return PendingDecision(
-            itemID: "acme:app:r-\(number)", signed: SignedDecision(envelope: envelope, signer: "d-1", signature: "c2ln", title: title, choiceLabel: nil),
-            isComment: false, createdAt: Date(timeIntervalSince1970: 1_800_000_000)
-        )
-    }
-
-    @Test("the tray fits the screen with a send in flight, one waiting to be tried again, and one refused, with a long unbroken reason")
-    func fits() {
-        var retry = entry(2)
-        retry.failedForTest(.init(reason: "HTTP 503", isFinal: false))
-        var refused = entry(3, title: UIFixtures.longJapaneseTitle)
-        refused.failedForTest(.init(reason: "refused: " + UIFixtures.unbrokenID, isFinal: true))
-        let view = SendingTray(entries: [entry(1), retry, refused], sending: ["id-1"], needsSignIn: false, onSendAgain: { _ in }, onDiscard: { _ in })
-        for scheme in [ColorScheme.light, .dark] {
-            let result = Snapshot.capture("sending-tray", view, scheme: scheme)
-            #expect(!result.png.isEmpty && result.size.width == width, "\(scheme): \(result.size.width) wide")
-        }
-    }
-
-    @Test("an empty tray draws nothing")
-    func empty() {
-        let view = SendingTray(entries: [], sending: [], needsSignIn: false, onSendAgain: { _ in }, onDiscard: { _ in })
-        let result = Snapshot.capture("sending-tray-empty", view)
-        #expect(result.size.height <= 40, "nothing but the rendering's own padding: \(result.size.height)")
-    }
 }
 #endif

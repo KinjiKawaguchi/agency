@@ -3,7 +3,7 @@ import type { Messages } from '../en'
 
 export const chart: Messages['chart'] = {
   empty: 'この図には、まだだれもいません。',
-  holds: (people, agents) => `組織のメンバー ${people} 人、AI エージェント ${agents} 体`,
+  holds: (people, agents) => `組織のメンバー ${people} 人、エージェント ${agents} 体`,
   waiting: (count) => `${count} 件のリクエストが待っています`,
   head: (role, name) => `${role}: ${name}`,
   noHead: '責任者はいません',
@@ -21,6 +21,6 @@ export const chart: Messages['chart'] = {
   crumbs: 'この図の中の位置',
   teamPages: 'このチームのページ',
   noSuchFocus: 'これはこの組織にありません。',
-  agent: 'AI エージェント',
+  agent: 'エージェント',
   person: '組織のメンバー',
 }

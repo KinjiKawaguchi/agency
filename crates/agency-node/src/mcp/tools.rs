@@ -3,6 +3,7 @@
 use super::node_calls::{path_segment, Answer, NodeCalls};
 use super::Agent;
 use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
+use agency_proto::explanation::PART_TYPES;
 use serde_json::{json, Map, Value};
 
 const ASK_OWNER: &str = "ask_owner";
@@ -25,10 +26,65 @@ fn option_schema() -> Value {
     })
 }
 
+/// One part of an explanation, by its `type`: the closed catalog of "Rich requests" in protocol.md, each member with its limit.
+fn part_schema() -> Value {
+    json!({
+        "type": "object",
+        "description": "One part, by its type. Plain text only: no Markdown, no HTML, no link.",
+        "properties": {
+            "type": { "type": "string", "enum": PART_TYPES },
+            "title": { "type": "string", "description": "One line, up to 100 characters (not on caution and source)" },
+            "text": { "type": "string", "description": "text (2000 characters), caution (1000) and source (300, where the figures come from)" },
+            "rows": { "description": "delta: up to 12 rows of { label, from, to, effect? } with effect better or worse, from and to as display text such as ±8.0% or $4. table: up to 30 rows of cells (arrays of strings, as many cells as columns, 120 characters each)" },
+            "columns": { "type": "array", "items": { "type": "string" }, "description": "table: up to 6 column headers; the first column holds the names of the rows and its header may be empty" },
+            "recommended": { "type": "integer", "description": "table: the index of the column of the option you recommend, counting the first column, so at least 1" },
+            "items": { "description": "bars: up to 20 of { label, value } with value a non-negative whole number. checklist: up to 30 of { text, done }" },
+            "decimals": { "type": "integer", "description": "bars: 0 to 3; a value is value divided by 10 to the power of decimals (7.4 is 74 with decimals 1)" },
+            "max": { "type": "integer", "description": "bars: the value that fills a bar, in the same unit; the largest item when left out" },
+            "unit": { "type": "string", "description": "bars: up to 12 characters, such as %" }
+        },
+        "required": ["type"]
+    })
+}
+
+fn explanation_schema() -> Value {
+    json!({
+        "type": "object",
+        "description": "What the person needs to decide, drawn by the app (see the rules in the tool's description). Up to 30000 characters in all.",
+        "properties": {
+            "summary": { "type": "string", "description": "One sentence that says what is to be decided, up to 300 characters" },
+            "background": {
+                "type": "object",
+                "description": "For a reader who knows nothing of your team",
+                "properties": {
+                    "about": { "type": "string", "description": "What it is about, up to 1000 characters" },
+                    "whyNow": { "type": "string", "description": "Why it is asked now, and by when, up to 1000 characters" },
+                    "ifNobodyDecides": { "type": "string", "description": "What happens if nobody decides, and when, up to 1000 characters" },
+                    "terms": {
+                        "type": "array",
+                        "description": "Up to 20 words a stranger would not know",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "term": { "type": "string", "description": "Up to 80 characters" },
+                                "meaning": { "type": "string", "description": "Up to 300 characters" }
+                            },
+                            "required": ["term", "meaning"]
+                        }
+                    }
+                },
+                "required": ["about", "whyNow", "ifNobodyDecides"]
+            },
+            "parts": { "type": "array", "items": part_schema(), "description": "Up to 20 parts, drawn in this order" }
+        },
+        "required": ["summary", "background", "parts"]
+    })
+}
+
 fn ask_owner() -> Value {
     json!({
         "name": ASK_OWNER,
-        "description": "Ask a person of your team a question, or propose choices, and get the answer later with my_requests. Use it whenever you need a decision, an approval, or something only a person knows, instead of asking in chat or waiting: the request reaches the team owner's inbox on the web and on the phone and stays there until it is answered. By default it goes to the team's owner; to ask someone else, find their name with directory and pass it as to. A question needs only a title and the background in context. A proposal offers 2 to 8 options, one of which may be recommended. Put a longer proposal in document, as Markdown. Returns the request's id.",
+        "description": "Ask a person of your team a question, or propose choices, and get the answer later with my_requests. Use it whenever you need a decision, an approval, or something only a person knows, instead of asking in chat or waiting: the request reaches the team owner's inbox on the web and on the phone and stays there until it is answered. By default it goes to the team's owner; to ask someone else, find their name with directory and pass it as to. A question needs only a title and the background in context. A proposal offers 2 to 8 options, one of which may be recommended. Put a longer proposal in document, as Markdown. Returns the request's id. To let the person decide from the request alone, even if they know nothing of your team, add an explanation and follow these seven points. 1. Say what is to be decided in its first sentence (summary). 2. Write the background for a stranger: what it is about, why now, what happens if nobody decides, and the words you use (background). 3. Say what each option does, with numbers, in its detail. 4. Mark at most one option as recommended, and give the reason in its detail. 5. Give figures as figures, with a source: a delta for a change, a table for options side by side, bars for a series, a source part; never bury a figure in a paragraph. 6. Keep the plain text whole: leave context empty and the node writes it from your summary, background, cautions and terms, or begin it with the summary, otherwise the request is refused; the delta, table, bars, checklist and source parts never reach a screen that shows context alone, so put the figures that decide in the summary or in each option's detail. 7. When the person comments or asks, answer in the same request with reply, say what it changes in the decision, and put any correction to your explanation in that reply, in the thread. If you lack the information to decide, ask a question, not a proposal. Everything in an explanation is plain text that the app draws as yours: no Markdown, no HTML, no link. A member or a word that does not exist is refused, naming it. A team whose harness does not take explanations files the request with the context alone: look at it with my_requests.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -39,7 +95,8 @@ fn ask_owner() -> Value {
                 "document": { "type": "string", "description": "A longer proposal, as Markdown, up to 40000 characters" },
                 "to": { "type": "string", "description": "Whom to ask, by their name in your team (see directory); the team's owner when left out" },
                 "issue": { "type": "string", "description": "The work item it is about, as <repo>#<number>" },
-                "blocks": { "type": "array", "items": { "type": "string" }, "description": "Who or what waits for the answer: up to 20 names or work items" }
+                "blocks": { "type": "array", "items": { "type": "string" }, "description": "Who or what waits for the answer: up to 20 names or work items" },
+                "explanation": explanation_schema()
             },
             "required": ["title"]
         }
