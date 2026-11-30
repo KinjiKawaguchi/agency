@@ -143,7 +143,7 @@ export function AppBar() {
               <option key={one} value={one}>{LOCALE_NAMES[one]}</option>
             ))}
           </select>
-          <Link className="me-link" to="/settings" activeOptions={{ includeSearch: false }} aria-label={approvals > 0 ? `${t.nav.settings}, ${t.notices.devicesMark(approvals)}` : t.nav.settings} title={t.nav.settings}>
+          <Link className="me-link" to="/settings" aria-label={approvals > 0 ? `${t.nav.settings}, ${t.notices.devicesMark(approvals)}` : t.nav.settings} title={t.nav.settings}>
             {me === undefined ? t.nav.settings : <Face label={me.account.label} kind="human" size="sm" />}
             {isReadingApprovals ? <span className="me-count skeleton-count" aria-hidden="true" /> : approvals > 0 ? <span className="me-count" aria-hidden="true">{approvals}</span> : null}
           </Link>

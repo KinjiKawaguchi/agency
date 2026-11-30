@@ -32,12 +32,19 @@ describe('the settings screen', () => {
     stubMatchMedia([PHONE])
     const user = userEvent.setup()
     renderApp({ path: '/settings', enrolled: true })
-    await user.click(await screen.findByRole('button', { name: /^Confirm before deciding/ }))
+    const first = await screen.findByRole('button', { name: /^Confirm before deciding/ })
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    await user.click(first)
     expect(await screen.findByRole('heading', { level: 2, name: 'Confirm before deciding' })).toBeInTheDocument()
     expect(screen.getByRole('switch')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Settings/ }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Security' })).toBeInTheDocument()
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
+  it('keeps the viewer’s icon the current page while a row is open', async () => {
+    renderApp({ path: '/settings?item=confirm', enrolled: true })
+    expect(await screen.findByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('keeps the open row in the address, so that a link opens the same row', async () => {
