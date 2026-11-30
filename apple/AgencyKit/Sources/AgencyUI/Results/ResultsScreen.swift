@@ -70,11 +70,12 @@ public struct ResultsScreen: View {
             .navigationTitle(Ja.Tabs.results)
             // Whether the page is offered is known only after the node has answered the owner.
             .task { await outcomes.refresh() }
-            .task(id: orgToOpen) {
-                guard let org = orgToOpen else { return }
+            // The route is cleared at once and the read runs in a task of its own: clearing it inside `.task(id:)` would change the id and cancel the read half-way.
+            .onChange(of: orgToOpen, initial: true) { _, org in
+                guard let org else { return }
                 orgToOpen = nil
                 page = .evaluation
-                await evaluation.open(org: org)
+                Task { await evaluation.open(org: org) }
             }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

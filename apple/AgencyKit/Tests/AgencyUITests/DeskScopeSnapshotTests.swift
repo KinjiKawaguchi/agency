@@ -12,6 +12,7 @@ struct DeskScopeSnapshotTests {
     func lines() {
         let all = Snapshot.render(DeskScopeLine(scope: .all))
         #expect(all.size.height <= 40, "nothing to say is no line: \(all.size.height) points (the frame's own padding)")
+        #expect(Snapshot.render(DeskScopeLine(scope: .reading)).size.height <= 40, "a team still being read says nothing yet")
         for (name, scope) in [("team", DeskScope.team(label: UIFixtures.longJapaneseTitle)), ("missing", .missing(id: UIFixtures.longJapaneseTitle))] {
             let drawn = Snapshot.capture("desk-scope-\(name)", DeskScopeLine(scope: scope))
             #expect(!drawn.png.isEmpty && drawn.size.width == Snapshot.phoneWidth, "\(name) fits the screen")

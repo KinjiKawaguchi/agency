@@ -44,11 +44,21 @@ struct ChartFocusGuardTests {
         ("Shared/Shell/ShellScreen.swift", "orgToOpen: Bindable(model.router).resultsOrg,", "the results are given the org they are asked to open on"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })", "the desk says that it shows one team, or that the account has none such, and has the way back to every team"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "DeskPile(items: store.scopedItems(scope), situation: store.scopedSituation(scope), now: Date())", "the pile is the team's when the desk is asked for one"),
-        ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".task(id: orgToOpen) { guard let org = orgToOpen else { return } orgToOpen = nil page = .evaluation await evaluation.open(org: org) }", "the results open the evaluation on the org a link asked for, once"),
+        ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".onChange(of: orgToOpen, initial: true) { _, org in guard let org else { return } orgToOpen = nil page = .evaluation Task { await evaluation.open(org: org) } }", "the results open the evaluation on the org a link asked for, once, in a task of their own that clearing the route does not cancel"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if store.hasAnswer && store.scope(scope) != .reading {", "a desk asked for one team draws its loading state, not another team's requests, until that team is known"),
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationScreen.swift", "notice: store.missingOrgNotice,", "the evaluation says that an org it was asked for is not the account's"),
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationContent.swift", "if let notice { Text(notice)", "and draws what it says"),
         ("Shared/Shell/ShellScreen.swift", "onOpenDesk: { model.router.tab = .desk }", "the requests are the desk"),
     ]
+
+    /// Lines that must not come back: a task keyed by the route it clears is cancelled by the clearing.
+    static let forbidden: [(file: String, code: String, why: String)] = [
+        ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".task(id: orgToOpen)", "the route is cleared inside the task, which changes its id and cancels the read half-way"),
+    ]
+
+    static func found(in files: [String: String]) -> [String] {
+        forbidden.filter { (files[$0.file] ?? "").contains($0.code) }.map { "\($0.file): \($0.code) (\($0.why))" }
+    }
 
     static func missing(in files: [String: String]) -> [String] {
         required.filter { !(files[$0.file] ?? "").contains($0.code) }.map { "\($0.file): \($0.code) (\($0.why))" }
@@ -59,6 +69,16 @@ struct ChartFocusGuardTests {
         var files: [String: String] = [:]
         for path in Set(Self.required.map(\.file)) { files[path] = try Self.read(path) }
         #expect(Self.missing(in: files).isEmpty, Comment(rawValue: Self.missing(in: files).joined(separator: "\n")))
+    }
+
+    @Test("no line that cancels the evaluation's read comes back, and the scan sees one")
+    func forbiddenAbsent() throws {
+        var files: [String: String] = [:]
+        for path in Set(Self.forbidden.map(\.file)) { files[path] = try Self.read(path) }
+        #expect(Self.found(in: files).isEmpty, Comment(rawValue: Self.found(in: files).joined(separator: "\n")))
+        let results = Self.forbidden[0].file
+        #expect(Self.found(in: [results: TicketsScreenGuardTests.code(".task(id: orgToOpen) { orgToOpen = nil }")]).count == 1)
+        #expect(Self.found(in: [results: TicketsScreenGuardTests.code("// .task(id: orgToOpen)")]).isEmpty, "a comment is not the line")
     }
 
     @Test("the scan sees a file that misses a line, and not a line in a comment")

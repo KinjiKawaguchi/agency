@@ -1,3 +1,4 @@
+import AgencyAPI
 import AgencyKit
 @testable import AgencyModel
 import Foundation
@@ -154,6 +155,16 @@ struct ShellRouterTests {
         #expect(router.deskScope != nil, "a page of another tab does not clear it while it is not the desk's")
         router.clearDeskScope()
         #expect(router.deskScope == nil && router.tab == .desk)
+    }
+
+    @Test("a viewer who does not have the results is taken to the desk by a link to them, and no org is kept for the day they have them")
+    func resultsForAGuest() {
+        let router = ShellRouter(standing: .guest(GuestRef(member: "erin", org: "acme")))
+        router.tab = .devices
+        router.openResults(of: "acme")
+        #expect(router.tab == .desk && router.resultsOrg == nil)
+        router.standing = .member
+        #expect(router.resultsOrg == nil && router.tab == .desk)
     }
 
     @Test("the results opened on an org: the tab and the org, and the org stays until the results have taken it")

@@ -46,7 +46,7 @@ public struct DeskScreen: View {
                         onSendAgain: { id in Task { await store.outbox.sendAgain(id) } },
                         onDiscard: { id in store.discardDecision(id) }
                     )
-                    if store.hasAnswer {
+                    if store.hasAnswer && store.scope(scope) != .reading {
                         DeskPile(items: store.scopedItems(scope), situation: store.scopedSituation(scope), now: Date())
                         if !store.recent.isEmpty || store.recentFailure != nil {
                             RecentDecisions(entries: store.recent, failure: store.recentFailure, now: Date()).padding(.top, 16)

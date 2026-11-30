@@ -57,6 +57,11 @@ public final class ShellRouter {
 
     /// The results, on the evaluation of one org (a link on the heading of a team of the chart).
     public func openResults(of org: String) {
+        // A viewer who does not have the results is taken to the desk, and no org is kept for a screen that will not ask for it.
+        guard availableTabs.contains(.results) else {
+            tab = .desk
+            return
+        }
         tab = .results
         resultsOrg = org
     }

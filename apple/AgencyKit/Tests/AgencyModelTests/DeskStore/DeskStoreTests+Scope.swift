@@ -84,10 +84,36 @@ extension DeskStoreTests {
         #expect(store.scopedItems(scope).isEmpty, "nothing of it is known: no request is made up, and the failure is shown by the desk as before")
     }
 
-    @Test("before the desk has been read nothing is filtered or said")
+    @Test("before the desk has been read the team asked for is being read: nothing is said and no request is drawn")
     func beforeTheRead() {
         let store = makeStore()
-        #expect(store.scope(TeamScope(org: "acme", team: "web")) == .all)
+        #expect(store.scope(TeamScope(org: "acme", team: "web")) == .reading)
         #expect(store.scopedItems(TeamScope(org: "acme", team: "web")).isEmpty && store.items.isEmpty)
+        #expect(store.scope(nil) == .all, "nothing asked is every team")
+    }
+
+    @Test("during the first read the team asked for, still being read, shows no other team's request; one that has answered is shown at once; and a team that is not there is said only after the read")
+    func whileTheFirstReadIsOn() async throws {
+        let two = """
+        {"account":{"fingerprint":"x","id":"alice","label":"A"},"funding":[],"orgs":[{"id":"acme","isRoot":true,"label":"Acme","teams":[
+        {"id":"app","label":"app","location":"local","viewer":"owner"},{"id":"web","label":"web","location":"local","viewer":"owner"}]}]}
+        """
+        source.set(me: .success(try JSONDecoder().decode(Me.self, from: Data(two.utf8))))
+        source.set { org, team in Self.snapshot(of: org, team) }
+        source.hold(team: "web")
+        let store = makeStore()
+        let reading = Task { await store.refresh() }
+        while !(source.isHoldingTeam && !store.teams.isEmpty) { await Task.yield() }
+        let web = TeamScope(org: "acme", team: "web")
+        let app = TeamScope(org: "acme", team: "app")
+        #expect(store.hasAnswer && !store.hasAnswered, "the pile is drawn when a team has answered, and the read is not over")
+        #expect(store.scope(web) == .reading && store.scopedItems(web).isEmpty, "web is being read: no request of app is drawn in its place")
+        #expect(store.scopedSituation(web).mine == 0)
+        #expect(store.scope(app) == .team(label: "Team app of acme") && store.scopedItems(app).allSatisfy { $0.team == "app" } && !store.scopedItems(app).isEmpty, "app answered: it is shown at once")
+        #expect(store.scope(TeamScope(org: "acme", team: "nobody")) == .reading, "a team that is not listed is not said to be missing until every team has answered")
+        source.releaseTeam()
+        await reading.value
+        #expect(store.scope(web) == .team(label: "Team web of acme") && store.scopedItems(web).allSatisfy { $0.team == "web" } && !store.scopedItems(web).isEmpty)
+        #expect(store.scope(TeamScope(org: "acme", team: "nobody")) == .missing(id: "nobody"))
     }
 }

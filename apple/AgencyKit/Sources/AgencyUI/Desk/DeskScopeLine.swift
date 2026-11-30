@@ -20,7 +20,7 @@ struct DeskScopeLine: View {
     /// The words of the line; `nil` when there is nothing to say.
     private var words: String? {
         switch scope {
-        case .all: nil
+        case .all, .reading: nil
         case .team(let label): Ja.Desk.onlyTeam(label)
         case .missing(let id): Ja.Desk.noSuchTeam(id)
         }
