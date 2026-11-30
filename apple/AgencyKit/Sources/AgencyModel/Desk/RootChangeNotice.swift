@@ -12,6 +12,8 @@ public struct RootChangeNotice: Equatable, Sendable {
         public let what: String
         /// The org's label, or its id when the account does not list the org.
         public let org: String
+        /// The org's id: what a desk opened on one team compares with.
+        public let orgID: String
         /// `nil` when the node's time cannot be read.
         public let receivedAt: Date?
     }
@@ -27,7 +29,7 @@ public struct RootChangeNotice: Equatable, Sendable {
     /// `nil` when nothing waits, so that nothing is drawn.
     public init?(me: Me) {
         let items = me.rootChanges.compactMap { change in
-            Self.words(of: change).map { Item(id: change.id, what: $0, org: Self.label(of: change.org, in: me.orgs), receivedAt: Timestamp.date(from: change.receivedAt)) }
+            Self.words(of: change).map { Item(id: change.id, what: $0, org: Self.label(of: change.org, in: me.orgs), orgID: change.org, receivedAt: Timestamp.date(from: change.receivedAt)) }
         }
         guard !items.isEmpty else { return nil }
         self.items = items

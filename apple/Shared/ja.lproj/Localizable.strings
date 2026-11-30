@@ -3,8 +3,8 @@
 "PUSH_DEVICE_WAITING_NO_LABEL" = "端末が追加を待っています";
 "PUSH_DECISION_REFUSED" = "「%@」の決定は断られました";
 "PUSH_DECISION_REFUSED_NO_TITLE" = "決定が断られました";
-"PUSH_AGENT_REPLIED" = "AI エージェント「%@」が返信しました";
-"PUSH_AGENT_REPLIED_HIDDEN" = "AI エージェントが返信しました";
+"PUSH_AGENT_REPLIED" = "エージェント「%@」が返信しました";
+"PUSH_AGENT_REPLIED_HIDDEN" = "エージェントが返信しました";
 "PUSH_REQUEST_WAITING_HIDDEN" = "あなたを待っているリクエストがあります";
 "PUSH_TEAM_NODE_GONE" = "チーム %@ のノードが 24 時間応答していません";
 "PUSH_TEAM_NODE_GONE_MORE" = "チーム %@ のノード（計 %@ チーム）が 24 時間応答していません";

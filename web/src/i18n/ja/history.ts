@@ -21,5 +21,5 @@ export const history: Messages['history'] = {
   loadingMore: 'ノードに問い合わせています…',
   moreFailed: (reason) => `後の版を読めませんでした: ${reason}`,
   retry: 'もう一度試す',
-  source: (path) => `AI エージェントが読む同じ項目: GET ${path}。`,
+  source: (path) => `エージェントが読む同じ項目: GET ${path}。`,
 }

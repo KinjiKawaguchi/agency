@@ -37,16 +37,35 @@ struct DeskSnapshotTests {
     func pile() {
         let team = pileTeam
         let items = Desk.openItems([team])
-        let view = DeskPile(items: items, situation: Situation(teams: [team], items: items), now: now, isStatic: true)
+        let view = InboxPile(items: items, situation: Situation(teams: [team], items: items), now: now, isStatic: true)
         for scheme in [ColorScheme.light, .dark] {
             expectFits(Snapshot.capture("desk-pile", view, scheme: scheme), "the pile (\(scheme))")
+        }
+    }
+
+    @Test("a group folded shows its heading and its count and none of its cards, and a kind chosen that holds nothing says so")
+    func foldedAndNarrowed() {
+        let team = pileTeam
+        let items = Desk.openItems([team])
+        var folds = InboxFolds()
+        folds.toggle(.group(InboxKind.decision.rawValue))
+        let folded = InboxPile(items: items, situation: Situation(teams: [team], items: items), now: now, folds: folds, isStatic: true)
+        expectFits(Snapshot.capture("desk-folded", folded), "the pile with a group folded")
+        let narrowed = InboxPile(items: items, situation: Situation(teams: [team], items: items), now: now, filter: .group(InboxKind.sign.rawValue), isStatic: true)
+        expectFits(Snapshot.capture("desk-narrowed", narrowed), "a kind with nothing in it")
+    }
+
+    @Test("the inbox before the node has answered keeps its words and draws bars where the values go")
+    func loading() {
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("desk-loading", InboxSkeleton(), scheme: scheme), "the loading inbox (\(scheme))")
         }
     }
 
     @Test("an empty desk says there is nothing to decide")
     func emptyPile() {
         let team = UIFixtures.team(extra: [], replacing: true)
-        let view = DeskPile(items: [], situation: Situation(teams: [team], items: []), now: now, isStatic: true)
+        let view = InboxPile(items: [], situation: Situation(teams: [team], items: []), now: now, isStatic: true)
         expectFits(Snapshot.capture("desk-empty", view), "the empty desk")
     }
 

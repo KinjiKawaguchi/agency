@@ -12,6 +12,7 @@ fn question(title: &str) -> Ask {
         options: vec![],
         issue: None,
         blocks: vec![],
+        explanation: None,
     }
 }
 
