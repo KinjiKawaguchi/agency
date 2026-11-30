@@ -1,43 +1,16 @@
-import type { ClaimInput, ClaimState } from '../claim/provisional'
 import { labelsMadePrintable } from '../shared/printable'
-import { at, type Target } from './routes'
 import { statusOf, wholeMs, type Sample } from '../telemetry/samples'
+import { featureCalls, type FeatureCalls } from './calls'
+import { TELEMETRY_ROUTE } from './calls/telemetry'
+import type { Transport } from './calls/transport'
+import type { About, DecisionLog, DecisionResult, Me, OrgDefinition, Session, SignedDecisionInput, TeamSnapshot } from './clientApi'
+import { ApiError } from './errors'
+import { at, type Target } from './routes'
 import { looksLikeExpiredSignIn, SignInExpiredError } from './session'
-import type { About, BudgetStatus, DecisionLog, DecisionResult, DeviceChange, DeviceChangeResult, DeviceList, DeviceRequest, DeviceRequestInput, Me, MessageResult, OrgChart, OrgDefinition, OrgHistory, OrgMembers, PushSubscription, PushSubscriptionInput, PushSubscriptionList, PushTokenInput, PushTokenList, Session, Signed, SignedDecisionInput, SignedMessageInput, TeamSnapshot, TelemetryReport, TokenUsage, VapidKey } from './clientApi'
-import { MalformedAnswer, readEffort, readEvaluation } from './evaluationAnswers'
-import { readActivity } from './activityAnswers'
-import { readBudget } from './budgetAnswers'
-import { readMembers } from './membersAnswers'
-import { readHistory } from './historyAnswers'
-import type { ConversationAnswer, ConversationListAnswer } from './conversationAnswers'
-import { isTalkTarget } from './talkTarget'
-import { readTickets, type OrgTicketsAnswer } from './ticketsAnswers'
-import { readOrgChart } from './orgChartAnswers'
-import type { Activity } from './activityApi'
-import type { Effort, Evaluation } from './evaluationApi'
-import type { Metrics } from './metricsApi'
-import { readMetrics } from './metricsAnswers'
-import type { NumberEntry, NumberInput, Outcomes, Readings } from './outcomesApi'
-import { readNumberEntry, readNumberHistory, readOutcomes, readReadings } from './outcomesAnswers'
 
 export type FetchLike = (input: Request) => Promise<Response>
 
-/**
- * An error from the node, carrying the status so callers can tell them apart: 404 is gone (or not served),
- * 409 is a refusal by the team's node, and a runtime's own 400 and 404 pass through unchanged.
- */
-export class ApiError extends Error {
-  readonly status: number
-  /** How many seconds the node asked to wait before trying again (`Retry-After`), when it did. */
-  readonly retryAfterSeconds: number | undefined
-
-  constructor(message: string, status: number, retryAfterSeconds?: number) {
-    super(message)
-    this.name = 'ApiError'
-    this.status = status
-    this.retryAfterSeconds = retryAfterSeconds
-  }
-}
+export { ApiError }
 
 /** What the client needs to know about the page it runs in. */
 export interface PageEnvironment {
@@ -49,89 +22,23 @@ const browserPage: PageEnvironment = { hostname: () => window.location.hostname,
 
 export type SessionState = 'ok' | 'expired'
 
-export interface ApiClient {
+/** The calls every client has: the sign-in, who the viewer is, the node, and the decisions. The other calls are each feature's (`calls/`). */
+export interface CoreCalls {
   /** Tells when calls start failing because the sign-in expired, and when one works again. Returns the way to stop. */
   onSession: (listener: (state: SessionState) => void) => () => void
   me: () => Promise<Me>
+  /** What the node says about itself: the capabilities a client checks before it relies on something newer than the first release. */
+  about: () => Promise<About>
   teamSnapshot: (org: string, team: string) => Promise<TeamSnapshot>
   orgDefinition: (org: string) => Promise<OrgDefinition>
   /** The account's recent decisions, newest first. */
   decisions: (limit: number) => Promise<DecisionLog>
   /** Sends a decision already signed by one of this account's devices. */
   decideSigned: (org: string, team: string, input: SignedDecisionInput) => Promise<DecisionResult>
-  /** Sends a message to an agent, signed by one of the account's devices: kept by the node (202 `queued`) and carried on; the same signed message again is safe (202 `queued`, or 200 `delivered` once the team took it). A refusal is an error with the node's reason. */
-  sendMessage: (org: string, team: string, input: SignedMessageInput) => Promise<MessageResult>
-  /** The account's devices in each org, and the devices waiting to be added. */
-  devices: () => Promise<DeviceList>
-  /** Registers this phone's push token with the node. Idempotent: the node keeps one entry per token. */
-  registerPushToken: (input: PushTokenInput) => Promise<void>
-  /** The node's Web Push key, which a browser subscribes with. 404 (an `ApiError`) when the node has no Web Push. */
-  vapidKey: () => Promise<VapidKey>
-  /** The browsers subscribed to the owner's notifications. */
-  pushSubscriptions: () => Promise<PushSubscriptionList>
-  /** Registers this browser's subscription. Idempotent: the node keeps one entry per endpoint, and answers it with its `id`. */
-  /** What the node says about itself: the capabilities a client checks before it relies on something newer than the first release. */
-  about: () => Promise<About>
-  registerPushSubscription: (input: PushSubscriptionInput) => Promise<PushSubscription>
-  /** Removes a subscription by its `id`. Removing one that is gone is not an error. */
-  removePushSubscription: (id: string) => Promise<void>
-  /** The owner's APNs tokens, each with the `id` a removal names. */
-  pushTokens: () => Promise<PushTokenList>
-  removePushToken: (id: string) => Promise<void>
-  /** Asks the node to add this device; a device that is already added confirms it after comparing the pairing codes. */
-  requestDevice: (input: DeviceRequestInput) => Promise<DeviceRequest>
-  /** Adds a device: a change signed by one of the account's devices. */
-  submitDeviceChange: (change: Signed<DeviceChange>) => Promise<DeviceChangeResult>
-  /** Takes a seat with the code of a claim link and the key this browser made; the person's sign-in is the other half of the proof. */
-  redeemClaim: (input: ClaimInput) => Promise<ClaimState>
-  /** Where this sign-in's claim stands, for a page that is read again or waits for the owner: 404 when there is none. */
-  claimState: () => Promise<ClaimState>
-  /** Reports how long the page's calls took (`POST /api/telemetry`, owner only): what the node took and what it dropped, when it says. Sent so that it outlives the page. Never itself timed. */
-  reportTelemetry: (samples: readonly Sample[]) => Promise<{ accepted?: number; dropped?: number }>
-  usage: (org: string, team: string, days: number) => Promise<TokenUsage>
-  /** The team's weekly budget as the node computes it (this week, from Monday in the node's time zone): the state, what was spent, the cap, and whether a usage could not be read. */
-  budget: (org: string, team: string) => Promise<BudgetStatus>
-  /** How fast each team of the org ships: merged pull requests, lead times, red main, reverts, cost. */
-  evaluation: (org: string, days: number) => Promise<Evaluation>
-  /** What each team of the org spent, by work type. */
-  effort: (org: string, days: number) => Promise<Effort>
-  /** The numbers of the org's KPIs over the last `days` days: owner only (403 for anyone else, which is "nothing to show", not a failure). */
-  /** The org's members with their devices, its open seats and external parties, and what waits for the root key: the owner's alone (403 for anyone else, 404 for an org that is not theirs). */
-  orgMembers: (org: string) => Promise<OrgMembers>
-  /** The org's change history, oldest first, as the node works it out: at most `limit` entries after the version `after` (none: from the first), and `more` when the node left later ones out. The owner's alone (403 for anyone else, 404 for an org that is not theirs). */
-  orgHistory: (org: string, page: { after?: number; limit?: number }) => Promise<OrgHistory>
-  /** Who is on the org's chart and who reports to whom, as the node works it out: its units (areas that nest, with what they hold and what waits in them) and its people and agents. 403 or 404 where the node does not give it to this viewer. */
-  orgChart: (org: string) => Promise<OrgChart>
-  /** Every epic of the org with all its children, and every ticket in no epic, as each team's runtime gave them, with the teams that have none and why. The owner's alone (403 for anyone else, 404 for an org that is not theirs). */
-  orgTickets: (org: string) => Promise<OrgTicketsAnswer>
-  /** The agents the account may talk to, newest conversation first, and the teams the node could not read. The team's owner's alone (403 for anyone else). */
-  conversations: () => Promise<ConversationListAnswer>
-  /** One conversation with an agent, `talkWith` being the target the list gave, oldest entry first. The team's owner's alone (403 for anyone else, 404 for an agent the team does not offer). */
-  conversation: (org: string, team: string, talkWith: string) => Promise<ConversationAnswer>
-  outcomes: (org: string, days: number) => Promise<Outcomes>
-  /** How each aim's KPI stands around the day its epic shipped: owner only, as `outcomes`. */
-  readings: (org: string) => Promise<Readings>
-  /** A KPI's history, newest first, the entries a later one superseded included: owner only. */
-  numberHistory: (org: string, kpi: string, limit: number) => Promise<NumberEntry[]>
-  /** Enters a number of a KPI for a day (the node sets who and when); a second one for the same day wins and the first stays in the history. Owner only. */
-  enterNumber: (org: string, input: NumberInput) => Promise<NumberEntry>
-  /** What the node measured of its own response times over the last `days` days (1 to 30): owner only (403 for anyone else, which is "nothing to show"), and 404 from a node that does not measure. */
-  metrics: (days: number, hourBuckets?: boolean) => Promise<Metrics>
-  /** What happened in a team after `since` (an RFC 3339 time): board events and messages between its agents, oldest first. */
-  activity: (org: string, team: string, since: string, signal?: AbortSignal) => Promise<Activity>
 }
 
+export type ApiClient = CoreCalls & FeatureCalls
 
-/** Reads an answer the node gave; one that is not what the route promises is a 503, "could not answer", not a crash of the screen. */
-const checked =
-  <T,>(read: (raw: unknown) => T) =>
-  (raw: unknown): T => {
-    try {
-      return read(raw)
-    } catch (error) {
-      throw error instanceof MalformedAnswer ? new ApiError(error.message, 503) : error
-    }
-  }
 
 /** The longest title or option label the node keeps in its decision log. */
 const MAX_LOGGED_TEXT = 200
@@ -176,17 +83,6 @@ export interface ClientOptions {
   onSample?: (sample: Sample) => void
   /** For tests: the clock the calls are timed by, in milliseconds. */
   clock?: () => number
-}
-
-/** The route that carries the report, which is never itself timed. */
-const TELEMETRY_ROUTE = 'POST /api/telemetry'
-
-/** What the node says it took of a report: the numbers, when they are numbers. */
-function readReport(raw: unknown): { accepted?: number; dropped?: number } {
-  const given = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
-  const count = (value: unknown): { value: number } | undefined => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? { value } : undefined)
-  const [accepted, dropped] = [count(given.accepted), count(given.dropped)]
-  return { ...(accepted === undefined ? {} : { accepted: accepted.value }), ...(dropped === undefined ? {} : { dropped: dropped.value }) }
 }
 
 /** What a call that ended with an error comes to in a report: its class, `network` for no answer, and nothing for one that says nothing of the node (the page cancelled it, or the sign-in is gone). */
@@ -288,6 +184,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
   /** A DELETE has the write token and no body. */
   const remove = (target: Target<`DELETE ${string}`>): Promise<unknown> => submit<unknown>('DELETE', target, undefined)
 
+  const transport: Transport = { get, post, remove }
   return failingAsCalls({
     onSession: (listener) => {
       listeners.add(listener)
@@ -297,32 +194,6 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     about: () => get<About>(at('GET /api/about')),
     teamSnapshot: (org, team) => get<TeamSnapshot>(at('GET /api/orgs/{org}/teams/{team}/view', { org, team })),
     orgDefinition: (org) => get<OrgDefinition>(at('GET /api/orgs/{org}', { org })),
-    usage: (org, team, days) => get<TokenUsage>(at('GET /api/orgs/{org}/teams/{team}/usage', { org, team }, { days })),
-    budget: (org, team) => get<unknown>(at('GET /api/orgs/{org}/teams/{team}/budget', { org, team })).then(readBudget),
-    evaluation: (org, days) => get<unknown>(at('GET /api/orgs/{org}/evaluation', { org }, { days })).then(checked(readEvaluation)),
-    metrics: (days, hourBuckets = false) => get<unknown>(at('GET /api/metrics', {}, { days, hourBuckets: hourBuckets ? 1 : undefined })).then(checked(readMetrics)),
-    activity: (org, team, since, signal) => get<unknown>(at('GET /api/orgs/{org}/teams/{team}/activity', { org, team }, { since }), signal).then(checked(readActivity)),
-    orgMembers: (org) => get<unknown>(at('GET /api/orgs/{org}/members', { org })).then(checked(readMembers)),
-    orgChart: (org) => get<unknown>(at('GET /api/orgs/{org}/chart', { org })).then(checked(readOrgChart)),
-    orgTickets: (org) => get<unknown>(at('GET /api/orgs/{org}/tickets', { org })).then(checked(readTickets)),
-    // The readers of conversations are fetched with the Talk page's code, not with the script every page loads: nothing reads an answer before the page is asked for.
-    sendMessage: (org, team, input) => post<MessageResult>(at('POST /api/orgs/{org}/teams/{team}/messages', { org, team }), input),
-    conversations: async () => {
-      const raw = await get<unknown>(at('GET /api/conversations'))
-      return checked((await import('./conversationAnswers')).readConversationList)(raw)
-    },
-    conversation: async (org, team, talkWith) => {
-      // A target a path could resolve (`..`) is never made into a request: the node has no such conversation.
-      if (!isTalkTarget(talkWith)) throw new ApiError('No such conversation.', 404)
-      const raw = await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/conversations/{target}', { org, team, target: talkWith }))
-      return checked((await import('./conversationAnswers')).readConversation)(raw)
-    },
-    orgHistory: (org, { after, limit }) => get<unknown>(at('GET /api/orgs/{org}/history', { org }, { after, limit })).then(checked(readHistory)),
-    outcomes: (org, days) => get<unknown>(at('GET /api/orgs/{org}/outcomes', { org }, { days })).then(checked(readOutcomes)),
-    readings: (org) => get<unknown>(at('GET /api/orgs/{org}/outcomes/readings', { org })).then(checked(readReadings)),
-    numberHistory: (org, kpi, limit) => get<unknown>(at('GET /api/orgs/{org}/outcomes/observations', { org }, { kpi, limit })).then(checked(readNumberHistory)),
-    enterNumber: (org, input) => post<unknown>(at('POST /api/orgs/{org}/outcomes/observations', { org }), input).then(checked(readNumberEntry)),
-    effort: (org, days) => get<unknown>(at('GET /api/orgs/{org}/effort', { org }, { days })).then(checked(readEffort)),
     decisions: (limit) => get<DecisionLog>(at('GET /api/decisions', {}, { limit })),
     decideSigned: (org, team, { envelope, title, choiceLabel }) => {
       // The label travels only with a choice, and both notes are trimmed and cut for the log.
@@ -330,19 +201,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
       const input: SignedDecisionInput = { envelope, ...(title === undefined ? {} : { title: forLog(title) }), ...label }
       return post<DecisionResult>(at('POST /api/orgs/{org}/teams/{team}/envelopes', { org, team }), input)
     },
-    registerPushToken: async (input) => void (await post<unknown>(at('POST /api/push/tokens'), input)),
-    vapidKey: () => get<VapidKey>(at('GET /api/push/vapid')),
-    pushSubscriptions: () => get<PushSubscriptionList>(at('GET /api/push/subscriptions')),
-    registerPushSubscription: (input) => post<PushSubscription>(at('POST /api/push/subscriptions'), input),
-    removePushSubscription: async (id) => void (await remove(at('DELETE /api/push/subscriptions/{id}', { id }))),
-    pushTokens: () => get<PushTokenList>(at('GET /api/push/tokens')),
-    removePushToken: async (id) => void (await remove(at('DELETE /api/push/tokens/{token}', { token: id }))),
-    devices: () => get<DeviceList>(at('GET /api/devices')),
-    requestDevice: (input) => post<DeviceRequest>(at('POST /api/devices/requests'), input),
-    submitDeviceChange: (change) => post<DeviceChangeResult>(at('POST /api/devices/changes'), change),
-    redeemClaim: (input) => post<ClaimState>(at('POST /api/claim'), input),
-    claimState: () => get<ClaimState>(at('GET /api/claim')),
-    reportTelemetry: (samples) => post<unknown>(at(TELEMETRY_ROUTE), { client: 'web', samples: [...samples] } satisfies TelemetryReport, true).then(readReport),
+    ...featureCalls(transport),
   })
 }
 
