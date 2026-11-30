@@ -6,7 +6,7 @@ struct KeychainError: Error, CustomStringConvertible {
     let status: OSStatus
 
     var description: String {
-        ((SecCopyErrorMessageString(status, nil) as String?) ?? "Keychain error") + " (\(status))"
+        ((SecCopyErrorMessageString(status, nil) as String?) ?? Ja.Failure.keychainError) + " (\(status))"
     }
 }
 

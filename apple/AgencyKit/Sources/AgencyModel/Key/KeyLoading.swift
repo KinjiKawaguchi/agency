@@ -77,7 +77,7 @@ public struct KeyLoader: Sendable {
             switch vault.readHandle(host: host) {
             case .notFound:
                 guard canMake else {
-                    return unusable(KeyProblem(reason: "A key was stored, and then none was found.", isTransient: true))
+                    return unusable(KeyProblem(reason: Ja.Failure.keyWentMissing, isTransient: true))
                 }
                 return await make(host: host)
             case .failed(let reason, let isTransient):
