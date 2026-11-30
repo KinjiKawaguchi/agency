@@ -1,0 +1,58 @@
+package agency.android.client.node
+
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+internal data class NodeResponse(val status: Int, val body: String)
+internal fun interface NodeTransport {
+    fun exchange(path: String, headers: Map<String, String>, body: String?): NodeResponse
+}
+
+/** Blocking I/O for the app's I/O dispatcher. Redirects are refused. */
+internal class HttpNodeTransport(private val address: NodeAddress) : NodeTransport {
+    override fun exchange(path: String, headers: Map<String, String>, body: String?): NodeResponse {
+        val connection = URL(address.origin + path).openConnection() as HttpURLConnection
+        try {
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.requestMethod = if (body == null) "GET" else "POST"
+            headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+            connection.setRequestProperty("Accept", "application/json")
+            if (body != null) write(connection, body)
+            val status = connection.responseCode
+            requireNode(status !in 300..399, Failure.NOT_ADMITTED)
+            val stream = if (status < 400) connection.inputStream else connection.errorStream
+            return NodeResponse(status, stream?.use(::readBounded) ?: "")
+        } catch (failure: NodeFailure) {
+            throw failure
+        } catch (_: Exception) {
+            throw NodeFailure(Failure.TRANSPORT)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun write(connection: HttpURLConnection, body: String) {
+        val bytes = body.toByteArray(Charsets.UTF_8)
+        connection.doOutput = true
+        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        connection.setFixedLengthStreamingMode(bytes.size)
+        connection.outputStream.use { it.write(bytes) }
+    }
+
+    private fun readBounded(input: InputStream): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            requireNode(output.size() + count <= 4 * 1024 * 1024)
+            output.write(buffer, 0, count)
+        }
+        return output.toString("UTF-8")
+    }
+}
