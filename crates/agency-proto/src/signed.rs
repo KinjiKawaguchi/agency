@@ -73,6 +73,17 @@ pub struct Sequence {
     pub signature: String,
 }
 
+/// Why `Signed::completed` made no document.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum NotCompleted {
+    /// The body cannot be written as canonical JSON.
+    #[error("the body cannot be written as canonical JSON")]
+    Body,
+    /// The signature does not verify over that body and kind with that key.
+    #[error("the signature does not verify over this body and kind with this key")]
+    Signature,
+}
+
 /// The text a unit's key signs for `body`: the kind line, the unit's id on a line of its own, and the body's canonical
 /// JSON.
 fn unit_text(unit: &Id, canonical_body: &str) -> Vec<u8> {
@@ -126,7 +137,7 @@ impl<T: Serialize + DeserializeOwned> Signed<T> {
         signer: Id,
         sign: impl FnOnce(&[u8]) -> Result<String, E>,
     ) -> Result<Result<Self, E>, serde_json::Error> {
-        let text = kind.message(&canonical_of(&body)?);
+        let text = Self::signing_text(kind, &body)?;
         Ok(sign(&text).map(|signature| Self {
             body,
             signer,
@@ -134,6 +145,36 @@ impl<T: Serialize + DeserializeOwned> Signed<T> {
             unit: None,
             sequence: None,
         }))
+    }
+
+    /// The first of two phases, for a key that asks its owner first and is awaited elsewhere (agency#1256): the exact
+    /// bytes a key of `kind`'s signer signs for `body`, the kind line and the body's canonical JSON. Nothing of a
+    /// private key is involved: the text goes to the key, and its signature comes back to `completed`.
+    pub fn signing_text(kind: Kind, body: &T) -> serde_json::Result<Vec<u8>> {
+        Ok(kind.message(&canonical_of(body)?))
+    }
+
+    /// The second phase: the signed document of `body`, made only when `signature` (base64) verifies over
+    /// `signing_text(kind, &body)` with `key`. A body, a kind or a key other than the one that signed is refused,
+    /// so what a platform key signed is what is sent. Whether `key` may sign for `signer` is the reader's to check.
+    pub fn completed(
+        kind: Kind,
+        body: T,
+        signer: Id,
+        signature: String,
+        key: &PublicKey,
+    ) -> Result<Self, NotCompleted> {
+        let text = Self::signing_text(kind, &body).map_err(|_| NotCompleted::Body)?;
+        if !key.verify(&text, &signature) {
+            return Err(NotCompleted::Signature);
+        }
+        Ok(Self {
+            body,
+            signer,
+            signature,
+            unit: None,
+            sequence: None,
+        })
     }
 
     /// Whether the signature over the body's canonical JSON matches this public key. A document that names a unit or
