@@ -33,7 +33,6 @@ export const inbox = {
     waiting: (count: number) => (count === 1 ? '1 participant is waiting' : `${count} participants are waiting`),
     posts: (count: number) => (count === 1 ? '1 post' : `${count} posts`),
     newReplies: (count: number) => (count === 1 ? '1 new reply' : `${count} new replies`),
-    newMark: 'There is a new reply',
     hit: (who: string) => `${who}: `,
     hitFirst: 'First explanation: ',
     hitDocument: 'Document: ',

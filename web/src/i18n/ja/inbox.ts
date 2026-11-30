@@ -32,7 +32,6 @@ export const inbox: Messages['desk']['inbox'] = {
     waiting: (count) => `メンバー ${count} 人が待っています`,
     posts: (count) => `投稿 ${count} 件`,
     newReplies: (count) => `新しい返信 ${count} 件`,
-    newMark: '新しい返信があります',
     hit: (who) => `${who}：`,
     hitFirst: '最初の説明：',
     hitDocument: '文書：',

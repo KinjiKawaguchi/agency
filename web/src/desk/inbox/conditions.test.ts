@@ -99,7 +99,8 @@ describe('the words that were searched, in what is drawn', () => {
   it('says where else a word was found when the title has none of it: the first explanation, the document, then the options, after the posts', () => {
     const [first] = entries((list) => list.map((request) => (request.title === PROPOSAL ? { ...request, context: 'Intro.\nAlpha line', document: '# Beta document', options: [{ key: 'a', text: 'Gamma option', isRecommended: false, detail: 'delta detail' }] } : request)))
     const at = (word: string) => hitOf(first as RequestEntry, word, () => '')
-    expect(at('alpha')).toMatchObject({ source: 'explanation', who: undefined, text: 'Intro. Alpha line' })
+    expect(at('alpha')).toMatchObject({ source: 'explanation', who: undefined, text: 'Alpha line' })
+    expect(at('intro')).toBeUndefined()
     expect(at('beta')).toMatchObject({ source: 'document' })
     expect(at('gamma')).toMatchObject({ source: 'option', text: 'Gamma option' })
     expect(at('delta')).toMatchObject({ source: 'option', text: 'delta detail' })
