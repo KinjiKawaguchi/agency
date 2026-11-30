@@ -20,7 +20,7 @@ async function confirmInTerminal(request: APIRequestContext, code: string): Prom
 
 /** Adds this browser through the node's terminal, as the owner's first device is added. */
 async function addThisBrowser(page: Page, request: APIRequestContext, theme: string): Promise<void> {
-  await page.goto(`/devices?theme=${theme}`)
+  await page.goto(`/settings?item=browsers&theme=${theme}`)
   await page.getByRole('button', { name: 'Add this device' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
   await confirmInTerminal(request, (await page.getByLabel('Pairing code of this device').textContent()) ?? '')
@@ -54,7 +54,7 @@ for (const view of VIEWS) {
   test(`shows what a device claims about where it keeps its key, in ${view.theme} at ${view.name} width`, async ({ page, request }) => {
     mkdirSync('e2e-screenshots', { recursive: true })
     await page.setViewportSize({ width: view.width, height: view.height })
-    await page.goto(`/devices?theme=${view.theme}`)
+    await page.goto(`/settings?item=browsers&theme=${view.theme}`)
     await expect(page.getByText(/This browser says its key is kept in “browser”/)).toBeVisible()
     await page.screenshot({ path: `e2e-screenshots/devices-custody-ask-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
 

@@ -21,13 +21,13 @@ pub fn is_via_cloudflare(headers: &HeaderMap) -> bool {
     headers.contains_key("cf-ray") || headers.contains_key("cf-connecting-ip")
 }
 
-/// Whether a proxy says it forwarded the request (`Forwarded`, `X-Forwarded-*`). A gateway on this machine that
+/// Whether a proxy says it forwarded the request (`Forwarded`, `X-Forwarded-*`, `Via`, `X-Real-IP`). A gateway on this machine that
 /// passes another machine's request to loopback, and may rewrite its `Host`, says so; such a request is no local
 /// client, whatever address it comes from.
 fn is_forwarded(headers: &HeaderMap) -> bool {
     headers.keys().any(|name| {
         let name = name.as_str();
-        name == "forwarded" || name.starts_with("x-forwarded-")
+        matches!(name, "forwarded" | "via" | "x-real-ip") || name.starts_with("x-forwarded-")
     })
 }
 
@@ -345,6 +345,8 @@ mod address_tests {
             "x-forwarded-for",
             "x-forwarded-host",
             "x-forwarded-proto",
+            "via",
+            "x-real-ip",
         ] {
             assert!(with(name), "{name}");
         }

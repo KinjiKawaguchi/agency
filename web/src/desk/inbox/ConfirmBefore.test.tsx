@@ -106,7 +106,7 @@ describe('the confirmation before deciding', () => {
   it('is one value with the switch of the settings, which turns it back on', async () => {
     const user = userEvent.setup()
     window.localStorage.setItem('agency.inbox.confirmBefore', 'off')
-    renderApp({ confirmBefore: false, path: '/devices' })
+    renderApp({ confirmBefore: false, path: '/settings?item=confirm' })
     const switchOf = async () => screen.findByRole('switch', { name: /Ask for a confirmation before deciding/ })
     expect(await switchOf()).not.toBeChecked()
     expect(screen.getByText('Pressing Decide signs and sends at once.')).toBeInTheDocument()

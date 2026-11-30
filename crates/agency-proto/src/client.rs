@@ -180,6 +180,24 @@ pub struct OrgRef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub recovery: Option<StartedRecovery>,
+    /// Whether the org has a recovery key, and since when. Never the key or its words. A node of this release
+    /// always says it to the owner; absent means the node did not say, never that there is no key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub recovery_key: Option<RecoveryKeyState>,
+}
+
+/// Whether an org has a recovery key (docs/protocol.md, "Recovery key"): what a settings screen shows of the
+/// key's backup, never the key itself or its words.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct RecoveryKeyState {
+    pub is_set: bool,
+    /// When the version that set the current recovery key was signed. Absent when the node keeps no version from
+    /// before it (a member's node keeps the versions from its join on), or when there is no key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made_at: Option<String>,
 }
 
 /// A recovery of an org that was started with its recovery key and waits (docs/protocol.md, "Recovery
