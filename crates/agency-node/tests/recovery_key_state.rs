@@ -32,3 +32,13 @@ async fn the_owner_reads_that_the_org_has_a_recovery_key_and_since_when_and_noth
         assert!(!text.contains(&secret), "nothing of the key: {text}");
     }
 }
+
+#[tokio::test]
+async fn a_guests_me_says_nothing_of_the_recovery_key() {
+    use common::guests::{call, with_guest, CAROL};
+    let (alice, _) = with_guest().await;
+    agency_core::recovery::add(&alice.node, &id("acme"), AccountKey::generate().public()).unwrap();
+    let (status, me) = call(&alice, reqwest::Method::GET, "/api/me", CAROL, None).await;
+    assert_eq!(status, 200, "{me}");
+    assert!(me["orgs"][0].get("recoveryKey").is_none(), "{me}");
+}

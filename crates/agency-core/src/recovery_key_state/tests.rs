@@ -85,3 +85,39 @@ fn a_node_that_keeps_no_version_from_before_the_key_says_it_is_set_and_not_when(
     );
     assert_eq!(state_from(&kept, 5, 5).made_at, None);
 }
+
+/// An org made with its recovery key: version 1 has it, and the label changes at 2 and 3.
+fn chain_with_a_key_from_the_start() -> BTreeMap<u64, SignedOrg> {
+    let root_key = AccountKey::from_seed([1; 32]);
+    let key = AccountKey::from_seed([2; 32]).public();
+    let sign = |body: OrgDefinition| Signed::sign(Kind::Org, body, id("alice"), &root_key).unwrap();
+    let at = |n: u64| format!("2026-11-0{n}T00:00:00Z");
+    let root = Root::new(id("alice"), root_key.public()).with_recovery(key);
+    let mut kept = BTreeMap::new();
+    let mut doc = sign(OrgDefinition::new(id("acme"), "Acme".into(), root, at(1)));
+    kept.insert(1, doc.clone());
+    for n in 2..=3 {
+        let mut body = OrgDefinition::successor_of(&doc, at(n));
+        body.label = format!("Acme {n}");
+        doc = sign(body);
+        kept.insert(n, doc.clone());
+    }
+    kept
+}
+
+#[test]
+fn a_key_that_the_first_version_has_is_dated_by_it_when_this_node_keeps_that_version() {
+    let kept = chain_with_a_key_from_the_start();
+    assert_eq!(
+        state_from(&kept, 3, 1),
+        RecoveryKeyState {
+            is_set: true,
+            made_at: Some("2026-11-01T00:00:00Z".into())
+        }
+    );
+    assert_eq!(
+        state_from(&kept, 3, 2).made_at,
+        None,
+        "a node that keeps from 2 cannot tell that 2 did not set it"
+    );
+}
