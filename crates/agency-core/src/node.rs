@@ -61,6 +61,8 @@ pub struct Node {
     /// The owner's view of the nodes' funding, given again for a minute (`funding_overview`). The route is the owner's
     /// alone, so it is kept for one viewer; in memory only.
     funding_overview: Mutex<Option<crate::funding_overview::KeptOverview>>,
+    /// What was said in the log of explanations left out of the views of teams on other nodes (see `views::refresh`).
+    left_out_said: crate::views::LeftOutSaid,
 }
 
 /// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
@@ -113,6 +115,7 @@ impl Node {
             failed_catch_ups: Mutex::default(),
             is_serving: AtomicBool::new(false),
             funding_overview: Mutex::default(),
+            left_out_said: crate::views::LeftOutSaid::default(),
         };
         node.remember_own_origin()?;
         Ok(node)
@@ -323,6 +326,10 @@ impl Node {
 
     pub(crate) fn delivery(&self) -> &dyn DeliverySource {
         self.ports.delivery.as_ref()
+    }
+
+    pub(crate) fn left_out_said(&self) -> &crate::views::LeftOutSaid {
+        &self.left_out_said
     }
 
     pub(crate) fn journal(&self) -> &dyn Journal {

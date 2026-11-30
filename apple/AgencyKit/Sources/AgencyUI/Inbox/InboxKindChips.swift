@@ -9,9 +9,10 @@ struct InboxKindChips: View {
     var isEnabled = true
 
     var body: some View {
-        HStack(spacing: 2) {
-            chip(Ja.Inbox.filterAll, .all)
-            ForEach(groups) { chip($0.heading, .group($0.id)) }
+        // One row of equal buttons while the headings fit; at the largest text sizes the buttons wrap, and no heading is cut.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 2) { buttons(isEqual: true) }
+            WrappingRow(spacing: 4) { buttons(isEqual: false) }
         }
         .padding(3)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
@@ -19,14 +20,21 @@ struct InboxKindChips: View {
         .accessibilityLabel(Ja.Inbox.kindsLabel)
     }
 
-    private func chip(_ text: String, _ value: InboxFilter) -> some View {
+    @ViewBuilder
+    private func buttons(isEqual: Bool) -> some View {
+        chip(Ja.Inbox.filterAll, .all, isEqual: isEqual)
+        ForEach(groups) { chip($0.heading, .group($0.id), isEqual: isEqual) }
+    }
+
+    private func chip(_ text: String, _ value: InboxFilter, isEqual: Bool) -> some View {
         let isChosen = filter == value
         return Button { filter = value } label: {
             Text(text)
                 .font(.footnote.weight(isChosen ? .bold : .regular))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: 36)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: isEqual ? .infinity : nil, minHeight: 36)
                 .foregroundStyle(isChosen ? Color.primary : Color.secondary)
                 .background(isChosen ? AnyShapeStyle(.background) : AnyShapeStyle(Color.clear), in: RoundedRectangle(cornerRadius: 9))
         }

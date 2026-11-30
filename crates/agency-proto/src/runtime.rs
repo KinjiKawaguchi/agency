@@ -135,6 +135,14 @@ pub enum RuntimeCall {
         from: String,
         text: String,
     },
+    /// Answered with `Decided`: `from` closes its own request `request`, which its addressee answered (agency#1186).
+    Close {
+        request: String,
+        from: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        note: Option<String>,
+    },
     /// Answered with `TalkReplied`: `from`'s answer to the message `inReplyTo`, which the node handed to it.
     TalkReply {
         #[serde(rename = "inReplyTo")]
