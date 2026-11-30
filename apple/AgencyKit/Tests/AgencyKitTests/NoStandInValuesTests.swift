@@ -37,6 +37,8 @@ struct NoStandInValuesTests {
             "this device has no key: nothing of the node's",
         Use(file: "Shared/Native/DraftDefaultsStorage.swift", line: "UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: DeskDraft].self, from: $0) } ?? [:]"):
             "the owner's own drafts kept on this device, not the node's",
+        Use(file: "Shared/Native/InboxSeenDefaultsStorage.swift", line: "UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]"):
+            "which replies the owner has seen, kept on this device, not the node's",
         Use(file: "Shared/Native/TalkDraftDefaults.swift", line: "stored[key] ?? \"\""):
             "the owner's own draft of a message kept on this device, not the node's: no draft is an empty composer",
         Use(file: "Shared/Native/TalkDraftDefaults.swift", line: "private var stored: [String: String] { UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:] }"):

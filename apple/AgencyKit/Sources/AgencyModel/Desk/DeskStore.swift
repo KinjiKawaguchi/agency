@@ -74,6 +74,8 @@ public final class DeskStore {
     /// Why the last attempt to decide an item failed (it could not be signed or kept). The draft is kept.
     public private(set) var sendFailures: [String: String] = [:]
 
+    /// Which replies of the requests the owner has seen: the inbox marks a request that has a new one.
+    public let seen: InboxSeen
     @ObservationIgnored private let source: any DeskSource
     @ObservationIgnored private let signer: any DeskSigner
     /// The decisions kept on this device until the node has taken them.
@@ -89,8 +91,10 @@ public final class DeskStore {
     /// - Parameter retry: how a team whose view is not ready is asked again, while the others are shown.
     public init(
         source: any DeskSource, signer: any DeskSigner, outbox: DecisionOutbox, storage: any DraftStorage,
-        afterSend: @escaping @Sendable () async -> Void = {}, retry: RetryPolicy = .standard, standing: Standing = .loading
+        afterSend: @escaping @Sendable () async -> Void = {}, retry: RetryPolicy = .standard, standing: Standing = .loading,
+        seen: InboxSeen = InboxSeen()
     ) {
+        self.seen = seen
         self.standing = standing
         self.source = source
         self.signer = signer
@@ -202,6 +206,10 @@ public final class DeskStore {
         teams = loaded
         teamFailures = failures
         openItems = Desk.openItems(loaded)
+        // What the owner saw of a request is forgotten only when every team of the account has answered in this read: a team that has not answered yet
+        // (the teams are shown as they answer) may still hold the requests it is kept for.
+        let answered = Set(snapshots.compactMap { entry in if case .success = entry.result { entry.key } else { nil } })
+        seen.observe(openItems, isComplete: answered == keys)
     }
 
     private func refreshRecent() async {

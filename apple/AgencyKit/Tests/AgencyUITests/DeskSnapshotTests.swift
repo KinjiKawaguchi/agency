@@ -76,6 +76,25 @@ struct DeskSnapshotTests {
         expectFits(Snapshot.capture("desk-no-match", none), "a search with no match")
     }
 
+    @Test("a request with posts says how many, and one with a reply the owner has not seen has a dot and says so")
+    func newReplies() {
+        let team = UIFixtures.team(extra: [
+            UIFixtures.request(
+                id: "r-replies", kind: "proposal", title: "Choose the export format",
+                thread: [
+                    ["from": "owner", "text": "What about CSV?", "at": "2026-11-24T13:00:00Z"],
+                    ["from": "lead", "text": "CSV is fine.", "at": "2026-11-24T14:00:00Z"],
+                    ["from": "backend", "text": "JSON is easier for us.", "at": "2026-11-24T15:00:00Z"],
+                ]
+            ),
+        ])
+        let items = Desk.openItems([team])
+        let view = InboxPile(items: items, situation: Situation(teams: [team], items: items), now: now, unread: { $0.request.id == "r-replies" ? 2 : 0 }, isStatic: true)
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("desk-new-replies", view, scheme: scheme), "a request with new replies (\(scheme))")
+        }
+    }
+
     @Test("the inbox before the node has answered keeps its words and draws bars where the values go")
     func loading() {
         for scheme in [ColorScheme.light, .dark] {
