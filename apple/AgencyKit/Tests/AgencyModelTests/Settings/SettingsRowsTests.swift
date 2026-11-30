@@ -1,5 +1,7 @@
+import Foundation
 import Testing
 
+@testable import AgencyAPI
 @testable import AgencyModel
 
 @Suite("The settings are four headings with a row for each screen the app has")
@@ -26,6 +28,43 @@ struct SettingsRowsTests {
         let unread = SettingsValues(deviceCount: nil, isConfirmationRequired: false, isNoticeOn: true, homeNodeHost: "h")
         #expect(unread.text(of: .devices) == nil, "a count that has not been read is not 0")
         #expect(unread.text(of: .confirm) == "表示しない" && unread.text(of: .notice) == "オン")
+    }
+
+    private func sampleMetrics(withoutSeries: Bool = false, from file: String = #filePath) throws -> Metrics {
+        var url = URL(fileURLWithPath: file)
+        for _ in 0..<6 { url.deleteLastPathComponent() }
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url.appendingPathComponent("testdata/metrics.sample.json"))) as? [String: Any])
+        if withoutSeries { json["series"] = [] }
+        return try JSONDecoder().decode(Metrics.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    @Test("the speed row says the median of the node's reads, that nothing was measured, or that it could not be read, and nothing before the node has answered")
+    func speedValue() throws {
+        let measured = NodeSpeed(try sampleMetrics())
+        let median = try #require(measured.inNodeReads?.p50)
+        #expect(SettingsSpeed(.ready(measured)) == .median(Ja.NodeSpeed.bound(median)))
+        #expect(SettingsSpeed(.ready(NodeSpeed(try sampleMetrics(withoutSeries: true)))) == .notMeasured)
+        #expect(SettingsSpeed(.unavailable) == .notMeasured)
+        #expect(SettingsSpeed(.couldNotAnswer) == .unreadable && SettingsSpeed(.failed("no")) == .unreadable)
+        #expect(SettingsSpeed(nil) == .unread, "an answer that has not come is not nothing measured")
+        #expect(SettingsSpeed.unread.text == nil && SettingsSpeed.notMeasured.text == "測定がありません" && SettingsSpeed.unreadable.text == "読み込めません")
+        let values = SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .median("at most 25 ms"))
+        #expect(values.text(of: .speed) == "at most 25 ms")
+    }
+
+    @Test("the speed row is left out when there is no store, and for a viewer the node says is not its owner")
+    @MainActor
+    func speedOffered() async {
+        #expect(SettingsGroups.offering(speed: nil).flatMap(\.rows) == [.devices, .confirm, .node, .notice])
+        struct Refusing: NodeSpeedSource {
+            func metrics(days: Int, hourBuckets: Bool) async throws -> Metrics { throw NodeError.http(status: 403, message: nil) }
+        }
+        let store = NodeSpeedStore(source: Refusing())
+        #expect(SettingsGroups.offering(speed: store).flatMap(\.rows).contains(.speed), "until the node has said no")
+        await store.refresh()
+        #expect(store.isHidden && !SettingsGroups.offering(speed: store).flatMap(\.rows).contains(.speed))
+        #expect(SettingsGroups.offering(isSpeedOffered: true) == SettingsGroups.standard)
+        #expect(SettingsGroups.offering(isSpeedOffered: false).flatMap(\.rows) == [.devices, .confirm, .node, .notice])
     }
 
     @Test("the sentence under a title is the web's")

@@ -28,9 +28,11 @@ struct SettingsSheet: View {
     @State private var cannotStopPush = false
 
     var body: some View {
-        SettingsScreen(values: values, onClose: { dismiss() }) { row in
+        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed), values: values, onClose: { dismiss() }) { row in
             detail(row)
         }
+        // The speed row says the median of the last day, as the web's does: the node is asked once the settings open.
+        .task { await readSpeed() }
         .confirmationDialog(Ja.Device.reset, isPresented: $confirmsReset, titleVisibility: .visible) {
             Button(Ja.Device.resetConfirm, role: .destructive, action: onResetKey)
         } message: {
@@ -45,10 +47,15 @@ struct SettingsSheet: View {
         .presentationDetents([.large])
     }
 
+    private func readSpeed() async {
+        guard let nodeSpeed else { return }
+        if nodeSpeed.days == 1 { await nodeSpeed.refresh() } else { await nodeSpeed.choose(days: 1) }
+    }
+
     private var values: SettingsValues {
         SettingsValues(
             deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
-            isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host
+            isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.answers[1])
         )
     }
 
