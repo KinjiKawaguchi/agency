@@ -5,21 +5,61 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::read_auth::{verify_team_read_once, ReadAuth};
 use crate::unseen;
-use agency_proto::view::FederatedView;
+use agency_proto::view::{FederatedView, LeftOut};
 use agency_proto::{Id, Role, TeamView};
 
 /// A view is served or kept only if it is a view of the team that was asked for, within the limits of
-/// a TeamView (`agency_proto::view::limits`). Both a runtime's view and another node's go through here.
-pub fn check_view(view: TeamView, org: &Id, team: &Id) -> Result<TeamView, String> {
+/// a TeamView (`agency_proto::view::limits`). Both a runtime's view and another node's go through here. A request
+/// whose explanation does not fit keeps the rest and loses the explanation (`TeamView::settled`): the requests
+/// that were left out are answered, with why, for the caller to log.
+pub fn check_view(view: TeamView, org: &Id, team: &Id) -> Result<(TeamView, Vec<LeftOut>), String> {
     if &view.org != org || &view.team != team {
         return Err(format!(
             "got a view of {}/{} instead of {org}/{team}",
             view.org, view.team
         ));
     }
+    let (view, left_out) = view.settled();
     view.check_limits()
         .map_err(|over| format!("sent a view beyond the limits: {over}"))?;
-    Ok(view)
+    Ok((view, left_out))
+}
+
+/// The line of the node's log for an explanation that was left out of the view of a team.
+pub fn left_out_line(org: &Id, team: &Id, left_out: &LeftOut) -> String {
+    format!(
+        "team {org}/{team}: the explanation of request {} was left out: {}",
+        left_out.request, left_out.why
+    )
+}
+
+/// The lines about left-out explanations that were said already, so that a request that stays bad is said once and not
+/// on every read. Kept in memory: a restart says them again. It holds at most `SAID_AT_MOST` lines, and forgets them
+/// all beyond that, so an agent that files many bad requests cannot make it grow without end.
+#[derive(Default)]
+pub struct LeftOutSaid(std::sync::Mutex<std::collections::HashSet<String>>);
+
+const SAID_AT_MOST: usize = 1_000;
+
+impl LeftOutSaid {
+    /// The lines for what was left out of the view of `org`/`team` that have not been said before, each now said.
+    pub fn new_lines(&self, org: &Id, team: &Id, left_out: &[LeftOut]) -> Vec<String> {
+        let mut said = self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut lines = Vec::new();
+        for one in left_out {
+            let line = left_out_line(org, team, one);
+            if said.len() >= SAID_AT_MOST {
+                said.clear();
+            }
+            if said.insert(line.clone()) {
+                lines.push(line);
+            }
+        }
+        lines
+    }
 }
 
 /// The TeamView of a team this node hosts, read from its runtime.
@@ -97,6 +137,117 @@ mod tests {
             work: vec![],
             epics: vec![],
         }
+    }
+
+    fn with_explained_request(context: &str) -> TeamView {
+        let request: agency_proto::view::Request = serde_json::from_str(include_str!(
+            "../../../../testdata/request-explanation.sample.json"
+        ))
+        .unwrap();
+        let mut explained = view("acme", "app");
+        explained.requests.push(agency_proto::view::Request {
+            context: context.into(),
+            ..request
+        });
+        explained
+    }
+
+    #[test]
+    fn a_request_with_an_explanation_and_no_context_is_kept_with_the_text_of_the_explanation() {
+        let (kept, left_out) =
+            check_view(with_explained_request(""), &id("acme"), &id("app")).unwrap();
+        assert_eq!(left_out, vec![]);
+        let request = &kept.requests[0];
+        let summary = &request.explanation.as_ref().unwrap().summary;
+        assert!(
+            request.context.starts_with(summary.as_str()),
+            "{}",
+            request.context
+        );
+        assert!(
+            request.context.contains("holds the release"),
+            "{}",
+            request.context
+        );
+    }
+
+    #[test]
+    fn a_context_that_does_not_begin_with_the_summary_loses_the_explanation_and_not_the_view() {
+        let (kept, left_out) = check_view(
+            with_explained_request("Another text."),
+            &id("acme"),
+            &id("app"),
+        )
+        .unwrap();
+        let request = &kept.requests[0];
+        assert_eq!(request.explanation, None, "the explanation is left out");
+        assert_eq!(
+            request.context, "Another text.",
+            "the context is as the team wrote it"
+        );
+        assert_eq!(left_out.len(), 1);
+        assert_eq!(left_out[0].request, "r-20261124-113000-c3d4");
+        assert!(left_out[0].why.contains("does not begin with the summary"));
+        let line = left_out_line(&id("acme"), &id("app"), &left_out[0]);
+        assert_eq!(
+            line,
+            format!(
+                "team acme/app: the explanation of request r-20261124-113000-c3d4 was left out: {}",
+                left_out[0].why
+            )
+        );
+        assert!(
+            !line.contains("Another text"),
+            "the line holds nothing the team wrote"
+        );
+    }
+
+    #[test]
+    fn white_space_before_the_summary_or_the_context_does_not_matter() {
+        let summary =
+            "Decide whether a second frontend agent works on the web client for two weeks.";
+        let (kept, left_out) = check_view(
+            with_explained_request(&format!("\n  {summary} More.")),
+            &id("acme"),
+            &id("app"),
+        )
+        .unwrap();
+        assert_eq!(left_out, vec![]);
+        assert!(kept.requests[0].explanation.is_some());
+    }
+
+    #[test]
+    fn a_left_out_explanation_is_said_once_for_as_long_as_the_reason_stays_and_the_memory_is_bounded(
+    ) {
+        let said = LeftOutSaid::default();
+        let one = |request: &str, why: &str| LeftOut {
+            request: request.into(),
+            why: why.into(),
+        };
+        let (acme, app) = (id("acme"), id("app"));
+        assert_eq!(said.new_lines(&acme, &app, &[one("r-1", "a")]).len(), 1);
+        assert_eq!(
+            said.new_lines(&acme, &app, &[one("r-1", "a")]),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            said.new_lines(&acme, &app, &[one("r-1", "b")]).len(),
+            1,
+            "another reason is another line"
+        );
+        assert_eq!(
+            said.new_lines(&acme, &id("other"), &[one("r-1", "a")])
+                .len(),
+            1
+        );
+        for n in 0..SAID_AT_MOST {
+            said.new_lines(&acme, &app, &[one(&format!("r-{n}"), "c")]);
+        }
+        assert_eq!(
+            said.new_lines(&acme, &app, &[one("r-1", "a")]).len(),
+            1,
+            "beyond its bound it forgets, so it never grows without end"
+        );
     }
 
     #[test]

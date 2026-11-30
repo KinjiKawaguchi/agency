@@ -8,7 +8,7 @@ use crate::Log;
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::ports::TeamRuntime;
 use agency_core::talk_check::TalkSetup;
-use agency_core::views::check_view;
+use agency_core::views::{check_view, LeftOutSaid};
 use agency_proto::activity::{Activity, MAX_LIMIT};
 use agency_proto::agent_tools::{
     AgentClose, AgentReply, AgentTalkReply, Ask, Asked, TalkReplied, ASK_OP, CLOSE_OP, REPLY_OP,
@@ -26,7 +26,7 @@ use agency_proto::runtime::{
 };
 use agency_proto::talk_settings::TALK_SETTINGS_OP;
 use agency_proto::tickets::Tickets;
-use agency_proto::view::Request;
+use agency_proto::view::{LeftOut, Request};
 use agency_proto::{
     Id, RuntimeCall, RuntimeDecision, RuntimeRequest, RuntimeResponse, TeamView, Timestamp,
     TokenUsage, RUNTIME_VERSION,
@@ -192,6 +192,8 @@ struct Inner {
     tickets: Swr<Tickets>,
     /// Each team's last failure, or `None` after it last answered. Teams not called yet are absent.
     health: Mutex<HashMap<(Id, Id), Option<String>>>,
+    /// The lines of the log that say a request's explanation was left out, said once each.
+    warned: LeftOutSaid,
     log: Log,
     /// Where the calls to the team's command are timed (the `call` series `runtime decide`).
     recorder: Option<Recorder>,
@@ -227,6 +229,7 @@ impl CommandRuntime {
             activity: Swr::new(ACTIVITY_KEPT, MAX_STALE),
             tickets: Swr::new(TICKETS_KEPT, TICKETS_STALE),
             health: Mutex::default(),
+            warned: LeftOutSaid::default(),
             log,
             recorder: None,
             releases: None,
@@ -319,6 +322,14 @@ impl Inner {
         );
     }
 
+    /// Says once, in the node's log, that a request's explanation was left out of the team's view, and why. The view is
+    /// read again and again, so a request is named once for as long as the node runs.
+    fn note_left_out(&self, team: &HostedTeam, left_out: &[LeftOut]) {
+        for line in self.warned.new_lines(&team.org, &team.team, left_out) {
+            (self.log)(&format!("agency: {line}"));
+        }
+    }
+
     /// One run of the team's view, checked.
     async fn run_view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         let result = async {
@@ -328,8 +339,10 @@ impl Inner {
                 &request(team, RuntimeCall::View { team_turn: true }),
             )
             .await?;
-            check_view(view, &team.org, &team.team)
-                .map_err(|message| unavailable(format!("the team runtime {message}")))
+            let (view, left_out) = check_view(view, &team.org, &team.team)
+                .map_err(|message| unavailable(format!("the team runtime {message}")))?;
+            self.note_left_out(team, &left_out);
+            Ok(view)
         }
         .await;
         self.observe(team, &result);

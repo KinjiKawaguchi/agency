@@ -308,3 +308,41 @@ async fn a_priority_that_the_command_refuses_with_a_failure_is_logged() {
         ["agency: team acme/app: the team runtime fails: the board is locked"]
     );
 }
+
+#[tokio::test]
+async fn an_explanation_that_does_not_fit_is_left_out_and_said_once_in_the_log() {
+    let fake = Fake::new();
+    let (runtimes, lines) = logging_runtime();
+    let team = fake.team("app");
+    let mut view: serde_json::Value = serde_json::from_str(SAMPLE).unwrap();
+    let mut request: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../testdata/request-explanation.sample.json"
+    ))
+    .unwrap();
+    request["id"] = "r-bad".into();
+    request["context"] = "Another text.".into();
+    view["requests"].as_array_mut().unwrap().push(request);
+    fake.answer("view", &format!(r#"{{"result":{view}}}"#), 0);
+
+    for _ in 0..3 {
+        let read = runtimes.view(&team).await.unwrap();
+        let bad = read.requests.iter().find(|one| one.id == "r-bad").unwrap();
+        assert_eq!(
+            bad.explanation, None,
+            "the request stays, without its explanation"
+        );
+        assert_eq!(bad.context, "Another text.");
+        assert!(
+            read.requests.len() > 1,
+            "the rest of the team's view is there"
+        );
+    }
+    let said = std::mem::take(&mut *lines.lock().unwrap());
+    assert_eq!(said.len(), 1, "once and not on every read: {said:?}");
+    assert!(
+        said[0]
+            .starts_with("agency: team acme/app: the explanation of request r-bad was left out: "),
+        "{said:?}"
+    );
+    assert!(!said[0].contains("Another text"), "{said:?}");
+}
