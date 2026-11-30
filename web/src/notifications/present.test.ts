@@ -60,7 +60,7 @@ describe('what the viewer is told', () => {
   })
 
   it('reads in Japanese', () => {
-    expect(noticesFor([e('device', 'device:k1')], lookups, ja, on)[0]?.message).toBe('「Phone」が追加を待っています')
+    expect(noticesFor([e('device', 'device:k1')], lookups, ja, on)[0]?.message).toBe('ブラウザやアプリ「Phone」が追加を待っています')
     expect(noticesFor([e('decision', 'decision:d1:refused')], lookups, ja, on)[0]?.message).toBe('「Add a second frontend agent」の決定は断られました: Not the right team.')
   })
 
@@ -74,8 +74,8 @@ describe('what the viewer is told', () => {
     expect(at('participant', 'participant:acme/app/p', 2)).toEqual(['メンバー 2 人があなたの返事を待っています'])
     expect(at('blocked', `blocked:acme/app/${blockedItem.ref}`)).toEqual([`${sampleTeamView.label}: 「${blockedItem.title}」が止まりました (${ja.people.blockedReasons[blockedItem.blocked!.reason]})`])
     expect(at('blocked', 'blocked:acme/app/x', 2)).toEqual(['2 件の仕事が止まりました'])
-    expect(at('device', 'device:k1')).toEqual(['「Phone」が追加を待っています'])
-    expect(at('device', 'device:k', 2)).toEqual(['2 つのブラウザやアプリが追加を待っています'])
+    expect(at('device', 'device:k1')).toEqual(['ブラウザやアプリ「Phone」が追加を待っています'])
+    expect(at('device', 'device:k', 2)).toEqual(['2 個のブラウザやアプリが追加を待っています'])
     expect(at('decision', 'decision:d2:queued')).toEqual(['「Rename the export endpoint」の決定は保存済みですが、まだ届いていません'])
     expect(at('decision', 'decision:z:applied')).toEqual(['決定が反映されました'])
     expect(at('decision', 'decision:z:delivered')).toEqual(['決定が届きました'])
