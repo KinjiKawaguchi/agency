@@ -76,6 +76,9 @@ public final class TicketsStore {
     public private(set) var needsSignIn = false
     /// The orgs the owner reads the tickets of, in the account's order.
     public private(set) var orgs: [OrgTickets] = []
+    /// What the screen draws for each org, worked out when the orgs are set and not each time the page's body is: an org with thousands of tickets would
+    /// otherwise be sorted and worded again at every redraw.
+    public private(set) var contents: [String: TicketsScreenContent] = [:]
     /// Whether a read has finished at least once: one in which an org was read, or in which every org refused. A first read that failed has
     /// not answered. Set once and never reset: a refresh under way or a failed one does not make the screen unread again.
     public private(set) var hasAnswered = false
@@ -109,6 +112,16 @@ public final class TicketsStore {
         self.now = now
     }
 
+    private func setOrgs(_ next: [OrgTickets]) {
+        orgs = next
+        contents = Dictionary(next.map { ($0.id, TicketsScreenContent($0)) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// What the screen draws for `org`: the content worked out when it was read.
+    public func content(of org: OrgTickets) -> TicketsScreenContent {
+        contents[org.id] ?? TicketsScreenContent(org)
+    }
+
     // MARK: Reading
 
     public func refresh() async {
@@ -121,7 +134,7 @@ public final class TicketsStore {
             let about = try await retry.run { try await source.about() }
             canPrioritize = about.capabilities.contains("prioritize") && signer != nil && outbox != nil
             guard about.capabilities.contains("tickets") else {
-                orgs = []
+                setOrgs([])
                 isAvailable = false
                 hasAnswered = true
                 loading = .loaded
@@ -206,7 +219,7 @@ public final class TicketsStore {
             loading = .failed(failure)
             return
         }
-        orgs = next
+        setOrgs(next)
         isAvailable = next.contains { $0.answer != nil }
         hasAnswered = true
         if let failure, !isReadNow {

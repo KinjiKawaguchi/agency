@@ -21,6 +21,8 @@ public struct TicketLine: Equatable, Identifiable, Sendable {
     public let facts: [String]
     /// Its open pull requests, `owner/name#number` and the title.
     public let pullRequests: [String]
+    /// Whether it is done: a group draws its done tickets apart, folded to their count.
+    public let isDone: Bool
 
     init(org: String, team: String, ticket: Ticket) {
         id = "\(team)/\(ticket.ref)"
@@ -38,6 +40,7 @@ public struct TicketLine: Equatable, Identifiable, Sendable {
             + [ticket.assignee.map(Ja.Tickets.heldBy) ?? Ja.Tickets.unheld]
             + (ticket.points.map { [Ja.Tickets.points($0)] } ?? [])
         pullRequests = ticket.pullRequests.map { "\($0.repo)#\($0.number) \($0.title)" }
+        isDone = ticket.status == .done
     }
 }
 
@@ -62,14 +65,41 @@ public struct EpicLine: Equatable, Identifiable, Sendable {
 public struct TicketSection<Line: Equatable & Sendable & Identifiable>: Equatable, Identifiable, Sendable {
     public let group: TicketGroup
     public let title: String
+    /// Every line of the group, in the node's order.
     public let lines: [Line]
+    /// The lines that are not done, and the done ones, each in the node's order. A team's board keeps its closed tickets for good, so a group can hold
+    /// thousands of done ones around a few open: the open ones are drawn as they are and the done ones apart, folded to their count.
+    public let openLines: [Line]
+    public let doneLines: [Line]
 
     public var id: TicketGroup { group }
+
+    init(group: TicketGroup, title: String, lines: [Line], isDone: (Line) -> Bool = { _ in false }) {
+        self.group = group
+        self.title = title
+        self.lines = lines
+        openLines = lines.filter { !isDone($0) }
+        doneLines = lines.filter(isDone)
+    }
+
+    /// More than `TicketsScreenContent.foldAbove` open lines are not opened in full straight away, even if drawn lazily: a team that keeps thousands of
+    /// open tickets in no epic would have them all counted, laid out and read out when the page opens. They are folded to their count, and the owner
+    /// opens it.
+    public var isFolded: Bool { openLines.count > TicketsScreenContent.foldAbove }
+
+    /// The title of the fold of the open lines, with how many it holds.
+    public var foldedTitle: String { Ja.Tickets.open(openLines.count) }
+
+    /// The title of the fold of the done lines, with how many it holds.
+    public var doneTitle: String { Ja.Tickets.done(doneLines.count) }
 }
 
 /// What the screen draws for one org, in order: the teams that are not here, the epics by priority, the finished epics folded, the
 /// tickets in no epic by priority.
 public struct TicketsScreenContent: Equatable, Sendable {
+    /// How many lines a group may have and still be drawn open; a longer one is folded to its count (`TicketSection.isFolded`).
+    public static let foldAbove = 100
+
     /// Said above the org's rows when they are not this refresh's: the earlier rows with when they were read and why they were not read again,
     /// or, for an org never read, why it could not be. `nil` when the org was read now.
     public let notice: String?
@@ -95,7 +125,7 @@ public struct TicketsScreenContent: Equatable, Sendable {
         finished = org.finishedEpics.map { EpicLine(org: org.id, team: $0.team, epic: $0.item) }
         finishedTitle = finished.isEmpty ? nil : Ja.Tickets.finished(finished.count)
         looseSections = org.withoutEpic.map { group in
-            TicketSection(group: group.group, title: Ja.Tickets.group(group.group), lines: group.items.map { TicketLine(org: org.id, team: $0.team, ticket: $0.item) })
+            TicketSection(group: group.group, title: Ja.Tickets.group(group.group), lines: group.items.map { TicketLine(org: org.id, team: $0.team, ticket: $0.item) }, isDone: \.isDone)
         }
     }
 
