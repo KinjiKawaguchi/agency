@@ -39,6 +39,10 @@ export interface CoreCalls {
 
 export type ApiClient = CoreCalls & FeatureCalls
 
+/** The client's own calls and the features' share no name: one that did would be replaced by the other without a word, and a call that signs a decision is not to be. A name in both stops the compile here. */
+const callsDoNotOverlap: [keyof CoreCalls & keyof FeatureCalls] extends [never] ? true : never = true
+void callsDoNotOverlap
+
 
 /** The longest title or option label the node keeps in its decision log. */
 const MAX_LOGGED_TEXT = 200
@@ -186,6 +190,8 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
 
   const transport: Transport = { get, post, remove }
   return failingAsCalls({
+    // The features first: a call of the client's own (the sign-in, the decisions) is never replaced by a feature's of the same name.
+    ...featureCalls(transport),
     onSession: (listener) => {
       listeners.add(listener)
       return () => void listeners.delete(listener)
@@ -201,7 +207,6 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
       const input: SignedDecisionInput = { envelope, ...(title === undefined ? {} : { title: forLog(title) }), ...label }
       return post<DecisionResult>(at('POST /api/orgs/{org}/teams/{team}/envelopes', { org, team }), input)
     },
-    ...featureCalls(transport),
   })
 }
 
