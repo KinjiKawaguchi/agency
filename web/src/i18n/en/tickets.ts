@@ -4,6 +4,7 @@ export const tickets = {
   title: 'Tickets',
   lead: 'Every epic of the org with its children, and every ticket in no epic, as each team’s harness reads its board. They are listed by priority, the order the work is handed out in.',
   org: 'Organization',
+  orgNotShown: (asked: string, shown: string) => `The org “${asked}” is not one whose tickets you can read. Showing ${shown}.`,
   unavailable: 'This node does not report tickets yet.',
   empty: 'No team reports a ticket.',
   epics: 'Epics',

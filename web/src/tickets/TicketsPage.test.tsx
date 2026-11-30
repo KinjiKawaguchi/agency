@@ -1,5 +1,5 @@
 import sample from '../../../testdata/client/tickets.json' with { type: 'json' }
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../api/client'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -198,6 +198,25 @@ describe('the owner’s screen of all the work', () => {
     expect(await screen.findByText('This node does not report tickets yet.')).toBeInTheDocument()
     expect(asked.some((path) => path.endsWith('/tickets'))).toBe(false)
     expect(ticketsTab()).not.toBeInTheDocument()
+  })
+
+  it('says an org whose tickets the viewer cannot read is not shown, and which one is, and says nothing for one that is or none asked for', async () => {
+    renderApp({ path: '/tickets?org=nowhere', node: createTestNode({ tickets: true }), enrolled: true })
+    expect(await screen.findByText('The org “nowhere” is not one whose tickets you can read. Showing Acme.')).toBeInTheDocument()
+    await section('Epics')
+    cleanup()
+    renderApp({ path: '/tickets?org=acme', node: createTestNode({ tickets: true }), enrolled: true })
+    await section('Epics')
+    expect(screen.queryByText(/is not one whose tickets/)).not.toBeInTheDocument()
+    cleanup()
+    renderApp({ path: '/tickets', node: createTestNode({ tickets: true }), enrolled: true })
+    await section('Epics')
+    expect(screen.queryByText(/is not one whose tickets/)).not.toBeInTheDocument()
+  })
+
+  it('says it in Japanese, and names what was asked for as the node would print it', async () => {
+    renderApp({ path: '/tickets?org=no%E2%80%AEwhere', node: createTestNode({ tickets: true }), enrolled: true, locale: 'ja' })
+    expect(await screen.findByText('組織「no?where」のチケットは読めません。Acme を表示しています。')).toBeInTheDocument()
   })
 
   it('is in Japanese with the glossary’s words', async () => {
