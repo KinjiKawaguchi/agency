@@ -30,6 +30,20 @@ struct NodeSpeedStoreTests {
 
     private func store(_ source: ScriptedMetrics) -> NodeSpeedStore { NodeSpeedStore(source: source) }
 
+    @Test("a period can be read without being chosen: the settings ask for the last day, and the owner's choice of 7 days stays")
+    func readWithoutChoosing() async {
+        let source = ScriptedMetrics()
+        for days in [1, 7] { source.set(days, .success(answer(count: 4))) }
+        let store = store(source)
+        await store.choose(days: 7)
+        #expect(store.days == 7 && store.answers[1] == nil)
+        await store.refresh(days: 1)
+        #expect(store.days == 7, "the choice is the owner's")
+        #expect(store.answers[1] != nil && store.answers[7] != nil)
+        #expect(store.answer == store.answers[7])
+        #expect(source.asked == [7, 1])
+    }
+
     @Test("the buckets of each hour are asked for with the hours of a period of up to 7 days, and not for a longer one, which has none")
     func hourBuckets() async {
         let source = ScriptedMetrics()

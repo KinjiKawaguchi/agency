@@ -53,6 +53,8 @@ public struct NodeSpeed: Equatable, Sendable {
     /// The answer has no series: the node measured and has nothing yet for the period.
     public let hasNoSeries: Bool
     public let budget: BudgetReading?
+    /// Every in-node read put together, whether or not the node names a budget; nothing when none was measured.
+    public let inNodeReads: Latency.Row?
     public let objectives: [ObjectiveLine]
     /// The routes the node answers, by route group.
     public let routeGroups: [Latency.Group]
@@ -72,6 +74,7 @@ public struct NodeSpeed: Equatable, Sendable {
 
     public init(_ metrics: Metrics) {
         hasNoSeries = metrics.series.isEmpty
+        inNodeReads = Latency.inNodeReadsRow(metrics.series)
         budget = metrics.budget.map { budget in
             let reads = Latency.inNodeReadsRow(metrics.series)
             return BudgetReading(
