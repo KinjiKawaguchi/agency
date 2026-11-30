@@ -50,6 +50,23 @@ struct InboxListTests {
         #expect(InboxList(items: items(), filter: .group(joined.id), groups: [joined]).sections.count == 1)
     }
 
+    @Test("below the groups: the decisions made lately are shown with every kind only, and with nothing shown at all the inbox says there is nothing")
+    func presentation() {
+        let some = InboxList(items: items())
+        let empty = InboxList(items: [])
+        let emptyKind = InboxList(items: [], filter: .group("question"))
+        // Nothing chosen, nothing to show: the empty state; decisions made lately, or why they could not be read, are a group of their own and no empty state.
+        #expect(empty.presentation(decidedCount: 0, hasDecidedFailure: false) == .init(showsDecided: false, isNothing: true))
+        #expect(empty.presentation(decidedCount: 2, hasDecidedFailure: false) == .init(showsDecided: true, isNothing: false))
+        #expect(empty.presentation(decidedCount: 0, hasDecidedFailure: true) == .init(showsDecided: true, isNothing: false))
+        // A kind chosen takes the decisions made lately and their failure off, so a kind with nothing says so, whatever the decisions are.
+        #expect(emptyKind.presentation(decidedCount: 0, hasDecidedFailure: false) == .init(showsDecided: false, isNothing: true))
+        #expect(emptyKind.presentation(decidedCount: 3, hasDecidedFailure: true) == .init(showsDecided: false, isNothing: true))
+        // Requests are shown: never the empty state.
+        #expect(some.presentation(decidedCount: 0, hasDecidedFailure: true) == .init(showsDecided: true, isNothing: false))
+        #expect(InboxList(items: items(), filter: .group("question")).presentation(decidedCount: 1, hasDecidedFailure: false) == .init(showsDecided: false, isNothing: false))
+    }
+
     @Test("a group folded stays folded until it is opened again, and is still counted")
     func folds() {
         var folds = InboxFolds()
@@ -57,5 +74,13 @@ struct InboxListTests {
         #expect(folds.isFolded(.others) && !folds.isFolded(.group("decision")))
         folds.toggle(.others)
         #expect(!folds.isFolded(.others))
+    }
+
+    @Test("a group folded opens while the owner searches, and folds again when the search is gone")
+    func foldsOpenWhileSearching() {
+        var folds = InboxFolds()
+        folds.toggle(.group("decision"))
+        #expect(folds.isFolded(.group("decision")) && !folds.isFolded(.group("decision"), isSearching: true))
+        #expect(folds.isFolded(.group("decision"), isSearching: false))
     }
 }

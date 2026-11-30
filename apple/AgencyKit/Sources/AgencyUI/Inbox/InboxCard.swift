@@ -22,6 +22,8 @@ struct PlaceTag: View {
 struct InboxCard: View {
     let item: DeskItem
     let now: Date
+    /// The words searched for: marked where they stand, and, when only a post holds them, that post's part around them.
+    var words = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -30,12 +32,17 @@ struct InboxCard: View {
                 Spacer(minLength: 0)
                 Text(Ago.text(from: InboxCardWords.lastMoved(item).date, now: now)).font(.caption).foregroundStyle(.secondary)
             }
-            Text(item.request.title)
+            Text(InboxHighlight.text(item.request.title, words: words))
                 .font(.headline)
                 .multilineTextAlignment(.leading)
                 .lineLimit(4)
                 .wrapping()
-            Text(InboxCardWords.line(of: item))
+            if let hit = InboxHit(of: item, words: words) {
+                Text(InboxHighlight.text(Ja.Inbox.hit(who: hit.who, excerpt: hit.excerpt), words: words))
+                    .font(.footnote).lineLimit(3).padding(.horizontal, 8).padding(.vertical, 4).wrapping()
+                    .background(Theme.hairline.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            }
+            Text(InboxHighlight.text(InboxCardWords.line(of: item), words: words))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .lineLimit(3)
@@ -52,6 +59,7 @@ struct InboxCard: View {
 struct SignatureCard: View {
     let item: RootChangeNotice.Item
     let now: Date
+    var words = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -60,7 +68,7 @@ struct SignatureCard: View {
                 Spacer(minLength: 0)
                 if let at = item.receivedAt { Text(Ago.text(from: at, now: now)).font(.caption).foregroundStyle(.secondary) }
             }
-            Text(item.what).font(.headline).multilineTextAlignment(.leading).lineLimit(4).wrapping()
+            Text(InboxHighlight.text(item.what, words: words)).font(.headline).multilineTextAlignment(.leading).lineLimit(4).wrapping()
             Text(Ja.Inbox.signAt).font(.footnote).foregroundStyle(.secondary).wrapping()
             Text(RootChangeNotice.command).font(.footnote.monospaced()).textSelection(.enabled).wrapping()
         }

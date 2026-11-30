@@ -55,6 +55,27 @@ struct DeskSnapshotTests {
         expectFits(Snapshot.capture("desk-narrowed", narrowed), "a kind with nothing in it")
     }
 
+    @Test("searching marks the words and says where a post holds them, filtering shows its chips, and no match says so with the way back")
+    func searching() {
+        let team = UIFixtures.team(extra: [
+            UIFixtures.request(
+                id: "r-thread", kind: "proposal", title: "Choose the export format",
+                thread: [["from": "owner", "text": "Does the nightly database dump need the archived projects too, or only the live ones?", "at": "2026-11-24T13:00:00Z"]]
+            ),
+        ])
+        let items = Desk.openItems([team])
+        let situation = Situation(teams: [team], items: items)
+        let searched = InboxPile(items: items, situation: situation, now: now, query: InboxQuery(text: "database"), isStatic: true)
+        expectFits(Snapshot.capture("desk-search", searched), "a search with a hit in a post")
+        let query = InboxQuery(text: "export", places: [InboxPlace(org: "acme", team: "app")], drafters: ["Lead"])
+        let filtering = InboxPile(items: items, situation: situation, now: now, query: query, isFilterOpen: true, isStatic: true)
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("desk-filters", filtering, scheme: scheme), "the filters open (\(scheme))")
+        }
+        let none = InboxPile(items: items, situation: situation, now: now, query: InboxQuery(text: "nothing like this"), isStatic: true)
+        expectFits(Snapshot.capture("desk-no-match", none), "a search with no match")
+    }
+
     @Test("the inbox before the node has answered keeps its words and draws bars where the values go")
     func loading() {
         for scheme in [ColorScheme.light, .dark] {
