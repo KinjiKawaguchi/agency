@@ -799,6 +799,8 @@ Set up the harness by its own instructions. What the node needs from it:
 
 While it runs, the node asks the runtime for the team's view every 30 seconds and each time a page reads the team, so `view` should be cheap.
 
+To write to the team's agents from the app, see [Talking to a team's agents](talk.md): which device can write, and how to turn it on for a team and off again.
+
 ### Before messages to a team's agents are turned on
 
 `agency talk-check --org acme --team app`, on the team's node and then on your home node, runs the checks to make before the first message to the team's agents, and changes nothing. Each line says `passed`, `FAILED` with what to do, `not here` with where it can be checked, or `by hand` for a step no program can make for you. The command fails when any check fails.
