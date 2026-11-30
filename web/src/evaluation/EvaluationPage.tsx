@@ -5,6 +5,7 @@ import { failureText } from '../api/failure'
 import { evaluationQuery, meQuery } from '../api/queries'
 import { isStillReading } from '../api/stillReading'
 import { useI18n } from '../i18n'
+import { printable } from '../shared/printable'
 import { NodeSpeedSection } from '../metrics/NodeSpeedSection'
 import { EffortSection } from './EffortSection'
 import { PERIODS } from './periods'
@@ -16,7 +17,7 @@ import '../i18n/areas/evaluation'
 const DEFAULT_DAYS = 14
 
 interface PageProps {
-  /** The org to evaluate; the first of the viewer's orgs when absent or unknown. */
+  /** The org to evaluate; the first of the viewer's orgs when absent, and when it is not one of them, the page says so and shows that first one. */
   org: string | undefined
   days: number | undefined
   onChange: (next: { org?: string; days?: number }) => void
@@ -41,6 +42,9 @@ export function EvaluationPage({ org, days, onChange }: PageProps) {
         <p className="empty">{t.evaluation.noOrgs}</p>
       ) : (
         <>
+          {org === undefined || chosen.id === org ? null : (
+            <p className="muted ev-unheld" role="status">{t.evaluation.orgNotShown(printable(org), chosen.label)}</p>
+          )}
           <div className="ev-controls">
             {me.orgs.length > 1 ? (
               <label className="ev-org">
