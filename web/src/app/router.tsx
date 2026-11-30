@@ -1,5 +1,6 @@
 import { OUTCOMES_PERIODS } from '../outcomes/useOutcomesAccess'
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
+import { stateOfStep, useSteps, type StepOptions } from './steps'
 import { PERIODS } from '../evaluation/periods'
 import { DeskPage } from '../desk/DeskPage'
 import { ClaimPage } from '../claim/ClaimPage'
@@ -90,7 +91,12 @@ const deskRoute = createRoute({
   component: function DeskRoute() {
     const { item, team } = deskRoute.useSearch()
     const navigate = deskRoute.useNavigate()
-    return <DeskPage selected={item} team={team} onSelect={(key) => void navigate({ search: (previous) => ({ ...previous, item: key }), replace: true })} />
+    const steps = useSteps()
+    const select = (key: string | undefined, options?: StepOptions): void => {
+      if (key === undefined && steps.isStep) return steps.back()
+      void navigate({ search: (previous) => ({ ...previous, item: key }), replace: options?.isStep !== true, ...stateOfStep(options) })
+    }
+    return <DeskPage selected={item} team={team} onSelect={select} />
   },
 })
 
@@ -195,7 +201,12 @@ const settingsRoute = createRoute({
   component: function SettingsRoute() {
     const { item } = settingsRoute.useSearch()
     const navigate = settingsRoute.useNavigate()
-    return <SettingsPage selected={item} onSelect={(row) => void navigate({ search: row === undefined ? {} : { item: row }, replace: true })} />
+    const steps = useSteps()
+    const select = (row: string | undefined, options?: StepOptions): void => {
+      if (row === undefined && steps.isStep) return steps.back()
+      void navigate({ search: row === undefined ? {} : { item: row }, replace: options?.isStep !== true, ...stateOfStep(options) })
+    }
+    return <SettingsPage selected={item} onSelect={select} />
   },
 })
 /** The screen of the devices is the settings row of the browsers and apps that sign: the old address leads there. */
