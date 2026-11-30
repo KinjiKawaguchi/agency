@@ -206,6 +206,24 @@ describe('the inbox on a phone', () => {
     await waitFor(() => expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'list'))
   })
 
+  it('opens a request by a step that the back gesture undoes, and its way back does not stack the list twice', async () => {
+    stubMatchMedia(['(max-width: 719px)'])
+    const user = userEvent.setup()
+    const { history } = renderApp({ path: '/desk', enrolled: true })
+    const index = (): number => history.location.state.__TSR_index
+    const card = await screen.findByRole('option', { name: new RegExp(PROPOSAL) })
+    const first = index()
+    await user.click(card)
+    await waitFor(() => expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'detail'))
+    expect(index()).toBe(first + 1)
+    act(() => history.back())
+    await waitFor(() => expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'list'))
+    await user.click(await screen.findByRole('option', { name: new RegExp(PROPOSAL) }))
+    await user.click(await screen.findByRole('button', { name: 'Inbox' }))
+    await waitFor(() => expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'list'))
+    expect(index()).toBe(first)
+  })
+
   it('has no way back where the list and the open request are side by side, and opens a request at once', async () => {
     renderApp({ path: '/desk' })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })

@@ -12,8 +12,8 @@ extension Ja {
         public static func blocked(team: String, title: String, reason: String) -> String { "\(team): 「\(title)」が止まりました (\(reason))" }
         public static func blockedMany(_ count: Int) -> String { "\(count) 件の仕事が止まりました" }
 
-        public static func device(label: String) -> String { "端末「\(label)」が追加を待っています" }
-        public static func devices(_ count: Int) -> String { "\(count) 台の端末が追加を待っています" }
+        public static func device(label: String) -> String { "ブラウザやアプリ「\(label)」が追加を待っています" }
+        public static func devices(_ count: Int) -> String { "\(count) つのブラウザやアプリが追加を待っています" }
 
         /// One decision's news. `title` is the decision's title when the log has one; `reason` is the node's
         /// reason for refusing it.

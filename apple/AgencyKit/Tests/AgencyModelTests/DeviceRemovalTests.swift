@@ -35,7 +35,7 @@ struct DeviceRemovalPlanTests {
         let removal = try plan(for: Keys.phone, in: list([("acme", both)]))
         #expect(removal.targets == [.init(org: "acme", deviceID: Keys.id(Keys.phone), signer: Keys.id(Keys.own))])
         #expect(!removal.isBlocked && removal.canConfirm && !removal.isThisDevice && removal.stillIn.isEmpty && removal.lastIn.isEmpty)
-        #expect(removal.title == "Old phoneを削除しますか?")
+        #expect(removal.title == "Old phoneを外しますか?")
         #expect(removal.message == "Old phone(照合コード \(Keys.phone.publicKey.fingerprint.pairingCode))は、二度と署名できなくなります。")
     }
 
@@ -43,14 +43,14 @@ struct DeviceRemovalPlanTests {
     func severalOrgs() throws {
         let removal = try plan(for: Keys.phone, in: list([("acme", both), ("beta", both)]))
         #expect(removal.targets.map(\.org) == ["acme", "beta"])
-        #expect(removal.confirmation.last == "acme、beta から削除されます。")
+        #expect(removal.confirmation.last == "acme、beta から外されます。")
     }
 
     @Test("the person's last device in an org cannot be removed from a client, and if it holds in any org nothing is removed in any")
     func lastDevice() throws {
         let alone = try plan(for: Keys.phone, in: list([("acme", [device(Keys.phone, "Old phone")])]))
         #expect(alone.isBlocked && alone.targets.isEmpty && alone.lastIn == ["acme"] && !alone.canConfirm)
-        #expect(alone.message == "Old phoneは、acmeでのただ 1 つの端末です。削除すると、そこでは誰も署名できなくなるため、ここでは削除できません。先に別の端末を追加してください。このノードを動かしているマシンで agency device-add を実行しても、追加できます。")
+        #expect(alone.message == "Old phoneは、acmeでのただ 1 つの署名に使うブラウザかアプリです。外すと、そこでは誰も署名できなくなるため、ここでは外せません。先に別のブラウザかアプリを追加してください。このノードを動かしているマシンで agency device-add を実行しても、追加できます。")
         let oneOfTwo = try plan(for: Keys.phone, in: list([("acme", both), ("beta", [device(Keys.own, "This phone"), device(Keys.phone, "Old phone")]), ("lab", [device(Keys.phone, "Old phone")])]))
         #expect(oneOfTwo.isBlocked && oneOfTwo.targets.isEmpty && oneOfTwo.lastIn == ["lab"], "no part of it is removed")
     }
@@ -60,9 +60,9 @@ struct DeviceRemovalPlanTests {
         let devices = list([("acme", both), ("beta", [device(Keys.phone, "Old phone"), device(Keys.laptop, "Laptop")])])
         let removal = try plan(for: Keys.phone, in: devices)
         #expect(removal.targets.map(\.org) == ["acme"] && removal.stillIn == ["beta"] && !removal.isBlocked)
-        #expect(removal.confirmation.last == "beta にはまだ載っています。この端末はそこに追加されていないため、削除に署名できません。")
+        #expect(removal.confirmation.last == "beta にはまだ載っています。このアプリはそこに追加されていないため、外す操作に署名できません。")
         let nowhere = try plan(for: Keys.phone, in: list([("beta", [device(Keys.phone, "Old phone"), device(Keys.laptop, "Laptop")])]))
-        #expect(nowhere.isBlocked && nowhere.targets.isEmpty && nowhere.message == "beta にはまだ載っています。この端末はそこに追加されていないため、削除に署名できません。")
+        #expect(nowhere.isBlocked && nowhere.targets.isEmpty && nowhere.message == "beta にはまだ載っています。このアプリはそこに追加されていないため、外す操作に署名できません。")
     }
 
     @Test("this device is its own case: its sentence is added, it signs its own removal, and it is blocked when it is the only one")
@@ -70,19 +70,19 @@ struct DeviceRemovalPlanTests {
         let removal = try plan(for: Keys.own, in: list([("acme", both)]))
         #expect(removal.isThisDevice && removal.targets.first?.signer == Keys.id(Keys.own) && removal.targets.first?.deviceID == Keys.id(Keys.own))
         #expect(removal.confirmation.last == Ja.Devices.Remove.thisDevice)
-        #expect(Ja.Devices.Remove.thisDevice == "いま使っている端末です。削除すると、この端末はこの鍵では署名できなくなり、この鍵をもう一度追加することもできません。そのあと端末は新しい鍵を作り、それは新しい端末として追加する必要があります。")
-        #expect(Ja.Devices.Remove.thisDeviceRemoved == "この端末を削除しました。この端末は新しい鍵を作りました。まだ追加されていません。また決めるには、この画面で追加をリクエストしてください。")
-        #expect(Ja.Devices.Remove.keyNotMade("no key") == "端末は削除しましたが、この端末は新しい鍵を作れませんでした: no key")
+        #expect(Ja.Devices.Remove.thisDevice == "いま使っているアプリです。外すと、このアプリはこの鍵では署名できなくなり、この鍵をもう一度追加することもできません。そのあとアプリは新しい鍵を作り、それは新しいアプリとして追加する必要があります。")
+        #expect(Ja.Devices.Remove.thisDeviceRemoved == "このアプリを外しました。このアプリは新しい鍵を作りました。まだ追加されていません。また決めるには、この画面で追加をリクエストしてください。")
+        #expect(Ja.Devices.Remove.keyNotMade("no key") == "ブラウザやアプリは外しましたが、このアプリは新しい鍵を作れませんでした: no key")
         #expect(try plan(for: Keys.own, in: list([("acme", [device(Keys.own, "This phone")])])).isBlocked)
     }
 
     @Test("the words are the web's: the button, the states and what each outcome says")
     func words() {
-        #expect(Ja.Devices.Remove.button == "削除" && Ja.Devices.Remove.buttonFor("Old phone") == "Old phoneを削除")
-        #expect(Ja.Devices.Remove.confirm == "この端末を削除する" && Ja.Devices.Remove.cancel == "キャンセル" && Ja.Devices.Remove.removing == "削除しています…")
-        #expect(Ja.Devices.Remove.removed("Old phone") == "Old phoneを削除しました。二度と署名できません。")
-        #expect(Ja.Devices.Remove.failed("no") == "端末を削除できませんでした: no")
-        #expect(Ja.Devices.Remove.pendingRoot(command: "agency root-sign") == "ここでは削除をリクエストしました。組織のルートキーのノードが署名すると有効になります。そのノードで agency root-sign を実行してください。")
+        #expect(Ja.Devices.Remove.button == "外す" && Ja.Devices.Remove.buttonFor("Old phone") == "Old phoneを外す")
+        #expect(Ja.Devices.Remove.confirm == "このアプリを外す" && Ja.Devices.Remove.cancel == "キャンセル" && Ja.Devices.Remove.removing == "外しています…")
+        #expect(Ja.Devices.Remove.removed("Old phone") == "Old phoneを外しました。二度と署名できません。")
+        #expect(Ja.Devices.Remove.failed("no") == "ブラウザやアプリを外せませんでした: no")
+        #expect(Ja.Devices.Remove.pendingRoot(command: "agency root-sign") == "ここでは外すことをリクエストしました。組織のルートキーのノードが署名すると有効になります。そのノードで agency root-sign を実行してください。")
     }
 }
 
@@ -142,7 +142,7 @@ struct DeviceRemovalSenderTests {
             let text = try signedText(kind: .device, body: sent.change.json)
             #expect(Keys.own.publicKey.verifies(try #require(Data(base64Encoded: sent.signature)), over: text))
         }
-        #expect(signer.reasons == ["端末を削除する: Old phone"], "one confirmation for what the confirmation listed, not one for each org")
+        #expect(signer.reasons == ["ブラウザやアプリを外す: Old phone"], "one confirmation for what the confirmation listed, not one for each org")
     }
 
     @Test("a removal that cannot be made signs nothing and asks for nothing")
@@ -247,7 +247,7 @@ struct DeviceRemovalStoreTests {
         let target = try row(store, Keys.phone)
         await store.remove(target)
         #expect(remover.plans.count == 1 && remover.plans[0].targets.map(\.org) == ["acme"])
-        #expect(store.removedNotice == "Old phoneを削除しました。二度と署名できません。" && !store.didRemoveThisDevice)
+        #expect(store.removedNotice == "Old phoneを外しました。二度と署名できません。" && !store.didRemoveThisDevice)
         #expect(store.rows.contains { $0.id == target.id }, "the node still lists it: it is not taken off the list on its own say")
         source.set(list([("acme", [device(Keys.own, "This phone")])]))
         await store.refresh()
@@ -281,7 +281,7 @@ struct DeviceRemovalStoreTests {
         #expect(store.removalPlan(for: try row(store, Keys.phone))?.lastIn == ["beta"], "and the list is read again for the person to confirm again")
         source.fail(from: 1)
         await store.remove(target)
-        #expect(remover.plans.isEmpty && store.removalFailures[target.id]?.hasPrefix("端末を削除できませんでした") == true)
+        #expect(remover.plans.isEmpty && store.removalFailures[target.id]?.hasPrefix("ブラウザやアプリを外せませんでした") == true)
     }
 
     @Test("a device is not removed while decisions signed with its key are kept; another device is, and the sentence says to send or discard them")
@@ -293,7 +293,7 @@ struct DeviceRemovalStoreTests {
         await store.refresh()
         let signer = try row(store, Keys.phone)
         #expect(store.removalPlan(for: signer)?.canConfirm == false && store.removalPlan(for: signer)?.message == Ja.Devices.Remove.keptDecisions)
-        #expect(Ja.Devices.Remove.keptDecisions == "まだ届いていない決定が残っています。削除する端末の鍵で署名したものは、削除するとすべて無効になります。送るか破棄してから削除してください。")
+        #expect(Ja.Devices.Remove.keptDecisions == "まだ届いていない決定が残っています。外すブラウザやアプリの鍵で署名したものは、外すとすべて無効になります。送るか破棄してから外してください。")
         await store.remove(signer)
         #expect(remover.plans.isEmpty && store.removalFailures[signer.id]?.contains("送るか破棄") == true)
         #expect(store.removalPlan(for: try row(store, Keys.laptop))?.canConfirm == true, "a device that signed none is removed as before")
@@ -311,7 +311,7 @@ struct DeviceRemovalStoreTests {
         let plan = try #require(store.removalPlan(for: target))
         #expect(plan.isBlocked && !plan.canConfirm)
         #expect(plan.message == Ja.Devices.Remove.keptDecisionsUnreadable)
-        #expect(Ja.Devices.Remove.keptDecisionsUnreadable == "このアプリに残した決定を、いま読めないため、端末を削除できません。端末のロックを解除し、アプリを開き直してから、もう一度削除してください。")
+        #expect(Ja.Devices.Remove.keptDecisionsUnreadable == "このアプリに残した決定を、いま読めないため、外せません。画面のロックを解除し、アプリを開き直してから、もう一度外してください。")
         #expect(!Ja.Devices.Remove.keptDecisionsUnreadable.contains("送るか破棄"), "nothing the owner can send or discard")
         await store.remove(target)
         #expect(remover.plans.isEmpty && store.removalFailures[target.id]?.contains("いま読めないため") == true)
@@ -351,7 +351,7 @@ struct DeviceRemovalStoreTests {
         await store.refresh()
         let target = try row(store, Keys.phone)
         await store.remove(target)
-        #expect(store.removalNotes[target.id] == "ここでは削除をリクエストしました。組織のルートキーのノードが署名すると有効になります。そのノードで agency root-sign を実行してください。")
+        #expect(store.removalNotes[target.id] == "ここでは外すことをリクエストしました。組織のルートキーのノードが署名すると有効になります。そのノードで agency root-sign を実行してください。")
         #expect(store.removedNotice == nil && !store.didRemoveThisDevice)
         await store.remove(target)
         #expect(remover.plans.count == 1)
@@ -370,7 +370,7 @@ struct DeviceRemovalStoreTests {
         let target = try row(store, Keys.phone)
         await store.remove(target)
         #expect(store.removalNotes[target.id] == "It will take a while." && store.removedNotice == nil)
-        #expect(Ja.Devices.unknownOutcome == "ノードが、このアプリの知らない答えを返しました。結果は端末の一覧で確かめてください。")
+        #expect(Ja.Devices.unknownOutcome == "ノードが、このアプリの知らない答えを返しました。結果は署名に使うブラウザとアプリの一覧で確かめてください。")
         let silent = ScriptedRemover()
         silent.set(.success([DeviceChangeResult(outcome: .unknown("later"), message: nil)]))
         let other = self.store(source, silent)
@@ -398,10 +398,10 @@ struct DeviceRemovalStoreTests {
         await store.refresh()
         let target = try row(store, Keys.phone)
         await store.remove(target)
-        #expect(store.removalFailures[target.id] == "端末を削除できませんでした: no such device" && store.removedNotice == nil)
+        #expect(store.removalFailures[target.id] == "ブラウザやアプリを外せませんでした: no such device" && store.removedNotice == nil)
         remover.set(.failure(DeviceChangePartlyAnswered(answered: [DeviceChangeResult(outcome: .pending, message: nil)], cause: NodeError.http(status: 403, message: "refused"))))
         await store.remove(target)
-        #expect(store.removalNotes[target.id] != nil && store.removalFailures[target.id] == "端末を削除できませんでした: refused")
+        #expect(store.removalNotes[target.id] != nil && store.removalFailures[target.id] == "ブラウザやアプリを外せませんでした: refused")
     }
 
     @Test("a removal the client does not make is refused in words and nothing is asked of the node")
@@ -413,7 +413,7 @@ struct DeviceRemovalStoreTests {
         let target = try row(store, Keys.phone)
         await store.remove(target)
         #expect(remover.plans.isEmpty)
-        #expect(store.removalFailures[target.id]?.contains("betaでのただ 1 つの端末です") == true)
+        #expect(store.removalFailures[target.id]?.contains("betaでのただ 1 つの署名に使うブラウザかアプリです") == true)
     }
 
     @Test("this device's own removal that took effect says so, for the shell to make a new key; held by the root's node it does not")

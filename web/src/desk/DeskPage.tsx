@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import type { StepOptions } from '../app/steps'
 import { useMediaQuery } from '../shared/useMediaQuery'
 import { setConfirmBefore, shouldConfirm, useConfirmBefore } from './confirmBefore'
 import { ConfirmSheet } from './inbox/ConfirmSheet'
@@ -53,7 +54,7 @@ interface DeskPageProps {
   /** The open item's key, kept in the address so a link opens the same document. */
   selected: string | undefined
   /** Opens a request (or a change that waits for a signature) by its key, or none: back to the list. */
-  onSelect: (key: string | undefined) => void
+  onSelect: (key: string | undefined, options?: StepOptions) => void
   /** Shows only this team's requests (`org/team`), as a link from the overview does. */
   team?: string | undefined
 }
@@ -81,9 +82,9 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
 
   /** Opens the document; where the paper sits below the pile, brings it into view so the tap visibly does something. */
-  const pick = useCallback((key: string) => onSelect(key), [onSelect])
   // On a phone the list and the open request are two screens, one at a time; wider, they are side by side and a request is always open.
   const isPhone = useMediaQuery(PHONE)
+  const pick = useCallback((key: string) => onSelect(key, { isStep: isPhone }), [onSelect, isPhone])
   // stand-in-ok(device): the order the list shows the requests in, kept by the page until the list says it; none is a list that has not drawn yet
   const [order, setOrder] = useState<readonly string[]>([])
 

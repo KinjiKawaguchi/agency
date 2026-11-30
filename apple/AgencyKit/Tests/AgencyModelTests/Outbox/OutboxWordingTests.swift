@@ -8,7 +8,7 @@ struct OutboxWordingTests {
         #expect(Ja.Outbox.sendAgain == "もう一度送る" && Ja.Outbox.discard == "破棄")
         #expect(Ja.InboxItem.decidedFailed == "送信できませんでした" && Ja.InboxItem.resend == "再送信" && Ja.InboxItem.discard == "破棄")
         #expect(Ja.InboxItem.failedNote == "ホームノードに届きません。破棄すると、書いた内容つきでリクエストが一覧に戻ります。")
-        #expect(Ja.Outbox.notKept == "この端末に決定を残せなかったため、送っていません。もう一度お試しください。")
+        #expect(Ja.Outbox.notKept == "このアプリに決定を残せなかったため、送っていません。もう一度お試しください。")
         #expect(Ja.Outbox.signInEnded == "サインインが切れています。サインインし直すと、続きを送ります。")
         #expect(Ja.Recent.chose("承認する") == "「承認する」を選びました。", "the log's own sentence")
     }
