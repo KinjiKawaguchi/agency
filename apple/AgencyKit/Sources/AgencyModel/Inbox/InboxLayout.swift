@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// How the inbox is laid out for the width its window has: a phone's one column that goes from the list to a request, a list beside the open request,
