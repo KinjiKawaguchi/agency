@@ -132,15 +132,21 @@ fn check_write(
     match admitted {
         // With a sign-in setting (`access` or `oidc`) the owner is who the provider says it is, so a process
         // of the same OS user on this machine cannot write as the owner. Checked against the setting itself,
-        // so a malformed one (which disables the provider) does not make loopback the owner again.
-        Admitted::Local if api.node.config().has_sign_in() => Err((
-            StatusCode::FORBIDDEN,
-            if api.node.config().access.is_some() {
-                "this node is behind Access: writes come through its public host name, signed in as the owner"
-            } else {
-                "this node is behind its OpenID Connect provider: writes come through its public host name, signed in as the owner"
-            },
-        )),
+        // so a malformed one (which disables the provider) does not make loopback the owner again. The one
+        // exception is an agent's write through `agency mcp`, which acts as one agent of a team and never as the
+        // owner (agency#1167): its routes are declared for local agents.
+        Admitted::Local
+            if api.node.config().has_sign_in() && !owners::is_for_local_agents(method, path) =>
+        {
+            Err((
+                StatusCode::FORBIDDEN,
+                if api.node.config().access.is_some() {
+                    "this node is behind Access: writes come through its public host name, signed in as the owner"
+                } else {
+                    "this node is behind its OpenID Connect provider: writes come through its public host name, signed in as the owner"
+                },
+            ))
+        }
         Admitted::Local => Ok(()),
         Admitted::Access(identity) if is_owner(api, identity) => Ok(()),
         Admitted::Access(_) => Err((StatusCode::FORBIDDEN, "only the node's owner may decide")),
