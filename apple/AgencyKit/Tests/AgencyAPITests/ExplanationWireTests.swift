@@ -117,14 +117,37 @@ struct ExplanationWireTests {
         #expect(!caution.contains("\u{202E}") && !caution.contains("\u{200B}") && source == "A?B")
     }
 
-    @Test("empty texts are empty and the background says it has nothing to draw when all of it is")
+    @Test("empty texts are empty and the background says it has nothing to draw only when all of it is: one text, or only the terms, is something to draw")
     func empty() throws {
+        func background(_ values: [String: Any]) throws -> Explanation.Background {
+            let request = try explanation { explanation in
+                explanation["background"] = ["about": "", "whyNow": "", "ifNobodyDecides": "", "terms": []].merging(values) { _, new in new }
+                explanation["parts"] = []
+            }
+            return try #require(request.explanation).background
+        }
+        #expect(try background([:]).isEmpty)
+        #expect(try !background(["about": "What it is."]).isEmpty)
+        #expect(try !background(["whyNow": "Because."]).isEmpty)
+        #expect(try !background(["ifNobodyDecides": "Nothing moves."]).isEmpty)
+        #expect(try !background(["terms": [["term": "t", "meaning": "m"]]]).isEmpty)
+        let request = try explanation { $0["parts"] = [] }
+        #expect(try #require(request.explanation).parts.isEmpty)
+    }
+
+    @Test("a line break is allowed in a text, a caution and the background's three texts, and anywhere else it is shown as a question mark")
+    func lineBreaks() throws {
         let request = try explanation { explanation in
-            explanation["background"] = ["about": "", "whyNow": "", "ifNobodyDecides": "", "terms": []]
-            explanation["parts"] = []
+            explanation["summary"] = "One\nTwo"
+            explanation["background"] = ["about": "A\nB", "whyNow": "C\nD", "ifNobodyDecides": "E\nF", "terms": [["term": "t\nu", "meaning": "m\nn"]]]
+            explanation["parts"] = [["type": "text", "text": "x\ny"], ["type": "caution", "text": "p\nq"], ["type": "source", "text": "s\nt"]]
         }
         let explanation = try #require(request.explanation)
-        #expect(explanation.background.isEmpty && explanation.parts.isEmpty)
+        #expect(explanation.summary == "One?Two")
+        #expect(explanation.background.about == "A\nB" && explanation.background.whyNow == "C\nD" && explanation.background.ifNobodyDecides == "E\nF")
+        #expect(explanation.background.terms.first?.term == "t?u" && explanation.background.terms.first?.meaning == "m?n")
+        guard case .text(_, let text) = explanation.parts[0], case .caution(let caution) = explanation.parts[1], case .source(let source) = explanation.parts[2] else { Issue.record("shape"); return }
+        #expect(text == "x\ny" && caution == "p\nq" && source == "s?t")
     }
 
     @Test("a team's view with one request whose explanation does not parse keeps the team and its other requests")
