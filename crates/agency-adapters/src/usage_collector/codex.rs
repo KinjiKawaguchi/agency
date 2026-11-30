@@ -2,7 +2,7 @@
 //! output, method `account/rateLimits/read`). Codex holds the login and sends its own requests, so
 //! this reads no token. It starts one app server for each read and ends it afterwards. The answer's
 //! `accountId` names the plan's account (agency#1087): it is kept only as its hash (`subscription`), and
-//! only when it is an opaque id, so that nothing that could be an email is ever kept, even hashed.
+//! only when it is a UUID, so that nothing a person could guess (an email, a name) is ever kept, even hashed.
 use super::schedule::Failure;
 use super::UsageSource;
 use agency_proto::clock::{self, OffsetDateTime};
@@ -18,8 +18,6 @@ use tokio::process::Command;
 /// How long a read waits for the answer.
 pub const ANSWER_WITHIN: Duration = Duration::from_secs(30);
 const REQUEST_ID: u64 = 2;
-/// The longest `accountId` taken: the backend's is a UUID (36 characters).
-const MOST_ACCOUNT_ID_CHARS: usize = 128;
 
 pub struct CodexUsage {
     command: PathBuf,
@@ -115,16 +113,24 @@ fn window(raw: &Value) -> Option<(&'static str, Value)> {
     ))
 }
 
-/// The hash of the answer's `accountId` (`subscription_hash`), when it is an opaque id: 1 to
-/// `MOST_ACCOUNT_ID_CHARS` characters of ASCII letters, digits, `_` and `-`. Anything else, an email
-/// included, gives none, and the usage is kept all the same.
+/// Whether `id` is a UUID as the backend writes one: 36 characters, hex digits in groups of 8, 4, 4, 4 and 12,
+/// joined by `-`. A random id of that shape cannot be found again by guessing names.
+fn is_uuid(id: &str) -> bool {
+    id.len() == 36
+        && id.bytes().enumerate().all(|(at, byte)| {
+            if [8, 13, 18, 23].contains(&at) {
+                byte == b'-'
+            } else {
+                byte.is_ascii_hexdigit()
+            }
+        })
+}
+
+/// The hash of the answer's `accountId` (`subscription_hash`), lower-cased, when it is a UUID. Anything else, an
+/// email or a name included, gives none, and the usage is kept all the same.
 fn subscription(response: &Value) -> Option<String> {
     let id = response["result"]["accountId"].as_str()?;
-    let is_opaque = (1..=MOST_ACCOUNT_ID_CHARS).contains(&id.len())
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-');
-    is_opaque.then(|| subscription_hash("codex", id))
+    is_uuid(id).then(|| subscription_hash("codex", &id.to_ascii_lowercase()))
 }
 
 fn windows(response: &Value) -> Result<Value, Failure> {
@@ -216,7 +222,7 @@ sleep 30"#
     }
 
     #[tokio::test]
-    async fn keeps_the_hash_of_an_opaque_account_id_and_nothing_of_any_other() {
+    async fn keeps_the_hash_of_a_uuid_account_id_and_nothing_of_any_other() {
         let dir = tempfile::tempdir().unwrap();
         let id = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
         let usage = fake_codex(dir.path(), &app_server(&plan_of(json!(id))));
@@ -225,10 +231,22 @@ sleep 30"#
         assert!(read.to_string().find(id).is_none(), "never the id itself");
         assert_eq!(read["five_hour"]["utilization"], 12.0);
 
+        let shouted = fake_codex(dir.path(), &app_server(&plan_of(json!(id.to_uppercase()))));
+        assert_eq!(
+            shouted.read().await.unwrap()["subscription"],
+            json!(subscription_hash("codex", id)),
+            "lower-cased before hashing, so one account has one hash"
+        );
+
         for other in [
             json!("alice@example.com"),
-            json!("a".repeat(MOST_ACCOUNT_ID_CHARS + 1)),
-            json!("id with spaces"),
+            json!("alice"),
+            json!("acme-ops"),
+            json!("0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f"),
+            json!("0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9a"),
+            json!("0a1b2c3d4-e5f-6071-8293-a4b5c6d7e8f9"),
+            json!("0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8g9"),
+            json!("0a1b2c3d_4e5f-6071-8293-a4b5c6d7e8f9"),
             json!(""),
             Value::Null,
         ] {
