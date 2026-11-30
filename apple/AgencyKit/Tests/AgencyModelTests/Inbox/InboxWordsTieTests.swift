@@ -57,6 +57,9 @@ struct InboxWordsTieTests {
         "confirm.label", "confirm.title", "confirm.commentOnly", "confirm.chose", "confirm.note", "confirm.hint", "confirm.skip", "confirm.send", "confirm.cancel",
         "decided.commentOnly", "decided.failed", "decided.resend", "decided.discard", "decided.failedNote",
         "explanation.background", "explanation.about", "explanation.whyNow", "explanation.ifNobodyDecides", "explanation.terms", "explanation.caution", "explanation.done", "explanation.todo",
+        "decided.discardFor", "decided.resendFor", "thread.chose", "thread.readDocument",
+        "explanation.changed", "explanation.changedRead", "explanation.deltaTo", "explanation.effectBetter", "explanation.effectWorse", "explanation.recommended", "explanation.source",
+        "settings.hint", "settings.label", "settings.off", "settings.offNote", "settings.on", "settings.onNote", "settings.title",
     ]
 
     @Test("each word of the list is the web's, read from the web's file")
