@@ -38,7 +38,7 @@ export function InboxItem({ me, item, draft, isSending, signing, conditions, onC
       <header className="inbox-item-head">
         <div className="inbox-item-tags">
           {SHOW_KIND_ON_ITEM ? <span className="inbox-kind">{text.kinds[entry.kind]}</span> : null}
-          <button type="button" className="inbox-tag as-button" aria-pressed={isOnlyHere} title={text.detail.onlyThisTeam} onClick={() => onConditionsChange({ ...conditions, places: isOnlyHere ? conditions.places.filter((one) => one !== place) : [...conditions.places, place] })}>
+          <button type="button" className="inbox-tag as-button" aria-pressed={isOnlyHere} title={text.detail.onlyThisTeam} onClick={() => onConditionsChange({ ...conditions, places: isOnlyHere ? conditions.places.filter((one) => one !== place) : [...conditions.places.filter((one) => one !== entry.org), place] })}>
             {placeOf(entry, me.orgs.length > 1)}
           </button>
         </div>

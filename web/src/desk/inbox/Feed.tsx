@@ -26,13 +26,13 @@ export function Feed({ item, viewerId }: { item: DeskItem; viewerId: string }) {
     <ol className="inbox-thread" aria-label={text.label}>
       {messages.length > SHOWN ? (
         <li className="inbox-fold">
-          <button type="button" className="btn quiet" onClick={() => document.getElementById(firstId)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}>
+          <button type="button" className="btn quiet" onClick={() => document.getElementById(firstId)?.scrollIntoView?.({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true ? 'auto' : 'smooth', block: 'start' })}>
             {text.jumpToFirst}
           </button>
         </li>
       ) : null}
-      {shown.map((message) => (
-        <li key={`${message.at}-${message.from /* shown-ok(key): the key of a row, never drawn */}`} className={`inbox-post${message.by === undefined ? '' : ' is-owner'}`}>
+      {shown.map((message, index) => (
+        <li key={`${index}-${message.at}-${message.from /* shown-ok(key): the key of a row, never drawn */}`} className={`inbox-post${message.by === undefined ? '' : ' is-owner'}`}>
           <span className="inbox-who">
             <b>{message.by === viewerId ? text.you : nameOf(message.from /* shown-ok(passed): `nameOf` draws it as the person's label or through `printable(` */)}</b>
             {message.choice === undefined ? null : <span>{text.chose(request.options.find((option) => option.key === message.choice)?.text ?? message.choice)}</span>}

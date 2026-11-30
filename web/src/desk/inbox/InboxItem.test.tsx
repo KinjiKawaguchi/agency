@@ -121,6 +121,29 @@ describe('the open request', () => {
     expect(screen.queryByRole('button', { name: 'Remove Acme / App' })).not.toBeInTheDocument()
   })
 
+  it('takes the org off a condition and puts the team in its place, so that the team’s tag narrows to the team', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', moreOrgs: true })
+    await waitFor(() => expect(screen.queryAllByRole('option').length).toBeGreaterThan(1))
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    await user.click(screen.getByRole('button', { name: 'Acme (all)' }))
+    expect(screen.getByRole('button', { name: 'Remove Acme' })).toBeInTheDocument()
+    await user.click(screen.getByTitle('Show only this team’s requests'))
+    expect(screen.queryByRole('button', { name: 'Remove Acme' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove Acme / App' })).toBeInTheDocument()
+  })
+
+  it('gives each post a key of its own when one person posts twice in the same second', async () => {
+    const errors: string[] = []
+    const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void errors.push(String(args[0])))
+    renderApp({ path: '/desk', node: createTestNode({ view: withThread(PROPOSAL, [{ from: 'lead', text: 'One', at: '2026-11-24T12:00:00Z' }, { from: 'lead', text: 'Two', at: '2026-11-24T12:00:00Z' }]) }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    expect(screen.getByText('One')).toBeInTheDocument()
+    expect(screen.getByText('Two')).toBeInTheDocument()
+    expect(errors.filter((message) => message.includes('same key'))).toEqual([])
+    spy.mockRestore()
+  })
+
   it('says it waits for another member, with no box to decide, when it is not the viewer’s', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', view: withRequestFor('frontend') })
