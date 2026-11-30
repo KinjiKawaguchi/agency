@@ -14,16 +14,15 @@ struct SettingsWordsTieTests {
             ("rows.browsers", [], W.title(of: .devices)), ("rows.confirm", [], W.title(of: .confirm)), ("rows.node", [], W.title(of: .node)),
             ("rows.speed", [], W.title(of: .speed)), ("rows.notices", [], W.title(of: .notice)),
             ("about.browsers", [], W.lead(of: .devices)), ("about.confirm", [], W.lead(of: .confirm)), ("about.node", [], W.lead(of: .node)),
-            ("about.notices", [], W.lead(of: .notice)),
+            ("about.speed", [], W.lead(of: .speed)), ("about.notices", [], W.lead(of: .notice)),
             ("values.count", ["3"], W.devicesCount(3)), ("values.on", [], W.on), ("values.off", [], W.off),
         ]
     }
 
     /// What the web says in its settings that this app does not: the colour and language (the app follows the system), the page's own loading, back and failure
-    /// words (the app's are the system's and the desk's), the node's address, version and state, a value the app does not show, and the speed's sentence (the mock's;
-    /// the web adds it).
+    /// words (the app's are the system's and the desk's), the node's address, version and state, and the values the app says in the speed row's own change.
     private static let notInTheAppYet: Set<String> = [
-        "loading", "back", "failed.title", "failed.retry", "rows.look", "about.look", "look.theme", "look.language",
+        "loading", "back", "failed.title", "failed.retry", "rows.look", "about.look",
         "node.address", "node.version", "node.state", "values.connected", "values.unreadable", "values.notMeasured",
     ]
 
@@ -40,7 +39,7 @@ struct SettingsWordsTieTests {
     func nothingUnseen() throws {
         let web = try WebWords.named("settingsScreen")
         let seen = Set(Self.settingsPairs().map(\.key)).union(Self.notInTheAppYet)
-        #expect(Set(web.entries.keys).subtracting(seen).subtracting(["about.speed"]).isEmpty, "the web has words that are neither compared nor named: \(Set(web.entries.keys).subtracting(seen).sorted())")
+        #expect(Set(web.entries.keys).subtracting(seen).isEmpty, "the web has words that are neither compared nor named: \(Set(web.entries.keys).subtracting(seen).sorted())")
         #expect(seen.subtracting(Set(web.entries.keys)).isEmpty, "named here and gone from the web: \(seen.subtracting(Set(web.entries.keys)).sorted())")
     }
 
