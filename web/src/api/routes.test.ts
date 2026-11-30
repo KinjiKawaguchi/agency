@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createApiClient } from './client'
 import templates from '../../../testdata/route-templates.json' with { type: 'json' }
@@ -117,7 +117,9 @@ describe('what each call of the client asks the node for', () => {
 })
 
 describe('the calls of the client, read from its source', () => {
-  const source = readFileSync(join(process.cwd(), 'src', 'api', 'client.ts'), 'utf8')
+  // The client's own calls, and the calls of each feature (`calls/`).
+  const api = join(process.cwd(), 'src', 'api')
+  const source = [join(api, 'client.ts'), ...readdirSync(join(api, 'calls')).filter((name) => name.endsWith('.ts')).map((name) => join(api, 'calls', name))].map((file) => readFileSync(file, 'utf8')).join('\n')
   const lines = source.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
 
   it('are all made through `at(`: no path is written out beside a template', () => {
