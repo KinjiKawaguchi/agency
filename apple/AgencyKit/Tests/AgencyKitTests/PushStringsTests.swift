@@ -30,6 +30,34 @@ struct PushStringsTests {
         return result
     }
 
+    /// What each of the four cases of a team's node says in each language, for one team and for three on the node, as the node sends them
+    /// (`loc-args`: the team's label, then how many teams wait on the node, or `<org>/<team>` when the label is not told).
+    private static let teamNodeWords: [String: [String: String]] = [
+        "en": [
+            "PUSH_TEAM_NODE_GONE": "The node of team App has not answered for 24 hours",
+            "PUSH_TEAM_NODE_GONE_MORE": "The node of team acme/app (3 teams in all) has not answered for 24 hours",
+            "PUSH_TEAM_NODE_BACK": "The node of team App answers again",
+            "PUSH_TEAM_NODE_BACK_MORE": "The node of team acme/app (3 teams in all) answers again",
+        ],
+        "ja": [
+            "PUSH_TEAM_NODE_GONE": "チーム App のノードが 24 時間応答していません",
+            "PUSH_TEAM_NODE_GONE_MORE": "チーム acme/app のノード（計 3 チーム）が 24 時間応答していません",
+            "PUSH_TEAM_NODE_BACK": "チーム App のノードがまた応答しています",
+            "PUSH_TEAM_NODE_BACK_MORE": "チーム acme/app のノード（計 3 チーム）がまた応答しています",
+        ],
+    ]
+
+    @Test("a team's node, gone or back and for one team or several, reads as a sentence in each language", arguments: ["ja", "en"])
+    func teamNodeCases(language: String) throws {
+        let strings = try entries(language)
+        for (key, want) in try #require(Self.teamNodeWords[language]) {
+            let template = try #require(strings[key], "\(key) in \(language)")
+            let args: [String] = template.components(separatedBy: "%@").count - 1 == 2 ? ["acme/app", "3"] : [key.hasSuffix("MORE") ? "acme/app" : "App"]
+            #expect(String(format: template, arguments: args) == want, "\(key) in \(language)")
+        }
+        #expect(Set(Self.teamNodeWords[language]?.keys ?? [:].keys) == Set(Self.expected.keys.filter { $0.hasPrefix("PUSH_TEAM_NODE") }))
+    }
+
     @Test("each language has exactly the strings the node names, each with the number of arguments it is sent", arguments: ["ja", "en"])
     func hasTheStrings(language: String) throws {
         let strings = try entries(language)

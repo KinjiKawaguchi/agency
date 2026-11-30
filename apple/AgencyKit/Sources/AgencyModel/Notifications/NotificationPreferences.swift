@@ -9,26 +9,30 @@ public enum PushKind: String, CaseIterable, Comparable, Sendable {
     case decision
     /// An AI agent replied to a message: sent only by a node that lists `agentMessages`, and never with the reply's text.
     case reply
+    /// A team's node on another node has not answered the owner's node for 24 hours, or answers again: sent only by a node that lists
+    /// `teamNodeNotices`.
+    case teamNode
 
     public static func < (left: PushKind, right: PushKind) -> Bool { left.sortOrder < right.sortOrder }
 
     private var sortOrder: Int { Self.allCases.firstIndex(of: self) ?? 0 }
 
-    /// The kind of news this is the push for; none for a reply, which makes no banner of its own yet.
+    /// The kind of news this is the push for; none for a reply or a team's node, which make no banner of their own yet.
     public var eventKind: EventKind? {
         switch self {
         case .request: .request
         case .device: .device
         case .decision: .decision
-        case .reply: nil
+        case .reply, .teamNode: nil
         }
     }
 
-    /// Whether the node sends this kind: a reply only when it lists `agentMessages`, since an older node refuses a kind it does not know (400)
-    /// and a registration is never made for what the node cannot send.
+    /// Whether the node sends this kind: a reply only when it lists `agentMessages`, a team's node only when it lists `teamNodeNotices`, since
+    /// an older node refuses a kind it does not know (400) and a registration is never made for what the node cannot send.
     public func isOffered(by about: About?) -> Bool {
         switch self {
         case .reply: about?.has(.agentMessages) == true
+        case .teamNode: about?.has(.teamNodeNotices) == true
         case .request, .device, .decision: true
         }
     }

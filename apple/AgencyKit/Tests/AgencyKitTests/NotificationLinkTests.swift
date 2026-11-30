@@ -51,6 +51,16 @@ struct NotificationLinkTests {
         #expect(NotificationLink(userInfo: payload(["type": "recovery", "org": "a b"])) == nil)
     }
 
+    @Test("a team's node payload names the org, and a missing or odd one gives no link; the team and the count are not read")
+    func teamNode() {
+        let keys: [String: Any] = ["type": "teamNode", "org": "acme", "team": "app", "teams": 3, "state": "gone"]
+        #expect(NotificationLink(userInfo: payload(keys)) == .teamNode(org: "acme"))
+        #expect(NotificationLink(userInfo: payload(["type": "teamNode", "org": "acme", "state": "back"])) == .teamNode(org: "acme"))
+        #expect(NotificationLink(userInfo: payload(["type": "teamNode"])) == nil)
+        #expect(NotificationLink(userInfo: payload(["type": "teamNode", "org": "a b"])) == nil)
+        #expect(NotificationTap(userInfo: ["agency": keys])?.org == "acme")
+    }
+
     @Test("a root payload names the org, and a missing or odd one gives no link")
     func root() {
         #expect(NotificationLink(userInfo: payload(["type": "root", "org": "acme", "id": "h-1"])) == .root(org: "acme"))

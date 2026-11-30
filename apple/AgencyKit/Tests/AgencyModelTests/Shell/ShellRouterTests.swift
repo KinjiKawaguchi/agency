@@ -31,6 +31,14 @@ struct ShellRouterTests {
         #expect(router.tab == .desk && router.openItemID == nil)
     }
 
+    @Test("a push for a team's node that is gone or back opens the desk, from any screen, and opens no request")
+    func teamNodePush() throws {
+        let router = ShellRouter(standing: .member)
+        router.tab = .results
+        router.open(try link(["type": "teamNode", "org": "acme", "team": "app", "teams": 2, "state": "gone"]))
+        #expect(router.tab == .desk && router.openItemID == nil && router.openConversation == nil)
+    }
+
     @Test("a push for a reply shows the conversations page of the organization screen and names the conversation to open, and opens no request on the desk")
     func replyPush() throws {
         let router = ShellRouter(standing: .member)
