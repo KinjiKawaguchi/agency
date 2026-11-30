@@ -10,7 +10,7 @@ fn sample_state() -> ReadState {
     match std::env::var("PROTOTYPE_STATE").as_deref() {
         Ok("loading") => ReadState::Loading,
         Ok("empty") => ReadState::Ready(Vec::new()),
-        Ok("failed") => ReadState::Failed("The requests could not be read.".into()),
+        Ok("failed") => ReadState::Failed("Read again to retry.".into()),
         Ok("ready") | Err(_) => ReadState::Ready(requests()),
         _ => panic!("PROTOTYPE_STATE must be ready, loading, empty or failed"),
     }

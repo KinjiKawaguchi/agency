@@ -39,10 +39,15 @@ impl InboxView {
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
                     .child(format!("{} requests", self.state.visible().len())),
-                _ => div()
+                ReadState::Loading => div()
+                    .debug_selector(|| "loading-count".into())
                     .text_xs()
                     .child("Requests")
                     .child(super::read_region::bar(40.)),
+                ReadState::Failed(_) => div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child("Request count unavailable"),
             })
     }
 

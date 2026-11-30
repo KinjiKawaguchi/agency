@@ -68,6 +68,7 @@ fn failed_read_renders_retry_region_instead_of_empty(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("failed").is_some());
     assert!(cx.debug_bounds("empty").is_none());
     assert!(cx.debug_bounds("loading").is_none());
+    assert!(cx.debug_bounds("loading-count").is_none());
 }
 
 #[gpui::test]
@@ -96,11 +97,12 @@ fn acknowledged_request_has_no_new_marker_on_first_paint(cx: &mut TestAppContext
 #[gpui::test]
 fn row_content_stays_inside_its_clickable_bounds(cx: &mut TestAppContext) {
     let (_, cx) = setup(cx, ReadState::Ready(requests()));
-    for id in ["request-0", "request-3"] {
+    for (id, content_id) in [
+        ("request-0", "row-content-request-0"),
+        ("request-3", "row-content-request-3"),
+    ] {
         let row = cx.debug_bounds(id).expect("row rendered");
-        let content = cx
-            .debug_bounds(&format!("row-content-{id}"))
-            .expect("row content rendered");
+        let content = cx.debug_bounds(content_id).expect("row content rendered");
         assert!(content.origin.x >= row.origin.x);
         assert!(content.right() <= row.right());
     }
