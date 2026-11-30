@@ -52,6 +52,8 @@ struct ChartFocusGuardTests {
         ("Shared/Native/SettingsSheet.swift", "Binding(get: { confirmation.isRequired }, set: { confirmation.set(isRequired: $0) })", "the settings' row is the same value as the checkbox"),
         ("Shared/Shell/ShellChrome.swift", "confirmation: session.desk.confirmation,", "the settings are given the desk's confirmation"),
         ("Shared/Native/NativeSession.swift", "confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults())", "the desk keeps the choice on this device"),
+        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetail.swift", "if let explanation = request.explanation { ExplanationView(explanation: explanation, columns: layout.isSplit ? 2 : 1) } else if !post.text.isEmpty {", "the first explanation is what the author wrote in parts when the node served it, and context otherwise"),
+        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "layout: layout, showsAnswer: showsAnswer,", "the open request knows the layout, so that the parts of an explanation stand two to a row when it is wide"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "decided: store.decidedRows", "what the owner decided is a row of the inbox at once, kept on this device or listed by the node"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "onSendAgain: { id in Task { await store.outbox.sendAgain(id) } }, onDiscard: { id in store.discardDecision(id) }", "a decision that did not get through can be sent again and discarded"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "DecidedRowsView(rows: shownRecent, failure: recentFailure, now: now, onSendAgain: onSendAgain, onDiscard: onDiscard, words: query.words)", "the rows of what was decided are drawn with their buttons"),
@@ -90,6 +92,12 @@ struct ChartFocusGuardTests {
     /// Lines that must not come back: a task keyed by the route it clears is cancelled by the clearing.
     static let forbidden: [(file: String, code: String, why: String)] = [
         ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".task(id: orgToOpen)", "the route is cleared inside the task, which changes its id and cancels the read half-way"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "AttributedString(markdown", "an explanation is never read as Markdown"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "LocalizedStringKey", "an explanation is plain text, never a localized string that reads Markdown"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "Link(", "nothing in an explanation is a link"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "openURL", "nothing in an explanation opens anything"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "dataDetector", "no data detection or autolinking of a URL, a number, an address or a date"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "Button", "nothing in an explanation is a control"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", "ProgressView", "nothing is said of a decision being signed or sent, and nothing is covered"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "SendingTray", "the tray of what is being sent is gone: a decision is a row of what was decided"),
     ]

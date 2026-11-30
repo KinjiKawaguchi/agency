@@ -93,7 +93,7 @@ struct RequestDetailScreen: View {
     private func detail(_ item: DeskItem, showsAnswer: Bool, proxy: ScrollViewProxy) -> some View {
         RequestDetail(
             item: item, draft: store.draft(for: itemID), status: status, now: Date(), isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked,
-            showsAnswer: showsAnswer,
+            layout: layout, showsAnswer: showsAnswer,
             onText: { store.setText($0, for: itemID) },
             onPick: { store.toggleOption($0, for: itemID) },
             onDecide: { decide(item) },

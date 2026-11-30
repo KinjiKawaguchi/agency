@@ -30,6 +30,16 @@ extension Ja {
         public static let sheetTitle = "決める"
         public static let close = "閉じる"
 
+        // The explanation the author wrote: the headings are the app's, the texts are the author's
+        public static let explanationBackground = "この判断の背景"
+        public static let explanationAbout = "何の話"
+        public static let explanationWhyNow = "なぜ今"
+        public static let explanationIfNobodyDecides = "決めないと"
+        public static let explanationTerms = "言葉"
+        public static let explanationCaution = "注意"
+        public static let explanationDone = "（済み）"
+        public static let explanationTodo = "（これから）"
+
         // The confirmation before a decision is signed and sent, and its row in the settings. The hint says Face ID where the web's says the browser.
         public static let confirmLabel = "送信の確認"
         public static let confirmTitle = "この内容で送ります"
