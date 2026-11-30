@@ -27,6 +27,7 @@
       reply: (label) => (label === undefined ? 'An AI agent replied' : 'AI agent \u201c' + label + '\u201d replied'),
       recovery: (org, at) =>
         (org === undefined ? 'A recovery of an org was started' : 'A recovery of ' + org + ' was started') + (at.started ? ' at ' + at.started : '') + '. ' + (at.finishes ? 'It takes effect at ' + at.finishes + '. ' : '') + 'Open the desk to see it.',
+      teamNode: (name, teams, isBack) => 'The node of team ' + name + (teams > 1 ? ' (' + teams + ' teams in all)' : '') + (isBack ? ' answers again' : ' has not answered for 24 hours'),
       root: (org, n) => (n > 1 ? n + ' changes' : 'A change') + (org === undefined ? '' : ' to ' + org) + (n > 1 ? ' wait' : ' waits') + ' for the root key\u2019s signature. Open the desk to see ' + (n > 1 ? 'them' : 'it') + '.',
     },
     ja: {
@@ -37,6 +38,7 @@
       reply: (label) => (label === undefined ? 'AI エージェントが返信しました' : 'AI エージェント\u300c' + label + '\u300dが返信しました'),
       recovery: (org, at) =>
         (org === undefined ? '組織のルートキーの回復が始まりました' : org + ' のルートキーの回復が始まりました') + (at.started ? '（' + at.started + '）' : '') + '。' + (at.finishes ? at.finishes + ' に有効になります。' : '') + '机で確認してください。',
+      teamNode: (name, teams, isBack) => 'チーム ' + name + ' のノード' + (teams > 1 ? '（計 ' + teams + ' チーム）' : '') + (isBack ? 'がまた応答しています' : 'が 24 時間応答していません'),
       root: (org, n) => (org === undefined ? '' : org + ' の') + '変更' + (n > 1 ? ' ' + n + ' 件が' : 'が') + '、組織のルートキーの署名を待っています。机で確認してください。',
     },
   }
@@ -75,12 +77,12 @@
     return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : undefined
   }
 
-  /** `request` unless the payload says `device`, `decision`, `recovery`, `root` or `reply`; a type it does not know gives nothing. */
+  /** `request` unless the payload says `device`, `decision`, `recovery`, `root`, `reply` or `teamNode`; a type it does not know gives nothing. */
   function kindOf(payload) {
     const agency = payload.agency
     if (typeof agency !== 'object' || agency === null) return undefined
     if (agency.type === undefined) return 'request'
-    const known = ['device', 'decision', 'recovery', 'root', 'reply']
+    const known = ['device', 'decision', 'recovery', 'root', 'reply', 'teamNode']
     return known.includes(agency.type) ? agency.type : undefined
   }
 
@@ -102,6 +104,8 @@
         return isPlain(agency.id) ? 'root/' + agency.id : undefined
       case 'reply':
         return isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.talkWith) ? 'reply/' + agency.org + '/' + agency.team + '/' + agency.talkWith : undefined
+      case 'teamNode':
+        return isPlain(agency.org) && isPlain(agency.team) ? 'team-node/' + agency.org + '/' + agency.team : undefined
       case 'request':
         return isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.request) ? 'request/' + agency.org + '/' + agency.team + '/' + agency.request : undefined
       default:
@@ -151,6 +155,14 @@
       return { title: words.app, body: words.recovery(org, at), tag, url }
     }
     if (kind === 'root') return { title: words.app, body: words.root(org, payload.agency.waiting >= 2 && payload.agency.waiting <= 9999 && Number.isInteger(payload.agency.waiting) ? payload.agency.waiting : 1), tag, url }
+    // A team's node that is gone or back (`type: "teamNode"`, `org`, `team`, `teams` and `state` `gone` or `back`, and the team's label as
+    // `detail` when the node allows it) names the first team by its label, else by its ids, and says how many teams wait on the node.
+    if (kind === 'teamNode') {
+      const ids = isPlain(payload.agency.org) && isPlain(payload.agency.team) ? payload.agency.org + '/' + payload.agency.team : undefined
+      const name = cut(payload.detail, BODY_CHARS) ?? ids
+      const teams = Number.isInteger(payload.agency.teams) && payload.agency.teams >= 2 && payload.agency.teams <= 9999 ? payload.agency.teams : 1
+      return name === undefined ? { title: words.app, body: '', tag, url } : { title: words.app, body: words.teamNode(name, teams, payload.agency.state === 'back'), tag, url }
+    }
     // The agent's label arrives as `detail` and is left out when the node hides titles. A reply's text is never in a payload, and is never read here.
     return { title: words.app, body: words[kind](cut(payload.detail, BODY_CHARS)), tag, url }
   }
