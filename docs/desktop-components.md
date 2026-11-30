@@ -96,6 +96,11 @@ The app decides what to do when filtering hides the selected request and when it
 The library must not substitute the next row under the same index.
 Search expansion is an app-supplied state so that clearing the query can restore the previous collapsed groups.
 
+The current [Client API](protocol.md#client-api) gives the owner's clients only requests on the addressee's turn: `waiting` is absent or `"owner"`.
+After the node takes an answer or comment, that request leaves the owner's list until the author replies and gives the turn back, if the request remains open.
+The adapter treats this absence in a successful read as expected, and the feature handles the vanished selection by identity; neither turns it into a failed read or selects another item by its old row index.
+Keeping requests on the team's turn visible would require an approved screen decision and a later node change; this design does not assume that behavior.
+
 Loading affects only changing values; fixed words remain readable.
 A read that fails is not a successful empty answer.
 The caller provides the reason for an empty result and the action that clears its conditions.
@@ -157,6 +162,7 @@ Keep CI setup separate from assumptions about development-machine privileges or 
 | Search and combined filters show the intended requests | Interact with the list and assert visible item identities and matching excerpts | Remove the query predicate or one filter predicate. |
 | Failed reads remain actionable | Drive loading, empty, filtered-empty and failure fixtures; assert the displayed reason and retry action | Map failure to ready-empty. |
 | Opening an item acknowledges its reply | Open a marked request and assert the marker clears on that request only | Remove acknowledgement or key it by row index. |
+| A comment changes which requests the node returns | Drive the selected request's disappearance after a comment and return after a reply; assert no failure and no substitution of another row | Treat the expected absence as a failed read or retain selection by row index. |
 | Collapsing and search preserve group state | Collapse, search, clear the query and inspect headings and rows | Discard the saved expansion state on search. |
 | Display components preserve the author/app boundary | Inspect rendered roles, text and available actions | Replace an author caution with an app alert, or enable opening source text. |
 | Generic extraction is independent | Build the library example with no Agency dependency, key or network setup | This is a dependency check, not a behavior mutant. |
@@ -166,7 +172,9 @@ For the prototype, retain the exact checks, mutant outcomes and Linux/Windows bu
 Capture light/dark screenshots at the three widths, plus long lists and each read state.
 CI compilation and headless component tests do not prove OS text input, rendering or assistive technology: record separate keyboard, Japanese IME and screen-reader observations on both platforms before production use.
 
-Publish the library only after its standalone example and tests pass against the same official GPUI family as the application, its package contains the licence files and needed assets, and its documentation states the tested versions and platforms.
+Creating a separate public repository, publishing to a registry or reserving the candidate name requires the project owner's explicit approval.
+The technical criteria below do not grant that approval.
+With approval, publish the library only after its standalone example and tests pass against the same official GPUI family as the application, its package contains the licence files and needed assets, and its documentation states the tested versions and platforms.
 Give it its own semver when published; a public API change follows that version independently of the node's release.
 Do not publish a placeholder crate to reserve the name.
 
