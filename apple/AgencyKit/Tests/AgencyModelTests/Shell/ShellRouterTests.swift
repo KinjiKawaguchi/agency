@@ -120,6 +120,16 @@ struct ShellRouterTests {
         #expect(router.openConversation == nil, "a conversation is not kept for a screen that will not be opened")
     }
 
+    @Test("a write of the tab the viewer is already on ends the wait of a reply too: a late answer opens nothing")
+    func sameTabWrittenWhileWaiting() throws {
+        let router = ShellRouter(standing: .loading)
+        router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
+        router.tab = router.tab
+        router.standing = .member
+        #expect(router.tab == .desk, "the screen the viewer was on stays")
+        #expect(router.openConversation == nil, "the wait ended with the write, so no conversation is kept")
+    }
+
     @Test("a banner opened while a reply waits for the node ends the wait too")
     func bannerOpenedWhileWaiting() throws {
         let router = ShellRouter(standing: .loading)
