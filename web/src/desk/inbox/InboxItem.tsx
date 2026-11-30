@@ -19,7 +19,6 @@ interface InboxItemProps {
   me: Me
   item: DeskItem
   draft: Draft
-  isSending: boolean
   signing: SigningState
   /** What narrows the inbox: the team's tag above the title narrows it to this team, and takes that off again. */
   conditions: Conditions
@@ -34,7 +33,7 @@ interface InboxItemProps {
 const WIDE = '(min-width: 720px)'
 
 /** One open request: its title, the box to decide, and then the posts, the newest first and the first explanation last. */
-export function InboxItem({ me, item, draft, isSending, signing, conditions, onConditionsChange, onChange, onSend, onBack }: InboxItemProps) {
+export function InboxItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, onBack }: InboxItemProps) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox
   const entry = useMemo(() => requestEntryOf(me, item), [me, item])
@@ -72,7 +71,7 @@ export function InboxItem({ me, item, draft, isSending, signing, conditions, onC
       </header>
       {canDecide(item) ? (
         <div className="inbox-act" ref={box}>
-          <DecideBox item={item} draft={draft} isSending={isSending} signing={signing} onChange={onChange} onSend={onSend} />
+          <DecideBox item={item} draft={draft} signing={signing} onChange={onChange} onSend={onSend} />
         </div>
       ) : (
         <p className="inbox-others">{decider === undefined ? text.card.othersLineUnnamed : text.card.othersLine(decider)}</p>
@@ -80,13 +79,12 @@ export function InboxItem({ me, item, draft, isSending, signing, conditions, onC
       <div className="inbox-feed">
         <Feed item={item} viewerId={me.account.id} />
       </div>
-      {canDecide(item) && !isBoxInView ? <DecideBar item={item} draft={draft} isSending={isSending} onSend={onSend} onOpen={() => setIsSheetOpen(true)} /> : null}
+      {canDecide(item) && !isBoxInView ? <DecideBar item={item} draft={draft} onSend={onSend} onOpen={() => setIsSheetOpen(true)} /> : null}
       {isSheetOpen && canDecide(item) ? (
         <DecideSheet onClose={closeSheet}>
           <DecideBox
             item={item}
             draft={draft}
-            isSending={isSending}
             signing={signing}
             idPrefix="sheet-"
             onChange={onChange}

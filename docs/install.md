@@ -491,6 +491,7 @@ To read a ChatGPT plan that you use through Codex, log in with ChatGPT (`codex l
 - `codexHome` names the `CODEX_HOME` of another login (default `~/.codex`). `command` is the path of `codex` when it is not on the `PATH` the node runs with.
 - The node starts `codex app-server` and asks it for the plan's rate limits (`account/rateLimits/read`). The 5-hour and the weekly window go to the usage file, as for Claude, on the same schedule.
 - Codex holds its own login, so the node reads no Codex token. Codex renews its login as it does for any run.
+- The answer names the plan's account by an id. The node keeps only its hash, as for a Claude login, so that another node can tell that two sources report the same account.
 - A login that uses an API key has no plan windows; the log says so. Codex marks `app-server` as experimental; this was checked with Codex CLI 0.151.
 
 ### Choosing the subscription for new sessions

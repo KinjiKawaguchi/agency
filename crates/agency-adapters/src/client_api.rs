@@ -235,6 +235,8 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(funding::routes())
         .merge(agent_tools::routes())
         .merge(test_routes())
+        // After routing, for every route above: a local agent's write reaches only a route that declares it.
+        .route_layer(middleware::from_fn(admission::confirm_local_agent))
         .fallback(pages::page)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(middleware::from_fn_with_state(api.clone(), guard))
