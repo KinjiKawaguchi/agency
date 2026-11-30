@@ -11,7 +11,7 @@ struct EarlierReleasesTests {
     /// The answers the app never reads, by the file's name: the web client's alone (the activity feed, the org's
     /// members, the browser's notice destinations, the push key) and the error body, which the client reads by hand.
     private static let notReadByTheApps: Set<String> = [
-        "activity", "error", "org-members", "push-subscription", "push-subscription-list", "push-vapid",
+        "activity", "error", "org-members", "org-members-in-units", "push-subscription", "push-subscription-list", "push-vapid",
     ]
 
     private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws {
@@ -29,7 +29,8 @@ struct EarlierReleasesTests {
         case "device-request": try decode(DeviceRequest.self, data)
         case "evaluation": try decode(Evaluation.self, data)
         case "me", "me-funding", "me-hides-titles", "me-home-nodes", "me-member", "me-root-changes": try decode(Me.self, data)
-        case "org": try decode(OrgDefinition.self, data)
+        case "org", "org-in-units": try decode(OrgDefinition.self, data)
+        case "org-chart", "org-chart-in-units": try decode(OrgChartAnswer.self, data)
         case "push-token": try decode(RegisteredPushToken.self, data)
         case "push-token-list": try decode(PushTokenList.self, data)
         case "session": try decode(Session.self, data)
