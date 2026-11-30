@@ -1,0 +1,3 @@
+/* What the system shows when the app asks for the microphone and for speech recognition (the Japanese is in the Info.plist, as the Face ID text is). */
+"NSMicrophoneUsageDescription" = "The microphone is used only while the “Speak” button is on, to enter a message by voice. Agency does not keep or send the audio.";
+"NSSpeechRecognitionUsageDescription" = "Speech recognition turns your voice into text. A language the device can recognize is handled on the device; for one it cannot, the audio is sent to Apple's servers, after you confirm. Agency does not keep or send the audio.";

@@ -1,0 +1,3 @@
+/* マイクと音声認識を使うときにシステムが見せる文言(英語は en.lproj、Info.plist の値も同じ日本語)。 */
+"NSMicrophoneUsageDescription" = "「声で入力」のボタンを押している間だけ、メッセージを声で入力するためにマイクを使います。Agency は音声を保存も送信もしません。";
+"NSSpeechRecognitionUsageDescription" = "声を文字にするために音声認識を使います。端末の中で文字にできる言語は端末の中で処理し、できない言語では、確認のうえ、音声が Apple のサーバーに送られます。Agency は音声を保存も送信もしません。";

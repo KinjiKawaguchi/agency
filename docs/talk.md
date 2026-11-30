@@ -12,7 +12,7 @@ You write to one agent of a team you own, in the app, and its reply comes back t
 
 - A message is not a decision. It answers no request, approves nothing and sets nothing. To decide, answer the request.
 - A message is signed by one of your devices, so the team's node can tell it is yours, and it is a signed kind of its own that no decision's signature can pass for.
-- Only text goes in and out. Voice is not part of this yet.
+- Text goes in and out. In the iPhone and Mac apps you can also speak a message into the field (see [Speaking a message](#speaking-a-message)); what you speak becomes text, and the text is a message like any other.
 
 ## Who can write, and from which device
 
@@ -40,6 +40,16 @@ Open **Talk** in the menu for the agents you can talk to, or press **Talk to** o
 - Each message asks for your presence once, when you send it: Face ID on an iPhone, Touch ID or the Mac's password on a Mac, and the sheet names the agent. A message that is sent again, by itself or with **Send again**, is the same signed message and asks for nothing.
 - In the apps, a conversation whose team's node takes no message from this device's key, or a device that has no key, says so in place of the field, before you type, not as **Not delivered** after.
 - A message is good for **one hour**. If the agent's session has not taken it by then, it expires and is never delivered late. Send a new one if you still mean it.
+
+## Speaking a message
+
+In the iPhone and Mac apps the field has a **声で入力** (Speak) button and a choice of language, Japanese or English, which the device keeps. This is the whole feature: speech becomes text in the field, and nothing else.
+
+- **Nothing is sent by your voice.** What you say goes into the field, after what you have already written, for you to read and edit. You send it as you send typed words, with the button or Command-Return, and it asks for the same Face ID or Touch ID. There is no "send when I stop talking" and no spoken command; the words are not read as commands anywhere. Pressing send while the app is listening stops it first, so what is signed is what is in the field, not the words still being said.
+- **The first press asks.** The app asks for the microphone and for speech recognition when you first press the button, not when it starts. If you refuse, the button says what to change in the Settings, and typing is as it was.
+- **Where the audio goes.** A language the device can recognize on the device is recognized there, and the audio does not leave it. For a language it cannot, the app tells you that Apple's servers would do it and asks before the first use; you can say no, and nothing is heard. Agency keeps no recording and sends no audio, and puts no audio or words in a log or a report.
+- **It stops when you leave.** The app listens only while the button is on, and stops when you press it again, when you send, when you leave the page, and when the app goes to the background or the window closes. It does not listen with the screen locked, and nothing is sent after the screen is unlocked.
+- A microphone or speech recognition you refused stays refused until you change it in the Settings; typing is always there.
 
 ## What you see
 

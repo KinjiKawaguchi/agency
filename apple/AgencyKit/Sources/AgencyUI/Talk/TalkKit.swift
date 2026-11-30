@@ -4,6 +4,17 @@ import AgencyModel
 import AgencyProtocol
 import SwiftUI
 
+/// The platform's speech recognizer and what the owner chose about voice, which the app gives the composer. Voice only writes the draft.
+public struct VoiceKit: Sendable {
+    public let input: any SpeechInput
+    public let preferences: any SpeechPreferences
+
+    public init(input: any SpeechInput, preferences: any SpeechPreferences) {
+        self.input = input
+        self.preferences = preferences
+    }
+}
+
 /// What the screens of the talk with agents need from the app: the list the node gave, the kept messages, where the key this phone signs them with is kept
 /// (none: no key) and how a conversation is made.
 public struct TalkKit {
@@ -13,11 +24,17 @@ public struct TalkKit {
     public let deviceCustody: Custody?
     /// Makes the store of one conversation, for the agent the list holds.
     public let conversation: @MainActor (TalkableAgent) -> ConversationStore
+    /// What the composer needs to take words by voice; `nil` offers no voice button.
+    public let voice: VoiceKit?
 
-    public init(store: TalkStore, outbox: MessageOutbox, deviceCustody: DeviceKeyCustody?, conversation: @escaping @MainActor (TalkableAgent) -> ConversationStore) {
+    public init(
+        store: TalkStore, outbox: MessageOutbox, deviceCustody: DeviceKeyCustody?, voice: VoiceKit? = nil,
+        conversation: @escaping @MainActor (TalkableAgent) -> ConversationStore
+    ) {
         self.store = store
         self.outbox = outbox
         self.deviceCustody = deviceCustody?.word
+        self.voice = voice
         self.conversation = conversation
     }
 

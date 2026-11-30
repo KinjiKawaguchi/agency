@@ -8,6 +8,8 @@ import SwiftUI
 struct Composer: View {
     @Bindable var store: ConversationStore
     let access: TalkAccess
+    /// Speaking into the field; `nil` offers no voice button. The words it hears go into the field to be read, and are sent with the button as typed words are.
+    var voice: VoiceInputStore?
 
     var body: some View {
         if let words = access.words {
@@ -20,6 +22,7 @@ struct Composer: View {
                     field
                     sendButton
                 }
+                if let voice { VoiceControls(voice: voice) }
                 Text("\(JaFormat.integer(store.characterCount)) / \(JaFormat.integer(ConversationStore.characterLimit)) \(Ja.Talk.Composer.characters)")
                     .font(.caption).foregroundStyle(store.characterCount > ConversationStore.characterLimit ? Theme.danger : .secondary)
             }
