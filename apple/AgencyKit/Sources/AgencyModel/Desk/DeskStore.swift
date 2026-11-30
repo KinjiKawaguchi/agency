@@ -275,6 +275,7 @@ public final class DeskStore {
 
     static func reason(_ error: Error) -> String {
         switch error {
+        case NodeError.http(_, let message?) where message == NodeClient.noSuchConversationMessage: Ja.Failure.noSuchConversation
         case NodeError.http(_, let message?): message
         case NodeError.http(let status, nil): "HTTP \(status)"
         case NodeError.busy(_, let message?, _): message
