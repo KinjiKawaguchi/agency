@@ -1,7 +1,11 @@
-import type { TelemetryReport } from '../clientApi'
+import type { TelemetryReport } from '../../../../bindings/TelemetryReport'
 import { at } from '../routes'
 import type { Sample } from '../../telemetry/samples'
 import type { Transport } from './transport'
+
+export type { TelemetryAnswer } from '../../../../bindings/TelemetryAnswer'
+export type { TelemetryReport } from '../../../../bindings/TelemetryReport'
+export type { TelemetrySample } from '../../../../bindings/TelemetrySample'
 
 /** The route that carries the report, which is never itself timed. */
 export const TELEMETRY_ROUTE = 'POST /api/telemetry'
