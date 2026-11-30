@@ -1,0 +1,150 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { sampleTeamView, type ThreadMessage } from '../../api/teamview'
+import { renderApp } from '../../test/render'
+import { createTestNode } from '../../test/testDevice'
+import { withRequestFor } from '../../test/views'
+import { EMPTY_DRAFT } from '../drafts'
+import { openItems } from '../items'
+import { teamOf } from '../../test/views'
+import { actionsOf } from './DecideBox'
+
+const PROPOSAL = 'Add a second frontend agent'
+const QUESTION = 'Which database should the app use in production?'
+const PENDING = 'Drop support for the old export format?'
+
+const messages = (count: number): ThreadMessage[] => Array.from({ length: count }, (_, index) => ({ from: 'lead', text: `Post ${index + 1}`, at: `2026-11-24T12:${String(index).padStart(2, '0')}:00Z` }))
+const withThread = (title: string, thread: ThreadMessage[]) => ({ ...sampleTeamView, requests: sampleTeamView.requests.map((request) => (request.title === title ? { ...request, thread } : request)) })
+const itemsOf = () => openItems([teamOf(sampleTeamView)])
+const itemFor = (title: string) => itemsOf().find((item) => item.request.title === title) as ReturnType<typeof itemsOf>[number]
+const postsOf = () => within(screen.getByRole('list', { name: 'The explanation and the replies, newest first' })).getAllByRole('listitem')
+
+describe('what the buttons of the box offer', () => {
+  it('has a decision need an option, and a comment need words, on a request that asks for a decision', () => {
+    const item = itemFor(PROPOSAL)
+    expect(actionsOf(item, EMPTY_DRAFT)).toEqual({ primary: 'decide', isPrimaryReady: false, hasComment: true, isCommentReady: false })
+    expect(actionsOf(item, { text: '', choice: 'approve' })).toMatchObject({ isPrimaryReady: true, isCommentReady: false })
+    expect(actionsOf(item, { text: ' words ', choice: null })).toMatchObject({ isPrimaryReady: false, isCommentReady: true })
+  })
+
+  it('has a question replied to with an option or with words, and no button for a comment', () => {
+    const item = itemFor(QUESTION)
+    expect(actionsOf(item, EMPTY_DRAFT)).toEqual({ primary: 'reply', isPrimaryReady: false, hasComment: false, isCommentReady: false })
+    expect(actionsOf(item, { text: 'words', choice: null }).isPrimaryReady).toBe(true)
+    expect(actionsOf(item, { text: '', choice: sampleTeamView.requests.find((request) => request.title === QUESTION)?.options[0]?.key ?? null }).isPrimaryReady).toBe(true)
+  })
+
+  it('has a request with no options answered with words, and no button for a comment', () => {
+    const item = itemFor(PENDING)
+    expect(actionsOf(item, EMPTY_DRAFT)).toMatchObject({ primary: 'decide', isPrimaryReady: false, hasComment: false })
+    expect(actionsOf(item, { text: 'Drop it.', choice: null }).isPrimaryReady).toBe(true)
+  })
+})
+
+describe('the open request', () => {
+  it('is its title, then the box to decide, then the posts', async () => {
+    renderApp({ path: '/desk' })
+    const title = await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const box = screen.getByRole('radiogroup', { name: 'Options' })
+    const posts = screen.getByRole('list', { name: 'The explanation and the replies, newest first' })
+    expect(title.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(box.compareDocumentPosition(posts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('article')).toHaveTextContent('Needs a decision')
+  })
+
+  it('lists the posts newest first, with the first explanation last, and names a decision and the viewer’s own post', async () => {
+    const view = withThread(PROPOSAL, [
+      { from: 'lead', text: 'Older', at: '2026-11-24T12:00:00Z' },
+      { from: 'owner', by: 'alice', text: 'Mine', at: '2026-11-24T12:10:00Z' },
+      { from: 'owner', by: 'alice', text: '', choice: 'approve', at: '2026-11-24T12:20:00Z' },
+    ])
+    renderApp({ path: '/desk', node: createTestNode({ view }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const posts = postsOf()
+    expect(posts).toHaveLength(4)
+    expect(posts[0]).toHaveTextContent(/^You\s*chose “Approve”/)
+    expect(posts[1]).toHaveTextContent(/^You.*Mine$/)
+    expect(posts[2]).toHaveTextContent(/^Lead.*Older$/)
+    expect(posts[3]).toHaveClass('is-first')
+    expect(posts[3]).toHaveTextContent('The web client epic is behind its forecast by four days.')
+  })
+
+  it('shows the six newest posts, folds the older ones behind a button, and has a jump to the first explanation', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', node: createTestNode({ view: withThread(PROPOSAL, messages(9)) }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const texts = () => postsOf().filter((post) => post.querySelector('.inbox-post-text') !== null && !post.classList.contains('is-first')).map((post) => post.querySelector('.inbox-post-text')?.textContent)
+    expect(texts()).toEqual(['Post 9', 'Post 8', 'Post 7', 'Post 6', 'Post 5', 'Post 4'])
+    expect(screen.getByRole('button', { name: 'To the first explanation ↓' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show 3 older' }))
+    expect(texts()).toHaveLength(9)
+    await user.click(screen.getByRole('button', { name: 'Fold the older posts' }))
+    expect(texts()).toHaveLength(6)
+  })
+
+  it('has no fold and no jump for a short thread', async () => {
+    renderApp({ path: '/desk', node: createTestNode({ view: withThread(PROPOSAL, messages(6)) }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    expect(screen.queryByRole('button', { name: /older|first explanation/ })).not.toBeInTheDocument()
+  })
+
+  it('sends only a comment from the button for it, with what was picked left out, and keeps the pick', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp({ path: '/desk' })
+    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not before December.')
+    await user.click(screen.getByRole('button', { name: 'Send a comment' }))
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]).toMatchObject({ text: 'Not before December.' })
+    expect(node.decisions()[0]).not.toHaveProperty('choice')
+  })
+
+  it('does not send from the keyboard what the button would not: words alone are no decision', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp({ path: '/desk' })
+    await user.type(await screen.findByRole('textbox', { name: /^Comment/ }), 'Words only.')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(node.decisions()).toEqual([])
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+  })
+
+  it('has the team’s tag narrow the inbox to the team, and take it off again', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk?item=lab%3Anotebook%3A', moreOrgs: true })
+    const tag = await screen.findByRole('button', { name: /Acme \/ App/ })
+    expect(tag).toHaveAttribute('aria-pressed', 'false')
+    await user.click(tag)
+    expect(tag).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Remove Acme / App' })).toBeInTheDocument()
+    await user.click(tag)
+    expect(screen.queryByRole('button', { name: 'Remove Acme / App' })).not.toBeInTheDocument()
+  })
+
+  it('says it waits for another member, with no box to decide, when it is not the viewer’s', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', view: withRequestFor('frontend') })
+    await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
+    expect(screen.getByRole('article')).toHaveTextContent('Waiting for Frontend’s reply. You can read it, but not answer it.')
+    expect(within(screen.getByRole('article')).queryByRole('textbox')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('article')).queryByRole('radiogroup')).not.toBeInTheDocument()
+  })
+})
+
+describe('a change that waits for the root key’s signature, opened', () => {
+  it('shows the command that signs it, which can be copied', async () => {
+    const user = userEvent.setup()
+    const written: string[] = []
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void written.push(text) }, configurable: true })
+    renderApp({ path: '/desk', node: createTestNode({ rootChanges: [{ id: 'c1', org: 'acme', kind: 'addMember', member: 'carol', label: 'Carol', what: 'add member carol (Carol)', receivedAt: '2026-11-24T10:00:00Z' }] }) })
+    await user.click(await screen.findByRole('button', { name: /Add member Carol/ }))
+    const detail = screen.getByRole('article')
+    expect(within(detail).getByRole('heading', { level: 2 })).toHaveTextContent('Add member Carol (carol)')
+    expect(detail).toHaveTextContent('Needs a signature')
+    expect(detail).toHaveTextContent('To sign them together, run this on the root key’s node:')
+    await user.click(within(detail).getByRole('button', { name: 'Copy' }))
+    expect(written).toEqual(['agency root-sign'])
+    expect(await within(detail).findByText('Copied.')).toBeInTheDocument()
+    Reflect.deleteProperty(navigator, 'clipboard')
+  })
+})
