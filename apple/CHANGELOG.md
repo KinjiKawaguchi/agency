@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.1.1...apple-v0.2.0) (2026-11-30)
+
+
+### Features
+
+* **apple:** open the desk on a team and the results on an org ([#1069](https://github.com/KinjiKawaguchi/agency/issues/1069)) ([f3a8814](https://github.com/KinjiKawaguchi/agency/commit/f3a8814fbd68f69083239ccf800652209bdb0907))
+* **apple:** speak a message into the composer ([#1066](https://github.com/KinjiKawaguchi/agency/issues/1066)) ([27433c8](https://github.com/KinjiKawaguchi/agency/commit/27433c8270bc6362f37fa30b69e817c6c5d5ee43))
+* **node:** push when a team node is gone for 24 hours, and back ([#1085](https://github.com/KinjiKawaguchi/agency/issues/1085)) ([64f15c7](https://github.com/KinjiKawaguchi/agency/commit/64f15c78791a76d9d803f49b86ed49e6e6516879))
+
+
+### Bug fixes
+
+* **apple:** end voice input when the Mac's screen is locked ([#1137](https://github.com/KinjiKawaguchi/agency/issues/1137)) ([ed6228c](https://github.com/KinjiKawaguchi/agency/commit/ed6228c78e4e5c27bd8909347d2478356d877e25))
+* **apple:** Japanese reasons for failed reads and a key that cannot be made ([#1134](https://github.com/KinjiKawaguchi/agency/issues/1134)) ([63fabae](https://github.com/KinjiKawaguchi/agency/commit/63fabae40be88f1753c045371f68dcc9070ce61d)), closes [#1130](https://github.com/KinjiKawaguchi/agency/issues/1130)
+* **apple:** Japanese start-up screen and notification prompt ([#1128](https://github.com/KinjiKawaguchi/agency/issues/1128)) ([19f9175](https://github.com/KinjiKawaguchi/agency/commit/19f9175a9c6468859ca98037aef90b3a34f04bd0))
+* **apple:** Japanese words for the English reasons that still reached a screen ([#1142](https://github.com/KinjiKawaguchi/agency/issues/1142)) ([67ec46c](https://github.com/KinjiKawaguchi/agency/commit/67ec46c9f2eeba29996570542d8f1ec2b3e1506c))
+* **apple:** open the conversation a tapped reply notification names ([#1107](https://github.com/KinjiKawaguchi/agency/issues/1107)) ([c61e47e](https://github.com/KinjiKawaguchi/agency/commit/c61e47e0c943f99e6262ff8a6081ebbb60b8910f)), closes [#1101](https://github.com/KinjiKawaguchi/agency/issues/1101)
+* **apple:** read MARKETING_VERSION as release-please writes it ([#1081](https://github.com/KinjiKawaguchi/agency/issues/1081)) ([dc5558e](https://github.com/KinjiKawaguchi/agency/commit/dc5558ee099de2497ff0e75720adbfac92d51f9d))
+* **web:** say ハーネス nowhere on a Japanese screen ([#1132](https://github.com/KinjiKawaguchi/agency/issues/1132)) ([d79753d](https://github.com/KinjiKawaguchi/agency/commit/d79753d09d6c1be439826a5599fa87395c48d24e))
+
 ## [0.1.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.1.0...apple-v0.1.1) (2026-11-30)
 
 
