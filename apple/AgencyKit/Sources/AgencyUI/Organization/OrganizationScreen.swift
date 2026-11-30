@@ -10,7 +10,8 @@ public struct OrganizationScreen: View {
     private let tickets: TicketsStore
     private let talk: TalkKit?
     private let onOpenDesk: () -> Void
-    private let onOpenResults: () -> Void
+    private let onOpenTeamDesk: (TeamScope) -> Void
+    private let onOpenOrgResults: (String) -> Void
     private let onSignInAgain: () -> Void
     @Binding private var page: OrganizationPage
     /// The conversation a tapped reply names: the screen opens it and sets this back to `nil`.
@@ -24,11 +25,12 @@ public struct OrganizationScreen: View {
     ///   - page: the page shown; the shell sets it, for a banner that leads to the participants.
     ///   - openConversation: a conversation to open (from a tapped notification); the screen takes it once.
     ///   - onOpenDesk: shows the desk, for a team or a participant that waits on the viewer.
-    ///   - onOpenResults: shows the results, a link on the heading of the team the chart is focused on.
+    ///   - onOpenTeamDesk: shows the desk on one team, a link on the heading of the team the chart is focused on.
+    ///   - onOpenOrgResults: shows the evaluation of one org, a link on the same heading.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
         orgChart: OrgChartStore, people: PeopleStore, tickets: TicketsStore, talk: TalkKit? = nil, page: Binding<OrganizationPage>, openConversation: Binding<ConversationRoute?> = .constant(nil), onOpenDesk: @escaping () -> Void,
-        onOpenResults: @escaping () -> Void, onSignInAgain: @escaping () -> Void
+        onOpenTeamDesk: @escaping (TeamScope) -> Void, onOpenOrgResults: @escaping (String) -> Void, onSignInAgain: @escaping () -> Void
     ) {
         self.orgChart = orgChart
         self.people = people
@@ -37,7 +39,8 @@ public struct OrganizationScreen: View {
         _page = page
         _openConversation = openConversation
         self.onOpenDesk = onOpenDesk
-        self.onOpenResults = onOpenResults
+        self.onOpenTeamDesk = onOpenTeamDesk
+        self.onOpenOrgResults = onOpenOrgResults
         self.onSignInAgain = onSignInAgain
     }
 
@@ -52,9 +55,10 @@ public struct OrganizationScreen: View {
         return talk.entry { conversations.append($0) }
     }
 
-    /// The screens linked from the heading of the team the chart is focused on: the participants are another page of this screen, the others are other screens. None is scoped to the team.
+    /// The screens linked from the heading of the team the chart is focused on: the participants are another page of this screen (all of them, as on the web),
+    /// the desk opens on the team and the results on its org.
     private var screenLinks: ChartScreenLinks {
-        ChartScreenLinks(openPeople: { page = .people }, openDesk: onOpenDesk, openResults: onOpenResults)
+        ChartScreenLinks(openPeople: { page = .people }, openDesk: onOpenTeamDesk, openResults: onOpenOrgResults)
     }
 
     public var body: some View {
