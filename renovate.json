@@ -228,6 +228,16 @@
       "groupName": "GitHub Actions used by releases",
       "groupSlug": "github-actions-release",
       "automerge": false
+    },
+    {
+      "description": "The Linux release builds run in an Ubuntu 22.04 container, which keeps the glibc that docs/install.md promises. Its digest may move to a newer build of 22.04, but never to another Ubuntu release: that would raise what the release needs, and it is a decision for the project, not an update. (The runner images, a different datasource, are not held back.)",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ubuntu"
+      ],
+      "allowedVersions": "/^22\\.04$/"
     }
   ]
 }

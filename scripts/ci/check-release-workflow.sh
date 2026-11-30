@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fails when the release workflow no longer makes what a release promises: the SBOMs, and the signed
-# checksums over them and the builds (docs/releasing.md, "Checking a release"). Removing a step of
-# release.yml breaks nothing that runs on a pull request, so a release would simply go out without it.
+# checksums over them and the builds (docs/releasing.md, "Checking a release"), and Linux builds that run on
+# the glibc that docs/install.md names. Removing a step of release.yml breaks nothing that runs on a pull
+# request, so a release would simply go out without it.
 #
 #   scripts/ci/check-release-workflow.sh [repository root]
 #
@@ -30,7 +31,11 @@ require() {
 sbom_call="$(job_block "$release" sbom)"
 sbom="$(job_block "$sbom_workflow" sbom)"
 attach="$(job_block "$release" attach)"
+linux="$(job_block "$release" linux)"
 builds="$(job_block "$caller" builds)"
+
+require "the 'linux' job of release.yml does not build in an Ubuntu 22.04 container, which keeps the binary to the glibc that docs/install.md promises." "$linux" "image: ubuntu:22.04@sha256:"
+require "the 'linux' job of release.yml does not check the glibc floor (scripts/release/glibc-floor.sh), so a build could need a newer glibc than the release promises." "$linux" "scripts/release/glibc-floor.sh target/release/agency"
 
 require "release.yml has no job 'sbom' that calls sbom.yml: a release would carry no SBOM." "$sbom_call" "uses: ./.github/workflows/sbom.yml"
 require "sbom.yml has no job 'sbom' that runs scripts/release/sbom.sh: a release would carry no SBOM." "$sbom" "scripts/release/sbom.sh"
@@ -45,7 +50,7 @@ require "the 'attach' job of release.yml does not upload dist/*, so the SBOMs an
 require "the 'builds' job of release-please.yml does not give id-token: write to the release workflow it calls; the call would be refused at the first release." "$builds" "id-token: write"
 
 if [ "$failures" -gt 0 ]; then
-  echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md)." >&2
+  echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), and build Linux releases for the glibc that docs/install.md names." >&2
   exit 1
 fi
-echo "The release workflow makes the SBOMs and the signed checksums."
+echo "The release workflow makes the SBOMs and the signed checksums, and builds Linux releases for the glibc that docs/install.md names."

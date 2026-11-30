@@ -11,7 +11,8 @@ scripts="$(dpkg-deb --ctrl-tarfile "$package" | tar -t | grep -vxE '\./|\./contr
 sudo dpkg -i "$package"
 agency --version
 getent passwd agency >/dev/null && { echo "package created an agency account" >&2; exit 1; }
-systemctl list-unit-files 'agency*' | grep -q agency && { echo "package installed an agency unit" >&2; exit 1; }
+# What dpkg recorded, so that it holds where systemd does not run (a build container) as well as where it does.
+if dpkg -L agency | grep -E '^(/usr)?/lib/systemd/|^/etc/' >/dev/null; then echo "package installed an agency unit or configuration" >&2; exit 1; fi
 sudo dpkg -r agency
 test -e /usr/bin/agency && { echo "binary remains after removal" >&2; exit 1; }
 hash -r
