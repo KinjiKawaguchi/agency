@@ -25,8 +25,8 @@ for (const theme of ['light', 'dark'] as const) {
     test(`a request for a seat the viewer answers for says whom it is for, in ${theme} at ${viewport.name} width`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await page.goto(`/desk?theme=${theme}`)
-      await page.getByRole('option', { name: /Add a second frontend agent/ }).click()
       await expect(page.getByRole('option', { name: /Add a second frontend agent/ }).getByText('Answer for Erin (outside counsel)')).toBeVisible()
+      await page.getByRole('option', { name: /Add a second frontend agent/ }).click()
       await expect(page.getByRole('heading', { level: 2, name: 'Add a second frontend agent' }).locator('..').getByText('Answer for Erin (outside counsel)')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await page.screenshot({ path: `${DIRECTORY}/answerfor-${theme}-${viewport.name}.png`, animations: 'disabled' })
