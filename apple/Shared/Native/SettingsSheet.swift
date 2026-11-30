@@ -130,6 +130,16 @@ struct SettingsSheet: View {
         }
     }
 
+    /// Whether the owner is asked to confirm before a decision is signed and sent: the same value as the confirmation's own "次回から、この確認を表示しない".
+    private var confirmationSection: some View {
+        Section {
+            Picker(Ja.InboxItem.confirmRow, selection: Binding(get: { confirmation.isRequired }, set: { confirmation.set(isRequired: $0) })) {
+                Text(Ja.InboxItem.confirmShown).tag(true)
+                Text(Ja.InboxItem.confirmHidden).tag(false)
+            }
+        }
+    }
+
     /// Whether the widgets show titles. A node that keeps titles off devices keeps them off the widgets, and the row says so.
     private var widgetSection: some View {
         Section(footer: Text(widgets.nodeHidesTitles == true ? WidgetWording.nodeHidesTitles : WidgetWording.showTitlesFooter)) {
