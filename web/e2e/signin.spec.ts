@@ -118,7 +118,7 @@ for (const view of VIEWS) {
     mkdirSync('e2e-screenshots', { recursive: true })
     await page.setViewportSize({ width: view.width, height: view.height })
     await page.goto(`${PAGE}/desk?theme=${view.theme}`)
-    await expect(page.getByRole('article')).toBeVisible()
+    await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
     expect((await request.post('/__mock/sign-in?expired=1')).status()).toBe(204)
     await page.reload()
     await expect(page.locator('.signin-notice')).toBeVisible()

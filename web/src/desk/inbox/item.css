@@ -11,12 +11,6 @@
   box-shadow: var(--shadow);
 }
 
-.desk > .inbox-item {
-  grid-area: paper;
-  position: sticky;
-  top: 72px;
-}
-
 .inbox-item-head h2 {
   margin: 6px 0 4px;
   font-size: 22px;
@@ -257,12 +251,6 @@
 
 .inbox-cmd code {
   white-space: nowrap;
-}
-
-@media (max-width: 960px) {
-  .desk > .inbox-item {
-    position: static;
-  }
 }
 
 @media (max-width: 720px) {
