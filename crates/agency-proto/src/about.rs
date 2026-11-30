@@ -493,15 +493,18 @@ mod tests {
         );
     }
 
+    /// What a release writes reads back as the same `About`. It is checked on the release itself, not on the
+    /// sample file compiled in, so that the run that writes the file passes too; the test above holds the file to it.
     #[test]
-    fn the_sample_is_what_a_release_says_and_has_no_floor_for_apps() {
-        let sample: About = serde_json::from_str(SAMPLE).unwrap();
-        assert_eq!(sample, About::of_release("0.3.0"));
-        let again = serde_json::to_value(&sample).unwrap();
-        assert_eq!(again, serde_json::from_str::<Value>(SAMPLE).unwrap());
-        assert!(again.get("oldestApp").is_none(), "left out, never null");
+    fn a_release_reads_back_what_it_writes_and_has_no_floor_for_apps() {
+        let release = About::of_release("0.3.0");
+        let written = serde_json::to_value(&release).unwrap();
+        let read: About = serde_json::from_value(written.clone()).unwrap();
+        assert_eq!(read, release);
+        assert_eq!(serde_json::to_value(&read).unwrap(), written);
+        assert!(written.get("oldestApp").is_none(), "left out, never null");
         for one in Capability::ALL {
-            assert!(sample.lists(one), "{one:?}");
+            assert!(read.lists(one), "{one:?}");
         }
     }
 
@@ -696,7 +699,7 @@ mod tests {
         assert!(
             unnamed.is_empty(),
             "a field of the org definition has no capability: {unnamed:?}. A field added after v0.1.0 \
-             needs a `Capability`, a row in docs/compatibility.md, and an entry in AFTER_FIRST_RELEASE; \
+             needs a line of `capabilities!`, and an entry in AFTER_FIRST_RELEASE; \
              one the first release had goes in FIRST_RELEASE."
         );
         for (path, _) in AFTER_FIRST_RELEASE {
