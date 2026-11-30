@@ -4,6 +4,7 @@ mod common;
 
 use agency_core::about::NODE_VERSION;
 use agency_node::build_info::{build, VERSION_LINE};
+use common::guests::{call, with_guest, CAROL};
 use common::{alice, body, get};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -61,6 +62,38 @@ async fn an_app_reads_the_build_in_the_about_answer() {
         }
         None => assert!(answer.get("build").is_none(), "left out, never null"),
     }
+}
+
+#[tokio::test]
+async fn a_guest_reads_the_about_answer_without_the_build_and_the_owner_with_it() {
+    let (alice, _) = with_guest().await;
+    let (status, guest) = call(&alice, reqwest::Method::GET, "/api/about", CAROL, None).await;
+    assert_eq!(status, 200, "{guest}");
+    let (status, owner) = call(
+        &alice,
+        reqwest::Method::GET,
+        "/api/about",
+        "alice@example.com",
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{owner}");
+    assert!(
+        guest.get("build").is_none(),
+        "a guest is told no commit: {guest}"
+    );
+    match build() {
+        Some(known) => {
+            assert_eq!(owner["build"]["commit"], known.commit.as_str(), "{owner}");
+            assert_eq!(owner["build"]["dirty"], known.dirty, "{owner}");
+        }
+        None => assert!(owner.get("build").is_none(), "nothing to say: {owner}"),
+    }
+    // Everything else is the same for both.
+    let (mut owner, mut guest) = (owner, guest);
+    owner.as_object_mut().unwrap().remove("build");
+    guest.as_object_mut().unwrap().remove("build");
+    assert_eq!(guest, owner);
 }
 
 // The build script, compiled and run on its own, as cargo runs it.
