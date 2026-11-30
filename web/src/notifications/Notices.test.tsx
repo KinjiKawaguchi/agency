@@ -24,7 +24,7 @@ describe('what is new, said in the page', () => {
     window.dispatchEvent(new Event('visibilitychange'))
     expect(await screen.findByText('Phone asks to be added as a device.')).toBeInTheDocument()
     expect(screen.getAllByText('Phone asks to be added as a device.')).toHaveLength(1)
-    const avatar = screen.getByRole('link', { name: 'Devices, 1 waiting to be approved' })
+    const avatar = screen.getByRole('link', { name: 'Settings, 1 waiting to be approved' })
     expect(within(avatar).getByText('1')).toBeInTheDocument()
   })
 
@@ -44,7 +44,7 @@ describe('what is new, said in the page', () => {
     renderApp({ path: '/overview', node, enrolled: false })
     await screen.findByRole('heading', { level: 1, name: 'Overview' })
     await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(screen.getByRole('link', { name: 'Devices' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
     expect(document.querySelector('.me-count')).toBeNull()
   })
 
@@ -102,8 +102,8 @@ describe('what is new, said by the operating system while the page is hidden', (
     fake.shown[0]?.onclick?.()
     expect(focus).toHaveBeenCalled()
     expect(fake.shown[0]?.closed).toBe(true)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Devices' })).toBeInTheDocument()
-    expect(history.location.pathname).toBe('/devices')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Browsers and apps that sign' })).toBeInTheDocument()
+    expect(history.location.pathname).toBe('/settings')
   })
 
   it('leads a decision to the desk', async () => {

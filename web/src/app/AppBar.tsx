@@ -27,7 +27,7 @@ const THEME_LABELS = (t: ReturnType<typeof useI18n>['t']): Record<Theme, string>
   dark: t.settings.themeDark,
 })
 
-type PagePath = '/desk' | '/overview' | '/org' | '/tickets' | '/talk' | '/members' | '/history' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/devices'
+type PagePath = '/desk' | '/overview' | '/org' | '/tickets' | '/talk' | '/members' | '/history' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/settings'
 
 interface Group {
   key: 'desk' | 'overview' | 'organization' | 'results' | 'devices'
@@ -40,7 +40,7 @@ interface Group {
 const DESK: Group = { key: 'desk', label: (t) => t.nav.desk, pages: [{ to: '/desk', label: (t) => t.nav.desk }, { to: '/talk', label: (t) => t.nav.talk }] }
 
 /** A member the node hosts has two entries: their decisions, and their devices. (Talk is in the decisions' group, and the node never offers it to them.) */
-const GUEST_GROUPS: readonly Group[] = [DESK, { key: 'devices', label: (t) => t.nav.devices, pages: [{ to: '/devices', label: (t) => t.nav.devices }] }]
+const GUEST_GROUPS: readonly Group[] = [DESK, { key: 'devices', label: (t) => t.nav.settings, pages: [{ to: '/settings', label: (t) => t.nav.settings }] }]
 
 const GROUPS: readonly Group[] = [
   DESK,
@@ -123,7 +123,7 @@ export function AppBar() {
           <span className="brand-seal" aria-hidden="true" />
           {t.app.name}
         </Link>
-        {nodeName === undefined ? null : <Link className="node-chip" to="/devices" title={t.devices.homeNodeTitle}>{nodeName}</Link>}
+        {nodeName === undefined ? null : <Link className="node-chip" to="/settings" search={{ item: 'node' }} title={t.devices.homeNodeTitle}>{nodeName}</Link>}
         <nav className="mainnav" aria-label={t.nav.label}>
           {groups.map((group) => (
             <Link key={group.key} to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'} aria-current={group === current ? 'page' : undefined}>
@@ -143,8 +143,8 @@ export function AppBar() {
               <option key={one} value={one}>{LOCALE_NAMES[one]}</option>
             ))}
           </select>
-          <Link className="me-link" to="/devices" aria-label={approvals > 0 ? `${t.nav.devices}, ${t.notices.devicesMark(approvals)}` : t.nav.devices} title={t.nav.devices}>
-            {me === undefined ? t.nav.devices : <Face label={me.account.label} kind="human" size="sm" />}
+          <Link className="me-link" to="/settings" activeOptions={{ includeSearch: false }} aria-label={approvals > 0 ? `${t.nav.settings}, ${t.notices.devicesMark(approvals)}` : t.nav.settings} title={t.nav.settings}>
+            {me === undefined ? t.nav.settings : <Face label={me.account.label} kind="human" size="sm" />}
             {isReadingApprovals ? <span className="me-count skeleton-count" aria-hidden="true" /> : approvals > 0 ? <span className="me-count" aria-hidden="true">{approvals}</span> : null}
           </Link>
         </div>

@@ -52,7 +52,7 @@ describe('what a member hosted by the node has', () => {
     renderApp({ node: guestNode(), path: '/desk', enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     await shown(PROPOSAL)
-    expect(labels(main)).toEqual(['Decisions', 'Devices'])
+    expect(labels(main)).toEqual(['Decisions', 'Settings'])
     expect(within(main).getByRole('link', { name: /^Decisions/ })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('navigation', { name: /pages$/ })).not.toBeInTheDocument()
   })
@@ -86,7 +86,7 @@ describe('what a member hosted by the node has', () => {
     const { history } = renderApp({ node: guestNode(), client, path, enrolled: true })
     expect(await screen.findByText(/not found/i)).toBeInTheDocument()
     expect(history.location.pathname).toBe(path)
-    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Devices'])
+    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Settings'])
     expect(paths.filter((one) => OWNERS.test(one))).toEqual([])
   })
 
@@ -99,12 +99,12 @@ describe('what a member hosted by the node has', () => {
 
   it('keeps them on their devices, and leaves out what is the owner’s there: the other nodes of the owner', async () => {
     const { history } = renderApp({ node: guestNode(), path: '/devices', enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Devices' })
+    await screen.findByRole('heading', { level: 2, name: 'Browsers and apps that sign' })
     await shown(/This device/)
-    expect(history.location.pathname).toBe('/devices')
+    expect(history.location.pathname).toBe('/settings')
     expect(screen.queryByRole('heading', { name: /Home nodes/ })).not.toBeInTheDocument()
     const main = screen.getByRole('navigation', { name: 'Main menu' })
-    expect(within(main).getByRole('link', { name: /^Devices/ })).toHaveAttribute('aria-current', 'page')
+    expect(within(main).getByRole('link', { name: /^Settings/ })).toHaveAttribute('aria-current', 'page')
   })
 
   it('answers a request with their own device, as their member', async () => {
@@ -141,14 +141,14 @@ describe('before the node has said who the viewer is', () => {
     expect(history.location.pathname).toBe('/overview')
     release()
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
-    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Devices'])
+    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Settings'])
   })
 
   it('shows no home nodes of the owner before the node has said who the viewer is, and shows them to the owner once it has', async () => {
     const node = createMockNode({ homeNodes: [{ label: 'Work', url: 'https://work.example.com' }] })
     const { client, release } = heldNode(node, ['/api/me'])
-    renderApp({ node, client, path: '/devices', enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Devices' })
+    renderApp({ node, client, path: '/settings?item=node', enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
     expect(screen.queryByRole('region', { name: 'Home nodes' })).not.toBeInTheDocument()
     release()
     expect(await screen.findByRole('region', { name: 'Home nodes' })).toBeInTheDocument()
@@ -214,7 +214,7 @@ describe('before the node has said who the viewer is', () => {
     await refreshQueries(['me'])
     history.push('/overview')
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
-    expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Devices'])
+    expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Settings'])
   })
 })
 
@@ -239,7 +239,7 @@ describe('how the node says a viewer is a guest', () => {
     })
     const { history } = renderApp({ node, client, path: '/overview', enrolled: true })
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
-    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Devices'])
+    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Settings'])
   })
 
   it('has the desk and the devices as the pages of a guest, with what is under them, and no other', () => {
