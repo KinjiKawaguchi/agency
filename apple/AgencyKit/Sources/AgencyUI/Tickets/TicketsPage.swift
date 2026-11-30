@@ -18,7 +18,7 @@ struct TicketsPage: View {
                 if store.hasAnswered {
                     Text(Ja.Tickets.lead).font(.subheadline).foregroundStyle(.secondary).wrapping()
                     ForEach(store.orgs) { org in
-                        OrgTicketsView(content: TicketsScreenContent(org), label: store.orgs.count > 1 ? org.label : nil, store: store)
+                        OrgTicketsView(content: store.content(of: org), label: store.orgs.count > 1 ? org.label : nil, store: store)
                     }
                 }
             }
@@ -55,6 +55,10 @@ private struct OrgTicketsView: View {
     let label: String?
     let store: TicketsStore
     @State private var isFinishedOpen = false
+    /// The groups folded to their count that the owner has opened.
+    @State private var openEpicGroups: Set<TicketGroup> = []
+    @State private var openLooseGroups: Set<TicketGroup> = []
+    @State private var openDoneGroups: Set<TicketGroup> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
@@ -77,7 +81,16 @@ private struct OrgTicketsView: View {
                 Text(Ja.Tickets.epics).font(.headline)
                 ForEach(content.epicSections) { section in
                     Text(section.title).font(.subheadline.bold())
-                    ForEach(section.lines) { EpicView(epic: $0, store: store) }
+                    if section.isFolded {
+                        DisclosureGroup(section.foldedTitle, isExpanded: isOpen(section.group, in: $openEpicGroups)) {
+                            LazyVStack(alignment: .leading, spacing: Theme.spacing) {
+                                ForEach(section.lines) { EpicView(epic: $0, store: store) }
+                            }
+                        }
+                        .font(.subheadline.bold())
+                    } else {
+                        ForEach(section.lines) { EpicView(epic: $0, store: store) }
+                    }
                 }
                 if let title = content.finishedTitle {
                     DisclosureGroup(title, isExpanded: $isFinishedOpen) {
@@ -89,13 +102,39 @@ private struct OrgTicketsView: View {
                 Text(Ja.Tickets.withoutEpic).font(.headline)
                 ForEach(content.looseSections) { section in
                     Text(section.title).font(.subheadline.bold())
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(section.lines) { TicketView(ticket: $0, store: store) }
+                    if section.isFolded {
+                        DisclosureGroup(section.foldedTitle, isExpanded: isOpen(section.group, in: $openLooseGroups)) { looseLines(section.openLines) }
+                            .font(.subheadline.bold())
+                    } else if !section.openLines.isEmpty {
+                        looseLines(section.openLines)
                     }
-                    .card()
+                    if !section.doneLines.isEmpty {
+                        DisclosureGroup(section.doneTitle, isExpanded: isOpen(section.group, in: $openDoneGroups)) { looseLines(section.doneLines) }
+                            .font(.subheadline.bold())
+                    }
                 }
             }
         }
+    }
+}
+
+extension OrgTicketsView {
+    /// Tickets in no epic, in a card; drawn lazily, so that a long run builds only the rows that are on screen.
+    fileprivate func looseLines(_ lines: [TicketLine]) -> some View {
+        LazyVStack(alignment: .leading, spacing: 8) {
+            ForEach(lines) { TicketView(ticket: $0, store: store) }
+        }
+        .card()
+    }
+
+    /// Whether a folded group is open, as a binding on the set of the groups the owner has opened.
+    fileprivate func isOpen(_ group: TicketGroup, in set: Binding<Set<TicketGroup>>) -> Binding<Bool> {
+        Binding(
+            get: { set.wrappedValue.contains(group) },
+            set: { isOn in
+                if isOn { set.wrappedValue.insert(group) } else { set.wrappedValue.remove(group) }
+            }
+        )
     }
 }
 
