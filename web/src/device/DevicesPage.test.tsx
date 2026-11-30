@@ -51,9 +51,9 @@ describe('devices screen', () => {
   it('is reached from the viewer’s own icon, which is the current page there', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
-    await user.click(await screen.findByRole('link', { name: 'Devices' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Devices' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Devices' })).toHaveAttribute('aria-current', 'page')
+    await user.click(await screen.findByRole('link', { name: 'Settings' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Browsers and apps that sign' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('asks the node to add this device with its public key and a name, then waits showing the same code', async () => {
@@ -344,7 +344,7 @@ describe('the prompt to add this device', () => {
     expect(notice).not.toBeNull()
     const [fromNotice] = screen.getAllByRole('link', { name: 'Add this device' })
     await user.click(fromNotice as HTMLElement)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Devices' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Browsers and apps that sign' })).toBeInTheDocument()
     expect(screen.queryByText('This device is not added yet. To decide or comment, it has to be added.', { selector: '.device-notice p' })).not.toBeInTheDocument()
   })
 

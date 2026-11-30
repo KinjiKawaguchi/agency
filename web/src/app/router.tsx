@@ -13,7 +13,7 @@ import { AppBar } from './AppBar'
 import { lazyPage } from './lazyPage'
 
 // The desk is what a person opens first, and what a hosted member has; the other pages, the devices included, are fetched when they are opened.
-const DevicesPage = lazyPage(() => import('../device/DevicesPage').then((page) => ({ default: page.DevicesPage })))
+const SettingsPage = lazyPage(() => import('../settings/SettingsPage').then((page) => ({ default: page.SettingsPage })))
 const OverviewPage = lazyPage(() => import('../overview/OverviewPage').then((page) => ({ default: page.OverviewPage })))
 const PeoplePage = lazyPage(() => import('../people/PeoplePage').then((page) => ({ default: page.PeoplePage })))
 const OrgChartPage = lazyPage(() => import('../org/OrgChartPage').then((page) => ({ default: page.OrgChartPage })))
@@ -188,14 +188,25 @@ const conversationRoute = createRoute({
 
 const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: '/live', component: LivePage })
 
-const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devices', component: () => <DevicesPage /> })
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/settings',
+  validateSearch: (search: Record<string, unknown>): { item?: string } => ({ ...(typeof search.item === 'string' && search.item !== '' ? { item: search.item } : {}) }),
+  component: function SettingsRoute() {
+    const { item } = settingsRoute.useSearch()
+    const navigate = settingsRoute.useNavigate()
+    return <SettingsPage selected={item} onSelect={(row) => void navigate({ search: row === undefined ? {} : { item: row }, replace: true })} />
+  },
+})
+/** The screen of the devices is the settings row of the browsers and apps that sign: the old address leads there. */
+const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devices', component: () => <Navigate to="/settings" search={{ item: 'browsers' }} replace /> })
 
 // `/claim/continue` is where the public landing page sends the person after the sign-in; `/claim` itself is the landing page,
 // which the node serves as a static file, and which this route stands in for where the node does not (a dev server).
 const claimRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim', component: ClaimPage })
 const claimContinueRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim/continue', component: ClaimPage })
 
-const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, overviewRoute, peopleRoute, orgRoute, membersRoute, historyRoute, ticketsRoute, talkRoute, conversationRoute, costsRoute, evaluationRoute, liveRoute, outcomesRoute, devicesRoute])
+const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, overviewRoute, peopleRoute, orgRoute, membersRoute, historyRoute, ticketsRoute, talkRoute, conversationRoute, costsRoute, evaluationRoute, liveRoute, outcomesRoute, devicesRoute])
 
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history === undefined ? {} : { history }) })
