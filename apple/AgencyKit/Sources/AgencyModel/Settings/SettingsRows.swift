@@ -32,14 +32,52 @@ public struct SettingsGroup: Identifiable, Equatable, Sendable {
 
 /// How the rows are put under headings: the one place to change when a row moves. A heading with no row the app has is not drawn.
 public enum SettingsGroups {
-    public static let standard: [SettingsGroup] = [
-        SettingsGroup(heading: Ja.Settings.security, rows: [.devices, .confirm]),
-        SettingsGroup(heading: Ja.Settings.connections, rows: [.node, .speed]),
-        SettingsGroup(heading: Ja.Settings.notifications, rows: [.notice]),
-    ]
+    public static let standard: [SettingsGroup] = offering(isSpeedOffered: true)
+
+    /// The groups for the node's speed store: the row is the owner's, so it is left out when there is no store and when the node has refused the speeds.
+    @MainActor
+    public static func offering(speed: NodeSpeedStore?) -> [SettingsGroup] {
+        offering(isSpeedOffered: speed.map { !$0.isHidden } ?? false)
+    }
+
+    /// The groups, with the node's speeds left out when the node says they are not the viewer's (the row is the owner's, as the section is).
+    public static func offering(isSpeedOffered: Bool) -> [SettingsGroup] {
+        [
+            SettingsGroup(heading: Ja.Settings.security, rows: [.devices, .confirm]),
+            SettingsGroup(heading: Ja.Settings.connections, rows: isSpeedOffered ? [.node, .speed] : [.node]),
+            SettingsGroup(heading: Ja.Settings.notifications, rows: [.notice]),
+        ]
+    }
 
     /// The first row, which is open when the settings are: a list beside a detail has something in the detail from the start.
     public static var first: SettingsRow { standard.first?.rows.first ?? .confirm }
+}
+
+/// What the speed row says at its right end: the median of the node's reads over the last day, that nothing was measured, or that it could not be read.
+public enum SettingsSpeed: Equatable, Sendable {
+    /// The node has not answered yet: nothing is said, which is not "not measured".
+    case unread
+    case unreadable
+    case notMeasured
+    case median(String)
+
+    public init(_ answer: NodeSpeedAnswer?) {
+        switch answer {
+        case nil: self = .unread
+        case .ready(let speed): self = speed.inNodeReads?.p50.map { .median(Ja.NodeSpeed.bound($0)) } ?? .notMeasured
+        case .unavailable: self = .notMeasured
+        case .couldNotAnswer, .failed: self = .unreadable
+        }
+    }
+
+    public var text: String? {
+        switch self {
+        case .unread: nil
+        case .unreadable: Ja.Settings.unreadable
+        case .notMeasured: Ja.Settings.notMeasured
+        case .median(let text): text
+        }
+    }
 }
 
 /// What each row says at its right end, from what the app knows.
@@ -50,12 +88,14 @@ public struct SettingsValues: Equatable, Sendable {
     /// Whether the app tells the owner while it is closed: any kind of notification is on.
     public let isNoticeOn: Bool
     public let homeNodeHost: String
+    public let speed: SettingsSpeed
 
-    public init(deviceCount: Int?, isConfirmationRequired: Bool, isNoticeOn: Bool, homeNodeHost: String) {
+    public init(deviceCount: Int?, isConfirmationRequired: Bool, isNoticeOn: Bool, homeNodeHost: String, speed: SettingsSpeed = .unread) {
         self.deviceCount = deviceCount
         self.isConfirmationRequired = isConfirmationRequired
         self.isNoticeOn = isNoticeOn
         self.homeNodeHost = homeNodeHost
+        self.speed = speed
     }
 
     /// The words at the right of a row; none when there is nothing true to say yet (a count that has not been read is not 0).
@@ -64,7 +104,7 @@ public struct SettingsValues: Equatable, Sendable {
         case .devices: deviceCount.map(Ja.Settings.devicesCount)
         case .confirm: isConfirmationRequired ? Ja.InboxItem.confirmShown : Ja.InboxItem.confirmHidden
         case .node: homeNodeHost
-        case .speed: nil
+        case .speed: speed.text
         case .notice: isNoticeOn ? Ja.Settings.on : Ja.Settings.off
         }
     }
