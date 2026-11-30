@@ -59,7 +59,7 @@ pub struct UnitAdd {
     head: Option<String>,
 }
 
-/// Changes a unit's label, parent, or head (on the root key's node)
+/// Changes a unit's label, parent, or head, or makes it a team run on a node (on the root key's node)
 #[derive(Args)]
 pub struct UnitSet {
     #[arg(long)]
@@ -80,6 +80,12 @@ pub struct UnitSet {
     /// Leaves it without a head
     #[arg(long)]
     no_head: bool,
+    /// Makes it a team, run by the harness of the node at this origin (http(s)://host[:port])
+    #[arg(long, conflicts_with = "no_node")]
+    node: Option<String>,
+    /// Makes it no team: no node runs it
+    #[arg(long)]
+    no_node: bool,
 }
 
 /// Removes a unit that holds no unit, member, seat, agent, or team (on the root key's node)
@@ -208,9 +214,16 @@ pub(crate) fn read_changes(file: &std::path::Path) -> Result<Reorganization> {
         .with_context(|| format!("{} is not a list of changes", file.display()))
 }
 
-pub fn org_apply(node: &Node, args: OrgApply) -> Result<()> {
+pub async fn org_apply(node: &Node, args: OrgApply) -> Result<()> {
     let change = read_changes(&args.file)?;
     let org = id(&args.org)?;
+    for origin in change
+        .units
+        .iter()
+        .filter_map(|unit| unit.node.clone().flatten())
+    {
+        read_new_node(node, &org, &origin).await?;
+    }
     let current = node.store().load_org(&org);
     for line in agency_core::change_plan::describe(&change, current.as_ref().map(|doc| &doc.body)) {
         println!("{line}");
@@ -233,17 +246,48 @@ pub fn unit_add(node: &Node, args: UnitAdd) -> Result<()> {
     Ok(())
 }
 
-pub fn unit_set(node: &Node, args: UnitSet) -> Result<()> {
+pub async fn unit_set(node: &Node, args: UnitSet) -> Result<()> {
+    let (org, unit) = (id(&args.org)?, id(&args.unit)?);
+    if let Some(origin) = &args.node {
+        read_new_node(node, &org, origin).await?;
+    }
+    let team = match (args.no_node, args.node) {
+        (true, _) => Some(None),
+        (false, origin) => origin.map(Some),
+    };
+    let is_placed_here = team
+        .as_ref()
+        .is_some_and(|at| at.as_deref() == Some(&*node.url()));
     let change = UnitChange {
         label: args.label,
         parent: cleared_or(args.no_parent, args.parent.as_deref())?,
         head: cleared_or(args.no_head, args.head.as_deref())?,
+        team,
     };
-    let doc = units::change(node, &id(&args.org)?, &id(&args.unit)?, change)?;
+    let doc = units::change(node, &org, &unit, change)?;
     report(
         format!("Changed unit {} of org {}", args.unit, args.org),
         &doc,
     );
+    if is_placed_here && node.config().hosted(&org, &unit).is_none() {
+        println!(
+            "No harness runs it here yet: add team {unit} of org {org} to the teams of config.json and restart the node."
+        );
+    }
+    Ok(())
+}
+
+/// Reads the node at `origin` before a version names it, as `team-add` does: the root checks what each node of the
+/// org speaks before it signs, and a node it never read is one it knows nothing of. A malformed origin is refused
+/// here, before anything is read.
+async fn read_new_node(node: &Node, org: &agency_proto::Id, origin: &str) -> Result<()> {
+    anyhow::ensure!(
+        agency_proto::org::is_node_origin(origin),
+        "a team's node must be http(s)://host[:port], not {origin}"
+    );
+    if origin != node.url() {
+        agency_core::peer_about::read_origin(node, org, origin).await?;
+    }
     Ok(())
 }
 

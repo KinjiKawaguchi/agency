@@ -14,7 +14,12 @@ pub fn describe(change: &Reorganization, current: Option<&OrgDefinition>) -> Vec
         let label = unit.label.as_ref().map_or(String::new(), |label| {
             format!(", label {}", quoted(&printable(label)))
         });
-        lines.push(format!("Unit {}: add or change{label}", unit.id));
+        let node = match &unit.node {
+            Some(Some(node)) => format!(", a team on {}", printable(node)),
+            Some(None) => ", no longer a team".to_owned(),
+            None => String::new(),
+        };
+        lines.push(format!("Unit {}: add or change{label}{node}", unit.id));
     }
     for agent in &change.agents {
         let label = agent.label.as_ref().map_or(String::new(), |label| {
