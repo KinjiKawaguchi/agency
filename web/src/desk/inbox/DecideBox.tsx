@@ -14,6 +14,8 @@ interface DecideBoxProps {
   onChange: (change: Partial<Draft>) => void
   /** Sends what was picked and written as it is, or as a comment only (what was picked is left out). */
   onSend: (asComment: boolean) => void
+  /** The explanation is not the one the owner was shown: nothing sends until they have read it (picking and typing stay). */
+  isHeld?: boolean
   /** Tells this box from another of the same request (the one in the sheet), whose controls must not share ids or radio names with it. */
   idPrefix?: string
 }
@@ -50,7 +52,7 @@ function CannotSign({ signing }: { signing: 'not-added' | 'unsupported' }) {
 
 /** The box to decide: the options, the words to send with them or alone, and the buttons. It comes before the posts, and is the same wherever it is drawn. */
 // stand-in-ok(routing): no prefix is a box that is not the sheet's, which names its controls as they are
-export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '' }: DecideBoxProps) {
+export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '', isHeld = false }: DecideBoxProps) {
   const { t } = useI18n()
   const text = t.desk.inbox.box
   const { options } = item.request
@@ -90,11 +92,11 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
       ) : (
         <>
           <div className="inbox-actions">
-            <button className="btn primary" type="button" disabled={!actions.isPrimaryReady} onClick={() => onSend(false)}>
+            <button className="btn primary" type="button" disabled={isHeld || !actions.isPrimaryReady} onClick={() => onSend(false)}>
               {primaryText}
             </button>
             {actions.hasComment ? (
-              <button className="btn" type="button" disabled={!actions.isCommentReady} onClick={() => onSend(true)}>
+              <button className="btn" type="button" disabled={isHeld || !actions.isCommentReady} onClick={() => onSend(true)}>
                 {text.comment}
               </button>
             ) : null}
