@@ -40,8 +40,8 @@ pub async fn hosted_view(
     path: &str,
 ) -> Result<FederatedView> {
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org(org);
-    let definition = doc.as_ref().map(|doc| &doc.body);
+    let doc = node.store().load_org_shared(org);
+    let definition = doc.as_deref().map(|doc| &doc.body);
     let reader = verify_team_read_once(node, definition, hosted.is_some(), auth, "GET", path)?;
     let hosted =
         hosted.ok_or_else(|| unseen::refused("a read of a team that does not run here"))?;

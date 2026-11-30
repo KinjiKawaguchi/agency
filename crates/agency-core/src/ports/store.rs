@@ -30,6 +30,11 @@ pub trait PendingRootStore {
 
 pub trait OrgStore {
     fn load_org(&self, org: &Id) -> Option<SignedOrg>;
+    /// `load_org`, shared rather than copied, for what runs at every read of a team (agency#1082): a store that keeps
+    /// the definition parsed hands out the copy it keeps.
+    fn load_org_shared(&self, org: &Id) -> Option<std::sync::Arc<SignedOrg>> {
+        self.load_org(org).map(std::sync::Arc::new)
+    }
     /// Replaces the current definition and keeps the previous versions as history. A version is kept once: a
     /// version whose number is kept already with other content is refused (`Conflict`) and nothing of it is
     /// written, whoever writes it, so two writers that read the same version never both have their next one taken.

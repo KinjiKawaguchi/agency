@@ -1,5 +1,6 @@
 //! The node's data directory. Writes go to a temporary file that then replaces the target, so readers never
 //! see a half-written file. The account key file and the directory are readable only by their owner.
+use crate::org_cache::OrgCache;
 use agency_core::claims::ClaimRecord;
 use agency_core::clients_seen::ClientsSeen;
 use agency_core::config::NodeConfig;
@@ -32,6 +33,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub(crate) fn io_error(path: &Path, error: impl std::fmt::Display) -> Error {
     Error::internal(format!("{}: {error}", path.display()))
@@ -82,12 +84,13 @@ fn remove(path: &Path) -> Result<()> {
     }
 }
 
+/// A node's data directory, with the org definitions it read kept parsed (`OrgCache`), shared by its clones.
 #[derive(Clone, Debug)]
-pub struct DataDir(PathBuf);
+pub struct DataDir(PathBuf, Arc<OrgCache>);
 
 impl DataDir {
     pub fn new(root: PathBuf) -> Self {
-        Self(root)
+        Self(root, Arc::default())
     }
 
     pub fn root(&self) -> &Path {
@@ -289,7 +292,11 @@ impl ConfigStore for DataDir {
 
 impl OrgStore for DataDir {
     fn load_org(&self, org: &Id) -> Option<SignedOrg> {
-        read_json(&self.org_path(org))
+        self.load_org_shared(org).map(|doc| (*doc).clone())
+    }
+
+    fn load_org_shared(&self, org: &Id) -> Option<Arc<SignedOrg>> {
+        self.1.load(org, &self.org_path(org))
     }
 
     fn load_org_version(&self, org: &Id, version: u64) -> Option<SignedOrg> {
