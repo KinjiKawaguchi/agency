@@ -30,8 +30,8 @@ export function nodeOptions(query: URLSearchParams | undefined): Parameters<type
   const evaluation = query?.get('evaluation') ?? process.env.AGENCY_MOCK_EVALUATION
   const activity = query?.get('activity') ?? process.env.AGENCY_MOCK_ACTIVITY
   const outcomes = query?.get('outcomes') ?? process.env.AGENCY_MOCK_OUTCOMES
-  const webPush = query?.get('webPush') ?? process.env.AGENCY_MOCK_WEBPUSH
   const metrics = query?.get('metrics') ?? process.env.AGENCY_MOCK_METRICS
+  const webPush = query?.get('webPush') ?? process.env.AGENCY_MOCK_WEBPUSH
   const webPushFailing = query?.get('webPushFailing') ?? process.env.AGENCY_MOCK_WEBPUSH_FAILING
   const participants = query?.get('participants') ?? process.env.AGENCY_MOCK_PARTICIPANTS
   const siteError = query?.get('siteError')
@@ -40,10 +40,8 @@ export function nodeOptions(query: URLSearchParams | undefined): Parameters<type
   const guest = query?.get('guest') ?? ''
   return {
     // What each feature of the Client API takes (its own module says how it is asked for).
-    ...optionsFromQuery(query, { evaluation: evaluation === '1', activity: activity === '1', outcomes: outcomes === '1', usage: usage === '1', participants: participants === '1' }),
-    webPush: webPush === '1',
+    ...optionsFromQuery(query, { evaluation: evaluation === '1', activity: activity === '1', outcomes: outcomes === '1', usage: usage === '1', participants: participants === '1', webPush: webPush === '1', webPushFailing: webPushFailing === '1' }),
     ...(metrics === 'usual' || metrics === 'empty' || metrics === 'slow' || metrics === 'clients' || metrics === 'absent' ? { metrics } : {}),
-    webPushFailing: webPushFailing === '1',
     ...(query?.get('orgs') === 'more' ? { moreOrgs: true } : {}),
     // A claim link for one seat (agency#201): its code, and how a claim of it ends.
     ...(query?.get('claim') === null || query?.get('claim') === undefined ? {} : { claim: { code: query.get('claim') ?? '', ...(isClaimFailure(query.get('claimFails')) ? { failWith: query.get('claimFails') as ClaimFailure } : {}) } }),
@@ -61,8 +59,6 @@ export function nodeOptions(query: URLSearchParams | undefined): Parameters<type
     ...(query?.get('homeNodes') === '1' ? { homeNodes: [{ label: 'Work', url: 'https://work.example.com' }, { label: 'Lab (on this machine)', url: 'http://127.0.0.1:4500' }] } : {}),
     // A second device the account has, to remove: the device key of testdata/vectors.json (its pairing code is dbc2-9825-1c51).
     ...(query?.get('laptop') === '1' ? { devices: [{ id: 'd-dbc298251c51', label: 'Work laptop', publicKey: '/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg=' }] } : {}),
-    // A node that ties push registrations to devices (the capability `pushDevice`).
-    ...(query?.get('pushDevice') === '1' ? { pushDevice: true } : {}),
     // A member the node hosts, as a guest: `guest=carol`. Only a made-up id and its label.
     ...(guest === '' ? {} : { guest: { member: guest, label: `${guest.charAt(0).toUpperCase()}${guest.slice(1)}` } }),
     ...(isEmpty ? { nothingWaiting: true, earlierDecisions: false } : {}),

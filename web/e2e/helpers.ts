@@ -9,11 +9,8 @@ export interface NodeOptions extends AskedOfFeatures {
   outcome?: 'queued' | 'delivered'
   /** Nothing waits on anyone, and nothing was decided before. */
   empty?: boolean
-  /** The node has Web Push: it gives its key and keeps a subscription for each browser. */
-  webPush?: boolean
   /** The owner reads the node's own measurements (`usual`, `empty`, or `slow`); `absent` is a node that does not measure. */
   metrics?: 'usual' | 'empty' | 'slow' | 'clients' | 'absent'
-  webPushFailing?: boolean
   /** The node has made a claim link for one seat with this code; `claimFails` is how a claim of it ends, when it does not. */
   claim?: { code: string; fails?: 'unknown' | 'expired' | 'other-email' | 'taken' }
   /** The node's configuration names two other home nodes, Work and a Lab on this machine. */
@@ -30,8 +27,6 @@ export interface NodeOptions extends AskedOfFeatures {
   moreOrgs?: boolean
   /** The account has a second device, Work laptop, which can be removed. */
   laptop?: boolean
-  /** The node ties push registrations to devices (the capability `pushDevice`). */
-  pushDevice?: boolean
   /** The viewer is this member of the org, hosted by the node as a guest (an id such as `carol`). */
   guest?: string
 }
@@ -44,9 +39,7 @@ export async function resetNode(request: APIRequestContext, options: NodeOptions
   if (options.outcome !== undefined) query.set('outcome', options.outcome)
   if (options.empty === true) query.set('empty', '1')
   if (options.moreOrgs === true) query.set('orgs', 'more')
-  if (options.webPush === true) query.set('webPush', '1')
   if (options.metrics !== undefined) query.set('metrics', options.metrics)
-  if (options.webPushFailing === true) query.set('webPushFailing', '1')
   if (options.homeNodes === true) query.set('homeNodes', '1')
   if (options.recovery === true) query.set('recovery', '1')
   if (options.rootChanges === true) query.set('rootChanges', '1')
@@ -54,7 +47,6 @@ export async function resetNode(request: APIRequestContext, options: NodeOptions
   if (options.relayedFor === true) query.set('relayedFor', '1')
   if (options.guest !== undefined) query.set('guest', options.guest)
   if (options.laptop === true) query.set('laptop', '1')
-  if (options.pushDevice === true) query.set('pushDevice', '1')
   if (options.claim !== undefined) {
     query.set('claim', options.claim.code)
     if (options.claim.fails !== undefined) query.set('claimFails', options.claim.fails)
