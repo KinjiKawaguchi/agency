@@ -110,6 +110,32 @@ async fn asks_the_runtime_with_who_asks_and_what_is_asked() {
 }
 
 #[tokio::test]
+async fn an_explanation_goes_to_the_command_flat_beside_the_other_members_and_is_left_out_when_there_is_none(
+) {
+    let fake = listing_agent_ops();
+    let runtime = CommandRuntime::default();
+    let team = fake.team("app");
+    let explanation = json!({
+        "summary": "May I merge?",
+        "background": { "about": "a", "whyNow": "b", "ifNobodyDecides": "c" },
+        "parts": [{ "type": "caution", "text": "Mind it." }]
+    });
+    let ask: Ask = serde_json::from_value(json!({
+        "kind": "question", "title": "May I merge?", "context": "May I merge?",
+        "explanation": explanation
+    }))
+    .unwrap();
+    runtime.ask(&team, "backend", ask).await.unwrap();
+    let sent: Value = serde_json::from_str(&fake.read("last-ask.json")).unwrap();
+    assert_eq!(sent["explanation"], explanation);
+    assert_eq!(sent["title"], "May I merge?", "beside the other members");
+
+    runtime.ask(&team, "backend", question()).await.unwrap();
+    let sent: Value = serde_json::from_str(&fake.read("last-ask.json")).unwrap();
+    assert!(sent.get("explanation").is_none(), "{sent}");
+}
+
+#[tokio::test]
 async fn a_proposal_is_sent_with_its_options_and_nothing_is_added() {
     let fake = listing_agent_ops();
     let proposal: Ask = serde_json::from_value(json!({

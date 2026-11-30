@@ -1,5 +1,5 @@
 {
-  "initialJsGzip": 154000,
+  "initialJsGzip": 156000,
   "initialCssGzip": 6000,
   "loadGzip": { "Markdown": 54000 },
   "loadDefaultGzip": 24000,

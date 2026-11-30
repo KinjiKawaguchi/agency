@@ -91,6 +91,14 @@ struct InboxQueryTests {
         #expect(InboxHit.excerpt(of: "TARGET at the start", around: "target") == "TARGET at the start")
     }
 
+    @Test("words longer than the usual cut are shown whole, with some of what follows them")
+    func longWords() {
+        let words = String(repeating: "w", count: 60)
+        let text = "before " + words + " and after it comes a long tail of other words that goes on"
+        let cut = InboxHit.excerpt(of: text, around: words)
+        #expect(cut.contains(words) && cut.hasSuffix("…"))
+    }
+
     @Test("the conditions are read in order, and one is taken off alone or all together")
     func conditions() {
         var query = InboxQuery(text: " plan ", places: [InboxPlace(org: "acme", team: "app"), InboxPlace(org: "acme")], drafters: ["Lead"])
@@ -127,6 +135,9 @@ struct InboxQueryTests {
         #expect(shown(InboxQuery(places: [InboxPlace(org: "harbor")])) == 0)
         #expect(shown(InboxQuery(places: [InboxPlace(org: "acme", team: "app")])) == 0)
         #expect(shown(InboxQuery(drafters: ["Lead"])) == 0)
+        // Places are any one of them: a team of another org beside the org as a whole leaves the change shown.
+        #expect(shown(InboxQuery(places: [InboxPlace(org: "acme"), InboxPlace(org: "harbor", team: "app")])) == 1)
+        #expect(shown(InboxQuery(places: [InboxPlace(org: "harbor"), InboxPlace(org: "acme", team: "app")])) == 0, "a team of its org is not the org as a whole")
     }
 
     @Test("the decisions made lately are narrowed by the same words and places, and by no drafter, which they do not know")

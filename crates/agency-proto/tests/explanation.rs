@@ -671,3 +671,40 @@ fn a_caution_comes_before_the_terms_and_is_missed_only_when_the_background_reach
         "a background that fills the limit leaves the caution out"
     );
 }
+
+#[test]
+fn what_an_agent_wrote_is_read_strictly_and_a_difference_is_named_by_its_place() {
+    let written = serde_json::to_value(sample_explanation()).unwrap();
+    assert_eq!(
+        Explanation::from_value_strictly(&written),
+        Ok(sample_explanation())
+    );
+    let refused = |edit: &dyn Fn(&mut Value)| {
+        let mut value = written.clone();
+        edit(&mut value);
+        Explanation::from_value_strictly(&value).unwrap_err()
+    };
+    let effect = refused(&|v| v["parts"][1]["rows"][0]["effect"] = json!("wrse"));
+    assert!(
+        effect.contains("explanation.parts[1].rows[0].effect is not understood"),
+        "{effect}"
+    );
+    let typo = refused(&|v| v["parts"][2]["recomended"] = json!(2));
+    assert!(typo.contains("explanation.parts[2].recomended"), "{typo}");
+    let top = refused(&|v| v["summery"] = json!("x"));
+    assert!(top.contains("explanation.summery"), "{top}");
+    let nested = refused(&|v| v["background"]["terms"][0]["meening"] = json!("x"));
+    assert!(
+        nested.contains("explanation.background.terms[0].meening"),
+        "{nested}"
+    );
+    let null = refused(&|v| v["parts"][0]["title"] = Value::Null);
+    assert!(null.contains("explanation.parts[0].title"), "{null}");
+    let long = refused(&|v| v[&"k".repeat(200)] = json!("x"));
+    assert!(long.len() < 200, "a name is cut: {long}");
+    let hidden = refused(&|v| v["a\u{202e}b"] = json!("x"));
+    assert!(
+        !hidden.contains('\u{202e}'),
+        "a name is made printable: {hidden}"
+    );
+}
