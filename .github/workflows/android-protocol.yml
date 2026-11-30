@@ -1,0 +1,92 @@
+name: android-protocol
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android-protocol.yml'
+      - 'android/protocol-probe/**'
+      - 'crates/agency-proto/**'
+      - 'Cargo.toml'
+      - 'testdata/vectors.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-protocol.yml'
+      - 'android/protocol-probe/**'
+      - 'crates/agency-proto/**'
+      - 'Cargo.toml'
+      - 'testdata/vectors.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-protocol-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-protocol-16k:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_BUILD_JOBS: 4
+    defaults:
+      run:
+        working-directory: android/protocol-probe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use disposable output directories
+        run: |
+          {
+            printf 'PROBE_OUTPUT_DIR=%s/android-protocol\n' "$RUNNER_TEMP"
+            printf 'CARGO_TARGET_DIR=%s/android-protocol/cargo\n' "$RUNNER_TEMP"
+            printf 'GRADLE_USER_HOME=%s/gradle\n' "$RUNNER_TEMP"
+          } >> "$GITHUB_ENV"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,x86_64-linux-android
+          components: rustfmt,clippy
+      - name: Install Android build and runtime packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' \
+            'emulator' 'system-images;android-35;google_apis_ps16k;x86_64'
+      - name: Check the Rust boundary and build both APK variants
+        run: |
+          cargo fmt --manifest-path native/Cargo.toml -- --check
+          cargo test --manifest-path native/Cargo.toml --locked --workspace --all-features
+          cargo clippy --manifest-path native/Cargo.toml --locked --workspace --all-targets --all-features -- -D warnings
+          python3 tools/build.py all
+      - name: Check size, ELF and ZIP alignment, and rejection tests
+        run: |
+          python3 tools/measure.py
+          python3 tools/test_measure.py
+          shellcheck tools/runtime.sh
+      - name: Enable KVM on the disposable hosted runner
+        run: |
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Load and call JNA and Rust on 16 KB Android
+        run: tools/runtime.sh
+      - name: Keep measurements and test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-protocol-evidence
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            ${{ env.PROBE_OUTPUT_DIR }}/apk-metrics.json
+            ${{ env.PROBE_OUTPUT_DIR }}/timings-*.json
+            ${{ env.PROBE_OUTPUT_DIR }}/runtime-result.txt
+            ${{ env.PROBE_OUTPUT_DIR }}/logs/runtime-failure.log
+            ${{ env.PROBE_OUTPUT_DIR }}/gradle/host/test-results/test/*.xml
