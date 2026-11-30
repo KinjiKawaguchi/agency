@@ -247,6 +247,7 @@ sleep 30"#
             json!("0a1b2c3d4-e5f-6071-8293-a4b5c6d7e8f9"),
             json!("0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8g9"),
             json!("0a1b2c3d_4e5f-6071-8293-a4b5c6d7e8f9"),
+            json!("0a1b2c3d4e5f607182930a4b5c6d7e8f9012"),
             json!(""),
             Value::Null,
         ] {
