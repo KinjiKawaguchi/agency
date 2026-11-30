@@ -5,8 +5,8 @@ import Foundation
 /// "Rich requests"; the capability `richRequests`): a summary, the background, and parts from a closed catalog. Every text is the author's, shown with its hidden
 /// characters replaced, and never read as Markdown or HTML or made a link.
 public struct Explanation: Decodable, Equatable, Sendable {
-    /// One sentence: what is to be decided.
-    @ShownText public private(set) var summary: String
+    /// One sentence: what is to be decided (no line break: it is shown as `?`).
+    @Shown public private(set) var summary: String
     public let background: Background
     /// The parts in order. A part of a type this release does not know is left out, and the rest stays.
     public let parts: [Part]
@@ -23,7 +23,8 @@ public struct Explanation: Decodable, Equatable, Sendable {
 
     public struct Term: Decodable, Equatable, Sendable {
         @Shown public private(set) var term: String
-        @ShownText public private(set) var meaning: String
+        /// One line: a line break in it is a hidden character and is shown as `?`, since the protocol allows a newline only in a text, a caution and the background's three texts.
+        @Shown public private(set) var meaning: String
     }
 
     public enum Effect: String, Sendable { case better, worse }
@@ -73,7 +74,7 @@ public struct Explanation: Decodable, Equatable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
-        _summary = try container.decode(ShownText.self, forKey: .summary)
+        _summary = try container.decode(Shown.self, forKey: .summary)
         background = try container.decode(Background.self, forKey: .background)
         // A part of a type that is not known is left out; a part of a known type that does not parse makes the whole explanation not parse.
         parts = try container.decode([PartSlot].self, forKey: .parts).compactMap(\.part)
@@ -104,7 +105,7 @@ private struct PartSlot: Decodable {
             )
         case "checklist": part = .checklist(title: title, items: try container.decode([Explanation.CheckItem].self, forKey: .items))
         case "caution": part = .caution(text: try container.decode(ShownText.self, forKey: .text).wrappedValue)
-        case "source": part = .source(text: try container.decode(ShownText.self, forKey: .text).wrappedValue)
+        case "source": part = .source(text: try container.decode(Shown.self, forKey: .text).wrappedValue)
         default: part = nil
         }
     }
