@@ -28,6 +28,11 @@ const P: u32 = 1;
 const LOG_N_RANGE: std::ops::RangeInclusive<u8> = 14..=20;
 const MOST_R: u32 = 16;
 const MOST_P: u32 = 4;
+/// What the three together may cost, since each alone within its range still multiplies to far more than a file made
+/// here (logN 20, r 16, p 4 allocates 2 GiB and takes sixty-four times as long): the work, p times r times 2^logN, at
+/// most twice a new file's, checked before scrypt runs. Memory is 128 bytes times r times 2^logN, so with p at least 1
+/// it is at most 256 MiB, twice a new file's.
+const MOST_WORK: u64 = 2 * (P as u64) * (R as u64) * (1u64 << LOG_N);
 
 const SALT_BYTES: usize = 16;
 const NONCE_BYTES: usize = 24;
@@ -171,6 +176,9 @@ pub fn open(
         || file.p == 0
         || file.p > MOST_P
     {
+        return Err("the key file names a cost this release does not use".to_owned());
+    }
+    if u64::from(file.p) * u64::from(file.r) * (1u64 << file.log_n) > MOST_WORK {
         return Err("the key file names a cost this release does not use".to_owned());
     }
     let salt = B64
@@ -329,6 +337,28 @@ mod tests {
     }
 
     #[test]
+    fn a_file_made_at_twice_the_memory_or_twice_the_work_of_a_new_one_still_opens() {
+        let words = Passphrase::new(WORDS.into());
+        for cost in [(18, 8, 1), (17, 16, 1), (17, 8, 2)] {
+            let text = seal_with(
+                SEED.as_bytes(),
+                &words,
+                "acme",
+                "abc123",
+                [7; SALT_BYTES],
+                [9; NONCE_BYTES],
+                cost,
+            )
+            .unwrap();
+            assert_eq!(
+                open_as(&text, WORDS, "acme", "abc123").unwrap(),
+                SEED.as_bytes(),
+                "{cost:?}"
+            );
+        }
+    }
+
+    #[test]
     fn a_file_that_names_a_cost_beyond_what_a_release_uses_is_not_opened() {
         let text = sealed();
         let with = |field: &str, value: u64| {
@@ -348,6 +378,21 @@ mod tests {
         assert!(with("r", 0).unwrap_err().contains("cost"));
         assert!(with("p", 5).unwrap_err().contains("cost"));
         assert!(with("p", 0).unwrap_err().contains("cost"));
+        // Each within its range, and together too much: refused before scrypt runs (these files are not even sealed
+        // with that cost).
+        let together = |log_n: u64, r: u64, p: u64| {
+            let mut file: serde_json::Value = serde_json::from_str(&text).unwrap();
+            file["logN"] = log_n.into();
+            file["r"] = r.into();
+            file["p"] = p.into();
+            open_as(&file.to_string(), WORDS, "acme", "abc123")
+        };
+        for (log_n, r, p) in [(19, 8, 1), (20, 16, 1), (17, 8, 4), (18, 8, 2), (17, 16, 2)] {
+            assert!(
+                together(log_n, r, p).unwrap_err().contains("cost"),
+                "{log_n} {r} {p}"
+            );
+        }
         let mut file: serde_json::Value = serde_json::from_str(&text).unwrap();
         file["format"] = "agency/root-key/passphrase/v0".into();
         assert!(open_as(&file.to_string(), WORDS, "acme", "abc123")
