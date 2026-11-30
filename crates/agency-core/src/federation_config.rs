@@ -3,7 +3,7 @@ use agency_proto::client::node_id;
 use agency_proto::Id;
 use serde::{Deserialize, Serialize};
 
-/// The most accounts that may be listed in `unboundReadAccounts`.
+/// The most accounts that may be listed in `unboundReadAccounts`, and in `fundingReaders`.
 pub const MOST_UNBOUND_ACCOUNTS: usize = 100;
 
 /// The section can be left out.
@@ -18,6 +18,42 @@ pub struct FederationConfig {
     /// them or requires them. For an account that reads from two nodes, one of which is not updated yet.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unbound_read_accounts: Vec<Id>,
+    /// Who may read this node's funding (`GET /fed/v1/orgs/{org}/funding`): each source's usage, never how the node
+    /// reaches it. Empty by default, so the node answers no one.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub funding_readers: Vec<FundingReader>,
+}
+
+/// One reader of this node's funding: a member of an org, with the fingerprint of the account key the org's definition
+/// gave them when `agency funding allow` wrote the entry. A read is answered only when it is that member's in that org,
+/// signed by that key: an account of the same id in another org, or the member after a change of key, is not this
+/// reader.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FundingReader {
+    pub org: Id,
+    pub member: Id,
+    /// The fingerprint of the member's account key (`PublicKey::fingerprint`, 32 lowercase hex digits).
+    pub key: String,
+}
+
+impl FundingReader {
+    pub fn new(org: Id, member: Id, key: String) -> Self {
+        Self { org, member, key }
+    }
+
+    /// Whether a read in `org` by `member`, signed by the key whose fingerprint is `key`, is this reader's.
+    pub fn is(&self, org: &Id, member: &Id, key: &str) -> bool {
+        &self.org == org && &self.member == member && self.key == key
+    }
+}
+
+/// Whether `text` is written as a key's fingerprint: 32 lowercase hex digits.
+fn is_fingerprint(text: &str) -> bool {
+    text.len() == 32
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 impl FederationConfig {
@@ -30,6 +66,21 @@ impl FederationConfig {
         if self.unbound_read_accounts.len() > MOST_UNBOUND_ACCOUNTS {
             return Err(format!(
                 "federation.unboundReadAccounts has more than {MOST_UNBOUND_ACCOUNTS} entries"
+            ));
+        }
+        if self.funding_readers.len() > MOST_UNBOUND_ACCOUNTS {
+            return Err(format!(
+                "federation.fundingReaders has more than {MOST_UNBOUND_ACCOUNTS} entries"
+            ));
+        }
+        if let Some(bad) = self
+            .funding_readers
+            .iter()
+            .find(|reader| !is_fingerprint(&reader.key))
+        {
+            return Err(format!(
+                "federation.fundingReaders: the key of {} in {} is not a key's fingerprint (32 lowercase hex digits); run agency funding allow again",
+                bad.member, bad.org
             ));
         }
         if self.require_read_audience && node_id(url).is_none() {
@@ -65,6 +116,38 @@ mod tests {
             );
         }
         assert!(serde_json::from_str::<FederationConfig>(r#"{"unknown":1}"#).is_err());
+        let readers: FederationConfig = serde_json::from_str(
+            r#"{"fundingReaders":[{"org":"acme","member":"alice","key":"0123456789abcdef0123456789abcdef"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(readers.funding_readers.len(), 1);
+        for bad in [
+            r#"["alice"]"#,
+            r#"[{"org":"acme","member":"Alice","key":"0123456789abcdef0123456789abcdef"}]"#,
+            r#"[{"org":"acme","member":"alice"}]"#,
+            r#"[{"org":"acme","member":"alice","key":"k","extra":1}]"#,
+        ] {
+            let text = format!(r#"{{"fundingReaders":{bad}}}"#);
+            assert!(
+                serde_json::from_str::<FederationConfig>(&text).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_reader_is_the_member_of_that_org_with_that_key_and_nothing_else() {
+        let (acme, other) = (Id::parse("acme").unwrap(), Id::parse("other").unwrap());
+        let (alice, bob) = (Id::parse("alice").unwrap(), Id::parse("bob").unwrap());
+        let key = "0123456789abcdef0123456789abcdef";
+        let reader = FundingReader::new(acme.clone(), alice.clone(), key.to_owned());
+        assert!(reader.is(&acme, &alice, key));
+        assert!(!reader.is(&other, &alice, key), "another org");
+        assert!(!reader.is(&acme, &bob, key), "another member");
+        assert!(
+            !reader.is(&acme, &alice, "fedcba9876543210fedcba9876543210"),
+            "another key"
+        );
     }
 
     #[test]
@@ -79,6 +162,33 @@ mod tests {
             .check("https://work.example.com")
             .unwrap_err()
             .contains("100"));
+        let reader = |member: &str, key: &str| {
+            FundingReader::new(
+                Id::parse("acme").unwrap(),
+                Id::parse(member).unwrap(),
+                key.to_owned(),
+            )
+        };
+        let key = "0123456789abcdef0123456789abcdef";
+        let readers = FederationConfig {
+            funding_readers: (0..=MOST_UNBOUND_ACCOUNTS)
+                .map(|n| reader(&format!("a{n}"), key))
+                .collect(),
+            ..FederationConfig::default()
+        };
+        let error = readers.check("https://work.example.com").unwrap_err();
+        assert!(error.contains("federation.fundingReaders"), "{error}");
+        let not_a_key = FederationConfig {
+            funding_readers: vec![reader("alice", "0123456789ABCDEF0123456789abcdef")],
+            ..FederationConfig::default()
+        };
+        let error = not_a_key.check("https://work.example.com").unwrap_err();
+        assert!(error.contains("alice in acme"), "{error}");
+        let one = FederationConfig {
+            funding_readers: vec![reader("alice", key)],
+            ..FederationConfig::default()
+        };
+        assert_eq!(one.check("https://work.example.com"), Ok(()));
         let required = FederationConfig {
             require_read_audience: true,
             ..FederationConfig::default()

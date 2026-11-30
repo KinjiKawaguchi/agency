@@ -5,6 +5,7 @@
 //! Tokens: a collector reads a login's access token when it needs it, sends it to the one service it
 //! belongs to, and keeps it nowhere. It is not written to a file, a log line, or a failure message.
 mod claude;
+mod claude_account;
 mod claude_login;
 mod codex;
 mod renew;
@@ -191,7 +192,8 @@ fn connect(
         } => {
             let store = ClaudeConfigDir::new(config_dir.clone(), home.clone(), user.clone());
             let mut usage = ClaudeUsage::new(Arc::new(store), clock.clone(), USAGE_URL.to_owned())
-                .map_err(|error| error.without_url().to_string())?;
+                .map_err(|error| error.without_url().to_string())?
+                .with_account_file(claude_account::account_file(config_dir.as_deref(), &home));
             if let Some(renewer) = renewer(
                 *renew,
                 command.as_deref(),
