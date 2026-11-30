@@ -465,7 +465,7 @@ struct DevicesStoreTests {
         await store.refresh()
         let request = store.requests[0]
         let first = Task { await store.confirm(request) }
-        while !adder.isHolding { await Task.yield() }
+        await waitUntil { adder.isHolding }
         #expect(store.confirming == [request.publicKey])
         await store.confirm(request)
         adder.release()
