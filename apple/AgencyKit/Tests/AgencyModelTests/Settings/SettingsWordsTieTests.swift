@@ -15,15 +15,15 @@ struct SettingsWordsTieTests {
             ("rows.speed", [], W.title(of: .speed)), ("rows.notices", [], W.title(of: .notice)),
             ("about.browsers", [], W.lead(of: .devices)), ("about.confirm", [], W.lead(of: .confirm)), ("about.node", [], W.lead(of: .node)),
             ("about.speed", [], W.lead(of: .speed)), ("about.notices", [], W.lead(of: .notice)),
-            ("values.count", ["3"], W.devicesCount(3)), ("values.on", [], W.on), ("values.off", [], W.off),
+            ("values.count", ["3"], W.devicesCount(3)), ("values.on", [], W.on), ("values.off", [], W.off), ("values.unreadable", [], W.unreadable), ("values.notMeasured", [], W.notMeasured),
         ]
     }
 
     /// What the web says in its settings that this app does not: the colour and language (the app follows the system), the page's own loading, back and failure
-    /// words (the app's are the system's and the desk's), the node's address, version and state, and the values the app says in the speed row's own change.
+    /// words (the app's are the system's and the desk's), the node's address, version and state, and the value the app does not show.
     private static let notInTheAppYet: Set<String> = [
         "loading", "back", "failed.title", "failed.retry", "rows.look", "about.look",
-        "node.address", "node.version", "node.state", "values.connected", "values.unreadable", "values.notMeasured",
+        "node.address", "node.version", "node.state", "values.connected",
     ]
 
     @Test("each word of the settings is the web's")
