@@ -10,6 +10,8 @@ export const tickets: Messages['tickets'] = {
   epics: 'エピック',
   withoutEpic: 'エピックに属さないチケット',
   finished: (count) => `完了したエピック(${count})`,
+  doneTickets: (count) => `完了(${count})`,
+  openTickets: (count) => `未完了(${count})`,
   priorities: { highest: '最優先', high: '高', medium: '中', low: '低', deferred: '後回し', unknown: 'この画面が知らない優先度', none: '優先度なし' },
   notHandedOut: '配られません',
   fromEpic: (priority) => `${priority}(エピックから)`,

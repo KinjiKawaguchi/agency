@@ -1,7 +1,7 @@
 import sample from '../../../testdata/client/tickets.json' with { type: 'json' }
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../api/client'
-import { renderApp } from '../test/render'
+import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
 const ticketsTab = () => screen.queryByRole('link', { name: 'Tickets' })
@@ -86,6 +86,98 @@ describe('the owner’s screen of all the work', () => {
     expect(open.closest('details')).toBeNull()
     fold.click()
     await waitFor(() => expect(within(details).getByText('The first web client')).toBeVisible())
+  })
+
+  describe('an org with thousands of tickets in no epic', () => {
+    type Loose = Record<string, unknown>
+    /** `count` made-up tickets in no epic with this status and priority (none when absent), refs `<prefix>#1` and on. */
+    const made = (prefix: string, count: number, status: string, effectivePriority?: string): Loose[] =>
+      Array.from({ length: count }, (_, index) => ({
+        ref: `${prefix}#${index + 1}`,
+        title: `${prefix} ${index + 1}`,
+        status,
+        team: 'App',
+        pullRequests: [],
+        ...(effectivePriority === undefined ? {} : { effectivePriority, priority: effectivePriority, prioritizeWith: `${prefix}#${index + 1}` }),
+      }))
+    const answeringWith = (withoutEpic: Loose[]) => {
+      const team = { ...structuredClone(sample.teams[0]), epics: [], withoutEpic }
+      return answering(() => json({ ...sample, teams: [team] }))
+    }
+    const rows = (within_: HTMLElement) => within_.querySelectorAll('li.tk-ticket').length
+
+    it('draws the open ones as they are and folds the thousands done, counting them, and draws them only when asked', async () => {
+      const open = [...made('b', 5, 'backlog'), ...made('n', 6, 'next'), ...made('p', 7, 'inProgress'), ...made('r', 3, 'release')]
+      const { node, client } = answeringWith([...made('d', 2_424, 'done'), ...open])
+      renderApp({ path: '/tickets', node, client, enrolled: true })
+      const loose = await screen.findByRole('region', { name: 'Tickets in no epic' })
+      const fold = await within(loose).findByText('Done (2,424)')
+      expect(rows(loose)).toBe(21)
+      expect(within(loose).getByText('b 1')).toBeVisible()
+      expect(within(loose).queryByText('d 1')).not.toBeInTheDocument()
+      const details = fold.closest('details') as HTMLDetailsElement
+      expect(details.open).toBe(false)
+      act(() => fold.click())
+      await waitFor(() => expect(rows(loose)).toBe(21 + 2_424))
+      // Open means open on the screen too, not only rows in the page.
+      expect(details.open).toBe(true)
+      expect(within(details).getByText('d 2424')).toBeVisible()
+      act(() => fold.click())
+      await waitFor(() => expect(rows(loose)).toBe(21))
+      expect(details.open).toBe(false)
+      expect(within(loose).queryByText('d 2424')).not.toBeInTheDocument()
+    })
+
+    it('draws 100 open tickets of a group as they are and folds 101 under their count', async () => {
+      const { node, client } = answeringWith([...made('a', 100, 'next', 'high'), ...made('c', 101, 'next', 'low')])
+      renderApp({ path: '/tickets', node, client, enrolled: true })
+      const loose = await screen.findByRole('region', { name: 'Tickets in no epic' })
+      const fold = await within(loose).findByText('Open (101)')
+      expect(within(loose).queryByText('Open (100)')).not.toBeInTheDocument()
+      expect(rows(loose)).toBe(100)
+      expect(within(loose).getByText('a 100')).toBeVisible()
+      expect(within(loose).queryByText('c 1')).not.toBeInTheDocument()
+      act(() => fold.click())
+      await waitFor(() => expect(rows(loose)).toBe(201))
+    })
+
+    it('counts a status it does not know as open, and shows a group that has only done tickets with its fold', async () => {
+      const { node, client } = answeringWith([...made('u', 2, 'a status from a later release', 'high'), ...made('d', 3, 'done', 'low')])
+      renderApp({ path: '/tickets', node, client, enrolled: true })
+      const loose = await screen.findByRole('region', { name: 'Tickets in no epic' })
+      expect(await within(loose).findByText('u 1')).toBeVisible()
+      expect(within(loose).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['High', 'Low'])
+      expect(within(loose).getByText('Done (3)')).toBeInTheDocument()
+      // No fold for the group with nothing done, and no empty list for the group with nothing open.
+      expect(within(loose).getAllByText(/^Done/)).toHaveLength(1)
+      expect(loose.querySelectorAll('ul.tk-children')).toHaveLength(1)
+      expect(rows(loose)).toBe(2)
+    })
+
+    it('follows a read again: a ticket that was open and is done now moves into the fold, and a group of 100 open is drawn as it is', async () => {
+      let withoutEpic = [...made('o', 101, 'next'), ...made('d', 1, 'done')]
+      const team = () => ({ ...structuredClone(sample.teams[0]), epics: [], withoutEpic })
+      const { node, client } = answering(() => json({ ...sample, teams: [team()] }))
+      renderApp({ path: '/tickets', node, client, enrolled: true })
+      const loose = await screen.findByRole('region', { name: 'Tickets in no epic' })
+      expect(await within(loose).findByText('Open (101)')).toBeInTheDocument()
+      expect(within(loose).getByText('Done (1)')).toBeInTheDocument()
+      expect(rows(loose)).toBe(0)
+      withoutEpic = [...made('o', 101, 'next').map((one) => (one.ref === 'o#1' ? { ...one, status: 'done' } : one)), ...made('d', 1, 'done')]
+      await refreshQueries(['tickets'])
+      expect(await within(loose).findByText('Done (2)')).toBeInTheDocument()
+      expect(within(loose).queryByText(/^Open/)).not.toBeInTheDocument()
+      expect(rows(loose)).toBe(100)
+      expect(within(loose).queryByText('o 1')).not.toBeInTheDocument()
+    })
+
+    it('says it in Japanese, with the thousands separated', async () => {
+      const { node, client } = answeringWith([...made('d', 2_424, 'done'), ...made('o', 101, 'next')])
+      renderApp({ path: '/tickets', node, client, enrolled: true, locale: 'ja' })
+      const loose = await screen.findByRole('region', { name: 'エピックに属さないチケット' })
+      expect(await within(loose).findByText('完了(2,424)')).toBeInTheDocument()
+      expect(within(loose).getByText('未完了(101)')).toBeInTheDocument()
+    })
   })
 
   it('is in the menu, under the organization, for the owner', async () => {
