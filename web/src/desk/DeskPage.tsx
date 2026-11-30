@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import { useMediaQuery } from '../shared/useMediaQuery'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../api/client'
 import { CannotSignError, useSignDecision, useSigningState } from '../device/useDecide'
@@ -14,17 +15,19 @@ import { RecoveryNotice } from '../recovery/RecoveryNotice'
 import { ReplicaNotice } from '../shared/ReplicaNotice'
 import { useToast } from '../shared/Toasts'
 import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Draft, type Drafts } from './drafts'
-import { canDecide, openItems, resolveSelection, stepSelection, type DeskItem } from './items'
+import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from './items'
 import { actionsOf } from './inbox/DecideBox'
 import { InboxItem } from './inbox/InboxItem'
 import { SignDetail } from './inbox/SignDetail'
 import { NO_CONDITIONS, type Conditions } from './inbox/conditions'
 import { signEntryOf } from './inbox/entries'
 import { rootChangesOf } from '../rootchange/changes'
+import { InboxItemSkeleton } from './inbox/InboxSkeleton'
 import { InboxList, InboxUnread } from './inbox/InboxList'
 import { asGiven, printable } from '../shared/printable'
 import { useDeskKeys } from './useDeskKeys'
 import './desk.css'
+import './inbox/layout.css'
 
 /** The option the draft picked, with its label as the node gave it (what is sent back is never the shown form). */
 function chosenOf(item: DeskItem, draft: Draft): { choice?: string; choiceLabel?: string } {
@@ -40,10 +43,14 @@ function sendFailureText(t: Messages, failure: unknown, reason: string): string 
   return failure instanceof ApiError && failure.status === 409 ? t.desk.paper.refused(reason) : t.desk.paper.sendFailed(reason)
 }
 
+/** Below this width the inbox is a list, and a request opened from it is a screen of its own. */
+const PHONE = '(max-width: 719px)'
+
 interface DeskPageProps {
   /** The open item's key, kept in the address so a link opens the same document. */
   selected: string | undefined
-  onSelect: (key: string) => void
+  /** Opens a request (or a change that waits for a signature) by its key, or none: back to the list. */
+  onSelect: (key: string | undefined) => void
   /** Shows only this team's requests (`org/team`), as a link from the overview does. */
   team?: string | undefined
 }
@@ -68,13 +75,11 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
 
   /** Opens the document; where the paper sits below the pile, brings it into view so the tap visibly does something. */
-  const pick = useCallback(
-    (key: string) => {
-      onSelect(key)
-      if (window.matchMedia?.('(max-width: 960px)').matches) window.requestAnimationFrame(() => document.querySelector('article.inbox-item')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
-    },
-    [onSelect],
-  )
+  const pick = useCallback((key: string) => onSelect(key), [onSelect])
+  // On a phone the list and the open request are two screens, one at a time; wider, they are side by side and a request is always open.
+  const isPhone = useMediaQuery(PHONE)
+  // stand-in-ok(device): the order the list shows the requests in, kept by the page until the list says it; none is a list that has not drawn yet
+  const [order, setOrder] = useState<readonly string[]>([])
 
   const items = useMemo(() => openItems(teams), [teams])
   const signs = useMemo(() => (me === undefined ? [] : rootChangesOf(me).map((change) => signEntryOf(me, change))), [me])
@@ -116,9 +121,13 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           phase: 'sending',
         })
         setDrafts((current) => withoutDraft(current, item.key))
-        const after = stepSelection(items, item.key, 1)
-        const next = after !== item.key ? after : stepSelection(items, item.key, -1)
-        if (next !== undefined && next !== item.key) onSelect(next)
+        // On a phone the list is where a decision goes back to; wider, the next request opens at once.
+        if (isPhone) onSelect(undefined)
+        else {
+          const after = stepSelection(items, item.key, 1)
+          const next = after !== item.key ? after : stepSelection(items, item.key, -1)
+          if (next !== undefined && next !== item.key) onSelect(next)
+        }
       } catch (failure) {
         const reason = failure instanceof Error ? failure.message : String(failure)
         toast(sendFailureText(t, failure, reason), 'error')
@@ -126,12 +135,12 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
         setSending((keys) => new Set([...keys].filter((key) => key !== item.key)))
       }
     },
-    [drafts, items, onSelect, outbox, sign, t, toast],
+    [drafts, isPhone, items, onSelect, outbox, sign, t, toast],
   )
 
   useDeskKeys({
     onMove: (step) => {
-      const next = stepSelection(items, selectedKey, step)
+      const next = stepKey(order.length > 0 ? order : items.map((item) => item.key), selectedKey, step)
       if (next !== undefined) onSelect(next)
     },
     onPick: (position) => {
@@ -161,14 +170,17 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           {t.desk.pile.scope.unheld(printable(unheldTeam))} <Link to="/desk">{t.desk.pile.scope.all}</Link>
         </p>
       )}
-      <div className="desk">
+      <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined}>
         <div className="desk-pile">
-          {isLoading && items.length === 0 ? <InboxUnread error={null} onRetry={retry} /> : <InboxList me={me} items={items} selected={selectedSign?.key ?? selectedKey} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} isLoading={isLoading} error={error} onRetry={retry} />}
+          {isLoading && items.length === 0 ? <InboxUnread error={null} onRetry={retry} /> : <InboxList me={me} items={items} selected={selectedSign?.key ?? selectedKey} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={error} onRetry={retry} />}
         </div>
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />
-        ) : current === undefined ? null : (
+        ) : current === undefined ? (
+          isLoading && items.length === 0 ? <InboxItemSkeleton /> : null
+        ) : (
           <InboxItem
+            key={current.key}
             me={me}
             item={current}
             draft={draftOf(drafts, current.key)}
@@ -178,6 +190,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
             onConditionsChange={setConditions}
             onChange={(change: Partial<Draft>) => setDrafts((now) => withDraft(now, current.key, change))}
             onSend={(asComment) => void send(current, asComment)}
+            onBack={isPhone ? () => onSelect(undefined) : undefined}
           />
         )}
       </div>
