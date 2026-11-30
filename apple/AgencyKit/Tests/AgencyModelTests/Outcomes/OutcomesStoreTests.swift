@@ -165,7 +165,7 @@ struct OutcomesStoreTests {
         await store.refresh()
         source.holdNext()
         let refreshing = Task { await store.refresh() }
-        while !source.isHolding { await Task.yield() }
+        await waitUntil { source.isHolding }
         #expect(store.loading == .loading)
         #expect(store.isAvailable && store.hasAnswered && !store.orgs.isEmpty)
         source.release()
@@ -466,7 +466,7 @@ struct OutcomesStoreTests {
         source.holdEvaluations()
         await store.refresh()
         #expect(store.loading == .loaded && store.orgs.count == 2 && store.costs.isEmpty)
-        while source.heldEvaluations < 2 { await Task.yield() }
+        await waitUntil { source.heldEvaluations >= 2 }
         source.releaseEvaluations()
         await store.waitForCosts()
         #expect(store.costs.count == 2)
@@ -480,7 +480,7 @@ struct OutcomesStoreTests {
         await store.refresh()
         await store.refresh()
         await store.refresh()
-        while source.heldEvaluations < 2 { await Task.yield() }
+        await waitUntil { source.heldEvaluations >= 2 }
         #expect(source.evaluationsAsked.count == 2, "one evaluation for each org, however many refreshes while it is slow")
         source.releaseEvaluations()
         await store.waitForCosts()
@@ -498,9 +498,9 @@ struct OutcomesStoreTests {
         let store = costStore()
         source.holdEvaluations()
         await store.refresh()
-        while source.heldEvaluations < 2 { await Task.yield() }
+        await waitUntil { source.heldEvaluations >= 2 }
         await store.choose(days: 30)
-        while source.heldEvaluations < 4 { await Task.yield() }
+        await waitUntil { source.heldEvaluations >= 4 }
         #expect(source.evaluationsAsked.count == 4)
         source.releaseEvaluations(2)
         for _ in 0..<100 { await Task.yield() }

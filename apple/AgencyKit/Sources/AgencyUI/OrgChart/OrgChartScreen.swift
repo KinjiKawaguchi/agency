@@ -11,11 +11,11 @@ public struct OrgChartScreen: View {
 
     /// - Parameters:
     ///   - onOpenPeople: shows the participants and their work, a link on the heading of the team the chart is focused on.
-    ///   - onOpenDesk: shows the requests waiting on the viewer, the same.
-    ///   - onOpenResults: shows the results, the same.
+    ///   - onOpenDesk: shows the desk on the team, the same.
+    ///   - onOpenResults: shows the evaluation of the team's org, the same.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
-        store: OrgChartStore, onOpenPeople: @escaping () -> Void, onOpenDesk: @escaping () -> Void, onOpenResults: @escaping () -> Void,
+        store: OrgChartStore, onOpenPeople: @escaping () -> Void, onOpenDesk: @escaping (TeamScope) -> Void, onOpenResults: @escaping (String) -> Void,
         onSignInAgain: @escaping () -> Void
     ) {
         self.store = store
@@ -123,7 +123,7 @@ struct OrgChartContent: View {
                 } else {
                     peopleChart
                     ForEach(rows) { row in
-                        OrgChartRowView(row: row, screenLinks: screenLinks, onGo: onGo)
+                        OrgChartRowView(row: row, screenLinks: screenLinks, org: selected, onGo: onGo)
                     }
                     if isEmptyDepartment { Text(Ja.OrgChart.emptyDepartment).font(.subheadline).foregroundStyle(.secondary).wrapping() }
                 }
@@ -141,7 +141,7 @@ struct OrgChartContent: View {
             if let drawing {
                 PeopleChartView(
                     drawing: drawing, talking: talk.flatMap { entry in selected.map { ChartTalking(entry: entry, org: $0) } }, screenLinks: screenLinks,
-                    onToggleFold: onToggleFold, onFoldAll: onFoldAll,
+                    org: selected, onToggleFold: onToggleFold, onFoldAll: onFoldAll,
                     onFocus: onGo.flatMap { go in selected.map { org in { go(ChartTarget(org: org, focus: .unit($0))) } } }
                 )
             }

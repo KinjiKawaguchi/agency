@@ -1,3 +1,4 @@
+import AgencyAPI
 import AgencyKit
 @testable import AgencyModel
 import Foundation
@@ -30,23 +31,73 @@ struct ShellRouterTests {
         #expect(router.tab == .desk && router.openItemID == nil)
     }
 
-    @Test("a push for a reply names the conversation to open, and opens no request on the desk")
+    @Test("a push for a reply shows the conversations page of the organization screen and names the conversation to open, and opens no request on the desk")
     func replyPush() throws {
         let router = ShellRouter(standing: .member)
         router.tab = .results
         router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
+        #expect(router.tab == .organization && router.organizationPage == .talk, "from any screen, the conversations are where the reply is")
         #expect(router.openConversation == ConversationRoute(org: "acme", team: "app", talkWith: "reviewer"))
-        #expect(router.openItemID == nil && !router.isConversationListRequested)
-        #expect(router.tab != .desk, "a reply is not a request: it does not take the app to the desk")
+        #expect(router.openItemID == nil, "a reply is not a request: it opens none on the desk")
     }
 
-    @Test("a push for a reply that names no conversation asks for the list, and names none")
+    @Test("a push for a reply that names no conversation shows the list of conversations, and names none")
     func replyListPush() throws {
         let router = ShellRouter(standing: .member)
         router.tab = .results
         router.open(try link(["type": "reply"]))
-        #expect(router.isConversationListRequested && router.openConversation == nil && router.openItemID == nil)
-        #expect(router.tab != .desk, "asking for the list does not take the app to the desk")
+        #expect(router.tab == .organization && router.organizationPage == .talk)
+        #expect(router.openConversation == nil && router.openItemID == nil)
+    }
+
+    @Test("a later reply replaces a conversation that was not taken yet, and a list request leaves none behind")
+    func laterReply() throws {
+        let router = ShellRouter(standing: .member)
+        router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
+        router.open(try link(["type": "reply", "org": "acme", "team": "web", "talkWith": "writer"]))
+        #expect(router.openConversation == ConversationRoute(org: "acme", team: "web", talkWith: "writer"))
+        router.open(try link(["type": "reply"]))
+        #expect(router.openConversation == nil, "the list is asked for: no earlier conversation opens over it")
+    }
+
+    @Test("a viewer who does not have the organization screen is taken to the desk by a reply, and nothing is kept to open later")
+    func replyForAGuest() throws {
+        let router = ShellRouter(standing: .guest(GuestRef(member: nil, org: nil)))
+        router.tab = .devices
+        router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
+        #expect(router.tab == .desk && router.openConversation == nil)
+        router.standing = .member
+        #expect(router.openConversation == nil && router.tab == .desk, "a conversation does not open by itself when the screen becomes available")
+    }
+
+    @Test("a reply tapped before the node has said what the viewer is waits for it, and opens the conversation once the viewer is a member")
+    func replyBeforeStanding() throws {
+        let router = ShellRouter(standing: .loading)
+        router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
+        #expect(router.tab == .desk, "the organization screen is not offered yet")
+        #expect(router.openConversation == ConversationRoute(org: "acme", team: "app", talkWith: "reviewer"), "the tap is kept")
+        router.standing = .member
+        #expect(router.tab == .organization && router.organizationPage == .talk)
+        #expect(router.openConversation == ConversationRoute(org: "acme", team: "app", talkWith: "reviewer"))
+        router.tab = .results
+        router.standing = .member
+        #expect(router.tab == .results, "it waited once: a later answer does not take the app back")
+    }
+
+    @Test("a reply tapped before the node has answered is dropped when the viewer turns out to be a guest")
+    func replyBeforeStandingForAGuest() throws {
+        let router = ShellRouter(standing: .loading)
+        router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
+        router.standing = .guest(GuestRef(member: "erin", org: "acme"))
+        #expect(router.tab == .desk && router.openConversation == nil)
+    }
+
+    @Test("a screen the viewer turns out not to have is left for the desk when the node says what the viewer is")
+    func standingTakesAScreenAway() {
+        let router = ShellRouter(standing: .member)
+        router.tab = .organization
+        router.standing = .guest(GuestRef(member: "erin", org: "acme"))
+        #expect(router.tab == .desk)
     }
 
     @Test("a push that is not a reply leaves the conversations alone")
@@ -54,7 +105,7 @@ struct ShellRouterTests {
         let router = ShellRouter(standing: .member)
         router.open(try link(["type": "root", "org": "acme", "id": "h-1"]))
         router.open(try link(["org": "acme", "team": "app", "request": "r-1"]))
-        #expect(router.openConversation == nil && !router.isConversationListRequested)
+        #expect(router.openConversation == nil && router.organizationPage == .orgChart)
     }
 
     @Test("a banner for a request opens that request on the desk, from any screen")
@@ -120,5 +171,59 @@ struct ShellRouterTests {
             #expect(!tab.title.isEmpty && !tab.symbol.isEmpty)
         }
         #expect(OrganizationPage.allCases.map(\.title) == [Ja.Tabs.orgChart, Ja.Tabs.tickets, Ja.Tabs.people, Ja.Talk.menu])
+    }
+
+    // MARK: The links on a team's heading in the chart
+
+    @Test("the desk opened on a team is that team's: the tab, and the team to show only")
+    func openDeskOnATeam() {
+        let router = ShellRouter(standing: .member)
+        router.tab = .organization
+        router.openDesk(on: TeamScope(org: "acme", team: "web"))
+        #expect(router.tab == .desk && router.deskScope == TeamScope(org: "acme", team: "web"), "the scope is not lost by the tab it set")
+    }
+
+    @Test("the scope ends when the person goes to another screen, and when a request of any team is opened; a banner or a push for one does not keep it")
+    func deskScopeEnds() throws {
+        let router = ShellRouter(standing: .member)
+        router.openDesk(on: TeamScope(org: "acme", team: "web"))
+        router.tab = .overview
+        #expect(router.deskScope == nil, "leaving the desk shows every team next time, as the web's address does")
+        router.openDesk(on: TeamScope(org: "acme", team: "web"))
+        router.open(try link(["org": "acme", "team": "app", "request": "r-1"]))
+        #expect(router.tab == .desk && router.deskScope == nil && router.openItemID != nil, "a request of another team is shown among all")
+        router.openDesk(on: TeamScope(org: "acme", team: "web"))
+        router.open(banner(.request, .desk(itemID: "acme:app:r-1")))
+        #expect(router.deskScope == nil)
+    }
+
+    @Test("the scope is cleared by the link that shows every team, and by nothing that keeps the desk open")
+    func clearDeskScope() {
+        let router = ShellRouter(standing: .member)
+        router.openDesk(on: TeamScope(org: "acme", team: "web"))
+        router.organizationPage = .people
+        #expect(router.deskScope != nil, "a page of another tab does not clear it while it is not the desk's")
+        router.clearDeskScope()
+        #expect(router.deskScope == nil && router.tab == .desk)
+    }
+
+    @Test("a viewer who does not have the results is taken to the desk by a link to them, and no org is kept for the day they have them")
+    func resultsForAGuest() {
+        let router = ShellRouter(standing: .guest(GuestRef(member: "erin", org: "acme")))
+        router.tab = .devices
+        router.openResults(of: "acme")
+        #expect(router.tab == .desk && router.resultsOrg == nil)
+        router.standing = .member
+        #expect(router.resultsOrg == nil && router.tab == .desk)
+    }
+
+    @Test("the results opened on an org: the tab and the org, and the org stays until the results have taken it")
+    func openResultsOnAnOrg() {
+        let router = ShellRouter(standing: .member)
+        router.tab = .organization
+        router.openResults(of: "acme")
+        #expect(router.tab == .results && router.resultsOrg == "acme")
+        router.tab = .desk
+        #expect(router.resultsOrg == "acme", "going elsewhere first does not take it: the results screen does")
     }
 }

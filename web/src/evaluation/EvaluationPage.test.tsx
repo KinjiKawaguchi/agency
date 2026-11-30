@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { teamEvaluation } from '../mock/evaluation'
@@ -108,6 +108,25 @@ describe('evaluation', () => {
     const without = within(await screen.findByRole('region', { name: 'チームのないプルリクエスト' }))
     expect(without.getByText('すべてのリポジトリ')).toBeInTheDocument()
     expect(screen.getByText(/ほかにチームのないマージが 4 件あります/)).toBeInTheDocument()
+  })
+
+  it('says an org the viewer does not have is not shown, and which one is, and says nothing for one the viewer has or none asked for', async () => {
+    renderApp({ path: '/evaluation?org=nowhere', evaluation: true })
+    expect(await screen.findByText('You do not have the org “nowhere”. Showing Acme.')).toBeInTheDocument()
+    await section('App team')
+    cleanup()
+    renderApp({ path: '/evaluation?org=acme', evaluation: true })
+    await section('App team')
+    expect(screen.queryByText(/You do not have the org/)).not.toBeInTheDocument()
+    cleanup()
+    renderApp({ path: '/evaluation', evaluation: true })
+    await section('App team')
+    expect(screen.queryByText(/You do not have the org/)).not.toBeInTheDocument()
+  })
+
+  it('says it in Japanese, and names what was asked for as the node would print it', async () => {
+    renderApp({ path: '/evaluation?org=no%E2%80%AEwhere', evaluation: true, locale: 'ja' })
+    expect(await screen.findByText('組織「no?where」はありません。Acme を表示しています。')).toBeInTheDocument()
   })
 
   it('reads in Japanese', async () => {

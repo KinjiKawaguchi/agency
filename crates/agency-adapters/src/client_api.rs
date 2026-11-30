@@ -32,6 +32,7 @@ use std::sync::{Arc, Mutex};
 
 mod account;
 mod admission;
+mod applied_decisions;
 mod chart;
 mod claimants;
 mod claims;
@@ -143,7 +144,7 @@ fn json_body<T: serde::de::DeserializeOwned>(bytes: &Bytes, what: &str) -> Resul
 const ROUTES: &[Route] = &[Route::get(HANDOFF_PATH), Route::get(CALLBACK_PATH)];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 15] = [
+const PARTS: [&[Route]; 16] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -151,6 +152,7 @@ const PARTS: [&[Route]; 15] = [
     devices::ROUTES,
     orgs::ROUTES,
     history::ROUTES,
+    applied_decisions::ROUTES,
     outcomes::ROUTES,
     members::ROUTES,
     chart::ROUTES,
@@ -206,6 +208,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(devices::routes())
         .merge(orgs::routes())
         .merge(history::routes())
+        .merge(applied_decisions::routes())
         .merge(outcomes::routes())
         .merge(members::routes())
         .merge(chart::routes())

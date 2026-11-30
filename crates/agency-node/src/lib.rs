@@ -6,6 +6,7 @@ pub mod budget;
 pub mod build_info;
 pub mod conversation_reads;
 pub mod export;
+pub mod passphrase_prompt;
 use agency_adapters::access::{
     check_config, is_valid_config, CertSource, HttpCerts, Provider, SignInVerifier,
 };
@@ -70,7 +71,9 @@ pub struct Overrides {
 /// The store of org root keys the configuration names.
 fn root_keys(store: RootKeyStore) -> anyhow::Result<Arc<dyn RootKeys>> {
     match store {
-        RootKeyStore::Files => Ok(Arc::new(FileRootKeys::at_default_dir())),
+        RootKeyStore::Files => Ok(Arc::new(
+            FileRootKeys::at_default_dir().asking(Arc::new(passphrase_prompt::TerminalPassphrases)),
+        )),
         #[cfg(target_os = "macos")]
         RootKeyStore::Keychain => Ok(Arc::new(KeychainRootKeys::login())),
         #[cfg(not(target_os = "macos"))]
@@ -196,6 +199,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
     data.ensure_format()?;
     config.logging.check().map_err(anyhow::Error::msg)?;
     config.metrics.check().map_err(anyhow::Error::msg)?;
+    config.audit.check().map_err(anyhow::Error::msg)?;
     check_sign_in(&config).map_err(anyhow::Error::msg)?;
     config
         .outcomes

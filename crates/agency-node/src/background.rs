@@ -33,7 +33,10 @@ impl Default for Schedule {
     }
 }
 
-/// Starts the three schedules; each runs until the process ends. The outbox also runs as soon as a parcel is queued:
+/// How often the decision record is pruned, after the pass at the start.
+const AUDIT_PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
+
+/// Starts the schedules; each runs until the process ends. The outbox also runs as soon as a parcel is queued:
 /// the node rings its bell (`OutboxWake`), so a decision a client sent goes out at once, and `schedule.outbox` is only
 /// how long it waits at most to look for parcels whose retry is due.
 pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
@@ -41,6 +44,7 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     node.set_outbox_bell(wake.clone());
     every(schedule.replicas, node.clone(), logger.clone(), replicas);
     every(schedule.push, node.clone(), logger.clone(), push);
+    every(AUDIT_PRUNE_EVERY, node.clone(), logger.clone(), prune_audit);
     crate::conversation_reads::start(node.clone(), logger.clone());
     tokio::spawn(async move {
         loop {
@@ -109,5 +113,17 @@ async fn push(node: Arc<Node>, logger: Logger) {
 async fn outbox(node: Arc<Node>, logger: Logger) {
     if let Err(error) = deliver_due(&node).await {
         logger.warn("outbox", &format!("retrying the outbox failed: {error}"));
+    }
+}
+
+/// Deletes the days of the decision record that are older than `audit.keepDays`, for every team on the disk. It
+/// runs when the node starts and once a day, so a team that gets no new decision, or that the node no longer
+/// runs, does not keep its lines for ever.
+pub async fn prune_audit(node: Arc<Node>, logger: Logger) {
+    if let Err(error) = agency_core::applied_decisions::prune_applied_decisions(&node) {
+        logger.warn(
+            "audit",
+            &format!("dropping the old days of the decision record failed: {error}"),
+        );
     }
 }

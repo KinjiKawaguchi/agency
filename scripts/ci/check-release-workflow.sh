@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Fails when the release workflow no longer makes what a release promises: the SBOMs, and the signed
-# checksums over them and the builds (docs/releasing.md, "Checking a release"). Removing a step of
-# release.yml breaks nothing that runs on a pull request, so a release would simply go out without it.
+# checksums over them and the builds (docs/releasing.md, "Checking a release"), and Linux builds that run on
+# the glibc that docs/install.md names. Its checkouts must also leave the job's token out of .git/config.
+# Removing a step of release.yml breaks nothing that runs on a pull request, so a release would simply go out
+# without it.
 #
 #   scripts/ci/check-release-workflow.sh [repository root]
 #
@@ -26,11 +28,31 @@ require() {
   fi
 }
 
+# require_no_kept_token <job> <job block>: every checkout of the job leaves the job's token out of .git/config. Both
+# are counted as whole lines, so a comment that carries the text is not taken for a step or for the setting.
+require_no_kept_token() {
+  local checkouts kept
+  checkouts="$(printf '%s\n' "$2" | grep -cE '^[[:space:]]*(- )?uses: actions/checkout@' || true)"
+  kept="$(printf '%s\n' "$2" | grep -cE '^[[:space:]]+persist-credentials: false[[:space:]]*(#.*)?$' || true)"
+  if [ "$checkouts" -eq 0 ] || [ "$checkouts" -ne "$kept" ]; then
+    echo "a checkout of the '$1' job does not set persist-credentials: false: the job's token would stay in .git/config, where every later step (npm install scripts, build.rs files, apt packages, signing) can read it, and none of them needs it." >&2
+    failures=$((failures + 1))
+  fi
+}
+
 [ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
 sbom_call="$(job_block "$release" sbom)"
 sbom="$(job_block "$sbom_workflow" sbom)"
 attach="$(job_block "$release" attach)"
+linux="$(job_block "$release" linux)"
 builds="$(job_block "$caller" builds)"
+
+require "the 'linux' job of release.yml does not build in an Ubuntu 22.04 container, which keeps the binary to the glibc that docs/install.md promises." "$linux" "image: ubuntu:22.04@sha256:"
+require "the 'linux' job of release.yml does not name bash as its shell: the steps of a job in a container run under sh, which does not read the arrays of its scripts." "$linux" "shell: bash"
+require "the 'linux' job of release.yml does not check the glibc floor (scripts/release/glibc-floor.sh), so a build could need a newer glibc than the release promises." "$linux" "scripts/release/glibc-floor.sh target/release/agency"
+require_no_kept_token "linux" "$linux"
+require_no_kept_token "attach" "$attach"
+require_no_kept_token "sbom" "$sbom"
 
 require "release.yml has no job 'sbom' that calls sbom.yml: a release would carry no SBOM." "$sbom_call" "uses: ./.github/workflows/sbom.yml"
 require "sbom.yml has no job 'sbom' that runs scripts/release/sbom.sh: a release would carry no SBOM." "$sbom" "scripts/release/sbom.sh"
@@ -45,7 +67,7 @@ require "the 'attach' job of release.yml does not upload dist/*, so the SBOMs an
 require "the 'builds' job of release-please.yml does not give id-token: write to the release workflow it calls; the call would be refused at the first release." "$builds" "id-token: write"
 
 if [ "$failures" -gt 0 ]; then
-  echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md)." >&2
+  echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), build Linux releases for the glibc that docs/install.md names, and keep the job token out of .git/config." >&2
   exit 1
 fi
-echo "The release workflow makes the SBOMs and the signed checksums."
+echo "The release workflow makes the SBOMs and the signed checksums, builds Linux releases for the glibc that docs/install.md names, and keeps the job token out of .git/config."

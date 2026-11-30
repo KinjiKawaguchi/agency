@@ -1,4 +1,5 @@
 import AgencyAPI
+import AgencyProtocol
 import Foundation
 import Observation
 
@@ -85,6 +86,14 @@ public final class EvaluationStore {
     public private(set) var orgs: [OrgRef] = []
     /// The org shown: the one chosen, or the first of the account's orgs.
     public private(set) var org: OrgRef?
+    /// The org the screen was asked to open on (a link of the chart) that the account does not have: the first org is shown, and the screen says so.
+    /// Cleared when the person chooses an org.
+    public private(set) var missingOrgID: String?
+    /// What the screen says above the org it shows when it was asked for one the account does not have; `nil` otherwise.
+    public var missingOrgNotice: String? {
+        guard let missingOrgID, let org else { return nil }
+        return Ja.Evaluation.noSuchOrg(missingOrgID, shown: org.label)
+    }
     public private(set) var days = EvaluationStore.defaultDays
     public private(set) var state: EvaluationState = .loading
     /// The org's pull requests without a team, from the last answer; `nil` when the node said none, or before it has answered.
@@ -135,7 +144,21 @@ public final class EvaluationStore {
         }
     }
 
+    /// Opens the evaluation on `id`. An org the account does not have is not drawn empty: the first org is shown and `missingOrgID` says which was asked
+    /// for. With no org at all nothing is said, as before.
+    public func open(org id: String) async {
+        if orgs.isEmpty { await refresh() }
+        guard let first = orgs.first else { return }
+        if orgs.contains(where: { $0.id == id }) {
+            await choose(org: id)
+        } else {
+            await choose(org: first.id)
+            missingOrgID = NodeLabel.shown(id)
+        }
+    }
+
     public func choose(org id: String) async {
+        missingOrgID = nil
         guard id != org?.id, let next = orgs.first(where: { $0.id == id }) else { return }
         chosenOrg = id
         org = next

@@ -52,6 +52,9 @@ pub struct Node {
     /// When each delegation's key asked the mark path, in the last hour (agency#684): counted in memory only, since a
     /// restart losing them costs the key no more than another hour's requests.
     unit_requests: Mutex<HashMap<(Id, Id), Vec<OffsetDateTime>>>,
+    /// When a catch-up of an org to a version, started by a posted version, last failed (see `orgs::receive_posted`):
+    /// in memory only, so that the reposts of one version read the root's node once a `CATCH_UP_WAIT_SECONDS`.
+    failed_catch_ups: Mutex<HashMap<(Id, u64), OffsetDateTime>>,
     /// Whether this node answers requests (`agency serve`): it then never waits on the lock of an org's versions,
     /// which a command of the CLI may hold across a presence prompt (see `orgs::hold_versions`).
     is_serving: AtomicBool,
@@ -84,6 +87,9 @@ pub fn own_origins_unreadable_line(error: &crate::error::Error) -> String {
 /// valid, so only members fill it; beyond it, the oldest are forgotten first.
 const READS_KEPT: usize = 10_000;
 
+/// How long the reposts of one version wait after its catch-up failed before another read of the root's node.
+pub const CATCH_UP_WAIT_SECONDS: i64 = 60;
+
 impl Node {
     /// `key` is this node's account key; it never leaves the node.
     pub fn open(ports: Ports, key: AccountKey) -> Result<Self> {
@@ -101,6 +107,7 @@ impl Node {
             is_own_origins_unreadable_said: AtomicBool::new(false),
             answers: Mutex::default(),
             unit_requests: Mutex::default(),
+            failed_catch_ups: Mutex::default(),
             is_serving: AtomicBool::new(false),
         };
         node.remember_own_origin()?;
@@ -201,6 +208,35 @@ impl Node {
         true
     }
 
+    /// Whether a catch-up of `org` to `target` failed less than `CATCH_UP_WAIT_SECONDS` ago.
+    pub(crate) fn is_catch_up_waiting(&self, org: &Id, target: u64) -> bool {
+        let wait = clock::Duration::seconds(CATCH_UP_WAIT_SECONDS);
+        let now = self.now();
+        let failed = self
+            .failed_catch_ups
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        failed
+            .get(&(org.clone(), target))
+            .is_some_and(|at| now - *at < wait)
+    }
+
+    /// Notes how a catch-up of `org` to `target` ended, and forgets the failures older than the wait.
+    pub(crate) fn note_catch_up(&self, org: &Id, target: u64, is_failed: bool) {
+        let wait = clock::Duration::seconds(CATCH_UP_WAIT_SECONDS);
+        let now = self.now();
+        let mut failed = self
+            .failed_catch_ups
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        failed.retain(|_, at| now - *at < wait);
+        if is_failed {
+            failed.insert((org.clone(), target), now);
+        } else {
+            failed.remove(&(org.clone(), target));
+        }
+    }
+
     /// The accounts whose node signs reads that name this node (see `read_auth`). When the file that keeps them
     /// cannot be read they are taken as none, so that reads keep being answered, and the owner is told once.
     pub(crate) fn bound_readers(&self) -> Result<BTreeSet<Id>> {
@@ -291,6 +327,14 @@ impl Node {
 
     pub(crate) fn notifier(&self) -> &dyn Notifier {
         self.ports.notifier.as_ref()
+    }
+
+    /// Whether signing with the org's current root key asks for something that only a person can give (a keychain's
+    /// presence, a passphrase typed at the terminal). False for an org this node holds no root key of.
+    pub fn root_key_asks(&self, org: &Id) -> bool {
+        self.store()
+            .load_org(org)
+            .is_some_and(|doc| self.root_keys().asks_for(org, &doc.body.root.public_key))
     }
 
     pub(crate) fn root_keys(&self) -> &dyn RootKeys {
@@ -387,7 +431,7 @@ impl Node {
         let hosted = self.config().hosted(org, team).cloned()?;
         let is_listed = self
             .store()
-            .load_org(org)
+            .load_org_shared(org)
             .is_none_or(|doc| doc.body.team(team).is_some());
         is_listed.then_some(hosted)
     }

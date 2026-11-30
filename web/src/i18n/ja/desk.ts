@@ -39,7 +39,11 @@ export const desk: Messages['desk'] = {
   pile: {
     label: '届いている書類',
     empty: '待っているものはありません。チームからの新しいリクエストは、ここに出ます。',
-    scope: { only: (label) => `${label} だけを表示しています。`, all: 'すべてのチームを表示' },
+    scope: {
+      only: (label) => `${label} だけを表示しています。`,
+      unheld: (team) => `チーム「${team}」はありません。すべてのチームを表示しています。`,
+      all: 'すべてのチームを表示',
+    },
     groups: {
       proposal: '決裁する稟議',
       question: 'あなたへの質問',
@@ -67,7 +71,7 @@ export const desk: Messages['desk'] = {
     more: (count: number) => `ほか ${count} 件`,
     // チームのノードが優先度を断ったときの言葉(この画面の言葉で)。
     priorityRefusals: {
-      harness: 'このチームのハーネスは、まだ優先度を受け付けません。',
+      harness: 'このチームは、まだ優先度を受け付けません。',
       owner: '優先度を決められるのは、チームの既定の回答者だけです。',
       newer: 'このチケットには、より新しい決定がすでに適用されています。',
     },

@@ -5,6 +5,7 @@ import { failureText } from '../api/failure'
 import { meQuery, ticketsQuery } from '../api/queries'
 import type { OrgTicketsAnswer, ShownTicket } from '../api/ticketsAnswers'
 import { useI18n } from '../i18n'
+import { printable } from '../shared/printable'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { EpicCard } from './EpicCard'
 import { epicsOf, grouped, looseOf, MOST_OPEN_SHOWN, splitDone, splitFinished, type Grouped, type Placed } from './order'
@@ -14,7 +15,7 @@ import './tickets.css'
 import '../i18n/areas/tickets'
 
 interface PageProps {
-  /** The org to show; the first the owner can read when absent or unknown. */
+  /** The org to show; the first the owner can read when absent, and when it is not one the owner can read, the page says so and shows that first one. */
   org: string | undefined
   onChange: (org: string) => void
 }
@@ -36,6 +37,9 @@ export function TicketsPage({ org, onChange }: PageProps) {
       <p className="muted tk-lead">{t.tickets.lead}</p>
       {chosen === undefined ? null : (
         <>
+          {org === undefined || chosen === org ? null : (
+            <p className="muted tk-unheld" role="status">{t.tickets.orgNotShown(printable(org), labels.get(chosen) ?? chosen)}</p>
+          )}
           {access.orgs.length > 1 ? (
             <label className="tk-org">
               <span className="muted">{t.tickets.org}</span>

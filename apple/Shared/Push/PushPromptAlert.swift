@@ -1,3 +1,4 @@
+import AgencyModel
 import SwiftUI
 
 extension View {
@@ -11,11 +12,11 @@ private struct PushPromptAlert: ViewModifier {
     @Bindable var push: PushCoordinator
 
     func body(content: Content) -> some View {
-        content.alert("Get notified?", isPresented: $push.isShowingPrompt) {
-            Button("Turn on") { push.acceptPrompt() }
-            Button("Not now", role: .cancel) { push.deferPrompt() }
+        content.alert(Ja.PushPrompt.title, isPresented: $push.isShowingPrompt) {
+            Button(Ja.PushPrompt.turnOn) { push.acceptPrompt() }
+            Button(Ja.PushPrompt.notNow, role: .cancel) { push.deferPrompt() }
         } message: {
-            Text("Agency can notify you when a request is waiting for your decision.")
+            Text(Ja.PushPrompt.message)
         }
     }
 }

@@ -78,6 +78,9 @@ public final class ConversationStore {
         didSet { if !MessageBody.isIdentical(draft, oldValue) { drafts.save(draft, for: draftKey) } }
     }
 
+    /// Called when the words are about to be signed, before they are read: what else writes the draft lets go of what it has not written.
+    @ObservationIgnored public var willSign: (@MainActor () -> Void)?
+
     @ObservationIgnored private let source: any ConversationSource
     @ObservationIgnored private let outbox: MessageOutbox
     @ObservationIgnored private let signer: DeviceMessageSigner?
@@ -218,6 +221,8 @@ public final class ConversationStore {
     /// A message that could not be signed or kept leaves the words where they are, and says why.
     public func send() async {
         guard let signer, canSend else { return }
+        // Whatever else writes the draft (voice input) stops first, so that what is signed is what is in the composer, and nothing comes into it meanwhile.
+        willSign?()
         sendFailure = nil
         isSigning = true
         defer { isSigning = false }

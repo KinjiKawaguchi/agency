@@ -5,6 +5,7 @@ mod common;
 use agency_adapters::runtime::CommandRuntime;
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::ports::TeamRuntime;
+use agency_proto::prioritize::PriorityChoice;
 use common::*;
 
 #[tokio::test]
@@ -162,4 +163,148 @@ async fn the_log_says_when_a_runtime_starts_failing_fails_differently_and_answer
     assert!(runtimes.view(&other).await.is_err());
     assert!(runtimes.view(&team).await.is_err());
     assert_eq!(logged().len(), 2, "each team has its own state");
+}
+
+fn logging_runtime() -> (
+    CommandRuntime,
+    std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+) {
+    let lines = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let written = lines.clone();
+    // Nothing is reused here, so each call runs the command and its outcome is seen.
+    let runtimes = CommandRuntime::with_log(Box::new(move |line| {
+        written.lock().unwrap().push(line.into())
+    }))
+    .keeping(std::time::Duration::ZERO, std::time::Duration::ZERO)
+    .serving_stale_for(std::time::Duration::ZERO);
+    (runtimes, lines)
+}
+
+const LOCKED: &str = r#"{"error":{"status":503,"message":"the board is locked"}}"#;
+
+#[tokio::test]
+async fn an_op_the_runtime_does_not_list_says_nothing_of_how_the_team_is_doing() {
+    let fake = Fake::new();
+    let (runtimes, lines) = logging_runtime();
+    let team = fake.team("app");
+    let logged = || std::mem::take(&mut *lines.lock().unwrap());
+    runtimes.view(&team).await.unwrap();
+    fake.answer("view", LOCKED, 0);
+    assert!(runtimes.view(&team).await.is_err());
+    assert_eq!(
+        logged(),
+        ["agency: team acme/app: the team runtime fails: the board is locked"]
+    );
+
+    // The runtime lists none of these ops, so no command runs for them: each is a 404 made up here.
+    let since = agency_proto::Timestamp::parse("2026-11-24T11:00:00Z").unwrap();
+    let refusals = [
+        runtimes.activity(&team, &since, 10).await.err(),
+        runtimes.token_usage(&team, 7).await.err(),
+        runtimes.participant_metrics(&team, 7, 0).await.err(),
+        runtimes.tickets(&team).await.err(),
+        runtimes
+            .prioritize(&team, "app#12", PriorityChoice::High, &id("alice"), None)
+            .await
+            .err(),
+        runtimes.conversation(&team, None, 10, 0).await.err(),
+    ];
+    for refusal in refusals {
+        assert_eq!(
+            refusal.expect("an op that is not listed is refused").status,
+            404
+        );
+    }
+    assert_eq!(
+        logged(),
+        Vec::<String>::new(),
+        "no line: the team does not work again because nothing ran"
+    );
+
+    // Still failing as before: the failure was kept, so the same one is not logged again.
+    assert!(runtimes.view(&team).await.is_err());
+    assert_eq!(logged(), Vec::<String>::new(), "the failure stays recorded");
+
+    fake.answer("view", &format!(r#"{{"result":{SAMPLE}}}"#), 0);
+    runtimes.view(&team).await.unwrap();
+    assert_eq!(
+        logged(),
+        ["agency: team acme/app: the team runtime answers again"]
+    );
+}
+
+#[tokio::test]
+async fn an_op_that_ran_the_command_still_says_how_the_team_is_doing() {
+    let fake = Fake::new();
+    fake.answer(
+        "describe",
+        r#"{"result":{"runtimes":["agency-runtime/1"],"ops":["describe","view","decide","activity","tokenUsage","participantMetrics","tickets"],"label":"App"}}"#,
+        0,
+    );
+    fake.answer("activity", &format!(r#"{{"result":{ACTIVITY}}}"#), 0);
+    fake.answer("tokenUsage", &format!(r#"{{"result":{USAGE}}}"#), 0);
+    fake.answer(
+        "participantMetrics",
+        &format!(r#"{{"result":{PARTICIPANTS}}}"#),
+        0,
+    );
+    fake.answer("tickets", &format!(r#"{{"result":{TICKETS}}}"#), 0);
+    let (runtimes, lines) = logging_runtime();
+    let team = fake.team("app");
+    let logged = || std::mem::take(&mut *lines.lock().unwrap());
+    let since = agency_proto::Timestamp::parse("2026-11-24T11:00:00Z").unwrap();
+    runtimes.view(&team).await.unwrap();
+
+    for read in 0..4 {
+        fake.answer("view", LOCKED, 0);
+        assert!(runtimes.view(&team).await.is_err());
+        assert_eq!(logged().len(), 1, "read {read}: the failure is logged");
+        match read {
+            0 => drop(runtimes.activity(&team, &since, 10).await.unwrap()),
+            1 => drop(runtimes.token_usage(&team, 7).await.unwrap()),
+            2 => drop(runtimes.participant_metrics(&team, 7, 0).await.unwrap()),
+            _ => drop(runtimes.tickets(&team).await.unwrap()),
+        }
+        assert_eq!(
+            logged(),
+            ["agency: team acme/app: the team runtime answers again"],
+            "read {read}: it ran the command and the command answered"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_describe_that_fails_is_logged_as_a_run_of_the_command() {
+    let fake = Fake::new();
+    fake.answer("describe", LOCKED, 0);
+    let (runtimes, lines) = logging_runtime();
+    let team = fake.team("app");
+    let since = agency_proto::Timestamp::parse("2026-11-24T11:00:00Z").unwrap();
+    assert!(runtimes.activity(&team, &since, 10).await.is_err());
+    assert_eq!(
+        std::mem::take(&mut *lines.lock().unwrap()),
+        ["agency: team acme/app: the team runtime fails: the board is locked"]
+    );
+}
+
+#[tokio::test]
+async fn a_priority_that_the_command_refuses_with_a_failure_is_logged() {
+    let fake = Fake::new();
+    fake.answer(
+        "describe",
+        r#"{"result":{"runtimes":["agency-runtime/1"],"ops":["describe","view","decide","tickets","prioritize"],"label":"App"}}"#,
+        0,
+    );
+    fake.answer("prioritize", LOCKED, 0);
+    let (runtimes, lines) = logging_runtime();
+    let team = fake.team("app");
+    let high = PriorityChoice::High;
+    let sent = runtimes
+        .prioritize(&team, "app#12", high, &id("alice"), None)
+        .await;
+    assert!(sent.is_err());
+    assert_eq!(
+        std::mem::take(&mut *lines.lock().unwrap()),
+        ["agency: team acme/app: the team runtime fails: the board is locked"]
+    );
 }

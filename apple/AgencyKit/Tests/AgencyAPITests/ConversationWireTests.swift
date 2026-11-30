@@ -135,7 +135,7 @@ struct ConversationWireTests {
     func noRequestForABadTarget(target: String) async {
         let transport = ScriptedTransport([])
         let client = NodeClient(transport: transport, accessToken: { "access-jwt" }, clock: { phone })
-        await #expect(throws: NodeError.http(status: 404, message: "No such conversation.")) {
+        await #expect(throws: NodeError.http(status: 404, message: NodeClient.noSuchConversationMessage)) {
             _ = try await client.conversation(org: "acme", team: "app", talkWith: target)
         }
         #expect(transport.requests.isEmpty)

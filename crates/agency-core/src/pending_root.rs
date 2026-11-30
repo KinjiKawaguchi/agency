@@ -210,10 +210,10 @@ pub const MOST_PER_PROMPT: usize = 3;
 pub const MOST_HELD_PER_ACCOUNT: usize = 5;
 
 /// Whether the root's node must hold a change for the owner instead of signing it now: its root key asks
-/// for presence. A root that is still the account key signs without asking.
+/// for presence, or for a passphrase. A root that is still the account key signs without asking.
 pub(crate) fn must_hold(node: &Node, current: &SignedOrg) -> bool {
     let root = &current.body.root.public_key;
-    node.root_keys().needs_presence() && root != &node.key().public()
+    node.root_keys().asks_for(&current.body.org, root) && root != &node.key().public()
 }
 
 /// Holds a checked change and answers with its handle.

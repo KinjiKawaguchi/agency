@@ -122,6 +122,8 @@ If you have several orgs, each gets its own words by default. `agency root-recov
 
 On a Mac, keep root keys in the login keychain instead of files: set `"rootKeys": "keychain"` in `config.json` and restart the node. Each signature with a root key then asks for Touch ID or your login password and says what it signs, and other programs cannot read the key without the keychain asking you. A key in the keychain cannot be copied out, so the node moves an org's root there only once the org has a recovery key: run `agency root-recovery --org acme` first, then `agency root-rotate --org acme`. Only the commands that sign as the root read the key (`root-sign`, `root-rotate`, `root-recovery`), so the keychain asks whether `agency` may use it each time: answer **Allow**, never **Always Allow**: depending on how the binary is signed, "Always Allow" could let a binary that replaced `agency` read the key without Touch ID. After the first `root-sign` and again after the next update, check that the keychain asks you; if it does not, tell the node's maintainers. Refuse any Touch ID prompt for the root key that you did not start yourself at the terminal. Where Touch ID is asked: not by `root-recovery` or `root-rotate` while the org's root is still `account.key`, which the node signs with directly, and so not when the new root key is made; from then on, by every signature with the root key in the keychain, the first usually being your first `agency root-sign`. An org whose root key is already a file (made by `org-create` or `root-rotate` before the switch) cannot move into the keychain yet, since the keychain setting replaces the file store; rotate such an org before you switch. An org still rooted in `account.key`, which every org made before root keys were kept apart is, moves into the keychain with `root-rotate` after the switch. The iPhone app must be a build that shows held changes and says when a device approval waits for this Mac before you switch.
 
+Where the root key is a file (Linux, or a Mac that keeps files), you can keep it under a passphrase: `agency org-create --org acme --label Acme --passphrase`, and the same flag on `agency root-rotate` and `agency root-recover`, which make a root key. The node asks for the passphrase twice at the terminal, with no echo, and writes the key file sealed (scrypt, then XChaCha20-Poly1305), so that the file holds neither the passphrase nor the key. Each signing then asks for the passphrase at the terminal, once for a whole run of `agency root-sign`. A node that serves never asks: a change someone else asked for waits for `agency root-sign`, as it does for a key in the keychain. Nothing keeps, prints or logs the passphrase, and nothing can recover it: if it is lost the key is lost, so give the org a recovery key (`agency root-recovery`). To move an org's existing key under a passphrase, run `agency root-rotate --org acme --passphrase`. Without `--passphrase` a key is made with none, and nothing asks. A rotation keeps the choice unless you change it on purpose: when the current key is under a passphrase, `agency root-rotate` refuses until you say which way (`--passphrase` keeps the new key under one, `--no-passphrase` keeps it in the clear), so that a rotation never writes a key in the clear without a word. `agency root-recover` makes its new key where the old one is usually gone, and says that it is kept in the clear unless you give `--passphrase`. Where the keychain keeps the keys, `--passphrase` is refused. A passphrase keeps out a process that cannot type it; it does not keep out one that can read your terminal, and it is as strong as the passphrase is. Back the sealed file up as it is.
+
 ### Run it with launchd
 
 `scripts/launchd-plist.sh` writes the agent's file.
@@ -423,6 +425,12 @@ Once the node has `webPush` in `config.json` (it makes its own key in the data d
 
 To turn it off, click **Turn off for a closed app** on the card of each browser (the browser is then removed from the node, and the notifications stop), or remove `webPush` from `config.json` and restart the node: nothing is sent, and the browsers' subscriptions are kept for when it is on again. To stop one browser without opening it, delete its entry: `GET /api/push/subscriptions` lists them by `id`, and `DELETE /api/push/subscriptions/<id>` (with the page's write token) removes one. The iPhone's push tokens are listed the same way at `GET /api/push/tokens`, by `id` and the last 8 characters of the token, and `DELETE /api/push/tokens/<id>` removes one. A browser or an iPhone that registered with the id of its device (`device`) is dropped by the node when that device is removed, and the node's log says so, without the token or the endpoint; a registration that names no device stays until you remove it.
 
+### Speaking a message in the browser
+
+Where the browser offers speech recognition and the page is a secure context (the node's `https` address, or `http://127.0.0.1`), the box for a message to an agent has a **Speak** button. Press it to start and press **Stop** to stop: the words go into the box where the cursor is, in the language chosen beside the button (the page's language until you pick one; the choice is kept in the browser). You read them, change them, and send them with **Send** like a typed message; nothing is sent by the recognition, and sending while it listens stops it first. It also stops when the page is hidden or left. A browser that has no speech recognition (Firefox, for one) shows no button, and neither does a page that is not a secure context.
+
+The recognition is the browser's, not Agency's, and where the audio goes depends on the browser and the language. Where the browser can recognize on the device, the page asks it to. Otherwise the browser sends the audio to its maker's recognition service (Chrome and Edge do; Safari uses Apple's recognizer), and the page says so and asks before it listens, once for each language, and again for another language. Agency never receives the audio: the node does not see it, nothing keeps a recording, and only the text you send leaves the page, as a message. **Turn voice off** beside the button removes the microphone from the page (and **Turn voice on** brings it back). The node sends `Permissions-Policy: microphone=(self)` with every page, so a page embedded in it can never ask for the microphone; the permission itself is the browser's, set per site, and a refusal is said in the box while typing goes on.
+
 ## AI subscriptions and their usage
 
 The overview lists the node's funding sources with how much of each subscription's limits is used.
@@ -465,6 +473,7 @@ List the sources in `~/.agency/config.json`, with no secret in it, and restart t
 - `collector` makes the node read the source itself. Without `configDir` it reads the login in `~/.claude`.
 - The usage goes to `usage/<id>.json` in the data directory, or to `usageFile` when the source has one. A source with only a `usageFile` is kept by another tool, as before.
 - For each source the node reads the login's access token when it needs it, asks `https://api.anthropic.com/api/oauth/usage` for the 5-hour and 7-day windows, and writes only those two windows. It keeps no token and writes none to a file or the log.
+- It also reads `oauthAccount.accountUuid` of the login's `.claude.json` (in `configDir`, or `~/.claude.json` for `~/.claude`), and nothing else of that file, and writes its hash beside the windows (`subscription`). Another node that you let read the usage (below) can then tell that two sources report the same account. The account id and the email are never written or sent.
 - It asks each source at most every 5 minutes. After a failure it waits twice as long each time, up to an hour, and longer when the service asks for it. A failed read leaves the last file in place, and the overview shows when the file was last written.
 - It never renews a token itself. A refresh token is used once and replaced by a new one, so two programs that renew the same login at once leave one with a token that no longer works, and Claude Code then forgets the login. An access token lasts some hours and Claude Code renews it when it runs with that login. A login nobody uses would stay expired, its usage would be `unknown`, and nothing would ever be moved onto it, so the node has `claude` renew it:
   - When a login's token has been expired for 10 minutes (a session that uses the login would have renewed it by then), the node runs `claude -p "Reply with the single word: ok" --model haiku --no-session-persistence` once, with that login's `CLAUDE_CONFIG_DIR`, from an empty directory (`renewals/work` in the data directory), with `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and `CLAUDE_CODE_OAUTH_TOKEN` removed so that it uses the login. It stops it after 60 seconds, throws its output away, and reads the login again. It does not touch the credentials itself.
@@ -521,6 +530,20 @@ A program that moves running sessions off a login should do so only when that lo
 A session that is running keeps the source it started on; only new sessions move. The usage can be 5 minutes old, so a source can pass its threshold by what 5 minutes of work uses: leave room under 100.
 
 Each source is one person's own subscription, and a node serves one account, so switching stays within one person's subscriptions. Never share a login with another person or pool logins across people: Claude's consumer terms forbid sharing an account. Switching is also not a way around a limit: a source at its limit is not picked until its window resets.
+
+### Letting another node read the usage
+
+When some of your teams run on another node, your home node's overview can show that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:
+
+```sh
+agency funding allow --org acme --member alice
+```
+
+- It pins alice's account key as acme's definition on that node gives it now. Only a read by alice in acme, signed with that key, is answered. Anyone else gets the answer a stranger gets, as does alice herself after her key changes; run `allow` again then.
+- What she reads is each source's id, label, kind, usage windows and when they were read, and a value that tells her two sources report the same account. She never reads the account, the email, or anything of how the node reaches a source (files, configuration directories, programs).
+- `agency funding readers` lists who may read, and says when a pinned key is no longer the member's. `agency funding disallow --org acme --member alice` takes the entry out.
+- The commands change `federation.fundingReaders` in `config.json`, and need neither a running node nor the account key. A running node takes the change at its next write of `config.json`: restart it to take it now.
+- A node of an older release does not offer this (its `about` does not list `fundingReads`), and is not asked.
 
 ## Delivery metrics
 
@@ -702,6 +725,30 @@ curl -s http://127.0.0.1:4400/metrics            # the text a Prometheus scrape 
 - The web client and the apps report to their node how long their own calls took, with `POST /api/telemetry` (a batch each minute); you do not set anything. Only the owner's clients are heard, a route that is not one of the node's is dropped, and the numbers appear as the `client` series of `GET /api/metrics`, so you can see what the person waited next to what the node took. A web client reports to the node that served it, and an app only to its own home node, so a node holds the numbers of the apps whose home node it is. The iPhone app reports and the Mac app does not (the node names a series by `web` or `ios`). An older app, from before the version that reports, sends nothing. An app that meets a node without the route (404), or that the node tells it is not the owner (403), stops reporting until it is opened again; the node's own `serve` and `call` series are complete without the reports.
 - It is the owner's alone: the direct local request, or Access signed in as the owner. Another person Access lets in gets 403. `/metrics` is read only on the node's own machine, so a Prometheus scrapes it there (not through the tunnel).
 - Nothing is recorded in the data directory by a command that is not `serve`. A node that cannot write its directory keeps what it has in memory and tries again.
+
+### The decision record
+
+A team's node keeps a lasting record of the decisions it applied to the team, so that "who decided this request, from which device, and when" has an answer after the week in which a copy of a decision is still refused. Nothing is set up: the node writes it as it applies decisions, under `audit/<org>/<team>/` in its data directory (one file for each UTC day, only appended), and only its account can read it. Read it on the node:
+
+```sh
+agency decisions --org acme --team app --since 2026-11-01T00:00:00Z
+agency decisions --org acme --team app --json | jq 'select(.member == "bob")'
+```
+
+A line says when the decision was applied, its kind, the request or ticket, the member, the device that signed it, and the seat or external party it answered for. It does not say what was decided: the text and the choice are kept only if you turn that on. Set it in `config.json`, then restart the node. Both fields are optional, and a value out of range stops the node at start and says which:
+
+```json
+"audit": { "keepDays": 365, "keepText": false }
+```
+
+| Field | Meaning | Allowed | Default |
+|---|---|---|---|
+| `keepDays` | How long a day's lines are kept. A day older than that is no longer read, and its file is deleted whole when the node starts, once a day after that, and when the next line is written, whether or not the team gets new decisions or the node still runs it | 1 to 3650 | 365 |
+| `keepText` | Whether a line also holds the decision's text and choice. Turning it off keeps no more text from then on, but does not remove the text already written | `true`, `false` | `false` |
+
+To drop the text that `keepText` wrote earlier, delete the day files of the days it was on, in `audit/<org>/<team>/` of the node's data directory (for example `rm audit/acme/app/2026-11-*.jsonl`). The files are deleted whole, so the lines of those days, with who decided and when, go with them; the days you keep stay as they are. The node reads the files each time, so it needs no restart, and a day's file is only appended to while the day is today, so leave today's file out if the node is running.
+
+If a line cannot be written (a full disk), the decision still stands and the log says so (`agency logs --event audit`); that line is missing from the record. The record is only on the node that runs the team: it does not hold the decisions of a team on another node.
 
 ### The log
 

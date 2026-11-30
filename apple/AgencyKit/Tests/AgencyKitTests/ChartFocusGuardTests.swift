@@ -23,24 +23,42 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "crumbs: store.crumbs, isFocusMissing: store.isFocusMissing", "the screen is given where the viewer is, and whether the node is the org's"),
         ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "if !crumbs.isEmpty { ChartCrumbsView(crumbs: crumbs, onOpen: onOpenCrumb) }", "the breadcrumb is drawn"),
         ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "ChartNoSuchFocusView { selected.map { onGo?(ChartTarget(org: $0)) } }", "a node the org does not have is said, with the way back to the org"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "OrgChartRowView(row: row, screenLinks: screenLinks, onGo: onGo)", "a row of the definition's chart roots the chart at its node, and the focused team's box has its pages"),
+        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "OrgChartRowView(row: row, screenLinks: screenLinks, org: selected, onGo: onGo)", "a row of the definition's chart roots the chart at its node, and the focused team's box has its pages"),
         ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "onFocus: onGo.flatMap { go in selected.map { org in { go(ChartTarget(org: org, focus: .unit($0))) } } }", "a unit of the chart of people roots the chart at it"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "screenLinks: screenLinks,", "the chart of people is given the pages of the focused team"),
+        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "screenLinks: screenLinks, org: selected,", "the chart of people is given the pages of the focused team, and the org they are of"),
         ("AgencyKit/Sources/AgencyUI/OrgChart/PeopleChartView.swift", "Button { onFocus(area.unit.id) } label: { content }", "the name and the text of a unit root the chart at it"),
         ("AgencyKit/Sources/AgencyUI/OrgChart/PeopleChartView.swift", "Button { onToggleFold?(area.unit.id) } label: { chevron.contentShape(Rectangle()) }", "the chevron alone folds the unit"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/PeopleChartView.swift", "if text.isTeam, let screenLinks { ChartScreenLinksView(links: screenLinks)", "the links to the screens are on the heading of the team the chart is rooted at"),
+        ("AgencyKit/Sources/AgencyUI/OrgChart/PeopleChartView.swift", "guard text.isTeam, let screenLinks, let org, let unit = drawing.root.unit else { return nil } return ChartScreenLinksView(links: screenLinks, scope: TeamScope(org: org, team: unit.id))", "the links to the screens are on the heading of the team the chart is rooted at, and say which team and org they are of"),
         ("AgencyKit/Sources/AgencyUI/OrgChart/ChartFocusViews.swift", "Button(Ja.OrgChart.everything(Ja.Tabs.people), action: links.openPeople)", "the participants' link says it is all of them: the page is not scoped to the team"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/ChartFocusViews.swift", "Button(Ja.OrgChart.everything(Ja.Tabs.desk), action: links.openDesk)", "the desk link says it is the whole desk, which has no team filter"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/ChartFocusViews.swift", "Button(Ja.OrgChart.everything(Ja.Tabs.results), action: links.openResults)", "the results link says it is all the results, which are not scoped to the org"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/ChartFocusViews.swift", ".accessibilityLabel(Ja.OrgChart.screenLinks)", "the group is not called the team's pages"),
+        ("AgencyKit/Sources/AgencyUI/OrgChart/ChartFocusViews.swift", "Button(Ja.OrgChart.ofTeam(Ja.Tabs.desk)) { links.openDesk(scope) }", "the desk link opens the desk on the team, and says so"),
+        ("AgencyKit/Sources/AgencyUI/OrgChart/ChartFocusViews.swift", "Button(Ja.OrgChart.ofOrg(Ja.Tabs.results)) { links.openResults(scope.org) }", "the results link opens the evaluation of the team's org, and says so"),
+        ("AgencyKit/Sources/AgencyUI/OrgChart/ChartFocusViews.swift", ".accessibilityLabel(Ja.OrgChart.teamPages)", "the group is the team's pages"),
         ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartRowView.swift", "TeamBox(node: node, onOpen: go)", "a team's box in a list roots the chart at the team"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartRowView.swift", "TeamBox(node: node, onOpen: nil) if let screenLinks { ChartScreenLinksView(links: screenLinks) }", "the box of the focused team goes nowhere and has the links to the screens"),
+        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartRowView.swift", "TeamBox(node: node, onOpen: nil) if let screenLinks, let org { ChartScreenLinksView(links: screenLinks, scope: TeamScope(org: org, team: node.place.id)) }", "the box of the focused team goes nowhere and has the links to the screens"),
         ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartRowView.swift", "return Tappable(action: go) { content }", "an org and a department of a list root the chart at themselves"),
-        ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "ChartScreenLinks(openPeople: { page = .people }, openDesk: onOpenDesk, openResults: onOpenResults)", "the pages of a team: its participants and their work on the participants' page, its requests on the desk, its results on the results screen"),
+        ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "ChartScreenLinks(openPeople: { page = .people }, openDesk: onOpenTeamDesk, openResults: onOpenOrgResults)", "the pages of a team: its participants and their work on the participants' page, its requests on the desk of that team, the results of its org"),
         ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "OrgChartPage(store: orgChart, talk: talkEntry, screenLinks: screenLinks,", "the chart is given them"),
-        ("Shared/Shell/ShellScreen.swift", "onOpenResults: { model.router.tab = .results }", "the results are the results tab"),
+        ("Shared/Shell/ShellScreen.swift", "onOpenOrgResults: { model.router.openResults(of: $0) }", "the results are the results tab, on the org"),
+        ("Shared/Shell/ShellScreen.swift", "onOpenTeamDesk: { model.router.openDesk(on: $0) }", "the requests are the desk, on the team"),
+        ("Shared/Shell/ShellScreen.swift", "scope: Bindable(model.router).deskScope,", "the desk is given the team it is asked to show"),
+        ("Shared/Shell/ShellScreen.swift", "orgToOpen: Bindable(model.router).resultsOrg,", "the results are given the org they are asked to open on"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })", "the desk says that it shows one team, or that the account has none such, and has the way back to every team"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "DeskPile(items: store.scopedItems(scope), situation: store.scopedSituation(scope), now: Date())", "the pile is the team's when the desk is asked for one"),
+        ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".onChange(of: orgToOpen, initial: true) { _, org in guard let org else { return } orgToOpen = nil page = .evaluation Task { await evaluation.open(org: org) } }", "the results open the evaluation on the org a link asked for, once, in a task of their own that clearing the route does not cancel"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if store.hasAnswer && store.scope(scope) != .reading {", "a desk asked for one team draws its loading state, not another team's requests, until that team is known"),
+        ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationScreen.swift", "notice: store.missingOrgNotice,", "the evaluation says that an org it was asked for is not the account's"),
+        ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationContent.swift", "if let notice { Text(notice)", "and draws what it says"),
         ("Shared/Shell/ShellScreen.swift", "onOpenDesk: { model.router.tab = .desk }", "the requests are the desk"),
     ]
+
+    /// Lines that must not come back: a task keyed by the route it clears is cancelled by the clearing.
+    static let forbidden: [(file: String, code: String, why: String)] = [
+        ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".task(id: orgToOpen)", "the route is cleared inside the task, which changes its id and cancels the read half-way"),
+    ]
+
+    static func found(in files: [String: String]) -> [String] {
+        forbidden.filter { (files[$0.file] ?? "").contains($0.code) }.map { "\($0.file): \($0.code) (\($0.why))" }
+    }
 
     static func missing(in files: [String: String]) -> [String] {
         required.filter { !(files[$0.file] ?? "").contains($0.code) }.map { "\($0.file): \($0.code) (\($0.why))" }
@@ -53,12 +71,22 @@ struct ChartFocusGuardTests {
         #expect(Self.missing(in: files).isEmpty, Comment(rawValue: Self.missing(in: files).joined(separator: "\n")))
     }
 
+    @Test("no line that cancels the evaluation's read comes back, and the scan sees one")
+    func forbiddenAbsent() throws {
+        var files: [String: String] = [:]
+        for path in Set(Self.forbidden.map(\.file)) { files[path] = try Self.read(path) }
+        #expect(Self.found(in: files).isEmpty, Comment(rawValue: Self.found(in: files).joined(separator: "\n")))
+        let results = Self.forbidden[0].file
+        #expect(Self.found(in: [results: TicketsScreenGuardTests.code(".task(id: orgToOpen) { orgToOpen = nil }")]).count == 1)
+        #expect(Self.found(in: [results: TicketsScreenGuardTests.code("// .task(id: orgToOpen)")]).isEmpty, "a comment is not the line")
+    }
+
     @Test("the scan sees a file that misses a line, and not a line in a comment")
     func scanSees() {
         let complete = Dictionary(grouping: Self.required, by: \.file).mapValues { $0.map(\.code).joined(separator: " ") }
         #expect(Self.missing(in: complete).isEmpty)
         var without = complete
-        without["Shared/Shell/ShellScreen.swift"] = complete["Shared/Shell/ShellScreen.swift"]?.replacingOccurrences(of: "onOpenResults: { model.router.tab = .results }", with: "")
+        without["Shared/Shell/ShellScreen.swift"] = complete["Shared/Shell/ShellScreen.swift"]?.replacingOccurrences(of: "onOpenOrgResults: { model.router.openResults(of: $0) }", with: "")
         #expect(Self.missing(in: without).count == 1)
         var commented = complete
         commented["AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift"] = TicketsScreenGuardTests.code("// onGo: { store.go(to: $0) }")

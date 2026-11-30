@@ -24,6 +24,7 @@ axum.workspace = true
 bip39 = { version = "3.0", default-features = false, features = ["std"] }
 clap.workspace = true
 futures-util.workspace = true
+rpassword.workspace = true
 rust-embed.workspace = true
 serde.workspace = true
 serde_json.workspace = true

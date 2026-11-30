@@ -6,6 +6,8 @@ use anyhow::{Context, Result};
 use std::time::Duration;
 
 pub async fn serve(opened: agency_node::Opened) -> Result<()> {
+    // A node that serves has no one to ask: a change that needs a root key's passphrase is held for `agency root-sign`.
+    agency_node::passphrase_prompt::never_ask();
     let node = opened.node.clone();
     let listen = node.config().listen;
     let listener = tokio::net::TcpListener::bind(&listen)

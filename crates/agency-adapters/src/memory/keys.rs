@@ -151,6 +151,9 @@ struct MemoryRootKeysState {
     is_needing_recovery: bool,
     /// Stands for a locked keychain: it may hold the keys but says nothing for sure, and signs nothing.
     is_locked: bool,
+    /// Stands for a file kept under a passphrase: a key made while this is on asks, and no other does.
+    is_sealing_new: bool,
+    sealed: Vec<agency_proto::PublicKey>,
 }
 
 impl MemoryRootKeys {
@@ -191,6 +194,12 @@ impl MemoryRootKeys {
         self.state.lock().unwrap().signed
     }
 
+    /// Makes each key made from now on ask at each signing, as a key file kept under a passphrase does, while the keys
+    /// made before keep signing without a question.
+    pub fn seal_new_keys(&self, is_sealing: bool) {
+        self.state.lock().unwrap().is_sealing_new = is_sealing;
+    }
+
     /// Makes signing ask for presence, as a keychain does.
     pub fn ask_presence(&self, is_asking: bool) {
         self.state.lock().unwrap().is_asking = is_asking;
@@ -220,6 +229,9 @@ impl agency_core::ports::RootKeys for MemoryRootKeys {
             None => agency_proto::AccountKey::generate(),
         };
         let public = key.public();
+        if state.is_sealing_new {
+            state.sealed.push(public.clone());
+        }
         state.keys.push((org.clone(), key));
         Ok(public)
     }
@@ -246,7 +258,7 @@ impl agency_core::ports::RootKeys for MemoryRootKeys {
         purpose: &str,
     ) -> Result<String, String> {
         let mut state = self.state.lock().unwrap();
-        if state.is_asking {
+        if state.is_asking || state.sealed.contains(key) {
             state.prompts.push(purpose.to_owned());
         }
         if state.is_locked {
@@ -270,6 +282,11 @@ impl agency_core::ports::RootKeys for MemoryRootKeys {
         self.state.lock().unwrap().is_asking
     }
 
+    fn asks_for(&self, _org: &agency_proto::Id, key: &agency_proto::PublicKey) -> bool {
+        let state = self.state.lock().unwrap();
+        state.is_asking || state.sealed.contains(key)
+    }
+
     fn with_signer(
         &self,
         org: &agency_proto::Id,
@@ -279,7 +296,7 @@ impl agency_core::ports::RootKeys for MemoryRootKeys {
     ) -> Result<(), String> {
         let secret = {
             let mut state = self.state.lock().unwrap();
-            if state.is_asking {
+            if state.is_asking || state.sealed.contains(key) {
                 state.prompts.push(purpose.to_owned());
             }
             if state.is_locked {

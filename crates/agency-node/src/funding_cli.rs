@@ -1,12 +1,16 @@
-//! `agency funding`: which funding source an agent session runs on. The harness that launches the
-//! sessions calls these and sets the printed `env` for the session. They read the configuration and the
-//! usage files only, so they need neither a running node nor the account key, and print no secret.
+//! `agency funding`: which funding source an agent session runs on, and who may read this node's funding. The harness
+//! that launches the sessions calls `list` and `pick` and sets the printed `env` for the session; the owner runs
+//! `allow`, `disallow` and `readers`. They read the configuration, the usage files and the org definitions only, so
+//! they need neither a running node nor the account key, and print no secret.
 use agency_adapters::files::DataDir;
 use agency_adapters::funding::UsageFiles;
 use agency_core::config::Tool;
+use agency_core::federation_config::FundingReader;
 use agency_core::funding_pick::{list, pick, PickState};
-use agency_core::ports::ConfigStore;
+use agency_core::ports::{ConfigStore, OrgStore};
 use agency_proto::clock::OffsetDateTime;
+use agency_proto::org::{printable, OrgDefinition, Person, Role};
+use agency_proto::Id;
 use anyhow::{Context, Result};
 use clap::{Subcommand, ValueEnum};
 
@@ -39,10 +43,35 @@ pub enum FundingCommand {
         #[arg(long, value_enum)]
         tool: ToolArg,
     },
+    /// Lets a member of an org read this node's funding (its sources' usage, never how it reaches them), signing
+    /// with the account key the org's definition gives them now; a later change of key needs `allow` again
+    Allow {
+        #[arg(long)]
+        org: String,
+        #[arg(long)]
+        member: String,
+    },
+    /// Stops a member of an org from reading this node's funding
+    Disallow {
+        #[arg(long)]
+        org: String,
+        #[arg(long)]
+        member: String,
+    },
+    /// Lists who may read this node's funding, and whether each one's key is still the one the org gives them
+    Readers,
 }
 
 /// Prints the answer. Whether the answer is `none`, for the exit status.
 pub fn run(data: &DataDir, command: &FundingCommand) -> Result<bool> {
+    match command {
+        FundingCommand::Allow { org, member } => return allow(data, org, member).map(|()| false),
+        FundingCommand::Disallow { org, member } => {
+            return disallow(data, org, member).map(|()| false)
+        }
+        FundingCommand::Readers => return readers(data).map(|()| false),
+        FundingCommand::List { .. } | FundingCommand::Pick { .. } => {}
+    }
     let config = data.load_config().context("cannot read config.json")?;
     match command {
         FundingCommand::List { tool } => {
@@ -61,5 +90,124 @@ pub fn run(data: &DataDir, command: &FundingCommand) -> Result<bool> {
             println!("{}", serde_json::to_string_pretty(&picked)?);
             Ok(picked.state == PickState::None)
         }
+        FundingCommand::Allow { .. }
+        | FundingCommand::Disallow { .. }
+        | FundingCommand::Readers => {
+            unreachable!("answered above")
+        }
     }
+}
+
+/// What a running node does with a change made here: it takes it at its next write of the configuration.
+const TAKEN_LATER: &str =
+    "A running node takes this at its next write of config.json; restart it to take it now.";
+
+fn ids(org: &str, member: &str) -> Result<(Id, Id)> {
+    let org = Id::parse(org).map_err(|_| anyhow::anyhow!("{org:?} is not an org id"))?;
+    let member = Id::parse(member).map_err(|_| anyhow::anyhow!("{member:?} is not a member id"))?;
+    Ok((org, member))
+}
+
+/// The member `id` of `definition`, with a key that is not revoked.
+fn person<'a>(definition: &'a OrgDefinition, id: &Id) -> Option<&'a Person> {
+    definition.people.iter().find(|one| {
+        &one.id == id
+            && one
+                .public_key
+                .as_ref()
+                .is_some_and(|key| !definition.revoked.contains(key))
+    })
+}
+
+/// The fingerprint `allow` pins for `member` of `org`: the account key of a person who reads as a person.
+fn pinned_key(data: &DataDir, org: &Id, member: &Id) -> Result<(String, String)> {
+    let doc = data
+        .load_org(org)
+        .ok_or_else(|| anyhow::anyhow!("this node has no org {org}"))?;
+    let person = person(&doc.body, member)
+        .ok_or_else(|| anyhow::anyhow!("{org} has no member {member} with an account key"))?;
+    if person.is_node() {
+        anyhow::bail!("{member} is an account that only hosts teams: it reads no funding");
+    }
+    if person.role == Role::Answerer {
+        anyhow::bail!("{member} only answers in {org}: an answerer reads no funding");
+    }
+    let key = person.public_key.as_ref().expect("a person with a key");
+    Ok((key.fingerprint(), printable(&person.label)))
+}
+
+fn allow(data: &DataDir, org: &str, member: &str) -> Result<()> {
+    let (org, member) = ids(org, member)?;
+    let (key, label) = pinned_key(data, &org, &member)?;
+    edit(data, |readers| {
+        readers.retain(|one| !(one.org == org && one.member == member));
+        readers.push(FundingReader::new(org.clone(), member.clone(), key.clone()));
+    })?;
+    println!("{label} ({member} in {org}, key {key}) may read this node's funding. {TAKEN_LATER}");
+    Ok(())
+}
+
+fn disallow(data: &DataDir, org: &str, member: &str) -> Result<()> {
+    let (org, member) = ids(org, member)?;
+    let mut removed = false;
+    edit(data, |readers| {
+        let before = readers.len();
+        readers.retain(|one| !(one.org == org && one.member == member));
+        removed = readers.len() < before;
+    })?;
+    if removed {
+        println!("{member} in {org} may no longer read this node's funding. {TAKEN_LATER}");
+    } else {
+        println!("{member} in {org} was not allowed to read this node's funding.");
+    }
+    Ok(())
+}
+
+/// Changes `federation.fundingReaders` under the configuration's lock, waiting for another command that holds it.
+fn edit(data: &DataDir, change: impl FnOnce(&mut Vec<FundingReader>)) -> Result<()> {
+    let _lock = data
+        .lock_config(true)?
+        .ok_or_else(|| anyhow::anyhow!("config.json is being changed; try again in a moment"))?;
+    let mut config = data.load_config().context("cannot read config.json")?;
+    change(&mut config.federation.funding_readers);
+    config
+        .federation
+        .check(&config.url)
+        .map_err(anyhow::Error::msg)?;
+    data.save_config(&config)?;
+    Ok(())
+}
+
+fn readers(data: &DataDir) -> Result<()> {
+    let config = data.load_config().context("cannot read config.json")?;
+    let listed = &config.federation.funding_readers;
+    if listed.is_empty() {
+        println!("No one may read this node's funding (agency funding allow --org <org> --member <member>).");
+    }
+    for one in listed {
+        let found = data
+            .load_org(&one.org)
+            .and_then(|doc| person(&doc.body, &one.member).cloned());
+        let line = match found {
+            None => format!(
+                "{} in {}: not a member with a key now; reads nothing",
+                one.member, one.org
+            ),
+            Some(person) => {
+                let now = person.public_key.as_ref().map(|key| key.fingerprint());
+                let state = if now.as_deref() == Some(one.key.as_str()) {
+                    "the key is the member's"
+                } else {
+                    "the member's key changed: run allow again"
+                };
+                let label = printable(&person.label);
+                format!(
+                    "{label} ({} in {}), key {}: {state}",
+                    one.member, one.org, one.key
+                )
+            }
+        };
+        println!("{line}");
+    }
+    Ok(())
 }

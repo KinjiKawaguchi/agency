@@ -4,7 +4,9 @@
 
 pub mod about;
 pub mod activity;
+pub mod applied_decisions;
 pub mod audit;
+pub mod audit_config;
 pub mod budget;
 pub mod capabilities;
 pub mod change_plan;
@@ -26,6 +28,7 @@ pub mod error;
 pub mod evaluation;
 pub mod federation_config;
 pub mod funding_pick;
+pub mod funding_read;
 pub mod guest_push;
 pub mod guest_reads;
 pub mod guests;
@@ -56,6 +59,7 @@ pub mod push;
 mod push_devices;
 mod push_events;
 pub mod push_retries;
+mod push_team_nodes;
 pub mod read_auth;
 pub mod readings;
 pub mod recovery;

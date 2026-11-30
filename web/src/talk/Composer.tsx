@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { conversationsQuery } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import { useApi } from '../api/context'
@@ -13,6 +13,9 @@ import { isMessageIn, messageKey } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { useToast } from '../shared/Toasts'
 import { custodyNote } from './custodyNote'
+import { spokenInto } from './voice/spokenInto'
+import { useComposerVoice } from './voice/useComposerVoice'
+import { VoiceControls } from './voice/VoiceControls'
 import './talk.css'
 import '../i18n/areas/talk'
 
@@ -53,6 +56,29 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const field = useRef<HTMLTextAreaElement>(null)
   const text = draftOf(drafts, key).text
   useEffect(() => saveDrafts(drafts), [drafts])
+  // What was spoken goes into the field where the cursor is, as plain text: the same draft the owner types into, checked as typed words are, and sent only by the owner.
+  const textNow = useRef(text)
+  textNow.current = text
+  const cursor = useRef(text.length)
+  const cursorAfterWords = useRef<number | undefined>(undefined)
+  const { recognition, choices, voice } = useComposerVoice((spoken, language) => {
+    const placed = spokenInto(textNow.current, cursor.current, spoken, language)
+    textNow.current = placed.text
+    cursor.current = placed.cursor
+    cursorAfterWords.current = placed.cursor
+    setDrafts((now) => withDraft(now, key, { text: placed.text }))
+  })
+  // This composer is not remounted when the page shows another agent's conversation, and what is heard goes into the draft of the key it renders: so listening
+  // stops with the conversation it was started in, and the cursor starts again at the end of the draft shown.
+  useEffect(() => {
+    voice.abort()
+    cursor.current = textNow.current.length
+  }, [key, voice.abort])
+  useLayoutEffect(() => {
+    if (cursorAfterWords.current === undefined) return
+    field.current?.setSelectionRange(cursorAfterWords.current, cursorAfterWords.current)
+    cursorAfterWords.current = undefined
+  })
   // A message the owner gives up before the node took it comes back to the field, in front of what is there.
   useEffect(
     () =>
@@ -75,6 +101,8 @@ export function Composer({ org, team, talkWith, label }: Props) {
 
   const send = async (): Promise<void> => {
     if (!canSend) return
+    // What is still being listened to is dropped, not sent: the owner sends what is in the field.
+    voice.abort()
     setIsSigning(true)
     try {
       const signed = await sign({ org, team, to: talkWith, text: trimmed })
@@ -133,11 +161,18 @@ export function Composer({ org, team, talkWith, label }: Props) {
         placeholder={words.placeholder}
         rows={3}
         value={text}
-        onChange={(event) => setDrafts((now) => withDraft(now, key, { text: event.target.value }))}
+        onChange={(event) => {
+          cursor.current = event.target.selectionStart
+          setDrafts((now) => withDraft(now, key, { text: event.target.value }))
+        }}
+        onSelect={(event) => {
+          cursor.current = event.currentTarget.selectionStart
+        }}
         onKeyDown={onKeyDown}
         aria-invalid={problem === 'tooLong' || problem === 'hidden'}
         aria-describedby="talk-composer-note"
       />
+      {recognition === undefined ? null : <VoiceControls voice={voice} choices={choices} />}
       <div className="talk-composer-row" id="talk-composer-note">
         <span className={`muted talk-count${problem === 'tooLong' ? ' is-over' : ''}`}>{words.count(fmt.integer(used), fmt.integer(MAX_MESSAGE_CHARACTERS))}</span>
         {problem === 'tooLong' ? <span className="talk-problem" role="alert">{words.tooLong(fmt.integer(MAX_MESSAGE_CHARACTERS))}</span> : null}

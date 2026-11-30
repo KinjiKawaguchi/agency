@@ -9,6 +9,7 @@ use crate::outbox::Parcel;
 use crate::peer_about::PeerAbout;
 use crate::views::Replica;
 use crate::web_push::WebSubscription;
+use agency_proto::applied_decisions::AppliedDecision;
 use agency_proto::client::PushToken;
 use agency_proto::observation::Observation;
 use agency_proto::org::SignedOrg;
@@ -29,6 +30,11 @@ pub trait PendingRootStore {
 
 pub trait OrgStore {
     fn load_org(&self, org: &Id) -> Option<SignedOrg>;
+    /// `load_org`, shared rather than copied, for what runs at every read of a team (agency#1082): a store that keeps
+    /// the definition parsed hands out the copy it keeps.
+    fn load_org_shared(&self, org: &Id) -> Option<std::sync::Arc<SignedOrg>> {
+        self.load_org(org).map(std::sync::Arc::new)
+    }
     /// Replaces the current definition and keeps the previous versions as history. A version is kept once: a
     /// version whose number is kept already with other content is refused (`Conflict`) and nothing of it is
     /// written, whoever writes it, so two writers that read the same version never both have their next one taken.
@@ -133,6 +139,29 @@ pub trait OutboxStore {
     fn refuse_parcel(&self, parcel: &Parcel) -> Result<()>;
     /// Parcels the receiver refused.
     fn refused_parcels(&self) -> Vec<Parcel>;
+}
+
+/// The lasting record of the decisions this node applied to the teams it runs (`applied_decisions`): appended
+/// and never rewritten, one file for each day of each team.
+pub trait AuditStore {
+    /// Appends `line` to the file of the day it was applied, and drops the files of the team's days older than
+    /// `keep_days` days before `now`.
+    fn append_applied(
+        &self,
+        org: &Id,
+        team: &Id,
+        line: &AppliedDecision,
+        keep_days: u32,
+        now: &str,
+    ) -> Result<()>;
+    /// The lines kept for a team, oldest first, from the days within `keep_days` days of `now`: a day older than
+    /// that is not served, whether or not it has been deleted yet. A line that cannot be read is left out.
+    fn applied_lines(&self, org: &Id, team: &Id, keep_days: u32, now: &str)
+        -> Vec<AppliedDecision>;
+    /// Drops the day files older than `keep_days` days before `now` of every team that has a record on this
+    /// disk, those of a team the node no longer runs included. Every file is tried; the first one that could not
+    /// be deleted is the error.
+    fn prune_applied(&self, keep_days: u32, now: &str) -> Result<()>;
 }
 
 /// The decisions this node's account made, oldest first in storage.
@@ -289,6 +318,7 @@ pub trait Store:
     + ClientsSeenStore
     + OwnOriginStore
     + GuestStore
+    + AuditStore
     + Send
     + Sync
 {
@@ -314,6 +344,7 @@ impl<
             + ClientsSeenStore
             + OwnOriginStore
             + GuestStore
+            + AuditStore
             + Send
             + Sync,
     > Store for T
