@@ -8,6 +8,8 @@ import SwiftUI
 /// ("この判断の背景", "なぜ今") are the app's. A part of a kind the app does not know has already been left out where it was read.
 struct ExplanationView: View {
     let explanation: Explanation
+    /// Who wrote it, for the heading of its caution.
+    let author: String
     /// 2 in a wide layout: small parts stand two to a row.
     var columns = 1
 
@@ -17,7 +19,7 @@ struct ExplanationView: View {
             if !explanation.background.isEmpty { BackgroundBlock(background: explanation.background) }
             ForEach(Array(ExplanationFigures.rows(explanation.parts, columns: columns).enumerated()), id: \.offset) { _, row in
                 HStack(alignment: .top, spacing: 12) {
-                    ForEach(Array(row.enumerated()), id: \.offset) { _, part in PartBlock(part: part) }
+                    ForEach(Array(row.enumerated()), id: \.offset) { _, part in PartBlock(part: part, author: author) }
                 }
             }
         }
@@ -62,6 +64,7 @@ private struct BackgroundBlock: View {
 /// One part of the catalog. Each is the author's, in a block of its own with its title (when it has one, and never a heading without text).
 private struct PartBlock: View {
     let part: Explanation.Part
+    let author: String
 
     var body: some View {
         switch part {
@@ -76,7 +79,7 @@ private struct PartBlock: View {
         case .checklist(let title, let items):
             block(title) { CheckRows(items: items) }
         case .caution(let text):
-            block(Ja.InboxItem.explanationCaution) { Text(verbatim: text).font(.subheadline).wrapping() }
+            block(Ja.InboxItem.explanationCaution(author: author)) { Text(verbatim: text).font(.subheadline).wrapping() }
         case .source(let text):
             Text(verbatim: text).font(.footnote).foregroundStyle(.secondary).wrapping()
         }
@@ -99,15 +102,29 @@ private struct DeltaRows: View {
     let rows: [Explanation.DeltaRow]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(verbatim: row.label).font(.subheadline).foregroundStyle(.secondary).wrapping()
-                    Text(verbatim: "\(row.from) → \(row.to)").font(.subheadline.monospacedDigit()).foregroundStyle(color(row.effect)).fixedSize()
+                VStack(alignment: .leading, spacing: 2) {
+                    // The label and the numbers on one line while they fit, and the numbers under the label when they do not (they may be long).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { label(row); Spacer(minLength: 8); numbers(row).fixedSize() }
+                        VStack(alignment: .leading, spacing: 2) { label(row); numbers(row).wrapping() }
+                    }
+                    if let effect = row.effect {
+                        Text(effect == .better ? Ja.InboxItem.explanationEffectBetter : Ja.InboxItem.explanationEffectWorse).font(.caption).foregroundStyle(.secondary).wrapping()
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    private func label(_ row: Explanation.DeltaRow) -> some View {
+        Text(verbatim: row.label).font(.subheadline).foregroundStyle(.secondary).wrapping()
+    }
+
+    private func numbers(_ row: Explanation.DeltaRow) -> some View {
+        Text(verbatim: "\(row.from) → \(row.to)").font(.subheadline.monospacedDigit()).foregroundStyle(color(row.effect))
     }
 
     private func color(_ effect: Explanation.Effect?) -> Color {
@@ -136,6 +153,13 @@ private struct TableGrid: View {
 
     private var grid: some View {
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
+            if recommended != nil {
+                GridRow {
+                    ForEach(Array(columns.enumerated()), id: \.offset) { index, _ in
+                        Text(index == recommended ? Ja.InboxItem.explanationRecommended : "").font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+            }
             GridRow {
                 ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
                     Text(verbatim: column).font(.footnote.weight(index == recommended ? .bold : .regular)).foregroundStyle(index == recommended ? Color.primary : .secondary)
@@ -154,6 +178,9 @@ private struct TableGrid: View {
 }
 
 private struct BarRows: View {
+    /// The label and the number grow with the text size, so that a larger size does not cut them.
+    @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 84
+    @ScaledMetric(relativeTo: .footnote) private var numberWidth: CGFloat = 64
     let items: [Explanation.BarItem]
     let decimals: Int
     let max: Int?
@@ -163,7 +190,7 @@ private struct BarRows: View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(spacing: 8) {
-                    Text(verbatim: item.label).font(.footnote).foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
+                    Text(verbatim: item.label).font(.footnote).foregroundStyle(.secondary).frame(width: labelWidth, alignment: .leading)
                     GeometryReader { track in
                         ZStack(alignment: .leading) {
                             Capsule().fill(Theme.hairline.opacity(0.6))
@@ -171,7 +198,7 @@ private struct BarRows: View {
                         }
                     }
                     .frame(height: 10)
-                    Text(verbatim: ExplanationFigures.label(value: item.value, decimals: decimals, unit: unit)).font(.footnote.monospacedDigit()).frame(width: 64, alignment: .trailing)
+                    Text(verbatim: ExplanationFigures.label(value: item.value, decimals: decimals, unit: unit)).font(.footnote.monospacedDigit()).frame(width: numberWidth, alignment: .trailing)
                 }
                 .accessibilityElement(children: .combine)
             }

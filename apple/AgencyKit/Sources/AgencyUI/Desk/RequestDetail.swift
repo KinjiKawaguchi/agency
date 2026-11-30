@@ -26,6 +26,8 @@ struct RequestDetail: View {
     /// The explanation is not the one the owner was shown (the runtime replaced it while the request was open): it says so above the box, and what sends waits until
     /// the owner has read it.
     var isExplanationChanged = false
+    /// Whether the home node lists `richRequests`: an explanation is drawn only then, and `context` otherwise.
+    var showsExplanation = true
     var onReadExplanation: () -> Void = {}
     /// How the inbox is laid out: in a wide layout the parts of an explanation stand two to a row.
     var layout: InboxLayout = .phone
@@ -132,8 +134,8 @@ struct RequestDetail: View {
         VStack(alignment: .leading, spacing: 10) {
             who(post.who, at: post.at)
             // What the author wrote in parts, when the node served it; otherwise `context`, which says the same as text.
-            if let explanation = request.explanation {
-                ExplanationView(explanation: explanation, columns: layout.isSplit ? 2 : 1)
+            if showsExplanation, let explanation = request.explanation {
+                ExplanationView(explanation: explanation, author: post.who, columns: layout.isSplit ? 2 : 1)
             } else if !post.text.isEmpty {
                 Text(post.text).font(.body).wrapping()
             }

@@ -36,7 +36,12 @@ extension Ja {
         public static let explanationWhyNow = "なぜ今"
         public static let explanationIfNobodyDecides = "決めないと"
         public static let explanationTerms = "言葉"
-        public static let explanationCaution = "注意"
+        /// The heading of the author's caution: whose it is is said (the web's words, `explanation.caution`).
+        public static func explanationCaution(author: String) -> String { "\(author) の注意" }
+        /// The column the author recommends in a table, and which way the author says a change goes: said in words as well as in a colour.
+        public static let explanationRecommended = "起案者のおすすめ"
+        public static let explanationEffectBetter = "起案者は、良い変化としています。"
+        public static let explanationEffectWorse = "起案者は、悪い変化としています。"
         public static let explanationDone = "（済み）"
         public static let explanationTodo = "（これから）"
         /// A replaced explanation, shown before the owner decides on it.

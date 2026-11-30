@@ -74,6 +74,16 @@ public final class DeskStore {
     /// Why the last attempt to decide an item failed (it could not be signed or kept). The draft is kept.
     public private(set) var sendFailures: [String: String] = [:]
 
+    /// Whether the home node lists the capability `richRequests`: an explanation is drawn only from such a node, and a request is drawn from its `context`,
+    /// which says the same as plain text, otherwise (and until the node has said what it has).
+    public private(set) var listsRichRequests = false
+
+    /// What the node said of itself (`nil` while it has not): sets whether the explanations it serves are drawn.
+    public func nodeSaid(_ about: About?) { listsRichRequests = about?.has(.richRequests) ?? false }
+
+    /// The explanation of a request as far as the node lists the capability for it: none from a node that does not.
+    public func explanation(of item: DeskItem) -> Explanation? { listsRichRequests ? item.request.explanation : nil }
+
     /// Which replies of the requests the owner has seen: the inbox marks a request that has a new one.
     public let seen: InboxSeen
     /// Whether the owner is asked to confirm before a decision is signed and sent (a setting of this device).

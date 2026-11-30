@@ -26,7 +26,7 @@ struct RequestDetailScreen: View {
     /// The explanation is not the one the owner was shown: what sends waits, and the change is said.
     private var isHeld: Bool {
         guard let watch, let item = store.item(itemID) else { return false }
-        return watch.isHeld(now: item.request.explanation)
+        return watch.isHeld(now: store.explanation(of: item))
     }
 
     private enum ActiveSheet: Identifiable {
@@ -93,7 +93,7 @@ struct RequestDetailScreen: View {
             }
             .sheet(item: $sheet) { sheetContent($0) }
             // The box in the sheet is closed when the explanation is replaced under it, so that the notice, which is behind it, is seen.
-            .onChange(of: isHeld) { _, held in if held, case .box? = sheet { sheet = nil } }
+            .onChange(of: isHeld) { _, held in if held { sheet = nil } }
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -103,7 +103,7 @@ struct RequestDetailScreen: View {
     private func detail(_ item: DeskItem, showsAnswer: Bool, proxy: ScrollViewProxy) -> some View {
         RequestDetail(
             item: item, draft: store.draft(for: itemID), status: status, now: Date(), isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked,
-            isExplanationChanged: isHeld, onReadExplanation: { watch?.acknowledge(now: item.request.explanation) }, layout: layout, showsAnswer: showsAnswer,
+            isExplanationChanged: isHeld, showsExplanation: store.listsRichRequests, onReadExplanation: { watch?.acknowledge(now: store.explanation(of: item)) }, layout: layout, showsAnswer: showsAnswer,
             onText: { store.setText($0, for: itemID) },
             onPick: { store.toggleOption($0, for: itemID) },
             onDecide: { decide(item) },
@@ -113,7 +113,8 @@ struct RequestDetailScreen: View {
         // Looking at a request is seeing its replies; one that comes while it is open is seen too.
         .task(id: item.replyCount) { store.seen.markSeen(item) }
         // The explanation the owner is shown at this moment is the one decisions are made on, until the runtime replaces it.
-        .task(id: itemID) { if watch == nil { watch = ExplanationWatch(seeing: item.request.explanation) } }
+        // When the node says it lists `richRequests` the explanation appears, which is not a replacement: the baseline is taken again then.
+        .task(id: "\(itemID)|\(store.listsRichRequests)") { watch = ExplanationWatch(seeing: store.explanation(of: item)) }
     }
 
     /// The sheet that is up: the box to decide again, over the exchange, or the confirmation.
@@ -156,6 +157,8 @@ struct RequestDetailScreen: View {
             ConfirmSheet(
                 summary: ConfirmationSummary(item: item, reply: reply), skipsNext: $skipsNext,
                 onSend: {
+                    // An explanation that was replaced while the confirmation was up is not signed on: the sheet closes and the notice is what is left.
+                    guard !isHeld else { sheet = nil; return }
                     // The checkbox and the setting are one value: ticking it here turns the confirmation off, and the setting turns it back on.
                     if skipsNext { store.confirmation.set(isRequired: false) }
                     sheet = nil
@@ -198,6 +201,8 @@ struct RequestDetailScreen: View {
 
     /// Decides, and moves on at once to the next item: the node is told from the outbox.
     private func send(_ reply: DeskReply) async {
+        // Nothing is signed on an explanation the owner has not been shown, whichever way the signing was reached.
+        guard !isHeld else { return }
         let pile = store.items
         await store.send(reply, for: itemID)
         if store.outbox.decidedItemIDs.contains(itemID) {

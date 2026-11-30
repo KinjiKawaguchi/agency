@@ -218,6 +218,7 @@ final class NativeSession {
         } catch {
             // Not registered until it has been read.
         }
+        desk.nodeSaid(nodeAbout)
     }
 
     /// The kinds of push the node sends, for the settings: a reply only when it lists `agentMessages`.
