@@ -150,3 +150,26 @@
     overscroll-behavior: contain;
   }
 }
+
+.settings-facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.settings-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+}
+
+.settings-facts dt {
+  color: var(--ink-3);
+}
+
+.settings-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
