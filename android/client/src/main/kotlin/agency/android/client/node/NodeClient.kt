@@ -28,9 +28,9 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
 
     /** Call only with the identity of a platform key whose hardware custody was checked. */
     fun requestHardwareDevice(label: String, identity: PairingIdentity): DeviceRequest {
-        requireNode(label.isNotBlank() && label.length <= 120 && label.none(Char::isISOControl), Failure.INVALID_INPUT)
+        val checkedLabel = deviceLabel(label)
         requireNode("deviceCustody" in about().capabilities, Failure.CUSTODY_UNSUPPORTED)
-        val body = wireJson.encodeToString(DeviceRequestInput(label, identity.publicKey, "hardware"))
+        val body = wireJson.encodeToString(DeviceRequestInput(checkedLabel, identity.publicKey, "hardware"))
         val first = writeDeviceRequest(body)
         val response = if (isStaleToken(first)) writeDeviceRequest(body) else first
         val request = decode<DeviceRequest>(accepted(response))

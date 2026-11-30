@@ -23,6 +23,7 @@ data class TeamSnapshot(
     val view: TeamView,
     val mine: List<String>,
     val waitingOnViewer: List<String>,
+    val source: SnapshotSource,
 )
 
 @Serializable

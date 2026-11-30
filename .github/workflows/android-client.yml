@@ -10,6 +10,7 @@ on:
       - 'android/gradlew*'
       - 'android/client/**'
       - 'testdata/client/**'
+      - 'testdata/label-hidden-chars.json'
   push:
     branches: [main]
     paths:
@@ -20,6 +21,7 @@ on:
       - 'android/gradlew*'
       - 'android/client/**'
       - 'testdata/client/**'
+      - 'testdata/label-hidden-chars.json'
   workflow_dispatch:
 
 permissions:

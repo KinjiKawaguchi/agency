@@ -22,12 +22,16 @@ and exercises it on a hosted 16 KB Android runtime.
   `mine` and `waitingOnViewer` come from the node. Missing required lists fail the
   read. An omitted optional thread or root-change list means none, as specified by
   the API. Any present `guest` field suppresses owner-only root changes.
+  Each snapshot retains its source kind, read times and refresh error alongside
+  the kept view. Unknown source kinds provide no assurance of freshness.
 - `requestHardwareDevice` takes public identity derived by the Rust facade from
   a key whose hardware custody the platform adapter has checked. It requires
   `deviceCustody`, sends `hardware`, and compares the returned key, id, code and
   custody. The exact stale write-token error permits one fresh-session retry;
   other failures do not. A request remains waiting until the selected org lists
   the key. Signing uses that membership's id, including an owner-chosen device id.
+  Device labels use the node's Unicode whitespace trimming, 1–80 code point limit
+  and hidden-character rules; invalid labels fail locally with a specific message.
 - The module neither obtains nor persists admission credentials. Production
   Android sign-in is separate from enrollment; it does not reuse Apple's app
   handoff. Tests use a disposable loopback fixture node and public pairing data.
