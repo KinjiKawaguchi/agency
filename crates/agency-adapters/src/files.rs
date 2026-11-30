@@ -93,6 +93,12 @@ impl DataDir {
         Self(root, Arc::default())
     }
 
+    /// A data directory whose org definitions are kept by `cache`, for a test to choose how files are told apart.
+    #[cfg(test)]
+    pub(crate) fn with_org_cache(root: PathBuf, cache: OrgCache) -> Self {
+        Self(root, Arc::new(cache))
+    }
+
     pub fn root(&self) -> &Path {
         &self.0
     }
@@ -308,9 +314,11 @@ impl OrgStore for DataDir {
         if doc.body.is_in_units() {
             self.raise_format(agency_core::data_format::UNITS)?;
         }
-        let history = self.org_version_path(&doc.body.org, doc.body.version);
+        let org = &doc.body.org;
+        crate::org_versions::refuse_older(&self.org_version_path(org, doc.body.version + 1), doc)?;
+        let history = self.org_version_path(org, doc.body.version);
         crate::org_versions::keep_version_once(&history, doc)?;
-        write_json(&self.org_path(&doc.body.org), doc)
+        self.1.write(org, || write_json(&self.org_path(org), doc))
     }
 
     fn lock_versions(&self, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>> {
