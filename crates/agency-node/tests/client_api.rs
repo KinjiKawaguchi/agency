@@ -310,10 +310,7 @@ async fn serves_the_web_client_with_its_token_and_headers() {
     }
     let script = get(&alice, "/assets/app.js").send().await.unwrap();
     // A built file carries it too, the shell the service worker keeps for offline among them.
-    assert_eq!(
-        script.headers()["permissions-policy"],
-        "microphone=(self)"
-    );
+    assert_eq!(script.headers()["permissions-policy"], "microphone=(self)");
     assert_eq!(
         script.headers()["content-type"],
         "text/javascript; charset=utf-8"
