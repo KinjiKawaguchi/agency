@@ -37,7 +37,7 @@ pub(super) const ROUTES: &[Route] = &[
         .owner_only(OWNER_ONLY)
         .for_local_agents(),
     Route::get(DIRECTORY).owner_only(OWNER_ONLY),
-    Route::post(CLOSE).owner_only(OWNER_ONLY),
+    Route::post(CLOSE).owner_only(OWNER_ONLY).for_local_agents(),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {

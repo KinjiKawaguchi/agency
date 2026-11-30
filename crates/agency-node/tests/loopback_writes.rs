@@ -142,6 +142,16 @@ async fn behind_access_an_agent_writes_over_loopback_and_the_owners_writes_stay_
     )
     .await;
     assert_eq!(status, 200, "{said}");
+    let (status, said) = local_post(
+        &running,
+        &format!("{tools}/close"),
+        json!({ "request": request }),
+    )
+    .await;
+    assert_eq!(
+        status, 409,
+        "let in, and refused by the runtime only because the request waits for the owner: {said}"
+    );
 
     let (status, said) = local_write(&running).await;
     assert_eq!(status, 403, "the owner's own write stays refused: {said}");

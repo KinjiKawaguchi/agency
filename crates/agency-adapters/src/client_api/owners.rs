@@ -187,6 +187,7 @@ mod tests {
             local,
             [
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/ask",
+                "POST /api/orgs/{org}/teams/{team}/agents/{name}/close",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/reply",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/talk-reply",
             ]
