@@ -40,6 +40,13 @@ pub(super) fn is_for_local_agents(method: &Method, path: &str) -> bool {
     })
 }
 
+/// Whether the route the router chose (`template`, as `MatchedPath` names it) is one declared for local agents.
+pub(super) fn declares_local_agents(method: &Method, template: &str) -> bool {
+    super::declared().any(|route| {
+        route.is_for_local_agents() && route.method == method.as_str() && route.path == template
+    })
+}
+
 /// The refusal for a request that is not the owner's, or none: the decision the guard applies.
 pub(super) fn refused(is_owner: bool, method: &Method, path: &str) -> Option<&'static str> {
     if is_owner {
