@@ -10,15 +10,23 @@ import type { FeatureContext, MockFeature, ResolvedSettings } from './feature.ts
 import { historyFeature } from './history.ts'
 import { membersFeature } from './members.ts'
 import { outcomesFeature } from './outcomes.ts'
+import { listedFeature } from './listed.ts'
+import { telemetryFeature } from './telemetry.ts'
+import { webPushFeature } from './webPush.ts'
 import { ticketsFeature } from './tickets.ts'
 import { usageFeature } from './usage.ts'
 
+/** What a node that ties a push registration to a device, and one that tells a team's node gone, say of themselves: the capabilities, which no route of its own goes with. */
+const pushDeviceFeature = listedFeature('pushDevice', 'pushDevice')
+const teamNodeNoticesFeature = listedFeature('teamNodeNotices', 'teamNodeNotices')
+
 /** The features, each with what it says of itself. */
-const FEATURES = [activityFeature, budgetFeature, chartFeature, conversationsFeature, evaluationFeature, historyFeature, membersFeature, outcomesFeature, ticketsFeature, usageFeature] as const
+const FEATURES = [activityFeature, budgetFeature, chartFeature, conversationsFeature, evaluationFeature, historyFeature, membersFeature, outcomesFeature, pushDeviceFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, usageFeature, webPushFeature] as const
 
 /** The options of every feature, as one object type (each module declares its own). */
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never
 type OptionsOf<F> = F extends MockFeature<infer Options> ? Options : never
+type ApiOf<F> = F extends MockFeature<object, object, infer Api> ? Api : never
 
 /** What each feature of the list takes of a node's options. */
 export type FeatureOptions = UnionToIntersection<OptionsOf<(typeof FEATURES)[number]>>
@@ -26,22 +34,32 @@ export type FeatureOptions = UnionToIntersection<OptionsOf<(typeof FEATURES)[num
 /** What an end-to-end test may ask of the node for the features: each feature says how it is asked for, in its own terms. */
 export type AskedOfFeatures = UnionToIntersection<(typeof FEATURES)[number] extends infer F ? (F extends { toQuery: (asked: infer Asked) => unknown } ? Asked : never) : never>
 
+/** What the features hand to a test, as one object (each module declares its own part). */
+export type FeatureApi = UnionToIntersection<ApiOf<(typeof FEATURES)[number]>>
+
 /** What the features of a list are for one node: the capabilities it lists, and the answer it gives to a request (nothing when no feature has the route). */
-export interface NodeFeatures {
+export interface NodeFeatures<Api extends object = object> {
   capabilities: readonly string[]
   answer: (request: Request, url: URL) => Promise<Response | undefined>
+  /** What the features hand to a test, put together. */
+  api: Api
 }
 
 /**
  * What a list of features says and does together: the one place that asks each of them. The mock node's list is `FEATURES`; a test may make one of its own to
  * show what one entry is enough for.
  */
-export function createRegistry<Options extends object, Asked extends object>(features: ReadonlyArray<MockFeature<Options, Asked>>) {
+export function createRegistry<Options extends object, Asked extends object, Api extends object = object>(features: ReadonlyArray<MockFeature<Options, Asked>>) {
   return {
     /** Starts the features for a node made with these options (each is asked once, so that one may keep what it needs between requests). */
-    start(options: Options, context: FeatureContext): NodeFeatures {
-      const started = features.map((feature) => ({ capability: typeof feature.capability === 'function' ? feature.capability(options) : feature.capability, answer: feature.select(options, context) }))
+    start(options: Options, context: FeatureContext): NodeFeatures<Api> {
+      const started = features.map((feature) => {
+        const selected = feature.select(options, context)
+        const hasApi = typeof selected === 'object' && selected !== null
+        return { capability: typeof feature.capability === 'function' ? feature.capability(options) : feature.capability, answer: hasApi ? selected.answer : selected, api: hasApi ? selected.api : {} }
+      })
       return {
+        api: Object.assign({}, ...started.map(({ api }) => api)) as Api,
         // A feature is a capability of the node when it has one to say and the node has the feature.
         capabilities: started.flatMap(({ capability, answer }) => (capability !== undefined && answer !== undefined ? [capability] : [])),
         // The answer of the first feature that has this request's route and is on, or nothing.
@@ -64,7 +82,7 @@ export function createRegistry<Options extends object, Asked extends object>(fea
   }
 }
 
-const registry = createRegistry<FeatureOptions, AskedOfFeatures>(FEATURES)
+const registry = createRegistry<FeatureOptions, AskedOfFeatures, FeatureApi>(FEATURES)
 
 export const startFeatures = registry.start
 export const optionsFromQuery = registry.optionsFromQuery

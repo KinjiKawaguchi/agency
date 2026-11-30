@@ -1,4 +1,5 @@
 import { addChangeFor, signChange } from '../device/changes'
+import { removeChangeFor } from '../device/removal'
 import { deviceKeyOf, generateKeyPair, type DeviceKey } from '../device/deviceKey'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from '../device/envelope'
 import { createApiClient } from '../api/client'
@@ -106,5 +107,23 @@ describe('the mock node’s device routes', () => {
     const reply = await node.handle(new Request('http://mock.local/api/devices/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }))
     expect(reply.status).toBe(403)
     expect(MOCK_TOKEN).not.toBe('')
+  })
+
+  it('drops the registrations that name a device when the node ties registrations to devices and that device is removed, and keeps them when it does not', async () => {
+    for (const pushDevice of [true, false]) {
+      const node = createMockNode({ webPush: true, pushDevice })
+      const api = createApiClient((request) => node.handle(request))
+      const first = await deviceKeyOf(await generateKeyPair())
+      const asked = await api.requestDevice({ label: 'First', publicKey: first.publicKey })
+      node.addDeviceFromTerminal(asked.pairingCode)
+      const second = await deviceKeyOf(await generateKeyPair())
+      const phone = await api.requestDevice({ label: 'Phone', publicKey: second.publicKey })
+      await api.submitDeviceChange(await signChange(first, asked.deviceId, addChangeFor(phone, 'acme', 'alice', new Date())))
+      // A node that does not tie registrations refuses the field, so it is registered without one and nothing is tied.
+      await api.registerPushSubscription({ endpoint: 'https://push.example.com/a', p256dh: 'P'.repeat(87), auth: 'A'.repeat(22), label: 'Phone', ...(pushDevice ? { device: phone.deviceId } : {}) })
+      expect(node.pushSubscriptions()).toHaveLength(1)
+      await api.submitDeviceChange(await signChange(first, asked.deviceId, removeChangeFor('acme', 'alice', phone.deviceId, new Date())))
+      expect(node.pushSubscriptions(), `pushDevice ${pushDevice}`).toHaveLength(pushDevice ? 0 : 1)
+    }
   })
 })
