@@ -22,3 +22,9 @@ export const InboxKindGroups: Readonly<Record<RequestKind, Exclude<ListKind, 'si
 
 /** The group of a request's kind; a kind that a newer node sends and this client does not know is asked to be decided, as the iPhone does. */
 export const listKindOf = (kind: RequestKind): Exclude<ListKind, 'sign'> => (Object.hasOwn(InboxKindGroups, kind) ? InboxKindGroups[kind] : 'decision')
+
+/**
+ * Whether an open request names its kind (needs a decision, a question) above its title. The owner has not settled the labels, so this is the one place that
+ * turns them on or off.
+ */
+export const SHOW_KIND_ON_ITEM = true

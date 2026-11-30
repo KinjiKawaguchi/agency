@@ -21,31 +21,33 @@ test.afterEach(async ({ page }) => {
   expect(errors()).toEqual([])
 })
 
-test('the first screen without a device leads to adding it, and the document opens below the list', async ({ page, request }) => {
+test('the first screen without a device leads to adding it, and is the list, with the open request a screen of its own', async ({ page, request }) => {
   await resetNode(request)
   await page.goto('/desk')
   const notice = page.locator('.device-notice')
   await expect(notice).toContainText('This device is not added yet. To decide or comment, it has to be added.')
   await expect(notice.getByRole('link', { name: 'Add this device' })).toBeVisible()
 
-  // The open document comes below the inbox's list, which holds the recent decisions too.
+  // On a phone the first screen is the list; the open request is a screen of its own.
   await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
-  const paper = await page.getByRole('article').boundingBox()
-  const first = await page.locator('.inbox').getByRole('option').first().boundingBox()
-  expect(first?.y).toBeLessThan(paper?.y ?? 0)
+  await expect(page.getByRole('article')).toBeHidden()
 
   await notice.getByRole('link', { name: 'Add this device' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible()
   await expect(page.locator('.device-notice')).toHaveCount(0)
 })
 
-test('opening a document from the pile brings it into view', async ({ page, request }) => {
+test('opening a request from the list is a screen of its own, with a way back', async ({ page, request }) => {
   await resetNode(request)
   await page.goto('/desk')
-  await expect(page.getByRole('article')).toBeVisible()
+  await expect(page.getByRole('article')).toBeHidden()
   await page.getByRole('option', { name: /Which database should the app use in production/ }).click()
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText('Which database should the app use in production?')
-  await expect.poll(async () => (await page.getByRole('article').boundingBox())?.y ?? 9999, { timeout: 5000 }).toBeLessThan(200)
+  await expect(page.locator('.inbox').getByRole('option').first()).toBeHidden()
+  await expect.poll(async () => (await page.getByRole('article').boundingBox())?.y ?? 9999, { timeout: 5000 }).toBeLessThan(400)
+  await page.getByRole('button', { name: 'Inbox' }).click()
+  await expect(page.getByRole('article')).toBeHidden()
+  await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
 })
 
 test('a person who holds a lot of work stays inside the page, folded and unfolded', async ({ page, request }) => {

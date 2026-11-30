@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, stickingOut, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, showFirstRequest, stickingOut, trackErrors } from './helpers'
 
 // What a phone gets: no page that scrolls sideways at the widths of small and large phones, and no
 // advice about keys that a touch screen does not have.
 const WIDTHS = [375, 430] as const
 
 const ROUTES = [
-  { path: '/desk', ready: 'article.paper' },
+  { path: '/desk', ready: '.inbox-card' },
   { path: '/overview', ready: 'article.ov-team' },
   { path: '/people', ready: 'article.mate' },
   // With several orgs, /org draws every org in one chart; one org's own chart has its agents.
@@ -52,7 +52,7 @@ test('a document opened from the pile stays inside the page, with its options an
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/desk')
   await page.getByRole('option', { name: /Which database should the app use in production/ }).click()
-  await page.locator('label.choice').first().click()
+  await page.locator('label.inbox-option').first().click()
   await page.getByRole('textbox').first().fill('x'.repeat(200))
   expect(await pageScrollsSideways(page)).toBe(false)
   expect(await stickingOut(page)).toEqual([])
@@ -62,11 +62,11 @@ test('the desk does not tell a touch screen about keys', async ({ page, request 
   await page.setViewportSize({ width: 390, height: 844 })
   await enrolBrowser(page, request)
   await page.goto('/desk')
-  await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible()
+  await showFirstRequest(page)
+  await expect(page.getByRole('button', { name: 'Decide', exact: true })).toBeVisible()
   expect(await page.evaluate(() => matchMedia('(hover: none) and (pointer: coarse)').matches)).toBe(true)
-  await expect(page.locator('.hint')).toHaveCount(1)
-  await expect(page.locator('.hint')).toBeHidden()
-  await expect(page.locator('.kbd').first()).toBeHidden()
+  await expect(page.locator('.inbox-keys')).toHaveCount(1)
+  await expect(page.locator('.inbox-keys')).toBeHidden()
 })
 
 test.describe('with a keyboard', () => {
@@ -75,8 +75,8 @@ test.describe('with a keyboard', () => {
   test('the desk still advises the keys', async ({ page, request }) => {
     await enrolBrowser(page, request)
     await page.goto('/desk')
-    await expect(page.locator('.hint')).toBeVisible()
-    await expect(page.getByText('number keys pick an option')).toBeVisible()
+    await expect(page.locator('.inbox-keys')).toBeVisible()
+    await expect(page.getByText(/Choose an option with a number key/)).toBeVisible()
   })
 })
 
@@ -108,3 +108,26 @@ for (const route of ROUTES) {
     expect(await pageScrollsSideways(page)).toBe(false)
   })
 }
+
+test('the open request holds a long id or path that cannot break, at 375px, with the bar and the sheet over it', async ({ page, request }) => {
+  await enrolBrowser(page, request)
+  // A short window, so that the posts reach past the box and the bar is drawn.
+  await page.setViewportSize({ width: 375, height: 380 })
+  await page.goto('/desk')
+  await showFirstRequest(page)
+  await page.evaluate(() => {
+    for (const element of Array.from(document.querySelectorAll('main *'))) {
+      if (element.children.length === 0 && (element.textContent ?? '').trim() !== '' && element.closest('select, option, button, table, textarea, input, label') === null) element.textContent = `${element.textContent} ${'x'.repeat(70)}`
+    }
+  })
+  expect(await stickingOut(page)).toEqual([])
+  expect(await pageScrollsSideways(page)).toBe(false)
+  // Scrolled past the box, the bar is there, and it opens the box over the posts.
+  await page.mouse.wheel(0, 2000)
+  const bar = page.getByRole('group', { name: 'Decide or comment' })
+  await expect(bar).toBeVisible()
+  expect(await pageScrollsSideways(page)).toBe(false)
+  await bar.getByRole('button').first().click()
+  await expect(page.getByRole('dialog', { name: 'Decide' })).toBeVisible()
+  expect(await pageScrollsSideways(page)).toBe(false)
+})

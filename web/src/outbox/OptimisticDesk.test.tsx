@@ -33,7 +33,7 @@ function clientWith(node: ReturnType<typeof createMockNode>, answer: (attempt: n
 
 async function approve(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-  await user.click(screen.getByRole('button', { name: 'Approve with “Approve”' }))
+  await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 }
 
 describe('deciding without waiting for the node', () => {
@@ -102,8 +102,8 @@ describe('deciding without waiting for the node', () => {
     const { client } = clientWith(node, () => json(409, { error: 'the team’s node refused: That request is not open.' }))
     renderApp({ node, client, enrolled: true })
     await user.click(await screen.findByRole('radio', { name: /Reject/ }))
-    await user.type(screen.getByRole('textbox', { name: /^Notes/ }), 'Not now.')
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not now.')
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     const region = await screen.findByRole('region', { name: TRAY })
     expect(await within(region).findByText('Not sent: the team’s node refused: That request is not open.')).toBeInTheDocument()
     // The request stays off the pile while the failure is in the tray.
@@ -115,7 +115,7 @@ describe('deciding without waiting for the node', () => {
     expect(await pile.findByText(PROPOSAL)).toBeInTheDocument()
     await user.click(await pile.findByText(PROPOSAL))
     expect(await screen.findByRole('radio', { name: /Reject/ })).toBeChecked()
-    expect(screen.getByRole('textbox', { name: /^Notes/ })).toHaveValue('Not now.')
+    expect(screen.getByRole('textbox', { name: /^Comment/ })).toHaveValue('Not now.')
     expect(node.decisions()).toHaveLength(0)
   })
 
@@ -164,8 +164,8 @@ describe('deciding without waiting for the node', () => {
     const { client } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
     renderApp({ node, client, enrolled: true })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.type(screen.getByRole('textbox', { name: /^Notes/ }), 'Go.')
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Go.')
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await screen.findByRole('region', { name: TRAY })
     expect(draftOf(loadDrafts(), 'acme:app:r-20261124-113000-c3d4')).toEqual({ text: '', choice: null })
   })
@@ -177,7 +177,7 @@ describe('deciding without waiting for the node', () => {
     await user.click(await pile.findByText(PENDING))
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Drop it.')
-    await user.click(screen.getByRole('button', { name: 'Send decision' }))
+    await user.click(screen.getByRole('button', { name: 'Decide' }))
     expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
   })
 

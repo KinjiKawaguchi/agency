@@ -14,7 +14,7 @@ const VIEWPORTS = [
 const THEMES = ['light', 'dark'] as const
 
 const SCREENS = [
-  { name: 'desk', path: '/desk', ready: 'article.paper' },
+  { name: 'desk', path: '/desk', ready: '.inbox-card' },
   { name: 'overview', path: '/overview', ready: 'article.ov-team' },
   { name: 'people', path: '/people', ready: 'article.mate' },
   { name: 'org', path: '/org', ready: '.orgchart .oc-node.agent' },
