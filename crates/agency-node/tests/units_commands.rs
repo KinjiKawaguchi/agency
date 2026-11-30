@@ -115,6 +115,7 @@ async fn units_nest_have_heads_and_are_removed_only_when_they_hold_nothing() {
         label: Some("Design".into()),
         head: Some(None),
         parent: Some(None),
+        ..UnitChange::default()
     };
     units::change(node, &acme(), &id("studio"), change).unwrap();
     let body = current(&alice).body;

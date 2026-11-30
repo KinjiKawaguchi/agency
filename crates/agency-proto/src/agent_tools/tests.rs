@@ -1,0 +1,156 @@
+use super::*;
+use crate::runtime::{RuntimeCall, RuntimeRequest};
+use serde_json::json;
+
+fn question(title: &str) -> Ask {
+    Ask {
+        to: None,
+        kind: AskKind::Question,
+        title: title.into(),
+        context: "Why it matters.\nTwo lines.".into(),
+        document: None,
+        options: vec![],
+        issue: None,
+        blocks: vec![],
+    }
+}
+
+fn option(key: &str) -> AskOption {
+    AskOption {
+        key: key.into(),
+        text: format!("Option {key}"),
+        is_recommended: false,
+        detail: None,
+    }
+}
+
+#[test]
+fn a_question_within_the_limits_passes_and_each_limit_is_the_harness_one() {
+    assert_eq!(question("May I merge?").check(), Ok(()));
+    assert!(question(&"x".repeat(limits::TITLE)).check().is_ok());
+    assert!(question(&"x".repeat(limits::TITLE + 1)).check().is_err());
+    let mut long = question("t");
+    long.context = "x".repeat(limits::CONTEXT + 1);
+    assert!(long.check().is_err());
+    let mut document = question("t");
+    document.document = Some("x".repeat(limits::DOCUMENT + 1));
+    assert!(document.check().is_err());
+    assert!(question("  ").check().is_err(), "a title is never empty");
+}
+
+#[test]
+fn a_proposal_offers_two_to_eight_options_of_distinct_keys() {
+    let mut proposal = question("Which one?");
+    proposal.kind = AskKind::Proposal;
+    proposal.options = vec![option("a")];
+    assert!(proposal.check().unwrap_err().contains("at least 2"));
+    proposal.options.push(option("b"));
+    assert_eq!(proposal.check(), Ok(()));
+    proposal.options.push(option("b"));
+    assert!(proposal.check().unwrap_err().contains("same key"));
+    proposal.options = (0..=limits::OPTIONS)
+        .map(|n| option(&n.to_string()))
+        .collect();
+    assert!(proposal.check().is_err());
+    let mut long_key = option(&"k".repeat(limits::KEY + 1));
+    long_key.detail = Some("d".into());
+    proposal.options = vec![long_key, option("b")];
+    assert!(proposal.check().is_err());
+}
+
+#[test]
+fn a_hidden_character_is_refused_and_a_line_break_only_where_text_has_lines() {
+    assert!(question("right\u{202E}left").check().is_err());
+    assert!(
+        question("two\nlines").check().is_err(),
+        "a title is one line"
+    );
+    let mut hidden = question("t");
+    hidden.context = "zero\u{200B}width".into();
+    assert!(hidden.check().is_err());
+    let reply = AgentReply {
+        request: "r-1".into(),
+        text: "Done.\n\tAs asked.".into(),
+    };
+    assert_eq!(reply.check(), Ok(()));
+    let bell = AgentReply {
+        request: "r-1".into(),
+        text: "ring\u{7}".into(),
+    };
+    assert!(bell.check().is_err());
+}
+
+#[test]
+fn issue_is_a_repo_and_a_number_and_blocks_are_at_most_twenty_short_names() {
+    for good in ["agency#12", "acme/app#7", "a.b_c-d#1"] {
+        assert!(is_issue_label(good), "{good}");
+    }
+    for bad in [
+        "agency",
+        "#12",
+        "agency#",
+        "agency#x1",
+        "a/b/c#1",
+        "a b#1",
+        "acme/#1",
+    ] {
+        assert!(!is_issue_label(bad), "{bad}");
+    }
+    let mut ask = question("t");
+    ask.issue = Some("agency".into());
+    assert!(ask.check().is_err());
+    ask.issue = Some("agency#1167".into());
+    ask.blocks = vec!["x".repeat(limits::BLOCK)];
+    assert_eq!(ask.check(), Ok(()));
+    ask.blocks = vec!["x".repeat(limits::BLOCK + 1)];
+    assert!(ask.check().is_err());
+    ask.blocks = vec!["x".into(); limits::BLOCKS + 1];
+    assert!(ask.check().is_err());
+}
+
+#[test]
+fn replies_are_one_to_four_thousand_characters() {
+    let answer = |text: &str| AgentTalkReply {
+        in_reply_to: EnvelopeId::from_bytes([0xaa; 16]),
+        text: text.into(),
+    };
+    assert!(answer("").check().is_err());
+    assert!(answer(&"x".repeat(limits::TEXT)).check().is_ok());
+    assert!(answer(&"x".repeat(limits::TEXT + 1)).check().is_err());
+}
+
+#[test]
+fn the_ops_are_written_as_the_harness_reads_them() {
+    let mut ask = question("May I merge?");
+    ask.issue = Some("agency#1".into());
+    let call = RuntimeRequest::new(
+        Id::parse("acme").unwrap(),
+        Id::parse("app").unwrap(),
+        RuntimeCall::Ask {
+            from: "backend".into(),
+            ask,
+        },
+    );
+    assert_eq!(
+        serde_json::to_value(&call).unwrap(),
+        json!({
+            "runtime": "agency-runtime/1", "org": "acme", "team": "app", "op": "ask",
+            "from": "backend", "kind": "question", "title": "May I merge?",
+            "context": "Why it matters.\nTwo lines.", "options": [], "issue": "agency#1"
+        })
+    );
+    let id = EnvelopeId::from_bytes([0xbb; 16]);
+    let talk = RuntimeCall::TalkReply {
+        in_reply_to: id,
+        from: "backend".into(),
+        text: "Yes.".into(),
+    };
+    assert_eq!(
+        serde_json::to_value(&talk).unwrap(),
+        json!({ "op": "talkReply", "inReplyTo": "b".repeat(32), "from": "backend", "text": "Yes." })
+    );
+    let held: TalkReplied = serde_json::from_value(json!({ "held": true })).unwrap();
+    assert!(held.held);
+    let plain: TalkReplied = serde_json::from_value(json!({})).unwrap();
+    assert!(!plain.held);
+}

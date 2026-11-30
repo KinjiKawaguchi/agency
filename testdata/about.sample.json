@@ -18,6 +18,7 @@
   "capabilities": [
     "activity",
     "agentMessages",
+    "agentTools",
     "appliedDecisions",
     "budget",
     "claimLinks",

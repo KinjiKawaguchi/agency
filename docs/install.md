@@ -639,7 +639,7 @@ It is refused, with the reason, when a department and a team share an id (there 
 
 Once the org is in units:
 
-- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` adds a unit that no harness runs, `unit-set` changes its `--label`, `--parent` (or `--no-parent`) and `--head` (or `--no-head`), and `unit-remove` removes one that holds nothing. Units nest at most 16 deep and an org has at most 200 of them; the refusal names the limit.
+- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` adds a unit that no harness runs, `unit-set` changes its `--label`, `--parent` (or `--no-parent`) and `--head` (or `--no-head`), and `unit-remove` removes one that holds nothing. `unit-set --node https://agency.example.com` makes a unit a team, run by the harness of the node at that origin, and `--no-node` makes it no team. The root's node reads that node first, as `team-add` does. A node that has the team in the `teams` of its `config.json` serves it from that version on. A team that is on a node already moves with `team-move`, and a team with a plan keeps its place until `team-plan --none` clears the plan. As with `team-remove`, `--no-node` (and `node: null`) is refused while this node's `config.json` still runs the team: take it out of `teams` first. Units nest at most 16 deep and an org has at most 200 of them; the refusal names the limit.
 - `agent-add --org acme --agent app-lead --label "App lead" [--unit app]`, `agent-set` and `agent-remove` change the org's AI agents. An agent has no key, no account and no devices: it signs and answers nothing. One that heads a unit or the org is kept until another head is named.
 - `org-head --org acme --head alice` names the org's head, and `--none` leaves it to the root's person.
 - A head is a person or an agent of the org. It decides nothing: it shows who reports to whom on the org chart.
@@ -651,11 +651,11 @@ Once the org is in units:
   - On the member's own node, `unit-key-create --org acme --unit dev` makes the key and prints its public key, for `unit-key-set` on the root's node. It is kept as a root key is, and the prompt names the change each time, removals always. In the keychain (`rootKeys: keychain`) each signature asks for your presence. In files it signs without asking, whenever a program of your OS user asks, so the command says so, and on a system other than Linux it refuses unless you set `AGENCY_UNIT_KEYS_IN_FILES=1`.
   - `unit-apply --org acme --unit dev --file changes.json` then signs a list of changes below `dev` with that key, in the same file format as `org-apply`, and sends it to the root's node. The root's node marks it and sends it out, with no root key and no prompt on its side. If the root's node has a newer version, your node takes it and signs the change again once. A root's node of an older release answers that it does not take it.
 - `dept-add`, `dept-set`, `dept-remove`, `team-add`, `team-dept`, `team-set`, `team-move`, `team-plan` and `team-remove` keep working on both shapes. In units a team may be put under another team (`team-dept --dept <a team's id>`).
-- `org-apply --org acme --file changes.json` applies a list of changes as one version, for a later reorganization: all of it or nothing, so one change the org refuses writes nothing. The file is JSON; a field you leave out stays as it is, and `null` clears it (a new unit or agent needs its `label`; a unit that a harness runs can change its label, parent and head, and `team-move` says where it runs):
+- `org-apply --org acme --file changes.json` applies a list of changes as one version, for a later reorganization: all of it or nothing, so one change the org refuses writes nothing. The file is JSON; a field you leave out stays as it is, and `null` clears it (a new unit or agent needs its `label`; a unit's `node` makes it a team run by that node, as `unit-set --node` does, and `null` makes it no team; `team-move` moves a team that is on a node already):
 
   ```json
   {
-    "units": [ { "id": "studio", "label": "Studio", "parent": "product", "head": "alice" } ],
+    "units": [ { "id": "studio", "label": "Studio", "parent": "product", "head": "alice", "node": "https://agency.example.com" } ],
     "agents": [ { "id": "planner", "label": "Planner", "unit": "studio" } ],
     "head": "alice",
     "remove": { "units": [], "agents": [] }
@@ -848,6 +848,27 @@ Set up the harness by its own instructions. What the node needs from it:
 While it runs, the node asks the runtime for the team's view every 30 seconds and each time a page reads the team, so `view` should be cheap.
 
 To write to the team's agents from the app, see [Talking to a team's agents](talk.md): which device can write, and how to turn it on for a team and off again.
+
+### Agents' tools: `agency mcp`
+
+An agent of a team on this node can ask you things, read your answers, and answer your messages through Agency itself, with `agency mcp`, an MCP server over stdio. The harness writes it into each agent's MCP configuration, with that agent's own name:
+
+```json
+{ "mcpServers": { "agency": { "command": "agency", "args": ["mcp", "--org", "acme", "--team", "app", "--as", "backend"] } } }
+```
+
+- **The tools.**
+  - `ask_owner`: a question or a proposal to you, or to the person that `to` names.
+  - `my_requests`: its requests, with your answers in their threads, and your messages to it.
+  - `reply`: a reply in the thread of its own request.
+  - `directory`: whom to ask about what.
+  - `talk_reply`: an answer to your message.
+
+  A request it files is in your inbox on the web and on the phone like any other.
+- **The harness.** The node makes the writes through the team's runtime, which must list `ask`, `reply` and `talkReply` in `describe`. Until it does, the tools say the harness does not take them yet.
+- **This machine only.** It calls the node over loopback, where every process of this machine is you, the node's owner. So `--as` names the agent and is not a password. The node keeps agents apart from each other's requests and messages, but it does not keep a process of this machine away from your own routes. Run here only agents you would let act as you.
+- **Not where local clients are refused.** A node with `"localClients": false` (see above) refuses `agency mcp`: the agents on such a machine wait for keys of their own, a later step.
+- The node must be running, and of a release that lists `agentTools`.
 
 ### Before messages to a team's agents are turned on
 

@@ -1,11 +1,11 @@
 //! The entries of a data directory that releases after v0.3.0 write (`own-origins.json`, `push-retries.json`,
-//! `runtime-releases.json`, `about/`, and `format`, which opening the node reads): what the node reads of each is
+//! `runtime-releases.json`, `about/`, `audit/`, and `format`, which opening the node reads): what the node reads of each is
 //! compared with what is on disk, field by field, so that a reader that returns something else of the same size
 //! fails. What a snapshot cannot hold (a retry, a runtime release that says its version) is written by hand as
 //! the release's types write it.
-use super::{damaged_in, id, json_files, parse_file, rewrite, stem};
+use super::{damaged_in, file_name, id, json_files, parse_file, rewrite, sorted_entries, stem};
 use agency_adapters::files::DataDir;
-use agency_core::ports::{AboutStore, OwnOriginStore, PushStore};
+use agency_core::ports::{AboutStore, AuditStore, OwnOriginStore, PushStore};
 use agency_core::push_retries::Destination;
 use serde_json::Value;
 use std::path::Path;
@@ -15,7 +15,59 @@ pub(super) fn check(store: &DataDir, data: &Path) -> Result<(), String> {
     check_own_origins(store, data)?;
     check_push_retries(store, data)?;
     check_runtime_releases(store, data)?;
-    check_peer_abouts(store, data)
+    check_peer_abouts(store, data)?;
+    check_audit(store, data)
+}
+
+/// The most days a node keeps of its record (`audit.keepDays`), so that the check reads every line kept.
+const KEEP_ALL_DAYS: u32 = 3650;
+
+/// `audit/<org>/<team>/<day>.jsonl`: for each team the node reads every line on disk, in order, field for field.
+/// It reads them as of the end of the newest day kept, so that no line is past `KEEP_ALL_DAYS`.
+fn check_audit(store: &dyn AuditStore, data: &Path) -> Result<(), String> {
+    let audit = data.join("audit");
+    if !audit.exists() {
+        return Ok(());
+    }
+    for org_dir in sorted_entries(&audit) {
+        let org = id(&file_name(&org_dir))?;
+        for team_dir in sorted_entries(&org_dir) {
+            let team = id(&file_name(&team_dir))?;
+            let (written, newest_day) = audit_lines(&team_dir)?;
+            let now = format!("{newest_day}T23:59:59Z");
+            let read: Vec<Value> = store
+                .applied_lines(&org, &team, KEEP_ALL_DAYS, &now)
+                .iter()
+                .map(|line| serde_json::to_value(line).unwrap())
+                .collect();
+            if read != written {
+                return Err(format!(
+                    "audit/{org}/{team} holds {} lines and the node reads {}, or reads them differently",
+                    written.len(),
+                    read.len()
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The lines of a team's day files, oldest day first, and the newest day.
+fn audit_lines(team_dir: &Path) -> Result<(Vec<Value>, String), String> {
+    let mut lines = Vec::new();
+    let mut newest_day = String::new();
+    for path in sorted_entries(team_dir) {
+        let name = file_name(&path);
+        let day = name
+            .strip_suffix(".jsonl")
+            .ok_or_else(|| format!("{} is not a day of the record", path.display()))?;
+        newest_day = day.to_owned();
+        let text = std::fs::read_to_string(&path).map_err(|error| format!("{name}: {error}"))?;
+        for line in text.lines() {
+            lines.push(serde_json::from_str(line).map_err(|error| format!("{name}: {error}"))?);
+        }
+    }
+    Ok((lines, newest_day))
 }
 
 /// `own-origins.json`: the origins the node reads are those on disk, in the same order.
@@ -240,4 +292,67 @@ fn a_runtime_release_v0_4_0_wrote_with_its_version_is_read() {
         });
     });
     assert_eq!(result, Ok(1));
+}
+
+/// The day file of v0.7.0's record of applied decisions, in a copy of its snapshot.
+fn audit_day(data: &Path) -> std::path::PathBuf {
+    data.join("audit/acme/app/2026-11-30.jsonl")
+}
+
+#[test]
+fn an_audit_line_the_node_cannot_read_fails() {
+    let error = damaged_in("v0.7.0", "alice", |data| {
+        let text = std::fs::read_to_string(audit_day(data)).unwrap();
+        let mut line: Value = serde_json::from_str(text.trim()).unwrap();
+        line["kind"] = Value::from(7);
+        std::fs::write(audit_day(data), format!("{line}\n")).unwrap();
+    })
+    .unwrap_err();
+    assert!(
+        error.contains("audit/acme/app holds 1 lines and the node reads 0"),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_audit_line_the_node_reads_differently_fails() {
+    let error = damaged_in("v0.7.0", "alice", |data| {
+        let text = std::fs::read_to_string(audit_day(data)).unwrap();
+        let mut line: Value = serde_json::from_str(text.trim()).unwrap();
+        line["a member the node does not know"] = Value::from(1);
+        std::fs::write(audit_day(data), format!("{line}\n")).unwrap();
+    })
+    .unwrap_err();
+    assert!(
+        error.contains(
+            "audit/acme/app holds 1 lines and the node reads 1, or reads them differently"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_earlier_day_of_the_record_is_read_with_the_newest() {
+    let decisions = damaged_in("v0.7.0", "alice", |data| {
+        let text = std::fs::read_to_string(audit_day(data)).unwrap();
+        let mut line: Value = serde_json::from_str(text.trim()).unwrap();
+        line["id"] = Value::from("9aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        line["appliedAt"] = Value::from("2026-11-29T08:00:00Z");
+        std::fs::write(
+            data.join("audit/acme/app/2026-11-29.jsonl"),
+            format!("{line}\n"),
+        )
+        .unwrap();
+    })
+    .unwrap();
+    assert_eq!(decisions, 1, "the decision log is the same as before");
+}
+
+#[test]
+fn a_file_in_the_record_that_is_not_a_day_fails() {
+    let error = damaged_in("v0.7.0", "alice", |data| {
+        std::fs::write(data.join("audit/acme/app/notes.txt"), "x").unwrap();
+    })
+    .unwrap_err();
+    assert!(error.contains("is not a day of the record"), "{error}");
 }
