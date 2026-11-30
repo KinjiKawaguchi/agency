@@ -12,6 +12,7 @@ pub use funding::{FundingConfig, Tool, UsageCollector};
 pub use push::{PushConfig, WebPushConfig};
 pub use teams::{Account, HostedTeam, RuntimeCommand};
 
+use crate::audit_config::AuditConfig;
 use crate::federation_config::FederationConfig;
 use crate::logging_config::LoggingConfig;
 use crate::metrics_config::MetricsConfig;
@@ -76,6 +77,10 @@ pub struct NodeConfig {
     /// The node's log: its level, and when its files are rotated and deleted.
     #[serde(default, skip_serializing_if = "LoggingConfig::is_default")]
     pub logging: LoggingConfig,
+    /// The lasting record of the decisions this node applied to its teams: how long it is kept, and whether it holds
+    /// what was said.
+    #[serde(default, skip_serializing_if = "AuditConfig::is_default")]
+    pub audit: AuditConfig,
     /// The node's measurements: the objectives its operator sets for how fast a group of routes should answer.
     #[serde(default, skip_serializing_if = "MetricsConfig::is_default")]
     pub metrics: MetricsConfig,
@@ -161,6 +166,7 @@ impl NodeConfig {
             hide_titles: false,
             home_nodes: vec![],
             logging: LoggingConfig::default(),
+            audit: AuditConfig::default(),
             metrics: MetricsConfig::default(),
             outcomes: OutcomesConfig::default(),
             root_keys: RootKeyStore::Files,

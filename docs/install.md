@@ -703,6 +703,28 @@ curl -s http://127.0.0.1:4400/metrics            # the text a Prometheus scrape 
 - It is the owner's alone: the direct local request, or Access signed in as the owner. Another person Access lets in gets 403. `/metrics` is read only on the node's own machine, so a Prometheus scrapes it there (not through the tunnel).
 - Nothing is recorded in the data directory by a command that is not `serve`. A node that cannot write its directory keeps what it has in memory and tries again.
 
+### The decision record
+
+A team's node keeps a lasting record of the decisions it applied to the team, so that "who decided this request, from which device, and when" has an answer after the week in which a copy of a decision is still refused. Nothing is set up: the node writes it as it applies decisions, under `audit/<org>/<team>/` in its data directory (one file for each UTC day, only appended), and only its account can read it. Read it on the node:
+
+```sh
+agency decisions --org acme --team app --since 2026-11-01T00:00:00Z
+agency decisions --org acme --team app --json | jq 'select(.member == "bob")'
+```
+
+A line says when the decision was applied, its kind, the request or ticket, the member, the device that signed it, and the seat or external party it answered for. It does not say what was decided: the text and the choice are kept only if you turn that on. Set it in `config.json`, then restart the node. Both fields are optional, and a value out of range stops the node at start and says which:
+
+```json
+"audit": { "keepDays": 365, "keepText": false }
+```
+
+| Field | Meaning | Allowed | Default |
+|---|---|---|---|
+| `keepDays` | How long a day's lines are kept; an older day's file is deleted whole when the next line is written | 1 to 3650 | 365 |
+| `keepText` | Whether a line also holds the decision's text and choice | `true`, `false` | `false` |
+
+If a line cannot be written (a full disk), the decision still stands and the log says so (`agency logs --event audit`); that line is missing from the record. The record is only on the node that runs the team: it does not hold the decisions of a team on another node.
+
 ### The log
 
 While it runs, the node writes what it has to say to `~/.agency/logs/node.jsonl`, one JSON object on each line:

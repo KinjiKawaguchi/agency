@@ -9,6 +9,7 @@ use crate::outbox::Parcel;
 use crate::peer_about::PeerAbout;
 use crate::views::Replica;
 use crate::web_push::WebSubscription;
+use agency_proto::applied_decisions::AppliedDecision;
 use agency_proto::client::PushToken;
 use agency_proto::observation::Observation;
 use agency_proto::org::SignedOrg;
@@ -133,6 +134,23 @@ pub trait OutboxStore {
     fn refuse_parcel(&self, parcel: &Parcel) -> Result<()>;
     /// Parcels the receiver refused.
     fn refused_parcels(&self) -> Vec<Parcel>;
+}
+
+/// The lasting record of the decisions this node applied to the teams it runs (`applied_decisions`): appended
+/// and never rewritten, one file for each day of each team.
+pub trait AuditStore {
+    /// Appends `line` to the file of the day it was applied, and drops the files of the team's days older than
+    /// `keep_days` days before `now`.
+    fn append_applied(
+        &self,
+        org: &Id,
+        team: &Id,
+        line: &AppliedDecision,
+        keep_days: u32,
+        now: &str,
+    ) -> Result<()>;
+    /// Every line kept for a team, oldest first. A line that cannot be read is left out.
+    fn applied_lines(&self, org: &Id, team: &Id) -> Vec<AppliedDecision>;
 }
 
 /// The decisions this node's account made, oldest first in storage.
@@ -289,6 +307,7 @@ pub trait Store:
     + ClientsSeenStore
     + OwnOriginStore
     + GuestStore
+    + AuditStore
     + Send
     + Sync
 {
@@ -314,6 +333,7 @@ impl<
             + ClientsSeenStore
             + OwnOriginStore
             + GuestStore
+            + AuditStore
             + Send
             + Sync,
     > Store for T
