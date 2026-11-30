@@ -478,12 +478,12 @@ fn an_empty_context_is_filled_from_the_summary_and_the_background() {
     assert_eq!(lines[2], explanation.background.why_now);
     assert_eq!(lines[3], explanation.background.if_nobody_decides);
     assert_eq!(
-        lines[4],
-        "forecast: The date the board's numbers say the epic is done, with 80% confidence."
+        lines[4], "The usage limit is shared with the other teams of the org.",
+        "the text of each caution comes after the background and before the terms"
     );
     assert_eq!(
-        lines[5], "The usage limit is shared with the other teams of the org.",
-        "the text of each caution comes after the background"
+        lines[5],
+        "forecast: The date the board's numbers say the epic is done, with 80% confidence."
     );
     assert_eq!(lines.len(), 6);
     let mut view = sample_view();
@@ -523,8 +523,8 @@ fn a_filled_context_stops_before_the_piece_that_would_pass_its_limit() {
     assert!(request.context.starts_with(&"S".repeat(limits::SUMMARY)));
     assert_eq!(
         request.context.lines().count(),
-        4 + 2,
-        "the four texts and the two terms that fit; the third term would pass the limit"
+        4 + 1 + 2,
+        "the four texts, the caution and the two terms that fit; the third term would pass the limit"
     );
     let mut view = sample_view();
     view.requests.pop();
@@ -636,4 +636,38 @@ fn an_effect_this_release_does_not_know_is_read_as_none() {
     let mut value = serde_json::to_value(sample_explanation()).unwrap();
     value["parts"] = json!([{ "type": "delta", "rows": [{ "label": "l", "from": "a", "to": "b", "effect": 3 }] }]);
     assert!(explanation_of(value).is_err(), "a number is no word");
+}
+
+#[test]
+fn a_caution_comes_before_the_terms_and_is_missed_only_when_the_background_reached_the_limit() {
+    use agency_proto::view::limits as view_limits;
+    let build = |about: usize| {
+        let mut request = sample_request();
+        let mut explanation = serde_json::to_value(sample_explanation()).unwrap();
+        explanation["summary"] = json!("S");
+        explanation["background"]["about"] = json!("a".repeat(about));
+        explanation["background"]["whyNow"] = json!("");
+        explanation["background"]["ifNobodyDecides"] = json!("");
+        explanation["background"]["terms"] = json!(vec![
+            json!({ "term": "t", "meaning": "m".repeat(limits::MEANING) });
+            limits::TERMS
+        ]);
+        explanation["parts"] = json!([{ "type": "caution", "text": "Mind the limit." }]);
+        request.explanation = Some(explanation_of(explanation).unwrap());
+        request.context = String::new();
+        request.fill_context();
+        request.context
+    };
+    let context = build(limits::BACKGROUND);
+    let lines: Vec<&str> = context.lines().collect();
+    assert_eq!(
+        lines[2], "Mind the limit.",
+        "before the long terms: {lines:?}"
+    );
+    assert!(lines[3].starts_with("t: m"), "{lines:?}");
+    let full = build(view_limits::CONTEXT - 3);
+    assert!(
+        !full.contains("Mind the limit."),
+        "a background that fills the limit leaves the caution out"
+    );
 }

@@ -245,9 +245,10 @@ fn paragraph(what: &str, text: &str, limit: usize) -> Result<(), String> {
 
 impl Explanation {
     /// The text that stands for the explanation where a reader knows no parts: the summary, then the three texts of the
-    /// background that are not empty, then each term as `term: meaning`, then the text of each `caution` part, one to a
+    /// background that are not empty, then the text of each `caution` part, then each term as `term: meaning`, one to a
     /// line. It stops before the piece that would take it beyond `context_limit` characters, so the summary is always
-    /// there.
+    /// there, and a caution comes before the terms but after the background: a background that fills the limit leaves
+    /// it out.
     pub fn plain_text(&self, context_limit: usize) -> String {
         let background = &self.background;
         let terms = background.terms.iter().flatten();
@@ -255,11 +256,11 @@ impl Explanation {
             .into_iter()
             .chain([&background.if_nobody_decides])
             .cloned()
-            .chain(terms.map(|term| format!("{}: {}", term.term, term.meaning)))
             .chain(self.parts.iter().filter_map(|part| match part {
                 Part::Caution { text } => Some(text.clone()),
                 _ => None,
             }))
+            .chain(terms.map(|term| format!("{}: {}", term.term, term.meaning)))
             .filter(|piece| !piece.is_empty());
         let mut text = String::new();
         let mut count = 0;
