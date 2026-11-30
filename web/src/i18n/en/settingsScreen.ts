@@ -30,6 +30,6 @@ export const settingsScreen = {
   },
   node: { address: 'Address', version: 'Version', state: 'State' },
   back: 'Settings',
-  failed: { text: 'Could not be read: the home node does not answer.', retry: 'Read again' },
+  failed: { title: 'Could not be read.', retry: 'Read again' },
   look: { theme: 'Color', language: 'Language' },
 }

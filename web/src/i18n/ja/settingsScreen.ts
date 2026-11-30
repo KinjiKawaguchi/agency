@@ -31,6 +31,6 @@ export const settingsScreen: Messages['settingsScreen'] = {
   },
   node: { address: 'アドレス', version: 'バージョン', state: '状態' },
   back: '設定',
-  failed: { text: '読み込めませんでした: ホームノードに届きません。', retry: 'もう一度読み込む' },
+  failed: { title: '読み込めませんでした。', retry: 'もう一度読み込む' },
   look: { theme: '配色', language: '言語' },
 }

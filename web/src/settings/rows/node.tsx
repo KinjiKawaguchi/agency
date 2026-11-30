@@ -4,6 +4,7 @@ import { aboutQuery, meQuery } from '../../api/queries'
 import { useI18n } from '../../i18n'
 import { HomeNodesCard } from '../../nodes/HomeNodesCard'
 import { Skeleton } from '../../shared/Skeleton'
+import { ReadFailed } from '../ReadFailed'
 import { offeredToMembers, type SettingsRow } from '../row'
 import '../../i18n/areas/settingsScreen'
 
@@ -45,8 +46,7 @@ function Facts() {
 
 function Detail() {
   const me = useQuery(meQuery(useApi()))
-  const { t } = useI18n()
-  if (me.data === undefined && me.error !== null) return <p className="empty" role="alert">{t.settingsScreen.failed.text}</p>
+  if (me.data === undefined && me.error !== null) return <ReadFailed error={me.error} onRetry={() => void me.refetch()} />
   return (
     <>
       <Facts />

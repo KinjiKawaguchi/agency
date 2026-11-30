@@ -188,3 +188,38 @@ describe('the back gesture of a phone', () => {
     expect(history.length).toBe(before)
   })
 })
+
+describe('a row whose reading is not there yet, or failed', () => {
+  it('draws a bar for the list and keeps the words around it, then the list when the node answers', async () => {
+    const node = createMockNode()
+    const { client, release } = heldNode(node, ['/api/devices'])
+    renderApp({ path: '/settings?item=browsers', node, client, enrolled: true })
+    const row = await screen.findByRole('button', { name: /^Browsers and apps that sign/ })
+    const article = within(await screen.findByRole('article'))
+    expect(await article.findByRole('heading', { level: 2, name: 'Your devices' })).toBeInTheDocument()
+    expect(row.querySelector('.skeleton')).not.toBeNull()
+    expect(screen.queryByText('Could not be read.')).not.toBeInTheDocument()
+    release()
+    await waitFor(() => expect(row.querySelector('.skeleton')).toBeNull())
+    expect(row).toHaveTextContent(/sign\d+›$/)
+  })
+
+  it('says it could not be read, with the reason and a way to read it again, in the row and in the open row', async () => {
+    const user = userEvent.setup()
+    const node = createMockNode()
+    let isFailing = true
+    const client = createApiClient(async (request) => {
+      const path = new URL(request.url, 'http://mock.local').pathname
+      if (isFailing && path === '/api/devices') return new Response(JSON.stringify({ error: 'The node is down.' }), { status: 503, headers: { 'content-type': 'application/json' } })
+      return node.handle(request)
+    })
+    renderApp({ path: '/settings?item=browsers', node, client, enrolled: true })
+    const alert = await screen.findByRole('alert', {}, { timeout: 4000 })
+    expect(alert).toHaveTextContent('Could not be read.')
+    expect(screen.getByRole('button', { name: /^Browsers and apps that sign/ })).toHaveTextContent('Could not be read')
+    isFailing = false
+    await user.click(within(alert).getByRole('button', { name: 'Read again' }))
+    expect(await screen.findByLabelText('Pairing code of this device')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})

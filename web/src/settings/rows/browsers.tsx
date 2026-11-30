@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../../api/context'
 import { devicesQuery } from '../../api/queries'
 import { BrowsersSettings } from '../../device/DevicesPage'
+import { ReadFailed } from '../ReadFailed'
 import { Skeleton } from '../../shared/Skeleton'
 import { alwaysOffered, type SettingsRow } from '../row'
 import { useI18n } from '../../i18n'
@@ -18,6 +19,13 @@ function Value() {
   return <>{t.settingsScreen.values.count(ids.size)}</>
 }
 
+/** The list is read by the part that draws it too (the same query, so once); a failure of it is the row's own, with a way to read it again. */
+function Detail() {
+  const devices = useQuery(devicesQuery(useApi()))
+  if (devices.data === undefined && devices.error !== null) return <ReadFailed error={devices.error} onRetry={() => void devices.refetch()} />
+  return <BrowsersSettings />
+}
+
 export const browsersRow: SettingsRow = {
   id: 'browsers',
   group: 'security',
@@ -25,5 +33,5 @@ export const browsersRow: SettingsRow = {
   about: (t) => t.settingsScreen.about.browsers,
   useOffer: alwaysOffered,
   Value,
-  Detail: BrowsersSettings,
+  Detail,
 }
