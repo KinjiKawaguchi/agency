@@ -57,7 +57,7 @@ export function SettingsPage({ selected, onSelect }: SettingsPageProps) {
           ) : null}
           <header>
             <h2 id="settings-detail-title">{open.title(t)}</h2>
-            {open.about === undefined ? null : <p className="muted">{open.about(t)}</p>}
+            <p className="muted">{open.about(t)}</p>
           </header>
           <open.Detail context={context} />
         </article>

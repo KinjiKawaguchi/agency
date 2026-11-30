@@ -39,6 +39,9 @@ describe('the node’s own response time, on the evaluation page', () => {
     release()
     const found = await section()
     expect(await found.findAllByText('Requests')).toHaveLength(2)
+    // On its own page it says what it is, and what a time means: both sentences, once.
+    expect(found.getByText(/How long this node took to answer/)).toBeInTheDocument()
+    expect(found.getByText(/the upper bound of the bucket the requests fell in/)).toBeInTheDocument()
   })
 
   it('leaves nothing behind when the answer that was waited for is a 403: the heading never appears', async () => {
