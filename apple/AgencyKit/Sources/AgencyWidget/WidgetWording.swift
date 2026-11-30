@@ -10,8 +10,8 @@ public enum WidgetWording {
     public static let waitingLabel = "あなたを待っているリクエスト"
     /// The settings row that decides whether widgets show titles.
     public static let showTitles = "ウィジェットにタイトルを表示"
-    public static let showTitlesFooter = "オフにすると、ウィジェットにはリクエストの種類と件数だけが出ます。タイトルもチーム名も、この端末に残しません。"
-    public static let nodeHidesTitles = "このノードは、タイトルを端末に出さない設定です。ウィジェットにも出しません。"
+    public static let showTitlesFooter = "オフにすると、ウィジェットにはリクエストの種類と件数だけが出ます。タイトルもチーム名も、ウィジェットのデータに残しません。"
+    public static let nodeHidesTitles = "このノードは、タイトルをブラウザやアプリに出さない設定です。ウィジェットにも出しません。"
 
     public static func count(_ count: Int) -> String { "\(count) 件" }
     public static func inline(_ count: Int) -> String { "リクエスト \(count) 件" }

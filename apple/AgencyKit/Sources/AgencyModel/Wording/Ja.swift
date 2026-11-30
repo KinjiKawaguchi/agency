@@ -40,7 +40,7 @@ public enum Ja {
     public enum Paper {
         public static let sending = "送信中…"
         public static let queued = "保存しました。チームのノードが休止中なので、起動したときに届きます。"
-        public static let cannotAnswerHere = "このリクエストには、このアプリではまだ答えられません。アプリを新しくするか、ほかの端末で答えてください。"
+        public static let cannotAnswerHere = "このリクエストには、このアプリではまだ答えられません。アプリを新しくするか、ほかのブラウザやアプリで答えてください。"
 
         /// What the main button of a request says: a question is replied to, every other request is decided.
         public static func verb(_ kind: Request.Kind) -> String {
@@ -59,21 +59,21 @@ public enum Ja {
     }
 
     public enum Device {
-        public static let heading = "この端末を追加してください"
-        public static let why = "決めたり、コメントしたりするには、この端末の鍵をあなたの組織に追加する必要があります。読むだけなら、今のままでも使えます。"
-        public static let add = "この端末を追加する"
+        public static let heading = "このアプリを追加してください"
+        public static let why = "決めたり、コメントしたりするには、このアプリの鍵をあなたの組織に追加する必要があります。読むだけなら、今のままでも使えます。"
+        public static let add = "このアプリを追加する"
         public static let adding = "申し込み中…"
-        public static let ready = "この端末は追加されています。"
+        public static let ready = "このアプリは追加されています。"
         public static let label = "iPhone"
         public static let ipadLabel = "iPad"
         /// What this device is called in the list of devices.
         public static func label(isPad: Bool) -> String { isPad ? ipadLabel : label }
         public static let macLabel = "Mac"
-        public static let reset = "この端末の鍵を作り直す"
+        public static let reset = "このアプリの鍵を作り直す"
         public static let resetConfirm = "作り直す"
 
-        public static func notAdded(org: String) -> String { "この端末は \(org) に追加されていません。先に端末を追加してください。" }
-        public static func failed(_ reason: String) -> String { "端末の状態を調べられませんでした: \(reason)" }
+        public static func notAdded(org: String) -> String { "このアプリは \(org) に追加されていません。先にこのアプリを追加してください。" }
+        public static func failed(_ reason: String) -> String { "このアプリの追加の状態を調べられませんでした: \(reason)" }
     }
 
     public enum Recent {
