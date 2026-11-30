@@ -35,22 +35,37 @@ owner_of() {
   esac
 }
 
-runs="$(gh api "repos/$repo/actions/workflows/ci.yml/runs" --method GET -f "created=>=$since" -f per_page=100 --paginate \
-  | jq -r '.workflow_runs[] | [.id, .head_branch, .html_url] | @tsv')"
+# GitHub returns at most 1,000 runs for one listing by date, however many there are (a busy day of this repository
+# has more: 1,288 on 11-28), so the runs are listed for each six hours, and a window that says it holds more than that
+# is named in the comment instead of being cut off without a word.
+now="$(date -u +%FT%TZ)"
+windows=""
+for ago in $(seq "$days" -1 0); do
+  day="$(date -u -d "$ago days ago" +%F 2>/dev/null || date -u -v-"${ago}"d +%F)"
+  for hour in 00 06 12 18; do
+    [ "${day}T${hour}:00:00Z" \< "$now" ] || continue
+    windows="$windows ${day}T${hour}:00:00Z..${day}T$(printf '%02d' $((10#$hour + 5))):59:59Z"
+  done
+done
 
-rows="$(mktemp)"
-trap 'rm -f "$rows"' EXIT
-while IFS=$'\t' read -r id branch url; do
+rows="$(mktemp)" runs="$(mktemp)" cut=""
+trap 'rm -f "$rows" "$runs"' EXIT
+for window in $windows; do
+  gh api "repos/$repo/actions/workflows/ci.yml/runs" --method GET -f "created=$window" -f per_page=100 --paginate \
+    | jq -r --arg window "$window" '.total_count as $total | .workflow_runs[] | [.id, .head_branch, .html_url, $total, $window] | @tsv' >> "$runs"
+done
+while IFS=$'\t' read -r id branch url total window; do
   [ -n "$id" ] || continue
+  [ "$total" -le 1000 ] || case "$cut" in *"$window"*) ;; *) cut="$cut $window ($total runs)" ;; esac
   jobs="$(gh api "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name == "rust" or .name == "web" or .name == "e2e") | .id')"
   for job in $jobs; do
     gh api "repos/$repo/check-runs/$job/annotations" --paginate \
       | jq -r --arg branch "$branch" --arg url "$url" '.[] | select(.title == "Flaky test") | [.message, $branch, $url] | @tsv' >> "$rows"
   done
-done <<< "$runs"
+done < "$runs"
 
 body="$(mktemp)"
-trap 'rm -f "$rows" "$body"' EXIT
+trap 'rm -f "$rows" "$runs" "$body"' EXIT
 {
   echo "## Tests that passed only on a retry: $since to $today"
   echo
@@ -67,6 +82,10 @@ trap 'rm -f "$rows" "$body"' EXIT
     done
     echo
     echo "Reply to this comment with the pull request that fixes each one."
+  fi
+  if [ -n "$cut" ]; then
+    echo
+    echo "**Not every run was read:** GitHub lists at most 1,000 runs for a period, and these held more:$cut. A test that was flaky only in the runs after the first 1,000 of such a period is not in the list."
   fi
 } > "$body"
 
