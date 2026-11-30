@@ -43,9 +43,11 @@ describe('writing to an agent', () => {
     const node = createTestNode({ conversations: true })
     renderApp({ path: PATH, node, enrolled: true })
     const box = await field()
-    await user.type(box, 'one{Enter}two')
-    expect(box).toHaveValue('one\ntwo')
+    await user.type(box, 'one')
+    // Send is on before the plain Enter, or the Enter would be refused for that and not for being plain.
     await sendIsOn()
+    await user.type(box, '{Enter}two')
+    expect(box).toHaveValue('one\ntwo')
     expect(node.messages()).toHaveLength(0)
     // A key event inside a composition is the Enter of a conversion, whatever else is pressed.
     fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, isComposing: true })
