@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.7.0](https://github.com/KinjiKawaguchi/agency/compare/v0.6.0...v0.7.0) (2026-11-30)
+
+
+### Features
+
+* **adapters:** keep a Linux root key file under a passphrase ([#1113](https://github.com/KinjiKawaguchi/agency/issues/1113)) ([45750da](https://github.com/KinjiKawaguchi/agency/commit/45750da586fc97c0166c5f5741a737f73eb843cc))
+* **apple:** open the desk on a team and the results on an org ([#1069](https://github.com/KinjiKawaguchi/agency/issues/1069)) ([f3a8814](https://github.com/KinjiKawaguchi/agency/commit/f3a8814fbd68f69083239ccf800652209bdb0907))
+* **apple:** speak a message into the composer ([#1066](https://github.com/KinjiKawaguchi/agency/issues/1066)) ([27433c8](https://github.com/KinjiKawaguchi/agency/commit/27433c8270bc6362f37fa30b69e817c6c5d5ee43))
+* **node:** keep a lasting record of the decisions a team applied ([#1083](https://github.com/KinjiKawaguchi/agency/issues/1083)) ([a8ebb23](https://github.com/KinjiKawaguchi/agency/commit/a8ebb23ec5b4e04e6306a1a91e70e55a6cc6552c))
+* **node:** let a node's owner allow others to read its funding ([#1086](https://github.com/KinjiKawaguchi/agency/issues/1086)) ([6dd7fdf](https://github.com/KinjiKawaguchi/agency/commit/6dd7fdf6ed82733f082a11d19b0f7486e1524f73))
+* **node:** offer no priority for a team whose node lacks it ([#1065](https://github.com/KinjiKawaguchi/agency/issues/1065)) ([372968d](https://github.com/KinjiKawaguchi/agency/commit/372968d8a6151349411bacc4f6c8fcc898e82dfb)), closes [#351](https://github.com/KinjiKawaguchi/agency/issues/351)
+* **node:** push when a team node is gone for 24 hours, and back ([#1085](https://github.com/KinjiKawaguchi/agency/issues/1085)) ([64f15c7](https://github.com/KinjiKawaguchi/agency/commit/64f15c78791a76d9d803f49b86ed49e6e6516879))
+* **node:** show the owner the funding of each node the account uses ([#1114](https://github.com/KinjiKawaguchi/agency/issues/1114)) ([e431f68](https://github.com/KinjiKawaguchi/agency/commit/e431f68af8bfcee7faec09ba4583d0fc6cb0ec53))
+* **web:** speak a message into the composer ([#1064](https://github.com/KinjiKawaguchi/agency/issues/1064)) ([fed6317](https://github.com/KinjiKawaguchi/agency/commit/fed63179370e8caf993b25e2aaa104fc271b7fff))
+
+
+### Bug fixes
+
+* **adapters:** note a runtime's health only from calls that ran it ([#1058](https://github.com/KinjiKawaguchi/agency/issues/1058)) ([3fddcbb](https://github.com/KinjiKawaguchi/agency/commit/3fddcbbdfff96ac2cd2fe3d908cf61e296c92484))
+* **apple:** end voice input when the Mac's screen is locked ([#1137](https://github.com/KinjiKawaguchi/agency/issues/1137)) ([ed6228c](https://github.com/KinjiKawaguchi/agency/commit/ed6228c78e4e5c27bd8909347d2478356d877e25))
+* **apple:** open the conversation a tapped reply notification names ([#1107](https://github.com/KinjiKawaguchi/agency/issues/1107)) ([c61e47e](https://github.com/KinjiKawaguchi/agency/commit/c61e47e0c943f99e6262ff8a6081ebbb60b8910f)), closes [#1101](https://github.com/KinjiKawaguchi/agency/issues/1101)
+* **ci:** list the week's runs for each six hours, under GitHub's cap ([#1079](https://github.com/KinjiKawaguchi/agency/issues/1079)) ([45a8c9f](https://github.com/KinjiKawaguchi/agency/commit/45a8c9f4d1de1e524458d7df2c0b2a5f25124470))
+* **core:** catch a member node up on the versions it missed ([#1088](https://github.com/KinjiKawaguchi/agency/issues/1088)) ([1e627cf](https://github.com/KinjiKawaguchi/agency/commit/1e627cf133dfd34f5f91ea1f2bf0b85076364b51))
+* **node:** enforce audit.keepDays for teams with no new decisions ([#1112](https://github.com/KinjiKawaguchi/agency/issues/1112)) ([5006811](https://github.com/KinjiKawaguchi/agency/commit/5006811d7c7f11d74ffe44081fe0dbbe3aea52a1))
+* **node:** give the build commit in /api/about to the owner only ([#1126](https://github.com/KinjiKawaguchi/agency/issues/1126)) ([7b3aed0](https://github.com/KinjiKawaguchi/agency/commit/7b3aed09a52f832487166440a832a78d0565fdac))
+* **node:** name a team and an agent in a push by the definition's label ([#1122](https://github.com/KinjiKawaguchi/agency/issues/1122)) ([30d7a50](https://github.com/KinjiKawaguchi/agency/commit/30d7a509ddbe34ec48c05a39851a1087c6e91798))
+* **node:** write a use of the deprecated app handoff to the node log with its time ([#1148](https://github.com/KinjiKawaguchi/agency/issues/1148)) ([728ca6a](https://github.com/KinjiKawaguchi/agency/commit/728ca6a26a17785b93ec0df72b430d6d98e3448c))
+* **web:** say a team or an org the account does not have instead of falling back silently ([#1063](https://github.com/KinjiKawaguchi/agency/issues/1063)) ([ae451a8](https://github.com/KinjiKawaguchi/agency/commit/ae451a8840ca69ad4e528324206d37c17aee5c8a))
+* **web:** say ハーネス nowhere on a Japanese screen ([#1132](https://github.com/KinjiKawaguchi/agency/issues/1132)) ([d79753d](https://github.com/KinjiKawaguchi/agency/commit/d79753d09d6c1be439826a5599fa87395c48d24e))
+
+
+### Performance
+
+* **core:** keep each org definition parsed instead of per read ([#1110](https://github.com/KinjiKawaguchi/agency/issues/1110)) ([13d6202](https://github.com/KinjiKawaguchi/agency/commit/13d620205bc5e3787bcf9ddc9620181c8974ce79))
+
+
+### Refactoring
+
+* **proto:** add a capability in one place, so two at once do not conflict ([#1125](https://github.com/KinjiKawaguchi/agency/issues/1125)) ([62c76af](https://github.com/KinjiKawaguchi/agency/commit/62c76af6b371427b3b26d6323279ab3c795de273))
+* **proto:** move the evaluation tests to their own file ([#1060](https://github.com/KinjiKawaguchi/agency/issues/1060)) ([8ee4a7f](https://github.com/KinjiKawaguchi/agency/commit/8ee4a7f9c601ad5961f0f22e68c1a873be87adc8))
+* **web:** activity and outcomes are features of the mock node ([#1150](https://github.com/KinjiKawaguchi/agency/issues/1150)) ([cf8b18c](https://github.com/KinjiKawaguchi/agency/commit/cf8b18ce3e60d27e730d128a8778df41f24f29fc))
+
+
+### Documentation
+
+* **install:** say that no screen shows other nodes' funding ([#1156](https://github.com/KinjiKawaguchi/agency/issues/1156)) ([8222e0a](https://github.com/KinjiKawaguchi/agency/commit/8222e0a3de58e670df48fb416e85688ca55c7b5d))
+* the owner's guide to talking to a team's agents ([#960](https://github.com/KinjiKawaguchi/agency/issues/960)) ([9ed6263](https://github.com/KinjiKawaguchi/agency/commit/9ed6263220d225fc2cfc2926ee9a37000716de4a))
+
 ## [0.6.0](https://github.com/KinjiKawaguchi/agency/compare/v0.5.0...v0.6.0) (2026-11-30)
 
 
