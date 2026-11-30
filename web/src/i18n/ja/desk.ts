@@ -57,13 +57,9 @@ export const desk: Messages['desk'] = {
     },
   },
   recent: {
-    states: { applied: '反映済み', delivered: '届きました', queued: '保存済み・未配達', refused: '断られました' },
     chose: (choice) => `「${choice}」を選びました。`,
     answeredFor: (label) => `${label} の代理回答をしました。`,
-    queuedDetail: (attempts, retry) =>
-      `${attempts === 0 ? 'まだ届いていません。' : `${attempts} 回試しました。`}${retry === null ? 'まもなく再送します。' : `次の再送は ${retry} です。`}`,
     underMinute: '1 分以内',
-    lastError: (reason) => `直近のエラー: ${reason}`,
     refusedDetail: (reason) => `チームのノードが受け付けませんでした: ${reason}`,
     // チケットの優先度を決める決定: 依頼への回答ではないので、記録には決めた内容を書く。
     priorityNames: { highest: '最優先', high: '高', medium: '中', low: '低', deferred: '後回し' },
@@ -73,7 +69,6 @@ export const desk: Messages['desk'] = {
   },
   paper: {
     noteLabelOpen: '答え',
-    sending: '送信中…',
     needAnswer: '選択肢を選ぶか、答えを書いてください。',
     needDecision: '判断を書いてください。',
     sendFailed: (reason) => `送れませんでした: ${reason}`,

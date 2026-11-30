@@ -118,20 +118,20 @@
   font-weight: 650;
 }
 
-.decided-tag.tag-delivered,
-.decided-tag.tag-applied {
-  background: var(--ok-soft);
-  color: var(--ok);
-}
-
-.decided-tag.tag-queued {
-  background: var(--raised);
-  color: var(--hold);
-}
-
-.decided-tag.tag-refused {
+.decided-tag.tag-failed {
   background: var(--seal-soft);
   color: var(--seal);
+}
+
+.decided-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.decided-acts .btn {
+  min-height: 40px;
 }
 
 .decided-answer,

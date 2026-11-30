@@ -7,7 +7,8 @@ import type { ClaimState } from '../claim/provisional'
 import { createMockClaim, type MockClaimOptions } from './claim'
 import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, Message, MessageResult, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource } from '../api/clientApi.ts'
 import type { HeldChange } from '../rootchange/changes'
-import { sampleTeamView, type AnswerWith, type TeamView } from '../api/teamview.ts'
+import { sampleTeamView, type AnswerWith, type TeamRequest, type TeamView } from '../api/teamview.ts'
+import explained from '../../../testdata/request-explanation.sample.json' with { type: 'json' }
 import { createMockDevices, isRefusal } from './devices.ts'
 import { startFeatures, type FeatureOptions } from './features/index.ts'
 import { failure, json } from './features/feature.ts'
@@ -95,6 +96,8 @@ type MockNodeOptions = FeatureOptions & {
   refuseMessagesWith?: string
   /** True for a node that takes a priority decision (the capability `prioritize`): the envelope kind `prioritize` answers no request, and the log keeps it. Otherwise the node refuses the kind, as an older node does. */
   prioritize?: boolean
+  /** True for a node that serves a request's explanation (the capability `richRequests`): the proposal of the sample (`r-20261124-113000-c3d4`) carries the explanation of `testdata/request-explanation.sample.json`. Otherwise no request has one, as on an older node. A `view` given is served as it is. */
+  richRequests?: boolean
   /** True for a node with Web Push: it gives its key and keeps a subscription for each browser. Otherwise those routes answer 404, as a node without `webPush`. */
   webPush?: boolean
   /** With `webPush`: every browser's push service has refused the last notice it was sent. */
@@ -151,10 +154,10 @@ const ORG_PATH = /^\/api\/orgs\/([^/]+)$/
 const TEAM_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/(view|envelopes)$/
 const MESSAGES_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/messages$/
 /** What the mock node says about itself: the capabilities it has by its options, as `testdata/about.sample.json` names them. */
-const aboutOf = (listed: readonly string[], options: { webPush?: boolean; pushDevice?: boolean; teamNodeNotices?: boolean; prioritize?: boolean }): About => ({
+const aboutOf = (listed: readonly string[], options: { webPush?: boolean; pushDevice?: boolean; teamNodeNotices?: boolean; prioritize?: boolean; richRequests?: boolean }): About => ({
   node: '0.4.0',
   contracts: { federation: [1], signedText: [1], runtime: [1], clientApi: { current: 1, oldest: 1 } },
-  capabilities: [...listed, ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : []), ...(options.teamNodeNotices === true ? ['teamNodeNotices'] : []), ...(options.prioritize === true ? ['prioritize'] : [])],
+  capabilities: [...listed, ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : []), ...(options.teamNodeNotices === true ? ['teamNodeNotices'] : []), ...(options.prioritize === true ? ['prioritize'] : []), ...(options.richRequests === true ? ['richRequests'] : [])],
 })
 
 const DEVICES_PATH = '/api/devices'
@@ -164,7 +167,8 @@ const teamKey = (org: string, team: string): string => `${org}/${team}`
 
 export function createMockNode(options: MockNodeOptions = {}): MockNode {
   const now = options.now ?? new Date()
-  const sample: TeamView = options.view ?? shiftTimes(sampleTeamView, now.getTime() - Date.parse(sampleTeamView.generatedAt))
+  const shifted: TeamView = options.view ?? shiftTimes(sampleTeamView, now.getTime() - Date.parse(sampleTeamView.generatedAt))
+  const sample: TeamView = options.richRequests === true && options.view === undefined ? { ...shifted, requests: shifted.requests.map((request) => (request.id === explained.id ? { ...request, explanation: explained.explanation as TeamRequest['explanation'] } : request)) } : shifted
   const app: TeamView = options.nothingWaiting === true ? { ...sample, requests: [], people: sample.people.map(({ waitingOn: _waitingOn, ...rest }) => rest) } : sample
   const more = options.moreOrgs === true ? moreTeamViews(now) : []
   let views = new Map<string, TeamView>((options.guest === undefined ? [app, siteTeamView(app), ...more] : [answererView(app, options.guest)]).map((view) => [teamKey(view.org, view.team), view]))

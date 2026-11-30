@@ -1,3 +1,4 @@
+import { ConfirmBeforeCard } from '../desk/ConfirmBeforeCard'
 import { InstallCard } from '../pwa/InstallCard'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -249,6 +250,7 @@ export function DevicesPage() {
       {key.status === 'unsupported' ? <Unsupported /> : null}
       {key.status === 'failed' ? <p className="empty" role="alert">{t.devicesPage.failed(key.reason)}</p> : null}
       {key.status === 'ready' ? <WithDeviceKey deviceKey={key.key} /> : null}
+      <ConfirmBeforeCard />
       {standing.status === 'member' ? <HomeNodesCard /> : null}
       <OsNoticesCard webPush={webPush} />
       {standing.status === 'member' ? <DestinationsCard webPush={webPush} /> : null}
