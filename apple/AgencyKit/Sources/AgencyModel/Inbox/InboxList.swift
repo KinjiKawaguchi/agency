@@ -108,18 +108,20 @@ public struct InboxList: Equatable, Sendable {
     public var isEmpty: Bool { sections.isEmpty }
 
     /// What the inbox draws below the groups of requests, in the four cases of a kind chosen or not and of decisions lately made or not: the group of
-    /// what was decided lately (and why it could not be read) is shown with every kind and with none chosen only; and when no group is shown at all, the inbox
-    /// says there is nothing (or that the conditions leave nothing) and not a bare choice of buttons.
+    /// what was decided lately (and why it could not be read) is shown with every kind and with none chosen only, except a decision that did not get through,
+    /// which is always shown; and when no group is shown at all, the inbox says there is nothing (or that the conditions leave nothing) and not a bare choice
+    /// of buttons.
     public struct Presentation: Equatable, Sendable {
         public let showsDecided: Bool
         public let isNothing: Bool
     }
 
     /// - Parameters:
-    ///   - decidedCount: how many decisions made lately the conditions leave.
+    ///   - decidedCount: how many decisions made lately are left to show (`DecidedRows.shown`).
+    ///   - hasFailedDecision: one of them did not get through, which no kind, word or place hides.
     ///   - hasDecidedFailure: the list of decisions made lately could not be read.
-    public func presentation(decidedCount: Int, hasDecidedFailure: Bool) -> Presentation {
-        let showsDecided = filter == .all && (decidedCount > 0 || hasDecidedFailure)
+    public func presentation(decidedCount: Int, hasFailedDecision: Bool, hasDecidedFailure: Bool) -> Presentation {
+        let showsDecided = hasFailedDecision || (filter == .all && (decidedCount > 0 || hasDecidedFailure))
         return Presentation(showsDecided: showsDecided, isNothing: sections.isEmpty && !showsDecided)
     }
     /// How many requests and changes to sign are shown (the requests of other people are not counted: they are not waiting for the owner).

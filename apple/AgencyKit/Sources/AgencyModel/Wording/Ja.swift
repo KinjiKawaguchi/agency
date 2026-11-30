@@ -38,7 +38,6 @@ public enum Ja {
     }
 
     public enum Paper {
-        public static let sending = "送信中…"
         public static let queued = "保存しました。チームのノードが休止中なので、起動したときに届きます。"
         public static let cannotAnswerHere = "このリクエストには、このアプリではまだ答えられません。アプリを新しくするか、ほかのブラウザやアプリで答えてください。"
 

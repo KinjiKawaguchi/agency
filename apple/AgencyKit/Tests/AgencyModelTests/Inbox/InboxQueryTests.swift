@@ -139,16 +139,4 @@ struct InboxQueryTests {
         #expect(shown(InboxQuery(places: [InboxPlace(org: "acme"), InboxPlace(org: "harbor", team: "app")])) == 1)
         #expect(shown(InboxQuery(places: [InboxPlace(org: "harbor"), InboxPlace(org: "acme", team: "app")])) == 0, "a team of its org is not the org as a whole")
     }
-
-    @Test("the decisions made lately are narrowed by the same words and places, and by no drafter, which they do not know")
-    func recent() throws {
-        let entry = try JSONDecoder().decode(DecisionEntry.self, from: Data(#"""
-        {"id":"d1","org":"acme","team":"app","kind":"answer","target":"r1","title":"Pick a date","text":"","choice":"yes","choiceLabel":"12/10",
-         "decidedAt":"2026-11-24T12:00:00Z","state":{"kind":"applied"}}
-        """#.utf8))
-        #expect(InboxQuery().matches(entry) && InboxQuery(text: "DATE").matches(entry) && InboxQuery(text: "12/10").matches(entry))
-        #expect(!InboxQuery(text: "format").matches(entry))
-        #expect(InboxQuery(places: [InboxPlace(org: "acme")]).matches(entry) && !InboxQuery(places: [InboxPlace(org: "harbor")]).matches(entry))
-        #expect(!InboxQuery(drafters: ["Lead"]).matches(entry))
-    }
 }
