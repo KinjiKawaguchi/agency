@@ -114,6 +114,14 @@ Unknown answer values follow the [compatibility policy](compatibility.md#node-an
 Native Windows and Linux identifiers, sign-in, key custody and notice delivery are separate integration questions; the current documented client-version header names only `ios`, `macos` and `android`.
 The prototype should not invent extensions to these contracts.
 
+## Boundaries before native node integration
+
+These three boundaries apply to the later native client, without expanding the fixture-driven list prototype:
+
+1. **Platform and API versions.** `x-agency-client` recognizes only `ios`, `macos` and `android`. An unknown platform is ignored rather than refused: its calls can be served, but its version is not counted in `agency status`. Adding Windows or Linux requires a protocol change for both this header and the `oldestApp` discovery floor, which uses the same [platform type](../crates/agency-proto/src/client_version.rs). When the app adopts a Client API version introduced by a breaking change, it must also send `x-agency-client-api` as the [compatibility policy](compatibility.md#node-and-apps-the-client-api-clientapi) specifies.
+2. **Device-key custody.** The client holds its signing key; the node does not sign for it. The [custody values](protocol.md#key-custody-devicecustody) are `hardware`, `browser` (a non-extractable WebCrypto key) and `file`. A TPM or platform keystore qualifies as `hardware` only when the key really is hardware-held and non-extractable; a software keystore needs its own policy rather than being labeled hardware. This affects available actions: messages to a team's agents require `hardware` by default under `talk.custody`, and a `file` key is never accepted for them.
+3. **Decision-box behavior.** Under [rich requests](protocol.md#rich-requests), an `answer` with text and no `choice`, on a request with options, is a comment: it enters the thread, does not decide or close the request, and gives the turn to the team. If an explanation changes while the owner is deciding, the client shows that change before signing, because the signature covers the decision envelope, not the explanation the owner read.
+
 ## Evidence needed before implementation and release
 
 Before selecting the library dependency, check that the official GPUI crate is published, not yanked, and traceable to its source and licence.
