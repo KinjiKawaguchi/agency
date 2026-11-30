@@ -54,7 +54,7 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     const rows = within(await item()).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('メンバー Carol（carol）の追加')
     expect(rows[1]).toHaveTextContent('bob のブラウザやアプリ「iPhone」の追加')
-    expect(rows[2]).toHaveTextContent('bob のブラウザやアプリ d-1234 を外す')
+    expect(rows[2]).toHaveTextContent('bob のブラウザやアプリ d-1234 の取り外し')
     expect(rows[0]).toHaveTextContent('組織の鍵のノードで署名します: agency root-sign')
     expect(screen.queryByText(/add device iPhone for bob/)).not.toBeInTheDocument()
   })

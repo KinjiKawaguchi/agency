@@ -10,7 +10,7 @@ export const desk: Messages['desk'] = {
     unknownChange: 'この画面では説明できない変更',
     addMember: (label, member) => `組織のメンバー ${label}（${member}）の追加`,
     addDevice: (label, member) => `${member} のブラウザやアプリ「${label}」の追加`,
-    removeDevice: (device, member) => `${member} のブラウザやアプリ ${device} を外す`,
+    removeDevice: (device, member) => `${member} のブラウザやアプリ ${device} の取り外し`,
     command: ['まとめて署名するには、組織の鍵のノードで ', ' を実行してください。'],
   },
   recovery: {
