@@ -23,6 +23,10 @@ struct RequestDetail: View {
     var isDeviceChecked = true
     /// Draws the note as plain text, for renderings that cannot draw an editable field.
     var isStatic = false
+    /// The explanation is not the one the owner was shown (the runtime replaced it while the request was open): it says so above the box, and what sends waits until
+    /// the owner has read it.
+    var isExplanationChanged = false
+    var onReadExplanation: () -> Void = {}
     /// How the inbox is laid out: in a wide layout the parts of an explanation stand two to a row.
     var layout: InboxLayout = .phone
     /// The box to decide is drawn here, above the posts; in the widest layout it has a column of its own and is left out.
@@ -50,9 +54,10 @@ struct RequestDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             header
+            if isExplanationChanged { ExplanationChangedNotice(onRead: onReadExplanation) }
             if showsAnswer {
                 AnswerSlot(
-                    item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic,
+                    item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic, isHeld: isExplanationChanged,
                     onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment
                 )
                 .background(GeometryReader { box in Color.clear.preference(key: DecideBoxBottomKey.self, value: box.frame(in: .named(Self.scrollSpace)).maxY) })

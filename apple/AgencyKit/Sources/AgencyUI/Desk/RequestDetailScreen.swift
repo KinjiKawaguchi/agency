@@ -20,6 +20,14 @@ struct RequestDetailScreen: View {
     @State private var sheet: ActiveSheet?
     /// The owner ticked "次回から、この確認を表示しない" on the confirmation that is up.
     @State private var skipsNext = false
+    /// The explanation the owner was shown when the request was opened, or when they last said they had read a new one; `nil` until the request has been read.
+    @State private var watch: ExplanationWatch?
+
+    /// The explanation is not the one the owner was shown: what sends waits, and the change is said.
+    private var isHeld: Bool {
+        guard let watch, let item = store.item(itemID) else { return false }
+        return watch.isHeld(now: item.request.explanation)
+    }
 
     private enum ActiveSheet: Identifiable {
         case box
@@ -53,7 +61,7 @@ struct RequestDetailScreen: View {
         } box: {
             ScrollView {
                 AnswerSlot(
-                    item: item, draft: store.draft(for: itemID), status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked,
+                    item: item, draft: store.draft(for: itemID), status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isHeld: isHeld,
                     onText: { store.setText($0, for: itemID) }, onPick: { store.toggleOption($0, for: itemID) },
                     onDecide: { decide(item) }, onComment: { comment() }
                 )
@@ -80,10 +88,12 @@ struct RequestDetailScreen: View {
             .onPreferenceChange(DecideBoxBottomKey.self) { boxBottom = $0 }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let item = store.item(itemID), DecideBar.isShown(item: item, boxBottom: boxBottom) {
-                    DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID))) { sheet = .box }
+                    DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID)), isHeld: isHeld) { sheet = .box }
                 }
             }
             .sheet(item: $sheet) { sheetContent($0) }
+            // The box in the sheet is closed when the explanation is replaced under it, so that the notice, which is behind it, is seen.
+            .onChange(of: isHeld) { _, held in if held, case .box? = sheet { sheet = nil } }
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -93,7 +103,7 @@ struct RequestDetailScreen: View {
     private func detail(_ item: DeskItem, showsAnswer: Bool, proxy: ScrollViewProxy) -> some View {
         RequestDetail(
             item: item, draft: store.draft(for: itemID), status: status, now: Date(), isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked,
-            layout: layout, showsAnswer: showsAnswer,
+            isExplanationChanged: isHeld, onReadExplanation: { watch?.acknowledge(now: item.request.explanation) }, layout: layout, showsAnswer: showsAnswer,
             onText: { store.setText($0, for: itemID) },
             onPick: { store.toggleOption($0, for: itemID) },
             onDecide: { decide(item) },
@@ -102,6 +112,8 @@ struct RequestDetailScreen: View {
         )
         // Looking at a request is seeing its replies; one that comes while it is open is seen too.
         .task(id: item.replyCount) { store.seen.markSeen(item) }
+        // The explanation the owner is shown at this moment is the one decisions are made on, until the runtime replaces it.
+        .task(id: itemID) { if watch == nil { watch = ExplanationWatch(seeing: item.request.explanation) } }
     }
 
     /// The sheet that is up: the box to decide again, over the exchange, or the confirmation.
@@ -118,7 +130,7 @@ struct RequestDetailScreen: View {
             ScrollView {
                 if let item = store.item(itemID) {
                     DecideBox(
-                        item: item, draft: store.draft(for: itemID), status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked,
+                        item: item, draft: store.draft(for: itemID), status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isHeld: isHeld,
                         onText: { store.setText($0, for: itemID) },
                         onPick: { store.toggleOption($0, for: itemID) },
                         onDecide: { decide(item) },
@@ -172,7 +184,11 @@ struct RequestDetailScreen: View {
 
     /// The owner is asked to confirm what is about to be sent, unless they turned the confirmation off; then it is signed and sent at once.
     private func submit(_ reply: DeskReply) {
-        if store.confirmation.isRequired {
+        // Nothing is signed on an explanation the owner has not been shown.
+        guard !isHeld else { return }
+        // The first decision after the owner has read a replaced explanation is confirmed, whatever the setting says.
+        if store.confirmation.isRequired || watch?.isConfirmationForced == true {
+            watch?.confirmationShown()
             skipsNext = false
             sheet = .confirm(reply)
         } else {

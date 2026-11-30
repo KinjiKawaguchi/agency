@@ -36,6 +36,8 @@ struct ExplanationFiguresTests {
         #expect(ExplanationFigures.fill(value: 200, max: nil, items: items) == 1)
         #expect(ExplanationFigures.fill(value: 0, max: nil, items: [try item(0)]) == 0, "nothing to scale to fills nothing")
         #expect(ExplanationFigures.fill(value: 5, max: nil, items: []) == 0)
+        #expect(ExplanationFigures.fill(value: 5, max: 0, items: items) == 0, "a maximum of nothing is not divided by")
+        #expect(ExplanationFigures.fill(value: -5, max: 100, items: items) == 0, "a bar never has a negative length")
     }
 
     private let text = Explanation.Part.text(title: nil, text: "t")

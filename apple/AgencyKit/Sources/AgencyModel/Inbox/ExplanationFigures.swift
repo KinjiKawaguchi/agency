@@ -24,7 +24,8 @@ public enum ExplanationFigures {
     /// a full bar, and nothing fills when there is nothing to scale to.
     public static func fill(value: Int, max: Int?, items: [Explanation.BarItem]) -> Double {
         let full = max ?? items.map(\.value).max() ?? 0
-        guard full > 0 else { return 0 }
+        // A value below nothing and a maximum of nothing are not bars the protocol allows, and nothing divides by them or draws below zero.
+        guard full > 0, value > 0 else { return 0 }
         return min(1, Double(value) / Double(full))
     }
 

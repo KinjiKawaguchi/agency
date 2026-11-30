@@ -17,6 +17,8 @@ struct AnswerSlot: View {
     var isDeviceReady = true
     var isDeviceChecked = true
     var isStatic = false
+    /// The explanation is not the one the owner was shown: the buttons that send wait until they have read it.
+    var isHeld = false
     let onText: @MainActor @Sendable (String) -> Void
     let onPick: (String) -> Void
     let onDecide: () -> Void
@@ -30,7 +32,7 @@ struct AnswerSlot: View {
             Text(Ja.Paper.cannotAnswerHere).font(.subheadline).foregroundStyle(.secondary).wrapping().card()
         } else {
             DecideBox(
-                item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic,
+                item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic, isHeld: isHeld,
                 onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment
             )
         }
@@ -48,6 +50,8 @@ struct DecideBox: View {
     var isDeviceChecked = true
     /// Draws the note as plain text, for renderings that cannot draw an editable field.
     var isStatic = false
+    /// The explanation is not the one the owner was shown: the buttons that send wait until they have read it.
+    var isHeld = false
     let onText: @MainActor @Sendable (String) -> Void
     let onPick: (String) -> Void
     let onDecide: () -> Void
@@ -58,7 +62,7 @@ struct DecideBox: View {
     private var request: Request { item.request }
     private var hasOptions: Bool { !request.options.isEmpty }
     private var controls: ReplyControls {
-        ReplyControls(item: item, draft: draft, isSending: status == .sending, isDeviceReady: isDeviceReady)
+        ReplyControls(item: item, draft: draft, isSending: status == .sending, isDeviceReady: isDeviceReady, isHeld: isHeld)
     }
 
     var body: some View {

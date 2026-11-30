@@ -148,6 +148,19 @@ struct DeskSnapshotTests {
         expectFits(Snapshot.capture("confirm-comment", comment), "the confirmation of a comment")
     }
 
+    @Test("a replaced explanation is said in a plain dashed frame above the box, whose buttons that send wait")
+    func replacedExplanation() {
+        let item = UIFixtures.item(Teams.p, in: UIFixtures.team())
+        let option = item.request.options[0]
+        for scheme in [ColorScheme.light, .dark] {
+            let view = RequestDetail(
+                item: item, draft: DeskDraft(text: "With one condition.", optionKey: option.key), status: .idle, now: now, isStatic: true,
+                isExplanationChanged: true, onText: { _ in }, onPick: { _ in }, onDecide: {}, onComment: {}
+            )
+            expectFits(Snapshot.capture("explanation-replaced", view, scheme: scheme), "a replaced explanation (\(scheme))")
+        }
+    }
+
     @Test("the inbox before the node has answered keeps its words and draws bars where the values go")
     func loading() {
         for scheme in [ColorScheme.light, .dark] {
