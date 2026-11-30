@@ -146,13 +146,16 @@ impl About {
     }
 }
 
-/// Declares `Capability`, `Capability::ALL` and `Capability::name()` from one line for each capability: its type
-/// name, its wire name and what it is. Adding a capability is one line here (and its row in docs/compatibility.md,
-/// which a test holds to these lines); the order is the order a node lists them in.
+/// Declares `Capability`, `Capability::ALL`, `name()`, `kind()` and `what()` from one line for each capability: its type
+/// name, its wire name, its kind and what it is. Adding a capability is one line here, in the order of the wire names
+/// (a test fails on one out of order), so that two added at once touch different lines; the table of
+/// docs/compatibility.md and `testdata/about.sample.json` are written from these lines by
+/// `AGENCY_WRITE_FIXTURES=1 cargo test -p agency-proto --lib about`, and a test fails while either is out of date. A
+/// node lists them in this order.
 macro_rules! capabilities {
     (
         $(#[$meta:meta])*
-        $($variant:ident $wire:literal $doc:literal;)*
+        $($variant:ident $wire:literal $kind:ident $doc:literal;)*
     ) => {
         $(#[$meta])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -172,42 +175,75 @@ macro_rules! capabilities {
                     $(Capability::$variant => $wire,)*
                 }
             }
+
+            /// Whether it names an optional field of a signed document or a feature.
+            pub fn kind(self) -> CapabilityKind {
+                match self {
+                    $(Capability::$variant => CapabilityKind::$kind,)*
+                }
+            }
+
+            /// What it is, as docs/compatibility.md says it.
+            pub fn what(self) -> &'static str {
+                match self {
+                    $(Capability::$variant => $doc,)*
+                }
+            }
         }
     };
+}
+
+/// The two kinds of capability (docs/compatibility.md, "Capabilities").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CapabilityKind {
+    /// An optional field of a signed document: an older node refuses a version that carries it.
+    SignedField,
+    /// A route or a behavior: an older node answers 404 or ignores it.
+    Feature,
+}
+
+impl CapabilityKind {
+    /// The word of the table's "Kind" column.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::SignedField => "signed field",
+            Self::Feature => "feature",
+        }
+    }
 }
 
 capabilities! {
     /// An optional feature, or an optional field of a signed document that older nodes refuse. Names start at
     /// what came after the first release: every node has what the first release had. The meaning of each is in
-    /// docs/compatibility.md ("Discovery"), and a test keeps that table and this list the same.
-    OrgPlan "orgPlan" "`teams[].plan` in the org definition.";
-    OrgAims "orgAims" "`teams[].plan.aims` in the org definition.";
-    OrgKpis "orgKpis" "`kpis` in the org definition.";
-    OrgRecovery "orgRecovery" "`root.recovery` and `root.pending` in the org definition: the recovery key and a started recovery.";
-    OrgSeats "orgSeats" "`seats` in the org definition: places in the org that no one has taken yet, and the seats a member took (`people[].formerly`, `people[].askAbout`).";
-    OrgExternals "orgExternals" "`externals` in the org definition: people the org works with who never take a seat.";
-    HostedMembers "hostedMembers" "`people[].hostedBy` in the org definition: members with no node of their own, hosted by the root's node, whose `publicKey` is left out.";
-    WebPush "webPush" "A browser's Web Push subscriptions and the notices sent to them.";
-    Activity "activity" "A team's activity feed.";
-    Outcomes "outcomes" "The owner's numbers and the readings of them.";
-    PushDevice "pushDevice" "`device` in a push registration (an APNs token or a Web Push subscription), and the registrations dropped with the device they name.";
-    Effort "effort" "Where a team's tokens went, by work type: `GET /api/orgs/<org>/effort` and the federation read of it.";
-    ReadAudience "readAudience" "A signed read that names the node it is made for (`x-agency-audience`, `agency/v2/read`).";
-    Budget "budget" "A team's weekly budget status: `GET /api/orgs/<org>/teams/<team>/budget`.";
-    History "history" "An org's change history for its owner: `GET /api/orgs/<org>/history`, the entries `agency audit --json` prints.";
-    Members "members" "The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`.";
-    ClaimLinks "claimLinks" "A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim`.";
-    ViewUnchanged "viewUnchanged" "A team's view read with a tag (`ETag`, `If-None-Match`): `304` with no body when it did not change.";
-    UnitShape "unitShape" "The org definition written in units (`shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind`, `seats[].unit`), and the version that moves an org to it.";
-    OrgChart "orgChart" "The org's chart, worked out by the node: `GET /api/orgs/<org>/chart`.";
-    Tickets "tickets" "A team's tickets: `GET /api/orgs/<org>/tickets` and the federation read of it.";
-    Prioritize "prioritize" "A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op.";
-    AgentMessages "agentMessages" "Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations`), and the push kind `reply`.";
-    DeviceCustody "deviceCustody" "`people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`).";
-    UnitKeys "unitKeys" "A unit's own key (`root.delegations`) and the org's sequencer key (`root.sequencer`): a version signed by a unit's key for the changes below its unit, and marked by the root's node.";
-    AppliedDecisions "appliedDecisions" "The lasting record of the decisions a team's node applied, for the owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints.";
-    FundingReads "fundingReads" "A node's funding for the accounts its owner lets read it: `GET /fed/v1/orgs/<org>/funding`.";
-    TeamNodeNotices "teamNodeNotices" "The push kind `teamNode`: a team node that has not answered for 24 hours, and the same node answering again.";
+    /// docs/compatibility.md ("Discovery"), whose table of them is written from these lines.
+    Activity "activity" Feature r#"A team's activity feed."#;
+    AgentMessages "agentMessages" Feature r#"Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations` and one conversation), and the push kind `reply` (see "Messages to agents" and "Push notifications" in protocol.md). A client offers "Talk to" and registers `reply` only toward a node that lists it; an older node refuses `reply` in `events` (400)."#;
+    AppliedDecisions "appliedDecisions" Feature r#"The lasting record of the decisions a team's node applied, for the node's owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints (see "The decision record" in protocol.md)."#;
+    Budget "budget" Feature r#"A team's weekly budget status: `GET /api/orgs/<org>/teams/<team>/budget`."#;
+    ClaimLinks "claimLinks" Feature r#"A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim` (see "Claim link" in protocol.md)."#;
+    DeviceCustody "deviceCustody" SignedField r#"`people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`; see "Devices" in protocol.md). The root signs a version with it only when every node of the org lists it. A device without it counts as `file`."#;
+    Effort "effort" Feature r#"Where a team's tokens went, by work type: `GET /api/orgs/<org>/effort` and `GET /fed/v1/teams/<org>/<team>/effort`."#;
+    FundingReads "fundingReads" Feature r#"A node's funding for the accounts its owner lists in `federation.fundingReaders`: `GET /fed/v1/orgs/<org>/funding` (see "Funding" in protocol.md). A home node asks only the nodes that list it."#;
+    History "history" Feature r#"An org's change history for the node's owner: `GET /api/orgs/<org>/history`, the entries of `agency audit --json`."#;
+    HostedMembers "hostedMembers" SignedField r#"`people[].hostedBy`: a member with no node of its own, hosted by the root's node, with no `publicKey`."#;
+    Members "members" Feature r#"The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`."#;
+    OrgAims "orgAims" SignedField r#"`teams[].plan.aims`: the epics a plan aims at a KPI."#;
+    OrgChart "orgChart" Feature r#"The org's chart, worked out by the node: `GET /api/orgs/<org>/chart` (see "Org chart" in protocol.md)."#;
+    OrgExternals "orgExternals" SignedField r#"`externals`: people the org works with who never take a seat."#;
+    OrgKpis "orgKpis" SignedField r#"`kpis`: what the org measures."#;
+    OrgPlan "orgPlan" SignedField r#"`teams[].plan` in the org definition: what the org intends for a team."#;
+    OrgRecovery "orgRecovery" SignedField r#"`root.recovery` and `root.pending`: the org's recovery key, and a recovery that was started and waits."#;
+    OrgSeats "orgSeats" SignedField r#"`seats`: places in the org that no one has taken yet (see Seat in the glossary), and the seats a member took: `people[].formerly` and `people[].askAbout`."#;
+    Outcomes "outcomes" Feature r#"The owner's numbers and the readings of them."#;
+    Prioritize "prioritize" Feature r#"A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op (see "Setting a ticket's priority" in protocol.md). A client signs one only toward a node that lists it: its home node, and for a team on another node that node, which the home node answers for the client (it gives that team's tickets without `prioritizeWith` and names the team in `prioritizeUnavailable` of the tickets answer, while the team's node was read lately without the capability). A node does not keep one for a team on a node that lacks it."#;
+    PushDevice "pushDevice" Feature r#"`device` in a push registration (an APNs token or a Web Push subscription), and a registration dropped with the device it names."#;
+    ReadAudience "readAudience" Feature r#"A signed read that names the node it is made for: the `x-agency-audience` header and the `agency/v2/read` signed text (see "Signed reads" in protocol.md)."#;
+    TeamNodeNotices "teamNodeNotices" Feature r#"The push kind `teamNode`: a team's node that has not answered the owner's node for 24 hours, and the same node answering again (see "Push notifications" in protocol.md). A client registers `teamNode` in `events` only toward a node that lists it; an older node refuses it in `events` (400)."#;
+    Tickets "tickets" Feature r#"A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it."#;
+    UnitKeys "unitKeys" SignedField r#"A unit's own key: `root.delegations` (a unit, the account of the person who holds its key, the key, and quotas of units and agents) and `root.sequencer`, the key the root's node marks a unit-signed version with; the version a unit's key signs for the changes below its unit (`unit` and `sequence` beside its signature), see "A unit's own key" in protocol.md. The root's node sets a delegation or the sequencer key only when every node of the org lists it."#;
+    UnitShape "unitShape" SignedField r#"The org definition written in units: `shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind` and `seats[].unit`, and the version that moves an org to it (see "Org definition" in protocol.md)."#;
+    ViewUnchanged "viewUnchanged" Feature r#"A team's view read with a tag: the answer's `ETag`, and `304` with no body for a read whose `If-None-Match` is the tag of the answer (see "TeamView" in protocol.md). A reader sends the tag only to a node that lists it."#;
+    WebPush "webPush" Feature r#"A browser's Web Push subscriptions, and the notices sent to them."#;
 }
 
 impl Capability {
@@ -550,17 +586,60 @@ mod tests {
         assert_eq!(Capability::parse("OrgPlan"), None, "names are exact");
     }
 
+    const TABLE_START: &str = "<!-- capabilities: written from crates/agency-proto/src/about.rs by AGENCY_WRITE_FIXTURES=1 cargo test -p agency-proto --lib about -->\n";
+    const TABLE_END: &str = "<!-- end of capabilities -->";
+
+    /// The table of docs/compatibility.md, as `capabilities!` says it: a row for each capability, in its order.
+    fn capability_table() -> String {
+        let rows = Capability::ALL.iter().map(|one| {
+            format!(
+                "| `{}` | {} | {} |\n",
+                one.name(),
+                one.kind().word(),
+                one.what()
+            )
+        });
+        let header = "| Name | Kind | What it is |\n|---|---|---|\n";
+        std::iter::once(header.to_owned()).chain(rows).collect()
+    }
+
+    /// The table between the markers of docs/compatibility.md is the one `capabilities!` gives, so that adding a
+    /// capability never edits it by hand, and nothing else of the file is written. `AGENCY_WRITE_FIXTURES=1` writes it.
     #[test]
-    fn the_policys_table_lists_exactly_the_names_the_code_has() {
-        let table = COMPATIBILITY.split("### Capabilities").nth(1).unwrap();
-        let section = table.split("\n## ").next().unwrap();
-        let listed: BTreeSet<&str> = section
-            .lines()
-            .filter_map(|line| line.strip_prefix("| `"))
-            .filter_map(|rest| rest.split('`').next())
-            .collect();
-        let coded: BTreeSet<&str> = Capability::ALL.iter().map(|one| one.name()).collect();
-        assert_eq!(listed, coded);
+    fn the_policys_table_is_written_from_the_capabilities() {
+        let (before, rest) = COMPATIBILITY
+            .split_once(TABLE_START)
+            .expect("docs/compatibility.md has the table's start marker");
+        let (kept, after) = rest
+            .split_once(TABLE_END)
+            .expect("docs/compatibility.md has the table's end marker");
+        let written = capability_table();
+        if std::env::var("AGENCY_WRITE_FIXTURES").is_ok_and(|value| value == "1") {
+            let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/compatibility.md");
+            std::fs::write(
+                path,
+                format!("{before}{TABLE_START}{written}{TABLE_END}{after}"),
+            )
+            .unwrap();
+            return;
+        }
+        assert!(
+            kept == written,
+            "the table of capabilities in docs/compatibility.md is out of date; run AGENCY_WRITE_FIXTURES=1 cargo test -p agency-proto --lib about and commit the file"
+        );
+    }
+
+    /// The capabilities come in the order of their wire names, so that two added at once land on different lines.
+    #[test]
+    fn the_capabilities_are_in_the_order_of_their_wire_names() {
+        for pair in Capability::ALL.windows(2) {
+            assert!(
+                pair[0].name() < pair[1].name(),
+                "{} comes before {} in capabilities!: keep the lines in the order of the wire names",
+                pair[0].name(),
+                pair[1].name()
+            );
+        }
     }
 
     #[test]
