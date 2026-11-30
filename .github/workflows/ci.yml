@@ -186,6 +186,23 @@ jobs:
         run: |
           shellcheck -x scripts/test/pr-title.sh
           scripts/test/pr-title.sh
+      - name: Test the check that the newest release has its data kept
+        run: |
+          shellcheck -x scripts/test/release-snapshot.sh
+          scripts/test/release-snapshot.sh
+
+  # The newest release of the node has its data and answers kept in testdata/releases/ (docs/releasing.md, "Keeping what the
+  # release wrote"): what a later build is tested on reading. Keeping them is a step after the tag, so nothing else stops a release
+  # that skips it, and this fails on every push to main until it is done. It runs on a push to main only, so that a release, and
+  # the pull requests made while the snapshot waits, are not blocked.
+  release-snapshot:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-tags: true
+      - run: scripts/ci/check-release-snapshot.sh
 
   web:
     runs-on: ubuntu-latest
