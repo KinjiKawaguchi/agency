@@ -323,6 +323,86 @@ async fn the_deprecated_state_only_form_still_answers_as_before() {
     );
 }
 
+/// The node's log lines of event `access` that say the deprecated form was used, with their time.
+fn deprecated_use_lines(running: &Running) -> Vec<Value> {
+    let Ok(text) = std::fs::read_to_string(running.data_dir().join("logs/node.jsonl")) else {
+        return vec![];
+    };
+    text.lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|line| {
+            line["message"]
+                .as_str()
+                .is_some_and(|m| m.contains("deprecated form"))
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_use_of_the_deprecated_form_is_one_dated_line_in_the_node_log_without_the_token_or_state()
+{
+    let running = behind_access(Some(APP_ID)).await;
+    assert!(deprecated_use_lines(&running).is_empty());
+    let token = access_token("alice@example.com", |_| {});
+
+    // Not a use: the code exchange, a refused owner, and a query of neither form.
+    assert_eq!(
+        status(handoff(
+            &running,
+            &query(VERIFIER, "link"),
+            "alice@example.com"
+        ))
+        .await,
+        303
+    );
+    assert_eq!(
+        status(handoff(
+            &running,
+            &format!("state={STATE}"),
+            "carol@example.com"
+        ))
+        .await,
+        403
+    );
+    assert_eq!(
+        status(handoff(
+            &running,
+            &format!("state={STATE}A"),
+            "alice@example.com"
+        ))
+        .await,
+        400
+    );
+    assert!(deprecated_use_lines(&running).is_empty());
+
+    assert_eq!(
+        status(handoff(
+            &running,
+            &format!("state={STATE}"),
+            "alice@example.com"
+        ))
+        .await,
+        303
+    );
+    let lines = deprecated_use_lines(&running);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines[0]["level"], "warn");
+    assert_eq!(lines[0]["event"], "access");
+    assert!(
+        lines[0]["ts"]
+            .as_str()
+            .unwrap()
+            .starts_with(&common::T0[..13]),
+        "the time is the node's clock: {}",
+        lines[0]["ts"]
+    );
+    let text = std::fs::read_to_string(running.data_dir().join("logs/node.jsonl")).unwrap();
+    assert!(
+        !text.contains(&token) && !text.contains(STATE),
+        "no token and no state in the log"
+    );
+}
+
 #[tokio::test]
 async fn the_deprecated_form_keeps_its_old_exactness_and_makes_no_code() {
     let running = behind_access(Some(APP_ID)).await;
