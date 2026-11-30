@@ -13,7 +13,7 @@ extension Ja {
         public static let gone = "この AI エージェントとの会話は、いまは開けません。"
         public static func talkToAgent(_ label: String) -> String { "\(label)に話しかける" }
         public static let unavailable = "このノードは AI エージェントとの会話に対応していません。"
-        public static let empty = "メッセージを受け取る AI エージェントはまだありません。チームのハーネスを、メッセージを受け取る設定にしてください。"
+        public static let empty = "メッセージを受け取る AI エージェントはまだありません。チームの設定で、メッセージを受け取れるようにしてください。"
         public static let teamsMissing = "次のチームは読み取れなかったため、その AI エージェントは一覧にありません:"
         public static let awaitingReply = "返信待ち"
         public static let noConversation = "まだ何も書かれていません"
