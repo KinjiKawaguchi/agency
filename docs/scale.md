@@ -91,8 +91,9 @@ when it was quiet.
 - **The target holds on this machine.** 10 orgs, 50 peers in an org, and 200 teams hosted on one node read by 50
   others each take a small part of the 30-second pause. The slowest, 50 readers of 200 teams, took about 2.5 s here
   and 3.5 s on the quiet machine before agency#1110; these times depend on the machine, the CPU less so.
-- **The size of one org no longer costs more than its reads.** 2,000 teams in one org now cost what 2,000 teams
-  spread over 10 orgs do, with the same views read: 940 against 950 CPU ms a pass, 385 against 422 ms of `refresh`.
+- **The size of one org no longer costs more than its reads.** 2,000 teams in one org now cost about what 2,000
+  teams spread over 10 orgs do, with the same views read: 940 against 950 CPU ms a pass in the table above, and
+  the one org 7 to 13% above the ten in other runs; 385 against 422 ms of `refresh`.
   Before agency#1110 the one org took 2.3 times the CPU (3,540 against 1,510 ms), since each read of a team parsed
   the org's whole definition from disk. Hosting gained the same way: 50 readers of 200 teams went from 14,850 to
   6,630 CPU ms a pass.
@@ -112,7 +113,7 @@ when it was quiet.
 - **Hosting many teams costs the host in proportion to its readers.** The CPU above counts the readers too, since
   they run in the same process; a host on its own spends part of it.
 - **The push pass grows with the teams** (about 170 to 190 ms at 2,000 here, 140 ms before), since it reads every
-  replica. The outbox costs nothing when it's empty, and deciding stays under 15 ms at every size.
+  replica. The outbox costs nothing when it's empty, and deciding takes about 20 ms at most at every size.
 - The home node's data directory grows with the replicas it keeps: about 9 to 11 KiB per remote team at this view
   size. Before agency#1088, the 50-node row kept twice that: the home node held 49 versions of the org (2,195 KiB)
   that member nodes had refused, since they had missed the versions before them.
