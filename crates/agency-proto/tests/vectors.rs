@@ -37,9 +37,6 @@ fn vectors_match_testdata() {
     let comment = comment_envelope();
     let signed_comment =
         Signed::sign(Kind::Envelope, comment.clone(), id("laptop"), &device_key).unwrap();
-    let question = question_envelope();
-    let signed_question =
-        Signed::sign(Kind::Envelope, question.clone(), id("laptop"), &device_key).unwrap();
     let (moved_to_units, in_units) = org_units_vectors(&key, &org);
     let prioritize = prioritize_envelope();
     let signed_prioritize = Signed::sign(
@@ -96,7 +93,6 @@ fn vectors_match_testdata() {
         "unitKeys": unit_keys_vectors(&key, &org),
         "weakKeys": weak_keys_vectors(),
         "fundingAccount": funding_account_vector(),
-        "questionEnvelope": { "canonical": canonical_of(&question).unwrap(), "signer": "laptop", "signature": signed_question.signature },
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {

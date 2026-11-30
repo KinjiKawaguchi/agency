@@ -5,22 +5,32 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::read_auth::{verify_team_read_once, ReadAuth};
 use crate::unseen;
-use agency_proto::view::FederatedView;
+use agency_proto::view::{FederatedView, LeftOut};
 use agency_proto::{Id, Role, TeamView};
 
 /// A view is served or kept only if it is a view of the team that was asked for, within the limits of
-/// a TeamView (`agency_proto::view::limits`). Both a runtime's view and another node's go through here.
-pub fn check_view(view: TeamView, org: &Id, team: &Id) -> Result<TeamView, String> {
+/// a TeamView (`agency_proto::view::limits`). Both a runtime's view and another node's go through here. A request
+/// whose explanation does not fit keeps the rest and loses the explanation (`TeamView::settled`): the requests
+/// that were left out are answered, with why, for the caller to log.
+pub fn check_view(view: TeamView, org: &Id, team: &Id) -> Result<(TeamView, Vec<LeftOut>), String> {
     if &view.org != org || &view.team != team {
         return Err(format!(
             "got a view of {}/{} instead of {org}/{team}",
             view.org, view.team
         ));
     }
-    let view = view.with_contexts_filled();
+    let (view, left_out) = view.settled();
     view.check_limits()
         .map_err(|over| format!("sent a view beyond the limits: {over}"))?;
-    Ok(view)
+    Ok((view, left_out))
+}
+
+/// The line of the node's log for an explanation that was left out of the view of a team.
+pub fn left_out_line(org: &Id, team: &Id, left_out: &LeftOut) -> String {
+    format!(
+        "team {org}/{team}: the explanation of request {} was left out: {}",
+        left_out.request, left_out.why
+    )
 }
 
 /// The TeamView of a team this node hosts, read from its runtime.
@@ -115,7 +125,9 @@ mod tests {
 
     #[test]
     fn a_request_with_an_explanation_and_no_context_is_kept_with_the_text_of_the_explanation() {
-        let kept = check_view(with_explained_request(""), &id("acme"), &id("app")).unwrap();
+        let (kept, left_out) =
+            check_view(with_explained_request(""), &id("acme"), &id("app")).unwrap();
+        assert_eq!(left_out, vec![]);
         let request = &kept.requests[0];
         let summary = &request.explanation.as_ref().unwrap().summary;
         assert!(
@@ -131,15 +143,48 @@ mod tests {
     }
 
     #[test]
-    fn a_context_that_does_not_begin_with_the_summary_is_not_kept() {
-        let refused = check_view(
+    fn a_context_that_does_not_begin_with_the_summary_loses_the_explanation_and_not_the_view() {
+        let (kept, left_out) = check_view(
             with_explained_request("Another text."),
             &id("acme"),
             &id("app"),
+        )
+        .unwrap();
+        let request = &kept.requests[0];
+        assert_eq!(request.explanation, None, "the explanation is left out");
+        assert_eq!(
+            request.context, "Another text.",
+            "the context is as the team wrote it"
         );
-        assert!(refused
-            .unwrap_err()
-            .contains("does not begin with the summary"));
+        assert_eq!(left_out.len(), 1);
+        assert_eq!(left_out[0].request, "r-20261124-113000-c3d4");
+        assert!(left_out[0].why.contains("does not begin with the summary"));
+        let line = left_out_line(&id("acme"), &id("app"), &left_out[0]);
+        assert_eq!(
+            line,
+            format!(
+                "team acme/app: the explanation of request r-20261124-113000-c3d4 was left out: {}",
+                left_out[0].why
+            )
+        );
+        assert!(
+            !line.contains("Another text"),
+            "the line holds nothing the team wrote"
+        );
+    }
+
+    #[test]
+    fn white_space_before_the_summary_or_the_context_does_not_matter() {
+        let summary =
+            "Decide whether a second frontend agent works on the web client for two weeks.";
+        let (kept, left_out) = check_view(
+            with_explained_request(&format!("\n  {summary} More.")),
+            &id("acme"),
+            &id("app"),
+        )
+        .unwrap();
+        assert_eq!(left_out, vec![]);
+        assert!(kept.requests[0].explanation.is_some());
     }
 
     #[test]

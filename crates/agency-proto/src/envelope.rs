@@ -36,19 +36,6 @@ pub struct Payload {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub choice: Option<String>,
-    /// What an answer without a choice is: a comment or a question. Only on an `answer` with text and no
-    /// `choice`; a node that does not list the capability `answerIntent` refuses an envelope that has it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub intent: Option<AnswerIntent>,
-}
-
-/// What the member means by text sent with no option picked, so that a screen labels it without guessing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum AnswerIntent {
-    Comment,
-    Question,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -100,14 +87,8 @@ impl Envelope {
                 return Err("malformed choice".into());
             }
         }
-        let is_wordless = self.payload.text.trim().is_empty();
-        if is_wordless && self.payload.choice.is_none() {
+        if self.payload.text.trim().is_empty() && self.payload.choice.is_none() {
             return Err("a choice or an answer text is required".into());
-        }
-        let may_have_intent =
-            self.kind == EnvelopeKind::Answer && self.payload.choice.is_none() && !is_wordless;
-        if self.payload.intent.is_some() && !may_have_intent {
-            return Err("malformed intent".into());
         }
         Ok(())
     }
@@ -119,7 +100,7 @@ impl Envelope {
             .choice
             .as_deref()
             .is_some_and(|choice| PriorityChoice::parse(choice).is_some());
-        if !is_choice || !self.payload.text.is_empty() || self.payload.intent.is_some() {
+        if !is_choice || !self.payload.text.is_empty() {
             return Err("malformed priority".into());
         }
         Ok(())

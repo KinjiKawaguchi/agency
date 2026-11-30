@@ -147,7 +147,6 @@ fn answer_in(
         payload: Payload {
             text: text.into(),
             choice: None,
-            intent: None,
         },
         account: alice.node.account(),
         at: alice.node.now_text(),

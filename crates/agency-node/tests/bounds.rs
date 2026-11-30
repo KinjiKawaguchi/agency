@@ -174,3 +174,59 @@ async fn a_signed_read_is_accepted_once() {
     }
     assert_eq!(request.send().await.unwrap().status(), 200, "a new read");
 }
+
+#[tokio::test]
+async fn a_request_whose_explanation_does_not_fit_loses_it_and_not_the_view_of_its_team() {
+    let (alice, _) = alice().await;
+    let explained = |context: &str, summary_limit_over: bool| {
+        view_of_far(|view| {
+            let mut request: Value = serde_json::from_str(include_str!(
+                "../../../testdata/request-explanation.sample.json"
+            ))
+            .unwrap();
+            request["id"] = json!("r-explained");
+            request["context"] = json!(context);
+            if summary_limit_over {
+                request["explanation"]["summary"] = json!("x".repeat(301));
+            }
+            view["requests"].as_array_mut().unwrap().push(request);
+        })
+    };
+    let answer = Arc::new(Mutex::new(Answer::Json(explained("Another text.", false))));
+    let far = fake_node(answer.clone()).await;
+    orgs::add_team(
+        &alice.node,
+        &id("acme"),
+        TeamPlace::new(id("far"), "Far", far),
+    )
+    .unwrap();
+
+    refresh_now(&alice.node).await.unwrap();
+    let kept = replica(&alice);
+    assert_eq!(kept.error, None, "the team's view is kept");
+    let requests = &kept.view.as_ref().unwrap().requests;
+    assert_eq!(requests.len(), 4);
+    let request = requests.iter().find(|one| one.id == "r-explained").unwrap();
+    assert_eq!(request.explanation, None);
+    assert_eq!(request.context, "Another text.");
+
+    *answer.lock().unwrap() = Answer::Json(explained("", true));
+    refresh_now(&alice.node).await.unwrap();
+    let request = replica(&alice).view.unwrap().requests.pop().unwrap();
+    assert_eq!(
+        request.explanation, None,
+        "an explanation beyond its limits is left out too"
+    );
+
+    let log = std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl")).unwrap();
+    let lines: Vec<&str> = log
+        .lines()
+        .filter(|line| line.contains("the explanation of request r-explained was left out"))
+        .collect();
+    assert_eq!(
+        lines.len(),
+        2,
+        "one line for each read that left one out: {log}"
+    );
+    assert!(lines[0].contains(r#""level":"warn""#) && !lines[0].contains("Another text"));
+}

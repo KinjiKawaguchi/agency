@@ -239,7 +239,6 @@ async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
     let comment = Payload {
         text: COMMENT.into(),
         choice: None,
-        intent: None,
     };
     decide_as(alice, &key, "r-2", comment).await.unwrap();
     let envelope = signed_answer(alice, &key, "r-2", "b");

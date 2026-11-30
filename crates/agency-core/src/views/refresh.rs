@@ -1,6 +1,6 @@
 //! Reading the teams on other nodes: each replica, the org's definition from another of its nodes, and the wait
 //! for a node that does not answer.
-use super::served::check_view;
+use super::served::{check_view, left_out_line};
 use super::Replica;
 use crate::error::Result;
 use crate::node::Node;
@@ -63,7 +63,11 @@ async fn fetch_view(
         .and_then(|()| fetched.check_talk())
         .and_then(|()| fetched.check_agent_parties())
         .map_err(|over| other(format!("sent an answer beyond the limits: {over}")))?;
-    let view = check_view(fetched.view, org, &place.id).map_err(other)?;
+    let (view, left_out) = check_view(fetched.view, org, &place.id).map_err(other)?;
+    for one in &left_out {
+        node.journal()
+            .warn("explanation", &left_out_line(org, &place.id, one));
+    }
     Ok(Fetched::Changed(
         Box::new(FederatedView {
             view,

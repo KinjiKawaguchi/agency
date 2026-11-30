@@ -14,7 +14,6 @@ fn titled(running: &Running, key: &AccountKey, target: &str, title: &str) -> Val
     let payload = Payload {
         text: "Go".into(),
         choice: Some("a".into()),
-        intent: None,
     };
     let envelope = sign_answer(running, key, target, payload);
     json!({ "envelope": envelope, "title": title, "choiceLabel": " Option A " })
@@ -121,7 +120,6 @@ async fn logs_local_decisions_as_applied() {
         payload: agency_proto::Payload {
             text: "x".into(),
             choice: None,
-            intent: None,
         },
         at: "2026-11-24T12:00:00Z".into(),
         is_local: false,
@@ -367,7 +365,6 @@ async fn an_entry_made_before_the_device_was_kept_has_no_signer() {
         payload: Payload {
             text: "x".into(),
             choice: None,
-            intent: None,
         },
         at: "2026-11-24T12:00:00Z".into(),
         is_local: true,

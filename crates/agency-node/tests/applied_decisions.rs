@@ -66,7 +66,6 @@ fn prioritize(running: &Running, key: &AccountKey, byte: u8) -> Signed<Envelope>
         payload: Payload {
             text: String::new(),
             choice: Some("high".into()),
-            intent: None,
         },
         account: running.node.account(),
         at: running.node.now_text(),
@@ -176,7 +175,6 @@ fn with_words(running: &Running, key: &AccountKey) -> Signed<Envelope> {
     let payload = Payload {
         text: "Ship it.".into(),
         choice: Some("approve".into()),
-        intent: None,
     };
     sign_answer(running, key, "r-1", payload)
 }

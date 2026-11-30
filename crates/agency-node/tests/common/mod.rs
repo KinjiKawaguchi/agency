@@ -346,7 +346,6 @@ pub fn answer(choice: &str) -> Payload {
     Payload {
         text: String::new(),
         choice: Some(choice.into()),
-        intent: None,
     }
 }
 

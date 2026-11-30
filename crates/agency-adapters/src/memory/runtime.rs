@@ -277,7 +277,6 @@ impl TeamRuntime for MemoryRuntime {
                 from: from.to_owned(),
                 text: reply.text,
                 choice: None,
-                intent: None,
                 by: None,
                 at: memory_time(),
             });

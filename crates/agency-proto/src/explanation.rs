@@ -6,7 +6,8 @@ use crate::org::is_hidden_char;
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
-/// The limits, in characters for text. Beyond them a view does not parse, like every other limit of a view.
+/// The limits, in characters for text. A view that has an explanation beyond them keeps the request and leaves the
+/// explanation out (`TeamView::settled`).
 pub mod limits {
     /// The sentence that says what is to be decided.
     pub const SUMMARY: usize = 300;
@@ -257,13 +258,13 @@ impl Explanation {
         text
     }
 
-    /// The request's `context` begins with the summary, so that an app that draws the explanation and one that
-    /// shows only `context` never read different texts.
+    /// The request's `context` begins with the summary, once the white space before each is left out, so that an app
+    /// that draws the explanation and one that shows only `context` never read different texts.
     pub fn check_context(&self, context: &str) -> Result<(), String> {
-        if context.starts_with(&self.summary) {
+        if context.trim_start().starts_with(self.summary.trim_start()) {
             return Ok(());
         }
-        Err("a request's context does not begin with the summary of its explanation".into())
+        Err("the request's context does not begin with the summary of its explanation".into())
     }
 
     /// Checks the explanation against `limits`, and says what is over.

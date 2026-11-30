@@ -193,7 +193,6 @@ async fn a_guest_decides_only_as_its_member_and_never_as_the_owner() {
         payload: Payload {
             text: "ok".into(),
             choice: None,
-            intent: None,
         },
         account: id(account),
         at: alice.node.now_text(),
@@ -291,7 +290,6 @@ async fn a_guest_decides_in_no_team_on_another_node_so_nothing_is_logged_for_a_s
         payload: Payload {
             text: "ok".into(),
             choice: None,
-            intent: None,
         },
         account: id("carol"),
         at: alice.node.now_text(),
@@ -345,7 +343,6 @@ async fn an_envelope_of_another_account_under_a_kept_id_is_a_conflict_even_after
         payload: Payload {
             text: "ok".into(),
             choice: None,
-            intent: None,
         },
         account: id(account),
         at: alice.node.now_text(),

@@ -37,7 +37,6 @@ fn signed_comment(key: &SigningKey, device: &PublicKey, target: &str) -> Signed<
         payload: Payload {
             text: "来週にしてください".into(),
             choice: None,
-            intent: None,
         },
         account: id("alice"),
         at: T0.into(),

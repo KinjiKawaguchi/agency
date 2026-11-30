@@ -52,30 +52,25 @@ pub(crate) fn check_signed(
         .team(team)
         .ok_or_else(|| Error::not_found("not found"))?
         .clone();
-    refuse_for_lacking_node(node, org, team, &place, envelope)?;
+    refuse_for_lacking_node(node, org, team, &place, envelope.kind)?;
     Ok((doc, place))
 }
 
-/// A `prioritize`, and an answer that says its `intent`, for a team on another node that this node has read
-/// recently and found without the capability (`prioritize`, `answerIntent`) is refused here, with the release the
-/// node runs, instead of being queued for a node that would refuse it. A node never read, or not read lately,
-/// says nothing, and the envelope is sent.
+/// A `prioritize` for a team on another node that this node has read recently and found without the
+/// capability `prioritize` is refused here, with the release the node runs, instead of being queued for a
+/// node that would refuse it. A node never read, or not read lately, says nothing, and the envelope is sent.
 fn refuse_for_lacking_node(
     node: &Node,
     org: &Id,
     team: &Id,
     place: &TeamPlace,
-    envelope: &Envelope,
+    kind: EnvelopeKind,
 ) -> Result<()> {
-    let (capability, what) = match (envelope.kind, &envelope.payload.intent) {
-        (EnvelopeKind::Prioritize, _) => (Capability::Prioritize, "a ticket's priority being set"),
-        (_, Some(_)) => (Capability::AnswerIntent, "a comment that says what it is"),
-        _ => return Ok(()),
-    };
-    if node.runs_here(org, team) {
+    if kind != EnvelopeKind::Prioritize || node.runs_here(org, team) {
         return Ok(());
     }
-    match refusal_for_lacking(node, org, &place.node, capability, what) {
+    let what = "a ticket's priority being set";
+    match refusal_for_lacking(node, org, &place.node, Capability::Prioritize, what) {
         Some(reason) => Err(Error::bad_request(reason)),
         None => Ok(()),
     }

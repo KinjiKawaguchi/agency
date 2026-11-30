@@ -500,24 +500,3 @@ fn a_filled_context_stops_before_the_piece_that_would_pass_its_limit() {
     view.requests.push(request);
     assert_eq!(view.check_limits(), Ok(()));
 }
-
-#[test]
-fn a_thread_message_may_say_what_it_meant() {
-    let message = json!({ "from": "owner", "text": "Why 25%?", "intent": "question", "at": "2026-11-24T12:00:00Z" });
-    let parsed: agency_proto::view::ThreadMessage =
-        serde_json::from_value(message.clone()).unwrap();
-    assert_eq!(parsed.intent, Some(agency_proto::AnswerIntent::Question));
-    assert_eq!(serde_json::to_value(&parsed).unwrap(), message);
-    let without = json!({ "from": "lead", "text": "Because.", "at": "2026-11-24T12:05:00Z" });
-    let parsed: agency_proto::view::ThreadMessage =
-        serde_json::from_value(without.clone()).unwrap();
-    assert_eq!(parsed.intent, None);
-    assert_eq!(
-        serde_json::to_value(&parsed).unwrap(),
-        without,
-        "no intent is not written"
-    );
-    let unknown =
-        json!({ "from": "owner", "text": "x", "intent": "shout", "at": "2026-11-24T12:00:00Z" });
-    assert!(serde_json::from_value::<agency_proto::view::ThreadMessage>(unknown).is_err());
-}

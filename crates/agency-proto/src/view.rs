@@ -3,7 +3,7 @@
 //! The node reads it from the team runtime (`view` in agency-runtime/1), keeps replicas of
 //! other nodes' views, and serves it to clients. See "TeamView" in docs/protocol.md.
 //! Every `Option` is omitted from JSON when absent; it is never written as `null`.
-use crate::envelope::{AnswerIntent, EnvelopeKind};
+use crate::envelope::EnvelopeKind;
 use crate::explanation::Explanation;
 use crate::ids::Id;
 use crate::timestamp::{Date, Timestamp};
@@ -164,10 +164,6 @@ pub struct ThreadMessage {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub choice: Option<String>,
-    /// What an answer without a choice meant, as the member said it (capability `answerIntent`). Absent when they
-    /// did not say, and on every message of the team.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub intent: Option<AnswerIntent>,
     /// The org member who decided, when the message carries a decision: their member id, the one the
     /// node passes to the runtime as `decision.by`, not a participant name. Absent on a message the
     /// team wrote.
@@ -563,12 +559,38 @@ impl EpicForecast {
     }
 }
 
+/// An explanation that a read of a view left out, and why. The reason names no text of the request.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeftOut {
+    pub request: String,
+    pub why: String,
+}
+
 impl TeamView {
-    /// The view with the `context` of each request that has an explanation and none filled in.
+    /// The view as a node keeps it. A request with an explanation and no `context` is given the plain text of the
+    /// explanation as its `context`. A request whose explanation does not fit (its `context` does not begin with the
+    /// summary, or the explanation is beyond its limits) keeps its `context` and loses the explanation, so that one
+    /// request never hides a whole team: the answer says which, and why, for the node to log.
     #[must_use]
-    pub fn with_contexts_filled(mut self) -> Self {
-        self.requests.iter_mut().for_each(Request::fill_context);
-        self
+    pub fn settled(mut self) -> (Self, Vec<LeftOut>) {
+        let mut left_out = Vec::new();
+        for request in &mut self.requests {
+            request.fill_context();
+            let Some(explanation) = &request.explanation else {
+                continue;
+            };
+            let fits = explanation
+                .check_context(&request.context)
+                .and_then(|()| explanation.check_limits());
+            if let Err(why) = fits {
+                request.explanation = None;
+                left_out.push(LeftOut {
+                    request: request.id.clone(),
+                    why,
+                });
+            }
+        }
+        (self, left_out)
     }
 
     /// Checks the view against `limits`, and says what is over.

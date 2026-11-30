@@ -221,7 +221,6 @@ async fn the_guest_approves_with_its_device_and_the_new_device_then_decides_as_i
         payload: Payload {
             text: "ok".into(),
             choice: None,
-            intent: None,
         },
         account: id("carol"),
         at: alice.node.now_text(),

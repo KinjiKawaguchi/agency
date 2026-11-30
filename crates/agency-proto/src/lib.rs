@@ -52,7 +52,7 @@ pub mod view;
 pub mod wire;
 
 pub use device::{DeviceChange, DeviceOp};
-pub use envelope::{AnswerIntent, Envelope, EnvelopeKind, Payload};
+pub use envelope::{Envelope, EnvelopeKind, Payload};
 pub use ids::{EnvelopeId, Id};
 pub use invite::{Invite, JoinRequest};
 pub use keys::{AccountKey, PublicKey};
