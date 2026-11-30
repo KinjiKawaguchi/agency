@@ -1,4 +1,5 @@
 @testable import AgencyAPI
+import AgencyProtocol
 @testable import AgencyModel
 import Foundation
 import Testing
@@ -552,5 +553,49 @@ struct EvaluationStoreTests {
         source.set(.failure(NodeError.http(status: 503, message: "down")), for: "zed")
         await store.choose(org: "zed")
         #expect(store.withoutTeam == nil, "acme's rows are not zed's")
+    }
+
+    // MARK: Opened on an org from a link of the chart
+
+    @Test("opened on an org the account has, the evaluation shows that org and says nothing")
+    func openOnAnOrg() async {
+        let source = FakeEvaluation(me: .success(twoOrgs))
+        let store = EvaluationStore(source: source, retry: .never)
+        await store.open(org: "zed")
+        #expect(store.org?.id == "zed" && store.missingOrgID == nil && store.missingOrgNotice == nil)
+        #expect(source.asks.last == "zed?days=14")
+    }
+
+    @Test("opened on an org the account does not have, the first org is shown and the evaluation says which was asked for, shown without what can reorder it")
+    func openOnAMissingOrg() async {
+        let source = FakeEvaluation(me: .success(twoOrgs))
+        let store = EvaluationStore(source: source, retry: .never)
+        await store.open(org: "nowhere")
+        #expect(store.org?.id == "acme" && store.missingOrgID == "nowhere")
+        #expect(store.missingOrgNotice == "組織「nowhere」はありません。ACME を表示しています。".replacingOccurrences(of: "ACME", with: store.org?.label ?? ""))
+        await store.choose(org: "zed")
+        await store.open(org: "nowhere")
+        #expect(store.org?.id == "acme" && store.missingOrgID == "nowhere", "an org that is not the account's opens the first one, as the web does, not the one shown before")
+        await store.open(org: "a\u{202E}b")
+        #expect(store.missingOrgID == NodeLabel.shown("a\u{202E}b") && !(store.missingOrgNotice ?? "").contains("\u{202E}"))
+    }
+
+    @Test("what was said of a missing org goes when an org is chosen, or one that is the account's is opened")
+    func missingOrgGoes() async {
+        let store = EvaluationStore(source: FakeEvaluation(me: .success(twoOrgs)), retry: .never)
+        await store.open(org: "nowhere")
+        #expect(store.missingOrgNotice != nil)
+        await store.choose(org: "zed")
+        #expect(store.missingOrgID == nil && store.missingOrgNotice == nil)
+        await store.open(org: "nowhere")
+        await store.open(org: "acme")
+        #expect(store.org?.id == "acme" && store.missingOrgNotice == nil)
+    }
+
+    @Test("with no org at all nothing is said and nothing is opened, as before")
+    func openWithNoOrgs() async {
+        let store = EvaluationStore(source: FakeEvaluation(me: .success(me(#"{\#(account),"orgs":[]}"#))), retry: .never)
+        await store.open(org: "acme")
+        #expect(store.org == nil && store.missingOrgID == nil && store.missingOrgNotice == nil)
     }
 }

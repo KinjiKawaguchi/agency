@@ -14,17 +14,21 @@ struct ShellScreen: View {
         case .desk:
             DeskScreen(
                 store: session.desk, pairing: session.pairing, notice: model.notice, openItemID: Bindable(model.router).openItemID,
-                onSignInAgain: signInAgain, onSettings: { model.showsSettings = true }
+                scope: Bindable(model.router).deskScope, onSignInAgain: signInAgain, onSettings: { model.showsSettings = true }
             )
         case .overview:
             OverviewScreen(store: session.overview, onOpenDesk: { model.router.tab = .desk }, onSignInAgain: signInAgain)
         case .organization:
             OrganizationScreen(
                 orgChart: session.orgChart, people: session.people, tickets: session.tickets, talk: talkKit, page: Bindable(model.router).organizationPage,
-                onOpenDesk: { model.router.tab = .desk }, onOpenResults: { model.router.tab = .results }, onSignInAgain: signInAgain
+                onOpenDesk: { model.router.tab = .desk }, onOpenTeamDesk: { model.router.openDesk(on: $0) },
+                onOpenOrgResults: { model.router.openResults(of: $0) }, onSignInAgain: signInAgain
             )
         case .results:
-            ResultsScreen(costs: session.costs, evaluation: session.evaluation, outcomes: session.outcomes, onSignInAgain: signInAgain)
+            ResultsScreen(
+                costs: session.costs, evaluation: session.evaluation, outcomes: session.outcomes, orgToOpen: Bindable(model.router).resultsOrg,
+                onSignInAgain: signInAgain
+            )
         case .devices:
             DevicesScreen(
                 store: session.devices, pairing: session.pairing, notice: devicesNotice,

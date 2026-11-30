@@ -20,28 +20,29 @@ struct ChartCrumbsView: View {
     }
 }
 
-/// The screens a team the chart is focused on is reached from, as links on its heading: a tap on a node of the chart does not open them. They are the
-/// participants' page, the desk and the results as they are, with everyone's and every team's: none of them is scoped to the team (or to the org) yet.
+/// The screens a team the chart is focused on is reached from, as links on its heading: a tap on a node of the chart does not open them. The desk opens on
+/// the team and the results on its org, as the web's links do (`web/src/orgchart/TeamPages.tsx`); the participants' page is not scoped there either.
 struct ChartScreenLinks {
     let openPeople: () -> Void
-    let openDesk: () -> Void
-    let openResults: () -> Void
+    let openDesk: (TeamScope) -> Void
+    let openResults: (String) -> Void
 }
 
-/// The links on the heading of the focused team, each named for what it shows: all of it.
+/// The links on the heading of the focused team `scope`: the participants (all of them), its requests, and its org's results.
 struct ChartScreenLinksView: View {
     let links: ChartScreenLinks
+    let scope: TeamScope
 
     var body: some View {
         FlowLine(spacing: 8) {
             Button(Ja.OrgChart.everything(Ja.Tabs.people), action: links.openPeople)
-            Button(Ja.OrgChart.everything(Ja.Tabs.desk), action: links.openDesk)
-            Button(Ja.OrgChart.everything(Ja.Tabs.results), action: links.openResults)
+            Button(Ja.OrgChart.ofTeam(Ja.Tabs.desk)) { links.openDesk(scope) }
+            Button(Ja.OrgChart.ofOrg(Ja.Tabs.results)) { links.openResults(scope.org) }
         }
         .buttonStyle(.bordered)
         .font(.subheadline)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Ja.OrgChart.screenLinks)
+        .accessibilityLabel(Ja.OrgChart.teamPages)
     }
 }
 

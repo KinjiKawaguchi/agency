@@ -9,7 +9,11 @@ import Observation
 public final class ShellRouter {
     public var tab: AppTab = .desk {
         // A screen the viewer does not have is not opened: a banner or a notification that leads there leads to the desk.
-        didSet { if !availableTabs.contains(tab) { tab = .desk } }
+        didSet {
+            if !availableTabs.contains(tab) { tab = .desk }
+            // The desk shows only one team until the person goes to another screen, as the web's address drops it (`/desk` has no `team`).
+            if tab != .desk { deskScope = nil }
+        }
     }
 
     /// What the node says the viewer is: a member it hosts has the desk and the devices only.
@@ -20,8 +24,15 @@ public final class ShellRouter {
     /// The screens of the tab bar and the sidebar.
     public var availableTabs: [AppTab] { AppTab.tabs(for: standing) }
     public var organizationPage: OrganizationPage = .orgChart
+    /// The team the desk is asked to show only, until the person clears it or goes to another screen. The desk says whether the account has it.
+    public var deskScope: TeamScope?
+    /// The org the evaluation is asked to open on, until the results screen has taken it. The screen says whether the account has it.
+    public var resultsOrg: String?
     /// The desk item to open on the desk (`<org>:<team>:<request>`), until the desk has taken it.
-    public var openItemID: String?
+    public var openItemID: String? {
+        // A request to open is a request of any team: the desk shows it among all.
+        didSet { if openItemID != nil { deskScope = nil } }
+    }
     /// The conversation with an AI agent a tapped reply names, until the screen of conversations has taken it.
     public var openConversation: ConversationRoute?
     /// A tapped reply that names no conversation asks for the list of conversations, until the screen of conversations has taken it.
@@ -36,6 +47,23 @@ public final class ShellRouter {
     /// device that asks to be added.
     public var suppressedNewsKinds: Set<EventKind> {
         tab == .devices ? [.device] : []
+    }
+
+    /// The desk, on one team (a link on the heading of a team of the chart).
+    public func openDesk(on scope: TeamScope) {
+        tab = .desk
+        deskScope = scope
+    }
+
+    /// The results, on the evaluation of one org (a link on the heading of a team of the chart).
+    public func openResults(of org: String) {
+        tab = .results
+        resultsOrg = org
+    }
+
+    /// Shows every team on the desk again.
+    public func clearDeskScope() {
+        deskScope = nil
     }
 
     /// A banner was tapped.
