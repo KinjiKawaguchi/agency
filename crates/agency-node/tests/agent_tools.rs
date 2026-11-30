@@ -449,6 +449,24 @@ async fn an_agent_whose_talk_with_is_not_its_name_reads_and_answers_its_messages
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
 
+#[tokio::test]
+async fn an_agent_with_no_talk_with_reads_no_message_and_answers_none_even_one_filed_under_its_name(
+) {
+    let (alice, memory) = team().await;
+    let mut silent = agent("backend");
+    silent.talk_with = None;
+    memory.lock().unwrap().people = vec![silent, agent("frontend")];
+    let (to_it, one) = delivered(&alice, 1, "backend");
+    store(&alice.node, &id("acme"), &id("app"), vec![one]).unwrap();
+
+    let (status, inbox) = read(&alice, &format!("{TOOLS}/backend/requests")).await;
+    assert_eq!(status, StatusCode::OK, "{inbox}");
+    assert_eq!(inbox["messages"], json!([]), "{inbox}");
+    let answer = json!({ "inReplyTo": to_it.as_str(), "text": "Yes." });
+    let (status, said) = send(&alice, "backend", "talk-reply", answer).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{said}");
+}
+
 /// The owner answers `request` as the harness takes it: an answer, with `choice` or without.
 async fn answered(memory: &Memory, request: &str, text: &str, choice: Option<&str>) {
     use agency_core::ports::TeamRuntime;
