@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Me } from '../../api/clientApi'
 import { failureText } from '../../api/failure'
 import { useI18n } from '../../i18n'
@@ -27,6 +27,8 @@ interface InboxListProps {
   /** What narrows the inbox, kept by the page so that the open request can narrow it too (its team's tag). */
   conditions: Conditions
   onConditionsChange: (next: Conditions) => void
+  /** The keys of the requests as the list shows them (the ones the viewer is asked for, in their open groups), for the keys that move through it. */
+  onOrder: (keys: readonly string[]) => void
   /** Some team has not answered yet: what is told of them all is not known. */
   isLoading: boolean
   error: Error | null
@@ -71,7 +73,7 @@ export function InboxUnread({ error, onRetry }: { error: Error | null; onRetry: 
   return error === null ? <InboxSkeleton /> : <InboxFailed error={error} onRetry={onRetry} />
 }
 
-export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, isLoading, error, onRetry }: InboxListProps) {
+export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, onRetry }: InboxListProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
   const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({})
@@ -113,6 +115,10 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
     )
   }
   const others = visible.filter((entry) => !entry.isMine)
+  const orderKeys = (['decision', 'question'] as const).flatMap((kind) => (isFolded(kind) ? [] : visible.filter((entry) => entry.isMine && entry.kind === kind).map((entry) => entry.key)))
+  const orderId = orderKeys.join('\u0000')
+  // The keys are told when the order changes, which `orderId` (their joined text) says; `onOrder` is a state setter and `orderKeys` is made anew at each draw.
+  useEffect(() => onOrder(orderKeys), [orderId])
   return (
     <section className="inbox" aria-labelledby="inbox-title">
       <header className="inbox-head">

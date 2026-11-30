@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
+import { decisionsTaken, enrolBrowser, resetNode, showFirstRequest, trackErrors } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const PROPOSAL = 'Add a second frontend agent'
@@ -18,6 +18,7 @@ test.beforeEach(async ({ page, request }) => {
 
 async function approve(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/desk')
+  await showFirstRequest(page)
   const paper = page.getByRole('article')
   await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
@@ -67,6 +68,7 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
     await page.setViewportSize({ width, height })
     await page.route(ENVELOPES, (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'the team’s node refused: That request is not open.' }) }))
     await page.goto(`/desk?theme=${theme}`)
+    await showFirstRequest(page)
     const paper = page.getByRole('article')
     await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
     await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()

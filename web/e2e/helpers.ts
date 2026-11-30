@@ -66,6 +66,14 @@ export async function resetNode(request: APIRequestContext, options: NodeOptions
   expect(reply.status()).toBe(204)
 }
 
+/** Shows a request of the inbox: where the list and the open request are side by side one is open already, and on a phone the first card is opened. */
+export async function showFirstRequest(page: Page): Promise<void> {
+  const article = page.getByRole('article')
+  await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
+  if (!(await article.isVisible())) await page.locator('.inbox').getByRole('option').first().click()
+  await expect(article).toBeVisible()
+}
+
 /** Collects what the page logs as errors, so a test can fail on a broken page that still looks right. */
 export function trackErrors(page: Page): () => string[] {
   const errors: string[] = []
