@@ -46,6 +46,7 @@ passes "a promise of a newer major version" "2.34" 3.0
 refuses "the binary needs one version more than promised" "2.30 2.35" 2.34 2.35
 refuses "the binary needs a version that sorts after the promise by number, not by text" "2.34" 2.4 2.34
 refuses "the newest of several is the one that counts" "2.17 2.28 2.40 2.34" 2.39 2.40
+refuses "the newest is the newest by number, whatever sorts last as text (2.4 comes after 2.38 as text)" "2.2.5 2.4 2.38" 2.34 2.38
 
 floor "" 2.34
 { [ "$status" -eq 1 ] && case "$output" in *"no GLIBC version requirement"*) true ;; *) false ;; esac; } \
