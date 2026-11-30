@@ -39,7 +39,11 @@ export const desk = {
   pile: {
     label: 'Documents waiting',
     empty: 'Nothing is waiting for you. New requests from your team show up here.',
-    scope: { only: (label: string) => `Showing only ${label}.`, all: 'Show all teams' },
+    scope: {
+      only: (label: string) => `Showing only ${label}.`,
+      unheld: (team: string) => `You do not have the team “${team}”. Every team is shown.`,
+      all: 'Show all teams',
+    },
     groups: {
       proposal: 'Proposals for you to approve',
       question: 'Questions for you',

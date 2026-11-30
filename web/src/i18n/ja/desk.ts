@@ -39,7 +39,11 @@ export const desk: Messages['desk'] = {
   pile: {
     label: '届いている書類',
     empty: '待っているものはありません。チームからの新しいリクエストは、ここに出ます。',
-    scope: { only: (label) => `${label} だけを表示しています。`, all: 'すべてのチームを表示' },
+    scope: {
+      only: (label) => `${label} だけを表示しています。`,
+      unheld: (team) => `チーム「${team}」はありません。すべてのチームを表示しています。`,
+      all: 'すべてのチームを表示',
+    },
     groups: {
       proposal: '決裁する稟議',
       question: 'あなたへの質問',

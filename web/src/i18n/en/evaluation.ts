@@ -4,6 +4,7 @@ export const evaluation = {
   title: 'Evaluation',
   lead: 'How fast the org ships new features, and what it costs. The numbers come from the node, so an agent can cite the same ones.',
   org: 'Org',
+  orgNotShown: (asked: string, shown: string) => `You do not have the org “${asked}”. Showing ${shown}.`,
   period: 'Period',
   days: (count: number) => `${count} days`,
   team: (label: string) => `${label} team`,
