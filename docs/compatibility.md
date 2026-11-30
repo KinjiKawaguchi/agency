@@ -157,38 +157,40 @@ Each node says what it is and what it speaks, in two places.
 
 ### Capabilities
 
-Names start at what came after the first release: every node has what the first release had (for example departments, devices, and P-256 keys). A name is one of two kinds: a **signed field**, which an older node refuses in a definition, so the root checks it before writing it; or a **feature**, which a client or a peer checks before relying on it instead of trying a route and reading a 404. A test keeps this table the same as the list in `agency-proto`, and another fails when an optional field is added to the org definition without a name here. A capability is declared once, on one line of `capabilities!` in `agency-proto` (its type name, its wire name and what it is), which gives `Capability`, `Capability::ALL` and `name()`; a node lists them in that order. Adding one is that line, its row in the table below, and `AGENCY_WRITE_FIXTURES=1 cargo test -p agency-proto --lib about`, which writes `testdata/about.sample.json` again.
+Names start at what came after the first release: every node has what the first release had (for example departments, devices, and P-256 keys). A name is one of two kinds: a **signed field**, which an older node refuses in a definition, so the root checks it before writing it; or a **feature**, which a client or a peer checks before relying on it instead of trying a route and reading a 404. A test fails when an optional field is added to the org definition without a name here. A capability is declared once, on one line of `capabilities!` in `agency-proto` (its type name, its wire name, its kind and what it is), kept in the order of the wire names so that two added at once touch different lines; a node lists them in that order. Adding one is that line and `AGENCY_WRITE_FIXTURES=1 cargo test -p agency-proto --lib about`, which writes the table below and `testdata/about.sample.json` again; a test fails while either is out of date or a line is out of order.
 
+<!-- capabilities: written from crates/agency-proto/src/about.rs by AGENCY_WRITE_FIXTURES=1 cargo test -p agency-proto --lib about -->
 | Name | Kind | What it is |
 |---|---|---|
-| `orgPlan` | signed field | `teams[].plan` in the org definition: what the org intends for a team. |
+| `activity` | feature | A team's activity feed. |
+| `agentMessages` | feature | Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations` and one conversation), and the push kind `reply` (see "Messages to agents" and "Push notifications" in protocol.md). A client offers "Talk to" and registers `reply` only toward a node that lists it; an older node refuses `reply` in `events` (400). |
+| `appliedDecisions` | feature | The lasting record of the decisions a team's node applied, for the node's owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints (see "The decision record" in protocol.md). |
+| `budget` | feature | A team's weekly budget status: `GET /api/orgs/<org>/teams/<team>/budget`. |
+| `claimLinks` | feature | A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim` (see "Claim link" in protocol.md). |
+| `deviceCustody` | signed field | `people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`; see "Devices" in protocol.md). The root signs a version with it only when every node of the org lists it. A device without it counts as `file`. |
+| `effort` | feature | Where a team's tokens went, by work type: `GET /api/orgs/<org>/effort` and `GET /fed/v1/teams/<org>/<team>/effort`. |
+| `fundingReads` | feature | A node's funding for the accounts its owner lists in `federation.fundingReaders`: `GET /fed/v1/orgs/<org>/funding` (see "Funding" in protocol.md). A home node asks only the nodes that list it. |
+| `history` | feature | An org's change history for the node's owner: `GET /api/orgs/<org>/history`, the entries of `agency audit --json`. |
+| `hostedMembers` | signed field | `people[].hostedBy`: a member with no node of its own, hosted by the root's node, with no `publicKey`. |
+| `members` | feature | The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`. |
 | `orgAims` | signed field | `teams[].plan.aims`: the epics a plan aims at a KPI. |
+| `orgChart` | feature | The org's chart, worked out by the node: `GET /api/orgs/<org>/chart` (see "Org chart" in protocol.md). |
+| `orgExternals` | signed field | `externals`: people the org works with who never take a seat. |
 | `orgKpis` | signed field | `kpis`: what the org measures. |
+| `orgPlan` | signed field | `teams[].plan` in the org definition: what the org intends for a team. |
 | `orgRecovery` | signed field | `root.recovery` and `root.pending`: the org's recovery key, and a recovery that was started and waits. |
 | `orgSeats` | signed field | `seats`: places in the org that no one has taken yet (see Seat in the glossary), and the seats a member took: `people[].formerly` and `people[].askAbout`. |
-| `orgExternals` | signed field | `externals`: people the org works with who never take a seat. |
-| `hostedMembers` | signed field | `people[].hostedBy`: a member with no node of its own, hosted by the root's node, with no `publicKey`. |
-| `webPush` | feature | A browser's Web Push subscriptions, and the notices sent to them. |
-| `activity` | feature | A team's activity feed. |
 | `outcomes` | feature | The owner's numbers and the readings of them. |
-| `pushDevice` | feature | `device` in a push registration (an APNs token or a Web Push subscription), and a registration dropped with the device it names. |
-| `effort` | feature | Where a team's tokens went, by work type: `GET /api/orgs/<org>/effort` and `GET /fed/v1/teams/<org>/<team>/effort`. |
-| `readAudience` | feature | A signed read that names the node it is made for: the `x-agency-audience` header and the `agency/v2/read` signed text (see "Signed reads" in protocol.md). |
-| `budget` | feature | A team's weekly budget status: `GET /api/orgs/<org>/teams/<team>/budget`. |
-| `history` | feature | An org's change history for the node's owner: `GET /api/orgs/<org>/history`, the entries of `agency audit --json`. |
-| `members` | feature | The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`. |
-| `claimLinks` | feature | A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim` (see "Claim link" in protocol.md). |
-| `orgChart` | feature | The org's chart, worked out by the node: `GET /api/orgs/<org>/chart` (see "Org chart" in protocol.md). |
-| `viewUnchanged` | feature | A team's view read with a tag: the answer's `ETag`, and `304` with no body for a read whose `If-None-Match` is the tag of the answer (see "TeamView" in protocol.md). A reader sends the tag only to a node that lists it. |
-| `unitShape` | signed field | The org definition written in units: `shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind` and `seats[].unit`, and the version that moves an org to it (see "Org definition" in protocol.md). |
-| `tickets` | feature | A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it. |
 | `prioritize` | feature | A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op (see "Setting a ticket's priority" in protocol.md). A client signs one only toward a node that lists it: its home node, and for a team on another node that node, which the home node answers for the client (it gives that team's tickets without `prioritizeWith` and names the team in `prioritizeUnavailable` of the tickets answer, while the team's node was read lately without the capability). A node does not keep one for a team on a node that lacks it. |
-| `agentMessages` | feature | Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations` and one conversation), and the push kind `reply` (see "Messages to agents" and "Push notifications" in protocol.md). A client offers "Talk to" and registers `reply` only toward a node that lists it; an older node refuses `reply` in `events` (400). |
-| `deviceCustody` | signed field | `people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`; see "Devices" in protocol.md). The root signs a version with it only when every node of the org lists it. A device without it counts as `file`. |
-| `unitKeys` | signed field | A unit's own key: `root.delegations` (a unit, the account of the person who holds its key, the key, and quotas of units and agents) and `root.sequencer`, the key the root's node marks a unit-signed version with; the version a unit's key signs for the changes below its unit (`unit` and `sequence` beside its signature), see "A unit's own key" in protocol.md. The root's node sets a delegation or the sequencer key only when every node of the org lists it. |
-| `appliedDecisions` | feature | The lasting record of the decisions a team's node applied, for the node's owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints (see "The decision record" in protocol.md). |
-| `fundingReads` | feature | A node's funding for the accounts its owner lists in `federation.fundingReaders`: `GET /fed/v1/orgs/<org>/funding` (see "Funding" in protocol.md). A home node asks only the nodes that list it. |
+| `pushDevice` | feature | `device` in a push registration (an APNs token or a Web Push subscription), and a registration dropped with the device it names. |
+| `readAudience` | feature | A signed read that names the node it is made for: the `x-agency-audience` header and the `agency/v2/read` signed text (see "Signed reads" in protocol.md). |
 | `teamNodeNotices` | feature | The push kind `teamNode`: a team's node that has not answered the owner's node for 24 hours, and the same node answering again (see "Push notifications" in protocol.md). A client registers `teamNode` in `events` only toward a node that lists it; an older node refuses it in `events` (400). |
+| `tickets` | feature | A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it. |
+| `unitKeys` | signed field | A unit's own key: `root.delegations` (a unit, the account of the person who holds its key, the key, and quotas of units and agents) and `root.sequencer`, the key the root's node marks a unit-signed version with; the version a unit's key signs for the changes below its unit (`unit` and `sequence` beside its signature), see "A unit's own key" in protocol.md. The root's node sets a delegation or the sequencer key only when every node of the org lists it. |
+| `unitShape` | signed field | The org definition written in units: `shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind` and `seats[].unit`, and the version that moves an org to it (see "Org definition" in protocol.md). |
+| `viewUnchanged` | feature | A team's view read with a tag: the answer's `ETag`, and `304` with no body for a read whose `If-None-Match` is the tag of the answer (see "TeamView" in protocol.md). A reader sends the tag only to a node that lists it. |
+| `webPush` | feature | A browser's Web Push subscriptions, and the notices sent to them. |
+<!-- end of capabilities -->
 
 ## Checks in CI
 
