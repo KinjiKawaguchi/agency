@@ -80,7 +80,9 @@ impl FundingSource for UsageFiles {
         (windows_of(&text), timestamp(written))
     }
 
+    /// Only a source the node's own collector reads has an account: a file another tool keeps could name any hash.
     fn subscription(&self, source: &FundingConfig) -> Option<String> {
+        source.collector.as_ref()?;
         let (text, _) = read(&source.usage_path(&self.data_dir)?)?;
         subscription_of(&text)
     }
@@ -109,6 +111,26 @@ mod tests {
                 .is_empty(),
             "over 100 percent"
         );
+    }
+
+    #[test]
+    fn only_a_source_the_nodes_collector_reads_has_an_account() {
+        let dir = tempfile::tempdir().unwrap();
+        let hash = "68e5cbd3a5fba10b056e347d07fac66edd703d986da9394b4570663b20d760cc";
+        let file = dir.path().join("kept-by-another-tool.json");
+        std::fs::write(&file, format!(r#"{{"subscription":"{hash}"}}"#)).unwrap();
+        let other_tool: FundingConfig = serde_json::from_value(serde_json::json!({
+            "id": "other", "label": "Other", "kind": "subscription", "usageFile": file
+        }))
+        .unwrap();
+        let files = UsageFiles::new(dir.path().to_owned());
+        assert_eq!(files.subscription(&other_tool), None, "a usageFile only");
+        let collected: FundingConfig = serde_json::from_value(serde_json::json!({
+            "id": "max", "label": "Max", "kind": "subscription", "usageFile": file,
+            "collector": { "type": "claude" }
+        }))
+        .unwrap();
+        assert_eq!(files.subscription(&collected), Some(hash.to_owned()));
     }
 
     #[test]

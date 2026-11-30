@@ -3,7 +3,7 @@
 mod common;
 
 use agency_adapters::peers::read_headers;
-use agency_core::config::FundingConfig;
+use agency_core::config::{FundingConfig, UsageCollector};
 use agency_core::federation_config::FundingReader;
 use agency_core::invites::{self, join};
 use agency_core::read_auth::{sign_read, ReadAuth};
@@ -45,7 +45,8 @@ async fn read(alice: &Running, key: &AccountKey, account: &Id, org: &str) -> (St
     send(alice, org, &auth).await
 }
 
-/// Gives alice's node one source whose usage file holds the windows and the account's hash, and one with no file;
+/// Gives alice's node one source its collector keeps, whose usage file holds the windows and the account's hash, and
+/// one with no file;
 /// returns the file, which must outlive the test.
 fn with_funding(alice: &Running) -> tempfile::NamedTempFile {
     let file = tempfile::NamedTempFile::new().unwrap();
@@ -60,7 +61,12 @@ fn with_funding(alice: &Running) -> tempfile::NamedTempFile {
         label: "Max".into(),
         kind: FundingKind::Subscription,
         usage_file: Some(file.path().into()),
-        collector: None,
+        // The node's own collector keeps the file, so its account counts; a test node never starts the collector.
+        collector: Some(UsageCollector::Claude {
+            config_dir: None,
+            renew: false,
+            command: None,
+        }),
         seven_day_threshold: Some(70),
     };
     let api = FundingConfig {
