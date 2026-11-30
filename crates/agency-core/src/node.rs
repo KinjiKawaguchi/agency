@@ -58,6 +58,9 @@ pub struct Node {
     /// Whether this node answers requests (`agency serve`): it then never waits on the lock of an org's versions,
     /// which a command of the CLI may hold across a presence prompt (see `orgs::hold_versions`).
     is_serving: AtomicBool,
+    /// The owner's view of the nodes' funding, given again for a minute (`funding_overview`). The route is the owner's
+    /// alone, so it is kept for one viewer; in memory only.
+    funding_overview: Mutex<Option<crate::funding_overview::KeptOverview>>,
 }
 
 /// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
@@ -109,6 +112,7 @@ impl Node {
             unit_requests: Mutex::default(),
             failed_catch_ups: Mutex::default(),
             is_serving: AtomicBool::new(false),
+            funding_overview: Mutex::default(),
         };
         node.remember_own_origin()?;
         Ok(node)
@@ -446,5 +450,19 @@ impl Node {
 
     pub fn url(&self) -> String {
         self.config().url
+    }
+
+    pub(crate) fn kept_funding_overview(&self) -> Option<crate::funding_overview::KeptOverview> {
+        self.funding_overview
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
+    pub(crate) fn keep_funding_overview(&self, kept: crate::funding_overview::KeptOverview) {
+        *self
+            .funding_overview
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(kept);
     }
 }

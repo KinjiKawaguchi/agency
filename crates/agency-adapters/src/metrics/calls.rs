@@ -9,6 +9,7 @@
 use super::{Recorder, SeriesKey};
 use crate::github::{Gh, GhError};
 use agency_core::config::HostedTeam;
+use agency_core::funding_overview::PeerFunding;
 use agency_core::ports::{DefinitionAccess, Notifier, PeerError, Peers, TeamRuntime, ViewRead};
 use agency_core::push::{Notice, PushError};
 use agency_core::read_auth::ReadAuth;
@@ -213,6 +214,20 @@ impl<P: Peers> Peers for TimedPeers<P> {
             "peer get_tickets",
             node,
             self.inner.get_tickets(node, path, auth),
+        )
+        .await
+    }
+
+    async fn get_funding(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<PeerFunding, PeerError> {
+        self.call(
+            "peer get_funding",
+            node,
+            self.inner.get_funding(node, path, auth),
         )
         .await
     }

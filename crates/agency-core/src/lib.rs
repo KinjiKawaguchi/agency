@@ -27,6 +27,7 @@ pub mod effort;
 pub mod error;
 pub mod evaluation;
 pub mod federation_config;
+pub mod funding_overview;
 pub mod funding_pick;
 pub mod funding_read;
 pub mod guest_push;

@@ -12,6 +12,7 @@ extension RouteTemplates {
         "GET /api/conversations",
         "GET /api/decisions",
         "GET /api/devices",
+        "GET /api/funding",
         "GET /api/me",
         "GET /api/metrics",
         "GET /api/orgs/{org}",
