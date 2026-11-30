@@ -43,7 +43,7 @@ struct ChartFocusGuardTests {
         ("Shared/Shell/ShellScreen.swift", "scope: Bindable(model.router).deskScope,", "the desk is given the team it is asked to show"),
         ("Shared/Shell/ShellScreen.swift", "orgToOpen: Bindable(model.router).resultsOrg,", "the results are given the org they are asked to open on"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })", "the desk says that it shows one team, or that the account has none such, and has the way back to every team"),
-        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "DeskPile(items: store.scopedItems(scope), situation: store.scopedSituation(scope), now: Date())", "the pile is the team's when the desk is asked for one"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "items: store.scopedItems(scope), signatures: store.signatures,", "the pile is the team's when the desk is asked for one"),
         ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".onChange(of: orgToOpen, initial: true) { _, org in guard let org else { return } orgToOpen = nil page = .evaluation Task { await evaluation.open(org: org) } }", "the results open the evaluation on the org a link asked for, once, in a task of their own that clearing the route does not cancel"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if store.hasAnswer && store.scope(scope) != .reading {", "a desk asked for one team draws its loading state, not another team's requests, until that team is known"),
         ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationScreen.swift", "notice: store.missingOrgNotice,", "the evaluation says that an org it was asked for is not the account's"),

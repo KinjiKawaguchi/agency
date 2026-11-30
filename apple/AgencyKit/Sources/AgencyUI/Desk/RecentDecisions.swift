@@ -11,7 +11,7 @@ struct RecentDecisions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(Ja.Desk.recentHead).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).wrapping()
+            Text(Ja.Inbox.recent).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).wrapping()
             if let failure {
                 Text(Ja.Recent.unavailable(failure)).font(.footnote).foregroundStyle(Theme.danger).wrapping()
             }
