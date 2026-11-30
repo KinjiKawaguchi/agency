@@ -98,6 +98,7 @@ pub fn me(node: &Node) -> Me {
             is_root: is_root(node, &doc),
             teams,
             recovery: started_recovery(node, &doc),
+            recovery_key: Some(crate::recovery_key_state::state(node, &doc)),
         })
     });
     Me {
