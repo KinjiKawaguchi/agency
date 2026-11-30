@@ -33,6 +33,35 @@ pub fn left_out_line(org: &Id, team: &Id, left_out: &LeftOut) -> String {
     )
 }
 
+/// The lines about left-out explanations that were said already, so that a request that stays bad is said once and not
+/// on every read. Kept in memory: a restart says them again. It holds at most `SAID_AT_MOST` lines, and forgets them
+/// all beyond that, so an agent that files many bad requests cannot make it grow without end.
+#[derive(Default)]
+pub struct LeftOutSaid(std::sync::Mutex<std::collections::HashSet<String>>);
+
+const SAID_AT_MOST: usize = 1_000;
+
+impl LeftOutSaid {
+    /// The lines for what was left out of the view of `org`/`team` that have not been said before, each now said.
+    pub fn new_lines(&self, org: &Id, team: &Id, left_out: &[LeftOut]) -> Vec<String> {
+        let mut said = self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut lines = Vec::new();
+        for one in left_out {
+            let line = left_out_line(org, team, one);
+            if said.len() >= SAID_AT_MOST {
+                said.clear();
+            }
+            if said.insert(line.clone()) {
+                lines.push(line);
+            }
+        }
+        lines
+    }
+}
+
 /// The TeamView of a team this node hosts, read from its runtime.
 pub(crate) async fn runtime_view(node: &Node, hosted: &HostedTeam) -> Result<TeamView> {
     node.runtime()
@@ -185,6 +214,40 @@ mod tests {
         .unwrap();
         assert_eq!(left_out, vec![]);
         assert!(kept.requests[0].explanation.is_some());
+    }
+
+    #[test]
+    fn a_left_out_explanation_is_said_once_for_as_long_as_the_reason_stays_and_the_memory_is_bounded(
+    ) {
+        let said = LeftOutSaid::default();
+        let one = |request: &str, why: &str| LeftOut {
+            request: request.into(),
+            why: why.into(),
+        };
+        let (acme, app) = (id("acme"), id("app"));
+        assert_eq!(said.new_lines(&acme, &app, &[one("r-1", "a")]).len(), 1);
+        assert_eq!(
+            said.new_lines(&acme, &app, &[one("r-1", "a")]),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            said.new_lines(&acme, &app, &[one("r-1", "b")]).len(),
+            1,
+            "another reason is another line"
+        );
+        assert_eq!(
+            said.new_lines(&acme, &id("other"), &[one("r-1", "a")])
+                .len(),
+            1
+        );
+        for n in 0..SAID_AT_MOST {
+            said.new_lines(&acme, &app, &[one(&format!("r-{n}"), "c")]);
+        }
+        assert_eq!(
+            said.new_lines(&acme, &app, &[one("r-1", "a")]).len(),
+            1,
+            "beyond its bound it forgets, so it never grows without end"
+        );
     }
 
     #[test]

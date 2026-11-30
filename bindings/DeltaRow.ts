@@ -6,6 +6,6 @@ import type { Effect } from "./Effect.js";
  */
 export type DeltaRow = { label: string, from: string, to: string, 
 /**
- * Whether the change is good or bad news. Absent is neutral.
+ * Whether the change is good or bad news. Absent is neutral, and so is a word a later release adds.
  */
 effect?: Effect, };

@@ -81,11 +81,14 @@ fn a_view_is_checked_down_to_the_explanation_of_a_request() {
     assert!(view.check_limits().unwrap_err().contains("the summary"));
 }
 
+/// A text that a test sets in a copy of the explanation, and the limit it must keep.
+type TextCase<'a> = (&'a str, Box<dyn Fn(&mut Value, String)>, usize);
+
 #[test]
 fn each_text_limit_counts_characters_and_refuses_one_more() {
     let at = |n: usize| "あ".repeat(n);
     let over = |n: usize| "x".repeat(n + 1);
-    let cases: Vec<(&str, Box<dyn Fn(&mut Value, String)>, usize)> = vec![
+    let cases: Vec<TextCase> = vec![
         (
             "the summary",
             Box::new(|v, t| v["summary"] = json!(t)),
@@ -359,6 +362,30 @@ fn a_part_that_does_not_parse_or_has_no_type_fails_the_read() {
 }
 
 #[test]
+fn an_explanation_that_does_not_parse_loses_the_explanation_and_not_the_view_of_its_team() {
+    let sample = serde_json::to_value(sample_view()).unwrap();
+    let last = sample["requests"].as_array().unwrap().len() - 1;
+    for part in [
+        json!({ "type": "bars", "items": [{ "label": "Now", "value": 7.4 }] }),
+        json!({ "type": "checklist", "items": [{ "text": "Tested", "done": "yes" }] }),
+        json!({ "type": "delta" }),
+        json!({ "text": "no type" }),
+    ] {
+        let mut value = sample.clone();
+        value["requests"][last]["explanation"]["parts"]
+            .as_array_mut()
+            .unwrap()
+            .push(part.clone());
+        let view: TeamView = serde_json::from_value(value).expect("the view still reads");
+        let request = &view.requests[last];
+        assert_eq!(request.explanation, None, "{part}");
+        assert_eq!(request.context, sample_request().context, "{part}");
+    }
+    let view: TeamView = serde_json::from_value(sample).unwrap();
+    assert_eq!(view.requests[last].explanation, Some(sample_explanation()));
+}
+
+#[test]
 fn the_summary_the_background_and_the_parts_are_required_members() {
     let sample = serde_json::to_value(sample_explanation()).unwrap();
     for (path, key) in [
@@ -454,7 +481,11 @@ fn an_empty_context_is_filled_from_the_summary_and_the_background() {
         lines[4],
         "forecast: The date the board's numbers say the epic is done, with 80% confidence."
     );
-    assert_eq!(lines.len(), 5);
+    assert_eq!(
+        lines[5], "The usage limit is shared with the other teams of the org.",
+        "the text of each caution comes after the background"
+    );
+    assert_eq!(lines.len(), 6);
     let mut view = sample_view();
     view.requests.pop();
     view.requests.push(request.clone());
@@ -499,4 +530,110 @@ fn a_filled_context_stops_before_the_piece_that_would_pass_its_limit() {
     view.requests.pop();
     view.requests.push(request);
     assert_eq!(view.check_limits(), Ok(()));
+}
+
+#[test]
+fn a_tables_header_cells_are_checked_like_its_other_cells() {
+    let table = |header: String| {
+        with_part(json!({
+            "type": "table",
+            "columns": ["", header],
+            "rows": [["x", "1"]],
+        }))
+    };
+    assert_eq!(table("A".repeat(limits::TABLE_CELL)).check_limits(), Ok(()));
+    let long = table("A".repeat(limits::TABLE_CELL + 1));
+    assert!(refused(&long).contains("cell"), "{}", refused(&long));
+    let hidden = table("A\nB".into());
+    assert!(refused(&hidden).contains("hidden"), "{}", refused(&hidden));
+}
+
+#[test]
+fn white_space_before_the_summary_does_not_matter_to_the_context_either() {
+    let mut request = sample_request();
+    let mut explanation = serde_json::to_value(sample_explanation()).unwrap();
+    explanation["summary"] = json!("  Decide it.");
+    request.explanation = Some(explanation_of(explanation).unwrap());
+    let mut view = sample_view();
+    view.requests.pop();
+    for context in ["Decide it. More.", "\n Decide it. More.", "   Decide it."] {
+        request.context = context.to_owned();
+        let mut one = view.clone();
+        one.requests.push(request.clone());
+        assert_eq!(one.check_limits(), Ok(()), "{context:?}");
+    }
+}
+
+#[test]
+fn the_filled_context_has_no_empty_line_for_an_empty_text_of_the_background() {
+    let mut request = sample_request();
+    let mut explanation = serde_json::to_value(sample_explanation()).unwrap();
+    explanation["summary"] = json!("Decide it.");
+    explanation["background"]["about"] = json!("");
+    explanation["background"]["whyNow"] = json!("Because.");
+    explanation["background"]["ifNobodyDecides"] = json!("");
+    explanation["background"]["terms"] = json!([]);
+    explanation["parts"] = json!([]);
+    request.explanation = Some(explanation_of(explanation).unwrap());
+    request.context = String::new();
+    request.fill_context();
+    assert_eq!(request.context, "Decide it.\nBecause.");
+}
+
+#[test]
+fn a_filled_context_takes_a_piece_that_ends_exactly_at_its_limit_and_counts_each_newline() {
+    use agency_proto::view::limits as view_limits;
+    let mut request = sample_request();
+    let filled = |summary: usize, about: usize| {
+        let mut explanation = serde_json::to_value(sample_explanation()).unwrap();
+        explanation["summary"] = json!("S".repeat(summary));
+        explanation["background"]["about"] = json!("a".repeat(about));
+        explanation["background"]["whyNow"] = json!("");
+        explanation["background"]["ifNobodyDecides"] = json!("");
+        explanation["background"]["terms"] = json!([]);
+        explanation["parts"] = json!([]);
+        explanation_of(explanation).unwrap()
+    };
+    let fits = view_limits::CONTEXT - limits::SUMMARY - 1;
+    request.explanation = Some(filled(limits::SUMMARY, fits));
+    request.context = String::new();
+    request.fill_context();
+    assert_eq!(
+        request.context.chars().count(),
+        view_limits::CONTEXT,
+        "the summary, a newline and the text end exactly at the limit"
+    );
+    request.explanation = Some(filled(limits::SUMMARY, fits + 1));
+    request.context = String::new();
+    request.fill_context();
+    assert_eq!(
+        request.context,
+        "S".repeat(limits::SUMMARY),
+        "one more character, newline included, does not fit"
+    );
+}
+
+#[test]
+fn an_effect_this_release_does_not_know_is_read_as_none() {
+    let row = |effect: Value| {
+        with_part(json!({
+            "type": "delta",
+            "rows": [{ "label": "l", "from": "a", "to": "b", "effect": effect }]
+        }))
+    };
+    for (word, expected) in [
+        ("better", Some(agency_proto::explanation::Effect::Better)),
+        ("worse", Some(agency_proto::explanation::Effect::Worse)),
+        ("neutral", None),
+        ("a word of a later release", None),
+    ] {
+        let explanation = row(json!(word));
+        let Part::Delta { rows, .. } = &explanation.parts[0] else {
+            panic!("a delta part")
+        };
+        assert_eq!(rows[0].effect, expected, "{word}");
+    }
+    let mut value = serde_json::to_value(sample_explanation()).unwrap();
+    value["parts"] = json!([{ "type": "delta", "rows": [{ "label": "l", "from": "a", "to": "b", "effect": 3 }] }]);
+    assert!(explanation_of(value).is_err(), "a number is no word");
 }

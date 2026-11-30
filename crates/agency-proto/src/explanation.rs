@@ -150,8 +150,12 @@ pub struct DeltaRow {
     pub label: String,
     pub from: String,
     pub to: String,
-    /// Whether the change is good or bad news. Absent is neutral.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Whether the change is good or bad news. Absent is neutral, and so is a word a later release adds.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "known_effect"
+    )]
     pub effect: Option<Effect>,
 }
 
@@ -197,6 +201,16 @@ fn known_parts<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Part>, 
     Ok(parts)
 }
 
+/// An `effect` this release knows, or none: a later release may add a word, and a row must still be read.
+fn known_effect<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Effect>, D::Error> {
+    let word = Option::<String>::deserialize(deserializer)?;
+    Ok(match word.as_deref() {
+        Some("better") => Some(Effect::Better),
+        Some("worse") => Some(Effect::Worse),
+        _ => None,
+    })
+}
+
 fn within(what: &str, text: &str, limit: usize) -> Result<(), String> {
     if text.chars().count() > limit {
         return Err(format!("{what} is longer than {limit} characters"));
@@ -230,9 +244,10 @@ fn paragraph(what: &str, text: &str, limit: usize) -> Result<(), String> {
 }
 
 impl Explanation {
-    /// The text that stands for the explanation where a reader knows no parts: the summary, then the three
-    /// texts of the background that are not empty, then each term as `term: meaning`, one to a line. It stops
-    /// before the piece that would take it beyond `context_limit` characters, so the summary is always there.
+    /// The text that stands for the explanation where a reader knows no parts: the summary, then the three texts of the
+    /// background that are not empty, then each term as `term: meaning`, then the text of each `caution` part, one to a
+    /// line. It stops before the piece that would take it beyond `context_limit` characters, so the summary is always
+    /// there.
     pub fn plain_text(&self, context_limit: usize) -> String {
         let background = &self.background;
         let terms = background.terms.iter().flatten();
@@ -241,6 +256,10 @@ impl Explanation {
             .chain([&background.if_nobody_decides])
             .cloned()
             .chain(terms.map(|term| format!("{}: {}", term.term, term.meaning)))
+            .chain(self.parts.iter().filter_map(|part| match part {
+                Part::Caution { text } => Some(text.clone()),
+                _ => None,
+            }))
             .filter(|piece| !piece.is_empty());
         let mut text = String::new();
         let mut count = 0;

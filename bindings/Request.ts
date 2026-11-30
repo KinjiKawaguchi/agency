@@ -40,7 +40,8 @@ blocks: Array<string>, options: Array<RequestOption>,
 thread?: Array<ThreadMessage>, 
 /**
  * What a reader with no context needs to decide, as typed parts the clients draw (capability `richRequests`).
- * `context` stays the plain-text version of the same content.
+ * `context` stays the plain-text version of the same content. An explanation that does not parse is read as
+ * none, so that one request never hides the view of its team (`explanation_or_none`).
  */
 explanation?: Explanation, 
 /**

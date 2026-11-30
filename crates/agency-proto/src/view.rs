@@ -126,8 +126,13 @@ pub struct Request {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thread: Option<Vec<ThreadMessage>>,
     /// What a reader with no context needs to decide, as typed parts the clients draw (capability `richRequests`).
-    /// `context` stays the plain-text version of the same content.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// `context` stays the plain-text version of the same content. An explanation that does not parse is read as
+    /// none, so that one request never hides the view of its team (`explanation_or_none`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "explanation_or_none"
+    )]
     pub explanation: Option<Explanation>,
     /// The decision envelope that answers this request.
     pub answer_with: AnswerWith,
@@ -607,4 +612,14 @@ impl TeamView {
         self.work.iter().try_for_each(WorkItem::check_limits)?;
         self.epics.iter().try_for_each(EpicForecast::check_limits)
     }
+}
+
+/// A request's explanation as a lenient read takes it: one that does not parse (a part of a known type with members
+/// it does not have, a part with no `type`, a float where an integer goes) is none, as one beyond the limits is left
+/// out by `TeamView::settled`, and the request and its team's view stay.
+fn explanation_or_none<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Explanation>, D::Error> {
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(value.and_then(|value| Explanation::deserialize(value).ok()))
 }

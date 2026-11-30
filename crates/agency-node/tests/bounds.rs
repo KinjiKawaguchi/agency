@@ -202,6 +202,7 @@ async fn a_request_whose_explanation_does_not_fit_loses_it_and_not_the_view_of_i
     .unwrap();
 
     refresh_now(&alice.node).await.unwrap();
+    refresh_now(&alice.node).await.unwrap();
     let kept = replica(&alice);
     assert_eq!(kept.error, None, "the team's view is kept");
     let requests = &kept.view.as_ref().unwrap().requests;
@@ -211,6 +212,7 @@ async fn a_request_whose_explanation_does_not_fit_loses_it_and_not_the_view_of_i
     assert_eq!(request.context, "Another text.");
 
     *answer.lock().unwrap() = Answer::Json(explained("", true));
+    refresh_now(&alice.node).await.unwrap();
     refresh_now(&alice.node).await.unwrap();
     let request = replica(&alice).view.unwrap().requests.pop().unwrap();
     assert_eq!(
@@ -226,7 +228,7 @@ async fn a_request_whose_explanation_does_not_fit_loses_it_and_not_the_view_of_i
     assert_eq!(
         lines.len(),
         2,
-        "one line for each read that left one out: {log}"
+        "one line for each reason, not for each read (four reads here): {log}"
     );
     assert!(lines[0].contains(r#""level":"warn""#) && !lines[0].contains("Another text"));
 }

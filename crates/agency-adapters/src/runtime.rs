@@ -8,7 +8,7 @@ use crate::Log;
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::ports::TeamRuntime;
 use agency_core::talk_check::TalkSetup;
-use agency_core::views::{check_view, left_out_line};
+use agency_core::views::{check_view, LeftOutSaid};
 use agency_proto::activity::{Activity, MAX_LIMIT};
 use agency_proto::agent_tools::{
     AgentReply, AgentTalkReply, Ask, Asked, TalkReplied, ASK_OP, REPLY_OP, TALK_REPLY_OP,
@@ -32,7 +32,7 @@ use agency_proto::{
 };
 use async_trait::async_trait;
 use serde::de::DeserializeOwned;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -192,7 +192,7 @@ struct Inner {
     /// Each team's last failure, or `None` after it last answered. Teams not called yet are absent.
     health: Mutex<HashMap<(Id, Id), Option<String>>>,
     /// The lines of the log that say a request's explanation was left out, said once each.
-    warned: Mutex<HashSet<String>>,
+    warned: LeftOutSaid,
     log: Log,
     /// Where the calls to the team's command are timed (the `call` series `runtime decide`).
     recorder: Option<Recorder>,
@@ -228,7 +228,7 @@ impl CommandRuntime {
             activity: Swr::new(ACTIVITY_KEPT, MAX_STALE),
             tickets: Swr::new(TICKETS_KEPT, TICKETS_STALE),
             health: Mutex::default(),
-            warned: Mutex::default(),
+            warned: LeftOutSaid::default(),
             log,
             recorder: None,
             releases: None,
@@ -324,12 +324,8 @@ impl Inner {
     /// Says once, in the node's log, that a request's explanation was left out of the team's view, and why. The view is
     /// read again and again, so a request is named once for as long as the node runs.
     fn note_left_out(&self, team: &HostedTeam, left_out: &[LeftOut]) {
-        let mut warned = self.warned.lock().unwrap_or_else(|e| e.into_inner());
-        for one in left_out {
-            let line = left_out_line(&team.org, &team.team, one);
-            if warned.insert(line.clone()) {
-                (self.log)(&format!("agency: {line}"));
-            }
+        for line in self.warned.new_lines(&team.org, &team.team, left_out) {
+            (self.log)(&format!("agency: {line}"));
         }
     }
 
