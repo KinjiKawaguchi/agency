@@ -287,7 +287,6 @@ pub async fn behind_oidc(
         .node
         .update_config(|config| config.oidc = Some(setting))
         .unwrap();
-    running.stop().await;
-    running.start().await;
+    running.restart().await;
     (running, memory)
 }
