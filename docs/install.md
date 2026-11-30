@@ -741,8 +741,10 @@ A line says when the decision was applied, its kind, the request or ticket, the 
 
 | Field | Meaning | Allowed | Default |
 |---|---|---|---|
-| `keepDays` | How long a day's lines are kept; an older day's file is deleted whole when the next line is written | 1 to 3650 | 365 |
-| `keepText` | Whether a line also holds the decision's text and choice | `true`, `false` | `false` |
+| `keepDays` | How long a day's lines are kept. A day older than that is no longer read, and its file is deleted whole when the node starts, once a day after that, and when the next line is written, whether or not the team gets new decisions or the node still runs it | 1 to 3650 | 365 |
+| `keepText` | Whether a line also holds the decision's text and choice. Turning it off keeps no more text from then on, but does not remove the text already written | `true`, `false` | `false` |
+
+To drop the text that `keepText` wrote earlier, delete the day files of the days it was on, in `audit/<org>/<team>/` of the node's data directory (for example `rm audit/acme/app/2026-11-*.jsonl`). The files are deleted whole, so the lines of those days, with who decided and when, go with them; the days you keep stay as they are. The node reads the files each time, so it needs no restart, and a day's file is only appended to while the day is today, so leave today's file out if the node is running.
 
 If a line cannot be written (a full disk), the decision still stands and the log says so (`agency logs --event audit`); that line is missing from the record. The record is only on the node that runs the team: it does not hold the decisions of a team on another node.
 
