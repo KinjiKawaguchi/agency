@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Me } from '../../api/clientApi'
 import type { SigningState } from '../../device/useDecide'
 import { useI18n } from '../../i18n'
@@ -9,6 +9,7 @@ import type { Conditions } from './conditions'
 import { DecideBar } from './DecideBar'
 import { DecideBox } from './DecideBox'
 import { DecideSheet } from './DecideSheet'
+import { ExplanationChanged } from './explanation/ExplanationChanged'
 import { deciderOf, placeOf, requestEntryOf } from './entries'
 import { Feed } from './Feed'
 import { SHOW_KIND_ON_ITEM } from './kinds'
@@ -25,6 +26,9 @@ interface InboxItemProps {
   onConditionsChange: (next: Conditions) => void
   onChange: (change: Partial<Draft>) => void
   onSend: (asComment: boolean) => void
+  /** The explanation is not the one the owner was shown (the runtime replaced it): the note says so, and what sends waits until the owner has read it. */
+  isHeld: boolean
+  onReadExplanation: () => void
   /** Goes back to the list, where the list and the open request are not side by side (a phone). */
   onBack?: (() => void) | undefined
 }
@@ -33,7 +37,7 @@ interface InboxItemProps {
 const WIDE = '(min-width: 720px)'
 
 /** One open request: its title, the box to decide, and then the posts, the newest first and the first explanation last. */
-export function InboxItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, onBack }: InboxItemProps) {
+export function InboxItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, onBack }: InboxItemProps) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox
   const entry = useMemo(() => requestEntryOf(me, item), [me, item])
@@ -47,6 +51,10 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
   const isBoxInView = useInView(box, isWide ? article : undefined)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const closeSheet = useCallback(() => setIsSheetOpen(false), [])
+  // An explanation replaced under an open box: the box closes, and the note is what is left to read.
+  useEffect(() => {
+    if (isHeld) setIsSheetOpen(false)
+  }, [isHeld])
   return (
     <article className="inbox-item" aria-labelledby={titleId} ref={article}>
       {onBack === undefined ? null : (
@@ -68,10 +76,11 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
           {item.relayedFor === undefined ? null : <span className="pile-for">{t.desk.pile.answerFor(item.relayedFor)}</span>}
           {entry.waiting > 0 ? <span>{text.detail.blocked(entry.waiting)}</span> : null}
         </p>
+        {isHeld ? <ExplanationChanged onRead={onReadExplanation} /> : null}
       </header>
       {canDecide(item) ? (
         <div className="inbox-act" ref={box}>
-          <DecideBox item={item} draft={draft} signing={signing} onChange={onChange} onSend={onSend} />
+          <DecideBox item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} />
         </div>
       ) : (
         <p className="inbox-others">{decider === undefined ? text.card.othersLineUnnamed : text.card.othersLine(decider)}</p>
@@ -79,7 +88,7 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
       <div className="inbox-feed">
         <Feed item={item} viewerId={me.account.id} />
       </div>
-      {canDecide(item) && !isBoxInView ? <DecideBar item={item} draft={draft} onSend={onSend} onOpen={() => setIsSheetOpen(true)} /> : null}
+      {canDecide(item) && !isBoxInView ? <DecideBar item={item} draft={draft} isHeld={isHeld} onSend={onSend} onOpen={() => setIsSheetOpen(true)} /> : null}
       {isSheetOpen && canDecide(item) ? (
         <DecideSheet onClose={closeSheet}>
           <DecideBox
@@ -87,6 +96,7 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
             draft={draft}
             signing={signing}
             idPrefix="sheet-"
+            isHeld={isHeld}
             onChange={onChange}
             onSend={(asComment) => {
               closeSheet()

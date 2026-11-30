@@ -7,6 +7,8 @@ interface DecideBarProps {
   item: DeskItem
   draft: Draft
   onSend: (asComment: boolean) => void
+  /** The explanation is not the one the owner was shown: the bar's buttons wait until they have read it. */
+  isHeld?: boolean
   /** Opens the box to decide over what is being read. */
   onOpen: () => void
 }
@@ -15,7 +17,7 @@ interface DecideBarProps {
  * The bar that keeps deciding in reach however far down the posts are read, drawn while the box is out of view. Before an option is picked it is one button that opens the
  * box; once what is asked for is picked, it decides with it at once, and a second button opens the box to comment.
  */
-export function DecideBar({ item, draft, onSend, onOpen }: DecideBarProps) {
+export function DecideBar({ item, draft, onSend, onOpen, isHeld = false }: DecideBarProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
   const box = text.box
@@ -26,17 +28,17 @@ export function DecideBar({ item, draft, onSend, onOpen }: DecideBarProps) {
     <div className="inbox-bar" role="group" aria-label={text.bar.label}>
       {actions.isPrimaryReady ? (
         <>
-          <button type="button" className="btn primary" onClick={() => onSend(false)}>
+          <button type="button" className="btn primary" disabled={isHeld} onClick={() => onSend(false)}>
             {chosen === undefined ? verb : actions.primary === 'reply' ? box.replyWith(chosen.text) : box.decideWith(chosen.text)}
           </button>
           {actions.hasComment ? (
-            <button type="button" className="btn" onClick={onOpen}>
+            <button type="button" className="btn" disabled={isHeld} onClick={onOpen}>
               {text.bar.comment}
             </button>
           ) : null}
         </>
       ) : (
-        <button type="button" className="btn primary" onClick={onOpen}>
+        <button type="button" className="btn primary" disabled={isHeld} onClick={onOpen}>
           {actions.primary === 'reply' ? box.reply : actions.hasComment ? text.bar.decideOrComment : box.decide}
         </button>
       )}
