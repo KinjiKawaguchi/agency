@@ -45,9 +45,16 @@ async fn get_session(State(api): Shared) -> Response {
     }))
 }
 
-/// What this node is and speaks, so an app can tell whether the node or the app needs an update.
-async fn get_about(State(api): Shared) -> Response {
-    json_response(StatusCode::OK, &about::for_apps(&api.node))
+/// What this node is and speaks, so an app can tell whether the node or the app needs an update. The commit it was built
+/// from is the owner's: a guest is a member of another node, and to this one an outsider as a peer is, whose answer
+/// never carries it.
+async fn get_about(State(api): Shared, Extension(admitted): Extension<Admitted>) -> Response {
+    let about = if is_owner_request(&api, &admitted) {
+        about::for_apps(&api.node)
+    } else {
+        about::this_node()
+    };
+    json_response(StatusCode::OK, &about)
 }
 
 /// The account and what it reaches; to the node's owner, also their other home nodes, which say where
