@@ -2,6 +2,7 @@
 //! at T0 and an in-memory team runtime.
 #![allow(dead_code)]
 pub mod access;
+pub mod evaluation;
 pub mod guests;
 pub mod oidc_issuer;
 pub mod talk;
