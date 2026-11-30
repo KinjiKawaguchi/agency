@@ -10,7 +10,7 @@ import zipfile
 MAX_ADDED_BYTES = 5_000_000
 PAGE_SIZE = 16_384
 ABIS = ("arm64-v8a", "x86_64")
-LIBRARIES = {"libagency_protocol_probe.so", "libjnidispatch.so"}
+LIBRARIES = {"libagency_client_protocol.so", "libjnidispatch.so"}
 
 
 def check_elf(data: bytes) -> None:

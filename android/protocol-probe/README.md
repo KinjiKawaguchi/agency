@@ -1,16 +1,20 @@
 # Android protocol feasibility probe
 
-This isolated workspace measures the initial public-key boundary in the
+This isolated workspace measures the native client boundary in the
 [signing design](../../docs/android-signing.md). It is a test application, with
 one activity that reports success after calling the generated Kotlin bindings.
 The Compose application and enrollment flow remain separate work.
 
-The Rust facade delegates key parsing, fingerprints, pairing codes and device
-identities to `agency-proto`. It exports no private-key or signing operation.
+The [Rust facade](../../crates/agency-client-protocol/README.md) delegates key
+parsing, fingerprints, pairing codes, device identities and two-phase envelope
+signing to `agency-proto`. Private keys remain in the platform's store.
 Both the Linux JVM tests and the Android release APK check the public portions
 of [`testdata/vectors.json`](../../testdata/vectors.json): Ed25519 and P-256
-identities, malformed encodings, weak points and noncanonical points. Test seeds
-are not copied into the generated Kotlin inputs or APK.
+identities, malformed encodings, weak points, noncanonical points, and P-256
+compressed, off-curve and wrong-prefix points. They also prepare and complete
+four envelopes with public pinned signatures and reject invalid signed bodies
+and signatures for another kind. Test seeds are not copied into the generated
+Kotlin inputs or APK.
 
 ## Reproduce the build
 
@@ -65,27 +69,30 @@ for its native fixture checks to report success. An aligned APK alone does not
 prove runtime compatibility. `tools/runtime.sh` deliberately refuses to run
 outside a GitHub-hosted Linux runner, or without KVM.
 
-## Initial measurements
+## Measurements
 
-The probe used the versions above. All APK libraries passed ELF LOAD, RELRO
-and ZIP alignment checks. The Linux JNA call
-passed two accepted-key cases and 16 rejection cases.
+With public-key and two-phase envelope exports, the versions above pass all
+ELF LOAD, RELRO and ZIP alignment checks. Linux JNA accepts two public keys,
+rejects 21 encodings, and prepares and completes four pinned envelopes with
+Ed25519 and P-256 signatures. Invalid bodies and wrong-kind signatures are
+rejected through the generated Kotlin API too.
 
 | APK | Baseline bytes | FFI bytes | Added bytes |
 | --- | ---: | ---: | ---: |
-| ARM64 | 20,488 | 787,778 | 767,290 |
-| x86_64 | 20,488 | 787,836 | 767,348 |
-| Universal | 20,488 | 1,459,744 | 1,439,256 |
+| ARM64 | 20,488 | 1,017,155 | 996,667 |
+| x86_64 | 20,488 | 1,082,749 | 1,062,261 |
+| Universal | 20,488 | 1,967,650 | 1,947,162 |
 
-Clean-output Android builds with warm dependency caches took 17.51 seconds for
-the baseline and 25.04 seconds for FFI. The Rust libraries contain 482,128 bytes
-for ARM64 and 526,088 bytes for x86_64. `build.py` records native compilation and
-Android build times separately in the workflow evidence; toolchain downloads
-are excluded.
+Clean-output Android builds with warm dependency caches took
+17.81 seconds for the baseline and
+23.63 seconds for FFI. Native compilation took
+164.50 seconds for the Linux library and generator,
+37.93 seconds for ARM64 and
+29.64 seconds for x86_64. Toolchain downloads are excluded.
 
-The hosted runtime result is required before the feasibility gate is complete.
-These measurements cover public-key pairing operations; adding signature
-preparation or verification exports requires measuring the resulting APK again.
+The hosted runtime result is required for each measured set of exports. The
+workflow evidence records the current APK sizes, build times, and the fixture
+success marker on 16 KB pages.
 
 References: [Android 16 KB guidance](https://developer.android.com/guide/practices/page-sizes),
 [AGP compatibility](https://developer.android.com/build/releases/agp-8-13-0-release-notes),

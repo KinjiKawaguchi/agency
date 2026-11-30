@@ -3,6 +3,17 @@
 version = 4
 
 [[package]]
+name = "agency-client-protocol"
+version = "0.1.0"
+dependencies = [
+ "agency-proto",
+ "base64",
+ "serde_json",
+ "thiserror",
+ "uniffi",
+]
+
+[[package]]
 name = "agency-proto"
 version = "0.7.0"
 dependencies = [
@@ -17,15 +28,6 @@ dependencies = [
  "thiserror",
  "time",
  "ts-rs",
-]
-
-[[package]]
-name = "agency-protocol-probe"
-version = "0.1.0"
-dependencies = [
- "agency-proto",
- "thiserror",
- "uniffi",
 ]
 
 [[package]]
