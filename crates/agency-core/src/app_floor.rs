@@ -35,9 +35,11 @@ impl AppFloor {
         self.0.is_empty()
     }
 
-    /// The floor as discovery says it (`About::oldest_app`): `None` while it is empty.
+    /// The floor as discovery says it (`About::oldest_app`): `None` while it is empty, and while it does not pass
+    /// `check`. A node checks it at start, but takes up a `config.json` edited by hand while it runs, and an app is
+    /// never told a floor that does not read; `agency status` says what is wrong with it.
     pub fn for_discovery(&self) -> Option<BTreeMap<String, String>> {
-        (!self.0.is_empty()).then(|| self.0.clone())
+        (!self.0.is_empty() && self.check().is_ok()).then(|| self.0.clone())
     }
 
     /// The oldest release served on `platform`, if the floor names one.

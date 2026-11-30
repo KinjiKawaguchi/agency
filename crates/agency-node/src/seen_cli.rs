@@ -9,6 +9,11 @@ pub fn seen_lines(node: &Node) -> Vec<String> {
 }
 
 fn floor_line(floor: &AppFloor) -> Option<String> {
+    if let Err(wrong) = floor.check() {
+        return Some(format!(
+            "Oldest app served: none told to the apps, since {wrong}"
+        ));
+    }
     let named: Vec<String> = ["ios", "macos", "android"]
         .into_iter()
         .filter_map(|platform| {
@@ -116,5 +121,14 @@ mod tests {
         );
         let below = AppFloor::default();
         assert_eq!(floor_line(&below), None, "no floor, no line");
+    }
+
+    #[test]
+    fn a_floor_that_does_not_read_is_said_with_what_is_wrong() {
+        let floor: AppFloor = serde_json::from_str(r#"{ "ios": "0.4" }"#).unwrap();
+        assert_eq!(
+            lines(&ClientsSeen::new(), &floor),
+            ["Oldest app served: none told to the apps, since oldestApp gives ios 0.4, which is not MAJOR.MINOR.PATCH"]
+        );
     }
 }

@@ -216,3 +216,26 @@ fn a_floor_that_does_not_read_stops_the_node_and_says_what_is_wrong() {
         "oldestApp gives ios 0.4, which is not MAJOR.MINOR.PATCH"
     );
 }
+
+#[tokio::test]
+async fn a_floor_written_into_config_json_while_the_node_runs_reaches_no_app_unless_it_reads() {
+    use common::guests::{call, with_guest, CAROL};
+    let (alice, _) = with_guest().await;
+    let path = alice.data_dir().join("config.json");
+    let write_floor = |floor: Value| {
+        let mut config: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        config["oldestApp"] = floor;
+        std::fs::write(&path, serde_json::to_string(&config).unwrap()).unwrap();
+        alice.node.update_config(|_| {}).unwrap();
+    };
+    write_floor(serde_json::json!({ "ios": "0.4", "windows": "x" }));
+    let (_, owner) = body(get(&alice, "/api/about").send().await.unwrap()).await;
+    assert!(owner.get("oldestApp").is_none(), "{owner}");
+    let (_, guest) = call(&alice, reqwest::Method::GET, "/api/about", CAROL, None).await;
+    assert!(guest.get("oldestApp").is_none(), "{guest}");
+
+    write_floor(serde_json::json!({ "ios": "0.4.0" }));
+    let (_, owner) = body(get(&alice, "/api/about").send().await.unwrap()).await;
+    assert_eq!(owner["oldestApp"], serde_json::json!({ "ios": "0.4.0" }));
+}
