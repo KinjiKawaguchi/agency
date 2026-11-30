@@ -32,7 +32,7 @@ require() {
 # are counted as whole lines, so a comment that carries the text is not taken for a step or for the setting.
 require_no_kept_token() {
   local checkouts kept
-  checkouts="$(printf '%s\n' "$2" | grep -cE '^[[:space:]]*- uses: actions/checkout@' || true)"
+  checkouts="$(printf '%s\n' "$2" | grep -cE '^[[:space:]]*(- )?uses: actions/checkout@' || true)"
   kept="$(printf '%s\n' "$2" | grep -cE '^[[:space:]]+persist-credentials: false[[:space:]]*(#.*)?$' || true)"
   if [ "$checkouts" -eq 0 ] || [ "$checkouts" -ne "$kept" ]; then
     echo "a checkout of the '$1' job does not set persist-credentials: false: the job's token would stay in .git/config, where every later step (npm install scripts, build.rs files, apt packages, signing) can read it, and none of them needs it." >&2
