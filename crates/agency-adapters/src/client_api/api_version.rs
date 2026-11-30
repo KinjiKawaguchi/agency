@@ -57,6 +57,11 @@ mod tests {
     fn the_header_is_a_number_or_the_request_is_refused() {
         assert_eq!(asked(&headers(None)), Ok(AskedApi(None)));
         assert_eq!(asked(&headers(Some("2"))), Ok(AskedApi(Some(2))));
+        assert_eq!(
+            asked(&headers(Some("999999"))),
+            Ok(AskedApi(Some(999_999))),
+            "six digits are the most, and they are read"
+        );
         for bad in ["", "two", "-1", "1.0", " 1", "1234567", "+1"] {
             assert!(asked(&headers(Some(bad))).is_err(), "{bad:?}");
         }
