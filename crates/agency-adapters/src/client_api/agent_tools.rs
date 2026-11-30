@@ -5,7 +5,7 @@
 use super::{json_body, parse_id, respond, ClientApi, Route, Shared};
 use agency_core::agent_tools;
 use agency_core::error::Error;
-use agency_proto::agent_tools::{AgentReply, AgentTalkReply, Ask};
+use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
 use agency_proto::runtime::Decided;
 use agency_proto::Id;
 use axum::body::Bytes;
@@ -20,6 +20,7 @@ const REQUESTS: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/requests";
 const REPLY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/reply";
 const TALK_REPLY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/talk-reply";
 const DIRECTORY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/directory";
+const CLOSE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/close";
 
 /// A request's document is up to 40,000 characters, which is more than the Client API's 64 KiB in most scripts.
 const ASK_BODY_LIMIT: usize = 256 * 1024;
@@ -34,6 +35,7 @@ pub(super) const ROUTES: &[Route] = &[
     Route::post(REPLY).owner_only(OWNER_ONLY),
     Route::post(TALK_REPLY).owner_only(OWNER_ONLY),
     Route::get(DIRECTORY).owner_only(OWNER_ONLY),
+    Route::post(CLOSE).owner_only(OWNER_ONLY),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
@@ -46,6 +48,21 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
         .route(REPLY, post(post_reply))
         .route(TALK_REPLY, post(post_talk_reply))
         .route(DIRECTORY, get(get_directory))
+        .route(CLOSE, post(post_close))
+}
+
+async fn post_close(
+    api: Shared,
+    Path((org, team, name)): Path<(String, String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let result = async {
+        let (org, team) = team_of(&org, &team)?;
+        let close: AgentClose = json_body(&bytes, "closing")?;
+        agent_tools::close(&api.node, &org, &team, &name, close).await?;
+        Ok(Decided {})
+    };
+    respond(result.await)
 }
 
 async fn get_directory(

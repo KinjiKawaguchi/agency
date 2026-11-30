@@ -10,9 +10,9 @@ use clap::Args;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 /// Serves an agent's tools to its runtime over stdio, as an MCP server: ask the owner, read its requests, reply in
-/// their threads, read the directory, answer a message (agency#1167). Put it in the MCP config of each agent of a team
-/// this node runs, with that agent's own --as. Every process of this machine is the node's owner, so --as names the
-/// agent and is no credential
+/// their threads, close them once answered, read the directory, answer a message (agency#1167, agency#1186). Put it in
+/// the MCP config of each agent of a team this node runs, with that agent's own --as. Every process of this machine is
+/// the node's owner, so --as names the agent and is no credential
 #[derive(Args)]
 pub struct Mcp {
     #[arg(long)]

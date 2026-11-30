@@ -20,4 +20,4 @@ issue?: string,
 /**
  * The participants and work items that wait for the answer.
  */
-blocks: Array<string>, } | { "op": "reply", request: string, from: string, text: string, } | { "op": "talkReply", inReplyTo: EnvelopeId, from: string, text: string, });
+blocks: Array<string>, } | { "op": "reply", request: string, from: string, text: string, } | { "op": "close", request: string, from: string, note?: string, } | { "op": "talkReply", inReplyTo: EnvelopeId, from: string, text: string, });
