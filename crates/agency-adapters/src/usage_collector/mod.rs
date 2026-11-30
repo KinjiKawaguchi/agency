@@ -34,6 +34,18 @@ pub trait UsageSource: Send + Sync {
     async fn read(&self) -> Result<Value, Failure>;
 }
 
+/// The usage file's contents with the hash of the source's account (`subscription`) beside the windows, when the
+/// collector read one: never the account itself.
+pub(crate) fn with_subscription(usage: Value, subscription: Option<String>) -> Value {
+    match (usage, subscription) {
+        (Value::Object(mut kept), Some(hash)) => {
+            kept.insert("subscription".to_owned(), Value::String(hash));
+            Value::Object(kept)
+        }
+        (usage, _) => usage,
+    }
+}
+
 /// Where the collector writes a line when a source fails or recovers.
 pub type Log = Arc<dyn Fn(String) + Send + Sync>;
 type Connect = Box<dyn Fn(&UsageCollector) -> Result<Arc<dyn UsageSource>, String> + Send + Sync>;

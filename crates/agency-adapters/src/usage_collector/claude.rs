@@ -163,17 +163,6 @@ impl UsageSource for ClaudeUsage {
             .await
             .map_err(|error| Failure::Unavailable(error.without_url().to_string()))?;
         let usage = windows(&body)?;
-        Ok(with_subscription(usage, self.subscription()))
-    }
-}
-
-/// `usage` with the account's hash beside the windows, when there is one.
-fn with_subscription(usage: Value, subscription: Option<String>) -> Value {
-    match (usage, subscription) {
-        (Value::Object(mut kept), Some(hash)) => {
-            kept.insert("subscription".to_owned(), Value::String(hash));
-            Value::Object(kept)
-        }
-        (usage, _) => usage,
+        Ok(super::with_subscription(usage, self.subscription()))
     }
 }
