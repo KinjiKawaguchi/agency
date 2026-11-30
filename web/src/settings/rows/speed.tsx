@@ -37,7 +37,8 @@ export const speedRow: SettingsRow = {
   id: 'speed',
   group: 'connections',
   title: (t) => t.settingsScreen.rows.speed,
+  about: (t) => t.settingsScreen.about.speed,
   useOffer,
   Value,
-  Detail: () => <NodeSpeedSection hasTitle={false} />,
+  Detail: () => <NodeSpeedSection isInRow />,
 }

@@ -21,8 +21,8 @@ export interface SettingsRow {
   id: string
   group: GroupId
   title: (t: Messages) => string
-  /** The one line under the heading of the open row; none where the content opens with its own sentence. */
-  about?: (t: Messages) => string
+  /** The one line under the heading of the open row. */
+  about: (t: Messages) => string
   /** A hook: whether the viewer has the row. */
   useOffer: (context: SettingsContext) => Offer
   /** What the row says of itself in the list: a value from the node, or a bar while it is read. */
