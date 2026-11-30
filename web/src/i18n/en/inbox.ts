@@ -102,8 +102,20 @@ export const inbox = {
     commentOnly: 'Only a comment',
     failed: 'Could not be sent',
     resend: 'Send again',
+    resendFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',
+    discardFor: (title: string) => `Discard: ${title}`,
     failedNote: 'It does not reach the home node. Discarding it puts the request back in the list, with what you wrote.',
+  },
+  /** The row of the settings that says whether a confirmation comes before deciding (kept on the Devices screen until the settings screen is built). */
+  settings: {
+    title: 'Confirm before deciding',
+    on: 'Ask',
+    off: 'Do not ask',
+    label: 'Ask for a confirmation before deciding',
+    onNote: 'Pressing Decide shows a confirmation.',
+    offNote: 'Pressing Decide signs and sends at once.',
+    hint: 'It cannot be taken back once signed. Choosing “Do not ask again” in the confirmation turns this off.',
   },
   explanation: {
     background: 'Background',

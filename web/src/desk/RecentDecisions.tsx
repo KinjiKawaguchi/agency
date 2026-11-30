@@ -5,36 +5,26 @@ import type { DecisionEntry, DecisionState, Me } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { decisionsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
+import { printable } from '../shared/printable'
+import type { OutboxEntry } from '../outbox/entry'
+import { useOutbox } from '../outbox/OutboxProvider'
 import { isInPlaces, needleOf, type Conditions } from './inbox/conditions'
 import { GroupHead } from './inbox/GroupHead'
 
 /** How many decisions show before the rest fold away. */
 const FOLD_AT = 6
 
-const MINUTE = 60_000
-
-type StateKind = DecisionState['kind']
-
-function teamLabelOf(me: Me, entry: DecisionEntry): string {
+function teamLabelOf(me: Me, entry: { org: string; team: string }): string {
   const org = me.orgs.find((one) => one.id === entry.org)
   const team = org?.teams.find((one) => one.id === entry.team)
   const teamLabel = team?.label ?? entry.team
   return me.orgs.length > 1 ? `${org?.label ?? entry.org} / ${teamLabel}` : teamLabel
 }
 
-/** What the node says about a decision that has not reached its team yet, or was refused. */
+/** What the node says about a decision it refused. A decision it holds and has not delivered is not told: it is on its way, and the owner has nothing to do. */
 function StateDetail({ state }: { state: DecisionState }) {
-  const { t, fmt } = useI18n()
-  if (state.kind === 'refused') return <p className="decided-detail">{t.desk.recent.refusedDetail(state.message)}</p>
-  if (state.kind !== 'queued') return null
-  const untilRetry = Date.parse(state.nextAt) - Date.now()
-  const retry = untilRetry <= 0 ? null : untilRetry < MINUTE ? t.desk.recent.underMinute : fmt.relative(state.nextAt, t.time.justNow)
-  return (
-    <p className="decided-detail">
-      {t.desk.recent.queuedDetail(state.attempts, retry)}
-      {state.lastError === undefined ? '' : ` ${t.desk.recent.lastError(state.lastError)}`}
-    </p>
-  )
+  const { t } = useI18n()
+  return state.kind === 'refused' ? <p className="decided-detail">{t.desk.recent.refusedDetail(state.message)}</p> : null
 }
 
 const NAMED_PRIORITIES = ['highest', 'high', 'medium', 'low', 'deferred'] as const
@@ -49,12 +39,12 @@ function priorityLine(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry):
 
 function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: string }) {
   const { t, fmt } = useI18n()
-  const kind: StateKind = entry.state.kind
+  const isRefused = entry.state.kind === 'refused'
   return (
-    <li className={`decided state-${kind}`}>
+    <li className={`decided${isRefused ? ' is-failed' : ''}`}>
       <div className="decided-top">
         <span className="decided-title">{entry.title ?? entry.target}</span>
-        <span className={`decided-tag tag-${kind}`}>{t.desk.recent.states[kind]}</span>
+        {isRefused ? <span className="decided-tag tag-failed">{t.desk.inbox.decided.failed}</span> : null}
       </div>
       <p className="decided-answer">
         {entry.kind === 'prioritize' ? (
@@ -77,13 +67,60 @@ function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: str
   )
 }
 
+/** A decision of this browser that the node has not taken: told as the other decisions are, at once, with nothing of how far it has got; only one that cannot go is said, with what can be done. */
+function KeptRow({ entry, teamLabel }: { entry: OutboxEntry; teamLabel: string }) {
+  const { t, fmt } = useI18n()
+  const text = t.desk.inbox.decided
+  const outbox = useOutbox()
+  const isFailed = entry.phase === 'failed'
+  const title = printable(entry.itemTitle)
+  return (
+    <li className={`decided is-kept${isFailed ? ' is-failed' : ''}`}>
+      <div className="decided-top">
+        <span className="decided-title">{title}</span>
+        {isFailed ? <span className="decided-tag tag-failed">{text.failed}</span> : null}
+      </div>
+      <p className="decided-answer">
+        <b>{entry.chosenLabel === undefined ? text.commentOnly : t.desk.recent.chose(entry.chosenLabel)}</b>
+        {entry.text === '' ? null : ` ${entry.text}`}
+      </p>
+      {isFailed ? (
+        <>
+          {entry.reason === undefined ? null : <p className="decided-detail">{printable(entry.reason)}</p>}
+          <p className="decided-detail">{text.failedNote}</p>
+          <div className="decided-acts">
+            <button className="btn primary" type="button" aria-label={text.resendFor(title)} onClick={() => outbox.sendAgain(entry.id)}>
+              {text.resend}
+            </button>
+            <button className="btn" type="button" aria-label={text.discardFor(title)} onClick={() => outbox.discard(entry.id)}>
+              {text.discard}
+            </button>
+          </div>
+        </>
+      ) : null}
+      <p className="decided-meta">
+        <span>{teamLabel}</span>
+        <time dateTime={entry.createdAt}>{fmt.relative(entry.createdAt, t.time.justNow)}</time>
+      </p>
+    </li>
+  )
+}
+
+/** Whether a kept decision meets the conditions: the same as a decision of the log, and one that cannot go stays in sight. */
+function keptMeetsConditions(me: Me, entry: OutboxEntry, conditions: Conditions): boolean {
+  if (entry.phase === 'failed') return true
+  if (conditions.kind !== 'all' || conditions.froms.length > 0 || !isInPlaces(conditions.places, entry.org, entry.team)) return false
+  const needle = needleOf(conditions.query)
+  return needle === '' || [entry.itemTitle, entry.chosenLabel ?? '' /* stand-in-ok(optional): a decision with words only has no option chosen */, entry.text, teamLabelOf(me, entry)].join('\n').toLowerCase().includes(needle)
+}
+
 /**
  * Whether a decision of the log meets the conditions the inbox is narrowed by. The log does not say which kind a request was or who raised it, so a
  * kind or a person that is asked for leaves the decisions that went through out: they are decisions of other requests than the ones asked for.
  */
 function meetsConditions(me: Me, entry: DecisionEntry, conditions: Conditions): boolean {
-  // A decision that did not get through (refused, or kept at the node and not delivered) stays in sight whatever narrows the list.
-  if (entry.state.kind === 'refused' || entry.state.kind === 'queued') return true
+  // A decision that did not get through (refused) stays in sight whatever narrows the list.
+  if (entry.state.kind === 'refused') return true
   if (conditions.kind !== 'all' || conditions.froms.length > 0 || !isInPlaces(conditions.places, entry.org, entry.team)) return false
   const needle = needleOf(conditions.query)
   return needle === '' || [entry.title ?? entry.target, entry.choiceLabel ?? entry.choice ?? '' /* stand-in-ok(optional): a decision may carry text only */, entry.text, teamLabelOf(me, entry)].join('\n').toLowerCase().includes(needle)
@@ -103,18 +140,26 @@ export function RecentDecisions({ me, conditions, isFolded, onToggle }: RecentDe
   const api = useApi()
   const log = useQuery(decisionsQuery(api))
   const [isExpanded, setIsExpanded] = useState(false)
+  const outbox = useOutbox()
   if (log.error !== null) return <p className="muted" role="alert">{t.desk.recent.unavailable(log.error.message)}</p>
   if (log.data === undefined) return <Loading quiet><Skeleton kind="box" /></Loading>
-  const entries = log.data.entries.filter((entry) => meetsConditions(me, entry, conditions))
-  if (entries.length === 0) return null
+  // A decision kept here is in the log as soon as the node takes it: it is told once, as the kept one while it is kept.
+  const kept = outbox.entries.filter((entry) => entry.kind === 'answer' && keptMeetsConditions(me, entry, conditions))
+  const keptIds = new Set(outbox.entries.map((entry) => entry.id))
+  const entries = log.data.entries.filter((entry) => !keptIds.has(entry.id) && meetsConditions(me, entry, conditions))
+  const count = kept.length + entries.length
+  if (count === 0) return null
   // While words are searched the group is open, as the groups of requests are.
   const isShut = isFolded && needleOf(conditions.query) === ''
-  const shown = isExpanded ? entries : entries.slice(0, FOLD_AT)
+  const shown = isExpanded ? entries : entries.slice(0, Math.max(FOLD_AT - kept.length, 1))
   return (
     <section className="recent" aria-label={t.desk.inbox.decided.title}>
-      <GroupHead label={t.desk.inbox.decided.title} count={entries.length} isFolded={isShut} onToggle={onToggle} />
+      <GroupHead label={t.desk.inbox.decided.title} count={count} isFolded={isShut} onToggle={onToggle} />
       {isShut ? null : (
       <ol className="decided-list">
+        {kept.map((entry) => (
+          <KeptRow key={entry.id} entry={entry} teamLabel={teamLabelOf(me, entry)} />
+        ))}
         {shown.map((entry) => (
           <DecidedRow key={entry.id} entry={entry} teamLabel={teamLabelOf(me, entry)} />
         ))}

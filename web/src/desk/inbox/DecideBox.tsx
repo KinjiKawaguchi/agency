@@ -9,7 +9,6 @@ import { listKindOf } from './kinds'
 interface DecideBoxProps {
   item: DeskItem
   draft: Draft
-  isSending: boolean
   /** Whether this device can sign the decision; when it cannot, the box says to add the device instead of offering to send. */
   signing: SigningState
   onChange: (change: Partial<Draft>) => void
@@ -51,14 +50,14 @@ function CannotSign({ signing }: { signing: 'not-added' | 'unsupported' }) {
 
 /** The box to decide: the options, the words to send with them or alone, and the buttons. It comes before the posts, and is the same wherever it is drawn. */
 // stand-in-ok(routing): no prefix is a box that is not the sheet's, which names its controls as they are
-export function DecideBox({ item, draft, isSending, signing, onChange, onSend, idPrefix = '' }: DecideBoxProps) {
+export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '' }: DecideBoxProps) {
   const { t } = useI18n()
   const text = t.desk.inbox.box
   const { options } = item.request
   const actions = actionsOf(item, draft)
   const chosen = options.find((option) => option.key === draft.choice)
   const verb = actions.primary === 'reply' ? text.reply : text.decide
-  const primaryText = isSending ? t.desk.paper.sending : chosen === undefined ? verb : actions.primary === 'reply' ? text.replyWith(chosen.text) : text.decideWith(chosen.text)
+  const primaryText = chosen === undefined ? verb : actions.primary === 'reply' ? text.replyWith(chosen.text) : text.decideWith(chosen.text)
   const noteId = `${idPrefix}note-${item.key}`
   const isQuestion = actions.primary === 'reply'
   return (
@@ -67,7 +66,7 @@ export function DecideBox({ item, draft, isSending, signing, onChange, onSend, i
         <div className="inbox-options" role="radiogroup" aria-label={text.options}>
           {options.map((option, index) => (
             <label key={option.key} className={`inbox-option${draft.choice === option.key ? ' is-picked' : ''}`}>
-              <input className="sr-only" type="radio" name={`${idPrefix}choice-${item.key}`} value={option.key} checked={draft.choice === option.key} disabled={isSending} onChange={() => onChange({ choice: option.key })} />
+              <input className="sr-only" type="radio" name={`${idPrefix}choice-${item.key}`} value={option.key} checked={draft.choice === option.key} onChange={() => onChange({ choice: option.key })} />
               <span className="inbox-option-key" aria-hidden="true">
                 {index + 1}
               </span>
@@ -85,17 +84,17 @@ export function DecideBox({ item, draft, isSending, signing, onChange, onSend, i
       <label className="inbox-note-label" htmlFor={noteId}>
         {options.length === 0 ? t.desk.paper.noteLabelOpen : isQuestion ? text.replyLabel : text.commentLabel(item.drafter?.label ?? printable(item.request.from))}
       </label>
-      <textarea id={noteId} className="inbox-note" value={draft.text} disabled={isSending} onChange={(event) => onChange({ text: event.target.value })} />
+      <textarea id={noteId} className="inbox-note" value={draft.text} onChange={(event) => onChange({ text: event.target.value })} />
       {signing === 'not-added' || signing === 'unsupported' ? (
         <CannotSign signing={signing} />
       ) : (
         <>
           <div className="inbox-actions">
-            <button className="btn primary" type="button" disabled={isSending || !actions.isPrimaryReady} onClick={() => onSend(false)}>
+            <button className="btn primary" type="button" disabled={!actions.isPrimaryReady} onClick={() => onSend(false)}>
               {primaryText}
             </button>
             {actions.hasComment ? (
-              <button className="btn" type="button" disabled={isSending || !actions.isCommentReady} onClick={() => onSend(true)}>
+              <button className="btn" type="button" disabled={!actions.isCommentReady} onClick={() => onSend(true)}>
                 {text.comment}
               </button>
             ) : null}

@@ -93,6 +93,10 @@ export const pageScrollsSideways = (page: Page): Promise<boolean> =>
  * URL: a browser keeps its key per origin.
  */
 export async function enrolBrowser(page: Page, request: APIRequestContext, origin = ''): Promise<string> {
+  // The confirmation before deciding is left off, so that the button that decides is what sends; the specs of the confirmation turn it on.
+  await page.addInitScript(() => {
+    if (window.localStorage.getItem('agency.inbox.confirmBefore') === null) window.localStorage.setItem('agency.inbox.confirmBefore', 'off')
+  })
   await page.goto(`${origin}/devices`)
   await page.getByRole('button', { name: 'Add this device' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
@@ -153,10 +157,10 @@ export async function acceptedEnvelopes(request: APIRequestContext): Promise<num
   return ((await (await request.get('/__mock/envelopes')).json()) as unknown[]).length
 }
 
-/** Waits for a decision to have been sent and taken: first the mock node's own record of it (never a guess at how long a loaded runner takes), then the tray, which empties after that. */
+/** Waits for a decision to have been sent and taken: first the mock node's own record of it (never a guess at how long a loaded runner takes), then the browser's keeping of it, which ends after that. */
 export async function decisionsTaken(page: Page, request: APIRequestContext, count = 1): Promise<void> {
   // The test's own time is lengthened by what this waits for, so that this wait's message is the one that fails, not the test's clock.
   test.info().setTimeout(test.info().timeout + 60_000)
   await expect.poll(() => acceptedEnvelopes(request), { timeout: 30_000 }).toBe(count)
-  await expect(page.getByRole('region', { name: 'Sending decisions' })).toHaveCount(0, { timeout: 30_000 })
+  await expect.poll(() => page.evaluate(() => (JSON.parse(window.localStorage.getItem('agency.outbox') ?? '[]') as unknown[]).length), { timeout: 30_000 }).toBe(0)
 }
