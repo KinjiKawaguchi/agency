@@ -16,7 +16,7 @@ extension Ja {
             case .invalid: "このアドレスは正しくありません。"
             case .unsupportedScheme: "https のアドレスを入力してください。"
             case .hasCredentials: "アドレスには、ユーザー名やパスワードを含めないでください。"
-            case .insecureRemoteHost: "https を使ってください。http が使えるのは、この端末と .local の名前だけです。"
+            case .insecureRemoteHost: "https を使ってください。http が使えるのは、このマシンと .local の名前だけです。"
             }
         }
     }

@@ -56,7 +56,7 @@ extension Ja {
             public static let errors = "エラー"
             public static let inNodeRead = "ノード内の読み取り"
             static let names = [
-                "desk": "デスク", "teams": "チーム", "usage": "使用量", "evaluation": "評価", "outcomes": "KPI", "devices": "端末",
+                "desk": "デスク", "teams": "チーム", "usage": "使用量", "evaluation": "評価", "outcomes": "KPI", "devices": "署名に使うブラウザとアプリ",
                 "push": "プッシュ通知", "federation": "連合", "metrics": "計測", "unmatched": "このノードのルートではないもの", "other": "その他",
                 "runtime": "チームのランタイム", "peer": "別のノード", "github": "GitHub",
             ]

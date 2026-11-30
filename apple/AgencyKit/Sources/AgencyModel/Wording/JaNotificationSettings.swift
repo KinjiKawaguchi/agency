@@ -6,7 +6,7 @@ extension Ja {
         public static let appOpenHeading = "アプリを開いているとき"
         public static let appOpenFooter = "画面の上に表示します。"
         public static let appClosedHeading = "アプリを閉じているとき"
-        public static let appClosedFooter = "端末に通知します。通知されるのは、リクエスト、端末の追加、断られた決定です。通知を許可していないときは、端末の設定で許可してください。"
+        public static let appClosedFooter = "アプリを閉じているときも通知します。通知されるのは、リクエスト、ブラウザやアプリの追加、断られた決定です。通知を許可していないときは、システムの設定で許可してください。"
 
         public static let requestsOnly = "このホームノードは、リクエストの通知だけを送ります。"
 
@@ -15,7 +15,7 @@ extension Ja {
             case .request: "リクエストがあなたを待っているとき"
             case .participant: "メンバーがあなたの返事を待っているとき"
             case .blocked: "仕事が止まったとき"
-            case .device: "端末が追加を待っているとき"
+            case .device: "ブラウザやアプリが追加を待っているとき"
             case .decision: "決定に変化があったとき"
             }
         }

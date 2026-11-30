@@ -4,16 +4,16 @@ extension Ja {
     /// What a phone that asked to be added tells its owner: how it gets approved, and why the codes are compared.
     /// The web client says the same (agency#157).
     public enum Pairing {
-        public static let waitingHeading = "この端末の追加を待っています"
+        public static let waitingHeading = "このアプリの追加を待っています"
         public static let codeCaption = "照合コード"
-        public static let compare = "どちらの画面のコードも同じか確かめてください。1 文字でも違えば承認しないでください。違うコードを承認すると、知らない端末を追加してしまいます。"
+        public static let compare = "どちらの画面のコードも同じか確かめてください。1 文字でも違えば承認しないでください。違うコードを承認すると、知らないブラウザやアプリを追加してしまいます。"
         public static let autoUpdate = "承認されると、この画面は自動で切り替わります。"
         public static let checkNow = "今すぐ調べる"
 
         /// Approve it from a device the person already has, named by its label.
         public static func fromDevices(_ labels: [String]) -> String {
             let places = labels.count == 1 ? labels[0] : labels.joined(separator: "、") + " のどれか"
-            return "\(places)で Agency を開き、「端末」の画面で、このコードのリクエストを承認してください。"
+            return "\(places)で Agency を開き、「設定」の「署名に使うブラウザとアプリ」で、このコードのリクエストを承認してください。"
         }
 
         /// The account has no device yet: the node's machine approves the first one.

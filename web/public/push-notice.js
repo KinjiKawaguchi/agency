@@ -33,7 +33,7 @@
     ja: {
       app: 'Agency',
       request: 'あなたを待っているリクエストがあります',
-      device: (label) => (label === undefined ? '端末が追加を待っています' : '端末\u300c' + label + '\u300d\u304c追加を待っています'),
+      device: (label) => (label === undefined ? 'ブラウザやアプリが追加を待っています' : 'ブラウザやアプリ\u300c' + label + '\u300d\u304c追加を待っています'),
       decision: (title) => (title === undefined ? '決定が断られました' : '\u300c' + title + '\u300d\u306e決定は断られました'),
       reply: (label) => (label === undefined ? 'エージェントが返信しました' : 'エージェント\u300c' + label + '\u300dが返信しました'),
       recovery: (org, at) =>
