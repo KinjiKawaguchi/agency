@@ -89,7 +89,7 @@ export function wordsOf(event: RecognitionResultEvent): { final: string; interim
   let interim = ''
   for (let index = event.resultIndex; index < event.results.length; index += 1) {
     const result = event.results[index]
-    const words = result?.[0]?.transcript ?? ''
+    const words = result?.[0]?.transcript ?? '' // stand-in-ok(device): what this browser's recognizer heard, never a value of the node
     if (result?.isFinal === true) final += words
     else interim += words
   }

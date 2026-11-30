@@ -152,7 +152,7 @@ describe('speaking a message into the composer', () => {
       const node = createTestNode({ conversations: true })
       renderApp({ path: PATH, node, enrolled: true })
       await listen(user)
-      hear(final('hide‮this'))
+      hear(final(`hide${String.fromCodePoint(0x202e)}this`))
       expect(await screen.findByText(/holds a character that cannot be sent/)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
       hear(final('x'.repeat(MAX_MESSAGE_CHARACTERS + 1)))

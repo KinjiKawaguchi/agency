@@ -36,7 +36,7 @@ export interface Voice {
  */
 export function useVoice({ recognition, language, hasAgreed, onAgree, onWords }: Options): Voice {
   const [state, setState] = useState<VoiceState>('idle')
-  const [interim, setInterim] = useState('')
+  const [interim, setInterim] = useState('') // stand-in-ok(device): what this browser's recognizer still guesses at, nothing before it listens
   const [problem, setProblem] = useState<VoiceProblem | undefined>(undefined)
   const [isAsking, setIsAsking] = useState(false)
   const current = useRef<Recognition | undefined>(undefined)
