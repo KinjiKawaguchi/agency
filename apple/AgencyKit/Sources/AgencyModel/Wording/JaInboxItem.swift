@@ -22,6 +22,13 @@ extension Ja {
         public static let needOption = "決めるには、選択肢を選んでください。"
         public static func chose(_ choice: String) -> String { "「\(choice)」を選びました。" }
 
+        // The bar at the bottom, and the sheet it opens
+        public static let barLabel = "決める・コメント"
+        public static let decideOrComment = "決める・コメントする"
+        public static let barComment = "コメント"
+        public static let sheetTitle = "決める"
+        public static let close = "閉じる"
+
         // The posts
         public static let threadLabel = "説明と返信、新しいものが上"
         public static let jumpToFirst = "最初の説明へ ↓"

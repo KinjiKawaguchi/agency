@@ -34,16 +34,13 @@ struct RequestDetail: View {
 
     @State private var showsDocument = false
     @State private var isExpanded = false
-    @Environment(\.keyProtection) private var protection
 
     /// The id of the first explanation, which the screen scrolls to.
     static let firstPostID = "first-post"
+    /// The name of the scrolling space the screen gives, in which the box to decide tells where it is.
+    static let scrollSpace = "request-detail"
 
     private var request: Request { item.request }
-    private var hasOptions: Bool { !request.options.isEmpty }
-    private var controls: ReplyControls {
-        ReplyControls(item: item, draft: draft, isSending: status == .sending, isDeviceReady: isDeviceReady)
-    }
     private var feed: PostFeed { PostFeed(item: item, isExpanded: isExpanded || startsExpanded) }
 
     var body: some View {
@@ -55,7 +52,11 @@ struct RequestDetail: View {
             } else if !item.isAnswerableHere {
                 Text(Ja.Paper.cannotAnswerHere).font(.subheadline).foregroundStyle(.secondary).wrapping().card()
             } else {
-                answerBox
+                DecideBox(
+                    item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic,
+                    onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment
+                )
+                .background(GeometryReader { box in Color.clear.preference(key: DecideBoxBottomKey.self, value: box.frame(in: .named(Self.scrollSpace)).maxY) })
             }
             posts
         }
@@ -78,83 +79,6 @@ struct RequestDetail: View {
             if let line = InboxCardWords.answerLine(of: item) {
                 Text(line).font(.footnote.weight(.semibold)).wrapping()
             }
-        }
-    }
-
-    // MARK: The box to decide
-
-    private var answerBox: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing) {
-            if hasOptions {
-                VStack(spacing: Theme.spacing) {
-                    ForEach(request.options, id: \.key) { option in
-                        OptionCard(option: option, isPicked: draft.optionKey == option.key, isEnabled: controls.canPick) { onPick(option.key) }
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(Ja.InboxItem.options)
-            }
-            Text(hasOptions ? Ja.InboxItem.commentLabel(from: item.drafterName) : Ja.InboxItem.replyLabel)
-                .font(.footnote).foregroundStyle(.secondary).wrapping()
-            note
-            if !isDeviceReady && isDeviceChecked {
-                Label(Ja.Device.heading, systemImage: "iphone.badge.exclamationmark").font(.footnote).foregroundStyle(Theme.warning).wrapping()
-            }
-            decideButton
-            if controls.showsComment { commentButton }
-            if hasOptions && request.kind != .question && draft.optionKey == nil {
-                Text(Ja.InboxItem.needOption).font(.footnote).foregroundStyle(.secondary).wrapping()
-            }
-            statusLine
-            Label(Ja.Key.confirmSend(protection), systemImage: Ja.Key.symbol(protection)).font(.caption).foregroundStyle(.secondary).wrapping()
-        }
-        .card()
-    }
-
-    @ViewBuilder
-    private var note: some View {
-        if isStatic {
-            Text(draft.text.isEmpty ? " " : draft.text)
-                .font(.body).wrapping().padding(Theme.spacing)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
-        } else {
-            TextField("", text: Binding(get: { draft.text }, set: { onText($0) }), axis: .vertical)
-                .lineLimit(3...10)
-                .disabled(!controls.canPick)
-                .padding(Theme.spacing)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
-                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
-        }
-    }
-
-    private var decideButton: some View {
-        Button(action: onDecide) {
-            Text(controls.decideLabel).font(.headline).multilineTextAlignment(.center).lineLimit(6).wrapping().frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .disabled(!controls.canDecide)
-    }
-
-    private var commentButton: some View {
-        Button(action: onComment) {
-            Text(Ja.InboxItem.comment).font(.headline).multilineTextAlignment(.center).lineLimit(3).wrapping().frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-        .disabled(!controls.canComment)
-    }
-
-    @ViewBuilder
-    private var statusLine: some View {
-        switch status {
-        case .idle:
-            EmptyView()
-        case .sending:
-            HStack(spacing: 8) { ProgressView(); Text(Ja.Paper.sending).font(.footnote) }
-        case .failed(let reason):
-            Label(Ja.Paper.sendFailed(reason), systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote).foregroundStyle(Theme.danger).wrapping()
         }
     }
 
