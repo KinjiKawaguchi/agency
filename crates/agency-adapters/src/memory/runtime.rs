@@ -201,6 +201,7 @@ fn agent_op_allowed(state: &MemoryRuntimeState, op: &str) -> Result<(), RuntimeE
 
 /// The request `ask` files, as the view shows it: for the team's owner when `to` is absent or `owner`.
 fn asked_request(id: &str, from: &str, ask: Ask) -> Request {
+    let explanation = ask.explanation().ok().flatten();
     let options = ask
         .options
         .into_iter()
@@ -227,7 +228,7 @@ fn asked_request(id: &str, from: &str, ask: Ask) -> Request {
         blocks: ask.blocks,
         options,
         thread: None,
-        explanation: None,
+        explanation,
         answer_with: AnswerWith {
             kind: EnvelopeKind::Answer,
             target: id.to_owned(),

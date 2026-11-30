@@ -109,6 +109,64 @@ async fn the_six_tools_are_listed_each_saying_when_to_use_it() {
 }
 
 #[tokio::test]
+async fn ask_owner_takes_an_explanation_with_every_part_and_says_how_to_write_one() {
+    let server = server("backend", Fake::answering(200, json!({})));
+    let answer = server
+        .handle(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
+        .await
+        .unwrap();
+    let tool = &answer["result"]["tools"][0];
+    assert_eq!(tool["name"], "ask_owner");
+    let schema = &tool["inputSchema"]["properties"]["explanation"];
+    assert_eq!(schema["type"], "object");
+    assert_eq!(
+        schema["required"],
+        json!(["summary", "background", "parts"])
+    );
+    let kinds = &schema["properties"]["parts"]["items"]["properties"]["type"]["enum"];
+    assert_eq!(kinds, &json!(agency_proto::explanation::PART_TYPES));
+    let words = tool["description"].as_str().unwrap();
+    for point in 1..=7 {
+        assert!(
+            words.contains(&format!(" {point}. ")),
+            "point {point}: {words}"
+        );
+    }
+    for needed in [
+        "summary",
+        "background",
+        "detail",
+        "recommended",
+        "reply",
+        "context",
+    ] {
+        assert!(words.contains(needed), "{needed}");
+    }
+}
+
+#[tokio::test]
+async fn ask_owner_passes_the_explanation_on_as_written() {
+    let node = Fake::answering(200, json!({ "id": "r-9" }));
+    let server = server("backend", node);
+    let explanation = json!({
+        "summary": "Raise it?",
+        "background": { "about": "a", "whyNow": "b", "ifNobodyDecides": "c" },
+        "parts": [{ "type": "caution", "text": "Mind it." }]
+    });
+    let answer = server
+        .handle(call(
+            1,
+            "ask_owner",
+            json!({ "title": "Raise it?", "explanation": explanation }),
+        ))
+        .await
+        .unwrap();
+    assert!(!text_of(&answer).1, "{answer}");
+    let calls = server.node.calls();
+    assert_eq!(calls[0].2["explanation"], explanation);
+}
+
+#[tokio::test]
 async fn ask_owner_posts_a_question_by_default_for_the_agent_it_runs_as() {
     let node = Fake::answering(200, json!({ "id": "r-9" }));
     let server = server("back end/1", node);

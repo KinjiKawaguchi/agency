@@ -98,6 +98,22 @@ public struct InboxList: Equatable, Sendable {
     }
 
     public var isEmpty: Bool { sections.isEmpty }
+
+    /// What the inbox draws below the groups of requests, in the four cases of a kind chosen or not and of decisions lately made or not: the group of
+    /// what was decided lately (and why it could not be read) is shown with every kind and with none chosen only; and when no group is shown at all, the inbox
+    /// says there is nothing (or that the conditions leave nothing) and not a bare choice of buttons.
+    public struct Presentation: Equatable, Sendable {
+        public let showsDecided: Bool
+        public let isNothing: Bool
+    }
+
+    /// - Parameters:
+    ///   - decidedCount: how many decisions made lately the conditions leave.
+    ///   - hasDecidedFailure: the list of decisions made lately could not be read.
+    public func presentation(decidedCount: Int, hasDecidedFailure: Bool) -> Presentation {
+        let showsDecided = filter == .all && (decidedCount > 0 || hasDecidedFailure)
+        return Presentation(showsDecided: showsDecided, isNothing: sections.isEmpty && !showsDecided)
+    }
     /// How many requests and changes to sign are shown (the requests of other people are not counted: they are not waiting for the owner).
     public var matchCount: Int { sections.filter { $0.key != .others }.reduce(0) { $0 + $1.count } }
     /// Whether what the owner chose (a kind, words, a place, a drafter) is why nothing is shown: the screen then says so, and offers to take it off.

@@ -195,6 +195,6 @@ describe('an agent’s reply, as a notice', () => {
   })
 
   it('says it in Japanese with the same words as the push', () => {
-    expect(noticesFor(events('p-1'), lookups, ja, { onDevices: false })[0]).toMatchObject({ message: 'AI エージェント「Lead」が返信しました', plain: 'AI エージェントが返信しました' })
+    expect(noticesFor(events('p-1'), lookups, ja, { onDevices: false })[0]).toMatchObject({ message: 'エージェント「Lead」が返信しました', plain: 'エージェントが返信しました' })
   })
 })

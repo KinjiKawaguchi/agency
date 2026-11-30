@@ -14,7 +14,7 @@ export const costs: Messages['costs'] = {
   verdicts: {
     waste: 'このペースでは、リセットまでに使い切れません。重い仕事をここに寄せられます。',
     ok: 'このペースなら、リセットのころに使い切ります。',
-    overrun: 'リセットの前に上限に届き、届くとこの資金源の AI エージェントはすべて止まります。',
+    overrun: 'リセットの前に上限に届き、届くとこの資金源のエージェントはすべて止まります。',
   },
   barLabel: (window, used, projected) => `${window}: ${used} 使用、リセット時に約 ${projected}`,
   resetLine: (when, relative, projected) => `リセットは ${when} (${relative})。このペースなら、そのとき約 ${projected} です。`,
