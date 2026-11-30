@@ -30,6 +30,43 @@ extension Ja {
         public static let sheetTitle = "決める"
         public static let close = "閉じる"
 
+        // The explanation the author wrote: the headings are the app's, the texts are the author's
+        public static let explanationBackground = "この判断の背景"
+        public static let explanationAbout = "何の話"
+        public static let explanationWhyNow = "なぜ今"
+        public static let explanationIfNobodyDecides = "決めないと"
+        public static let explanationTerms = "言葉"
+        /// The heading of the author's caution: whose it is is said (the web's words, `explanation.caution`).
+        public static func explanationCaution(author: String) -> String { "\(author) の注意" }
+        /// The column the author recommends in a table, and which way the author says a change goes: said in words as well as in a colour.
+        public static let explanationRecommended = "起案者のおすすめ"
+        public static let explanationEffectBetter = "起案者は、良い変化としています。"
+        public static let explanationEffectWorse = "起案者は、悪い変化としています。"
+        public static let explanationDone = "（済み）"
+        public static let explanationTodo = "（これから）"
+        /// A replaced explanation, shown before the owner decides on it.
+        public static let explanationChanged = "説明が書き換えられました。もう一度読んでから、決めてください。"
+        public static let explanationChangedRead = "読みました"
+
+        // The confirmation before a decision is signed and sent, and its row in the settings. The hint says Face ID where the web's says the browser.
+        public static let confirmLabel = "送信の確認"
+        public static let confirmTitle = "この内容で送ります"
+        public static let commentOnly = "コメントだけを送ります。"
+        public static func note(_ text: String) -> String { "補足: \(text)" }
+        public static let confirmHint = "Face ID で署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、最初の 1 回だけ出ます。"
+        public static let confirmSkip = "次回から、この確認を表示しない（設定でいつでも戻せます）"
+        public static let confirmSend = "署名して送る"
+        public static let confirmCancel = "やめる"
+        public static let confirmRow = "決める前の確認"
+        public static let confirmShown = "表示する"
+        public static let confirmHidden = "表示しない"
+
+        // What was decided lately
+        public static let decidedFailed = "送信できませんでした"
+        public static let resend = "再送信"
+        public static let discard = "破棄"
+        public static let failedNote = "ホームノードに届きません。破棄すると、書いた内容つきでリクエストが一覧に戻ります。"
+
         // The posts
         public static let threadLabel = "説明と返信、新しいものが上"
         public static let jumpToFirst = "最初の説明へ ↓"

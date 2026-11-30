@@ -56,15 +56,15 @@ struct InboxListTests {
         let empty = InboxList(items: [])
         let emptyKind = InboxList(items: [], filter: .group("question"))
         // Nothing chosen, nothing to show: the empty state; decisions made lately, or why they could not be read, are a group of their own and no empty state.
-        #expect(empty.presentation(decidedCount: 0, hasDecidedFailure: false) == .init(showsDecided: false, isNothing: true))
-        #expect(empty.presentation(decidedCount: 2, hasDecidedFailure: false) == .init(showsDecided: true, isNothing: false))
-        #expect(empty.presentation(decidedCount: 0, hasDecidedFailure: true) == .init(showsDecided: true, isNothing: false))
+        #expect(empty.presentation(decidedCount: 0, hasFailedDecision: false, hasDecidedFailure: false) == .init(showsDecided: false, isNothing: true))
+        #expect(empty.presentation(decidedCount: 2, hasFailedDecision: false, hasDecidedFailure: false) == .init(showsDecided: true, isNothing: false))
+        #expect(empty.presentation(decidedCount: 0, hasFailedDecision: false, hasDecidedFailure: true) == .init(showsDecided: true, isNothing: false))
         // A kind chosen takes the decisions made lately and their failure off, so a kind with nothing says so, whatever the decisions are.
-        #expect(emptyKind.presentation(decidedCount: 0, hasDecidedFailure: false) == .init(showsDecided: false, isNothing: true))
-        #expect(emptyKind.presentation(decidedCount: 3, hasDecidedFailure: true) == .init(showsDecided: false, isNothing: true))
+        #expect(emptyKind.presentation(decidedCount: 0, hasFailedDecision: false, hasDecidedFailure: false) == .init(showsDecided: false, isNothing: true))
+        #expect(emptyKind.presentation(decidedCount: 3, hasFailedDecision: false, hasDecidedFailure: true) == .init(showsDecided: false, isNothing: true))
         // Requests are shown: never the empty state.
-        #expect(some.presentation(decidedCount: 0, hasDecidedFailure: true) == .init(showsDecided: true, isNothing: false))
-        #expect(InboxList(items: items(), filter: .group("question")).presentation(decidedCount: 1, hasDecidedFailure: false) == .init(showsDecided: false, isNothing: false))
+        #expect(some.presentation(decidedCount: 0, hasFailedDecision: false, hasDecidedFailure: true) == .init(showsDecided: true, isNothing: false))
+        #expect(InboxList(items: items(), filter: .group("question")).presentation(decidedCount: 1, hasFailedDecision: false, hasDecidedFailure: false) == .init(showsDecided: false, isNothing: false))
     }
 
     @Test("a group folded stays folded until it is opened again, and is still counted")

@@ -1,0 +1,108 @@
+import AgencyAPI
+import AgencyProtocol
+@testable import AgencyModel
+import Foundation
+import Testing
+
+@Suite("What was decided lately")
+struct DecidedRowsTests {
+    private let base = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func pending(_ number: Int, title: String? = "Pay the invoice?", choice: String? = "Approve", isComment: Bool = false) -> PendingDecision {
+        let envelope = DecisionEnvelope(
+            id: "id-\(number)", kind: .answer, org: "acme", team: "app", target: "r-\(number)", text: isComment ? "A word." : "ok", choice: isComment ? nil : "a",
+            account: "alice", at: "2026-11-27T10:00:00Z"
+        )
+        return PendingDecision(
+            itemID: "acme:app:r-\(number)", signed: SignedDecision(envelope: envelope, signer: "d-1", signature: "c2ln", title: title, choiceLabel: isComment ? nil : choice),
+            isComment: isComment, createdAt: base.addingTimeInterval(TimeInterval(number) * 60)
+        )
+    }
+
+    private func entry(_ id: String, state: String, at: String = "2026-11-27T10:30:00Z") throws -> DecisionEntry {
+        try JSONDecoder().decode(DecisionEntry.self, from: Data("""
+        {"id":"\(id)","org":"acme","team":"app","kind":"answer","target":"r-x","title":"Ship it?","text":"","choice":"a","choiceLabel":"Yes",
+         "decidedAt":"\(at)","state":\(state)}
+        """.utf8))
+    }
+
+    @Test("a decision kept on the device is a row at once, and says what was chosen and nothing of how far it has got")
+    func made() throws {
+        let row = try #require(DecidedRows.rows(pending: [pending(1)], recent: []).first)
+        #expect(row.id == "id-1" && row.title == "Pay the invoice?" && row.line == "「Approve」を選びました。" && row.outcome == .made && !row.isFailed)
+        let comment = try #require(DecidedRows.rows(pending: [pending(2, isComment: true)], recent: []).first)
+        #expect(comment.line == "コメントしました。")
+    }
+
+    private func failedAndMade() -> [DecidedRow] {
+        var failed = pending(1, title: "Pay the invoice?")
+        failed.failedForTest(.init(reason: "HTTP 503", isFinal: false))
+        return DecidedRows.rows(pending: [failed, pending(2, title: "Ship it?")], recent: [])
+    }
+
+    @Test("a decision that did not get through is left by every kind, word, place and drafter, and the others are narrowed as before")
+    func failedIsNeverHidden() {
+        let rows = failedAndMade()
+        #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery()).map(\.id) == ["id-2", "id-1"])
+        #expect(DecidedRows.shown(rows, filter: .group("question"), query: InboxQuery()).map(\.id) == ["id-1"], "a kind takes the others off, and not this one")
+        #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery(text: "nothing like it")).map(\.id) == ["id-1"], "words")
+        #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery(drafters: ["Lead"])).map(\.id) == ["id-1"], "a drafter takes every row off, this one too is left")
+        #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery(text: "ship")).map(\.id) == ["id-2", "id-1"], "a match is shown beside it")
+    }
+
+    @Test("a folded group still draws the rows that did not get through")
+    func foldedKeepsFailed() {
+        let rows = failedAndMade()
+        #expect(DecidedRows.visible(rows, isFolded: false).map(\.id) == ["id-2", "id-1"])
+        #expect(DecidedRows.visible(rows, isFolded: true).map(\.id) == ["id-1"])
+        #expect(DecidedRows.visible(rows.filter { !$0.isFailed }, isFolded: true).isEmpty)
+    }
+
+    @Test("the group is shown for a failed decision with a kind chosen, and the inbox does not say there is nothing")
+    func failedShowsTheGroup() {
+        let kind = InboxList(items: [], filter: .group("question"))
+        #expect(kind.presentation(decidedCount: 1, hasFailedDecision: true, hasDecidedFailure: false) == .init(showsDecided: true, isNothing: false))
+        #expect(kind.presentation(decidedCount: 1, hasFailedDecision: false, hasDecidedFailure: false).showsDecided == false)
+    }
+
+    @Test("one that did not get through says so and can be sent again; a refusal for good can also be discarded")
+    func failed() throws {
+        var waiting = pending(1)
+        waiting.failedForTest(.init(reason: "HTTP 503", isFinal: false))
+        var refused = pending(2)
+        refused.failedForTest(.init(reason: "the org does not have this device", isFinal: true))
+        let rows = DecidedRows.rows(pending: [waiting, refused], recent: [])
+        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        #expect(byID["id-1"]?.outcome == .failed(reason: "HTTP 503", canSendAgain: true, canDiscard: false), "it will be tried again by itself, and may be taken any moment: no discard")
+        #expect(byID["id-2"]?.outcome == .failed(reason: "the org does not have this device", canSendAgain: true, canDiscard: true))
+        #expect(rows.allSatisfy { $0.isFailed })
+    }
+
+    @Test("the node's list adds the decisions that are not kept here, and what it holds or has taken says nothing, while a refusal is a row that did not get through")
+    func fromTheNode() throws {
+        let queued = try entry("n-1", state: #"{"kind":"queued","attempts":2,"nextAt":"2026-11-27T10:40:00Z","lastError":"timeout"}"#)
+        let applied = try entry("n-2", state: #"{"kind":"applied"}"#)
+        let delivered = try entry("n-3", state: #"{"kind":"delivered"}"#)
+        let refused = try entry("n-4", state: #"{"kind":"refused","message":"not yours to decide"}"#)
+        let rows = DecidedRows.rows(pending: [], recent: [queued, applied, delivered, refused])
+        #expect(rows.map(\.outcome) == [.made, .made, .made, .failed(reason: "not yours to decide", canSendAgain: false, canDiscard: false)])
+        #expect(rows.allSatisfy { $0.line == "「Yes」を選びました。" })
+    }
+
+    @Test("a decision that is both kept here and in the node's list is one row, the kept one, and the newest are first")
+    func once() throws {
+        let both = try entry("id-1", state: #"{"kind":"applied"}"#, at: "2030-01-01T00:00:00Z")
+        let older = try entry("n-9", state: #"{"kind":"applied"}"#, at: "2001-01-01T00:00:00Z")
+        let rows = DecidedRows.rows(pending: [pending(1), pending(2)], recent: [older, both])
+        #expect(rows.map(\.id) == ["id-2", "id-1", "n-9"])
+    }
+
+    @Test("the same words and places narrow the rows, and no drafter, which a decision has none")
+    func narrowed() throws {
+        let row = try #require(DecidedRows.rows(pending: [pending(1)], recent: []).first)
+        #expect(InboxQuery().matches(row) && InboxQuery(text: "INVOICE").matches(row) && InboxQuery(text: "approve").matches(row))
+        #expect(!InboxQuery(text: "nothing like this").matches(row))
+        #expect(InboxQuery(places: [InboxPlace(org: "acme")]).matches(row) && !InboxQuery(places: [InboxPlace(org: "harbor")]).matches(row))
+        #expect(!InboxQuery(drafters: ["Lead"]).matches(row))
+    }
+}

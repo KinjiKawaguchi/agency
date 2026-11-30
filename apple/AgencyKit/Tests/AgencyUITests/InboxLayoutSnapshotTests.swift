@@ -94,6 +94,32 @@ struct InboxLayoutSnapshotTests {
         expectDrawn(1024, .wide, name: "inbox-ipad-12-portrait")
     }
 
+    /// The request of the shared sample that has an explanation (`testdata/request-explanation.sample.json`), as the node serves it.
+    private func explained(from file: String = #filePath) throws -> [String: Any] {
+        var url = URL(fileURLWithPath: file)
+        for _ in 0..<5 { url.deleteLastPathComponent() }
+        var json = try JSONSerialization.jsonObject(with: Data(contentsOf: url.appendingPathComponent("testdata/request-explanation.sample.json"))) as! [String: Any]
+        json["id"] = "r-explained"
+        return json
+    }
+
+    @Test("an explanation is drawn in the body of the request: the summary, the background, and the parts in one column on a phone and two to a row when wide")
+    func explanation() throws {
+        let team = UIFixtures.team(extra: [try explained()], replacing: true)
+        let item = UIFixtures.item("r-explained", in: team)
+        #expect(item.request.explanation != nil, "the sample is read")
+        for (width, layout) in [(CGFloat(390), InboxLayout.phone), (CGFloat(834), .wide)] {
+            let detail = RequestDetail(
+                item: item, draft: DeskDraft(), status: .idle, now: now, isStatic: true, layout: layout, showsAnswer: true,
+                onText: { _ in }, onPick: { _ in }, onDecide: {}, onComment: {}
+            )
+            for scheme in [ColorScheme.light, .dark] where width == 390 || scheme == .light {
+                let result = Snapshot.capture("explanation", detail.frame(width: width - 32, alignment: .topLeading), scheme: scheme, width: width)
+                #expect(!result.png.isEmpty && result.size.width == width, "the explanation at \(width) (\(scheme)): \(result.size.width) wide")
+            }
+        }
+    }
+
     @Test("a window 1,400 points wide has three columns, and the box to decide is the right one")
     func veryWide() {
         expectDrawn(1440, .veryWide, name: "inbox-very-wide")

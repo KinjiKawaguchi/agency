@@ -16,7 +16,8 @@ public struct ReplyControls: Equatable, Sendable {
 
     /// - Parameter isDeviceReady: this phone's key is added to the org, so a decision can be signed.
     ///   Picking and typing stay possible without it; sending does not.
-    public init(item: DeskItem, draft: DeskDraft, isSending: Bool, isDeviceReady: Bool) {
+    /// - Parameter isHeld: the explanation is not the one the owner was shown, and deciding waits until they have read it: nothing is sent, but picking and typing stay.
+    public init(item: DeskItem, draft: DeskDraft, isSending: Bool, isDeviceReady: Bool, isHeld: Bool = false) {
         let request = item.request
         let isLocked = !item.isMine || !item.isAnswerableHere || isSending
         let hasText = !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -24,9 +25,9 @@ public struct ReplyControls: Equatable, Sendable {
         let picked = draft.optionKey.flatMap { key in request.options.first { $0.key == key } }
 
         canPick = !isLocked
-        canDecide = !isLocked && isDeviceReady && (hasOptions ? picked != nil : hasText)
+        canDecide = !isLocked && !isHeld && isDeviceReady && (hasOptions ? picked != nil : hasText)
         showsComment = hasOptions
-        canComment = !isLocked && isDeviceReady && hasOptions && hasText
+        canComment = !isLocked && !isHeld && isDeviceReady && hasOptions && hasText
         let isQuestion = request.kind == .question
         decideLabel = picked.map { isQuestion ? Ja.InboxItem.replyWith($0.text) : Ja.InboxItem.decideWith($0.text) } ?? (isQuestion ? Ja.InboxItem.reply : Ja.InboxItem.decide)
     }
