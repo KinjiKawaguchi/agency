@@ -181,7 +181,7 @@ struct SetPriorityTests {
         await store.refresh()
         let (ticket, _) = try lines(store)
         let first = Task { await store.setPriority(.high, of: ticket) }
-        for _ in 0..<2000 where !store.settingPriority.contains(ticket.id) { await Task.yield() }
+        await waitUntil { store.settingPriority.contains(ticket.id) }
         #expect(store.settingPriority.contains(ticket.id))
         await store.setPriority(.low, of: ticket)
         await first.value

@@ -16,7 +16,7 @@ extension DeskStoreTests {
         let store = makeStore()
         let reading = Task { await store.refresh() }
         // Both teams are read at once: wait until `web` is held and `app` has been shown.
-        while !(source.isHoldingTeam && !store.teams.isEmpty) { await Task.yield() }
+        await waitUntil { source.isHoldingTeam && !store.teams.isEmpty }
         #expect(store.hasAnswer)
         #expect(store.knownWaitingCount == nil)
         source.releaseTeam()
