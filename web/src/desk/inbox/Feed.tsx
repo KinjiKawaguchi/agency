@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n'
 import { personOf } from '../../people/viewer'
 import { printable } from '../../shared/printable'
 import type { DeskItem } from '../items'
+import { FirstPostBody } from './explanation/FirstPostBody'
 
 /** The Markdown renderer is large and only needed once a document body is opened. */
 const Markdown = lazy(() => import('../../markdown/Markdown').then((module) => ({ default: module.Markdown })))
@@ -59,7 +60,7 @@ export function Feed({ item, viewerId }: { item: DeskItem; viewerId: string }) {
           <b>{raisedBy}</b>
           <span>{fmt.relative(request.createdAt, t.time.justNow)}</span>
         </span>
-        {request.context === '' ? null : <p className="inbox-post-text">{request.context}</p>}
+        <FirstPostBody request={request} author={raisedBy} />
         {request.document === undefined ? null : (
           <details className="doc-body">
             <summary>{text.readDocument(fmt.integer(request.document.length))}</summary>

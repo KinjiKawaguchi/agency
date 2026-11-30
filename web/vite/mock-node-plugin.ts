@@ -51,6 +51,7 @@ export function nodeOptions(query: URLSearchParams | undefined): Parameters<type
     ...(query?.get('relayedFor') === '1' ? { relayedFor: { 'r-20261124-113000-c3d4': { id: 'finance', label: 'Erin (outside counsel)' } } } : {}),
     // The root key's node holds a device change for its owner's `agency root-sign`.
     ...(query?.get('pendingRoot') === '1' ? { pendingRoot: true } : {}),
+    ...(query?.get('richRequests') === '1' ? { richRequests: true } : {}),
     // Changes that wait for the root key's signature, as the node tells its owner.
     ...(query?.get('rootChanges') === '1'
       ? { rootChanges: [{ id: 'c1', org: 'acme', what: 'add member carol (Carol)', kind: 'addMember', member: 'carol', label: 'Carol', receivedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() }, { id: 'c2', org: 'acme', what: 'add device iPhone for bob', kind: 'addDevice', member: 'bob', label: 'iPhone', receivedAt: new Date(Date.now() - 5 * 60_000).toISOString() }] }

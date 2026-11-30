@@ -33,7 +33,7 @@ test('the first screen without a device leads to adding it, and is the list, wit
   await expect(page.getByRole('article')).toBeHidden()
 
   await notice.getByRole('link', { name: 'Add this device' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Browsers and apps that sign' })).toBeVisible()
   await expect(page.locator('.device-notice')).toHaveCount(0)
 })
 

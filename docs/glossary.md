@@ -168,7 +168,7 @@ What a node measures of itself, kept on the node and read only by its owner (`/a
 
 ## Menu and screen names (Japanese)
 
-The English names stay as they are. The Japanese ones say what a screen is for: Decisions (あなた宛てのリクエスト), Overview (チームの状況), Participants and work (メンバーの作業状況), Org chart (組織図), Organization (組織), Results (成果), Costs (コスト), Evaluation (評価), Live (ライブ), Outcomes (KPI), Devices (端末), Members (組織のメンバー), History (組織の変更履歴), Talk (会話), whose page lists the agents you can talk to (話しかけられるエージェント).
+The English names stay as they are. The Japanese ones say what a screen is for: Decisions (あなた宛てのリクエスト), Overview (チームの状況), Participants and work (メンバーの作業状況), Org chart (組織図), Organization (組織), Results (成果), Costs (コスト), Evaluation (評価), Live (ライブ), Outcomes (KPI), Settings (設定), whose rows are in four groups: Security (セキュリティ: the browsers and apps that sign, 署名に使うブラウザとアプリ, and confirming before deciding, 決める前の確認), Connections (つながり: the home node), Notifications (通知) and Display (表示), Members (組織のメンバー), History (組織の変更履歴), Talk (会話), whose page lists the agents you can talk to (話しかけられるエージェント).
 
 ## Do not use
 

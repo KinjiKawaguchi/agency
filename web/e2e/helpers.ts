@@ -23,6 +23,8 @@ export interface NodeOptions extends AskedOfFeatures {
   pendingRoot?: boolean
   /** A request is addressed to a seat the viewer answers for: the desk says whom it is for. */
   relayedFor?: boolean
+  /** The node lists `richRequests`, and the proposal of the sample carries an explanation. */
+  richRequests?: boolean
   /** Adds the orgs Lab and Club: a stuck team, a stale copy, a large team, and one that cannot be read. */
   moreOrgs?: boolean
   /** The account has a second device, Work laptop, which can be removed. */
@@ -45,6 +47,7 @@ export async function resetNode(request: APIRequestContext, options: NodeOptions
   if (options.rootChanges === true) query.set('rootChanges', '1')
   if (options.pendingRoot === true) query.set('pendingRoot', '1')
   if (options.relayedFor === true) query.set('relayedFor', '1')
+  if (options.richRequests === true) query.set('richRequests', '1')
   if (options.guest !== undefined) query.set('guest', options.guest)
   if (options.laptop === true) query.set('laptop', '1')
   if (options.claim !== undefined) {

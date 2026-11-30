@@ -42,14 +42,14 @@ for (const theme of ['light', 'dark'] as const) {
       errors = trackErrors(page)
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await enrolBrowser(page, request)
-      // The phone names this browser's own device, whose id the Devices screen says.
+      // The phone names this browser's own device, whose id the browsers and apps that sign say.
       await page.goto('/devices')
       const idLine = await page.getByText(/Its id is d-[0-9a-f]{12}\./).textContent()
       const device = /d-[0-9a-f]{12}/.exec(idLine ?? '')?.[0]
       expect(device).toBeDefined()
       await registerApp(page, 'Alice’s iPhone', 'ab'.repeat(32), device)
       await registerApp(page, 'Old iPad', 'cd'.repeat(32))
-      await page.goto(`/devices?theme=${theme}`)
+      await page.goto(`/settings?item=notices&theme=${theme}`)
       const card = page.getByRole('region', { name: 'Where notices are sent' })
       await expect(card.getByText('Tied to Browser.')).toBeVisible()
       await expect(card.getByText('Tied to no device. It stays until you stop it.')).toBeVisible()

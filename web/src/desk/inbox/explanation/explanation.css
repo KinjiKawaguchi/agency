@@ -1,0 +1,268 @@
+/* The author's explanation, drawn in the body of the first post: their words in the app's plain text styles, with nothing of the app's own alert, banner or confirmation looks. */
+.inbox-explanation {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.inbox-exp-summary {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.inbox-exp-title {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.inbox-exp-changed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 6px 6px 6px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.inbox-exp-background {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--raised);
+}
+
+.inbox-exp-background dl,
+.inbox-exp-terms {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.inbox-exp-background dt {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.inbox-exp-background dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.inbox-exp-terms {
+  gap: 6px;
+}
+
+.inbox-exp-terms dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.inbox-exp-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 12px;
+}
+
+.inbox-exp-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.inbox-exp-part.is-wide {
+  grid-column: 1 / -1;
+}
+
+.inbox-exp-delta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: baseline;
+  margin: 0;
+}
+
+.inbox-exp-delta dt {
+  color: var(--ink-2);
+}
+
+.inbox-exp-delta dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.inbox-exp-delta dd.is-better b {
+  color: var(--ok);
+}
+
+.inbox-exp-delta dd.is-worse b {
+  color: var(--seal);
+}
+
+.inbox-exp-scroll {
+  overflow-x: auto;
+}
+
+.inbox-exp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.inbox-exp-table caption {
+  padding-bottom: 8px;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.inbox-exp-table th,
+.inbox-exp-table td {
+  padding: 7px 8px;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  vertical-align: top;
+}
+
+.inbox-exp-table thead th {
+  min-width: 6em;
+  border-top: none;
+  color: var(--ink-3);
+  font-weight: 500;
+  vertical-align: bottom;
+}
+
+.inbox-exp-table thead th:first-child {
+  min-width: 0;
+}
+
+.inbox-exp-table tbody th {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.inbox-exp-table .is-claim {
+  background: var(--accent-soft);
+}
+
+.inbox-exp-table thead th.is-claim {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.inbox-exp-claim {
+  display: block;
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.inbox-exp-bar {
+  display: grid;
+  grid-template-columns: minmax(4em, 7.5em) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.inbox-exp-track {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.inbox-exp-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ink-2);
+}
+
+.inbox-exp-num {
+  min-width: 3.5em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.inbox-exp-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-exp-checks li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.inbox-exp-mark {
+  display: inline-grid;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.inbox-exp-checks .is-done .inbox-exp-mark {
+  border-color: var(--ink-2);
+  background: var(--ink-2);
+  color: var(--panel);
+}
+
+.inbox-exp-state {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+/* The author's own caution: set apart by a rule at its side, in the colors of the text around it. */
+.inbox-exp-caution {
+  border-left: 3px solid var(--ink-3);
+  border-radius: 4px 12px 12px 4px;
+  background: var(--raised);
+}
+
+.inbox-exp-source {
+  border: none;
+  background: none;
+  color: var(--ink-3);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.inbox-exp-source span {
+  font-weight: 700;
+}
