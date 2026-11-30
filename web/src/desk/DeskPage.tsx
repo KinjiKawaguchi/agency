@@ -1,7 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useMediaQuery } from '../shared/useMediaQuery'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { setConfirmBefore, shouldConfirm, useConfirmBefore } from './confirmBefore'
+import { ConfirmSheet } from './inbox/ConfirmSheet'
+import { placeOf, requestEntryOf } from './inbox/entries'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import { CannotSignError, useSignDecision, useSigningState } from '../device/useDecide'
 import { SignInExpiredError } from '../api/session'
@@ -68,7 +71,10 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const outbox = useOutbox()
   const toast = useToast()
   const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
-  const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
+  // The requests being signed at this moment: a second press on one of them does nothing. It is not drawn: signing takes a moment and holds nothing up.
+  const signingNow = useRef(new Set<string>())
+  const isConfirmBefore = useConfirmBefore()
+  const [confirming, setConfirming] = useState<string | null>(null)
   const [conditions, setConditions] = useState<Conditions>(NO_CONDITIONS)
   useEffect(() => saveDrafts(drafts), [drafts])
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
@@ -99,7 +105,8 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       const draft = asComment ? { ...kept, choice: null } : kept
       const hasAnswer = draft.text.trim() !== '' || draft.choice !== null
       if (!hasAnswer) return toast(item.request.kind === 'pendingDecision' ? t.desk.paper.needDecision : t.desk.paper.needAnswer, 'error')
-      setSending((keys) => new Set([...keys, item.key]))
+      if (signingNow.current.has(item.key)) return
+      signingNow.current.add(item.key)
       try {
         const chosen = chosenOf(item, draft)
         const signed = await sign({ org: item.view.org, team: item.view.team, answerWith: item.request.answerWith, title: asGiven(item.request, 'title') ?? item.request.title, text: draft.text.trim(), ...chosen })
@@ -134,11 +141,17 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
         const reason = failure instanceof Error ? failure.message : String(failure)
         toast(sendFailureText(t, failure, reason), 'error')
       } finally {
-        setSending((keys) => new Set([...keys].filter((key) => key !== item.key)))
+        signingNow.current.delete(item.key)
       }
     },
     [drafts, isPhone, items, onSelect, outbox, sign, t, toast],
   )
+
+  /** What pressing the button to decide does: asks first while the confirmation is on, and signs and sends at once when it is off. A comment decides nothing and is sent at once. */
+  const requestSend = (item: DeskItem, asComment: boolean): void => {
+    if (asComment || !shouldConfirm(isConfirmBefore)) void send(item, asComment)
+    else setConfirming(item.key)
+  }
 
   useDeskKeys({
     onMove: (step) => {
@@ -150,10 +163,11 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       if (current !== undefined && option !== undefined) setDrafts((now) => withDraft(now, current.key, { choice: option.key }))
     },
     onSend: () => {
-      if (current !== undefined && canDecide(current) && !sending.has(current.key) && actionsOf(current, draftOf(drafts, current.key)).isPrimaryReady) void send(current)
+      if (current !== undefined && canDecide(current) && confirming === null && actionsOf(current, draftOf(drafts, current.key)).isPrimaryReady) requestSend(current, false)
     },
   })
 
+  const confirmingItem = confirming === null ? undefined : items.find((item) => item.key === confirming)
   if (me === undefined) return <InboxUnread error={error} onRetry={retry} />
 
   return (
@@ -186,16 +200,28 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
             me={me}
             item={current}
             draft={draftOf(drafts, current.key)}
-            isSending={sending.has(current.key)}
             signing={signing}
             conditions={conditions}
             onConditionsChange={setConditions}
             onChange={(change: Partial<Draft>) => setDrafts((now) => withDraft(now, current.key, change))}
-            onSend={(asComment) => void send(current, asComment)}
+            onSend={(asComment) => requestSend(current, asComment)}
             onBack={isPhone ? () => onSelect(undefined) : undefined}
           />
         )}
       </div>
+      {confirmingItem === undefined ? null : (
+        <ConfirmSheet
+          item={confirmingItem}
+          draft={draftOf(drafts, confirmingItem.key)}
+          place={placeOf(requestEntryOf(me, confirmingItem), me.orgs.length > 1)}
+          onCancel={() => setConfirming(null)}
+          onSend={(skipNext) => {
+            if (skipNext) setConfirmBefore(false)
+            setConfirming(null)
+            void send(confirmingItem, false)
+          }}
+        />
+      )}
     </>
   )
 }

@@ -30,4 +30,8 @@ async fn a_proxy_of_the_environment_is_not_used_to_reach_the_node_over_loopback(
         !text.contains("did not answer"),
         "the call went to the proxy and not to the node: {answer}"
     );
+    assert!(
+        text.contains("runs no team"),
+        "the node's own answer, for a team it does not run: {answer}"
+    );
 }

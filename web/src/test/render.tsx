@@ -48,6 +48,8 @@ interface Options {
   evaluationReadingMs?: number
   /** What Web Push uses of the browser: a stand-in, as jsdom has no push service. */
   webPushBrowser?: WebPushBrowser
+  /** True to keep the confirmation before deciding, which a test of anything else leaves off so that a decision is sent by the button that decides. */
+  confirmBefore?: boolean
 }
 
 /** A device key store that lives only as long as the test. */
@@ -88,6 +90,9 @@ export function renderApp(options: Options = {}): RenderResult & { node: MockNod
   const isEnrolled = options.enrolled ?? (options.node === undefined && options.keyStore === undefined)
   const create = isEnrolled ? createTestNode : createMockNode
   const node = options.node ?? create({ ...(options.failWith === undefined ? {} : { failWith: options.failWith }), ...(options.view === undefined ? {} : { view: options.view }), ...(options.siteError === undefined ? {} : { siteError: options.siteError }), ...(options.usage === undefined ? {} : { usage: options.usage }), ...(options.evaluation === undefined ? {} : { evaluation: options.evaluation }), ...(options.evaluationFailsWith === undefined ? {} : { evaluationFailsWith: options.evaluationFailsWith }), ...(options.evaluationUnavailableTeam === undefined ? {} : { evaluationUnavailableTeam: options.evaluationUnavailableTeam }), ...(options.activity === undefined ? {} : { activity: options.activity }), ...(options.activityFailsWith === undefined ? {} : { activityFailsWith: options.activityFailsWith }), ...(options.activityClock === undefined ? {} : { activityClock: options.activityClock }), ...(options.moreOrgs === undefined ? {} : { moreOrgs: options.moreOrgs }), ...(options.usageFailsWith === undefined ? {} : { usageFailsWith: options.usageFailsWith }), ...(options.refuseDecisionsWith === undefined ? {} : { refuseDecisionsWith: options.refuseDecisionsWith }), ...(options.outcome === undefined ? {} : { outcome: options.outcome }), ...(options.earlierDecisions === undefined ? {} : { earlierDecisions: options.earlierDecisions }), ...(options.pushTokensFailWith === undefined ? {} : { pushTokensFailWith: options.pushTokensFailWith }), ...(options.nothingWaiting === undefined ? {} : { nothingWaiting: options.nothingWaiting }), ...(options.decisionLogFailsWith === undefined ? {} : { decisionLogFailsWith: options.decisionLogFailsWith }) })
+  // The confirmation before deciding is left off, unless a test asks for it, so that the button that decides is what sends; the browser's own storage keeps it between renders of one test.
+  if (options.confirmBefore === true) window.localStorage.removeItem('agency.inbox.confirmBefore')
+  else if (window.localStorage.getItem('agency.inbox.confirmBefore') === null) window.localStorage.setItem('agency.inbox.confirmBefore', 'off')
   const history = createMemoryHistory({ initialEntries: [options.path ?? '/desk'] })
   const queryClient = createQueryClient(options.retryDelays ?? [0, 0], { ...(options.devicesPollMs === undefined ? {} : { devicesPollMs: options.devicesPollMs }), ...(options.evaluationReadingMs === undefined ? {} : { evaluationReadingMs: options.evaluationReadingMs }) })
   lastQueryClient = queryClient

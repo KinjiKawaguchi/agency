@@ -58,13 +58,9 @@ export const desk = {
     },
   },
   recent: {
-    states: { applied: 'Applied', delivered: 'Delivered', queued: 'Saved, not delivered', refused: 'Refused' },
     chose: (choice: string) => `Chose “${choice}”.`,
     answeredFor: (label: string) => `Answered for ${label}.`,
-    queuedDetail: (attempts: number, retry: string | null) =>
-      `${attempts === 0 ? 'Not delivered yet.' : attempts === 1 ? 'Tried once.' : `Tried ${attempts} times.`} ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
     underMinute: 'in under a minute',
-    lastError: (reason: string) => `Last error: ${reason}`,
     refusedDetail: (reason: string) => `The team’s node refused it: ${reason}`,
     // A decision that sets a ticket's priority: it answers no request, so the log says what was set.
     priorityNames: { highest: 'Highest', high: 'High', medium: 'Medium', low: 'Low', deferred: 'Deferred' },
@@ -74,7 +70,6 @@ export const desk = {
   },
   paper: {
     noteLabelOpen: 'Your answer',
-    sending: 'Sending…',
     needAnswer: 'Pick an option or write an answer first.',
     needDecision: 'Write your decision first.',
     sendFailed: (reason: string) => `Could not send: ${reason}`,

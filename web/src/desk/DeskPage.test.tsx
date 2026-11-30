@@ -207,7 +207,7 @@ describe('decision desk', () => {
     expect(screen.queryByText(/Sent\./)).not.toBeInTheDocument()
   })
 
-  it('keeps a decision the node refused in the tray, and discarding it gives back the request and what was chosen', async () => {
+  it('keeps a decision the node refused among the recent decisions, and discarding it gives back the request and what was chosen', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     renderApp({ node, enrolled: true })
@@ -215,10 +215,11 @@ describe('decision desk', () => {
     // Answer the request behind the viewer's back, so the node no longer has it.
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    // The request is off the pile and the failure is in the tray with the node's words; discarding gives it back with what was chosen.
-    const tray = await screen.findByRole('region', { name: 'Sending decisions' })
-    expect(await within(tray).findByText('Not sent: That request is not open.')).toBeInTheDocument()
-    await user.click(within(tray).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    // The request is off the pile and the failure is a row of the recent decisions with the node's words; discarding gives it back with what was chosen.
+    const recent = await screen.findByRole('region', { name: 'Recent decisions' })
+    expect(await within(recent).findByText(/That request is not open\./)).toBeInTheDocument()
+    expect(recent.querySelector('.is-kept.is-failed')).toHaveTextContent('Could not be sent')
+    await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await user.click(await pile.findByText(PROPOSAL))
     expect(await screen.findByRole('radio', { name: /Reject/ })).toBeChecked()
   })
@@ -239,21 +240,21 @@ describe('decision desk', () => {
     const { node } = renderApp({ outcome: 'queued' })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    // The node took it (queued): the tray is empty and the request stays off the pile while the node's log says it is queued.
+    // The node took it (queued): nothing of that is said, and the request stays off the pile while the node's log says it is queued.
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending decisions' })).not.toBeInTheDocument())
-    expect((await screen.findAllByText('Saved, not delivered')).length).toBeGreaterThan(0)
+    expect(await within(await screen.findByRole('region', { name: 'Recent decisions' })).findByText(PROPOSAL)).toBeInTheDocument()
+    expect(screen.queryByText('Saved, not delivered')).not.toBeInTheDocument()
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
 
-  it('keeps a refused decision in the tray with the node’s words, and gives the draft back when it is discarded', async () => {
+  it('keeps a refused decision among the recent decisions with the node’s words, and gives the draft back when it is discarded', async () => {
     const user = userEvent.setup()
     renderApp({ refuseDecisionsWith: 'The decision has expired.' })
     await user.click(await screen.findByRole('radio', { name: /Reject/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    const tray = await screen.findByRole('region', { name: 'Sending decisions' })
-    expect(await within(tray).findByText('Not sent: The decision has expired.')).toBeInTheDocument()
-    await user.click(within(tray).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    const recent = await screen.findByRole('region', { name: 'Recent decisions' })
+    expect(await within(recent).findByText(/The decision has expired\./)).toBeInTheDocument()
+    await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await user.click(await pile.findByText(PROPOSAL))
     expect(await screen.findByRole('radio', { name: /Reject/ })).toBeChecked()
   })
