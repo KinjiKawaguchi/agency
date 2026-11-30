@@ -2,6 +2,7 @@
 use crate::config::HostedTeam;
 use crate::error::Result;
 use agency_proto::activity::Activity;
+use agency_proto::agent_tools::{AgentReply, AgentTalkReply, Ask, Asked, TalkReplied};
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::RuntimeError;
@@ -109,5 +110,39 @@ pub trait TeamRuntime: Send + Sync {
             status: 404,
             message: "the team runtime takes no messages".into(),
         })
+    }
+
+    /// Files a request from the participant `from`, as the harness's own command does (agency#1167). A runtime that
+    /// does not list `ask` answers 404, which is what a runtime that does not implement this answers.
+    async fn ask(&self, _team: &HostedTeam, _from: &str, _ask: Ask) -> Result<Asked, RuntimeError> {
+        Err(not_offered(agency_proto::agent_tools::ASK_OP))
+    }
+
+    /// A reply from `from` in the thread of its own request. A runtime that does not list `reply` answers 404.
+    async fn reply(
+        &self,
+        _team: &HostedTeam,
+        _from: &str,
+        _reply: AgentReply,
+    ) -> Result<(), RuntimeError> {
+        Err(not_offered(agency_proto::agent_tools::REPLY_OP))
+    }
+
+    /// `from`'s answer to a message the node handed to it. A runtime that does not list `talkReply` answers 404.
+    async fn talk_reply(
+        &self,
+        _team: &HostedTeam,
+        _from: &str,
+        _reply: AgentTalkReply,
+    ) -> Result<TalkReplied, RuntimeError> {
+        Err(not_offered(agency_proto::agent_tools::TALK_REPLY_OP))
+    }
+}
+
+/// The 404 of an optional op the runtime does not list: it names the op, and the runtime is not run.
+pub fn not_offered(op: &str) -> RuntimeError {
+    RuntimeError {
+        status: 404,
+        message: format!("this team's harness does not take {op} yet"),
     }
 }

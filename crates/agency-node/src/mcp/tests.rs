@@ -1,0 +1,228 @@
+use super::*;
+use std::sync::Mutex;
+
+/// A node that records each call and answers what the test set.
+struct Fake {
+    calls: Mutex<Vec<(String, String, Value)>>,
+    answer: Answer,
+}
+
+impl Fake {
+    fn answering(status: u16, body: Value) -> Self {
+        Self {
+            calls: Mutex::new(vec![]),
+            answer: Answer { status, body },
+        }
+    }
+
+    fn calls(&self) -> Vec<(String, String, Value)> {
+        self.calls.lock().unwrap().clone()
+    }
+}
+
+impl NodeCalls for Fake {
+    async fn get(&self, path: &str) -> Result<Answer, String> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(("GET".into(), path.into(), Value::Null));
+        Ok(self.answer.clone())
+    }
+
+    async fn post(&self, path: &str, body: Value) -> Result<Answer, String> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(("POST".into(), path.into(), body));
+        Ok(self.answer.clone())
+    }
+}
+
+fn server(name: &str, node: Fake) -> Server<Fake> {
+    let agent = Agent {
+        org: Id::parse("acme").unwrap(),
+        team: Id::parse("app").unwrap(),
+        name: name.into(),
+    };
+    Server::new(agent, node)
+}
+
+fn call(id: u64, tool: &str, arguments: Value) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": tool, "arguments": arguments } })
+}
+
+fn text_of(answer: &Value) -> (String, bool) {
+    let result = &answer["result"];
+    (
+        result["content"][0]["text"].as_str().unwrap().to_owned(),
+        result["isError"].as_bool().unwrap(),
+    )
+}
+
+#[tokio::test]
+async fn initialize_agrees_a_version_and_a_notification_gets_no_answer() {
+    let server = server("backend", Fake::answering(200, json!({})));
+    let asked = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-03-26" } });
+    let answer = server.handle(asked).await.unwrap();
+    assert_eq!(answer["result"]["protocolVersion"], "2025-03-26");
+    assert!(answer["result"]["capabilities"]["tools"].is_object());
+    let unknown = json!({ "jsonrpc": "2.0", "id": 2, "method": "initialize", "params": { "protocolVersion": "1999-01-01" } });
+    let answer = server.handle(unknown).await.unwrap();
+    assert_eq!(answer["result"]["protocolVersion"], PROTOCOL_VERSIONS[0]);
+    let notice = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+    assert_eq!(server.handle(notice).await, None);
+    let other = json!({ "jsonrpc": "2.0", "id": 3, "method": "resources/list" });
+    assert_eq!(
+        server.handle(other).await.unwrap()["error"]["code"],
+        METHOD_NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn the_five_tools_are_listed_each_saying_when_to_use_it() {
+    let server = server("backend", Fake::answering(200, json!({})));
+    let answer = server
+        .handle(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
+        .await
+        .unwrap();
+    let tools = answer["result"]["tools"].as_array().unwrap();
+    let names: Vec<&str> = tools
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "ask_owner",
+            "my_requests",
+            "reply",
+            "directory",
+            "talk_reply"
+        ]
+    );
+    for tool in tools {
+        let words = tool["description"].as_str().unwrap();
+        assert!(words.len() > 100, "{words}");
+        assert_eq!(tool["inputSchema"]["type"], "object");
+    }
+}
+
+#[tokio::test]
+async fn ask_owner_posts_a_question_by_default_for_the_agent_it_runs_as() {
+    let node = Fake::answering(200, json!({ "id": "r-9" }));
+    let server = server("back end/1", node);
+    let answer = server
+        .handle(call(
+            1,
+            "ask_owner",
+            json!({ "title": "May I merge?", "context": "CI is green." }),
+        ))
+        .await
+        .unwrap();
+    let (text, is_error) = text_of(&answer);
+    assert!(!is_error);
+    assert!(text.contains("r-9"), "{text}");
+    let calls = server.node.calls();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].0, "POST");
+    assert_eq!(
+        calls[0].1,
+        "/api/orgs/acme/teams/app/agents/back%20end%2F1/ask"
+    );
+    assert_eq!(calls[0].2["kind"], "question");
+    assert_eq!(calls[0].2["title"], "May I merge?");
+}
+
+#[tokio::test]
+async fn a_refusal_is_a_tool_error_with_the_nodes_status_and_reason() {
+    let node = Fake::answering(403, json!({ "error": "request r-1 is not backend's" }));
+    let server = server("backend", node);
+    let answer = server
+        .handle(call(
+            1,
+            "reply",
+            json!({ "request": "r-1", "text": "Done." }),
+        ))
+        .await
+        .unwrap();
+    let (text, is_error) = text_of(&answer);
+    assert!(is_error);
+    assert_eq!(text, "Refused (403): request r-1 is not backend's");
+}
+
+#[tokio::test]
+async fn malformed_arguments_reach_no_node() {
+    let server = server("backend", Fake::answering(200, json!({})));
+    for (tool, arguments) in [
+        ("ask_owner", json!({ "context": "no title" })),
+        ("reply", json!({ "text": "no request" })),
+        ("talk_reply", json!({ "message": "not an id", "text": "x" })),
+        ("no_such_tool", json!({})),
+    ] {
+        let answer = server.handle(call(1, tool, arguments)).await.unwrap();
+        assert!(text_of(&answer).1, "{tool}");
+    }
+    assert!(server.node.calls().is_empty());
+}
+
+#[tokio::test]
+async fn talk_reply_sends_the_message_id_and_says_when_the_answer_was_held() {
+    let id = "c".repeat(32);
+    let server = server("backend", Fake::answering(200, json!({ "held": true })));
+    let answer = server
+        .handle(call(
+            1,
+            "talk_reply",
+            json!({ "message": id, "text": "Here it is." }),
+        ))
+        .await
+        .unwrap();
+    let (text, is_error) = text_of(&answer);
+    assert!(!is_error);
+    assert!(text.contains("held back"), "{text}");
+    let calls = server.node.calls();
+    assert_eq!(
+        calls[0].1,
+        "/api/orgs/acme/teams/app/agents/backend/talk-reply"
+    );
+    assert_eq!(
+        calls[0].2,
+        json!({ "inReplyTo": id, "text": "Here it is." })
+    );
+}
+
+#[tokio::test]
+async fn reads_go_to_the_agents_own_routes() {
+    let server = server(
+        "backend",
+        Fake::answering(200, json!({ "requests": [], "messages": [] })),
+    );
+    for tool in ["my_requests", "directory"] {
+        let answer = server.handle(call(1, tool, json!({}))).await.unwrap();
+        assert!(!text_of(&answer).1, "{tool}");
+    }
+    let paths: Vec<String> = server.node.calls().into_iter().map(|call| call.1).collect();
+    assert_eq!(
+        paths,
+        [
+            "/api/orgs/acme/teams/app/agents/backend/requests",
+            "/api/orgs/acme/teams/app/agents/backend/directory"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn serve_answers_a_line_for_each_request_and_says_a_line_is_not_json() {
+    let server = server("backend", Fake::answering(200, json!({})));
+    let input = b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n\nnot json\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n";
+    let mut output = Vec::new();
+    server.serve(&input[..], &mut output).await.unwrap();
+    let lines: Vec<Value> = String::from_utf8(output)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0]["result"], json!({}));
+    assert_eq!(lines[1]["error"]["code"], PARSE_ERROR);
+}

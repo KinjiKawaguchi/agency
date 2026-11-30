@@ -461,6 +461,34 @@ impl TeamRuntime for TimedRuntime {
         )
         .await
     }
+
+    // The three writes of an agent are timed by the command runtime itself (`agent_write`), as `decide` is.
+    async fn ask(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        ask: agency_proto::agent_tools::Ask,
+    ) -> Result<agency_proto::agent_tools::Asked, RuntimeError> {
+        self.inner.ask(team, from, ask).await
+    }
+
+    async fn reply(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        reply: agency_proto::agent_tools::AgentReply,
+    ) -> Result<(), RuntimeError> {
+        self.inner.reply(team, from, reply).await
+    }
+
+    async fn talk_reply(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        reply: agency_proto::agent_tools::AgentTalkReply,
+    ) -> Result<agency_proto::agent_tools::TalkReplied, RuntimeError> {
+        self.inner.talk_reply(team, from, reply).await
+    }
 }
 
 // ── Push services ──
