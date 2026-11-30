@@ -49,15 +49,18 @@ jobs:
       - name: Check official registry dependencies
         run: python ci/check-dependencies.py
       - name: Build the native application
+        id: build
         run: cargo build --workspace --locked
       - name: Test behavior and GPUI interactions
+        id: tests
         run: cargo test --workspace --locked
       - name: Lint the workspace
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Run deciding-line mutants
         run: python ci/mutants.py
       - name: Capture Linux rendering
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
         run: dbus-run-session -- xvfb-run -a -s '-screen 0 1800x1000x24' bash ci/screenshots.sh
       - name: Upload review evidence
         if: always()

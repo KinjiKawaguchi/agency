@@ -35,13 +35,20 @@ impl InboxView {
                     .filter(|row| row.kind == kind)
                     .collect();
                 let expanded = self.state.expanded(kind);
+                let count = rows.len();
                 div()
                     .flex()
                     .flex_col()
                     .gap_1()
                     .child(
                         div()
-                            .debug_selector(move || format!("group-{}", kind.key()))
+                            .debug_selector(move || {
+                                format!(
+                                    "group-{}-{}-{count}",
+                                    kind.key(),
+                                    if expanded { "expanded" } else { "collapsed" }
+                                )
+                            })
                             .child(
                                 Button::new(kind.key())
                                     .ghost()
@@ -99,7 +106,12 @@ impl InboxView {
     }
 
     fn reply_status(&self, row: &Request) -> Div {
+        let id = row.id.clone();
+        let acknowledged = !self.state.has_new_reply(row);
         div()
+            .when(acknowledged, |el| {
+                el.debug_selector(move || format!("acknowledged-{id}"))
+            })
             .flex()
             .gap_3()
             .text_xs()
