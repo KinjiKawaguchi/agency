@@ -41,10 +41,20 @@ pub async fn org_tickets(node: &Node, org: &Id) -> Result<OrgTickets> {
     // Together: a node that does not answer holds back only its own teams.
     let reads = places.iter().map(|place| team_tickets(node, org, place));
     let answers = futures_util::future::join_all(reads).await;
-    let (mut teams, mut unavailable) = (Vec::new(), Vec::new());
+    let (mut teams, mut unavailable, mut prioritize_unavailable) =
+        (Vec::new(), Vec::new(), Vec::new());
     for (place, answer) in places.iter().zip(answers) {
         match answer {
-            Ok(tickets) => teams.push(tickets),
+            Ok(tickets) => match priority_refusal(node, org, place) {
+                Some(reason) => {
+                    teams.push(tickets.without_priority_targets());
+                    prioritize_unavailable.push(TeamUnavailable {
+                        team: place.id.clone(),
+                        reason,
+                    });
+                }
+                None => teams.push(tickets),
+            },
             Err(reason) => unavailable.push(TeamUnavailable {
                 team: place.id.clone(),
                 reason,
@@ -56,7 +66,24 @@ pub async fn org_tickets(node: &Node, org: &Id) -> Result<OrgTickets> {
         generated_at: generated_at(node),
         teams,
         unavailable,
+        prioritize_unavailable,
     })
+}
+
+/// Why the tickets of a team on another node are given without the targets of a priority: its node was read
+/// lately and lacks the capability `prioritize`, so a decision signed for it would be refused there. A team
+/// on this node, and a node not read lately, say nothing: the ticket's runtime answers for what it can write.
+fn priority_refusal(node: &Node, org: &Id, place: &TeamPlace) -> Option<String> {
+    if node.hosted(org, &place.id).is_some() {
+        return None;
+    }
+    refusal_for_lacking(
+        node,
+        org,
+        &place.node,
+        Capability::Prioritize,
+        "a ticket's priority being set",
+    )
 }
 
 fn generated_at(node: &Node) -> Timestamp {
