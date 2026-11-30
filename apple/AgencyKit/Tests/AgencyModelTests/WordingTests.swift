@@ -21,6 +21,11 @@ struct WordingTests {
         #expect(Ago.text(from: now.addingTimeInterval(300), now: now) == "5 分後")
     }
 
+    @Test("an iPad is called an iPad in the list of devices, and an iPhone an iPhone")
+    func deviceLabel() {
+        #expect(Ja.Device.label(isPad: true) == "iPad" && Ja.Device.label(isPad: false) == "iPhone")
+    }
+
     @Test("the desk's group names and the three request kinds")
     func names() {
         #expect(DeskGroup.allCases.map(Ja.Desk.group) == ["決裁する稟議", "あなたへの質問", "ボードで相談待ちのもの", "このアプリが知らない種類のリクエスト", "ほかの人の返事待ち"])
