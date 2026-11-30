@@ -30,6 +30,20 @@ describe('the options of the running mock node, read from the query of a reset',
     expect(nodeOptions(new URLSearchParams('budgetState=over'))).not.toHaveProperty('budget')
   })
 
+  it('has the activity and the owner’s numbers when the query or the shell asks for them, and the numbers pin the day and turn the evaluation on, since the samples are of fixed days', () => {
+    expect(nodeOptions(new URLSearchParams(''))).not.toHaveProperty('activity')
+    expect(nodeOptions(new URLSearchParams(''))).not.toHaveProperty('outcomes')
+    expect(nodeOptions(new URLSearchParams('activity=1'))).toMatchObject({ activity: true })
+    vi.stubEnv('AGENCY_MOCK_ACTIVITY', '1')
+    expect(nodeOptions(new URLSearchParams(''))).toMatchObject({ activity: true })
+    for (const setting of ['outcomes=1', '']) {
+      if (setting === '') vi.stubEnv('AGENCY_MOCK_OUTCOMES', '1')
+      const options = nodeOptions(new URLSearchParams(setting))
+      expect(options).toMatchObject({ outcomes: true, evaluation: true })
+      expect(options?.now?.toISOString()).toBe('2026-11-24T12:00:00.000Z')
+    }
+  })
+
   it('fixes where the app team stands for the budget when asked, and has what the other features were asked for', () => {
     expect(nodeOptions(new URLSearchParams('evaluation=1&budgetState=over'))).toMatchObject({ budget: { app: { team: { state: 'over' } } } })
     expect(nodeOptions(new URLSearchParams('members=1&history=4'))).toMatchObject({ members: true, history: 4 })
