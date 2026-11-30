@@ -96,7 +96,7 @@ describe('the participants of a team', () => {
     const japanese = document.querySelector('.ev-participants .ev-note')?.textContent ?? ''
     expect(japanese).toContain('重なったセッションは 1 回として数えます')
     expect(japanese).toContain('別のセッションが待っていても作業に数えます')
-    expect(japanese).toContain('ほかの AI エージェントを待っているセッションは待機に数えます')
+    expect(japanese).toContain('ほかのエージェントを待っているセッションは待機に数えます')
     expect(japanese).toContain('下限')
   })
 

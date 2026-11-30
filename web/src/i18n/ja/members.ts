@@ -3,7 +3,7 @@ import type { Messages } from '../en'
 
 export const members: Messages['members'] = {
   title: '組織のメンバー',
-  lead: '各組織にだれがいるか、その端末、まだだれも就いていないポジション、組織のルートキーの署名を待つ変更を見ます。読むだけです。人の変更は、組織のルートキーを持つ機械で agency から、ルートの署名つきの版として行います。',
+  lead: '各組織にだれがいるか、その端末、まだだれも就いていないポジション、組織の鍵の署名を待つ変更を見ます。読むだけです。人の変更は、組織の鍵を持つ機械で agency から、ルートの署名つきの版として行います。',
   org: '組織',
   noOrgs: 'どの組織にも入っていません。',
   loading: 'ノードに問い合わせています…',
@@ -25,9 +25,9 @@ export const members: Messages['members'] = {
   noTopics: '相談することは書かれていません。',
   answeredBy: (names) => `答える人: ${names}`,
   ownerAnswers: '既定の回答者が答えます。',
-  held: '組織のルートキーの署名待ち',
-  heldLead: 'このノードに届き、組織のルートキーの署名を待っている変更です:',
-  noneHeld: '組織のルートキーの署名を待つものはありません。',
+  held: '組織の鍵の署名待ち',
+  heldLead: 'このノードに届き、組織の鍵の署名を待っている変更です:',
+  noneHeld: '組織の鍵の署名を待つものはありません。',
   heldAt: (what, when) => `${what}(${when}に受信)`,
-  source: (path) => `AI エージェントが読む同じ数字: GET ${path}。`,
+  source: (path) => `エージェントが読む同じ数字: GET ${path}。`,
 }
