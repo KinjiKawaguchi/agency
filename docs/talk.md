@@ -33,11 +33,12 @@ The words you write become instructions to an agent that runs as a program on th
 
 ## Writing a message
 
-Open **Talk** in the menu for the agents you can talk to, or press **Talk to** on an agent's card on the org chart or the people page. A team's agent is listed only when its team's node takes messages.
+Open **Talk** in the menu for the agents you can talk to, or press **Talk to** on an agent's card on the org chart or the people page. A team's agent is listed only when its team's node takes messages. In the iPhone and Mac apps the list is the page **会話** on the **組織** tab, and **話しかける** is on an agent's card in the chart of people.
 
-- The field takes up to 4,000 characters. **Cmd or Ctrl and Enter sends**; Enter alone starts a new line, and an Enter that confirms a Japanese conversion never sends. The words you have not sent are kept on the device for that conversation.
+- The field takes up to 4,000 characters. **Cmd or Ctrl and Enter sends**; Enter alone starts a new line, and an Enter that confirms a Japanese conversion never sends. The words you have not sent are kept on the device for that conversation. In the apps, Return starts a new line, and Command-Return or the button sends.
 - A message with a character that hides or reorders text, or a control character other than a line feed and a tab, is refused before anything is signed, with the reason.
-- On the iPhone, each message asks for Face ID once.
+- Each message asks for your presence once, when you send it: Face ID on an iPhone, Touch ID or the Mac's password on a Mac, and the sheet names the agent. A message that is sent again, by itself or with **Send again**, is the same signed message and asks for nothing.
+- In the apps, a conversation whose team's node takes no message from this device's key, or a device that has no key, says so in place of the field, before you type, not as **Not delivered** after.
 - A message is good for **one hour**. If the agent's session has not taken it by then, it expires and is never delivered late. Send a new one if you still mean it.
 
 ## What you see
@@ -73,7 +74,7 @@ Your node keeps the conversation (the messages' and replies' text) for the last 
 
 ## Turn it on for a team
 
-You need: a node and a harness that both list the `agentMessages` capability, the org's root key, and a device that keeps its key in hardware. Turn it on for one team first, one whose agents' work is easy to review.
+You need: a node and a harness that both list the `agentMessages` capability, the org's root key, and a device that keeps its key in hardware. For the phone to say so, every node of the org lists the `deviceCustody` capability too (the root writes a device's custody only then); a phone added without it counts as `file`. Turn it on for one team first, one whose agents' work is easy to review.
 
 1. **The node.** With nothing set, the team takes messages from `hardware` devices only. To change it, set `talk` on the team's entry in `config.json`, then restart the node:
 
