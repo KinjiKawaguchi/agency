@@ -20,8 +20,8 @@ export function answererView(view: TeamView, guest: MockGuest): TeamView {
   }
 }
 
-const ORG_ROUTE = /^\/api\/orgs\/[^/]+(\/(evaluation|effort)|\/outcomes(\/readings|\/observations)?)?$/
-const TEAM_OWNER_ROUTE = /^\/api\/orgs\/[^/]+\/teams\/[^/]+\/(usage|activity)$/
+const ORG_ROUTE = /^\/api\/orgs\/[^/]+(\/(evaluation|effort))?$/
+const TEAM_OWNER_ROUTE = /^\/api\/orgs\/[^/]+\/teams\/[^/]+\/usage$/
 
 /** The routes that are the owner's: a hosted member has no owner action, and no read beyond their seat. */
 export const isRefusedToGuest = (pathname: string): boolean =>

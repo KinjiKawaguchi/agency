@@ -1,6 +1,11 @@
 import about from '../../../../testdata/about.sample.json' with { type: 'json' }
 import { createMockNode } from '../node'
-import { answerOf, capabilitiesOf, isOwnerRoute, optionsFromQuery, queryOfFeatures } from './index'
+import { sampleTeamView, type TeamView } from '../../api/teamview'
+import { UNREADABLE_TEAM } from '../fixtures'
+import { activityFor, MAX_EVENTS } from '../activity'
+import { isRefusedToGuest } from '../guest'
+import { failure, json, type FeatureContext, type MockFeature } from './feature'
+import { createRegistry, isOwnerRoute, optionsFromQuery, queryOfFeatures, startFeatures, type FeatureOptions } from './index'
 
 /**
  * What each feature of the mock node is, asked the same way of all of them: this holds the contract of `MockFeature`, so that a new feature that
@@ -20,6 +25,17 @@ const NOT_YET_LISTED: readonly string[] = []
 
 const ask = (path: string) => new Request(`http://mock.local${path}`)
 const now = new Date('2026-11-25T12:00:00Z')
+const app = { ...sampleTeamView, org: 'acme', team: 'app' }
+/** What a feature is given of its node: the team view of `acme/app`, and a write the node would refuse. */
+const context: FeatureContext = {
+  now,
+  views: () => new Map([['acme/app', app]]),
+  teamView: (org, team) => (org === 'acme' && team === 'app' ? app : failure(404, 'No such team.')),
+  readWrite: async () => failure(403, 'missing or wrong write token'),
+}
+const resolvedOff = { evaluation: false, activity: false, outcomes: false }
+const capabilitiesOf = (options: FeatureOptions): readonly string[] => startFeatures(options, context).capabilities
+const answerOf = (request: Request, options: FeatureOptions): Promise<Response | undefined> => startFeatures(options, context).answer(request, new URL(request.url))
 
 describe.each(FEATURES)('the $capability feature of the mock node', ({ capability, options, path, asked, query, readFrom, read }) => {
   it('says its capability when it is on, and only then', () => {
@@ -28,20 +44,20 @@ describe.each(FEATURES)('the $capability feature of the mock node', ({ capabilit
   })
 
   it('answers its route when it is on, and does not when it is off: the node then answers 404 as one without it does', async () => {
-    expect(answerOf(ask(path), new URL(ask(path).url), options, { now })?.status).toBe(200)
-    expect(answerOf(ask(path), new URL(ask(path).url), {}, { now })).toBeUndefined()
+    expect((await answerOf(ask(path), options))?.status).toBe(200)
+    expect(await answerOf(ask(path), {})).toBeUndefined()
     expect((await createMockNode().handle(ask(path))).status).toBe(404)
   })
 
-  it('answers a read of its route only: any other method on it is left to the node', () => {
+  it('answers a read of its route only: any other method on it is left to the node', async () => {
     for (const method of ['POST', 'PUT', 'DELETE']) {
       const request = new Request(`http://mock.local${path}`, { method })
-      expect(answerOf(request, new URL(request.url), options, { now }), method).toBeUndefined()
+      expect(await answerOf(request, options), method).toBeUndefined()
     }
   })
 
-  it('leaves what is not its route to the others', () => {
-    expect(answerOf(ask('/api/nothing-of-it'), new URL('http://mock.local/api/nothing-of-it'), options, { now })).toBeUndefined()
+  it('leaves what is not its route to the others', async () => {
+    expect(await answerOf(ask('/api/nothing-of-it'), options)).toBeUndefined()
   })
 
   it('has its route among the owner’s, which a hosted member is refused', async () => {
@@ -51,8 +67,8 @@ describe.each(FEATURES)('the $capability feature of the mock node', ({ capabilit
 
   it('is asked for by a test and read by the running node in the same terms', () => {
     expect(queryOfFeatures(asked)).toEqual(expect.arrayContaining(query))
-    expect(optionsFromQuery(new URLSearchParams(readFrom), { evaluation: readFrom.includes('evaluation=1') })).toMatchObject(read)
-    expect(optionsFromQuery(new URLSearchParams(''), { evaluation: false })).not.toHaveProperty(Object.keys(options)[0] ?? '')
+    expect(optionsFromQuery(new URLSearchParams(readFrom), { ...resolvedOff, evaluation: readFrom.includes('evaluation=1') })).toMatchObject(read)
+    expect(optionsFromQuery(new URLSearchParams(''), resolvedOff)).not.toHaveProperty(Object.keys(options)[0] ?? '')
   })
 
   it('names a capability that the node itself lists (the sample of its `about`), so that the mock says nothing the node does not, but for a route the node does not serve yet', () => {
@@ -62,9 +78,113 @@ describe.each(FEATURES)('the $capability feature of the mock node', ({ capabilit
 })
 
 describe('the features together', () => {
-  it('say each capability once, and the routes of the features are not each other’s', () => {
+  it('say each capability once, and the routes of the features are not each other’s', async () => {
     const said = capabilitiesOf({ budget: true, chart: 'sample', history: 1, members: true, tickets: true })
     expect(new Set(said).size).toBe(said.length)
-    for (const one of FEATURES) for (const other of FEATURES) if (one !== other) expect(answerOf(ask(one.path), new URL(ask(one.path).url), other.options, { now })).toBeUndefined()
+    for (const one of FEATURES) for (const other of FEATURES) if (one !== other) expect(await answerOf(ask(one.path), other.options)).toBeUndefined()
+  })
+})
+
+/**
+ * The features that are not a capability of the node: the owner's numbers and the activity feed. They say no capability, and while they are off their routes
+ * answer with the node's own words, so what they have in common is held here, as the others' is held above.
+ */
+const WITHOUT_CAPABILITY = [
+  { name: 'outcomes', options: { outcomes: true }, off: { status: 403, error: 'Only the owner reads these numbers.' }, fails: { outcomesFailWith: 503 }, path: '/api/orgs/acme/outcomes', asked: { outcomes: true }, query: [['outcomes', '1']] },
+  { name: 'activity', options: { activity: true }, off: { status: 404, error: 'The activity is not available.' }, fails: { activityFailsWith: 502 }, path: '/api/orgs/acme/teams/app/activity?since=2026-11-25T11:00:00Z', asked: { activity: true }, query: [['activity', '1']] },
+] as const
+
+describe.each(WITHOUT_CAPABILITY)('the $name feature of the mock node, which is no capability of the node', ({ options, off, fails, path, asked: askedOf, query }) => {
+  it('says no capability, on or off, and answers its route when on', async () => {
+    expect(capabilitiesOf(options)).toEqual([])
+    expect((await answerOf(ask(path), options))?.status).toBe(200)
+  })
+
+  it('answers its route with the node’s words while it is off, and with the status it is made to fail with', async () => {
+    const refused = await answerOf(ask(path), {})
+    expect([refused?.status, await refused?.json()]).toEqual([off.status, { error: off.error }])
+    expect((await answerOf(ask(path), { ...options, ...fails }))?.status).toBe(Object.values(fails)[0])
+  })
+
+  it('has its route among the owner’s, which a hosted member is refused, and is asked for in the same terms by a test and the running node', async () => {
+    expect(isOwnerRoute(new URL(`http://mock.local${path}`).pathname)).toBe(true)
+    expect((await createMockNode({ ...options, guest: { member: 'dave', label: 'Dave' } }).handle(ask(path))).status).toBe(403)
+    expect(queryOfFeatures(askedOf)).toEqual(expect.arrayContaining([...query]))
+    expect(optionsFromQuery(new URLSearchParams(''), { ...resolvedOff, [Object.keys(options)[0] ?? '']: true })).toMatchObject(options)
+    expect(optionsFromQuery(new URLSearchParams(''), resolvedOff)).not.toHaveProperty(Object.keys(options)[0] ?? '')
+  })
+})
+
+/** What one entry in a list is enough for: a feature the mock node has never heard of, added as a single entry to a list of its own. */
+describe('a feature that is added as one entry', () => {
+  interface LampOptions {
+    lamp?: boolean
+  }
+  let starts = 0
+  const lamp: MockFeature<LampOptions, LampOptions> = {
+    capability: 'lamp',
+    select: (options) => {
+      starts += 1
+      return options.lamp === true ? (request, url) => (request.method === 'GET' && url.pathname === '/api/lamp' ? json({ on: true }) : undefined) : undefined
+    },
+    isOwnerRoute: (pathname) => pathname === '/api/lamp',
+    fromQuery: (query) => (query?.get('lamp') === '1' ? { lamp: true } : {}),
+    toQuery: ({ lamp }) => (lamp === true ? [['lamp', '1']] : []),
+  }
+  const registry = createRegistry([lamp])
+
+  it('gives its capability, its route, the options a running node reads and a test asks, and its owner route, and nothing else had to be told of it', async () => {
+    const on = registry.start({ lamp: true }, context)
+    expect(on.capabilities).toEqual(['lamp'])
+    expect(await (await on.answer(ask('/api/lamp'), new URL('http://mock.local/api/lamp')))?.json()).toEqual({ on: true })
+    expect(await on.answer(ask('/api/other'), new URL('http://mock.local/api/other'))).toBeUndefined()
+    const off = registry.start({}, context)
+    expect(off.capabilities).toEqual([])
+    expect(await off.answer(ask('/api/lamp'), new URL('http://mock.local/api/lamp'))).toBeUndefined()
+    expect(registry.optionsFromQuery(new URLSearchParams('lamp=1'), resolvedOff)).toEqual({ lamp: true })
+    expect(registry.queryOf({ lamp: true })).toEqual([['lamp', '1']])
+    expect(registry.isOwnerRoute('/api/lamp')).toBe(true)
+    expect(registry.isOwnerRoute('/api/budget')).toBe(false)
+  })
+
+  it('is started once for a node, not for each request, so that it may keep what it needs', async () => {
+    starts = 0
+    const node = registry.start({ lamp: true }, context)
+    for (let request = 0; request < 3; request += 1) await node.answer(ask('/api/lamp'), new URL('http://mock.local/api/lamp'))
+    expect(starts).toBe(1)
+  })
+})
+
+describe('the activity of a team, as the node reads it', () => {
+  const since = '2026-11-25T11:00:00Z'
+  const clock = () => Date.parse('2026-11-25T12:00:00Z')
+
+  it('refuses a team whose node has not been reached (503), and one that is not there (404 “No such team.”), before it looks at the route: whether the feed is on, off or failing', async () => {
+    const [org, team] = UNREADABLE_TEAM.split('/')
+    for (const [state, options] of [['on', { activity: true }], ['off', {}], ['failing', { activity: true, activityFailsWith: 502 }]] as const) {
+      const node = createMockNode({ ...options, moreOrgs: true, now })
+      expect((await node.handle(ask(`/api/orgs/${org}/teams/${team}/activity?since=${since}`))).status, `unreadable, ${state}`).toBe(503)
+      const missing = await node.handle(ask(`/api/orgs/acme/teams/nobody/activity?since=${since}`))
+      expect([missing.status, await missing.json()], `not there, ${state}`).toEqual([404, { error: 'No such team.' }])
+    }
+  })
+
+  it('lets the agents of the org’s other teams write to a team’s, and not its own', async () => {
+    const node = createMockNode({ activity: true, activityClock: clock, now })
+    const viewOf = async (team: string): Promise<TeamView> => ((await (await node.handle(ask(`/api/orgs/acme/teams/${team}/view`))).json()) as { view: TeamView }).view
+    const [app, site] = [await viewOf('app'), await viewOf('site')]
+    const outsiders = site.people.filter((person) => person.kind === 'agent').map((person) => person.id)
+    const answer = await (await node.handle(ask(`/api/orgs/acme/teams/app/activity?since=${since}`))).json()
+    expect(outsiders.length).toBeGreaterThan(0)
+    expect(answer).toEqual(activityFor(app, Date.parse(since), clock(), MAX_EVENTS, outsiders))
+  })
+})
+
+describe('what a hosted member is refused', () => {
+  it('is every route of the owner: the features’ own, the org itself, the evaluation and effort, a team’s usage, the push tokens and the telemetry; and not a team’s view', () => {
+    for (const path of ['/api/orgs/acme', '/api/orgs/acme/evaluation', '/api/orgs/acme/effort', '/api/orgs/acme/teams/app/usage', '/api/orgs/acme/outcomes', '/api/orgs/acme/outcomes/readings', '/api/orgs/acme/outcomes/observations', '/api/orgs/acme/teams/app/activity', '/api/push/tokens', '/api/push/tokens/t-1', '/api/telemetry']) {
+      expect(isRefusedToGuest(path), path).toBe(true)
+    }
+    expect(isRefusedToGuest('/api/orgs/acme/teams/app/view')).toBe(false)
   })
 })
