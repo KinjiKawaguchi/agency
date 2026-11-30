@@ -96,6 +96,16 @@ describe('the words that were searched, in what is drawn', () => {
     expect(piecesOf('abc', 'z')).toEqual([{ text: 'abc', isMatch: false }])
   })
 
+  it('says where else a word was found when the title has none of it: the first explanation, the document, then the options, after the posts', () => {
+    const [first] = entries((list) => list.map((request) => (request.title === PROPOSAL ? { ...request, context: 'Intro.\nAlpha line', document: '# Beta document', options: [{ key: 'a', text: 'Gamma option', isRecommended: false, detail: 'delta detail' }] } : request)))
+    const at = (word: string) => hitOf(first as RequestEntry, word, () => '')
+    expect(at('alpha')).toMatchObject({ source: 'explanation', who: undefined, text: 'Intro. Alpha line' })
+    expect(at('beta')).toMatchObject({ source: 'document' })
+    expect(at('gamma')).toMatchObject({ source: 'option', text: 'Gamma option' })
+    expect(at('delta')).toMatchObject({ source: 'option', text: 'delta detail' })
+    expect(at('frontend')).toBeUndefined()
+  })
+
   it('shows where a word was found in a post when the title has none of it, newest post first, with the ends it was cut at', () => {
     const long = `${'x'.repeat(40)} needle ${'y'.repeat(80)}`
     const [first] = entries((list) => list.map((request) => (request.title === PROPOSAL ? { ...request, thread: [{ from: 'lead', text: 'an older needle here', at: '2026-11-24T12:00:00Z' }, { from: 'owner', text: long, at: '2026-11-24T13:00:00Z' }] } : request)))

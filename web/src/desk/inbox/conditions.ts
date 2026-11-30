@@ -81,10 +81,12 @@ export function piecesOf(text: string, query: string): Piece[] {
   return from < text.length ? [...pieces, { text: text.slice(from), isMatch: false }] : pieces
 }
 
-/** Where a word was found in a post, when it is not in the title: the post's author and a short stretch around the word, newest post first. */
+/** Where a word was found, when it is not in the title: the stretch cut from the post, the first explanation, the document or an option. */
 export interface Hit {
-  who: string
-  /** The stretch cut from the post; it starts and ends where the post does not. */
+  source: 'post' | 'explanation' | 'document' | 'option'
+  /** Whose post it is, for a post. */
+  who: string | undefined
+  /** The stretch cut around the word; it starts and ends where the text does not. */
   text: string
   isCutBefore: boolean
   isCutAfter: boolean
@@ -93,16 +95,35 @@ export interface Hit {
 const BEFORE = 14
 const LENGTH = 56
 
+function stretchOf(text: string, needle: string): Pick<Hit, 'text' | 'isCutBefore' | 'isCutAfter'> | undefined {
+  const flat = text.replace(/\s+/g, ' ')
+  const at = flat.toLowerCase().indexOf(needle)
+  if (at < 0) return undefined
+  const start = Math.max(0, at - BEFORE)
+  return { text: flat.slice(start, start + LENGTH), isCutBefore: start > 0, isCutAfter: start + LENGTH < flat.length }
+}
+
+/**
+ * Why a request is in the results when the title does not say so: the newest post that has the word, then the first explanation, the document, and the options.
+ * The place and whoever raised it are drawn on the card, where the word is marked.
+ */
 export function hitOf(entry: RequestEntry, query: string, whoOf: (from: string) => string): Hit | undefined {
   const needle = needleOf(query)
-  if (needle === '' || entry.item.request.title.toLowerCase().includes(needle)) return undefined
-  const thread = entry.item.request.thread ?? [] /* stand-in-ok(optional): the node leaves the thread out when a request has none, in an answer that has come */
+  const { request } = entry.item
+  if (needle === '' || request.title.toLowerCase().includes(needle)) return undefined
+  const thread = request.thread ?? [] /* stand-in-ok(optional): the node leaves the thread out when a request has none, in an answer that has come */
   for (const message of thread.toReversed()) {
-    const flat = message.text.replace(/\s+/g, ' ')
-    const at = flat.toLowerCase().indexOf(needle)
-    if (at < 0) continue
-    const start = Math.max(0, at - BEFORE)
-    return { who: whoOf(message.from /* shown-ok(passed): handed to `whoOf`, which draws it through the person's label or `printable(` */), text: flat.slice(start, start + LENGTH), isCutBefore: start > 0, isCutAfter: start + LENGTH < flat.length }
+    const found = stretchOf(message.text, needle)
+    if (found !== undefined) return { source: 'post', who: whoOf(message.from /* shown-ok(passed): handed to `whoOf`, which draws it through the person's label or `printable(` */), ...found }
+  }
+  const sources: Array<[Hit['source'], string]> = [
+    ['explanation', request.context],
+    ['document', request.document ?? '' /* stand-in-ok(optional): a request has a document only when it is a proposal */],
+    ...request.options.flatMap((option): Array<[Hit['source'], string]> => [['option', option.text], ['option', option.detail ?? '' /* stand-in-ok(optional): an option has a detail only when its author wrote one */]]),
+  ]
+  for (const [source, text] of sources) {
+    const found = stretchOf(text, needle)
+    if (found !== undefined) return { source, who: undefined, ...found }
   }
   return undefined
 }

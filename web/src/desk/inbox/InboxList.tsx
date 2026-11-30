@@ -7,11 +7,11 @@ import { describeChange } from '../../rootchange/describe'
 import { Loading, Skeleton } from '../../shared/Skeleton'
 import type { DeskItem } from '../items'
 import { RecentDecisions } from '../RecentDecisions'
-import { filterCount, isNarrowed, matchesRequest, matchesSign, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from './conditions'
+import { isNarrowed, matchesRequest, matchesSign, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from './conditions'
 import { requestEntryOf, signEntryOf, type RequestEntry } from './entries'
 import { GroupHead } from './GroupHead'
 import { RequestCard, SignCard } from './InboxCard'
-import { InboxFilters } from './InboxFilters'
+import { InboxTop } from './InboxTop'
 import { InboxSkeleton } from './InboxSkeleton'
 import { LIST_KINDS, type ListKind } from './kinds'
 import { unreadOf, useSeen } from './seen'
@@ -72,7 +72,6 @@ export function InboxList({ me, items, selected, onSelect, isLoading, error, onR
   const { t } = useI18n()
   const text = t.desk.inbox
   const [conditions, setConditions] = useState<Conditions>(NO_CONDITIONS)
-  const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({})
   const isManyOrgs = me.orgs.length > 1
   const requests = useMemo(() => items.map((item) => requestEntryOf(me, item)), [me, items])
@@ -87,18 +86,6 @@ export function InboxList({ me, items, selected, onSelect, isLoading, error, onR
   const froms = [...new Set(requests.map((entry) => entry.raisedBy))]
   const isFolded = (key: FoldKey): boolean => folded[key] === true && needle === ''
   const toggle = (key: FoldKey) => () => setFolded((now) => ({ ...now, [key]: now[key] !== true }))
-  const placeLabel = (key: string): string => {
-    const [org, team] = key.split('/')
-    const orgRef = me.orgs.find((one) => one.id === org)
-    const teamLabel = orgRef?.teams.find((one) => one.id === team)?.label ?? team
-    return team === undefined ? (orgRef?.label ?? key) : isManyOrgs ? `${orgRef?.label ?? org} / ${teamLabel}` : (teamLabel ?? key)
-  }
-  const dropChips = [
-    ...(needle === '' ? [] : [{ id: 'query', label: text.applied.query(conditions.query.trim()), drop: () => setConditions({ ...conditions, query: '' }) }]),
-    ...conditions.places.map((key) => ({ id: `place:${key}`, label: placeLabel(key), drop: () => setConditions({ ...conditions, places: conditions.places.filter((one) => one !== key) }) })),
-    ...conditions.froms.map((from) => ({ id: `from:${from}`, label: from, drop: () => setConditions({ ...conditions, froms: conditions.froms.filter((one) => one !== from) }) })),
-    ...(conditions.sort === 'recent' ? [] : [{ id: 'sort', label: text.filters.sortWaiting, drop: () => setConditions({ ...conditions, sort: 'recent' }) }]),
-  ]
   const cards = (list: readonly RequestEntry[], label: string) => (
     <div role="listbox" aria-label={label}>
       {list.map((entry) => (
@@ -128,43 +115,9 @@ export function InboxList({ me, items, selected, onSelect, isLoading, error, onR
     <section className="inbox" aria-labelledby="inbox-title">
       <header className="inbox-head">
         <h1 id="inbox-title">{text.title}</h1>
-        {allCount === 0 && !isLoading ? null : <Summary requests={isLoading ? null : allCount} waiting={isLoading ? null : mine.reduce((sum, entry) => sum + entry.waiting, 0)} />}
+        {(allCount === 0 && !isLoading) || error !== null ? null : <Summary requests={isLoading ? null : allCount} waiting={isLoading ? null : mine.reduce((sum, entry) => sum + entry.waiting, 0)} />}
       </header>
-      <div className="inbox-top">
-        <div className="inbox-search">
-          <input type="search" value={conditions.query} placeholder={text.search} aria-label={text.search} autoComplete="off" onChange={(event) => setConditions({ ...conditions, query: event.target.value })} />
-          <button type="button" className="btn" aria-expanded={isFilterOpen} onClick={() => setIsFilterOpen((open) => !open)}>
-            {text.filter}
-            {filterCount(conditions) > 0 ? <span className="inbox-badge">{filterCount(conditions)}</span> : null}
-          </button>
-        </div>
-        {isFilterOpen ? <InboxFilters me={me} froms={froms} conditions={conditions} onChange={setConditions} /> : null}
-        {dropChips.length === 0 ? null : (
-          <div className="inbox-applied" role="group" aria-label={text.applied.label}>
-            {dropChips.map((chip) => (
-              <button key={chip.id} type="button" className="inbox-achip" aria-label={text.applied.drop(chip.label)} onClick={chip.drop}>
-                <span>{chip.label}</span>
-                <span aria-hidden="true">×</span>
-              </button>
-            ))}
-            {dropChips.length > 1 ? (
-              <button type="button" className="btn quiet" onClick={() => setConditions(NO_CONDITIONS)}>
-                {text.applied.clear}
-              </button>
-            ) : null}
-            <span className="inbox-results" role="status">
-              {shownCount === 0 ? text.applied.none : text.applied.results(shownCount, allCount)}
-            </span>
-          </div>
-        )}
-        <div className="inbox-kinds" role="group" aria-label={text.kindsLabel}>
-          {(['all', ...LIST_KINDS] as const).map((kind) => (
-            <button type="button" key={kind} aria-pressed={conditions.kind === kind} onClick={() => setConditions({ ...conditions, kind })}>
-              {text.kinds[kind]}
-            </button>
-          ))}
-        </div>
-      </div>
+      <InboxTop me={me} froms={froms} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null ? allCount : undefined} />
       {error === null ? null : <InboxFailed error={error} onRetry={onRetry} />}
       {LIST_KINDS.map(group)}
       {shownCount === 0 && !isLoading && error === null ? (

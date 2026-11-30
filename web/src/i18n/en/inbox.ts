@@ -25,6 +25,8 @@ export const inbox = {
     clear: 'Remove all',
     results: (shown: number, all: number) => `${shown} of ${all} requests match.`,
     none: 'No request matches.',
+    // Said when some team could not be read, so that the whole is not known.
+    matching: (shown: number) => (shown === 1 ? '1 request matches.' : `${shown} requests match.`),
   },
   card: {
     from: (name: string) => `From ${name}`,
@@ -33,6 +35,9 @@ export const inbox = {
     newReplies: (count: number) => (count === 1 ? '1 new reply' : `${count} new replies`),
     newMark: 'There is a new reply',
     hit: (who: string) => `${who}: `,
+    hitFirst: 'First explanation: ',
+    hitDocument: 'Document: ',
+    hitOption: 'Option: ',
     signOnRoot: 'Signed on the root key’s node',
     othersLine: (who: string) => `Waiting for ${who}’s reply. You can read it, but not answer it.`,
     othersLineUnnamed: 'Waiting for another member’s reply. You can read it, but not answer it.',

@@ -25,6 +25,7 @@ export const inbox: Messages['desk']['inbox'] = {
     clear: 'すべて外す',
     results: (shown, all) => `条件に合うリクエスト ${shown} 件（全 ${all} 件）`,
     none: '条件に合うリクエストはありません。',
+    matching: (shown) => `条件に合うリクエスト ${shown} 件`,
   },
   card: {
     from: (name) => `${name} から`,
@@ -33,6 +34,9 @@ export const inbox: Messages['desk']['inbox'] = {
     newReplies: (count) => `新しい返信 ${count} 件`,
     newMark: '新しい返信があります',
     hit: (who) => `${who}：`,
+    hitFirst: '最初の説明：',
+    hitDocument: '文書：',
+    hitOption: '選択肢：',
     signOnRoot: '組織の鍵のノードで署名します',
     othersLine: (who) => `${who} さんの返信待ちです。読むことはできますが、答えることはできません。`,
     othersLineUnnamed: 'ほかのメンバーの返信待ちです。読むことはできますが、答えることはできません。',

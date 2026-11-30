@@ -51,17 +51,41 @@ describe('the inbox, narrowed by words', () => {
     expect(await ready()).toHaveValue('')
   })
 
-  it('applies the same words to the recent decisions, and leaves a decision out when a kind is asked for, which the log does not tell', async () => {
+  it('applies the same words to the recent decisions, and keeps in sight the ones that did not get through, whatever narrows the list', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
     const recent = await screen.findByRole('region', { name: 'Recent decisions' })
-    expect(within(recent).getAllByRole('listitem').length).toBeGreaterThan(0)
+    const all = within(recent).getAllByRole('listitem').length
+    expect(all).toBeGreaterThan(2)
+    const kept = () => within(screen.getByRole('region', { name: 'Recent decisions' })).getAllByRole('listitem')
     await user.type(await ready(), 'zzzz')
-    expect(screen.queryByRole('region', { name: 'Recent decisions' })).not.toBeInTheDocument()
+    expect(kept().length).toBeLessThan(all)
+    for (const row of kept()) expect(row).toHaveTextContent(/Refused|Saved, not delivered/)
     await user.clear(screen.getByRole('searchbox', { name: 'Search requests' }))
-    expect(await screen.findByRole('region', { name: 'Recent decisions' })).toBeInTheDocument()
+    await waitFor(() => expect(kept()).toHaveLength(all))
+    // The log does not say which kind a request was: a kind asked for leaves the decisions that went through out.
     await user.click(screen.getByRole('button', { name: 'Questions' }))
-    expect(screen.queryByRole('region', { name: 'Recent decisions' })).not.toBeInTheDocument()
+    expect(kept().length).toBeLessThan(all)
+    for (const row of kept()) expect(row).toHaveTextContent(/Refused|Saved, not delivered/)
+  })
+
+  it('says why a request is in the results when the word is in the first explanation, an option or the document, and marks whoever raised it', async () => {
+    const view = {
+      ...withRequestFor('owner'),
+      requests: withRequestFor('owner').requests.map((request) => (request.title === PROPOSAL ? { ...request, context: 'First line.\nThe second line mentions zebras.', options: [{ key: 'a', text: 'Approve now', isRecommended: false, detail: 'with a quagga on top' }, { key: 'b', text: 'Reject', isRecommended: false }] } : request)),
+    }
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', node: createTestNode({ view }) })
+    await user.type(await ready(), 'zebras')
+    expect(document.querySelector('.inbox-hit')).toHaveTextContent('First explanation: …line mentions zebras.')
+    await user.clear(screen.getByRole('searchbox', { name: 'Search requests' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'quagga')
+    expect(document.querySelector('.inbox-hit')).toHaveTextContent('Option: with a quagga on top')
+    await user.clear(screen.getByRole('searchbox', { name: 'Search requests' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'lead')
+    expect(cardTitles()).toContain(PROPOSAL)
+    expect(document.querySelector('.inbox-sub mark')?.textContent).toBe('Lead')
+    expect(document.querySelector('.inbox-hit')).toBeNull()
   })
 })
 
@@ -75,7 +99,9 @@ describe('the inbox, narrowed by the filters', () => {
     await user.click(screen.getByRole('button', { name: 'Notebook' }))
     expect(screen.getByRole('button', { name: /^Filter1$/ })).toBeInTheDocument()
     expect(cardTitles()).toEqual(['Publish the notebook under the lab’s name?'])
-    expect(document.querySelector('.inbox-results')?.textContent).toMatch(/^1 of \d+ requests match\.$/)
+    // A team that could not be read leaves the whole unknown: the count is of what was read, and no sentence says how many there are in all.
+    expect(document.querySelector('.inbox-results')?.textContent).toBe('1 request matches.')
+    expect(document.querySelector('.inbox-summary')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Remove Lab / Notebook' }))
     expect(screen.queryByRole('group', { name: 'Conditions applied' })).not.toBeInTheDocument()
     expect(cardTitles().length).toBeGreaterThan(1)
@@ -164,12 +190,12 @@ describe('a new reply', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', node: createTestNode({ view }) })
     const card = await screen.findByRole('option', { name: /Which database/ })
-    expect(within(card).getByRole('img', { name: 'There is a new reply' })).toBeInTheDocument()
+    expect(card.querySelector('.inbox-new-dot')).not.toBeNull()
     expect(card).toHaveTextContent('1 new reply')
     expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[KEY]).toBe(1)
     // Opened, it is read to its end.
     await user.click(card)
-    await waitFor(() => expect(within(screen.getByRole('option', { name: /Which database/ })).queryByRole('img', { name: 'There is a new reply' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('option', { name: /Which database/ }).querySelector('.inbox-new-dot')).toBeNull())
     expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[KEY]).toBe(2)
   })
 
@@ -177,7 +203,7 @@ describe('a new reply', () => {
     window.localStorage.removeItem('agency.inbox.seen')
     renderApp({ path: '/desk', node: createTestNode({ view }) })
     const card = await screen.findByRole('option', { name: /Which database/ })
-    expect(within(card).queryByRole('img', { name: 'There is a new reply' })).not.toBeInTheDocument()
+    expect(card.querySelector('.inbox-new-dot')).toBeNull()
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[KEY]).toBe(2))
   })
 })

@@ -79,9 +79,11 @@ function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: str
 
 /**
  * Whether a decision of the log meets the conditions the inbox is narrowed by. The log does not say which kind a request was or who raised it, so a
- * kind or a person that is asked for leaves none of them: they are decisions of other requests than the ones asked for.
+ * kind or a person that is asked for leaves the decisions that went through out: they are decisions of other requests than the ones asked for.
  */
 function meetsConditions(me: Me, entry: DecisionEntry, conditions: Conditions): boolean {
+  // A decision that did not get through (refused, or kept at the node and not delivered) stays in sight whatever narrows the list.
+  if (entry.state.kind === 'refused' || entry.state.kind === 'queued') return true
   if (conditions.kind !== 'all' || conditions.froms.length > 0 || !isInPlaces(conditions.places, entry.org, entry.team)) return false
   const needle = needleOf(conditions.query)
   return needle === '' || [entry.title ?? entry.target, entry.choiceLabel ?? entry.choice ?? '' /* stand-in-ok(optional): a decision may carry text only */, entry.text, teamLabelOf(me, entry)].join('\n').toLowerCase().includes(needle)
