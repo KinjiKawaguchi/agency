@@ -34,6 +34,37 @@ struct DecidedRowsTests {
         #expect(comment.line == "コメントしました。")
     }
 
+    private func failedAndMade() -> [DecidedRow] {
+        var failed = pending(1, title: "Pay the invoice?")
+        failed.failedForTest(.init(reason: "HTTP 503", isFinal: false))
+        return DecidedRows.rows(pending: [failed, pending(2, title: "Ship it?")], recent: [])
+    }
+
+    @Test("a decision that did not get through is left by every kind, word, place and drafter, and the others are narrowed as before")
+    func failedIsNeverHidden() {
+        let rows = failedAndMade()
+        #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery()).map(\.id) == ["id-2", "id-1"])
+        #expect(DecidedRows.shown(rows, filter: .group("question"), query: InboxQuery()).map(\.id) == ["id-1"], "a kind takes the others off, and not this one")
+        #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery(text: "nothing like it")).map(\.id) == ["id-1"], "words")
+        #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery(drafters: ["Lead"])).map(\.id) == ["id-1"], "a drafter takes every row off, this one too is left")
+        #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery(text: "ship")).map(\.id) == ["id-2", "id-1"], "a match is shown beside it")
+    }
+
+    @Test("a folded group still draws the rows that did not get through")
+    func foldedKeepsFailed() {
+        let rows = failedAndMade()
+        #expect(DecidedRows.visible(rows, isFolded: false).map(\.id) == ["id-2", "id-1"])
+        #expect(DecidedRows.visible(rows, isFolded: true).map(\.id) == ["id-1"])
+        #expect(DecidedRows.visible(rows.filter { !$0.isFailed }, isFolded: true).isEmpty)
+    }
+
+    @Test("the group is shown for a failed decision with a kind chosen, and the inbox does not say there is nothing")
+    func failedShowsTheGroup() {
+        let kind = InboxList(items: [], filter: .group("question"))
+        #expect(kind.presentation(decidedCount: 1, hasFailedDecision: true, hasDecidedFailure: false) == .init(showsDecided: true, isNothing: false))
+        #expect(kind.presentation(decidedCount: 1, hasFailedDecision: false, hasDecidedFailure: false).showsDecided == false)
+    }
+
     @Test("one that did not get through says so and can be sent again; a refusal for good can also be discarded")
     func failed() throws {
         var waiting = pending(1)

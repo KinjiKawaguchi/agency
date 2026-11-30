@@ -38,6 +38,17 @@ public enum DecidedRows {
         return (kept + logged).sorted { $0.at > $1.at }
     }
 
+    /// What the kind, the words and the places leave of the rows. A decision that did not get through is always left: nothing hides it, for the team does
+    /// not act on a decision that was never sent, and the owner is the one who can send it again.
+    public static func shown(_ rows: [DecidedRow], filter: InboxFilter, query: InboxQuery) -> [DecidedRow] {
+        rows.filter { $0.isFailed || (filter == .all && query.matches($0)) }
+    }
+
+    /// What the group draws: every row, or, when the group is folded, the rows that did not get through (a fold is the count of the rest).
+    public static func visible(_ shown: [DecidedRow], isFolded: Bool) -> [DecidedRow] {
+        isFolded ? shown.filter(\.isFailed) : shown
+    }
+
     private static func row(_ entry: PendingDecision) -> DecidedRow {
         let outcome: DecidedRow.Outcome = entry.failure.map {
             .failed(reason: entry.shownReason(of: $0).nonEmpty, canSendAgain: true, canDiscard: $0.isFinal)
