@@ -180,7 +180,7 @@ describe('the org chart of people and agents', () => {
     expect(within(web).getByText('報告先: Development lead')).toBeInTheDocument()
     expect(within(header(await area('Product'))).getByText('部長: Alice')).toBeInTheDocument()
     expect(within(header(web)).getByText('リーダー: Development lead')).toBeInTheDocument()
-    expect(within(header(await area('Product'))).getByText('組織のメンバー 3 人、AI エージェント 2 体')).toBeInTheDocument()
+    expect(within(header(await area('Product'))).getByText('組織のメンバー 3 人、エージェント 2 体')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Development を畳む' })).toBeInTheDocument()
   })
 })

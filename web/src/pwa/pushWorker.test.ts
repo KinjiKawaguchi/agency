@@ -62,10 +62,10 @@ describe('a notice pushed by the node', () => {
       title: 'Agency',
       options: { body: 'AI agent \u201cLead\u201d replied', icon: '/icons/icon-192.png', tag: 'reply/acme/app/lead', data: { url: '/talk/acme/app/lead' } },
     })
-    expect((await pushed(payload({ agency: reply, detail: 'Lead' }), [], 'ja-JP')).shown[0]?.options.body).toBe('AI エージェント\u300cLead\u300dが返信しました')
+    expect((await pushed(payload({ agency: reply, detail: 'Lead' }), [], 'ja-JP')).shown[0]?.options.body).toBe('エージェント\u300cLead\u300dが返信しました')
     // Under `hideTitles` the node leaves the label out: only what kind it is.
     expect((await pushed(payload({ agency: reply }))).shown[0]?.options.body).toBe('An AI agent replied')
-    expect((await pushed(payload({ agency: reply }), [], 'ja-JP')).shown[0]?.options.body).toBe('AI エージェントが返信しました')
+    expect((await pushed(payload({ agency: reply }), [], 'ja-JP')).shown[0]?.options.body).toBe('エージェントが返信しました')
   })
 
   it('shows the notice the node’s own sample of a reply makes: its label when it has one, only the kind when it hides it', async () => {
@@ -74,7 +74,7 @@ describe('a notice pushed by the node', () => {
       title: 'Agency',
       options: { body: 'AI agent \u201cLead\u201d replied', icon: '/icons/icon-192.png', tag: 'reply/acme/app/lead', data: { url: '/talk/acme/app/lead' } },
     })
-    expect((await pushed(payload(sample.hidden.webPush), [], 'ja-JP')).shown[0]?.options).toMatchObject({ body: 'AI エージェントが返信しました', tag: 'reply/acme/app/lead', data: { url: '/talk/acme/app/lead' } })
+    expect((await pushed(payload(sample.hidden.webPush), [], 'ja-JP')).shown[0]?.options).toMatchObject({ body: 'エージェントが返信しました', tag: 'reply/acme/app/lead', data: { url: '/talk/acme/app/lead' } })
   })
 
   it('shows nothing of a reply’s text, even when a payload carries some, and shortens a long label as any', async () => {

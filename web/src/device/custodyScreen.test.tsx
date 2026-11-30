@@ -168,7 +168,7 @@ describe('a request this browser cannot add on its own waits for the root key’
     const node = nodeWithBrowser('browser')
     await otherDeviceAsks(node, 'Phone', 'hardware')
     renderApp({ path: '/devices', node, keyStore: testKeyStore(), locale: 'ja' })
-    expect(await screen.findByText('ここで承認すると、組織のルートキーのノードが署名するまで待ちます。この端末の鍵は「ブラウザ」として扱われ、「ハードウェア」より下の順位です。')).toBeInTheDocument()
+    expect(await screen.findByText('ここで承認すると、組織の鍵のノードが署名するまで待ちます。この端末の鍵は「ブラウザ」として扱われ、「ハードウェア」より下の順位です。')).toBeInTheDocument()
   })
 })
 

@@ -16,7 +16,7 @@ export const notices: Messages['notices'] = {
     return `${named}が${state === 'applied' ? '反映されました' : '届きました'}`
   },
   // AI エージェントの返信。プッシュ通知(PUSH_AGENT_REPLIED)と同じ言葉で言う。返信の本文は決して書かない。
-  reply: (count, label) => (count === 1 ? `AI エージェント「${label}」が返信しました` : `AI エージェント ${count} 件が返信しました`),
+  reply: (count, label) => (count === 1 ? `エージェント「${label}」が返信しました` : `エージェント ${count} 件が返信しました`),
   more: (count) => `ほかにも新しいことが ${count} 件あります。`,
   // The iPhone's words for a push whose titles are hidden (apple/Shared/ja.lproj), and the same for the kinds it has no push for.
   hidden: {
@@ -25,7 +25,7 @@ export const notices: Messages['notices'] = {
     blocked: '止まった仕事があります',
     device: '端末が追加を待っています',
     decisionRefused: '決定が断られました',
-    reply: 'AI エージェントが返信しました',
+    reply: 'エージェントが返信しました',
   },
   devicesMark: (count) => `承認待ち ${count} 件`,
   destinations: {

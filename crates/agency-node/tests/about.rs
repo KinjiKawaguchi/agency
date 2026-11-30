@@ -2,8 +2,11 @@
 //! federation read. A stranger learns nothing, not even the version.
 mod common;
 
+use agency_adapters::files::DataDir;
 use agency_adapters::peers::read_headers;
 use agency_core::about::{this_node, NODE_VERSION};
+use agency_core::config::{Account, NodeConfig};
+use agency_core::ports::ConfigStore as _;
 use agency_core::read_auth::sign_read;
 use agency_core::routes;
 use agency_proto::about::{About, Capability};
@@ -124,4 +127,115 @@ async fn a_copy_of_a_read_that_was_already_answered_is_refused() {
         StatusCode::NOT_FOUND,
         "the same read, sent again"
     );
+}
+
+/// Sets the floor of `alice`'s node as the owner writes it into `config.json`.
+fn floor(alice: &Running, json: serde_json::Value) {
+    let floor: agency_core::app_floor::AppFloor = serde_json::from_value(json).unwrap();
+    alice
+        .node
+        .update_config(|config| config.oldest_app = floor)
+        .unwrap();
+}
+
+#[tokio::test]
+async fn the_floor_the_owner_sets_reaches_the_apps_of_the_owner_and_of_a_guest_and_no_other_node() {
+    use common::guests::{call, with_guest, CAROL};
+    let (alice, _) = with_guest().await;
+    floor(
+        &alice,
+        serde_json::json!({ "ios": "0.4.0", "macos": "0.4.1" }),
+    );
+
+    let (status, owner) = body(get(&alice, "/api/about").send().await.unwrap()).await;
+    assert_eq!(status, StatusCode::OK, "{owner}");
+    assert_eq!(
+        owner["oldestApp"],
+        serde_json::json!({ "ios": "0.4.0", "macos": "0.4.1" })
+    );
+    let (status, guest) = call(&alice, reqwest::Method::GET, "/api/about", CAROL, None).await;
+    assert_eq!(status, 200, "{guest}");
+    assert_eq!(
+        guest["oldestApp"], owner["oldestApp"],
+        "a guest's app reads it too"
+    );
+
+    let bob = joined_bob(&alice).await;
+    let path = routes::about(&id("acme"));
+    let (status, peer) = federated(&alice, bob.node.key(), &id("bob"), "acme", &path).await;
+    assert_eq!(status, StatusCode::OK, "{peer}");
+    assert!(
+        peer.get("oldestApp").is_none(),
+        "a peer never reads it: {peer}"
+    );
+}
+
+#[test]
+fn the_floor_is_in_config_json_only_when_set_and_is_read_back_from_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = DataDir::new(dir.path().join("node"));
+    let account = Account {
+        id: id("alice"),
+        label: "Alice".into(),
+    };
+    let mut config = NodeConfig::new("http://127.0.0.1:4400", "127.0.0.1:4400", account, "scrum");
+    data.save_config(&config).unwrap();
+    let text = std::fs::read_to_string(data.config_path()).unwrap();
+    assert!(!text.contains("oldestApp"), "no floor, no setting: {text}");
+
+    config.oldest_app =
+        serde_json::from_value(serde_json::json!({ "ios": "0.4.0", "android": "1.0.2" })).unwrap();
+    data.save_config(&config).unwrap();
+    let written: Value =
+        serde_json::from_str(&std::fs::read_to_string(data.config_path()).unwrap()).unwrap();
+    assert_eq!(
+        written["oldestApp"],
+        serde_json::json!({ "ios": "0.4.0", "android": "1.0.2" })
+    );
+    assert_eq!(data.load_config().unwrap().oldest_app, config.oldest_app);
+}
+
+#[test]
+fn a_floor_that_does_not_read_stops_the_node_and_says_what_is_wrong() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = DataDir::new(dir.path().join("node"));
+    data.create_key().unwrap();
+    let account = Account {
+        id: id("alice"),
+        label: "Alice".into(),
+    };
+    let mut config = NodeConfig::new("http://127.0.0.1:1", "127.0.0.1:1", account, "scrum");
+    config.oldest_app = serde_json::from_value(serde_json::json!({ "ios": "0.4" })).unwrap();
+    data.save_config(&config).unwrap();
+    let error = match agency_node::open(data, agency_node::Overrides::default()) {
+        Ok(_) => panic!("the node started"),
+        Err(error) => error,
+    };
+    assert_eq!(
+        error.to_string(),
+        "oldestApp gives ios 0.4, which is not MAJOR.MINOR.PATCH"
+    );
+}
+
+#[tokio::test]
+async fn a_floor_written_into_config_json_while_the_node_runs_reaches_no_app_unless_it_reads() {
+    use common::guests::{call, with_guest, CAROL};
+    let (alice, _) = with_guest().await;
+    let path = alice.data_dir().join("config.json");
+    let write_floor = |floor: Value| {
+        let mut config: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        config["oldestApp"] = floor;
+        std::fs::write(&path, serde_json::to_string(&config).unwrap()).unwrap();
+        alice.node.update_config(|_| {}).unwrap();
+    };
+    write_floor(serde_json::json!({ "ios": "0.4", "windows": "x" }));
+    let (_, owner) = body(get(&alice, "/api/about").send().await.unwrap()).await;
+    assert!(owner.get("oldestApp").is_none(), "{owner}");
+    let (_, guest) = call(&alice, reqwest::Method::GET, "/api/about", CAROL, None).await;
+    assert!(guest.get("oldestApp").is_none(), "{guest}");
+
+    write_floor(serde_json::json!({ "ios": "0.4.0" }));
+    let (_, owner) = body(get(&alice, "/api/about").send().await.unwrap()).await;
+    assert_eq!(owner["oldestApp"], serde_json::json!({ "ios": "0.4.0" }));
 }

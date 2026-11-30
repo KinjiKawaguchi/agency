@@ -52,7 +52,7 @@ async fn get_about(State(api): Shared, Extension(admitted): Extension<Admitted>)
     let about = if is_owner_request(&api, &admitted) {
         about::for_apps(&api.node)
     } else {
-        about::this_node()
+        about::for_guests(&api.node)
     };
     json_response(StatusCode::OK, &about)
 }
