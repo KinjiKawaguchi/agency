@@ -237,16 +237,21 @@ impl Ask {
             .transpose()
     }
 
-    /// The request with its `context` filled from the explanation when it has none (`Explanation::plain_text`), so that
-    /// the team's runtime keeps a `context` that begins with the summary.
-    #[must_use]
-    pub fn with_context_filled(mut self) -> Self {
-        if self.context.is_empty() {
-            if let Ok(Some(explanation)) = self.explanation() {
+    /// The request as the runtime is given it, once `check` passes: the explanation written out again from what was
+    /// read (so nothing unchecked goes on), and the `context` filled from it when it is empty
+    /// (`Explanation::plain_text`), so that the team's runtime keeps a `context` that begins with the summary.
+    pub fn settled(mut self) -> Result<Self, String> {
+        self.check()?;
+        if let Some(explanation) = self.explanation()? {
+            if self.context.is_empty() {
                 self.context = explanation.plain_text(limits::CONTEXT);
             }
+            self.explanation = Some(
+                serde_json::to_value(&explanation)
+                    .map_err(|error| format!("the explanation does not encode: {error}"))?,
+            );
         }
-        self
+        Ok(self)
     }
 
     /// Within the runtime's limits, with no hidden character, and a proposal with options of distinct keys.

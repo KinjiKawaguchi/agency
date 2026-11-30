@@ -151,6 +151,11 @@ async fn a_request_with_an_explanation_reaches_the_owner_with_it_and_a_context_m
         .find(|one| one["id"] == asked["id"])
         .unwrap();
     assert_eq!(ours["explanation"]["parts"][1]["type"], "caution");
+    assert_eq!(
+        serde_json::to_value(&kept[0].explanation).unwrap(),
+        explained(None)["explanation"],
+        "the runtime has what was checked, written out again"
+    );
 
     let mut own = explained(Some("Raise the sampling rate from 10% to 25%? Plainly."));
     own["title"] = json!("Own context");
@@ -208,6 +213,38 @@ async fn an_explanation_that_does_not_fit_is_refused_before_the_runtime_is_run()
     hidden["explanation"]["parts"][1]["text"] = json!("right\u{202E}left");
     let (status, _) = ask(&alice, "backend", hidden).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "a hidden character");
+
+    for (what, edit) in [
+        (
+            "a mistyped effect",
+            Box::new(|ask: &mut Value| {
+                ask["explanation"]["parts"][0]["rows"][0]["effect"] = json!("wrse")
+            }) as Box<dyn Fn(&mut Value)>,
+        ),
+        (
+            "a typo in an optional member",
+            Box::new(|ask: &mut Value| ask["explanation"]["parts"][0]["titel"] = json!("A title")),
+        ),
+        (
+            "a member no type has",
+            Box::new(|ask: &mut Value| {
+                ask["explanation"]["background"]["junk"] = json!("x".repeat(100_000))
+            }),
+        ),
+        (
+            "a member of the explanation itself",
+            Box::new(|ask: &mut Value| ask["explanation"]["summery"] = json!("typo")),
+        ),
+    ] {
+        let mut ask_with = explained(None);
+        edit(&mut ask_with);
+        let (status, said) = ask(&alice, "backend", ask_with).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{what}: {said}");
+        assert!(
+            said.to_string().contains("is not understood"),
+            "{what}: {said}"
+        );
+    }
 
     let mut table = explained(None);
     table["explanation"]["parts"][0] = json!({
