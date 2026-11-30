@@ -951,6 +951,12 @@ The types are in `agency-proto` (`client.rs`) and generated into `bindings/`.
 - It is **informational**: a request without it, or with a value that is not exactly this form, is served as before and the value is ignored, never refused. The node reads it only on requests it **admitted**, so a stranger cannot make it record anything.
 - The node keeps, in `clients-seen.json` of its data directory, for each platform and version, when it last admitted a request with it and the build then, and no more than the 32 versions seen most recently for a platform. It notes a version at most once an hour. It holds nothing about the person, the account, or the device, and `agency status` lists it. It is the fact that `oldestApp` in discovery rests on, when a breaking Client API change needs a floor.
 
+**`x-agency-client-api`.** An app that speaks a newer Client API version than the oldest one the node serves says which, on every call: `x-agency-client-api: 2` (docs/compatibility.md, "Node and apps").
+- An app that sends none is served the oldest version the node serves, so an app released before a version N keeps working with the node that adds N.
+- A route whose answer changed with a version answers in the version the app asked for. It answers the newest one it serves to an app that asks for a newer one. An app that asks for a version older than the route's oldest is refused (400), with "update the app".
+- A route that never changed ignores the header. A value that is not a number of 1 to 6 digits is refused (400) on every route, so that an app never reads an answer of a version it did not ask for.
+- No route of this release answers in two versions: `clientApi` is `{ current: 1, oldest: 1 }`. The node's tests serve one route in two (`test-routes`), so that the first break of the Client API is only the break.
+
 | Method | Path | Answer |
 |---|---|---|
 | GET | `/api/session` | `Session`: `writeToken`, the value writes send in `x-agency-token` (it changes each time the node starts; a client that gets 403 "missing or wrong write token" asks again once), and `now`, the node's time, which a client uses for an envelope's `at`. For clients that do not load the page; admitted like any read, so it exposes nothing the page does not |
