@@ -6,6 +6,7 @@ pub mod budget;
 pub mod build_info;
 pub mod conversation_reads;
 pub mod export;
+pub mod mcp;
 pub mod passphrase_prompt;
 use agency_adapters::access::{
     check_config, is_valid_config, CertSource, HttpCerts, Provider, SignInVerifier,

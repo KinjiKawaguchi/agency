@@ -849,6 +849,27 @@ While it runs, the node asks the runtime for the team's view every 30 seconds an
 
 To write to the team's agents from the app, see [Talking to a team's agents](talk.md): which device can write, and how to turn it on for a team and off again.
 
+### Agents' tools: `agency mcp`
+
+An agent of a team on this node can ask you things, read your answers, and answer your messages through Agency itself, with `agency mcp`, an MCP server over stdio. The harness writes it into each agent's MCP configuration, with that agent's own name:
+
+```json
+{ "mcpServers": { "agency": { "command": "agency", "args": ["mcp", "--org", "acme", "--team", "app", "--as", "backend"] } } }
+```
+
+- **The tools.**
+  - `ask_owner`: a question or a proposal to you, or to the person that `to` names.
+  - `my_requests`: its requests, with your answers in their threads, and your messages to it.
+  - `reply`: a reply in the thread of its own request.
+  - `directory`: whom to ask about what.
+  - `talk_reply`: an answer to your message.
+
+  A request it files is in your inbox on the web and on the phone like any other.
+- **The harness.** The node makes the writes through the team's runtime, which must list `ask`, `reply` and `talkReply` in `describe`. Until it does, the tools say the harness does not take them yet.
+- **This machine only.** It calls the node over loopback, where every process of this machine is you, the node's owner. So `--as` names the agent and is not a password. The node keeps agents apart from each other's requests and messages, but it does not keep a process of this machine away from your own routes. Run here only agents you would let act as you.
+- **Not where local clients are refused.** A node with `"localClients": false` (see above) refuses `agency mcp`: the agents on such a machine wait for keys of their own, a later step.
+- The node must be running, and of a release that lists `agentTools`.
+
 ### Before messages to a team's agents are turned on
 
 `agency talk-check --org acme --team app`, on the team's node and then on your home node, runs the checks to make before the first message to the team's agents, and changes nothing. Each line says `passed`, `FAILED` with what to do, `not here` with where it can be checked, or `by hand` for a step no program can make for you. The command fails when any check fails.
