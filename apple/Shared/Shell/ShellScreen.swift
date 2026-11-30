@@ -21,6 +21,7 @@ struct ShellScreen: View {
         case .organization:
             OrganizationScreen(
                 orgChart: session.orgChart, people: session.people, tickets: session.tickets, talk: talkKit, page: Bindable(model.router).organizationPage,
+                openConversation: Bindable(model.router).openConversation,
                 onOpenDesk: { model.router.tab = .desk }, onOpenResults: { model.router.tab = .results }, onSignInAgain: signInAgain
             )
         case .results:
