@@ -204,3 +204,45 @@ async fn reposts_of_a_version_whose_catch_up_failed_read_the_root_once_a_wait() 
         "after the wait, the root's node is read again"
     );
 }
+
+#[tokio::test]
+async fn a_node_with_a_team_node_to_read_from_does_not_wait_for_the_roots_node() {
+    let (mut alice, _) = alice().await;
+    beta(&alice);
+    let first = joined_beta(&alice, "n0").await;
+    let second = joined_beta(&alice, "n1").await;
+    let place = host(&second, "t1");
+    orgs::amend(&alice.node, &id("beta"), |body| {
+        body.teams_mut().push(place);
+        Ok(())
+    })
+    .unwrap();
+    deliver_due(&alice.node).await.unwrap();
+    // The first node runs no team, so the root sends it nothing: it learns of the team from the root's node.
+    refresh(&first.node).await.unwrap();
+    assert_eq!(version(&first), version(&alice));
+
+    orgs::amend(&alice.node, &id("beta"), |body| {
+        body.label = "Beta, renamed".into();
+        Ok(())
+    })
+    .unwrap();
+    deliver_due(&alice.node).await.unwrap();
+    assert_eq!(
+        version(&second),
+        version(&alice),
+        "the node that runs a team was sent it"
+    );
+    assert!(
+        version(&first) < version(&alice),
+        "the one that runs none was not"
+    );
+
+    alice.stop().await;
+    refresh(&first.node).await.unwrap();
+    assert_eq!(
+        version(&first),
+        version(&second),
+        "read from the node that runs a team of the org, with the root's node down"
+    );
+}
