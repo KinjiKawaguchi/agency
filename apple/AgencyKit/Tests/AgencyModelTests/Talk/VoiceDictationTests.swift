@@ -133,7 +133,7 @@ struct VoiceDictationTests {
         speech.emit(.words("and these are still being said", isFinal: false))
         await settle()
         let sending = Task { await conversation.send() }
-        for _ in 0..<1000 where gate.arrived == 0 { await Task.yield() }
+        await waitUntil { gate.arrived > 0 }
         #expect(voice.state == .idle && voice.interim.isEmpty, "listening stopped when the words were read to be signed")
         speech.emit(.words("and these are still being said, and more", isFinal: true))
         speech.emit(.ended)
@@ -151,7 +151,7 @@ struct VoiceDictationTests {
         await conversation.refresh()
         conversation.draft = "hello"
         let sending = Task { await conversation.send() }
-        for _ in 0..<1000 where gate.arrived == 0 { await Task.yield() }
+        await waitUntil { gate.arrived > 0 }
         await voice.press()
         #expect(voice.state == .idle)
         gate.release()
@@ -165,7 +165,7 @@ struct VoiceDictationTests {
         await conversation.refresh()
         conversation.draft = "signed words"
         let sending = Task { await conversation.send() }
-        for _ in 0..<1000 where gate.arrived == 0 { await Task.yield() }
+        await waitUntil { gate.arrived > 0 }
         conversation.appendDictated("late words", separator: " ")
         #expect(conversation.draft == "signed words", "nothing is added to the draft that is being signed")
         gate.release()
