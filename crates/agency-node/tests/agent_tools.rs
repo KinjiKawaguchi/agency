@@ -370,7 +370,7 @@ async fn a_runtimes_refusal_keeps_its_status_when_it_is_the_agents_to_fix_and_hi
         (404, StatusCode::NOT_FOUND),
         (409, StatusCode::CONFLICT),
         (422, StatusCode::SERVICE_UNAVAILABLE),
-        (429, StatusCode::SERVICE_UNAVAILABLE),
+        (429, StatusCode::TOO_MANY_REQUESTS),
         (500, StatusCode::SERVICE_UNAVAILABLE),
         (502, StatusCode::SERVICE_UNAVAILABLE),
     ] {
@@ -403,5 +403,184 @@ async fn a_403_of_the_runtime_is_not_a_stale_token_and_the_write_is_not_sent_aga
         memory.lock().unwrap().agent_calls.len(),
         1,
         "the runtime was run once"
+    );
+}
+
+#[tokio::test]
+async fn an_agent_whose_requests_wait_at_the_limit_is_refused_before_the_runtime_is_run() {
+    let (alice, memory) = team().await;
+    let limit = agency_proto::agent_tools::limits::WAITING_REQUESTS;
+    for n in 0..limit {
+        let (status, asked) = ask(&alice, "backend", question(&format!("Question {n}"))).await;
+        assert_eq!(status, StatusCode::OK, "{asked}");
+    }
+    let (status, said) = ask(&alice, "backend", question("One more")).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{said}");
+    assert_eq!(memory.lock().unwrap().agent_calls.len(), limit);
+
+    let (status, asked) = ask(&alice, "frontend", question("Frontend's own")).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "another agent's requests count apart: {asked}"
+    );
+}
+
+#[tokio::test]
+async fn an_agent_whose_talk_with_is_not_its_name_reads_and_answers_its_messages() {
+    let (alice, memory) = team().await;
+    let target = "m-0a1b2c3d4e5f";
+    let mut renamed = agent("back.end");
+    renamed.talk_with = Some(target.into());
+    memory.lock().unwrap().people = vec![renamed, agent("frontend")];
+    let (to_it, one) = delivered(&alice, 1, target);
+    store(&alice.node, &id("acme"), &id("app"), vec![one]).unwrap();
+
+    let (status, inbox) = read(&alice, &format!("{TOOLS}/back.end/requests")).await;
+    assert_eq!(status, StatusCode::OK, "{inbox}");
+    let messages = inbox["messages"].as_array().unwrap();
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert_eq!(messages[0]["id"], to_it.as_str());
+
+    let answer = json!({ "inReplyTo": to_it.as_str(), "text": "Yes." });
+    let (status, said) = send(&alice, "back.end", "talk-reply", answer.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    let (status, _) = send(&alice, "frontend", "talk-reply", answer).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn an_agent_with_no_talk_with_reads_no_message_and_answers_none_even_one_filed_under_its_name(
+) {
+    let (alice, memory) = team().await;
+    let mut silent = agent("backend");
+    silent.talk_with = None;
+    memory.lock().unwrap().people = vec![silent, agent("frontend")];
+    let (to_it, one) = delivered(&alice, 1, "backend");
+    store(&alice.node, &id("acme"), &id("app"), vec![one]).unwrap();
+
+    let (status, inbox) = read(&alice, &format!("{TOOLS}/backend/requests")).await;
+    assert_eq!(status, StatusCode::OK, "{inbox}");
+    assert_eq!(inbox["messages"], json!([]), "{inbox}");
+    let answer = json!({ "inReplyTo": to_it.as_str(), "text": "Yes." });
+    let (status, said) = send(&alice, "backend", "talk-reply", answer).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{said}");
+}
+
+/// The owner answers `request` as the harness takes it: an answer, with `choice` or without.
+async fn answered(memory: &Memory, request: &str, text: &str, choice: Option<&str>) {
+    use agency_core::ports::TeamRuntime;
+    let team = agency_core::config::HostedTeam::new(
+        id("acme"),
+        id("app"),
+        id("alice"),
+        agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]),
+    );
+    let decision = agency_proto::RuntimeDecision {
+        kind: agency_proto::EnvelopeKind::Answer,
+        target: request.into(),
+        by: id("alice"),
+        by_participant: Some("owner".into()),
+        on_behalf_of: None,
+        payload: agency_proto::Payload {
+            text: text.into(),
+            choice: choice.map(str::to_owned),
+        },
+    };
+    agency_adapters::memory::MemoryRuntime(memory.clone())
+        .decide(&team, decision)
+        .await
+        .unwrap();
+}
+
+/// What `my_requests` says of `request`, if it lists it.
+async fn listed(alice: &Running, name: &str, request: &str) -> Option<Value> {
+    let (_, inbox) = read(alice, &format!("{TOOLS}/{name}/requests")).await;
+    inbox["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["id"] == request)
+        .cloned()
+}
+
+async fn in_owners_view(alice: &Running, request: &str) -> bool {
+    let (_, view) = read(alice, "/api/orgs/acme/teams/app/view").await;
+    view["view"]["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|one| one["id"] == request)
+}
+
+#[tokio::test]
+async fn an_answered_request_stays_the_agents_and_leaves_the_owners_inbox_until_the_agent_replies()
+{
+    let (alice, memory) = team().await;
+    let (_, asked) = ask(&alice, "backend", question("May I merge?")).await;
+    let request = asked["id"].as_str().unwrap().to_owned();
+    assert!(in_owners_view(&alice, &request).await);
+
+    answered(&memory, &request, "Which branch?", None).await;
+    let mine = listed(&alice, "backend", &request)
+        .await
+        .expect("still the agent's");
+    assert_eq!(mine["waiting"], "team");
+    assert_eq!(mine["thread"][0]["text"], "Which branch?");
+    assert!(
+        !in_owners_view(&alice, &request).await,
+        "the turn is the team's: not in the owner's inbox"
+    );
+
+    let (status, said) = send(
+        &alice,
+        "backend",
+        "reply",
+        json!({ "request": request, "text": "main." }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "a reply on the team's turn: {said}");
+    assert_eq!(
+        listed(&alice, "backend", &request).await.unwrap()["waiting"],
+        "owner"
+    );
+    assert!(in_owners_view(&alice, &request).await, "back in the inbox");
+}
+
+#[tokio::test]
+async fn a_comment_on_a_proposal_moves_the_turn_and_does_not_close_it() {
+    let (alice, memory) = team().await;
+    let proposal = json!({
+        "kind": "proposal", "title": "Which store?",
+        "options": [{ "key": "a", "text": "SQLite" }, { "key": "b", "text": "Files" }]
+    });
+    let (_, asked) = ask(&alice, "backend", proposal).await;
+    let request = asked["id"].as_str().unwrap().to_owned();
+    answered(&memory, &request, "What about backups?", None).await;
+    let mine = listed(&alice, "backend", &request).await.expect("open");
+    assert_eq!(mine["waiting"], "team");
+    assert_eq!(mine["kind"], "proposal");
+    assert!(mine["thread"][0].get("choice").is_none(), "{mine}");
+}
+
+#[tokio::test]
+async fn only_requests_that_wait_for_an_answer_count_toward_the_limit() {
+    let (alice, memory) = team().await;
+    let limit = agency_proto::agent_tools::limits::WAITING_REQUESTS;
+    let mut first = String::new();
+    for n in 0..limit {
+        let (_, asked) = ask(&alice, "backend", question(&format!("Question {n}"))).await;
+        if n == 0 {
+            first = asked["id"].as_str().unwrap().to_owned();
+        }
+    }
+    let (status, _) = ask(&alice, "backend", question("One more")).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    answered(&memory, &first, "Yes.", None).await;
+    let (status, said) = ask(&alice, "backend", question("One more")).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "an answered request waits no more: {said}"
     );
 }

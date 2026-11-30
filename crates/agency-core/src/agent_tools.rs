@@ -11,7 +11,8 @@ use crate::conversations::{ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use agency_proto::agent_tools::{
-    check_name, AgentInbox, AgentMessage, AgentReply, AgentTalkReply, Ask, Asked, TalkReplied,
+    check_name, limits, AgentInbox, AgentMessage, AgentReply, AgentTalkReply, Ask, Asked,
+    TalkReplied,
 };
 use agency_proto::runtime::{RuntimeError, RESERVED_NAMES};
 use agency_proto::{Id, TeamView};
@@ -28,7 +29,12 @@ async fn agent_of(node: &Node, org: &Id, team: &Id, name: &str) -> Result<(Hoste
     let hosted = node
         .hosted(org, team)
         .ok_or_else(|| Error::not_found(format!("this node runs no team {org}/{team}")))?;
-    let view = crate::views::runtime_view(node, &hosted).await?;
+    // Both turns: an agent reads and replies to its requests after they were answered, which no other reader sees.
+    let view = node
+        .runtime()
+        .view_with_team_turn(&hosted)
+        .await
+        .map_err(|error| Error::new(ErrorKind::Unavailable, error.message))?;
     if !view.people.iter().any(|person| person.id == name) {
         return Err(Error::not_found(format!(
             "team {org}/{team} has no participant {name}"
@@ -48,7 +54,7 @@ pub async fn directory(
     crate::directory::directory(node, org)
 }
 
-/// A runtime's refusal as the agent reads it: 400, 403, 404 and 409 with the runtime's one-line reason, and anything
+/// A runtime's refusal as the agent reads it: 400, 403, 404, 409 and 429 with the runtime's one-line reason, and anything
 /// else as "cannot take it now", with nothing of what the runtime said.
 fn refused(error: RuntimeError) -> Error {
     let kind = match error.status {
@@ -56,6 +62,7 @@ fn refused(error: RuntimeError) -> Error {
         403 => ErrorKind::Forbidden,
         404 => ErrorKind::NotFound,
         409 => ErrorKind::Conflict,
+        429 => ErrorKind::TooMany,
         _ => {
             return Error::new(
                 ErrorKind::Unavailable,
@@ -66,32 +73,59 @@ fn refused(error: RuntimeError) -> Error {
     Error::new(kind, error.message)
 }
 
-/// Files `ask` as a request of `name` in `team`, to the team's owner or to the participant `to` names.
+/// Files `ask` as a request of `name` in `team`, to the team's owner or to the participant `to` names. An agent with
+/// `limits::WAITING_REQUESTS` requests that wait for an answer is refused (429) before the runtime is run.
 pub async fn ask(node: &Node, org: &Id, team: &Id, name: &str, ask: Ask) -> Result<Asked> {
     ask.check().map_err(Error::bad_request)?;
-    let (hosted, _) = agent_of(node, org, team, name).await?;
+    let (hosted, view) = agent_of(node, org, team, name).await?;
+    let waiting = view
+        .requests
+        .iter()
+        .filter(|request| request.from == name && request.waits_for_addressee())
+        .count();
+    if waiting >= limits::WAITING_REQUESTS {
+        return Err(Error::new(
+            ErrorKind::TooMany,
+            format!(
+                "{name} has {waiting} requests that wait for an answer; ask again once one is answered"
+            ),
+        ));
+    }
     node.runtime()
         .ask(&hosted, name, ask)
         .await
         .map_err(refused)
 }
 
+/// The target the messages to `name` name (its `talkWith`, which a runtime may make differ from its name), or `None`
+/// for a participant no message can be written to.
+fn talk_target_of(view: &TeamView, name: &str) -> Option<String> {
+    view.people
+        .iter()
+        .find(|person| person.id == name)
+        .and_then(|person| person.talk_target())
+        .map(str::to_owned)
+}
+
 /// `name`'s own requests, with their threads, and the messages members wrote to it that reached its session.
 pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str) -> Result<AgentInbox> {
     let (_, view) = agent_of(node, org, team, name).await?;
+    let target = talk_target_of(&view, name);
     let requests = view
         .requests
         .into_iter()
         .filter(|request| request.from == name)
         .collect();
     let records = node.store().conversation(org, team);
-    Ok(AgentInbox {
-        requests,
-        messages: messages_to(&records, name),
-    })
+    let messages = match &target {
+        Some(target) => messages_to(&records, target),
+        None => Vec::new(),
+    };
+    Ok(AgentInbox { requests, messages })
 }
 
-/// The messages written to `name` that its session has, oldest first, each with whether a reply answered it.
+/// The messages written to the target `name` that its session has, oldest first, each with whether a reply answered
+/// it.
 fn messages_to(records: &[ConversationRecord], name: &str) -> Vec<AgentMessage> {
     let is_answered = |id: &agency_proto::EnvelopeId| {
         records.iter().any(|record| match &record.entry {
@@ -161,7 +195,8 @@ pub async fn talk_reply(
     reply: AgentTalkReply,
 ) -> Result<TalkReplied> {
     reply.check().map_err(Error::bad_request)?;
-    let (hosted, _) = agent_of(node, org, team, name).await?;
+    let (hosted, view) = agent_of(node, org, team, name).await?;
+    let target = talk_target_of(&view, name);
     let records = node.store().conversation(org, team);
     let message = records
         .iter()
@@ -174,7 +209,7 @@ pub async fn talk_reply(
                 reply.in_reply_to.as_str()
             ))
         })?;
-    if message.participant != name {
+    if target.as_deref() != Some(message.participant.as_str()) {
         return Err(Error::new(
             ErrorKind::Forbidden,
             format!(

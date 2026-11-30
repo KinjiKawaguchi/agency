@@ -126,6 +126,28 @@ pub struct Request {
     pub thread: Option<Vec<ThreadMessage>>,
     /// The decision envelope that answers this request.
     pub answer_with: AnswerWith,
+    /// Whose turn it is (see "Whose turn" in protocol.md): absent for the addressee's, as every view of a runtime that
+    /// does not say so is read. A runtime lists the team's turn only when the node asks with `teamTurn`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting: Option<RequestTurn>,
+}
+
+/// Whose turn an open request is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum RequestTurn {
+    /// The request waits for its addressee's answer (the team's owner, or `to`).
+    Owner,
+    /// The addressee answered, or commented, and the turn is the team's.
+    Team,
+}
+
+impl Request {
+    /// Whether the request waits for its addressee: what the owner's inbox, the desk and the push read.
+    pub fn waits_for_addressee(&self) -> bool {
+        self.waiting != Some(RequestTurn::Team)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
