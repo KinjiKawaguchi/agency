@@ -18,15 +18,18 @@ struct InboxPile: View {
     var unread: (DeskItem) -> Int = { _ in 0 }
     /// Draws the cards without links, for renderings made outside a navigation stack.
     var isStatic = false
-    @State private var filter: InboxFilter
-    @State private var query: InboxQuery
-    @State private var folds: InboxFolds
-    @State private var isFilterOpen: Bool
+    /// Which part is drawn: the whole inbox, or (in a wide layout) the top that stays, or the list that scrolls under it.
+    var part: Part = .all
+    /// The request that is open beside the list in a wide layout; its card is marked and a tap opens another. `nil` in one column, where a card is a link.
+    var selection: Binding<String?>?
+    @Bindable private var controller: InboxController
+
+    enum Part { case all, top, list }
 
     init(
         items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, recent: [DecisionEntry] = [], recentFailure: String? = nil,
         groups: [InboxKindGroup] = InboxKindGroups.standard, unread: @escaping (DeskItem) -> Int = { _ in 0 }, filter: InboxFilter = .all, query: InboxQuery = InboxQuery(), folds: InboxFolds = InboxFolds(),
-        isFilterOpen: Bool = false, isStatic: Bool = false
+        isFilterOpen: Bool = false, isStatic: Bool = false, part: Part = .all, selection: Binding<String?>? = nil, controller: InboxController? = nil
     ) {
         self.items = items
         self.signatures = signatures
@@ -37,16 +40,17 @@ struct InboxPile: View {
         self.groups = groups
         self.unread = unread
         self.isStatic = isStatic
-        _filter = State(initialValue: filter)
-        _query = State(initialValue: query)
-        _folds = State(initialValue: folds)
-        _isFilterOpen = State(initialValue: isFilterOpen)
+        self.part = part
+        self.selection = selection
+        _controller = Bindable(controller ?? InboxController(filter: filter, query: query, folds: folds, isFilterOpen: isFilterOpen))
     }
 
+    private var filter: InboxFilter { controller.filter }
+    private var query: InboxQuery { controller.query }
     private var list: InboxList { InboxList(items: items, signatures: signatures, filter: filter, query: query, groups: groups) }
     /// What the same conditions leave of the decisions made lately: they are shown with every kind, and the kind chosen takes them off.
     private var shownRecent: [DecisionEntry] { filter == .all ? recent.filter(query.matches) : [] }
-    private func isFolded(_ key: InboxSection.Key) -> Bool { folds.isFolded(key, isSearching: query.isSearching) }
+    private func isFolded(_ key: InboxSection.Key) -> Bool { controller.folds.isFolded(key, isSearching: query.isSearching) }
 
     private var places: [(org: String, teams: [String])] {
         var teams: [String: [String]] = [:]
@@ -59,23 +63,32 @@ struct InboxPile: View {
 
     var body: some View {
         let list = list
-        let presentation = list.presentation(decidedCount: shownRecent.count, hasDecidedFailure: recentFailure != nil)
         return VStack(alignment: .leading, spacing: Theme.spacing) {
-            Text(InboxSummary(situation: situation, signatures: signatures.count).sentence).font(.subheadline).wrapping()
-            InboxSearchRow(text: $query.text, chosenCount: query.chosenCount, isFilterOpen: $isFilterOpen, isStatic: isStatic)
-            if isFilterOpen { InboxFilterPanel(query: $query, places: places, drafters: drafters) }
-            InboxConditionRow(
-                query: query, matchCount: list.matchCount, totalCount: list.totalCount,
-                onDrop: { query.drop($0) }, onClear: { query = InboxQuery() }
-            )
-            kinds
-            if presentation.isNothing { nothing(list) } else { ForEach(list.sections) { section($0) } }
-            if presentation.showsDecided { recentSection }
+            if part != .list { top(list) }
+            if part != .top { listBody(list) }
         }
     }
 
-    private var kinds: some View {
-        InboxKindChips(filter: $filter, groups: groups)
+    /// The sentence, the search, the conditions and the choice of kind: what stays in view in a wide layout while the list scrolls.
+    private func top(_ list: InboxList) -> some View {
+        VStack(alignment: .leading, spacing: Theme.spacing) {
+            Text(InboxSummary(situation: situation, signatures: signatures.count).sentence).font(.subheadline).wrapping()
+            InboxSearchRow(text: $controller.query.text, chosenCount: query.chosenCount, isFilterOpen: $controller.isFilterOpen, isStatic: isStatic)
+            if controller.isFilterOpen { InboxFilterPanel(query: $controller.query, places: places, drafters: drafters) }
+            InboxConditionRow(
+                query: query, matchCount: list.matchCount, totalCount: list.totalCount,
+                onDrop: { controller.query.drop($0) }, onClear: { controller.query = InboxQuery() }
+            )
+            InboxKindChips(filter: $controller.filter, groups: groups)
+        }
+    }
+
+    private func listBody(_ list: InboxList) -> some View {
+        let presentation = list.presentation(decidedCount: shownRecent.count, hasDecidedFailure: recentFailure != nil)
+        return VStack(alignment: .leading, spacing: Theme.spacing) {
+            if presentation.isNothing { nothing(list) } else { ForEach(list.sections) { section($0) } }
+            if presentation.showsDecided { recentSection }
+        }
     }
 
     private func nothing(_ list: InboxList) -> some View {
@@ -84,7 +97,7 @@ struct InboxPile: View {
             Text(list.isNarrowed ? Ja.Inbox.noMatchTitle : Ja.Inbox.emptyTitle).font(.headline).multilineTextAlignment(.center)
             Text(list.isNarrowed ? Ja.Inbox.noMatchText : Ja.Inbox.emptyText).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             if list.isNarrowed {
-                Button(Ja.Inbox.clearConditions) { filter = .all; query = InboxQuery() }.buttonStyle(.bordered)
+                Button(Ja.Inbox.clearConditions) { controller.clearAll() }.buttonStyle(.bordered)
             }
         }
         .frame(maxWidth: .infinity)
@@ -95,7 +108,7 @@ struct InboxPile: View {
     private func header(_ key: InboxSection.Key, _ heading: String, count: Int) -> some View {
         let isFolded = isFolded(key)
         Button {
-            folds.toggle(key)
+            controller.folds.toggle(key)
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: isFolded ? "chevron.right" : "chevron.down").font(.caption).foregroundStyle(.secondary).frame(width: 12).accessibilityHidden(true)
@@ -119,8 +132,14 @@ struct InboxPile: View {
         if !isFolded(section.key) {
             ForEach(section.signatures) { SignatureCard(item: $0, now: now, words: query.words) }
             ForEach(section.items) { item in
-                let card = InboxCard(item: item, now: now, words: query.words, unreadReplies: unread(item))
-                if isStatic { card } else { NavigationLink(value: item.id) { card }.buttonStyle(.plain) }
+                let card = InboxCard(item: item, now: now, words: query.words, unreadReplies: unread(item), isSelected: selection?.wrappedValue == item.id)
+                if isStatic {
+                    card
+                } else if let selection {
+                    Button { selection.wrappedValue = item.id } label: { card }.buttonStyle(.plain)
+                } else {
+                    NavigationLink(value: item.id) { card }.buttonStyle(.plain)
+                }
             }
         }
     }

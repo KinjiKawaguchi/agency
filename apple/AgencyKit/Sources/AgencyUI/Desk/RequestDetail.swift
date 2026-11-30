@@ -23,6 +23,8 @@ struct RequestDetail: View {
     var isDeviceChecked = true
     /// Draws the note as plain text, for renderings that cannot draw an editable field.
     var isStatic = false
+    /// The box to decide is drawn here, above the posts; in the widest layout it has a column of its own and is left out.
+    var showsAnswer = true
     /// Which older posts are shown from the start (a rendering shows them all).
     var startsExpanded = false
     let onText: @MainActor @Sendable (String) -> Void
@@ -46,13 +48,8 @@ struct RequestDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             header
-            if !item.isMine {
-                Text(item.deciderName.map(Ja.Inbox.othersWaiting) ?? Ja.Inbox.othersWaitingUnnamed)
-                    .font(.subheadline).foregroundStyle(.secondary).wrapping().card()
-            } else if !item.isAnswerableHere {
-                Text(Ja.Paper.cannotAnswerHere).font(.subheadline).foregroundStyle(.secondary).wrapping().card()
-            } else {
-                DecideBox(
+            if showsAnswer {
+                AnswerSlot(
                     item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic,
                     onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment
                 )

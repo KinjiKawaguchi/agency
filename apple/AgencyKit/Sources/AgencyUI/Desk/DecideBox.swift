@@ -9,6 +9,34 @@ struct DecideBoxBottomKey: PreferenceKey {
     static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) { value = nextValue() ?? value }
 }
 
+/// What stands where the owner answers: the box to decide, or why there is none (the request is someone else's, or of a kind this app cannot answer).
+struct AnswerSlot: View {
+    let item: DeskItem
+    let draft: DeskDraft
+    let status: ReplyStatus
+    var isDeviceReady = true
+    var isDeviceChecked = true
+    var isStatic = false
+    let onText: @MainActor @Sendable (String) -> Void
+    let onPick: (String) -> Void
+    let onDecide: () -> Void
+    let onComment: () -> Void
+
+    var body: some View {
+        if !item.isMine {
+            Text(item.deciderName.map(Ja.Inbox.othersWaiting) ?? Ja.Inbox.othersWaitingUnnamed)
+                .font(.subheadline).foregroundStyle(.secondary).wrapping().card()
+        } else if !item.isAnswerableHere {
+            Text(Ja.Paper.cannotAnswerHere).font(.subheadline).foregroundStyle(.secondary).wrapping().card()
+        } else {
+            DecideBox(
+                item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic,
+                onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment
+            )
+        }
+    }
+}
+
 /// The box to decide: the options, the comment field and the buttons. It is drawn above the posts, and again in the sheet the bar opens.
 struct DecideBox: View {
     let item: DeskItem
