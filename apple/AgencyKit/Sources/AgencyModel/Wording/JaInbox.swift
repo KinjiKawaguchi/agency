@@ -31,6 +31,18 @@ extension Ja {
         public static let noMatchTitle = "条件に合うリクエストはありません"
         public static let noMatchText = "言葉や絞り込みを変えるか、解除してください。"
         public static let clearConditions = "条件をすべて外す"
+        public static let searchPlaceholder = "リクエストを検索"
+        public static let filterButton = "絞り込み"
+        public static let placesLabel = "組織・チーム（いくつでも）"
+        public static let draftersLabel = "起案したエージェント"
+        public static let clearAll = "すべて外す"
+        public static let conditionsLabel = "かけている条件"
+        public static let noMatches = "条件に合うリクエストはありません。"
+        public static func wholeOrg(_ org: String) -> String { "\(org)（すべて）" }
+        public static func quoted(_ words: String) -> String { "「\(words)」" }
+        public static func drop(_ label: String) -> String { "\(label)を外す" }
+        public static func matches(_ count: Int, of total: Int) -> String { "条件に合うリクエスト \(count) 件（全 \(total) 件）" }
+        public static func hit(who: String, excerpt: String) -> String { "\(who)：\(excerpt)" }
         public static let loading = "読み込み中です。"
         public static let readAgain = "もう一度読み込む"
         public static let signAt = "組織の鍵のノードで署名します"

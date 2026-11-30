@@ -58,4 +58,12 @@ struct InboxListTests {
         folds.toggle(.others)
         #expect(!folds.isFolded(.others))
     }
+
+    @Test("a group folded opens while the owner searches, and folds again when the search is gone")
+    func foldsOpenWhileSearching() {
+        var folds = InboxFolds()
+        folds.toggle(.group("decision"))
+        #expect(folds.isFolded(.group("decision")) && !folds.isFolded(.group("decision"), isSearching: true))
+        #expect(folds.isFolded(.group("decision"), isSearching: false))
+    }
 }

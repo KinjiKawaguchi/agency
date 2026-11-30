@@ -49,11 +49,8 @@ public struct DeskScreen: View {
                     if store.hasAnswer && store.scope(scope) != .reading {
                         InboxPile(
                             items: store.scopedItems(scope), signatures: store.signatures,
-                            situation: store.scopedSituation(scope), now: Date()
+                            situation: store.scopedSituation(scope), now: Date(), recent: store.recent, recentFailure: store.recentFailure
                         )
-                        if !store.recent.isEmpty || store.recentFailure != nil {
-                            RecentDecisions(entries: store.recent, failure: store.recentFailure, now: Date()).padding(.top, 16)
-                        }
                     } else if store.loading == .idle || store.loading == .loading {
                         // Until the node answers there is no pile to say is empty.
                         InboxSkeleton()
