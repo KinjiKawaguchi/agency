@@ -112,6 +112,27 @@ pub enum RuntimeCall {
         #[ts(optional)]
         wait_seconds: Option<u32>,
     },
+    /// Answered with `Asked`: files a request from the participant `from`, as the harness's own command does
+    /// (agency#1167). `from` is never a reserved name.
+    Ask {
+        from: String,
+        #[serde(flatten)]
+        #[ts(flatten)]
+        ask: crate::agent_tools::Ask,
+    },
+    /// Answered with `Decided`: a reply in the thread of `from`'s own request `request`.
+    Reply {
+        request: String,
+        from: String,
+        text: String,
+    },
+    /// Answered with `TalkReplied`: `from`'s answer to the message `inReplyTo`, which the node handed to it.
+    TalkReply {
+        #[serde(rename = "inReplyTo")]
+        in_reply_to: crate::ids::EnvelopeId,
+        from: String,
+        text: String,
+    },
 }
 
 impl RuntimeCall {

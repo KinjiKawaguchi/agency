@@ -10,6 +10,9 @@ use agency_core::ports::TeamRuntime;
 use agency_core::talk_check::TalkSetup;
 use agency_core::views::check_view;
 use agency_proto::activity::{Activity, MAX_LIMIT};
+use agency_proto::agent_tools::{
+    AgentReply, AgentTalkReply, Ask, Asked, TalkReplied, ASK_OP, REPLY_OP, TALK_REPLY_OP,
+};
 use agency_proto::clock;
 use agency_proto::conversation::{ConversationFeed, RuntimeMessage, MAX_FEED_LIMIT};
 use agency_proto::envelope::EnvelopeKind;
@@ -504,6 +507,8 @@ fn window_run(inner: &Arc<Inner>, team: &HostedTeam, start: clock::OffsetDateTim
     })
 }
 
+mod agent_ops;
+
 #[async_trait]
 impl TeamRuntime for CommandRuntime {
     /// The team's TeamView, from memory when there is a usable one (see `Swr`). A view of another team is
@@ -661,6 +666,47 @@ impl TeamRuntime for CommandRuntime {
         self.inner
             .record_call("runtime prioritize", started, &result);
         result
+    }
+
+    /// Called only if the runtime listed `ask` in `describe`; otherwise 404 without running the command.
+    async fn ask(&self, team: &HostedTeam, from: &str, ask: Ask) -> Result<Asked, RuntimeError> {
+        let call_with = RuntimeCall::Ask {
+            from: from.to_owned(),
+            ask,
+        };
+        self.agent_write(team, ASK_OP, call_with).await
+    }
+
+    /// Called only if the runtime listed `reply` in `describe`; otherwise 404 without running the command.
+    async fn reply(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        reply: AgentReply,
+    ) -> Result<(), RuntimeError> {
+        let call_with = RuntimeCall::Reply {
+            request: reply.request,
+            from: from.to_owned(),
+            text: reply.text,
+        };
+        self.agent_write::<Decided>(team, REPLY_OP, call_with)
+            .await
+            .map(|_| ())
+    }
+
+    /// Called only if the runtime listed `talkReply` in `describe`; otherwise 404 without running the command.
+    async fn talk_reply(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        reply: AgentTalkReply,
+    ) -> Result<TalkReplied, RuntimeError> {
+        let call_with = RuntimeCall::TalkReply {
+            in_reply_to: reply.in_reply_to,
+            from: from.to_owned(),
+            text: reply.text,
+        };
+        self.agent_write(team, TALK_REPLY_OP, call_with).await
     }
 
     /// Asked at each call, for `agency talk-check`: a `talkSettings` answer only when `describe` lists the op.

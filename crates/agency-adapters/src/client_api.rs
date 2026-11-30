@@ -32,6 +32,7 @@ use std::sync::{Arc, Mutex};
 
 mod account;
 mod admission;
+mod agent_tools;
 mod applied_decisions;
 mod chart;
 mod claimants;
@@ -145,7 +146,7 @@ fn json_body<T: serde::de::DeserializeOwned>(bytes: &Bytes, what: &str) -> Resul
 const ROUTES: &[Route] = &[Route::get(HANDOFF_PATH), Route::get(CALLBACK_PATH)];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 17] = [
+const PARTS: [&[Route]; 18] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -163,6 +164,7 @@ const PARTS: [&[Route]; 17] = [
     tickets::ROUTES,
     conversations::ROUTES,
     funding::ROUTES,
+    agent_tools::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -220,6 +222,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(tickets::routes())
         .merge(conversations::routes())
         .merge(funding::routes())
+        .merge(agent_tools::routes())
         .fallback(pages::page)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(middleware::from_fn_with_state(api.clone(), guard))

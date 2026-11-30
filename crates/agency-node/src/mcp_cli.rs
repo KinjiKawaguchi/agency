@@ -1,0 +1,93 @@
+//! `agency mcp` (agency#1167): the MCP server of one agent of a team this node runs, over stdio. It opens no node: it
+//! reads where the running node listens and calls it over loopback, as the node's owner, the way a client on this
+//! machine does. A node that refuses local clients (`localClients: false`) cannot serve it.
+use agency_adapters::files::DataDir;
+use agency_core::ports::ConfigStore;
+use agency_node::mcp::{Agent, LoopbackNode, NodeCalls, Server};
+use agency_proto::Id;
+use anyhow::{bail, ensure, Context, Result};
+use clap::Args;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+
+/// Serves an agent's tools to its runtime over stdio, as an MCP server: ask the owner, read its requests, reply in
+/// their threads, read the directory, answer a message (agency#1167). Put it in the MCP config of each agent of a team
+/// this node runs, with that agent's own --as. Every process of this machine is the node's owner, so --as names the
+/// agent and is no credential
+#[derive(Args)]
+pub struct Mcp {
+    #[arg(long)]
+    org: String,
+    #[arg(long)]
+    team: String,
+    /// The agent's name in the team: its name in the team's view (its runtime name)
+    #[arg(long = "as")]
+    name: String,
+}
+
+/// Where a client of this machine reaches a node that listens on `listen`: its loopback address for a node that
+/// listens on every address or on loopback, and no other, since only a loopback client is the node's owner.
+pub fn loopback_base(listen: &str) -> Result<String> {
+    let at: SocketAddr = listen.parse().with_context(|| {
+        format!("config.json listens on {listen}, which is not an address and a port")
+    })?;
+    let ip = match at.ip() {
+        IpAddr::V4(ip) if ip.is_unspecified() || ip.is_loopback() => IpAddr::V4(Ipv4Addr::LOCALHOST),
+        IpAddr::V6(ip) if ip.is_unspecified() || ip.is_loopback() => IpAddr::V6(Ipv6Addr::LOCALHOST),
+        other => bail!(
+            "the node listens on {other} only, not on loopback, so a client of this machine is not its owner there"
+        ),
+    };
+    Ok(format!("http://{}", SocketAddr::new(ip, at.port())))
+}
+
+pub async fn run(data: &DataDir, args: Mcp) -> Result<()> {
+    let config = data.load_config().context("cannot read config.json")?;
+    ensure!(
+        config.local_clients,
+        "this node refuses local clients (localClients is false), so the agents on its machine cannot use its tools; they wait for agent keys (agency#1167, step 2)"
+    );
+    let base = loopback_base(&config.listen)?;
+    let node = LoopbackNode::new(base.clone()).map_err(anyhow::Error::msg)?;
+    let about = node
+        .get("/api/about")
+        .await
+        .map_err(|reason| anyhow::anyhow!("the node is not running at {base}: {reason}"))?;
+    let lists_tools = about.body["capabilities"]
+        .as_array()
+        .is_some_and(|names| names.iter().any(|name| name == "agentTools"));
+    ensure!(
+        lists_tools,
+        "the node at {base} does not offer agent tools (agentTools): update it and restart it"
+    );
+    let agent = Agent {
+        org: Id::parse(&args.org).map_err(anyhow::Error::msg)?,
+        team: Id::parse(&args.team).map_err(anyhow::Error::msg)?,
+        name: args.name,
+    };
+    let input = tokio::io::BufReader::new(tokio::io::stdin());
+    Server::new(agent, node)
+        .serve(input, tokio::io::stdout())
+        .await
+        .context("stdio closed with an error")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::loopback_base;
+
+    #[test]
+    fn a_client_of_this_machine_reaches_the_node_on_loopback_only() {
+        assert_eq!(
+            loopback_base("127.0.0.1:4400").unwrap(),
+            "http://127.0.0.1:4400"
+        );
+        assert_eq!(
+            loopback_base("0.0.0.0:4400").unwrap(),
+            "http://127.0.0.1:4400"
+        );
+        assert_eq!(loopback_base("[::]:4400").unwrap(), "http://[::1]:4400");
+        assert_eq!(loopback_base("[::1]:9").unwrap(), "http://[::1]:9");
+        assert!(loopback_base("192.168.1.2:4400").is_err());
+        assert!(loopback_base("localhost").is_err());
+    }
+}

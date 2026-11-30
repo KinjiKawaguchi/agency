@@ -2,9 +2,14 @@
 use agency_core::config::HostedTeam;
 use agency_core::ports::TeamRuntime;
 use agency_proto::activity::{Activity, ActivityEvent};
+use agency_proto::agent_tools::{
+    AgentReply, AgentTalkReply, Ask, AskKind, Asked, TalkReplied, ASK_OP, REPLY_OP, TALK_REPLY_OP,
+};
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::RuntimeError;
-use agency_proto::view::{AnswerWith, EpicForecast, PersonStatus, Request, RequestKind};
+use agency_proto::view::{
+    AnswerWith, EpicForecast, PersonStatus, Request, RequestKind, RequestOption, ThreadMessage,
+};
 use agency_proto::{clock, EnvelopeKind, Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
 use async_trait::async_trait;
 use std::collections::BTreeMap;
@@ -60,6 +65,19 @@ pub struct MemoryRuntimeState {
     pub conversation: Vec<agency_proto::conversation::ConversationEntry>,
     /// The team's label its view gives; the team's id when `None`.
     pub label: Option<String>,
+    /// The requests agents filed with `ask`, shown in the view after the others, with their threads.
+    pub asked: Vec<Request>,
+    /// The answers given with `talkReply`, in order: the message, the agent, and the text.
+    pub talk_replies: Vec<(agency_proto::EnvelopeId, String, String)>,
+    /// Whether it answers 404 to `ask`, `reply` and `talkReply`, like a runtime that lists none of them.
+    pub takes_no_agent_ops: bool,
+    /// What the three answer instead, when set: a runtime's own refusal.
+    pub refuses_agent_op: Option<RuntimeError>,
+    /// Whether `talkReply` holds every answer back, as a runtime does with one that looks like a secret.
+    pub holds_talk_replies: bool,
+    /// Every `ask`, `reply` and `talkReply` it was run for, by op and agent, refused or not: what a test reads to
+    /// know the runtime was never run.
+    pub agent_calls: Vec<(String, String)>,
 }
 
 #[derive(Clone, Default)]
@@ -100,6 +118,57 @@ fn question(id: &str, title: &str, to: Option<&String>, at: &Timestamp) -> Reque
     }
 }
 
+/// The time every answer of the memory runtime carries.
+fn memory_time() -> Timestamp {
+    Timestamp::parse("2026-01-01T00:00:00Z").expect("a valid time")
+}
+
+/// Whether the agent ops are taken: a runtime that lists none answers 404, and a set refusal is answered instead.
+fn agent_op_allowed(state: &MemoryRuntimeState, op: &str) -> Result<(), RuntimeError> {
+    if state.takes_no_agent_ops {
+        return Err(agency_core::ports::not_offered(op));
+    }
+    match &state.refuses_agent_op {
+        Some(refusal) => Err(refusal.clone()),
+        None => Ok(()),
+    }
+}
+
+/// The request `ask` files, as the view shows it: for the team's owner when `to` is absent or `owner`.
+fn asked_request(id: &str, from: &str, ask: Ask) -> Request {
+    let options = ask
+        .options
+        .into_iter()
+        .map(|one| RequestOption {
+            key: one.key,
+            text: one.text,
+            is_recommended: one.is_recommended,
+            detail: one.detail,
+        })
+        .collect();
+    Request {
+        id: id.to_owned(),
+        kind: match ask.kind {
+            AskKind::Question => RequestKind::Question,
+            AskKind::Proposal => RequestKind::Proposal,
+        },
+        title: ask.title,
+        context: ask.context,
+        document: ask.document,
+        from: from.to_owned(),
+        to: ask.to.filter(|to| to != "owner"),
+        created_at: memory_time(),
+        issue: ask.issue,
+        blocks: ask.blocks,
+        options,
+        thread: None,
+        answer_with: AnswerWith {
+            kind: EnvelopeKind::Answer,
+            target: id.to_owned(),
+        },
+    }
+}
+
 fn pending_decision(item: &str, title: &str, to: Option<&String>, at: &Timestamp) -> Request {
     Request {
         id: format!("d-{item}"),
@@ -128,7 +197,10 @@ impl TeamRuntime for MemoryRuntime {
             .pending
             .iter()
             .map(|(item, title)| pending_decision(item, title, state.to.get(item), &at));
-        let requests = questions.chain(pending).collect();
+        let requests = questions
+            .chain(pending)
+            .chain(state.asked.iter().cloned())
+            .collect();
         Ok(TeamView {
             org: team.org.clone(),
             team: team.team.clone(),
@@ -160,6 +232,68 @@ impl TeamRuntime for MemoryRuntime {
             .prioritized
             .push((target.to_owned(), priority, by.clone()));
         Ok(())
+    }
+
+    async fn ask(&self, _team: &HostedTeam, from: &str, ask: Ask) -> Result<Asked, RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        state.agent_calls.push((ASK_OP.into(), from.into()));
+        agent_op_allowed(&state, ASK_OP)?;
+        let id = format!("a-{}", state.asked.len() + 1);
+        let request = asked_request(&id, from, ask);
+        state.asked.push(request);
+        Ok(Asked { id })
+    }
+
+    async fn reply(
+        &self,
+        _team: &HostedTeam,
+        from: &str,
+        reply: AgentReply,
+    ) -> Result<(), RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        state.agent_calls.push((REPLY_OP.into(), from.into()));
+        agent_op_allowed(&state, REPLY_OP)?;
+        let request = state
+            .asked
+            .iter_mut()
+            .find(|one| one.id == reply.request)
+            .ok_or_else(|| RuntimeError {
+                status: 404,
+                message: format!("no request {}", reply.request),
+            })?;
+        if request.from != from {
+            return Err(RuntimeError {
+                status: 403,
+                message: "not the participant's request".into(),
+            });
+        }
+        request
+            .thread
+            .get_or_insert_with(Vec::new)
+            .push(ThreadMessage {
+                from: from.to_owned(),
+                text: reply.text,
+                choice: None,
+                by: None,
+                at: memory_time(),
+            });
+        Ok(())
+    }
+
+    async fn talk_reply(
+        &self,
+        _team: &HostedTeam,
+        from: &str,
+        reply: AgentTalkReply,
+    ) -> Result<TalkReplied, RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        state.agent_calls.push((TALK_REPLY_OP.into(), from.into()));
+        agent_op_allowed(&state, TALK_REPLY_OP)?;
+        let held = state.holds_talk_replies;
+        state
+            .talk_replies
+            .push((reply.in_reply_to, from.to_owned(), reply.text));
+        Ok(TalkReplied { held })
     }
 
     async fn message(
