@@ -24,6 +24,9 @@ interface InboxListProps {
   items: readonly DeskItem[]
   selected: string | undefined
   onSelect: (key: string) => void
+  /** What narrows the inbox, kept by the page so that the open request can narrow it too (its team's tag). */
+  conditions: Conditions
+  onConditionsChange: (next: Conditions) => void
   /** Some team has not answered yet: what is told of them all is not known. */
   isLoading: boolean
   error: Error | null
@@ -68,10 +71,9 @@ export function InboxUnread({ error, onRetry }: { error: Error | null; onRetry: 
   return error === null ? <InboxSkeleton /> : <InboxFailed error={error} onRetry={onRetry} />
 }
 
-export function InboxList({ me, items, selected, onSelect, isLoading, error, onRetry }: InboxListProps) {
+export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, isLoading, error, onRetry }: InboxListProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
-  const [conditions, setConditions] = useState<Conditions>(NO_CONDITIONS)
   const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({})
   const isManyOrgs = me.orgs.length > 1
   const requests = useMemo(() => items.map((item) => requestEntryOf(me, item)), [me, items])
@@ -103,7 +105,7 @@ export function InboxList({ me, items, selected, onSelect, isLoading, error, onR
         {isFolded(kind) ? null : kind === 'sign' ? (
           <ul className="inbox-signs">
             {visibleSigns.map((entry) => (
-              <SignCard key={entry.key} entry={entry} query={conditions.query} isManyOrgs={isManyOrgs} />
+              <SignCard key={entry.key} entry={entry} isSelected={entry.key === selected} query={conditions.query} isManyOrgs={isManyOrgs} onSelect={() => onSelect(entry.key)} />
             ))}
           </ul>
         ) : cards(list, text.kinds[kind])}

@@ -59,7 +59,7 @@ describe('the app icon’s badge', () => {
     const native = installApp()
     renderApp()
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(() => expect(counts(native).at(-1)).toBe(2), { timeout: 5000 })
   })
 

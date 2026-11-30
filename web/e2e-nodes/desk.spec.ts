@@ -47,8 +47,8 @@ test('a request of the runtime is answered from the browser through the node, an
   await page.goto(`${node.url}/desk`)
   await expect(page.getByRole('heading', { level: 2, name: 'Which database should the app use?' })).toBeVisible()
   const paper = page.getByRole('article')
-  await paper.locator('label.choice').filter({ hasText: 'Postgres' }).click()
-  await paper.getByRole('button', { name: 'Answer with “Postgres”' }).click()
+  await paper.locator('label.inbox-option').filter({ hasText: 'Postgres' }).click()
+  await paper.getByRole('button', { name: 'Reply with “Postgres”' }).click()
 
   await expect.poll(() => node.recorded('decisions.jsonl'), { timeout: 20_000 }).toHaveLength(1)
   expect(node.recorded('decisions.jsonl')[0]).toMatchObject({ kind: 'answer', target: 'r-20261124-110000-a1b2', by: 'alice', payload: { choice: 'postgres' } })
