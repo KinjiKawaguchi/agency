@@ -86,10 +86,8 @@ function KeptRow({ entry, teamLabel }: { entry: OutboxEntry; teamLabel: string }
       </p>
       {isFailed ? (
         <>
-          <p className="decided-detail">
-            {text.failedNote}
-            {entry.reason === undefined ? '' : ` ${printable(entry.reason)}`}
-          </p>
+          {entry.reason === undefined ? null : <p className="decided-detail">{printable(entry.reason)}</p>}
+          <p className="decided-detail">{text.failedNote}</p>
           <div className="decided-acts">
             <button className="btn primary" type="button" aria-label={text.resendFor(title)} onClick={() => outbox.sendAgain(entry.id)}>
               {text.resend}
