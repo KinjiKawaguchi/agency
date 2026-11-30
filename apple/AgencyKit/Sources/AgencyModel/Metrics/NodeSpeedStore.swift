@@ -54,9 +54,11 @@ public final class NodeSpeedStore {
         await refresh()
     }
 
-    public func refresh() async {
+    /// Reads a period (the chosen one when none is named) without choosing it: the settings' row asks for the last day while the owner's choice on the evaluation
+    /// screen stays what it was.
+    public func refresh(days period: Int? = nil) async {
         guard !isHidden else { return }
-        let days = days
+        let days = period ?? days
         let outcome: NodeSpeedAnswer
         do {
             // The hours of a range of up to 7 days are asked for with their buckets, which is what the hourly trend draws from.

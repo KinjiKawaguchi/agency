@@ -57,6 +57,7 @@ struct ChartFocusGuardTests {
         ("Shared/Native/SettingsSheet.swift", "SettingsSpeed(nodeSpeed?.answers[1])", "the speed row says the median of the last day, from what the node answered for it"),
         ("Shared/Native/SettingsSheet.swift", "SettingsGroups.offering(speed: nodeSpeed)", "the speed row is the owner's: left out when the node refuses it, and when there is none (the rule is the model's)"),
         ("Shared/Native/SettingsSheet.swift", ".task { await readSpeed() }", "the node is asked for the speed once the settings open"),
+        ("Shared/Native/SettingsSheet.swift", "await nodeSpeed.refresh(days: 1)", "the last day is read for the row without choosing it: the evaluation's period stays the owner's"),
         ("Shared/Native/SettingsSheet.swift", "deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }", "the count of devices is said only once the list is read"),
         ("Shared/Native/SettingsSheet.swift", "Text(confirmation.isRequired ? Ja.Settings.confirmShown : Ja.Settings.confirmHidden)", "the confirmation's screen says what the switch does now"),
         ("Shared/Shell/ShellChrome.swift", "onOpenDevices: openDevices", "the settings' row of the browsers and apps opens the devices tab"),

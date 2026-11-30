@@ -49,7 +49,7 @@ struct SettingsSheet: View {
 
     private func readSpeed() async {
         guard let nodeSpeed else { return }
-        if nodeSpeed.days == 1 { await nodeSpeed.refresh() } else { await nodeSpeed.choose(days: 1) }
+        await nodeSpeed.refresh(days: 1)
     }
 
     private var values: SettingsValues {
