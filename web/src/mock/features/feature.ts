@@ -15,6 +15,10 @@ export interface ResolvedSettings {
   participants: boolean
   /** The owner's outcomes are served (`outcomes=1` or `AGENCY_MOCK_OUTCOMES=1`). */
   outcomes: boolean
+  /** The node has Web Push (`webPush=1` or `AGENCY_MOCK_WEBPUSH=1`). */
+  webPush: boolean
+  /** Every browser's push service has refused the last notice (`webPushFailing=1` or `AGENCY_MOCK_WEBPUSH_FAILING=1`). */
+  webPushFailing: boolean
 }
 
 /** What a feature needs from the node it is a feature of. */
@@ -29,12 +33,26 @@ export interface FeatureContext {
   teamView: (org: string, team: string) => TeamView | Response
   /** The body of the owner's write, or the answer that refuses it: the page's token and JSON. */
   readWrite: (request: Request) => Promise<Response | { body: unknown }>
+  /** The ids of the devices the account has, as they are when this is called. */
+  deviceIds: () => ReadonlySet<string>
+  /** Calls `listener` after a device of the account was removed, so that what a feature keeps of that device can go with it. */
+  onDeviceRemoved: (listener: () => void) => void
 }
 
 /** The answer of a feature that the node has: a request for one of its routes is answered, and a request for any other is left to the node (nothing). */
 export type Answer = (request: Request, url: URL, context: FeatureContext) => Response | undefined | Promise<Response | undefined>
 
-export interface MockFeature<Options extends object = object, Asked extends object = object> {
+/**
+ * What a feature that keeps something between requests gives back besides its answer: the part of that which the mock node hands to a test (what the node has kept of the reports
+ * it took, say). The node's own object holds these beside its own, so that no shared file names them.
+ */
+export interface Started<Api extends object = object> {
+  /** Nothing when the feature is off: what it hands to a test is still there, and the node is without its routes. */
+  answer: Answer | undefined
+  api: Api
+}
+
+export interface MockFeature<Options extends object = object, Asked extends object = object, Api extends object = object> {
   /**
    * The name the node lists in the `capabilities` of `GET /api/about` when it has the feature, as docs/compatibility.md names it. A feature that is not a
    * capability of the node (it serves the owner's numbers, or something the node does not serve yet) has none, and is never listed. A feature whose capability
@@ -45,9 +63,10 @@ export interface MockFeature<Options extends object = object, Asked extends obje
    * What the node has of the feature, by the options it was made with: nothing when it has not, and when it has, the feature's answer, with its options
    * already taken in. This is the one place the options are looked at: the answer given back never looks at them again. It is called once for a node, so a
    * feature that keeps something between requests (the numbers the owner entered) keeps it in the answer it returns. A feature without a capability may
-   * answer its routes while it is off, with what the node answers then (a refusal with its words).
+   * answer its routes while it is off, with what the node answers then (a refusal with its words). A feature that hands something to a test gives it with the answer
+   * (`Started`).
    */
-  select: (options: Options, context: FeatureContext) => Answer | undefined
+  select: (options: Options, context: FeatureContext) => Answer | Started<Api> | undefined
   /** Whether the path is one a hosted member is refused: the owner's. */
   isOwnerRoute: (pathname: string) => boolean
   /**

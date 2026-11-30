@@ -72,7 +72,7 @@ struct DevicesSnapshotTests {
 
     @Test("a very long label and org names wrap and never widen the screen")
     func longNames() throws {
-        let long = String(repeating: "とても長い名前の端末", count: 8) + UIFixtures.unbrokenID
+        let long = String(repeating: "とても長い名前のブラウザ", count: 8) + UIFixtures.unbrokenID
         let json = """
         {"orgs":[{"org":"acme","devices":[{"addedAt":"2026-11-24T12:00:00Z","id":"d-a652124afda7","label":"\(long)","publicKey":"k"}]}],
          "requests":[{"deviceId":"d-506ef1879d74","label":"\(long)","pairingCode":"506e-f187-9d74","publicKey":"q","requestedAt":"2026-11-24T12:00:00Z"}]}
