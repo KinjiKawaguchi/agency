@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.1.0...apple-v0.1.1) (2026-11-30)
+
+
+### Bug fixes
+
+* **apple:** fold done tickets and long groups on the tickets page ([#1052](https://github.com/KinjiKawaguchi/agency/issues/1052)) ([825ece3](https://github.com/KinjiKawaguchi/agency/commit/825ece34576b07f5b7665a4e12d455fd7b373f39))
+
 ## 0.1.0 (2026-11-29)
 
 
