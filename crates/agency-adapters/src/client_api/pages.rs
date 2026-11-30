@@ -8,6 +8,8 @@ use axum::response::{IntoResponse, Response};
 /// The attribute of `<meta name="agency-token">` that the web client's build leaves for the node to fill in.
 const TOKEN_PLACEHOLDER: &str = "content=\"__AGENCY_TOKEN__\"";
 const PAGE_POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+/// The page may use the microphone (voice input for a message) and no page embedded in it may.
+const PERMISSIONS_POLICY: &str = "microphone=(self)";
 const NOT_BUILT: &str = "<!doctype html><meta charset=\"utf-8\"><title>Agency</title><p>The web client is not built into this node. Run <code>npm run build</code> in <code>web/</code>, then rebuild the node.</p>";
 
 fn content_type(path: &str) -> &'static str {
@@ -34,6 +36,7 @@ pub(crate) fn page_response(content_type: &str, body: Body) -> Response {
         ("content-security-policy", PAGE_POLICY),
         ("x-content-type-options", "nosniff"),
         ("referrer-policy", "no-referrer"),
+        ("permissions-policy", PERMISSIONS_POLICY),
         ("cache-control", "no-store"),
     ] {
         headers.insert(
