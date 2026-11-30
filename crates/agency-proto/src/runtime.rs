@@ -55,8 +55,17 @@ impl RuntimeRequest {
 pub enum RuntimeCall {
     /// Answered with `Describe`.
     Describe,
-    /// Answered with `TeamView`.
-    View,
+    /// Answered with `TeamView`. With `teamTurn`, the view also lists the open requests whose turn is the team's
+    /// (`Request::waiting`); a runtime that does not know it lists the addressee's turn only, as before.
+    View {
+        #[serde(
+            default,
+            rename = "teamTurn",
+            skip_serializing_if = "std::ops::Not::not"
+        )]
+        #[ts(optional, as = "Option<bool>")]
+        team_turn: bool,
+    },
     /// Answered with `Decided`.
     Decide { decision: RuntimeDecision },
     /// Answered with `TokenUsage` over the last `days` days (1 to 90).

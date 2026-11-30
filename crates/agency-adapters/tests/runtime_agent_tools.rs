@@ -203,3 +203,27 @@ async fn the_view_kept_for_the_team_is_read_again_after_an_agent_writes() {
     until(5, || fake.read("calls").matches("view").count() == 2).await;
     assert_eq!(runtime.view(&team).await.unwrap().label, "after");
 }
+
+#[tokio::test]
+async fn the_view_is_asked_with_the_teams_turn_and_only_the_agents_tools_read_it() {
+    let fake = listing_agent_ops();
+    let mut view: Value = serde_json::from_str(SAMPLE).unwrap();
+    view["requests"][0]["waiting"] = json!("team");
+    view["requests"][1]["waiting"] = json!("owner");
+    fake.answer("view", &format!(r#"{{"result":{view}}}"#), 0);
+    let runtime = CommandRuntime::default();
+    let team = fake.team("app");
+
+    let all = runtime.view_with_team_turn(&team).await.unwrap();
+    let asked: Value = serde_json::from_str(&fake.read("last-view.json")).unwrap();
+    assert_eq!(asked["teamTurn"], true, "{asked}");
+    assert_eq!(all.requests.len(), 3);
+
+    let owners = runtime.view(&team).await.unwrap();
+    let ids: Vec<&str> = owners.requests.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [all.requests[1].id.as_str(), all.requests[2].id.as_str()],
+        "the request on the team's turn is left out, and one without `waiting` is the addressee's"
+    );
+}
