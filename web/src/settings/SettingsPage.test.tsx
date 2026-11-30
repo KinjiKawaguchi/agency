@@ -106,7 +106,10 @@ describe('the rows of the connections', () => {
     const row = await screen.findByRole('button', { name: /^Node response speed/ })
     await waitFor(() => expect(row).toHaveTextContent(/≤ \d/))
     await user.click(row)
-    expect(await screen.findByRole('heading', { level: 2, name: 'Response time of this node' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Node response speed' })).toBeInTheDocument()
+    // The row's heading is the only one: the section does not say its name again, and keeps the sentence about what a time means.
+    expect(screen.queryByRole('heading', { name: 'Response time of this node' })).not.toBeInTheDocument()
+    expect(screen.getByText(/the upper bound of the bucket the requests fell in/)).toBeInTheDocument()
   })
 
   it('leaves the speed row out for a viewer the node does not give the measurements to, without an alert', async () => {

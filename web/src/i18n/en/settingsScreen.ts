@@ -16,7 +16,6 @@ export const settingsScreen = {
     browsers: 'These browsers and apps can sign your decisions.',
     confirm: 'Whether a confirmation comes before a decision is signed.',
     node: 'Your own gateway. Everything with the team goes through it.',
-    speed: 'How fast the node answered, as it measured, and as the clients reported.',
     notices: 'What tells you that something is waiting for you.',
     look: 'How the app looks, in this browser.',
   },
