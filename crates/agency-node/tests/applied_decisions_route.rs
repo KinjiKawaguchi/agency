@@ -144,13 +144,11 @@ async fn a_limit_cuts_the_answer_says_there_is_more_and_after_gives_the_rest() {
 async fn only_the_owner_reads_it_and_only_for_a_team_this_node_runs() {
     let alice = alice_with_four_decisions().await;
 
-    let (status, answer) = read(&alice, CAROL, "").await;
-    assert_eq!(
-        status, 403,
-        "a hosted member (a guest) is refused: {answer}"
-    );
-    let (status, _) = read(&alice, "mallory@example.com", "").await;
-    assert_ne!(status, 200, "a sign-in that is no member is refused");
+    for email in [CAROL, "dave@example.com"] {
+        let (status, answer) = read(&alice, email, "").await;
+        assert_eq!(status, 403, "{email}: {answer}");
+        assert!(answer.get("entries").is_none(), "{email}: {answer}");
+    }
 
     for path in [
         "/api/orgs/acme/teams/other/applied-decisions",
