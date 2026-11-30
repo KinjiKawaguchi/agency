@@ -44,6 +44,17 @@ describe('the options of the running mock node, read from the query of a reset',
     }
   })
 
+  it('has the token use, the evaluation and its participants when the query or the shell asks for them, and not otherwise', () => {
+    for (const [name, env, option] of [['usage', 'AGENCY_MOCK_USAGE', 'usage'], ['evaluation', 'AGENCY_MOCK_EVALUATION', 'evaluation'], ['participants', 'AGENCY_MOCK_PARTICIPANTS', 'participants']] as const) {
+      expect(nodeOptions(new URLSearchParams(''))).not.toHaveProperty(option, true)
+      expect(nodeOptions(new URLSearchParams(`${name}=1`))).toHaveProperty(option, true)
+      vi.stubEnv(env, '1')
+      expect(nodeOptions(new URLSearchParams(''))).toHaveProperty(option, true)
+      expect(nodeOptions(new URLSearchParams(`${name}=0`))).not.toHaveProperty(option, true)
+      vi.stubEnv(env, '')
+    }
+  })
+
   it('fixes where the app team stands for the budget when asked, and has what the other features were asked for', () => {
     expect(nodeOptions(new URLSearchParams('evaluation=1&budgetState=over'))).toMatchObject({ budget: { app: { team: { state: 'over' } } } })
     expect(nodeOptions(new URLSearchParams('members=1&history=4'))).toMatchObject({ members: true, history: 4 })

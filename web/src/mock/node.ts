@@ -1,6 +1,5 @@
 // An in-memory stand-in for a home node's Client API. The same implementation serves the dev server
 // (through `vite/mock-node-plugin.ts`) and the component tests (through an injected `fetch`).
-import { STILL_READING } from '../api/stillReading.ts'
 import { metricsAnswer, type MetricsVariant } from './metrics'
 import { createMockTelemetry, type KeptSample } from './telemetry'
 import { createMockWebPush, idOf } from './webPush'
@@ -14,9 +13,8 @@ import { startFeatures, type FeatureOptions } from './features/index.ts'
 import { failure, json } from './features/feature.ts'
 import { answererView, isRefusedToGuest, type MockGuest } from './guest.ts'
 import type { MeWithGuest } from '../guest/provisional.ts'
-import { effortReport, withPlans } from './effort.ts'
-import { evaluationReport } from './evaluation.ts'
-import { earlierDecisions, fundingSources, MORE_ORGS, moreOrgDefinition, moreTeamViews, ORG_DEFINITION, siteTeamView, STALE_TEAM, UNREADABLE_TEAM, usageReport } from './fixtures.ts'
+import { withPlans } from './effort.ts'
+import { earlierDecisions, fundingSources, MORE_ORGS, moreOrgDefinition, moreTeamViews, ORG_DEFINITION, siteTeamView, STALE_TEAM, UNREADABLE_TEAM } from './fixtures.ts'
 
 /** What the mock node says approves a first device on its machine. */
 export const MOCK_DEVICE_COMMAND = '/usr/local/bin/agency --dir /var/agency device-add'
@@ -79,20 +77,6 @@ type MockNodeOptions = FeatureOptions & {
   moreOrgs?: boolean
   /** Makes the `site` team a stale copy that could not be refreshed for this reason. */
   siteError?: string
-  /** Serves token use. Off by default, as the real node does not serve it yet and answers 404. */
-  usage?: boolean
-  /** Makes only the token use calls fail with this status. */
-  usageFailsWith?: number
-  /** The evaluation answer carries each team's participants, as it does for the team's owner (left out for anyone else). */
-  participants?: boolean
-  /** Serves the evaluation numbers. Off by default, as the real node does not serve them yet and answers 404. */
-  evaluation?: boolean
-  /** Makes only the evaluation calls fail with this status. */
-  evaluationFailsWith?: number
-  /** A team the evaluation routes leave out, naming it in `unavailable` with a reason, as the node does for a team that cannot answer. */
-  evaluationUnavailableTeam?: string
-  /** With `evaluationUnavailableTeam`: the number of answers that list it as still being read from GitHub, as a node does while it reads for the first time; it answers with the team after them. */
-  evaluationStillReading?: number
   /** Devices the account already has in its org, so a test can decide without going through adding one. */
   devices?: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'>>
   /** The orgs that list the account's devices, where it is more than the one org (each lists the same devices). */
@@ -109,8 +93,6 @@ type MockNodeOptions = FeatureOptions & {
   refuseMessagesWith?: string
   /** True for a node that takes a priority decision (the capability `prioritize`): the envelope kind `prioritize` answers no request, and the log keeps it. Otherwise the node refuses the kind, as an older node does. */
   prioritize?: boolean
-  /** A node with the evaluation also serves where a team's tokens went by work type (`GET /api/orgs/{org}/effort`) and says so with the `effort` capability; `false` makes it a node without it: not listed, and the route answers 404. */
-  effort?: boolean
   /** True for a node with Web Push: it gives its key and keeps a subscription for each browser. Otherwise those routes answer 404, as a node without `webPush`. */
   webPush?: boolean
   /** With `webPush`: every browser's push service has refused the last notice it was sent. */
@@ -164,14 +146,13 @@ const MAX_LIMIT = 200
 /** The longest `title` and `choiceLabel` the node takes. */
 const MAX_NOTE = 200
 const ORG_PATH = /^\/api\/orgs\/([^/]+)$/
-const EVALUATION_PATH = /^\/api\/orgs\/([^/]+)\/(evaluation|effort)$/
-const TEAM_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/(view|usage|activity|envelopes)$/
+const TEAM_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/(view|envelopes)$/
 const MESSAGES_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/messages$/
 /** What the mock node says about itself: the capabilities it has by its options, as `testdata/about.sample.json` names them. */
-const aboutOf = (listed: readonly string[], options: { webPush?: boolean; pushDevice?: boolean; effort?: boolean; prioritize?: boolean }): About => ({
+const aboutOf = (listed: readonly string[], options: { webPush?: boolean; pushDevice?: boolean; prioritize?: boolean }): About => ({
   node: '0.4.0',
   contracts: { federation: [1], signedText: [1], runtime: [1], clientApi: { current: 1, oldest: 1 } },
-  capabilities: [...listed, ...(options.effort === true ? ['effort'] : []), ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : []), ...(options.prioritize === true ? ['prioritize'] : [])],
+  capabilities: [...listed, ...(options.webPush === true ? ['webPush'] : []), ...(options.pushDevice === true ? ['pushDevice'] : []), ...(options.prioritize === true ? ['prioritize'] : [])],
 })
 
 const DEVICES_PATH = '/api/devices'
@@ -188,7 +169,6 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   let received: readonly DecisionAnswer[] = []
   let isSignInExpired = false
   let writeToken = MOCK_TOKEN
-  let readsOfEvaluation = 0
   let accepted: readonly Signed<Envelope>[] = []
   let sentMessages: readonly Signed<Message>[] = []
   let pushTokenEntries: ReadonlyArray<PushToken> = []
@@ -312,33 +292,11 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     return views.get(teamKey(org, team)) ?? failure(404, 'No such team.')
   }
 
-  const handleTeam = async (request: Request, url: URL, [, org = '', team = '', action = '']: RegExpExecArray): Promise<Response> => {
+  const handleTeam = async (request: Request, [, org = '', team = '', action = '']: RegExpExecArray): Promise<Response> => {
     const view = teamView(org, team)
     if (view instanceof Response) return view
     if (request.method === 'GET' && action === 'view') return json(snapshotOf(view))
-    if (request.method === 'GET' && action === 'usage') {
-      if (options.usageFailsWith !== undefined) return failure(options.usageFailsWith, 'Token usage could not be read.')
-      if (options.usage !== true) return failure(404, 'Token usage is not available.')
-      const days = Number(url.searchParams.get('days') ?? 14)
-      return Number.isInteger(days) && days >= 1 && days <= 90 ? json(usageReport(view, days, now)) : failure(400, 'days must be between 1 and 90.')
-    }
     return request.method === 'POST' && action === 'envelopes' ? decideSigned(request, view) : failure(404, 'No such route.')
-  }
-
-  const handleEvaluation = (url: URL, org: string, route: string): Response => {
-    if (options.evaluationFailsWith !== undefined) return failure(options.evaluationFailsWith, 'The evaluation could not be read.')
-    if (options.evaluation !== true) return failure(404, 'The evaluation is not available.')
-    const known = me.orgs.find((one) => one.id === org)
-    if (known === undefined) return failure(404, 'No such organization.')
-    const days = Number(url.searchParams.get('days') ?? 14)
-    if (!Number.isInteger(days) || days < 1 || days > 90) return failure(400, 'days must be between 1 and 90.')
-    const all = known.teams.map((team) => team.id)
-    const stillReading = options.evaluationUnavailableTeam !== undefined && options.evaluationStillReading !== undefined && route === 'evaluation' && readsOfEvaluation++ < options.evaluationStillReading
-    const left = options.evaluationUnavailableTeam === undefined || (options.evaluationStillReading !== undefined && !stillReading) ? undefined : options.evaluationUnavailableTeam
-    const teams = all.filter((team) => team !== left)
-    if (route === 'effort' && options.effort === false) return failure(404, 'No such route.')
-    const report = route === 'effort' ? effortReport(org, teams, days, now) : evaluationReport(org, teams, days, now, options.participants === true)
-    return json(left !== undefined && all.includes(left) ? { ...report, unavailable: [{ team: left, reason: stillReading ? STILL_READING : 'Its node did not answer.' }] } : report)
   }
 
   /** The owner's measurements of the node itself: 1 to 30 days, and nothing for anyone else. */
@@ -396,7 +354,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   }
 
   // The features of the Client API, started once for this node: each looks at the options here and keeps what it needs between requests.
-  const features = startFeatures({ ...options, sentMessages: () => sentMessages }, { now, views: () => views, teamView, readWrite })
+  const features = startFeatures({ ...options, sentMessages: () => sentMessages }, { now, views: () => views, teamView, teamsOf: (org) => me.orgs.find((one) => one.id === org)?.teams.map((team) => team.id), readWrite })
 
   const claim = createMockClaim(options.claim)
 
@@ -407,7 +365,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     if (options.guest !== undefined && isRefusedToGuest(url.pathname)) return failure(403, 'Not for a hosted member.')
     if (request.method === 'GET' && url.pathname === '/api/me') return json({ ...me, orgs: me.orgs.map((org): OrgRef => (recoveries[org.id] === undefined ? org : { ...org, recovery: recoveries[org.id] })), ...(rootChanges.length === 0 ? {} : { rootChanges }) })
     if (request.method === 'GET' && url.pathname === '/api/session') return json({ writeToken, now: new Date().toISOString() } satisfies Session)
-    if (request.method === 'GET' && url.pathname === '/api/about') return json(aboutOf(features.capabilities, { ...options, effort: options.evaluation === true && options.effort !== false }))
+    if (request.method === 'GET' && url.pathname === '/api/about') return json(aboutOf(features.capabilities, options))
     if (request.method === 'GET' && url.pathname === DECISIONS_PATH) {
       if (options.decisionLogFailsWith !== undefined) return failure(options.decisionLogFailsWith, 'The decision log could not be read.')
       const limit = Number(url.searchParams.get('limit') ?? DEFAULT_LIMIT)
@@ -443,10 +401,8 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
       return orgMatch[1] === ORG_DEFINITION.org ? json({ ...ORG_DEFINITION, teams: withPlans(ORG_DEFINITION.teams) }) : failure(404, 'No such organization.')
     }
     if (request.method === 'GET' && url.pathname === '/api/metrics') return handleMetrics(url)
-    const evaluationMatch = EVALUATION_PATH.exec(url.pathname)
-    if (request.method === 'GET' && evaluationMatch) return handleEvaluation(url, evaluationMatch[1] ?? '', evaluationMatch[2] ?? '')
     const teamMatch = TEAM_PATH.exec(url.pathname)
-    return teamMatch ? handleTeam(request, url, teamMatch) : failure(404, 'No such route.')
+    return teamMatch ? handleTeam(request, teamMatch) : failure(404, 'No such route.')
   }
 
   return {
