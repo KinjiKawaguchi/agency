@@ -63,7 +63,10 @@ async fn fetch_view(
         .and_then(|()| fetched.check_talk())
         .and_then(|()| fetched.check_agent_parties())
         .map_err(|over| other(format!("sent an answer beyond the limits: {over}")))?;
-    let view = check_view(fetched.view, org, &place.id).map_err(other)?;
+    let (view, left_out) = check_view(fetched.view, org, &place.id).map_err(other)?;
+    for line in node.left_out_said().new_lines(org, &place.id, &left_out) {
+        node.journal().warn("explanation", &line);
+    }
     Ok(Fetched::Changed(
         Box::new(FederatedView {
             view,
