@@ -12,6 +12,9 @@ use agency_core::views::refresh;
 use agency_proto::org::{OrgDefinition, SignedOrg, TeamPlace};
 use agency_proto::{Kind, Role, Signed};
 use common::{alice, id, memory_runtime, node, Running};
+use std::net::TcpListener;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 /// An org of alice's whose root's node runs no team of it, so that no member's node has a team node to read it from.
 fn beta(alice: &Running) {
@@ -130,5 +133,74 @@ async fn a_version_ahead_that_the_root_did_not_sign_reads_nothing_from_the_root(
         version(&first),
         behind,
         "a version the root did not sign is no reason to read the root's node"
+    );
+}
+
+/// A listener in the place of the root's node that counts the connections made to it and closes each at once, as a
+/// root's node that is down would leave them unanswered.
+fn counting_root() -> (String, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let count = Arc::new(AtomicUsize::new(0));
+    let counted = count.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            counted.fetch_add(1, Ordering::SeqCst);
+            drop(stream);
+        }
+    });
+    (origin, count)
+}
+
+async fn post(member: &Running, doc: &SignedOrg) -> reqwest::StatusCode {
+    reqwest::Client::new()
+        .post(format!("{}/fed/v1/orgs/beta/definition", member.url()))
+        .json(doc)
+        .send()
+        .await
+        .unwrap()
+        .status()
+}
+
+#[tokio::test]
+async fn reposts_of_a_version_whose_catch_up_failed_read_the_root_once_a_wait() {
+    let (alice, _) = alice().await;
+    beta(&alice);
+    let first = joined_beta(&alice, "n0").await;
+    for name in ["n1", "n2"] {
+        joined_beta(&alice, name).await;
+    }
+    let latest = alice.node.store().load_org(&id("beta")).unwrap();
+    assert!(version(&first) + 1 < latest.body.version);
+    let (root, reads) = counting_root();
+    first
+        .node
+        .update_config(|config| {
+            for trusted in config
+                .trusted
+                .iter_mut()
+                .filter(|one| one.org == id("beta"))
+            {
+                trusted.root_node = Some(root.clone());
+            }
+        })
+        .unwrap();
+
+    assert_eq!(post(&first, &latest).await, 503, "the root's node is down");
+    let once = reads.load(Ordering::SeqCst);
+    assert!(once > 0, "the first post read the root's node");
+    assert_eq!(post(&first, &latest).await, 503, "try later, as before");
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        once,
+        "a repost within the wait reads nothing"
+    );
+    first.clock.advance(agency_proto::clock::Duration::seconds(
+        agency_core::node::CATCH_UP_WAIT_SECONDS,
+    ));
+    assert_eq!(post(&first, &latest).await, 503);
+    assert!(
+        reads.load(Ordering::SeqCst) > once,
+        "after the wait, the root's node is read again"
     );
 }

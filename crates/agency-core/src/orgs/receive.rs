@@ -236,7 +236,18 @@ pub fn read_versions(
 /// as `receive` refuses it.
 pub async fn receive_posted(node: &Node, doc: SignedOrg) -> Result<()> {
     if let Some(root_node) = root_to_catch_up_from(node, &doc) {
-        catch_up(node, &root_node, &doc.body.org, doc.body.version).await?;
+        let (org, target) = (&doc.body.org, doc.body.version);
+        // A catch-up that cannot progress (the root's node is down, or has nothing past this copy) is not read again
+        // for every repost: the sender is asked to try later, as it is while the root's node cannot be reached.
+        if node.is_catch_up_waiting(org, target) {
+            return Err(Error::new(
+                ErrorKind::Unavailable,
+                format!("catching up on {org} to version {target} failed a moment ago"),
+            ));
+        }
+        let caught = catch_up(node, &root_node, org, target).await;
+        node.note_catch_up(org, target, caught.is_err());
+        caught?;
     }
     receive(node, doc).await
 }
