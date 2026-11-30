@@ -31,9 +31,10 @@ const context: FeatureContext = {
   now,
   views: () => new Map([['acme/app', app]]),
   teamView: (org, team) => (org === 'acme' && team === 'app' ? app : failure(404, 'No such team.')),
+  teamsOf: (org) => (org === 'acme' ? ['app', 'site'] : undefined),
   readWrite: async () => failure(403, 'missing or wrong write token'),
 }
-const resolvedOff = { evaluation: false, activity: false, outcomes: false }
+const resolvedOff = { evaluation: false, activity: false, outcomes: false, usage: false, participants: false }
 const capabilitiesOf = (options: FeatureOptions): readonly string[] => startFeatures(options, context).capabilities
 const answerOf = (request: Request, options: FeatureOptions): Promise<Response | undefined> => startFeatures(options, context).answer(request, new URL(request.url))
 
@@ -91,6 +92,7 @@ describe('the features together', () => {
  */
 const WITHOUT_CAPABILITY = [
   { name: 'outcomes', options: { outcomes: true }, off: { status: 403, error: 'Only the owner reads these numbers.' }, fails: { outcomesFailWith: 503 }, path: '/api/orgs/acme/outcomes', asked: { outcomes: true }, query: [['outcomes', '1']] },
+  { name: 'usage', options: { usage: true }, off: { status: 404, error: 'Token usage is not available.' }, fails: { usageFailsWith: 503 }, path: '/api/orgs/acme/teams/app/usage', asked: { usage: true }, query: [['usage', '1']] },
   { name: 'activity', options: { activity: true }, off: { status: 404, error: 'The activity is not available.' }, fails: { activityFailsWith: 502 }, path: '/api/orgs/acme/teams/app/activity?since=2026-11-25T11:00:00Z', asked: { activity: true }, query: [['activity', '1']] },
 ] as const
 
@@ -152,6 +154,18 @@ describe('a feature that is added as one entry', () => {
     const node = registry.start({ lamp: true }, context)
     for (let request = 0; request < 3; request += 1) await node.answer(ask('/api/lamp'), new URL('http://mock.local/api/lamp'))
     expect(starts).toBe(1)
+  })
+})
+
+describe('the token use of a team, as the node reads it', () => {
+  it('refuses a team whose node has not been reached (503), and one that is not there (404 “No such team.”), before it looks at the route: whether it is on, off or failing', async () => {
+    const [org, team] = UNREADABLE_TEAM.split('/')
+    for (const [state, options] of [['on', { usage: true }], ['off', {}], ['failing', { usage: true, usageFailsWith: 502 }]] as const) {
+      const node = createMockNode({ ...options, moreOrgs: true, now })
+      expect((await node.handle(ask(`/api/orgs/${org}/teams/${team}/usage`))).status, `unreadable, ${state}`).toBe(503)
+      const missing = await node.handle(ask('/api/orgs/acme/teams/nobody/usage'))
+      expect([missing.status, await missing.json()], `not there, ${state}`).toEqual([404, { error: 'No such team.' }])
+    }
   })
 })
 
