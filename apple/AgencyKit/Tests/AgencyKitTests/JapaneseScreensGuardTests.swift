@@ -69,6 +69,29 @@ struct JapaneseScreensGuardTests {
         #expect(!widget.contains("ハーネス"))
     }
 
+    /// The owner ruled 端末 out (docs/glossary.md): a device is named by what it is, the browser or the app. No text a person reads says it: the wording files, the screens'
+    /// own strings, the localized strings and the permission texts in `project.yml`, where a sentence is written again and can drift from the strings file.
+    @Test("no text the app shows says 端末, a word the owner ruled out")
+    func noTanmatsuOnAScreen() throws {
+        var texts: [String: String] = [:]
+        let wording = Self.rootURL().appendingPathComponent("AgencyKit/Sources/AgencyModel/Wording")
+        for file in try FileManager.default.contentsOfDirectory(atPath: wording.path).filter({ $0.hasSuffix(".swift") }) {
+            texts["Wording/\(file)"] = TicketsScreenGuardTests.code(try String(contentsOf: wording.appendingPathComponent(file), encoding: .utf8))
+        }
+        texts["WidgetWording.swift"] = try Self.read("AgencyKit/Sources/AgencyWidget/WidgetWording.swift")
+        for path in ["Shared/ja.lproj/Localizable.strings", "Shared/ja.lproj/InfoPlist.strings", "project.yml"] {
+            texts[path] = try String(contentsOf: Self.rootURL().appendingPathComponent(path), encoding: .utf8)
+        }
+        let shared = Self.rootURL().appendingPathComponent("Shared")
+        for case let url as URL in FileManager.default.enumerator(at: shared, includingPropertiesForKeys: nil)! where url.pathExtension == "swift" {
+            texts["Shared/\(url.lastPathComponent)"] = TicketsScreenGuardTests.code(try String(contentsOf: url, encoding: .utf8))
+        }
+        #expect(texts.count > 30, "the scan reads the wording files, the screens and the strings")
+        for (name, text) in texts.sorted(by: { $0.key < $1.key }) {
+            #expect(!text.contains("端末"), Comment(rawValue: "\(name) says 端末"))
+        }
+    }
+
     @Test("the scan sees a missing line, an English line that came back, and ハーネス, and not a line in a comment")
     func scanSees() {
         let complete = Dictionary(grouping: Self.required, by: \.file).mapValues { $0.map(\.code).joined(separator: " ") }
