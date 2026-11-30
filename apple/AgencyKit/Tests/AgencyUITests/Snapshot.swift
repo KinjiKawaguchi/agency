@@ -36,11 +36,12 @@ enum Snapshot {
 
     /// Renders, writes the PNG when asked to, and returns the result.
     @discardableResult
-    static func capture<Content: View>(_ name: String, _ content: Content, scheme: ColorScheme = .light) -> Result {
-        let result = render(content, scheme: scheme)
+    static func capture<Content: View>(_ name: String, _ content: Content, scheme: ColorScheme = .light, width: CGFloat = phoneWidth) -> Result {
+        let result = render(content, scheme: scheme, width: width)
         if let directory = outputDirectory, !result.png.isEmpty {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try? result.png.write(to: directory.appendingPathComponent("\(name)-\(scheme == .dark ? "dark" : "light").png"))
+            let sized = width == phoneWidth ? name : "\(name)-\(Int(width))"
+            try? result.png.write(to: directory.appendingPathComponent("\(sized)-\(scheme == .dark ? "dark" : "light").png"))
         }
         return result
     }

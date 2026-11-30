@@ -6,6 +6,7 @@ extension Ja {
         public static func from(_ name: String, when: String) -> String { "\(name) から · \(when)" }
         public static func blocked(_ count: Int) -> String { "メンバー \(count) 人が、これが決まるまで先に進めません" }
         public static let you = "あなた"
+        public static let nothingOpen = "一覧から、1 件を開いてください。"
 
         // The box to decide
         public static let options = "選択肢"
