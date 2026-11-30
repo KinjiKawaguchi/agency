@@ -15,6 +15,16 @@ const withLaptop = (options: Parameters<typeof createTestNode>[0] = {}) =>
 const listedBy = async (node: ReturnType<typeof createTestNode>): Promise<Array<[string, string[]]>> =>
   (await createApiClient((request) => node.handle(request)).devices()).orgs.map((one) => [one.org, one.devices.map((device) => device.label)])
 
+/**
+ * Confirms the removal. The button is there, but disabled, until the account and the pairing code it names have been read (a click on it
+ * does nothing), so the click waits until it is enabled instead of racing those two reads.
+ */
+const confirmRemoval = async (user: ReturnType<typeof userEvent.setup>, scope: Pick<typeof screen, 'findByRole'> = screen): Promise<void> => {
+  const button = await scope.findByRole('button', { name: 'Remove this device' })
+  await waitFor(() => expect(button).toBeEnabled())
+  await user.click(button)
+}
+
 describe('removing one of the account’s devices', () => {
   it('asks first, naming the device by its label and its pairing code, and says it can never sign again', async () => {
     const user = userEvent.setup()
@@ -34,7 +44,7 @@ describe('removing one of the account’s devices', () => {
     renderApp({ path: '/devices', node, enrolled: true })
     const before = (await screen.findByLabelText('Pairing code of this device')).textContent
     await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
-    await user.click(await screen.findByRole('button', { name: 'Remove this device' }))
+    await confirmRemoval(user)
     expect(await screen.findByText('Work laptop is removed. It can never sign again.')).toBeInTheDocument()
     expect(await listedBy(node)).toEqual([['acme', ['Browser']]])
     // Another device's removal leaves this browser's own key alone.
@@ -62,7 +72,7 @@ describe('removing one of the account’s devices', () => {
     const orgs = (await listedBy(node)).map(([org]) => org)
     expect(orgs.length).toBeGreaterThan(1)
     expect(within(panel).getByText(`It is removed from ${orgs.join(', ')}.`)).toBeInTheDocument()
-    await user.click(within(panel).getByRole('button', { name: 'Remove this device' }))
+    await confirmRemoval(user, within(panel))
     await screen.findByText('Work laptop is removed. It can never sign again.')
     expect((await listedBy(node)).every(([, labels]) => !labels.includes('Work laptop'))).toBe(true)
   })
@@ -83,7 +93,7 @@ describe('removing one of the account’s devices', () => {
     renderApp({ path: '/devices', node, enrolled: true, keyStore: { load: testKeyStore().load, save: kept } })
     const before = (await screen.findByLabelText('Pairing code of this device')).textContent
     await user.click(await screen.findByRole('button', { name: 'Remove Browser' }))
-    await user.click(await screen.findByRole('button', { name: 'Remove this device' }))
+    await confirmRemoval(user)
     expect(await screen.findByText(/This device is removed\. This browser made a new key, which is not added yet/)).toBeInTheDocument()
     expect(await listedBy(node)).toEqual([['acme', ['Work laptop']]])
     expect(await screen.findByRole('button', { name: 'Add this device' })).toBeInTheDocument()
@@ -98,7 +108,7 @@ describe('removing one of the account’s devices', () => {
     renderApp({ path: '/devices', node, enrolled: true })
     const before = (await screen.findByLabelText('Pairing code of this device')).textContent
     await user.click(await screen.findByRole('button', { name: 'Remove Browser' }))
-    await user.click(await screen.findByRole('button', { name: 'Remove this device' }))
+    await confirmRemoval(user)
     await screen.findByText(/Removal sent here/)
     expect(screen.getByLabelText('Pairing code of this device').textContent).toBe(before)
     expect(screen.queryByRole('button', { name: 'Add this device' })).not.toBeInTheDocument()
@@ -116,7 +126,7 @@ describe('removing one of the account’s devices', () => {
     const node = withLaptop({ pendingRoot: true })
     renderApp({ path: '/devices', node, enrolled: true })
     await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
-    await user.click(await screen.findByRole('button', { name: 'Remove this device' }))
+    await confirmRemoval(user)
     expect(await screen.findByText(/Removal sent here; it takes effect once the root key’s node signs it: run agency root-sign there\./)).toBeInTheDocument()
     expect(screen.queryByText('Work laptop is removed. It can never sign again.')).not.toBeInTheDocument()
     expect(await listedBy(node)).toEqual([['acme', ['Browser', 'Work laptop']]])
@@ -132,7 +142,7 @@ describe('removing one of the account’s devices', () => {
     )
     renderApp({ path: '/devices', node, client: refusing, enrolled: true })
     await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
-    await user.click(await screen.findByRole('button', { name: 'Remove this device' }))
+    await confirmRemoval(user)
     expect(await screen.findByText('Could not remove the device: The root refused it.')).toBeInTheDocument()
     expect(await listedBy(node)).toEqual([['acme', ['Browser', 'Work laptop']]])
   })
@@ -155,7 +165,7 @@ describe('removing one of the account’s devices', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove Browser' }))
     const panel = await screen.findByRole('group', { name: 'Remove Browser?' })
     isReduced = true
-    await user.click(within(panel).getByRole('button', { name: 'Remove this device' }))
+    await confirmRemoval(user, within(panel))
     expect(await screen.findByText(/Could not remove the device: Browser is your only device in acme/)).toBeInTheDocument()
     expect(changes).toBe(0)
     expect(await listedBy(node)).toEqual([['acme', ['Browser', 'Work laptop']]])
@@ -176,7 +186,7 @@ describe('removing one of the account’s devices', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
     const panel = await screen.findByRole('group', { name: 'Remove Work laptop?' })
     isFull = true
-    await user.click(within(panel).getByRole('button', { name: 'Remove this device' }))
+    await confirmRemoval(user, within(panel))
     await screen.findByText('Work laptop is removed. It can never sign again.')
     expect((await listedBy(node)).every(([, labels]) => !labels.includes('Work laptop'))).toBe(true)
   })
@@ -220,7 +230,7 @@ describe('removing one of the account’s devices', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove Browser' }))
     const panel = await screen.findByRole('group', { name: 'Remove Browser?' })
     expect(await within(panel).findByText('1 decision is saved, not delivered. The ones made in this browser will be refused once it is removed.')).toBeInTheDocument()
-    await user.click(within(panel).getByRole('button', { name: 'Remove this device' }))
+    await confirmRemoval(user, within(panel))
     expect(await screen.findByText(/This device is removed\./)).toBeInTheDocument()
     expect(await listedBy(node)).toEqual([['acme', ['Work laptop']]])
   })
@@ -359,7 +369,7 @@ describe('removing one of the account’s devices', () => {
     })
     renderApp({ path: '/devices', node, client, enrolled: true })
     await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
-    await user.click(await screen.findByRole('button', { name: 'Remove this device' }))
+    await confirmRemoval(user)
     expect(await screen.findByText('Work laptop is removed from acme. It can never sign there again.')).toBeInTheDocument()
     expect(screen.queryByText('Work laptop is removed. It can never sign again.')).not.toBeInTheDocument()
     expect(await screen.findByText(/It is still listed in club/)).toBeInTheDocument()
