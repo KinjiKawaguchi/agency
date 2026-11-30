@@ -24,6 +24,8 @@ const READ_BELOW: &[&str] = &[
     "about",
     "account.key",
     "applied.json",
+    // the record of applied decisions, read in later_files
+    "audit",
     "cli-device.key",
     "config.json",
     // the lock that config.json is written under: an empty file, with nothing in it to read
