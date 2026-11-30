@@ -293,3 +293,66 @@ fn a_runtime_release_v0_4_0_wrote_with_its_version_is_read() {
     });
     assert_eq!(result, Ok(1));
 }
+
+/// The day file of v0.7.0's record of applied decisions, in a copy of its snapshot.
+fn audit_day(data: &Path) -> std::path::PathBuf {
+    data.join("audit/acme/app/2026-11-30.jsonl")
+}
+
+#[test]
+fn an_audit_line_the_node_cannot_read_fails() {
+    let error = damaged_in("v0.7.0", "alice", |data| {
+        let text = std::fs::read_to_string(audit_day(data)).unwrap();
+        let mut line: Value = serde_json::from_str(text.trim()).unwrap();
+        line["kind"] = Value::from(7);
+        std::fs::write(audit_day(data), format!("{line}\n")).unwrap();
+    })
+    .unwrap_err();
+    assert!(
+        error.contains("audit/acme/app holds 1 lines and the node reads 0"),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_audit_line_the_node_reads_differently_fails() {
+    let error = damaged_in("v0.7.0", "alice", |data| {
+        let text = std::fs::read_to_string(audit_day(data)).unwrap();
+        let mut line: Value = serde_json::from_str(text.trim()).unwrap();
+        line["a member the node does not know"] = Value::from(1);
+        std::fs::write(audit_day(data), format!("{line}\n")).unwrap();
+    })
+    .unwrap_err();
+    assert!(
+        error.contains(
+            "audit/acme/app holds 1 lines and the node reads 1, or reads them differently"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_earlier_day_of_the_record_is_read_with_the_newest() {
+    let decisions = damaged_in("v0.7.0", "alice", |data| {
+        let text = std::fs::read_to_string(audit_day(data)).unwrap();
+        let mut line: Value = serde_json::from_str(text.trim()).unwrap();
+        line["id"] = Value::from("9aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        line["appliedAt"] = Value::from("2026-11-29T08:00:00Z");
+        std::fs::write(
+            data.join("audit/acme/app/2026-11-29.jsonl"),
+            format!("{line}\n"),
+        )
+        .unwrap();
+    })
+    .unwrap();
+    assert_eq!(decisions, 1, "the decision log is the same as before");
+}
+
+#[test]
+fn a_file_in_the_record_that_is_not_a_day_fails() {
+    let error = damaged_in("v0.7.0", "alice", |data| {
+        std::fs::write(data.join("audit/acme/app/notes.txt"), "x").unwrap();
+    })
+    .unwrap_err();
+    assert!(error.contains("is not a day of the record"), "{error}");
+}
