@@ -6,7 +6,7 @@ import { createTestNode } from '../test/testDevice'
 const NATIVE = 'agencyNative'
 
 async function open() {
-  renderApp({ path: '/devices' })
+  renderApp({ path: '/settings?item=node' })
   return within(await screen.findByRole('region', { name: 'Home nodes' }))
 }
 
@@ -64,14 +64,14 @@ describe('home nodes on the devices screen', () => {
   it('shows nothing in the iPhone app, whose own switcher owns the nodes', async () => {
     Object.defineProperty(window, NATIVE, { value: { platform: 'ios', push: null }, configurable: true })
     window.localStorage.setItem('agency.homeNodes', JSON.stringify({ others: [{ label: 'Work', origin: 'https://work.example.com' }] }))
-    renderApp({ path: '/devices' })
-    await screen.findByRole('heading', { level: 1, name: 'Devices' })
+    renderApp({ path: '/settings?item=node' })
+    await screen.findByRole('heading', { level: 2, name: 'Home node' })
     expect(screen.queryByRole('region', { name: 'Home nodes' })).not.toBeInTheDocument()
     expect(document.querySelector('.node-chip')).toBeNull()
   })
 
   it('reads in Japanese', async () => {
-    renderApp({ path: '/devices', locale: 'ja' })
+    renderApp({ path: '/settings?item=node', locale: 'ja' })
     const card = within(await screen.findByRole('region', { name: 'ホームノード' }))
     expect(card.getByText('一覧に、ほかのホームノードはありません。')).toBeInTheDocument()
     expect(card.getByRole('button', { name: 'このホームノードを追加' })).toBeInTheDocument()
@@ -81,7 +81,7 @@ describe('home nodes on the devices screen', () => {
     const node = () => createTestNode({ homeNodes: [{ label: 'Work', url: 'https://work.example.com' }] })
 
     it('are listed as links without a way to remove them, said to come from the node’s configuration, and name this node in the app bar', async () => {
-      renderApp({ path: '/devices', node: node() })
+      renderApp({ path: '/settings?item=node', node: node() })
       const card = within(await screen.findByRole('region', { name: 'Home nodes' }))
       const link = await card.findByRole('link', { name: 'Work' })
       expect(link).toHaveAttribute('href', 'https://work.example.com')
@@ -93,7 +93,7 @@ describe('home nodes on the devices screen', () => {
 
     it('come before the ones the owner adds here, which can still be removed', async () => {
       const user = userEvent.setup()
-      renderApp({ path: '/devices', node: node() })
+      renderApp({ path: '/settings?item=node', node: node() })
       const card = within(await screen.findByRole('region', { name: 'Home nodes' }))
       await card.findByRole('link', { name: 'Work' })
       await user.type(card.getByLabelText('Name'), 'Lab')
@@ -107,7 +107,7 @@ describe('home nodes on the devices screen', () => {
 
     it('are listed once when the owner added the same one by hand', async () => {
       const user = userEvent.setup()
-      renderApp({ path: '/devices', node: node() })
+      renderApp({ path: '/settings?item=node', node: node() })
       const card = within(await screen.findByRole('region', { name: 'Home nodes' }))
       await card.findByRole('link', { name: 'Work' })
       await user.type(card.getByLabelText('Name'), 'My work')

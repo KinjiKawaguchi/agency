@@ -330,6 +330,7 @@ Add `oidc` to `~/.agency/config.json` (and no `access`), and restart the node:
   A `sub` taken from another application's token will not match: some providers give each application registration its own `sub` for the same person.
 - Guests (the members this node hosts) are named by an email, and only by one the token marks verified: `email_verified` is `true`, or the text `true`. A token with an email that is not marked so names no guest, and the log says that. A provider that sends no `email_verified` (some send none unless you turn it on) can sign the owner in by `sub`, but cannot admit a guest by email: turn the claim on at the provider, or the node's guests will not work with it. Any other token gets 403, and so does a request with none. Only the owner may write as the owner (decide, add devices).
 - As with Access, once `oidc` is set, `http://127.0.0.1:4400/` on the node's machine is for reading only: write through the public host name, signed in.
+- A gateway on the node's machine must pass the public host name on in `Host`. One that rewrites `Host` to `127.0.0.1:4400` or `localhost:4400` hands another machine's request to the node as a local one. The node refuses a request as local when it carries `Forwarded`, `X-Forwarded-*`, `Via` or `X-Real-IP`, but it cannot tell a gateway that sends none of them.
 - The iPhone app's own sign-in (`appId`) is Cloudflare Access's and is not available with `oidc`; use the web client in the browser.
 
 ### What the path must keep
@@ -491,6 +492,7 @@ To read a ChatGPT plan that you use through Codex, log in with ChatGPT (`codex l
 - `codexHome` names the `CODEX_HOME` of another login (default `~/.codex`). `command` is the path of `codex` when it is not on the `PATH` the node runs with.
 - The node starts `codex app-server` and asks it for the plan's rate limits (`account/rateLimits/read`). The 5-hour and the weekly window go to the usage file, as for Claude, on the same schedule.
 - Codex holds its own login, so the node reads no Codex token. Codex renews its login as it does for any run.
+- The answer names the plan's account by an id. The node keeps only its hash, as for a Claude login, so that another node can tell that two sources report the same account.
 - A login that uses an API key has no plan windows; the log says so. Codex marks `app-server` as experimental; this was checked with Codex CLI 0.151.
 
 ### Choosing the subscription for new sessions
@@ -882,7 +884,7 @@ An agent of a team on this node can ask you things, read your answers, and answe
 
   A request it files is in your inbox on the web and on the phone like any other.
 - **The harness.** The node makes the writes through the team's runtime, which must list `ask`, `reply` and `talkReply` in `describe`. Until it does, the tools say the harness does not take them yet.
-- **This machine only.** It calls the node over loopback, where every process of this machine is you, the node's owner. So `--as` names the agent and is not a password. The node keeps agents apart from each other's requests and messages, but it does not keep a process of this machine away from your own routes. Run here only agents you would let act as you.
+- **This machine only.** It calls the node over loopback, where every process of this machine is you, the node's owner. On a node behind Access or another sign-in, a process of this machine still writes nothing as you: it can act as an agent through these tools, and never as the owner. So `--as` names the agent and is not a password. The node keeps agents apart from each other's requests and messages, but it does not keep a process of this machine away from your own routes. Run here only agents you would let act as you.
 - **Not where local clients are refused.** A node with `"localClients": false` (see above) refuses `agency mcp`: the agents on such a machine wait for keys of their own, a later step.
 - The node must be running, and of a release that lists `agentTools`.
 

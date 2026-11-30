@@ -37,7 +37,7 @@ for (const view of [
   test(`says an earlier key is gone, in ${view.theme} at ${view.name} width, when the browser lost the key but not its other data`, async ({ page }) => {
     mkdirSync('e2e-screenshots', { recursive: true })
     await page.setViewportSize({ width: view.width, height: view.height })
-    await page.goto(`/devices?theme=${view.theme}`)
+    await page.goto(`/settings?item=browsers&theme=${view.theme}`)
     const first = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
     expect(first).toMatch(CODE)
     await expect(page.getByText(LOST)).toHaveCount(0)

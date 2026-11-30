@@ -7,7 +7,7 @@ use agency_node::mcp::{Agent, LoopbackNode, NodeCalls, Server};
 use agency_proto::Id;
 use anyhow::{bail, ensure, Context, Result};
 use clap::Args;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 /// Serves an agent's tools to its runtime over stdio, as an MCP server: ask the owner, read its requests, reply in
 /// their threads, close them once answered, read the directory, answer a message (agency#1167, agency#1186). Put it in
@@ -25,19 +25,21 @@ pub struct Mcp {
 }
 
 /// Where a client of this machine reaches a node that listens on `listen`: its loopback address for a node that
-/// listens on every address or on loopback, and no other, since only a loopback client is the node's owner.
+/// listens on every address or on loopback, and no other, since only a loopback client is admitted as local. An IPv6
+/// one is reached as `localhost`, since the node takes a local request only with the `Host` `127.0.0.1:<port>` or
+/// `localhost:<port>`.
 pub fn loopback_base(listen: &str) -> Result<String> {
     let at: SocketAddr = listen.parse().with_context(|| {
         format!("config.json listens on {listen}, which is not an address and a port")
     })?;
-    let ip = match at.ip() {
-        IpAddr::V4(ip) if ip.is_unspecified() || ip.is_loopback() => IpAddr::V4(Ipv4Addr::LOCALHOST),
-        IpAddr::V6(ip) if ip.is_unspecified() || ip.is_loopback() => IpAddr::V6(Ipv6Addr::LOCALHOST),
+    let host = match at.ip() {
+        IpAddr::V4(ip) if ip.is_unspecified() || ip.is_loopback() => Ipv4Addr::LOCALHOST.to_string(),
+        IpAddr::V6(ip) if ip.is_unspecified() || ip.is_loopback() => "localhost".to_owned(),
         other => bail!(
-            "the node listens on {other} only, not on loopback, so a client of this machine is not its owner there"
+            "the node listens on {other} only, not on loopback, so a client of this machine is not local there"
         ),
     };
-    Ok(format!("http://{}", SocketAddr::new(ip, at.port())))
+    Ok(format!("http://{host}:{}", at.port()))
 }
 
 pub async fn run(data: &DataDir, args: Mcp) -> Result<()> {
@@ -85,8 +87,8 @@ mod tests {
             loopback_base("0.0.0.0:4400").unwrap(),
             "http://127.0.0.1:4400"
         );
-        assert_eq!(loopback_base("[::]:4400").unwrap(), "http://[::1]:4400");
-        assert_eq!(loopback_base("[::1]:9").unwrap(), "http://[::1]:9");
+        assert_eq!(loopback_base("[::]:4400").unwrap(), "http://localhost:4400");
+        assert_eq!(loopback_base("[::1]:9").unwrap(), "http://localhost:9");
         assert!(loopback_base("192.168.1.2:4400").is_err());
         assert!(loopback_base("localhost").is_err());
     }

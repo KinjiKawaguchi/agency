@@ -3,18 +3,6 @@ import type { Around } from './around'
 import { inbox } from './inbox'
 
 export const desk = {
-  briefing: {
-    greeting: (name: string, when: string) => `For ${name} · ${when}`,
-    someoneWaiting: (count: number) => (count === 1 ? '1 participant is waiting for your answer.' : `${count} participants are waiting for your answer.`),
-    itemsOnDesk: (count: number) => (count === 1 ? 'There is 1 item on your desk.' : `There are ${count} items on your desk.`),
-    nothingToDecide: 'Nothing needs your decision right now.',
-    nextProposal: ['Start by approving ', '.'] satisfies Around,
-    nextQuestion: (drafter: string): Around => [`Start by answering ${drafter}’s question `, '.'],
-    nextPending: ['Start with ', '.'] satisfies Around,
-    peopleWorking: (working: number, total: number) => `${working} of ${total} participants are working.`,
-    allOnDesk: (count: number) => `${count} items on your desk in all.`,
-    seePeople: 'See participants and work',
-  },
   rootChanges: {
     label: 'Changes waiting for the root key',
     title: (count: number) => (count === 1 ? '1 change waits for the root key’s signature.' : `${count} changes wait for the root key’s signature.`),
@@ -39,22 +27,12 @@ export const desk = {
   },
   inbox,
   pile: {
-    label: 'Documents waiting',
-    empty: 'Nothing is waiting for you. New requests from your team show up here.',
     scope: {
       only: (label: string) => `Showing only ${label}.`,
       unheld: (team: string) => `You do not have the team “${team}”. Every team is shown.`,
       all: 'Show all teams',
     },
-    groups: {
-      proposal: 'Proposals for you to approve',
-      question: 'Questions for you',
-      pendingDecision: 'Pending decisions on the board',
-      others: 'Waiting on someone else',
-    },
-    kinds: { proposal: 'Proposal', question: 'Question', pendingDecision: 'Pending decision' },
     answerFor: (label: string) => `Answer for ${label}`,
-    blocking: (count: number) => (count === 1 ? '1 participant waiting' : `${count} participants waiting`),
     showMore: (count: number) => `Show ${count} more`,
   },
   tray: {
@@ -80,14 +58,9 @@ export const desk = {
     },
   },
   recent: {
-    head: 'Recently decided',
-    states: { applied: 'Applied', delivered: 'Delivered', queued: 'Saved, not delivered', refused: 'Refused' },
     chose: (choice: string) => `Chose “${choice}”.`,
     answeredFor: (label: string) => `Answered for ${label}.`,
-    queuedDetail: (attempts: number, retry: string | null) =>
-      `${attempts === 0 ? 'Not delivered yet.' : attempts === 1 ? 'Tried once.' : `Tried ${attempts} times.`} ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
     underMinute: 'in under a minute',
-    lastError: (reason: string) => `Last error: ${reason}`,
     refusedDetail: (reason: string) => `The team’s node refused it: ${reason}`,
     // A decision that sets a ticket's priority: it answers no request, so the log says what was set.
     priorityNames: { highest: 'Highest', high: 'High', medium: 'Medium', low: 'Low', deferred: 'Deferred' },
@@ -96,38 +69,9 @@ export const desk = {
     unavailable: (reason: string) => `Recent decisions could not be loaded: ${reason}`,
   },
   paper: {
-    types: { proposal: 'Proposal', question: 'Question', pendingDecision: 'Pending decision' },
-    team: (org: string, team: string) => `${org} / ${team}`,
-    stoppedBy: (names: string) => `${names} cannot continue until this is decided`,
-    stamps: {
-      drafted: 'Drafted',
-      approved: 'Approved',
-      answered: 'Answered',
-      label: (drafter: string, step: string, decider: string) => `Drafted by ${drafter}, ${step} by ${decider}`,
-    },
-    waitingOn: (name: string) => `Waiting for ${name} to decide. You can read it here but not answer it.`,
-    recommended: 'Drafter’s pick',
-    options: 'Options',
-    notePlaceholderWithOptions: 'Add conditions or notes (optional)',
-    notePlaceholderOpen: 'Write your answer',
-    noteLabelWithOptions: 'Notes (optional). With no option picked, they are sent as a comment.',
     noteLabelOpen: 'Your answer',
-    verbs: { proposal: 'Approve', question: 'Answer', pendingDecision: 'Send decision' },
-    verbsDone: { proposal: 'approved', question: 'answered', pendingDecision: 'sent a decision on' },
-    send: (verb: string) => verb,
-    sendComment: 'Send a comment',
-    commentDone: 'commented on',
-    sendWith: (verb: string, choice: string) => `${verb} with “${choice}”`,
-    sending: 'Sending…',
-    sealedNote: (name: string, done: string) => `${name} ${done} this. It is on its way to the drafter.`,
-    readDocument: (characters: string) => `Read the document (about ${characters} characters)`,
-    shortcutSend: 'to send',
-    shortcutPick: 'number keys pick an option',
     needAnswer: 'Pick an option or write an answer first.',
     needDecision: 'Write your decision first.',
-    sent: (drafter: string) => `Sent. ${drafter} will get it.`,
-    sentComment: (drafter: string) => `Comment sent. ${drafter} will get it. Nothing is decided yet.`,
-    queued: 'Saved. The team’s node is asleep, so it will be delivered when it wakes.',
     sendFailed: (reason: string) => `Could not send: ${reason}`,
     cannotSign: {
       prompt: 'Add this device to decide or comment. What you wrote is kept.',
@@ -135,6 +79,5 @@ export const desk = {
       unsupported: 'This browser cannot make the key that signs decisions. Open the page in a current Chrome, Safari, or Firefox, over HTTPS. What you wrote is kept.',
     },
     refused: (reason: string) => `The team’s node refused the decision: ${reason}`,
-    thread: (name: string, choice: string | null) => (choice === null ? name : `${name} chose “${choice}”`),
   },
 } as const

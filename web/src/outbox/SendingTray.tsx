@@ -56,7 +56,8 @@ function Entry({ entry }: { entry: OutboxEntry }) {
  */
 export function SendingTray() {
   const { t } = useI18n()
-  const { entries } = useOutbox()
+  // A decision on a request is told in the inbox, among the recent decisions, and not here: this is for what has no request to leave (a ticket's priority, a message).
+  const entries = useOutbox().entries.filter((entry) => entry.kind !== 'answer')
   if (entries.length === 0) return null
   const failed = entries.filter((entry) => entry.phase === 'failed')
   const hasMessages = entries.some((entry) => entry.kind === 'message')

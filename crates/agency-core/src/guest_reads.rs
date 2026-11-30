@@ -56,6 +56,7 @@ pub fn me(node: &Node, guest: &Guest) -> Result<Me> {
             is_root: false,
             teams,
             recovery: None,
+            recovery_key: None,
         }],
         funding: vec![],
         hides_titles: is_hiding_titles(node),

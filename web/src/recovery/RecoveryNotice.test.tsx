@@ -67,7 +67,7 @@ describe('a recovery of an org that waits', () => {
     const node = createMockNode({ recoveries: { acme: STARTED } })
     const { client, release } = heldNode(node, ['/api/me'])
     renderApp({ node, client, path: '/desk', enrolled: true })
-    expect(await screen.findByText('Loading…')).toBeInTheDocument()
+    expect(await screen.findByText('Reading the requests.')).toBeInTheDocument()
     expect(screen.queryByRole('alert', { name: /Recovery of an org/ })).not.toBeInTheDocument()
     release()
     expect(await notice()).toBeInTheDocument()

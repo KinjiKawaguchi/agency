@@ -66,6 +66,7 @@ mod push_team_nodes;
 pub mod read_auth;
 pub mod readings;
 pub mod recovery;
+pub mod recovery_key_state;
 pub mod reorganize;
 pub mod routes;
 pub mod seats;

@@ -21,6 +21,9 @@
       "id": "acme",
       "isRoot": true,
       "label": "Acme",
+      "recoveryKey": {
+        "isSet": false
+      },
       "teams": [
         {
           "id": "app",
