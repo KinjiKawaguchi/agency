@@ -55,3 +55,32 @@ export function InboxSkeleton() {
     </div>
   )
 }
+
+/**
+ * What stands where the open request will be while the teams are read: the shape of the real one (the tags, the title, who raised it, the box with its options, the words
+ * and the button, and the posts), with no word or number of it, since none has been given.
+ */
+export function InboxItemSkeleton() {
+  const { t } = useI18n()
+  return (
+    <div role="status" aria-busy="true" className="inbox-item inbox-item-shape">
+      <span className="sr-only">{t.desk.inbox.loading}</span>
+      <div className="inbox-item-tags">
+        <Bar width="64px" height={20} />
+        <Bar width="84px" height={20} />
+      </div>
+      <Bar width="68%" height={22} />
+      <Bar width="52%" height={13} />
+      <div className="inbox-box">
+        <Bar width="100%" height={48} />
+        <Bar width="100%" height={48} />
+        <Bar width="34%" height={12} />
+        <Bar width="100%" height={84} />
+        <Bar width="100%" height={46} />
+      </div>
+      <Bar width="100%" height={16} />
+      <Bar width="96%" height={16} />
+      <Bar width="58%" height={16} />
+    </div>
+  )
+}

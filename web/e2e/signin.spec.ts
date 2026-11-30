@@ -21,24 +21,25 @@ test('says the sign-in expired when the session ends, keeps the decision, and se
   await enrolBrowser(page, request, PAGE)
   await page.goto(`${PAGE}/desk`)
   const paper = page.getByRole('article')
-  await paper.locator('label.choice').filter({ hasText: 'Approve' }).click()
-  await paper.getByRole('textbox', { name: /^Notes/ }).fill('Start next week.')
+  await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
 
   // The access session ends: every call is now redirected to a login on another origin.
   expect((await request.post('/__mock/sign-in?expired=1')).status()).toBe(204)
-  await paper.getByRole('button', { name: 'Approve with “Approve”' }).click()
+  await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
 
   const banner = page.locator('.signin-notice')
   await expect(banner).toContainText('Your sign-in expired. Reload to sign in again.')
   await expect(page.getByText(/Could not reach the node/)).toHaveCount(0)
-  // The decision is kept, not lost: it waits in the tray while the sign-in is gone.
-  await expect(page.getByRole('region', { name: 'Sending decisions' })).toBeVisible()
+  // The decision is kept, not lost: it is among the recent decisions as made while the sign-in is gone.
+  await expect(page.getByRole('region', { name: 'Recent decisions' })).toContainText('Add a second frontend agent')
+  await expect(page.locator('li.decided.is-kept.is-failed')).toHaveCount(0)
 
   // The viewer signs in again: the node answers once more, the reload keeps the decision (kept in the browser), the notice is gone, and it is sent.
   expect((await request.post('/__mock/sign-in?expired=0')).status()).toBe(204)
   await banner.getByRole('button', { name: 'Reload' }).click()
   await expect(banner).toHaveCount(0)
-  // The mock node's own record says when it took the envelope; the tray empties after that, and not before.
+  // The mock node's own record says when it took the envelope; the browser stops keeping it after that, and not before.
   await decisionsTaken(page, request)
 })
 
@@ -46,8 +47,8 @@ test('does not show the sign-in notice, not even for a moment, when the session 
   await enrolBrowser(page, request, PAGE)
   await page.goto(`${PAGE}/desk`)
   const paper = page.getByRole('article')
-  await paper.locator('label.choice').filter({ hasText: 'Approve' }).click()
-  await paper.getByRole('textbox', { name: /^Notes/ }).fill('Start next week.')
+  await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
   // Told by the page itself, so that a notice that comes up for an instant cannot be missed between two looks.
   await page.evaluate(() => {
     ;(window as unknown as { __noticeSeen: boolean }).__noticeSeen = false
@@ -56,7 +57,7 @@ test('does not show the sign-in notice, not even for a moment, when the session 
     }).observe(document.body, { childList: true, subtree: true })
   })
   expect((await request.post('/__mock/sign-in?expired=1')).status()).toBe(204)
-  await paper.getByRole('button', { name: 'Approve with “Approve”' }).click()
+  await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
   // The call failed with no answer; a moment later the node answers again, before the page asks whether the sign-in holds.
   await page.waitForTimeout(200)
   expect((await request.post('/__mock/sign-in?expired=0')).status()).toBe(204)
@@ -71,8 +72,8 @@ test('does not show the sign-in notice when the connection is out for longer tha
   await enrolBrowser(page, request, PAGE)
   await page.goto(`${PAGE}/desk`)
   const paper = page.getByRole('article')
-  await paper.locator('label.choice').filter({ hasText: 'Approve' }).click()
-  await paper.getByRole('textbox', { name: /^Notes/ }).fill('Start next week.')
+  await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
   await page.evaluate(() => {
     ;(window as unknown as { __noticeSeen: boolean }).__noticeSeen = false
     new MutationObserver(() => {
@@ -82,7 +83,7 @@ test('does not show the sign-in notice when the connection is out for longer tha
   // Every call to the node fails as a lost connection does (a network error, no answer, no redirect), for three seconds:
   // longer than the page waits before it asks whether the sign-in holds, and that call fails too.
   await page.route('**/api/**', (route) => route.abort('connectionrefused'))
-  await paper.getByRole('button', { name: 'Approve with “Approve”' }).click()
+  await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
   await page.waitForTimeout(3000)
   await page.unroute('**/api/**')
   await page.waitForTimeout(1500)
@@ -118,7 +119,7 @@ for (const view of VIEWS) {
     mkdirSync('e2e-screenshots', { recursive: true })
     await page.setViewportSize({ width: view.width, height: view.height })
     await page.goto(`${PAGE}/desk?theme=${view.theme}`)
-    await expect(page.getByRole('article')).toBeVisible()
+    await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
     expect((await request.post('/__mock/sign-in?expired=1')).status()).toBe(204)
     await page.reload()
     await expect(page.locator('.signin-notice')).toBeVisible()

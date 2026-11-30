@@ -10,6 +10,7 @@ import { org } from './org'
 import { costs } from './costs'
 import { devices } from './devices'
 import { devicesPage } from './devicesPage'
+import { settingsScreen } from './settingsScreen'
 import { desk } from './desk'
 import { members } from './members'
 import { history } from './history'
@@ -39,6 +40,7 @@ export const en = {
   costs,
   devices,
   devicesPage,
+  settingsScreen,
   desk,
   members,
   history,

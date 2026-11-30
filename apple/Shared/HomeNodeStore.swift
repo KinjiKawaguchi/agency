@@ -90,6 +90,7 @@ enum HomeNodeSecrets {
             SecureEnclaveVault.logger.error("The device key could not be deleted when the node was forgotten: \("\(error)", privacy: .public)")
         }
         DraftDefaultsStorage.forget(host: host)
+        InboxSeenDefaultsStorage.forget(host: host)
         FileOutboxStorage.forget(host: host)
         FileMessageOutboxStorage.forget(host: host)
         TalkDraftDefaults.forget(host: host)

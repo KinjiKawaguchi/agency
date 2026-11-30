@@ -52,7 +52,7 @@ struct FailureWordsTests {
 
     @Test("a key that could not be made says why in Japanese, and with no reason from the system says so")
     func keyReasons() {
-        #expect(Ja.Failure.noSecureEnclave == "この端末には Secure Enclave がありません。")
+        #expect(Ja.Failure.noSecureEnclave == "この機種には Secure Enclave がありません。")
         #expect(Ja.Failure.keyProtectionNotSet("Face ID is off") == "鍵の保護を設定できませんでした: Face ID is off")
         #expect(hasJapanese(Ja.Failure.unknownReason))
     }

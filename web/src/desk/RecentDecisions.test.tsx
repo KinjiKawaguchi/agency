@@ -7,68 +7,60 @@ import { createTestNode, decideAsTestDevice } from '../test/testDevice'
 const recent = async () => within(await screen.findByRole('region', { name: /Recent decisions/ }))
 
 describe('recently decided', () => {
-  it('lists the earlier decisions under the pile, newest first, each with where it stands', async () => {
+  it('lists the earlier decisions under the pile, newest first, with a word only for the one the node refused', async () => {
     renderApp({ path: '/desk' })
     const list = await recent()
     const rows = list.getAllByRole('listitem')
-    expect(rows.map((row) => within(row).getByText(/^(Applied|Delivered|Saved, not delivered|Refused)$/).textContent)).toEqual(['Saved, not delivered', 'Refused', 'Applied', 'Delivered'])
+    expect(rows).toHaveLength(4)
     expect(rows[0]).toHaveTextContent('Which hosting plan should the landing page use?')
     expect(rows[0]).toHaveTextContent('Chose “Free plan”.')
     // A decision logged without a label falls back to the option's key.
     expect(rows[2]).toHaveTextContent('Chose “approve”.')
+    expect(list.getAllByText('Could not be sent')).toHaveLength(1)
+    expect(rows[1]).toHaveTextContent('Could not be sent')
+    for (const words of ['Applied', 'Delivered', 'Saved, not delivered', 'Not delivered yet', 'Tried ', 'Last error']) expect(list.queryByText(new RegExp(words))).not.toBeInTheDocument()
   })
 
-  it('says when a queued decision will be tried again, and what went wrong last time', async () => {
+  it('says nothing of a decision the node holds and has not delivered: no try, no wait, no error', async () => {
     renderApp()
-    const [queued] = (await recent()).getAllByRole('listitem')
-    expect(queued).toHaveTextContent('Tried 2 times. Next try in 6 minutes.')
-    expect(queued).toHaveTextContent('Last error: The team’s node did not answer.')
-  })
-
-  it.each([
-    ['is a few seconds away', 5.5 * 60_000, 'Tried 2 times. Next try in under a minute.'],
-    ['has passed', 7 * 60_000, 'Tried 2 times. Trying again now.'],
-  ])('says so when the next try %s', async (_when, later, expected) => {
-    const node = createTestNode()
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + later })
-    try {
-      renderApp({ node, enrolled: true })
-      const [queued] = (await recent()).getAllByRole('listitem')
-      expect(queued).toHaveTextContent(expected)
-    } finally {
-      vi.useRealTimers()
-    }
+    const [held] = (await recent()).getAllByRole('listitem')
+    expect(held).toHaveTextContent('Which hosting plan should the landing page use?')
+    expect(held).not.toHaveTextContent(/try|tried|error|delivered/i)
   })
 
   it('gives the reason a team’s node refused a decision', async () => {
     renderApp()
     const refused = (await recent()).getAllByRole('listitem')[1]
+    expect(refused).toHaveTextContent('Could not be sent')
     expect(refused).toHaveTextContent('The team’s node refused it: That request was already decided.')
+    // What the node refused has no button here: it is in the log, not kept by this browser.
+    expect(within(refused as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('adds a decision to the top as soon as it is sent, under the request’s own title', async () => {
+  it('adds a decision to the top as soon as it is sent, under the request’s own title, with no word of how far it has got', async () => {
     const user = userEvent.setup()
     renderApp({ earlierDecisions: false })
     await screen.findByRole('article')
     expect(screen.queryByRole('region', { name: /Recent decisions/ })).not.toBeInTheDocument()
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(async () => expect((await recent()).getAllByRole('listitem')).toHaveLength(1))
     const [added] = (await recent()).getAllByRole('listitem')
     expect(added).toHaveTextContent('Add a second frontend agent')
-    expect(added).toHaveTextContent('Applied')
     expect(added).toHaveTextContent('Chose “Approve”.')
+    expect(added).not.toHaveTextContent(/Applied|Delivered|Sending|Saved/)
   })
 
-  it('shows a decision the node queued as waiting to send, with when it will try again', async () => {
+  it('shows a decision the node queued as any other: nothing of the wait', async () => {
     const user = userEvent.setup()
     renderApp({ earlierDecisions: false, outcome: 'queued' })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
+    await waitFor(async () => expect((await recent()).getAllByRole('listitem')).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 150))
     const [added] = (await recent()).getAllByRole('listitem')
-    await waitFor(() => expect(added).toHaveTextContent('Saved, not delivered'))
-    expect(added).toHaveTextContent('Not delivered yet. Next try in 5 minutes.')
-    expect(added).not.toHaveTextContent('Last error')
+    expect(added).toHaveTextContent('Chose “Approve”.')
+    expect(added).not.toHaveTextContent(/delivered|Next try|Tried|Last error/i)
   })
 
   it('folds the older decisions behind a button', async () => {

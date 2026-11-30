@@ -1,12 +1,12 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
+import { decisionsTaken, enrolBrowser, resetNode, showFirstRequest, trackErrors } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const PROPOSAL = 'Add a second frontend agent'
 const NEXT = 'Drop support for the old export format?'
 const ENVELOPES = '**/api/orgs/*/teams/*/envelopes'
-const TRAY = 'Sending decisions'
+const KEPT_FAILED = 'li.decided.is-kept.is-failed'
 
 let errors: () => string[]
 
@@ -18,9 +18,10 @@ test.beforeEach(async ({ page, request }) => {
 
 async function approve(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/desk')
+  await showFirstRequest(page)
   const paper = page.getByRole('article')
-  await paper.locator('label.choice').filter({ hasText: 'Approve' }).click()
-  await paper.getByRole('button', { name: 'Approve with “Approve”' }).click()
+  await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
 }
 
 test('moves to the next request at once while a slow node has not answered, and the decision still arrives', async ({ page, request }) => {
@@ -33,10 +34,11 @@ test('moves to the next request at once while a slow node has not answered, and 
     await route.continue()
   })
   await approve(page)
-  // The node has not answered: the next request is open at once, the decided one is off the pile, and the tray says it is on its way.
+  // The node has not answered: the next request is open at once, the decided one is off the pile, and the decision is among the recent ones as made.
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(NEXT, { timeout: 2_000 })
   await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: TRAY })).toContainText('Sending…')
+  await expect(page.getByRole('region', { name: 'Recent decisions' })).toContainText(PROPOSAL)
+  await expect(page.getByText('Sending…')).toHaveCount(0)
   expect(((await (await request.get('/__mock/envelopes')).json()) as unknown[]).length).toBe(0)
   release()
   await decisionsTaken(page, request)
@@ -45,39 +47,41 @@ test('moves to the next request at once while a slow node has not answered, and 
   expect(errors()).toEqual([])
 })
 
-test('keeps a decision the node did not take, survives a reload, and sends the same one again by hand', async ({ page, request }) => {
+test('keeps a decision the node did not take, survives a reload, and sends the same one when the page is opened again', async ({ page, request }) => {
   await page.route(ENVELOPES, (route) => route.abort('connectionrefused'))
   await approve(page)
-  const tray = page.getByRole('region', { name: TRAY })
-  await expect(tray).toContainText('Not sent yet', { timeout: 10_000 })
-  // A reload loses nothing: the decision is kept in the browser and the request is still off the pile.
-  await page.reload()
-  await expect(tray).toBeVisible()
-  await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
+  // Nothing is said of a connection that was lost: the decision is among the recent ones as made, and kept in the browser.
+  await expect(page.getByRole('region', { name: 'Recent decisions' })).toContainText(PROPOSAL)
+  await expect.poll(() => page.evaluate(() => (JSON.parse(window.localStorage.getItem('agency.outbox') ?? '[]') as unknown[]).length)).toBe(1)
+  await expect(page.locator(KEPT_FAILED)).toHaveCount(0)
+  // A reload loses nothing: the request is still off the pile, and the same decision is tried again when the page is open.
   await page.unroute(ENVELOPES)
-  await tray.getByRole('button', { name: `Send again: ${PROPOSAL}` }).click()
+  await page.reload()
+  await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
   await decisionsTaken(page, request)
   const accepted = (await (await request.get('/__mock/envelopes')).json()) as Array<{ body: { id: string } }>
   expect(accepted).toHaveLength(1)
 })
 
 for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] as const) {
-  test(`shows a decision that failed in the tray, with its reason and what can be done, in ${theme} at ${width}px`, async ({ page }) => {
+  test(`shows a decision that failed among the recent decisions, with its reason and what can be done, in ${theme} at ${width}px`, async ({ page }) => {
     mkdirSync(DIRECTORY, { recursive: true })
     await page.setViewportSize({ width, height })
     await page.route(ENVELOPES, (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'the team’s node refused: That request is not open.' }) }))
     await page.goto(`/desk?theme=${theme}`)
+    await showFirstRequest(page)
     const paper = page.getByRole('article')
-    await paper.locator('label.choice').filter({ hasText: 'Approve' }).click()
-    await paper.getByRole('button', { name: 'Approve with “Approve”' }).click()
-    const tray = page.getByRole('region', { name: TRAY })
-    await expect(tray).toContainText('Not sent: the team’s node refused: That request is not open.')
-    await expect(tray.getByRole('button', { name: `Send again: ${PROPOSAL}` })).toBeVisible()
-    await expect(tray.getByRole('button', { name: `Discard: ${PROPOSAL}` })).toBeVisible()
+    await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+    await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
+    const failed = page.locator(KEPT_FAILED)
+    await expect(failed).toContainText('Could not be sent')
+    await expect(failed).toContainText('the team’s node refused: That request is not open.')
+    await expect(failed.getByRole('button', { name: `Send again: ${PROPOSAL}` })).toBeVisible()
+    await expect(failed.getByRole('button', { name: `Discard: ${PROPOSAL}` })).toBeVisible()
     await page.screenshot({ path: `${DIRECTORY}/tray-failed-${theme}-${width}.png`, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     // Discarding gives the request back to the pile.
-    await tray.getByRole('button', { name: `Discard: ${PROPOSAL}` }).click()
+    await failed.getByRole('button', { name: `Discard: ${PROPOSAL}` }).click()
     await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(1)
   })
 }

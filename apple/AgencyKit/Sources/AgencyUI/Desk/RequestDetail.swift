@@ -10,8 +10,8 @@ enum ReplyStatus: Equatable {
     case failed(String)
 }
 
-/// One request, open: what it says, its options, and the two things the owner can do with it:
-/// decide, or comment without deciding. The content only; `RequestDetailScreen` wires it to the store.
+/// One request, open: its heading, the box to decide, and its posts, the newest first with the drafter's first explanation at the bottom. The content
+/// only; `RequestDetailScreen` wires it to the store.
 struct RequestDetail: View {
     let item: DeskItem
     let draft: DeskDraft
@@ -23,59 +23,112 @@ struct RequestDetail: View {
     var isDeviceChecked = true
     /// Draws the note as plain text, for renderings that cannot draw an editable field.
     var isStatic = false
+    /// The box to decide is drawn here, above the posts; in the widest layout it has a column of its own and is left out.
+    var showsAnswer = true
+    /// Which older posts are shown from the start (a rendering shows them all).
+    var startsExpanded = false
     let onText: @MainActor @Sendable (String) -> Void
     let onPick: (String) -> Void
     let onDecide: () -> Void
     let onComment: () -> Void
+    /// Takes the screen to the first explanation.
+    var onJumpToFirst: () -> Void = {}
 
     @State private var showsDocument = false
-    @Environment(\.keyProtection) private var protection
+    @State private var isExpanded = false
+
+    /// The id of the first explanation, which the screen scrolls to.
+    static let firstPostID = "first-post"
+    /// The name of the scrolling space the screen gives, in which the box to decide tells where it is.
+    static let scrollSpace = "request-detail"
 
     private var request: Request { item.request }
-    private var hasOptions: Bool { !request.options.isEmpty }
-    private var controls: ReplyControls {
-        ReplyControls(item: item, draft: draft, isSending: status == .sending, isDeviceReady: isDeviceReady)
-    }
+    private var feed: PostFeed { PostFeed(item: item, isExpanded: isExpanded || startsExpanded) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             header
+            if showsAnswer {
+                AnswerSlot(
+                    item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic,
+                    onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment
+                )
+                .background(GeometryReader { box in Color.clear.preference(key: DecideBoxBottomKey.self, value: box.frame(in: .named(Self.scrollSpace)).maxY) })
+            }
+            posts
+        }
+    }
+
+    // MARK: Heading
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                if let heading = InboxKindGroups.heading(of: item) { Tag(text: heading) }
+                PlaceTag(text: Ja.Paper.team(org: item.org, team: item.team))
+            }
+            Text(request.title).font(.title2.bold()).multilineTextAlignment(.leading).wrapping()
+            Text(Ja.InboxItem.from(item.drafterName, when: Ago.text(from: request.createdAt.date, now: now)))
+                .font(.footnote).foregroundStyle(.secondary).wrapping()
             if !item.blockedPeople.isEmpty {
-                Text(Ja.Paper.stoppedBy(item.blockedPeople.map(\.label).joined(separator: "、")))
-                    .font(.footnote).foregroundStyle(Theme.warning).wrapping()
+                Text(Ja.InboxItem.blocked(item.blockedPeople.count)).font(.footnote).foregroundStyle(Theme.warning).wrapping()
             }
-            if !request.context.isEmpty {
-                Text(request.context).font(.body).wrapping()
-            }
-            if let document = request.document, !document.isEmpty {
-                documentSection(document)
-            }
-            if let thread = request.thread, !thread.isEmpty {
-                threadSection(thread)
-            }
-            if !item.isMine {
-                Text(Ja.Paper.waitingOn(item.deciderName ?? "—"))
-                    .font(.subheadline).foregroundStyle(.secondary).wrapping().card()
-            } else if !item.isAnswerableHere {
-                Text(Ja.Paper.cannotAnswerHere).font(.subheadline).foregroundStyle(.secondary).wrapping().card()
-            } else {
-                answerSection
+            if let line = InboxCardWords.answerLine(of: item) {
+                Text(line).font(.footnote.weight(.semibold)).wrapping()
             }
         }
     }
 
-    // MARK: Reading
+    // MARK: The posts
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Tag(text: Ja.Paper.type(request.kind))
-            Text(request.title).font(.title2.bold()).multilineTextAlignment(.leading).wrapping()
-            Text("\(Ja.Paper.team(org: item.org, team: item.team)) · \(Ja.Desk.drafter(item.drafterName)) · \(Ago.text(from: request.createdAt.date, now: now))")
-                .font(.footnote).foregroundStyle(.secondary).wrapping()
-            if let label = item.answersFor {
-                Text(Ja.Desk.answerFor(label)).font(.footnote.weight(.semibold)).wrapping()
+    private var posts: some View {
+        let feed = feed
+        return VStack(alignment: .leading, spacing: 10) {
+            if feed.hasJump {
+                Button(Ja.InboxItem.jumpToFirst, action: onJumpToFirst).buttonStyle(.plain).foregroundStyle(Color.accentColor).frame(maxWidth: .infinity)
             }
+            ForEach(feed.shown) { post($0) }
+            if feed.hiddenCount > 0 {
+                Button(Ja.InboxItem.showOlder(feed.hiddenCount)) { isExpanded = true }.buttonStyle(.bordered).frame(maxWidth: .infinity)
+            } else if feed.canFold {
+                Button(Ja.InboxItem.foldOlder) { isExpanded = false }.buttonStyle(.bordered).frame(maxWidth: .infinity)
+            }
+            firstPost(feed.first)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Ja.InboxItem.threadLabel)
+    }
+
+    private func who(_ name: String, at: Instant) -> some View {
+        HStack(spacing: 8) {
+            Text(name).font(.footnote.weight(.bold))
+            Text(Ago.text(from: at.date, now: now)).font(.footnote).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// A message after the first explanation: the same shape for the owner's and for the one who drafted it; the owner's is tinted.
+    private func post(_ post: Post) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            who(post.who, at: post.at)
+            if let choice = post.choice { Text(Ja.InboxItem.chose(choice)).font(.body).wrapping() }
+            if !post.text.isEmpty { Text(post.text).font(.body).wrapping() }
+        }
+        .padding(Theme.spacing)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(post.isFromViewer ? Color.accentColor.opacity(0.12) : Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The drafter's first explanation: what the request is about, and the document when it has one.
+    private func firstPost(_ post: Post) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            who(post.who, at: post.at)
+            if !post.text.isEmpty { Text(post.text).font(.body).wrapping() }
+            if let document = request.document, !document.isEmpty { documentSection(document) }
+        }
+        .card()
+        .id(Self.firstPostID)
     }
 
     private func documentSection(_ document: String) -> some View {
@@ -91,93 +144,6 @@ struct RequestDetail: View {
             }
             .buttonStyle(.plain)
             if showsDocument || isStatic { SafeMarkdownView(document: document) }
-        }
-        .card()
-    }
-
-    private func threadSection(_ thread: [ThreadMessage]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(Ja.Paper.earlierMessages).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            ForEach(Array(thread.enumerated()), id: \.offset) { index, message in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Ja.Paper.thread(name: item.threadAuthors.indices.contains(index) ? item.threadAuthors[index] : message.shownFrom, choice: message.choice)).font(.footnote.weight(.semibold)).wrapping()
-                    if !message.text.isEmpty { Text(message.text).font(.footnote).wrapping() }
-                }
-            }
-        }
-        .card()
-    }
-
-    // MARK: Answering
-
-    private var answerSection: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing) {
-            if hasOptions {
-                Text(Ja.Paper.options).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                ForEach(request.options, id: \.key) { option in
-                    OptionCard(option: option, isPicked: draft.optionKey == option.key, isEnabled: controls.canPick) { onPick(option.key) }
-                }
-            }
-            Text(hasOptions ? Ja.Paper.note : Ja.Paper.noteLabelOpen).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            note
-            if !isDeviceReady && isDeviceChecked {
-                Label(Ja.Device.heading, systemImage: "iphone.badge.exclamationmark").font(.footnote).foregroundStyle(Theme.warning).wrapping()
-            }
-            decideButton
-            if controls.showsComment { commentSection }
-            statusLine
-            Label(Ja.Key.confirmSend(protection), systemImage: Ja.Key.symbol(protection)).font(.caption).foregroundStyle(.secondary).wrapping()
-        }
-    }
-
-    @ViewBuilder
-    private var note: some View {
-        let placeholder = hasOptions ? Ja.Paper.notePlaceholderWithOptions : Ja.Paper.notePlaceholderOpen
-        if isStatic {
-            Text(draft.text.isEmpty ? placeholder : draft.text)
-                .font(.body).foregroundStyle(draft.text.isEmpty ? .secondary : .primary).wrapping().card()
-        } else {
-            TextField(placeholder, text: Binding(get: { draft.text }, set: { onText($0) }), axis: .vertical)
-                .lineLimit(3...10)
-                .disabled(!controls.canPick)
-                .padding(Theme.spacing)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
-                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
-        }
-    }
-
-    private var decideButton: some View {
-        Button(action: onDecide) {
-            Text(controls.decideLabel).font(.headline).multilineTextAlignment(.center).lineLimit(6).wrapping().frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .disabled(!controls.canDecide)
-    }
-
-    private var commentSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button(action: onComment) {
-                Text(Ja.Paper.sendComment).font(.headline).multilineTextAlignment(.center).lineLimit(3).wrapping().frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .disabled(!controls.canComment)
-            Text(Ja.Paper.commentExplain(request.kind)).font(.footnote).foregroundStyle(.secondary).wrapping()
-        }
-        .padding(.top, 4)
-    }
-
-    @ViewBuilder
-    private var statusLine: some View {
-        switch status {
-        case .idle:
-            EmptyView()
-        case .sending:
-            HStack(spacing: 8) { ProgressView(); Text(Ja.Paper.sending).font(.footnote) }
-        case .failed(let reason):
-            Label(Ja.Paper.sendFailed(reason), systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote).foregroundStyle(Theme.danger).wrapping()
         }
     }
 }

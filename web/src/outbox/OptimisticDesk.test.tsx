@@ -4,19 +4,26 @@ import { createApiClient } from '../api/client'
 import { loadDrafts, draftOf } from '../desk/drafts'
 import type { createMockNode } from '../mock/node'
 import { pile } from '../test/pile'
-import { renderApp } from '../test/render'
+import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { OUTBOX_STORAGE_KEY, loadOutbox } from './storage'
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'
 const PENDING = 'Drop support for the old export format?'
-const TRAY = 'Sending decisions'
+const RECENT = 'Recent decisions'
 const ENVELOPES = /\/envelopes$/
 
 const isEnvelope = (request: Request): boolean => request.method === 'POST' && ENVELOPES.test(new URL(request.url, 'http://mock.local').pathname)
 const json = (status: number, body: unknown, headers: Record<string, string> = {}): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
-const tray = () => screen.queryByRole('region', { name: TRAY })
+/** The recent decisions, where a decision of this browser is told from the moment it is made: nothing of how far it has got, and only one that cannot go is said. */
+const recent = () => screen.queryByRole('region', { name: RECENT })
+const rowOf = (title: string): HTMLElement | undefined => within(recent() ?? document.body).queryAllByRole('listitem').find((row) => row.textContent?.includes(title))
+/** The row of a decision of this browser that cannot go (the log has a refused decision of its own among the earlier ones). */
+const failedRow = (): HTMLElement | undefined => within(recent() ?? document.body).queryAllByRole('listitem').find((row) => row.classList.contains('is-kept') && row.classList.contains('is-failed'))
+const noStateWords = (): void => {
+  for (const words of ['Sending…', 'Sending decisions', 'Not sent yet', 'Saved, not delivered', 'Delivered', 'Applied']) expect(screen.queryByText(new RegExp(words)), words).not.toBeInTheDocument()
+}
 
 /** A client for a mock node whose decisions are answered as the test says, and counted: `answer(attempt, request)` gives a response, or rejects for a lost connection. */
 function clientWith(node: ReturnType<typeof createMockNode>, answer: (attempt: number, request: Request) => Promise<Response | undefined> | Response | undefined) {
@@ -33,11 +40,11 @@ function clientWith(node: ReturnType<typeof createMockNode>, answer: (attempt: n
 
 async function approve(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-  await user.click(screen.getByRole('button', { name: 'Approve with “Approve”' }))
+  await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 }
 
 describe('deciding without waiting for the node', () => {
-  it('opens the next request at once, with the decided one off the pile, while the node has not answered', async () => {
+  it('opens the next request at once, and tells the decision among the recent ones with nothing of how far it has got', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     let release: () => void = () => undefined
@@ -50,15 +57,20 @@ describe('deciding without waiting for the node', () => {
     })
     renderApp({ node, client, enrolled: true })
     await approve(user)
-    // The node has not answered: the next request is open, the decided one is not on the pile, and the tray says it is on its way.
+    // The node has not answered: the next request is open, the decided one is not on the pile, and the decision is in the recent ones, as any other is.
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: TRAY })).getByText('Sending…')).toBeInTheDocument()
+    await waitFor(() => expect(rowOf(PROPOSAL)).toBeDefined())
+    expect(rowOf(PROPOSAL)).toHaveTextContent('Chose “Approve”.')
+    expect(failedRow()).toBeUndefined()
+    noStateWords()
     expect(node.decisions()).toHaveLength(0)
     release()
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    await waitFor(() => expect(tray()).not.toBeInTheDocument())
+    await waitFor(() => expect(loadOutbox()).toEqual([]))
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
+    await waitFor(() => expect(rowOf(PROPOSAL)).toBeDefined())
+    noStateWords()
   })
 
   it('keeps the signed decision in the browser, so that a reload resumes it with the same envelope id', async () => {
@@ -80,67 +92,86 @@ describe('deciding without waiting for the node', () => {
     await waitFor(() => expect(loadOutbox()).toEqual([]))
   })
 
-  it('tries again by itself after a lost connection, with the same envelope, and the node keeps it once', async () => {
+  it('says nothing of a connection that was lost: the decision waits for the next try by itself, and is told as made', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
-    const { client, bodies } = clientWith(node, (attempt) => (attempt === 1 ? Promise.reject(new TypeError('Failed to fetch')) : undefined))
+    const { client } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
     renderApp({ node, client, enrolled: true })
     await approve(user)
-    expect(await screen.findByText(/Not sent yet\. Next try in under a minute\./)).toBeInTheDocument()
-    expect(screen.getByText('Failed to fetch')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: `Send again: ${PROPOSAL}` }))
-    await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    await waitFor(() => expect(tray()).not.toBeInTheDocument())
-    const ids = bodies.map((body) => (body as { envelope: { body: { id: string } } }).envelope.body.id)
-    expect(ids).toHaveLength(2)
-    expect(new Set(ids).size).toBe(1)
+    await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('retrying'))
+    await waitFor(() => expect(rowOf(PROPOSAL)).toBeDefined())
+    expect(rowOf(PROPOSAL)).toHaveTextContent('Chose “Approve”.')
+    expect(failedRow()).toBeUndefined()
+    noStateWords()
+    expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument()
+    expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
 
-  it('stops for a refusal that will not change, with the node’s words, and gives the request back with what was written when it is discarded', async () => {
+  it('stops for a refusal that will not change: its row says it could not be sent, with the node’s words, and gives the request back with what was written when it is discarded', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client } = clientWith(node, () => json(409, { error: 'the team’s node refused: That request is not open.' }))
     renderApp({ node, client, enrolled: true })
     await user.click(await screen.findByRole('radio', { name: /Reject/ }))
-    await user.type(screen.getByRole('textbox', { name: /^Notes/ }), 'Not now.')
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
-    const region = await screen.findByRole('region', { name: TRAY })
-    expect(await within(region).findByText('Not sent: the team’s node refused: That request is not open.')).toBeInTheDocument()
-    // The request stays off the pile while the failure is in the tray.
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not now.')
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
+    await waitFor(() => expect(failedRow()).toBeDefined())
+    const row = failedRow() as HTMLElement
+    expect(row).toHaveTextContent('Could not be sent')
+    expect(row).toHaveTextContent('the team’s node refused: That request is not open.')
+    expect(row).toHaveTextContent('Discarding it puts the request back in the list, with what you wrote.')
+    // The request stays off the pile while the failure is in the row.
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
     expect(loadOutbox()).toHaveLength(1)
-    await user.click(within(region).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
-    await waitFor(() => expect(tray()).not.toBeInTheDocument())
+    await user.click(within(row).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    await waitFor(() => expect(failedRow()).toBeUndefined())
     expect(loadOutbox()).toEqual([])
     expect(await pile.findByText(PROPOSAL)).toBeInTheDocument()
     await user.click(await pile.findByText(PROPOSAL))
     expect(await screen.findByRole('radio', { name: /Reject/ })).toBeChecked()
-    expect(screen.getByRole('textbox', { name: /^Notes/ })).toHaveValue('Not now.')
+    expect(screen.getByRole('textbox', { name: /^Comment/ })).toHaveValue('Not now.')
     expect(node.decisions()).toHaveLength(0)
   })
 
-  it('takes a 2xx as the node having it, whether it says queued or applied, and does not bring the request back while the node holds it queued', async () => {
+  it('sends a failed decision again, the same envelope, from the button of its row, and the row is told as made once the node has it', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode()
+    const { client, bodies } = clientWith(node, (attempt) => (attempt === 1 ? json(409, { error: 'the team’s node refused: Try again later.' }) : undefined))
+    renderApp({ node, client, enrolled: true })
+    await approve(user)
+    await waitFor(() => expect(failedRow()).toBeDefined())
+    await user.click(within(failedRow() as HTMLElement).getByRole('button', { name: `Send again: ${PROPOSAL}` }))
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    await waitFor(() => expect(failedRow()).toBeUndefined())
+    const ids = bodies.map((body) => (body as { envelope: { body: { id: string } } }).envelope.body.id)
+    expect(ids).toHaveLength(2)
+    expect(new Set(ids).size).toBe(1)
+  })
+
+  it('takes a 2xx as the node having it, whether it says queued or applied, and says nothing of a decision the node holds', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ outcome: 'queued' })
     renderApp({ node, enrolled: true })
     await approve(user)
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    await waitFor(() => expect(tray()).not.toBeInTheDocument())
-    // The node's log says it is queued, and the request is not on the pile.
-    expect((await screen.findAllByText('Saved, not delivered')).length).toBeGreaterThan(0)
+    await waitFor(() => expect(loadOutbox()).toEqual([]))
+    // The node's log says it is queued: the screen does not, and the request is not on the pile.
+    await waitFor(() => expect(rowOf(PROPOSAL)).toBeDefined())
+    noStateWords()
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
 
-  it('tries again after a busy node at the time the node asked for, and not sooner', async () => {
+  it('tries again after a busy node at the time the node asked for, and not sooner, with nothing said of the wait', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client, seen } = clientWith(node, (attempt) => (attempt === 1 ? json(503, { error: 'the node cannot keep it' }, { 'retry-after': '90' }) : undefined))
     renderApp({ node, client, enrolled: true })
     await approve(user)
-    const waiting = await screen.findByText(/Not sent yet\. Next try /)
-    // Asked to wait 90 seconds: not "in under a minute", which is the page's own first wait.
-    expect(waiting).toHaveTextContent(/Next try in [12] minutes?\./)
-    expect(waiting).not.toHaveTextContent('under a minute')
+    await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('retrying'))
+    // Asked to wait 90 seconds: not the page's own first wait of 5.
+    expect(Date.parse(loadOutbox()[0]?.nextAt ?? '') - Date.now()).toBeGreaterThan(80_000)
+    expect(failedRow()).toBeUndefined()
+    noStateWords()
     expect(seen).toHaveLength(1)
   })
 
@@ -152,7 +183,7 @@ describe('deciding without waiting for the node', () => {
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     const before = document.title
     await approve(user)
-    await screen.findByRole('region', { name: TRAY })
+    await waitFor(() => expect(failedRow()).toBeDefined())
     await waitFor(() => expect(document.title).not.toBe(before))
     await user.click(screen.getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await waitFor(() => expect(document.title).toBe(before))
@@ -164,10 +195,61 @@ describe('deciding without waiting for the node', () => {
     const { client } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
     renderApp({ node, client, enrolled: true })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.type(screen.getByRole('textbox', { name: /^Notes/ }), 'Go.')
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
-    await screen.findByRole('region', { name: TRAY })
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Go.')
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
+    await waitFor(() => expect(loadOutbox()).toHaveLength(1))
     expect(draftOf(loadDrafts(), 'acme:app:r-20261124-113000-c3d4')).toEqual({ text: '', choice: null })
+  })
+
+  it('signs once when the button is pressed twice, and holds up nothing while it is signed', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp({ node: createTestNode(), enrolled: true })
+    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    const decide = screen.getByRole('button', { name: 'Decide with “Approve”' })
+    // Nothing is greyed or re-worded for the moment of signing.
+    expect(decide).toBeEnabled()
+    expect(screen.getByRole('radio', { name: /Reject/ })).toBeEnabled()
+    expect(screen.getByRole('textbox', { name: /^Comment/ })).toBeEnabled()
+    await user.dblClick(decide)
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(node.decisions()).toHaveLength(1)
+  })
+
+  it('tells a decision once while this browser still keeps it and the node’s log already has it', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode()
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    // The node has the decision, and its answer has not come back: the log lists it while the browser still keeps it.
+    const { client } = clientWith(node, async (_attempt, request) => {
+      const answered = await node.handle(request)
+      await held
+      return answered
+    })
+    renderApp({ node, client, enrolled: true })
+    await approve(user)
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(loadOutbox()).toHaveLength(1)
+    await refreshQueries()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(within(recent() ?? document.body).queryAllByRole('listitem').filter((row) => row.textContent?.includes(PROPOSAL))).toHaveLength(1)
+    release()
+  })
+
+  it('keeps a decision that could not be sent in sight, whatever narrows the list', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode()
+    const { client } = clientWith(node, () => json(409, { error: 'the team’s node refused: That request is not open.' }))
+    renderApp({ node, client, enrolled: true })
+    await approve(user)
+    await waitFor(() => expect(failedRow()).toBeDefined())
+    await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'zzzz')
+    expect(failedRow()).toBeDefined()
+    await user.click(screen.getByRole('button', { name: 'Questions' }))
+    expect(failedRow()).toBeDefined()
   })
 
   it('opens the request after the one decided, not the first of the pile: deciding the second opens the third', async () => {
@@ -177,7 +259,7 @@ describe('deciding without waiting for the node', () => {
     await user.click(await pile.findByText(PENDING))
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Drop it.')
-    await user.click(screen.getByRole('button', { name: 'Send decision' }))
+    await user.click(screen.getByRole('button', { name: 'Decide' }))
     expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
   })
 
@@ -202,11 +284,12 @@ describe('deciding without waiting for the node', () => {
     renderApp({ node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    await waitFor(() => expect(tray()).not.toBeInTheDocument())
-    expect((await screen.findAllByText('Saved, not delivered')).length).toBeGreaterThan(0)
+    await waitFor(() => expect(loadOutbox()).toEqual([]))
+    await waitFor(() => expect(rowOf(PROPOSAL)).toBeDefined())
     // The view lists the request again, and the log says it is queued: it stays off the pile and out of the count.
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
+    noStateWords()
   })
 
   it('leaves the decided request out of every count: the team card of the Overview, not only the desk', async () => {
@@ -223,12 +306,12 @@ describe('deciding without waiting for the node', () => {
     expect(before).toBeGreaterThan(0)
     await user.click(screen.getByRole('link', { name: /Decisions/ }))
     await approve(user)
-    await screen.findByRole('region', { name: TRAY })
+    await waitFor(() => expect(loadOutbox()).toHaveLength(1))
     await user.click(screen.getByRole('link', { name: /Overview/ }))
     await waitFor(async () => expect(await waiting()).toBe(before - 1))
   })
 
-  it('takes the entry out of the tray the moment the node has it, while what the node says of it is still being read', async () => {
+  it('tells the decision once when the node has it, while what the node says of it is still being read', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     let release: () => void = () => undefined
@@ -244,8 +327,9 @@ describe('deciding without waiting for the node', () => {
     renderApp({ node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    await waitFor(() => expect(tray()).not.toBeInTheDocument())
+    await waitFor(() => expect(loadOutbox()).toEqual([]))
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
+    await waitFor(() => expect(within(recent() ?? document.body).queryAllByRole('listitem').filter((row) => row.textContent?.includes(PROPOSAL))).toHaveLength(1))
     release()
   })
 
@@ -265,4 +349,3 @@ describe('deciding without waiting for the node', () => {
     await waitFor(() => expect(loadOutbox()).toEqual([]))
   })
 })
-

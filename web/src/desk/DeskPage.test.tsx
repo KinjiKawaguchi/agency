@@ -54,7 +54,7 @@ describe('decision desk', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Inbox' })).toBeInTheDocument()
     const paper = screen.getByRole('article')
     expect(within(paper).getByRole('heading', { level: 2 })).toHaveTextContent(PROPOSAL)
-    expect(within(paper).getByRole('group', { name: 'Drafted by Lead, Approved by Alice' })).toBeInTheDocument()
+    expect(within(paper).getByText(/^From Lead/)).toBeInTheDocument()
   })
 
   it('groups the pile and lists a request for someone else apart', async () => {
@@ -67,8 +67,8 @@ describe('decision desk', () => {
     const user = userEvent.setup()
     const { node } = renderApp()
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.type(screen.getByRole('textbox', { name: /^Notes/ }), 'Start next week.')
-    await user.click(screen.getByRole('button', { name: 'Approve with “Approve”' }))
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
+    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
@@ -80,8 +80,9 @@ describe('decision desk', () => {
   it('sends text with no option picked as a comment, which decides nothing', async () => {
     const user = userEvent.setup()
     const { node } = renderApp()
-    await user.type(await screen.findByLabelText(/^Notes/), 'Can we start in December instead?')
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    await user.type(await screen.findByLabelText(/^Comment/), 'Can we start in December instead?')
+    // The decision needs an option; the words alone go as a comment, which is the other button.
+    expect(screen.getByRole('button', { name: 'Decide' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Send a comment' }))
 
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
@@ -95,32 +96,33 @@ describe('decision desk', () => {
   it('reads as a decision again once an option is picked, and as the plain verb while nothing is written', async () => {
     const user = userEvent.setup()
     renderApp()
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
-    await user.type(screen.getByLabelText(/^Notes/), 'Soon.')
+    expect(await screen.findByRole('button', { name: 'Decide' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/^Comment/), 'Soon.')
     expect(screen.getByRole('button', { name: 'Send a comment' })).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: /Approve/ }))
-    expect(screen.getByRole('button', { name: 'Approve with “Approve”' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Decide with “Approve”' })).toBeInTheDocument()
   })
 
   it('calls text on a question with options a comment too, and a question without options answers with it', async () => {
     const user = userEvent.setup()
     renderApp()
     await user.click(await screen.findByRole('option', { name: new RegExp(QUESTION) }))
-    expect(screen.getByRole('button', { name: 'Answer' })).toBeInTheDocument()
-    await user.type(screen.getByLabelText(/^Notes/), 'Depends on the budget.')
-    expect(screen.getByRole('button', { name: 'Send a comment' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reply' })).toBeDisabled()
+    await user.type(screen.getByLabelText(/^Reply \(/), 'Depends on the budget.')
+    // A question is replied to with words or with an option: there is no second button for a comment.
+    expect(screen.getByRole('button', { name: 'Reply' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Send a comment' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('option', { name: new RegExp(PENDING) }))
     // This one has no options, so there is nothing to pick: what is written is the answer.
     await user.type(screen.getByLabelText('Your answer'), 'Later.')
-    expect(screen.getByRole('button', { name: 'Send decision' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Decide' })).toBeEnabled()
   })
 
   it('names the box above it, not only inside it', async () => {
     renderApp()
-    const box = await screen.findByRole('textbox', { name: /^Notes/ })
+    const box = await screen.findByRole('textbox', { name: /^Comment/ })
     const label = document.querySelector(`label[for="${box.id}"]`)
-    expect(label).toHaveTextContent('Notes (optional). With no option picked, they are sent as a comment.')
-    expect(box).toHaveAttribute('placeholder', 'Add conditions or notes (optional)')
+    expect(label).toHaveTextContent('Comment (optional). A question goes here too. Sent without a decision, it reaches Lead and waits for a reply. Written with a decision, it is a note.')
   })
 
   it('answers a pending decision as a judgement on its work item', async () => {
@@ -128,7 +130,7 @@ describe('decision desk', () => {
     const { node } = renderApp()
     await user.click(await screen.findByRole('option', { name: new RegExp(PENDING) }))
     await user.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Drop it in the next release.')
-    await user.click(screen.getByRole('button', { name: 'Send decision' }))
+    await user.click(screen.getByRole('button', { name: 'Decide' }))
     await waitFor(() =>
       expect(node.decisions()).toEqual([{ org: 'acme', team: 'app', answerWith: { kind: 'judge', target: 'app#14' }, title: PENDING, text: 'Drop it in the next release.' }]),
     )
@@ -138,7 +140,7 @@ describe('decision desk', () => {
     const user = userEvent.setup()
     renderApp()
     await user.click(await screen.findByRole('radio', { name: /Reject/ }))
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     // The answer is signed before the page lets go of the document, so it is waited for: a check right after the click raced
     // the signing on a busy machine.
     await waitFor(() => expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument())
@@ -171,8 +173,8 @@ describe('decision desk', () => {
   it('does not treat keys typed into the note as shortcuts', async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.type(await screen.findByRole('textbox', { name: /^Notes/ }), 'j2k')
-    expect(screen.getByRole('textbox', { name: /^Notes/ })).toHaveValue('j2k')
+    await user.type(await screen.findByRole('textbox', { name: /^Comment/ }), 'j2k')
+    expect(screen.getByRole('textbox', { name: /^Comment/ })).toHaveValue('j2k')
     expect(screen.getByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Reject/ })).not.toBeChecked()
   })
@@ -180,8 +182,13 @@ describe('decision desk', () => {
   it('refuses to send an empty answer', async () => {
     const user = userEvent.setup()
     const { node } = renderApp()
-    await user.click(await screen.findByRole('button', { name: 'Approve' }))
-    expect(await screen.findByText('Pick an option or write an answer first.')).toBeInTheDocument()
+    // Nothing is picked or written: the button to decide is off, and says what is needed.
+    const decide = await screen.findByRole('button', { name: 'Decide' })
+    expect(decide).toBeDisabled()
+    expect(screen.getByText('To decide, choose an option.')).toBeInTheDocument()
+    await user.click(decide)
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await new Promise((resolve) => setTimeout(resolve, 100))
     expect(node.decisions()).toEqual([])
   })
 
@@ -191,8 +198,8 @@ describe('decision desk', () => {
     window.sessionStorage.setItem('agency.drafts', JSON.stringify([['acme:app:r-20261124-120000-e5f6', { text: 'Include them.', choice: 'yes' }]]))
     const { node } = renderApp({ view: withRequestFor('frontend') })
     await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
-    expect(screen.getByText(/Waiting for Frontend to decide/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Answer' })).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Waiting for Frontend’s reply/)).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Reply' })).not.toBeInTheDocument()
     await user.keyboard('1')
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     await new Promise((resolve) => setTimeout(resolve, 200))
@@ -200,18 +207,19 @@ describe('decision desk', () => {
     expect(screen.queryByText(/Sent\./)).not.toBeInTheDocument()
   })
 
-  it('keeps a decision the node refused in the tray, and discarding it gives back the request and what was chosen', async () => {
+  it('keeps a decision the node refused among the recent decisions, and discarding it gives back the request and what was chosen', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     renderApp({ node, enrolled: true })
     await user.click(await screen.findByRole('radio', { name: /Reject/ }))
     // Answer the request behind the viewer's back, so the node no longer has it.
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
-    // The request is off the pile and the failure is in the tray with the node's words; discarding gives it back with what was chosen.
-    const tray = await screen.findByRole('region', { name: 'Sending decisions' })
-    expect(await within(tray).findByText('Not sent: That request is not open.')).toBeInTheDocument()
-    await user.click(within(tray).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
+    // The request is off the pile and the failure is a row of the recent decisions with the node's words; discarding gives it back with what was chosen.
+    const recent = await screen.findByRole('region', { name: 'Recent decisions' })
+    expect(await within(recent).findByText(/That request is not open\./)).toBeInTheDocument()
+    expect(recent.querySelector('.is-kept.is-failed')).toHaveTextContent('Could not be sent')
+    await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await user.click(await pile.findByText(PROPOSAL))
     expect(await screen.findByRole('radio', { name: /Reject/ })).toBeChecked()
   })
@@ -231,22 +239,22 @@ describe('decision desk', () => {
     const user = userEvent.setup()
     const { node } = renderApp({ outcome: 'queued' })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
-    // The node took it (queued): the tray is empty and the request stays off the pile while the node's log says it is queued.
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
+    // The node took it (queued): nothing of that is said, and the request stays off the pile while the node's log says it is queued.
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending decisions' })).not.toBeInTheDocument())
-    expect((await screen.findAllByText('Saved, not delivered')).length).toBeGreaterThan(0)
+    expect(await within(await screen.findByRole('region', { name: 'Recent decisions' })).findByText(PROPOSAL)).toBeInTheDocument()
+    expect(screen.queryByText('Saved, not delivered')).not.toBeInTheDocument()
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
 
-  it('keeps a refused decision in the tray with the node’s words, and gives the draft back when it is discarded', async () => {
+  it('keeps a refused decision among the recent decisions with the node’s words, and gives the draft back when it is discarded', async () => {
     const user = userEvent.setup()
     renderApp({ refuseDecisionsWith: 'The decision has expired.' })
     await user.click(await screen.findByRole('radio', { name: /Reject/ }))
-    await user.click(screen.getByRole('button', { name: /^Approve with/ }))
-    const tray = await screen.findByRole('region', { name: 'Sending decisions' })
-    expect(await within(tray).findByText('Not sent: The decision has expired.')).toBeInTheDocument()
-    await user.click(within(tray).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
+    const recent = await screen.findByRole('region', { name: 'Recent decisions' })
+    expect(await within(recent).findByText(/The decision has expired\./)).toBeInTheDocument()
+    await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await user.click(await pile.findByText(PROPOSAL))
     expect(await screen.findByRole('radio', { name: /Reject/ })).toBeChecked()
   })
@@ -276,6 +284,6 @@ describe('decision desk', () => {
     const user = userEvent.setup()
     renderApp()
     await user.click(await screen.findByRole('option', { name: new RegExp(PENDING) }))
-    expect(screen.getByRole('group', { name: 'Drafted by board, Answered by Alice' })).toBeInTheDocument()
+    expect(screen.getByRole('article')).toHaveTextContent('From board')
   })
 })

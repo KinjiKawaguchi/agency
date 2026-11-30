@@ -42,13 +42,13 @@ for (const [theme, viewport] of [['light', VIEWPORTS[0]], ['dark', VIEWPORTS[1]]
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     await enrolBrowser(page, request)
     // A second browser profile is another device, with its own key, and it asks to be added.
-    const phoneContext = await browser.newContext({ baseURL: page.url().replace(/\/devices.*$/, '') })
+    const phoneContext = await browser.newContext({ baseURL: page.url().replace(/\/(devices|settings).*$/, '') })
     try {
       const phone = await phoneContext.newPage()
       await phone.goto('/devices')
       await phone.getByRole('button', { name: 'Add this device' }).click()
       await expect(phone.getByText(/Waiting for you to approve this device/)).toBeVisible()
-      await page.goto(`/devices?theme=${theme}`)
+      await page.goto(`/settings?item=browsers&theme=${theme}`)
       await page.getByRole('button', { name: 'The codes match: approve it' }).click()
       const message = page.getByText('Approved here; it takes effect once the root key’s node signs it: run agency root-sign there.')
       await expect(message).toBeVisible()

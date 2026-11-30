@@ -4,7 +4,7 @@ import { personOf } from '../../people/viewer'
 import { printable } from '../../shared/printable'
 import { hitOf } from './conditions'
 import type { RequestEntry, SignEntry } from './entries'
-import { placeOf } from './entries'
+import { deciderOf, placeOf } from './entries'
 import { Marked } from './Marked'
 
 interface RequestCardProps {
@@ -37,9 +37,10 @@ export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSe
   const { t, fmt } = useI18n()
   const text = t.desk.inbox
   const { request } = entry.item
+  const decider = deciderOf(entry.item)
   const hit = hitOf(entry, query, (from) => personOf(entry.item.view, from)?.label ?? printable(from))
   const parts = [
-    { id: 'from', node: entry.isMine ? <FromName sentence={text.card.from /* shown-ok(passed): the page's own sentence; the name in it is drawn through `Marked`, from a label made printable */} name={entry.raisedBy} query={query} /> : entry.item.decider === undefined ? text.card.othersLineUnnamed : text.card.othersLine(entry.item.decider.label), className: undefined },
+    { id: 'from', node: entry.isMine ? <FromName sentence={text.card.from /* shown-ok(passed): the page's own sentence; the name in it is drawn through `Marked`, from a label made printable */} name={entry.raisedBy} query={query} /> : decider === undefined ? text.card.othersLineUnnamed : text.card.othersLine(decider), className: undefined },
     ...(entry.item.relayedFor === undefined ? [] : [{ id: 'for', node: t.desk.pile.answerFor(entry.item.relayedFor), className: 'pile-for' }]),
     ...(entry.isMine && entry.waiting > 0 ? [{ id: 'waiting', node: text.card.waiting(entry.waiting), className: undefined }] : []),
     ...(entry.posts > 1 ? [{ id: 'posts', node: text.card.posts(entry.posts), className: undefined }] : []),
@@ -80,21 +81,23 @@ export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSe
 }
 
 /** A change that waits for the root key's signature: it is told with the command that signs it, as it cannot be signed in a browser. */
-export function SignCard({ entry, query, isManyOrgs }: { entry: SignEntry; query: string; isManyOrgs: boolean }) {
+export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { entry: SignEntry; query: string; isManyOrgs: boolean; isSelected: boolean; onSelect: () => void }) {
   const { t, fmt } = useI18n()
   const description = describeChange(entry.change, t.desk.rootChanges)
   return (
-    <li className="inbox-card inbox-sign">
-      <span className="inbox-card-top">
-        <span className="inbox-tag">{isManyOrgs ? entry.orgLabel : null}</span>
-        <span className="inbox-when">{fmt.relative(entry.change.receivedAt, t.time.justNow)}</span>
-      </span>
-      <span className="inbox-title">
-        <Marked text={description} query={query} />
-      </span>
-      <span className="inbox-sub">
-        {t.desk.inbox.card.signOnRoot}: <code>agency root-sign</code>
-      </span>
+    <li>
+      <button type="button" className={`inbox-card inbox-sign${isSelected ? ' is-selected' : ''}`} aria-current={isSelected ? 'true' : undefined} onClick={onSelect}>
+        <span className="inbox-card-top">
+          <span className="inbox-tag">{isManyOrgs ? entry.orgLabel : null}</span>
+          <span className="inbox-when">{fmt.relative(entry.change.receivedAt, t.time.justNow)}</span>
+        </span>
+        <span className="inbox-title">
+          <Marked text={description} query={query} />
+        </span>
+        <span className="inbox-sub">
+          {t.desk.inbox.card.signOnRoot}: <code>agency root-sign</code>
+        </span>
+      </button>
     </li>
   )
 }

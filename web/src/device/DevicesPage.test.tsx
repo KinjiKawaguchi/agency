@@ -36,7 +36,7 @@ describe('devices screen', () => {
 
   it('says in Japanese, too, that decisions and comments need a device, and how to add this one', async () => {
     renderApp({ path: '/devices', enrolled: false, locale: 'ja' })
-    expect(await screen.findByText(/この端末はまだ追加されていません。決めたり、コメントしたりするには、追加する必要があります。/)).toBeInTheDocument()
+    expect(await screen.findByText(/このブラウザはまだ追加されていません。決めたり、コメントしたりするには、追加する必要があります。/)).toBeInTheDocument()
   })
 
   it('shows the same code on a second visit, because the key is kept', async () => {
@@ -51,9 +51,9 @@ describe('devices screen', () => {
   it('is reached from the viewer’s own icon, which is the current page there', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
-    await user.click(await screen.findByRole('link', { name: 'Devices' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Devices' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Devices' })).toHaveAttribute('aria-current', 'page')
+    await user.click(await screen.findByRole('link', { name: 'Settings' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Browsers and apps that sign' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('asks the node to add this device with its public key and a name, then waits showing the same code', async () => {
@@ -248,7 +248,7 @@ describe('devices screen', () => {
   it('reads in Japanese', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/devices', node: createMockNode(), enrolled: false, locale: 'ja' })
-    await user.click(await screen.findByRole('button', { name: 'この端末を追加' }))
+    await user.click(await screen.findByRole('button', { name: 'このブラウザを追加' }))
     expect(await screen.findByText('承認のしかた')).toBeInTheDocument()
     expect(screen.getByText('/usr/local/bin/agency --dir /var/agency device-add')).toBeInTheDocument()
   })
@@ -344,7 +344,7 @@ describe('the prompt to add this device', () => {
     expect(notice).not.toBeNull()
     const [fromNotice] = screen.getAllByRole('link', { name: 'Add this device' })
     await user.click(fromNotice as HTMLElement)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Devices' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Browsers and apps that sign' })).toBeInTheDocument()
     expect(screen.queryByText('This device is not added yet. To decide or comment, it has to be added.', { selector: '.device-notice p' })).not.toBeInTheDocument()
   })
 

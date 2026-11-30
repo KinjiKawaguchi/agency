@@ -121,7 +121,8 @@ final class NativeSession {
             outbox: outbox,
             storage: DraftDefaultsStorage(host: homeNode.host),
             afterSend: { await cache.invalidate() },
-            standing: standing
+            standing: standing,
+            seen: InboxSeen(storage: InboxSeenDefaultsStorage(host: homeNode.host))
         )
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry

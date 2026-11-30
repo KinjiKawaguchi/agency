@@ -62,5 +62,11 @@ export function requestEntryOf(me: Me, item: DeskItem): RequestEntry {
 
 export const signEntryOf = (me: Me, change: HeldChange): SignEntry => ({ type: 'sign', key: `sign:${change.id}`, kind: 'sign', org: change.org, orgLabel: orgLabelOf(me, change.org), change })
 
+/** Whom a request waits for, by name: the person the team lists, or the name the team gave, made printable; nothing for a request that is the viewer's. */
+export const deciderOf = (item: DeskItem): string | undefined => (item.isMine ? undefined : (item.decider?.label ?? (item.request.to === undefined ? undefined : printable(item.request.to))))
+
 /** The place a request is from, as a card says it: the org too only for someone who belongs to more than one. */
 export const placeOf = (entry: RequestEntry, isManyOrgs: boolean): string => (isManyOrgs ? `${entry.orgLabel} / ${entry.teamLabel}` : entry.teamLabel)
+
+/** The org of a change that waits for a signature, as a tag says it. */
+export const placeLabelOf = (entry: SignEntry): string => entry.orgLabel

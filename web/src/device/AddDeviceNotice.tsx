@@ -19,7 +19,7 @@ export function AddDeviceNotice() {
   // While this device is not added, the list is read often, so the notice changes when it asks and goes when it is approved.
   const devices = useQuery({ ...devicesQuery(api), refetchInterval: (query) => devicesPoll(query, query.state.data !== undefined && key.status === 'ready' && enrollmentOf(key.key.publicKey, query.state.data).status !== 'enrolled' ? DEVICES_LIVE_MS : POLL_MS) })
   const path = useRouterState({ select: (state) => state.location.pathname })
-  if (key.status !== 'ready' || devices.data === undefined || path === '/devices') return null
+  if (key.status !== 'ready' || devices.data === undefined || path === '/devices' || path === '/settings') return null
   const { status } = enrollmentOf(key.key.publicKey, devices.data)
   if (status === 'enrolled') return null
   return (

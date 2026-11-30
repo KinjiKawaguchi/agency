@@ -17,6 +17,8 @@ struct AboutTests {
         #expect(!about.has(.deviceCustody))
         #expect(try decode(#"{"capabilities":["deviceCustody"]}"#).has(.deviceCustody))
         #expect(About.Capability.deviceCustody.rawValue == "deviceCustody")
+        #expect(About.Capability.richRequests.rawValue == "richRequests")
+        #expect(try decode(#"{"capabilities":["richRequests"]}"#).has(.richRequests))
     }
 
     @Test("an answer from a node before the range, or without a floor, has none")

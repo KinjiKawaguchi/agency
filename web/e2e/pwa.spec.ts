@@ -94,11 +94,11 @@ test('forgets the built files it kept when it is told the viewer signed out', as
 })
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`offers to install the app on the Devices screen when the browser does, in ${theme}`, async ({ page }) => {
+  test(`offers to install the app on the settings screen when the browser does, in ${theme}`, async ({ page }) => {
     mkdirSync('e2e-screenshots', { recursive: true })
     await page.setViewportSize({ width: 1100, height: 760 })
-    await page.goto(`/devices?theme=${theme}`)
-    await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible()
+    await page.goto(`/settings?item=notices&theme=${theme}`)
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Install Agency' })).toHaveCount(0)
     // What a Chromium browser fires when the app can be installed.
     await page.evaluate(() => {

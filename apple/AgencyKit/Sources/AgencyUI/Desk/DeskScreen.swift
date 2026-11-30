@@ -13,7 +13,11 @@ public struct DeskScreen: View {
     @Binding private var openItemID: String?
     /// The team the desk is asked to show only; the screen says whether the account has it, and clears it on the link that shows every team.
     @Binding private var scope: TeamScope?
-    @State private var path: [String] = []
+    /// The request that is open: one value for every width. One column pushes it over the list, a wider layout draws it beside the list, and a change of
+    /// width (rotation, Split View) carries it from one to the other.
+    @State private var open = InboxSelection()
+    @State private var inbox = InboxController()
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// - Parameters:
     ///   - pairing: whether this phone is added, and how to get it added; `nil` when this phone has no key.
@@ -36,50 +40,35 @@ public struct DeskScreen: View {
     }
 
     public var body: some View {
-        NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.spacing) {
-                    banners
-                    DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })
-                    SendingTray(
-                        entries: store.outbox.entries, sending: store.outbox.sending, needsSignIn: store.outbox.needsSignIn,
-                        onSendAgain: { id in Task { await store.outbox.sendAgain(id) } },
-                        onDiscard: { id in store.discardDecision(id) }
-                    )
-                    if store.hasAnswer && store.scope(scope) != .reading {
-                        InboxPile(
-                            items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),
-                            situation: store.scopedSituation(scope), now: Date(), recent: store.recent, recentFailure: store.recentFailure
-                        )
-                    } else if store.loading == .idle || store.loading == .loading {
-                        // Until the node answers there is no pile to say is empty.
-                        InboxSkeleton()
-                    }
+        GeometryReader { geometry in
+            let layout = InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact)
+            NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) })) {
+                Group {
+                    if layout.isSplit { split(layout) } else { phone }
                 }
-                .padding(Theme.gutter)
-            }
-            .refreshable {
-                await store.refresh()
-                await pairing?.refresh()
-            }
-            .navigationTitle(Ja.Inbox.title)
-            .navigationDestination(for: String.self) { id in
-                RequestDetailScreen(
-                    store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,
-                    itemID: id, onMoveOn: moveOn
-                )
-            }
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(action: onSettings) { Image(systemName: "gearshape") }
-                        .accessibilityLabel(Ja.Desk.settings)
+                .navigationTitle(Ja.Inbox.title)
+                .navigationDestination(for: String.self) { id in
+                    RequestDetailScreen(
+                        store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,
+                        itemID: id, onMoveOn: moveOn
+                    )
+                }
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(action: onSettings) { Image(systemName: "gearshape") }
+                            .accessibilityLabel(Ja.Desk.settings)
+                    }
                 }
             }
         }
         .onChange(of: openItemID, initial: true) { _, id in
             guard let id else { return }
-            path = [id]
+            open.select(id)
             openItemID = nil
+        }
+        // What is open is dropped when the request leaves the inbox (decided, or no longer the owner's).
+        .onChange(of: store.items) { _, items in
+            open.keep(among: items)
         }
         .task {
             await pairing?.refresh()
@@ -96,8 +85,89 @@ public struct DeskScreen: View {
 
     /// A decision of the open item is kept: the next item opens at once, or the pile shows when no other waits for the owner.
     private func moveOn(to next: String?) {
-        if let next { path = [next] } else { path = [] }
+        open.select(next)
     }
+
+    // MARK: One column
+
+    private var phone: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.spacing) {
+                aboveTheList
+                if isRead { pile(part: .all) } else if isLoading { InboxSkeleton() }
+            }
+            .padding(Theme.gutter)
+        }
+        .refreshable { await reload() }
+    }
+
+    // MARK: A list beside the open request
+
+    /// The list on the left, the open request beside it, each scrolling by itself; the top of the list (the sentence, the search, the conditions) stays.
+    private func split(_ layout: InboxLayout) -> some View {
+        InboxSplit(layout: layout) {
+            VStack(spacing: 0) {
+                if isRead { pile(part: .top).padding(.horizontal, Theme.gutter).padding(.top, Theme.spacing).padding(.bottom, 8) }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.spacing) {
+                        aboveTheList
+                        if isRead { pile(part: .list) } else if isLoading { InboxSkeleton() }
+                    }
+                    .padding(.horizontal, Theme.gutter)
+                    .padding(.bottom, Theme.gutter)
+                }
+                .refreshable { await reload() }
+            }
+        } detail: {
+            detail(layout)
+        }
+    }
+
+    @ViewBuilder
+    private func detail(_ layout: InboxLayout) -> some View {
+        if let id = open.itemID {
+            RequestDetailScreen(
+                store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,
+                itemID: id, layout: layout, onMoveOn: moveOn
+            )
+            .id(id)
+        } else {
+            Text(Ja.InboxItem.nothingOpen).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(Theme.gutter)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    // MARK: What both layouts share
+
+    private var isRead: Bool { store.hasAnswer && store.scope(scope) != .reading }
+    private var isLoading: Bool { store.loading == .idle || store.loading == .loading }
+
+    private func reload() async {
+        await store.refresh()
+        await pairing?.refresh()
+    }
+
+    /// What is said above the list: a started recovery, why there is no key, the way to add this phone, the failures, and the way back to every team.
+    @ViewBuilder
+    private var aboveTheList: some View {
+        banners
+        DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })
+        SendingTray(
+            entries: store.outbox.entries, sending: store.outbox.sending, needsSignIn: store.outbox.needsSignIn,
+            onSendAgain: { id in Task { await store.outbox.sendAgain(id) } },
+            onDiscard: { id in store.discardDecision(id) }
+        )
+    }
+
+    private func pile(part: InboxPile.Part) -> some View {
+        InboxPile(
+            items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),
+            situation: store.scopedSituation(scope), now: Date(), recent: store.recent, recentFailure: store.recentFailure,
+            unread: { store.seen.unread(for: $0) }, part: part, selection: part == .all ? nil : openBinding, controller: inbox
+        )
+    }
+
+    private var openBinding: Binding<String?> { Binding(get: { open.itemID }, set: { open.select($0) }) }
 
     private var isWaitingToBeAdded: Bool {
         if case .waiting? = pairing?.status { true } else { false }
@@ -143,62 +213,6 @@ public struct DeskScreen: View {
         let reason = error ?? "—"
         guard let fetchedAt else { return Ja.Desk.neverRead(reason: reason) }
         return Ja.Desk.staleCopy(when: Ago.text(from: fetchedAt.date, now: Date()), reason: reason)
-    }
-}
-
-/// A request open, wired to the store: the draft lives there, and so does the sending.
-struct RequestDetailScreen: View {
-    let store: DeskStore
-    let isDeviceReady: Bool
-    let isDeviceChecked: Bool
-    let itemID: String
-    /// Called once a decision of this item is kept: the next item to open, or `nil` to go back to the pile.
-    let onMoveOn: (String?) -> Void
-
-    var body: some View {
-        ScrollView {
-            if let item = store.item(itemID) {
-                RequestDetail(
-                    item: item, draft: store.draft(for: itemID), status: status, now: Date(), isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked,
-                    onText: { store.setText($0, for: itemID) },
-                    onPick: { store.toggleOption($0, for: itemID) },
-                    onDecide: { decide(item) },
-                    onComment: { comment() }
-                )
-                .padding(Theme.gutter)
-            } else if store.hasAnswer {
-                Text(Ja.Desk.nothingToDecide).font(.body).foregroundStyle(.secondary).wrapping().padding(Theme.gutter)
-            } else {
-                // Opened from a notification before the desk was read: the request is not missing, it is not read yet.
-                SkeletonCard().padding(Theme.gutter)
-            }
-        }
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-    }
-
-    private var status: ReplyStatus {
-        if store.sending.contains(itemID) { return .sending }
-        if let failure = store.sendFailures[itemID] { return .failed(failure) }
-        return .idle
-    }
-
-    private func decide(_ item: DeskItem) {
-        guard let reply = store.draft(for: itemID).decision(for: item) else { return }
-        Task { await send(reply) }
-    }
-
-    private func comment() {
-        let text = store.draft(for: itemID).text
-        Task { await send(.comment(text)) }
-    }
-
-    /// Decides, and moves on at once to the next item: the node is told from the outbox.
-    private func send(_ reply: DeskReply) async {
-        let pile = store.items
-        await store.send(reply, for: itemID)
-        if store.outbox.decidedItemIDs.contains(itemID) { onMoveOn(Desk.next(after: itemID, in: pile)) }
     }
 }
 #endif

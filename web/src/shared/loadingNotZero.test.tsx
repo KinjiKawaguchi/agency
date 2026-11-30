@@ -44,6 +44,22 @@ describe('a screen before the node has answered', () => {
     expect(document.querySelector('.inbox-summary')?.textContent).toMatch(/^Requests for you: \d+\. Participants waiting for a reply: \d+\.$/)
   })
 
+  it('has the shape of the open request, with no word of it, before the teams have answered', async () => {
+    const { release } = await held('/desk', [TEAM_VIEW])
+    const shape = await waitFor(() => {
+      const found = document.querySelector('.inbox-item-shape')
+      if (found === null) throw new Error('no shape of the open request yet')
+      return found
+    })
+    expect(shape.querySelectorAll('.skeleton').length).toBeGreaterThan(5)
+    // Nothing is said of a request that has not been given: no title, no option, no button.
+    expect(shape.textContent?.trim()).toBe('Reading the requests.')
+    expect(shape.querySelector('button')).toBeNull()
+    await release()
+    expect(await screen.findByRole('article')).toBeInTheDocument()
+    expect(document.querySelector('.inbox-item-shape')).toBeNull()
+  })
+
   it('has a placeholder, not an empty list, for the decisions made lately', async () => {
     const { release } = await held('/desk', ['/api/decisions'])
     await screen.findByRole('navigation', { name: 'Main menu' })

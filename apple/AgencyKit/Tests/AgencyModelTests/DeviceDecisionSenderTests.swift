@@ -188,7 +188,7 @@ struct DeviceDecisionSignerTests {
         let poster = FakePoster(devices: try list())
         _ = try await sender(poster).sign(decision(Teams.proposalID, .choose(optionKey: "approve", note: "")))
         _ = try await DeviceDecisionSigner(poster: FakePoster(devices: try list()), signer: signer).sign(decision(Teams.proposalID, .comment("x")))
-        #expect(signer.reasons == ["決裁する: Add a second frontend agent", "コメントを送る: Add a second frontend agent"])
+        #expect(signer.reasons == ["決める: Add a second frontend agent", "コメントを送る: Add a second frontend agent"])
     }
 
     @Test("a key that is not among the devices of the org is refused before Face ID")
@@ -204,7 +204,7 @@ struct DeviceDecisionSignerTests {
 
     @Test("the not-added message is in Japanese and names the org")
     func notAddedMessage() {
-        #expect(DeviceDecisionError.notAdded(org: "acme").errorDescription == "この端末は acme に追加されていません。先に端末を追加してください。")
+        #expect(DeviceDecisionError.notAdded(org: "acme").errorDescription == "このアプリは acme に追加されていません。先にこのアプリを追加してください。")
     }
 
     @Test("a text the node would refuse is refused before Face ID")

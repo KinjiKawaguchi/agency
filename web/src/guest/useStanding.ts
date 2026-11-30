@@ -22,6 +22,6 @@ export function useStanding(): Standing {
 }
 
 /** The pages a guest has: their decisions, and their devices. */
-const GUEST_PAGES = ['/desk', '/devices'] as const
+const GUEST_PAGES = ['/desk', '/devices', '/settings'] as const
 
 export const isGuestPage = (path: string): boolean => GUEST_PAGES.some((page) => path === page || path.startsWith(`${page}/`))

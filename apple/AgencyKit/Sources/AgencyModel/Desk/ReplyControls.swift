@@ -27,7 +27,7 @@ public struct ReplyControls: Equatable, Sendable {
         canDecide = !isLocked && isDeviceReady && (hasOptions ? picked != nil : hasText)
         showsComment = hasOptions
         canComment = !isLocked && isDeviceReady && hasOptions && hasText
-        let verb = Ja.Paper.verb(request.kind)
-        decideLabel = picked.map { Ja.Paper.sendWith(verb, choice: $0.text) } ?? verb
+        let isQuestion = request.kind == .question
+        decideLabel = picked.map { isQuestion ? Ja.InboxItem.replyWith($0.text) : Ja.InboxItem.decideWith($0.text) } ?? (isQuestion ? Ja.InboxItem.reply : Ja.InboxItem.decide)
     }
 }

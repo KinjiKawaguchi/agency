@@ -27,7 +27,7 @@ export const tickets: Messages['tickets'] = {
   teamsMissing: '次のチームのチケットはここにありません:',
   missing: (team, reason) => `${team}: ${reason}`,
   source: (path) => `エージェントが読むのと同じ答えです: GET ${path}`,
-  // チケットの優先度を決める: チームの既定の回答者の決定。この端末が署名し、ほかの決定と同じように送る。
+  // チケットの優先度を決める: チームの既定の回答者の決定。このブラウザが署名し、ほかの決定と同じように送る。
   set: {
     label: (title) => `${title} の優先度`,
     placeholder: '優先度を決める…',

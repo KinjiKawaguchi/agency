@@ -26,7 +26,7 @@ async function nodeWith(registrations: ReadonlyArray<'iphone-of-laptop' | 'old-i
 describe('where the node sends notices', () => {
   it('lists each browser and app with when it registered and the device it is tied to, or none', async () => {
     const node = await nodeWith(['iphone-of-laptop', 'old-ipad', 'browser-of-this'])
-    renderApp({ path: '/devices', node, enrolled: true })
+    renderApp({ path: '/settings?item=notices', node, enrolled: true })
     const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
     expect(await card.findByText('Alice’s iPhone')).toBeInTheDocument()
     expect(card.getByText('Tied to Work laptop.')).toBeInTheDocument()
@@ -45,7 +45,7 @@ describe('where the node sends notices', () => {
       const list = (await reply.json()) as { orgs: Array<{ devices: Array<{ id: string }> }> }
       return new Response(JSON.stringify({ ...list, orgs: list.orgs.map((org) => ({ ...org, devices: org.devices.filter((device) => device.id !== OTHER_ID) })) }), { headers: { 'content-type': 'application/json' } })
     })
-    renderApp({ path: '/devices', node, client: staleDevices, enrolled: true })
+    renderApp({ path: '/settings?item=notices', node, client: staleDevices, enrolled: true })
     const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
     expect(await card.findByText(`Tied to a device that is not yours any more (${OTHER_ID}).`)).toBeInTheDocument()
   })
@@ -59,7 +59,7 @@ describe('where the node sends notices', () => {
       const list = (await reply.json()) as { tokens: Array<{ label: string; registeredAt: string }> }
       return new Response(JSON.stringify({ tokens: list.tokens.map((token) => (token.label === 'Alice’s iPhone' ? { ...token, registeredAt: new Date(Date.parse(token.registeredAt) - 86_400_000).toISOString() } : token)) }), { headers: { 'content-type': 'application/json' } })
     })
-    renderApp({ path: '/devices', node, client: older, enrolled: true })
+    renderApp({ path: '/settings?item=notices', node, client: older, enrolled: true })
     const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
     await card.findByText('Old iPad')
     expect(card.getAllByRole('listitem').map((row) => within(row).getAllByText(/./)[0]?.textContent)).toEqual(['Old iPad', 'Alice’s iPhone'])
@@ -67,21 +67,21 @@ describe('where the node sends notices', () => {
 
   it('says nothing of a device for a node that does not tie registrations to devices', async () => {
     const node = await nodeWith(['old-ipad'], { pushDevice: false })
-    renderApp({ path: '/devices', node, enrolled: true })
+    renderApp({ path: '/settings?item=notices', node, enrolled: true })
     const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
     expect(await card.findByText('Old iPad')).toBeInTheDocument()
     expect(card.queryByText(/Tied to/)).not.toBeInTheDocument()
   })
 
   it('says it sends nowhere, not that it failed, when the node has no Web Push to list', async () => {
-    renderApp({ path: '/devices', node: createTestNode(), enrolled: true })
+    renderApp({ path: '/settings?item=notices', node: createTestNode(), enrolled: true })
     const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
     expect(await card.findByText('This node sends notices nowhere.')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('says it sends nowhere when nothing is registered', async () => {
-    renderApp({ path: '/devices', node: await nodeWith([]), enrolled: true })
+    renderApp({ path: '/settings?item=notices', node: await nodeWith([]), enrolled: true })
     const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
     expect(await card.findByText('This node sends notices nowhere.')).toBeInTheDocument()
   })
@@ -89,7 +89,7 @@ describe('where the node sends notices', () => {
   it('draws nothing but that it asks while the node has not answered, and says a failure', async () => {
     const node = await nodeWith(['old-ipad'])
     const failing = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === '/api/push/tokens' && request.method === 'GET' ? Promise.resolve(new Response(JSON.stringify({ error: 'The node is busy.' }), { status: 409, headers: { 'content-type': 'application/json' } })) : node.handle(request)))
-    renderApp({ path: '/devices', node, client: failing, enrolled: true })
+    renderApp({ path: '/settings?item=notices', node, client: failing, enrolled: true })
     const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
     expect(await card.findByText('Could not read where notices are sent: The node is busy.')).toBeInTheDocument()
     expect(card.queryByText('This node sends notices nowhere.')).not.toBeInTheDocument()
@@ -98,7 +98,7 @@ describe('where the node sends notices', () => {
   it('stops notices to an app only after it asks and is confirmed, and the node forgets it', async () => {
     const user = userEvent.setup()
     const node = await nodeWith(['old-ipad', 'browser-of-this'])
-    renderApp({ path: '/devices', node, enrolled: true })
+    renderApp({ path: '/settings?item=notices', node, enrolled: true })
     await user.click(await screen.findByRole('button', { name: 'Stop notices to Old iPad' }))
     const panel = await screen.findByRole('group', { name: 'Stop notices to Old iPad?' })
     expect(within(panel).getByText(/Old iPad \(registered .*\) will no longer get notices from this node/)).toBeInTheDocument()
@@ -113,7 +113,7 @@ describe('where the node sends notices', () => {
   it('stops notices to a browser the same way, and does nothing when the person cancels', async () => {
     const user = userEvent.setup()
     const node = await nodeWith(['browser-of-this', 'old-ipad'])
-    renderApp({ path: '/devices', node, enrolled: true })
+    renderApp({ path: '/settings?item=notices', node, enrolled: true })
     await user.click(await screen.findByRole('button', { name: 'Stop notices to Firefox on Linux' }))
     await user.click(await screen.findByRole('button', { name: 'Cancel' }))
     expect(node.pushSubscriptions()).toHaveLength(1)
@@ -126,7 +126,7 @@ describe('where the node sends notices', () => {
 
   it('says in the confirmation that the browser or app registers itself again, and how to stop it for good', async () => {
     const user = userEvent.setup()
-    renderApp({ path: '/devices', node: await nodeWith(['old-ipad']), enrolled: true })
+    renderApp({ path: '/settings?item=notices', node: await nodeWith(['old-ipad']), enrolled: true })
     await user.click(await screen.findByRole('button', { name: 'Stop notices to Old iPad' }))
     const panel = await screen.findByRole('group', { name: 'Stop notices to Old iPad?' })
     expect(within(panel).getByText(/It registers itself again the next time that browser or app opens Agency with notices on\. To stop them for good, turn notices off there, or remove its device on this screen\./)).toBeInTheDocument()
@@ -143,7 +143,7 @@ describe('where the node sends notices', () => {
       const user = userEvent.setup()
       const push = fakePushBrowser({ permission: 'granted' })
       const node = await nodeWith(['old-ipad'])
-      renderApp({ path: '/devices', node, enrolled: true, webPushBrowser: push.browser })
+      renderApp({ path: '/settings?item=notices', node, enrolled: true, webPushBrowser: push.browser })
       await user.click(await screen.findByRole('button', { name: 'Turn on for a closed app' }))
       const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
       const own = await card.findByRole('button', { name: 'Turn off notices in this browser' })
@@ -163,17 +163,17 @@ describe('where the node sends notices', () => {
   it('says it in Japanese', async () => {
     const user = userEvent.setup()
     const node = await nodeWith(['old-ipad'])
-    renderApp({ path: '/devices', node, enrolled: true, locale: 'ja' })
+    renderApp({ path: '/settings?item=notices', node, enrolled: true, locale: 'ja' })
     const card = within(await screen.findByRole('region', { name: '通知の送信先' }))
-    expect(await card.findByText('どの端末にも紐づいていません。止めるまで残ります。')).toBeInTheDocument()
+    expect(await card.findByText('どのブラウザやアプリにも紐づいていません。止めるまで残ります。')).toBeInTheDocument()
     await user.click(card.getByRole('button', { name: 'Old iPadへの通知を止める' }))
     await user.click(await screen.findByRole('button', { name: '通知を止める' }))
     expect(await screen.findByText('Old iPadへの通知を止めました。')).toBeInTheDocument()
   })
 
   it('is not drawn for a hosted member, who is not offered the owner’s list of apps', async () => {
-    renderApp({ path: '/devices', node: createTestNode({ guest: { member: 'carol', label: 'Carol' } }), enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Devices' })
+    renderApp({ path: '/settings?item=notices', node: createTestNode({ guest: { member: 'carol', label: 'Carol' } }), enrolled: true })
+    await screen.findByRole('heading', { level: 2, name: 'Notifications and widgets' })
     expect(screen.queryByRole('region', { name: 'Where notices are sent' })).not.toBeInTheDocument()
   })
 })

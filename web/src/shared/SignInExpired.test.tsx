@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { createTestNode } from '../test/testDevice'
+import { loadOutbox } from '../outbox/storage'
 import { renderApp } from '../test/render'
 
 const AWAY = { hostname: () => 'agency.example.test', isOnline: () => true }
@@ -54,18 +55,18 @@ describe('an expired sign-in', () => {
     const { client, state, node } = clientWithSignIn()
     renderApp({ client, node, enrolled: true })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await user.type(screen.getByRole('textbox', { name: /^Notes/ }), 'Start next week.')
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     state.isExpired = true
-    await user.click(screen.getByRole('button', { name: 'Approve with “Approve”' }))
+    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     expect(await screen.findAllByText(EXPIRED)).not.toHaveLength(0)
-    // Nothing is lost: it waits in the tray, and nothing says it could not be sent.
-    expect(await screen.findByRole('region', { name: 'Sending decisions' })).toBeInTheDocument()
-    expect(screen.queryByText(/Not sent:/)).not.toBeInTheDocument()
+    // Nothing is lost: it is among the recent decisions as made, and nothing says it could not be sent.
+    expect(await within(await screen.findByRole('region', { name: 'Recent decisions' })).findByText('Add a second frontend agent')).toBeInTheDocument()
+    expect(document.querySelector('.is-kept.is-failed')).toBeNull()
     expect(node.decisions()).toHaveLength(0)
     state.isExpired = false
     window.dispatchEvent(new Event('visibilitychange'))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending decisions' })).not.toBeInTheDocument())
+    await waitFor(() => expect(loadOutbox()).toEqual([]))
   })
 
   it('goes away once a call works again', async () => {

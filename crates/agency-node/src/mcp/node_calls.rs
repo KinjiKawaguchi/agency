@@ -33,7 +33,9 @@ pub struct LoopbackNode {
 
 impl LoopbackNode {
     pub fn new(base: impl Into<String>) -> Result<Self, String> {
+        // Loopback carries the write token: never through a proxy of the environment.
         let client = reqwest::Client::builder()
+            .no_proxy()
             .timeout(TIMEOUT)
             .build()
             .map_err(|error| error.to_string())?;
