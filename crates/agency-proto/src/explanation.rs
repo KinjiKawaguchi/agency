@@ -43,8 +43,9 @@ pub mod limits {
     pub const WHOLE: usize = 30_000;
 }
 
-/// The part types this release draws. A part of another type is dropped when a view is read.
-const KNOWN_PARTS: [&str; 7] = [
+/// The part types this release draws. A part of another type is dropped when a view is read, and refused when a
+/// request is filed.
+pub const PART_TYPES: [&str; 7] = [
     "text",
     "delta",
     "table",
@@ -194,7 +195,7 @@ fn known_parts<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Part>, 
             .get("type")
             .and_then(serde_json::Value::as_str)
             .ok_or_else(|| D::Error::custom("a part has no type"))?;
-        if KNOWN_PARTS.contains(&kind) {
+        if PART_TYPES.contains(&kind) {
             parts.push(serde_json::from_value(value).map_err(D::Error::custom)?);
         }
     }
@@ -209,6 +210,37 @@ fn known_effect<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Eff
         Some("worse") => Some(Effect::Worse),
         _ => None,
     })
+}
+
+/// The path to the first thing in `written` that `kept` does not have as it is, or `None`. A name in the path is cut to
+/// 40 characters and made printable, since the agent chose it.
+fn first_difference(
+    written: &serde_json::Value,
+    kept: &serde_json::Value,
+    path: &str,
+) -> Option<String> {
+    use serde_json::Value;
+    match (written, kept) {
+        (Value::Object(written), Value::Object(kept)) => {
+            written.iter().find_map(|(name, value)| {
+                let name: String = name.chars().take(40).collect();
+                let here = format!("{path}.{}", crate::org::printable(&name));
+                match kept.get(name.as_str()) {
+                    Some(one) => first_difference(value, one, &here),
+                    None => Some(here),
+                }
+            })
+        }
+        (Value::Array(written), Value::Array(kept)) if written.len() == kept.len() => written
+            .iter()
+            .zip(kept)
+            .enumerate()
+            .find_map(|(at, (written, kept))| {
+                first_difference(written, kept, &format!("{path}[{at}]"))
+            }),
+        (written, kept) if written == kept => None,
+        _ => Some(path.to_owned()),
+    }
 }
 
 fn within(what: &str, text: &str, limit: usize) -> Result<(), String> {
@@ -244,6 +276,46 @@ fn paragraph(what: &str, text: &str, limit: usize) -> Result<(), String> {
 }
 
 impl Explanation {
+    /// An explanation as an agent wrote it, read for the entry that files a request: strictly, so that a part of a type
+    /// that is not in the catalog (a typo is likely) is refused with the types there are, and not left out as a view
+    /// leaves out a newer release's.
+    ///
+    /// Nothing the read leaves out is let through: a member no type has (a typo in an optional member is the likely
+    /// one), an `effect` word this release does not read, or any other difference between what was written and what
+    /// the typed explanation writes out again is refused, naming it.
+    pub fn from_value_strictly(value: &serde_json::Value) -> Result<Self, String> {
+        let explanation = Self::read_strictly(value)?;
+        let kept = serde_json::to_value(&explanation)
+            .map_err(|error| format!("the explanation does not encode: {error}"))?;
+        match first_difference(value, &kept, "explanation") {
+            Some(path) => Err(format!(
+                "{path} is not understood: no such member, or a word this release does not read"
+            )),
+            None => Ok(explanation),
+        }
+    }
+
+    fn read_strictly(value: &serde_json::Value) -> Result<Self, String> {
+        let parts = value
+            .get("parts")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten();
+        for part in parts {
+            match part.get("type").and_then(serde_json::Value::as_str) {
+                Some(kind) if PART_TYPES.contains(&kind) => {}
+                Some(_) => {
+                    return Err(format!(
+                        "a part has a type that is none of {}",
+                        PART_TYPES.join(", ")
+                    ))
+                }
+                None => return Err("a part has no type".into()),
+            }
+        }
+        serde_json::from_value(value.clone()).map_err(|error| format!("the explanation: {error}"))
+    }
+
     /// The text that stands for the explanation where a reader knows no parts: the summary, then the three texts of the
     /// background that are not empty, then the text of each `caution` part, then each term as `term: meaning`, one to a
     /// line. It stops before the piece that would take it beyond `context_limit` characters, so the summary is always

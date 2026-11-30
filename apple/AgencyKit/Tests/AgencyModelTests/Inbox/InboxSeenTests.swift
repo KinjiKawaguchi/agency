@@ -93,6 +93,42 @@ struct InboxSeenTests {
         #expect(store.seen.counts == [key: 1], "it was not asked, so it is not gone")
     }
 
+    @Test("while the first read is on, what the owner saw of a team that has not answered yet is kept")
+    func whileTheFirstReadIsOn() async throws {
+        let two = """
+        {"account":{"fingerprint":"x","id":"alice","label":"A"},"funding":[],"orgs":[{"id":"acme","isRoot":true,"label":"Acme","teams":[
+        {"id":"app","label":"app","location":"local","viewer":"owner"},{"id":"web","label":"web","location":"local","viewer":"owner"}]}]}
+        """
+        let source = DeskStoreTests.FakeSource()
+        source.set(me: .success(try JSONDecoder().decode(Me.self, from: Data(two.utf8))))
+        // Each team has its own request: acme:app:r-1 and acme:web:r-web.
+        let appKey = DeskItem.key(org: "acme", team: "app", request: "r-1"), webKey = DeskItem.key(org: "acme", team: "web", request: "r-web")
+        source.set(snapshot: { _, team in
+            var snapshot = try Fixture.object("team-snapshot-local")
+            var view = snapshot["view"] as! [String: Any]
+            view["team"] = team
+            if team == "web" {
+                view["requests"] = [InboxSeenTests.request("r-web", thread: [(who: "lead", text: "one"), (who: "lead", text: "two")])]
+                snapshot["mine"] = ["r-web"]
+            }
+            snapshot["view"] = view
+            return try JSONDecoder().decode(TeamSnapshot.self, from: JSONSerialization.data(withJSONObject: snapshot))
+        })
+        source.hold(team: "web")
+        // The owner has seen one reply of the web team's request, which has two now: one is new.
+        let store = DeskStore(
+            source: source, signer: DeskStoreTests.FakeSigner(), outbox: DecisionOutbox(storage: MemoryOutboxStorage(), submitter: DeskStoreTests.FakeSubmitter()),
+            storage: DeskStoreTests.MemoryStorage(), retry: .never, seen: InboxSeen(storage: MemorySeen([webKey: 1, appKey: 0]))
+        )
+        let reading = Task { await store.refresh() }
+        await waitUntil { source.isHoldingTeam && !store.teams.isEmpty }
+        #expect(store.seen.counts[webKey] == 1, "the web team has not answered: what the owner saw of it is not forgotten")
+        source.releaseTeam()
+        await reading.value
+        let item = try #require(store.item(webKey))
+        #expect(store.seen.unread(for: item) == 1, "the reply that came while the app was closed is new")
+    }
+
     @Test("a request that is gone is forgotten when every team was read, and kept when one could not be")
     func forgetting() throws {
         let seen = InboxSeen(storage: MemorySeen())

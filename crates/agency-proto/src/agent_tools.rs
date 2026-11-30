@@ -2,6 +2,7 @@
 //! reply in the thread of its own request, and an answer to a message the team's owner wrote to it. The node checks
 //! each and hands it to the team's runtime with the optional ops `ask`, `reply` and `talkReply` of agency-runtime/1
 //! (docs/protocol.md, "Agents' tools"); the limits here are the runtime's, so a refusal comes before any runtime run.
+use crate::explanation::Explanation;
 use crate::ids::{EnvelopeId, Id};
 use crate::org::is_hidden_char;
 use crate::view::Request;
@@ -80,6 +81,12 @@ pub struct Ask {
     /// The participants and work items that wait for the answer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocks: Vec<String>,
+    /// What a reader with no context needs to decide, as `Request.explanation` has it (capability `richRequests`).
+    /// It is kept as written here and read strictly by `Ask::explanation`: a lenient read would drop a part of a type
+    /// this release does not know, and an agent that wrote one must be told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(as = "Option<Explanation>")]
+    pub explanation: Option<serde_json::Value>,
 }
 
 /// The answer of `ask`: the id of the request as the team's view shows it.
@@ -221,6 +228,32 @@ impl AskOption {
 }
 
 impl Ask {
+    /// The explanation as written, read strictly: a shape that does not parse, or a part of a type that is not one of
+    /// the catalog, is refused with what is wrong, so that the agent can write it again.
+    pub fn explanation(&self) -> Result<Option<Explanation>, String> {
+        self.explanation
+            .as_ref()
+            .map(Explanation::from_value_strictly)
+            .transpose()
+    }
+
+    /// The request as the runtime is given it, once `check` passes: the explanation written out again from what was
+    /// read (so nothing unchecked goes on), and the `context` filled from it when it is empty
+    /// (`Explanation::plain_text`), so that the team's runtime keeps a `context` that begins with the summary.
+    pub fn settled(mut self) -> Result<Self, String> {
+        self.check()?;
+        if let Some(explanation) = self.explanation()? {
+            if self.context.is_empty() {
+                self.context = explanation.plain_text(limits::CONTEXT);
+            }
+            self.explanation = Some(
+                serde_json::to_value(&explanation)
+                    .map_err(|error| format!("the explanation does not encode: {error}"))?,
+            );
+        }
+        Ok(self)
+    }
+
     /// Within the runtime's limits, with no hidden character, and a proposal with options of distinct keys.
     pub fn check(&self) -> Result<(), String> {
         if let Some(to) = &self.to {
@@ -250,6 +283,12 @@ impl Ask {
         if let Some(issue) = &self.issue {
             if !is_issue_label(issue) {
                 return Err("the issue is not <repo>#<number>".into());
+            }
+        }
+        if let Some(explanation) = self.explanation()? {
+            explanation.check_limits()?;
+            if !self.context.is_empty() {
+                explanation.check_context(&self.context)?;
             }
         }
         if self.blocks.len() > limits::BLOCKS {
