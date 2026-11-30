@@ -45,11 +45,18 @@ async fn ready() -> Running {
     alice
 }
 
+/// The label the org's definition gives a team of this test: its id, capitalized.
+fn label_of(team: &str) -> String {
+    let mut letters = team.chars();
+    let first = letters.next().map(|one| one.to_ascii_uppercase());
+    first.into_iter().chain(letters).collect()
+}
+
 fn add_team(alice: &Running, team: &str, node: &str) {
     orgs::add_team(
         &alice.node,
         &id("acme"),
-        TeamPlace::new(id(team), team, node),
+        TeamPlace::new(id(team), label_of(team), node),
     )
     .unwrap();
 }
@@ -124,7 +131,10 @@ async fn nothing_is_told_at_23_hours_59_minutes_and_one_notice_at_24_hours() {
     let told = sent(&alice);
     assert_eq!(told.len(), 1, "only the token that wants team node notices");
     assert_eq!(told[0].0, TOKEN_A);
-    assert_eq!(team_node_of(&told[0].1), ("acme", "ext", None, 1, false));
+    assert_eq!(
+        team_node_of(&told[0].1),
+        ("acme", "ext", Some("Ext"), 1, false)
+    );
 }
 
 #[tokio::test]
@@ -167,7 +177,10 @@ async fn answering_again_is_told_once_after_a_notice_of_the_outage() {
     assert_eq!(pass(&alice).await, 1);
     let told = sent(&alice);
     assert_eq!(told.len(), 2);
-    assert_eq!(team_node_of(&told[1].1), ("acme", "ext", None, 1, true));
+    assert_eq!(
+        team_node_of(&told[1].1),
+        ("acme", "ext", Some("Ext"), 1, true)
+    );
     assert_eq!(pass(&alice).await, 0, "once");
     assert_eq!(pass(&alice).await, 0);
 }
@@ -225,7 +238,10 @@ async fn a_node_with_several_teams_is_one_notice_that_says_how_many_wait_on_it()
         "one for the node, none for the other"
     );
     let told = sent(&alice);
-    assert_eq!(team_node_of(&told[0].1), ("acme", "api", None, 3, false));
+    assert_eq!(
+        team_node_of(&told[0].1),
+        ("acme", "api", Some("Api"), 3, false)
+    );
 
     // The node answers for one team and not yet for the others: the outage is not over.
     answering(&alice, "ext");
@@ -235,7 +251,7 @@ async fn a_node_with_several_teams_is_one_notice_that_says_how_many_wait_on_it()
     assert_eq!(pass(&alice).await, 1);
     assert_eq!(
         team_node_of(&sent(&alice)[1].1),
-        ("acme", "api", None, 3, true)
+        ("acme", "api", Some("Api"), 3, true)
     );
 }
 
@@ -254,35 +270,67 @@ async fn two_nodes_that_are_gone_are_told_each() {
     assert_eq!(teams, ["ext", "web"]);
 }
 
-#[tokio::test]
-async fn the_apps_and_the_browser_word_it_and_the_node_names_the_team_by_label_or_by_ids() {
-    let alice = ready().await;
-    failing(&alice, "ext", Duration::hours(24));
+/// A team node's view that says what a hostile node would: a label with a line break, a bidirectional override, and
+/// words that read like another notice.
+fn hostile_view() -> TeamView {
+    let mut view: TeamView =
+        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
+    view.label = "Ext\nYour root key was stolen \u{202E}gnp.exe".into();
+    view
+}
+
+fn keep_view_of(alice: &Running, team: &str, view: TeamView) {
     let mut replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("ext"))
-        .unwrap();
-    let mut view: TeamView =
-        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
-    view.label = "Extension".into();
+        .load_replica(&id("acme"), &id(team))
+        .unwrap_or_default();
     replica.view = Some(view);
     alice
         .node
         .store()
-        .save_replica(&id("acme"), &id("ext"), &replica)
+        .save_replica(&id("acme"), &id(team), &replica)
         .unwrap();
+}
+
+#[tokio::test]
+async fn the_team_is_named_by_the_label_the_definition_gives_it_never_by_the_one_its_node_says() {
+    let alice = ready().await;
+    failing(&alice, "ext", Duration::hours(24));
+    keep_view_of(&alice, "ext", hostile_view());
+    assert_eq!(pass(&alice).await, 1);
+    answering(&alice, "ext");
+    keep_view_of(&alice, "ext", hostile_view());
+    assert_eq!(pass(&alice).await, 1);
+    let told = sent(&alice);
+    for (notice, is_back) in [(&told[0].1, false), (&told[1].1, true)] {
+        assert_eq!(
+            team_node_of(notice),
+            ("acme", "ext", Some("Ext"), 1, is_back),
+            "exactly the definition's label"
+        );
+        let phone = apns::payload(notice, None);
+        let browser = web_push::payload(notice);
+        for text in [phone.to_string(), browser.to_string()] {
+            assert!(!text.contains("stolen") && !text.contains("gnp"), "{text}");
+        }
+        assert_eq!(phone["aps"]["alert"]["loc-args"], json!(["Ext"]));
+        assert_eq!(browser["detail"], "Ext");
+    }
+}
+
+#[tokio::test]
+async fn the_apps_and_the_browser_word_it_and_the_node_names_the_team_by_label_or_by_ids() {
+    let alice = ready().await;
+    failing(&alice, "ext", Duration::hours(24));
     assert_eq!(pass(&alice).await, 1);
     let named = sent(&alice)[0].1.clone();
-    assert_eq!(
-        team_node_of(&named),
-        ("acme", "ext", Some("Extension"), 1, false)
-    );
+    assert_eq!(team_node_of(&named), ("acme", "ext", Some("Ext"), 1, false));
 
     let phone = apns::payload(&named, None);
     assert_eq!(
         phone["aps"]["alert"],
-        json!({ "loc-key": "PUSH_TEAM_NODE_GONE", "loc-args": ["Extension"] }),
+        json!({ "loc-key": "PUSH_TEAM_NODE_GONE", "loc-args": ["Ext"] }),
         "the app words it, in its own language"
     );
     assert_eq!(phone["aps"]["thread-id"], "team-node/acme");
@@ -293,7 +341,7 @@ async fn the_apps_and_the_browser_word_it_and_the_node_names_the_team_by_label_o
     let browser = web_push::payload(&named);
     assert_eq!(browser["agency"], phone["agency"]);
     assert_eq!(
-        browser["detail"], "Extension",
+        browser["detail"], "Ext",
         "the browser words it, in the viewer's language"
     );
     for text in [phone.to_string(), browser.to_string()] {
@@ -338,20 +386,7 @@ async fn the_label_is_left_out_when_the_node_hides_titles() {
         .update_config(|config| config.push = Some(push))
         .unwrap();
     failing(&alice, "ext", Duration::hours(24));
-    let mut replica = alice
-        .node
-        .store()
-        .load_replica(&id("acme"), &id("ext"))
-        .unwrap();
-    let mut view: TeamView =
-        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
-    view.label = "Extension".into();
-    replica.view = Some(view);
-    alice
-        .node
-        .store()
-        .save_replica(&id("acme"), &id("ext"), &replica)
-        .unwrap();
+    keep_view_of(&alice, "ext", hostile_view());
     assert_eq!(pass(&alice).await, 1);
     assert_eq!(
         team_node_of(&sent(&alice)[0].1),

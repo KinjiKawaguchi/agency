@@ -21,12 +21,20 @@ pub const GONE_AFTER_HOURS: i64 = 24;
 const GONE: &str = "node/gone/";
 const BACK: &str = "node/back/";
 
-/// The teams of one org that run on one other node, with what this node keeps of each.
+/// A team that runs on another node: its id and label as the org's signed definition names them, and what this node
+/// keeps of its reads. The label is never the one the team's node says in its view: that is the other node's text.
+struct TeamOnNode {
+    id: Id,
+    label: String,
+    replica: Replica,
+}
+
+/// The teams of one org that run on one other node.
 struct Group {
     org: Id,
     /// What names the node in a key: a hash, so that no address is written to the notified list.
     node: String,
-    teams: Vec<(Id, Replica)>,
+    teams: Vec<TeamOnNode>,
 }
 
 fn groups(node: &Node) -> Vec<Group> {
@@ -37,7 +45,7 @@ fn groups(node: &Node) -> Vec<Group> {
         if definition.member(&account).is_none() || !reads_teams(definition, &account) {
             continue;
         }
-        let mut by_node: BTreeMap<String, Vec<(Id, Replica)>> = BTreeMap::new();
+        let mut by_node: BTreeMap<String, Vec<TeamOnNode>> = BTreeMap::new();
         for place in definition
             .teams()
             .filter(|place| !node.runs_here(&definition.org, &place.id))
@@ -49,10 +57,14 @@ fn groups(node: &Node) -> Vec<Group> {
             by_node
                 .entry(place.node.clone())
                 .or_default()
-                .push((place.id.clone(), replica));
+                .push(TeamOnNode {
+                    id: place.id.clone(),
+                    label: place.label.clone(),
+                    replica,
+                });
         }
         for (origin, mut teams) in by_node {
-            teams.sort_by(|a, b| a.0.cmp(&b.0));
+            teams.sort_by(|a, b| a.id.cmp(&b.id));
             found.push(Group {
                 org: definition.org.clone(),
                 node: sha256_hex(origin.as_bytes())[..16].to_owned(),
@@ -63,22 +75,14 @@ fn groups(node: &Node) -> Vec<Group> {
     found
 }
 
-fn notice(
-    group: &Group,
-    teams: &[&(Id, Replica)],
-    is_hidden: bool,
-    is_back: bool,
-) -> Option<Notice> {
-    let (team, replica) = teams.first()?;
-    let label = replica
-        .view
-        .as_ref()
-        .map(|view| view.label.clone())
-        .filter(|_| !is_hidden);
+fn notice(group: &Group, teams: &[&TeamOnNode], is_hidden: bool, is_back: bool) -> Option<Notice> {
+    let first = teams.first()?;
+    // The label the org's definition gives the team, which its root signed, and never the one the team's node says.
+    let label = (!is_hidden).then(|| first.label.clone());
     Some(Notice {
         kind: NoticeKind::TeamNode {
             org: group.org.clone(),
-            team: team.clone(),
+            team: first.id.clone(),
             label,
             teams: u32::try_from(teams.len()).unwrap_or(u32::MAX),
             is_back,
@@ -106,15 +110,15 @@ pub(crate) fn team_node_candidates(
             let back = format!("{BACK}{}/{}/{since}", group.org, group.node);
             notified.contains(&back)
         });
-        let failing: Vec<&(Id, Replica)> = group
+        let failing: Vec<&TeamOnNode> = group
             .teams
             .iter()
-            .filter(|(_, replica)| replica.failing_since.is_some())
+            .filter(|team| team.replica.failing_since.is_some())
             .collect();
         if failing.is_empty() {
             // Answering: the end of an outage that was told, whether or not that was told too.
             let Some(since) = latest_since else { continue };
-            let all: Vec<&(Id, Replica)> = group.teams.iter().collect();
+            let all: Vec<&TeamOnNode> = group.teams.iter().collect();
             if let Some(notice) = notice(&group, &all, is_hidden, true) {
                 candidates.push(Candidate {
                     key: format!("{BACK}{}/{}/{since}", group.org, group.node),
@@ -129,7 +133,7 @@ pub(crate) fn team_node_candidates(
             _ => {
                 let earliest = failing
                     .iter()
-                    .filter_map(|(_, replica)| replica.failing_since.as_deref())
+                    .filter_map(|team| team.replica.failing_since.as_deref())
                     .filter_map(|text| clock::parse(text).map(|at| (at, text)))
                     .min_by_key(|(at, _)| *at);
                 match earliest {
