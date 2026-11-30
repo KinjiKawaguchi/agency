@@ -20,6 +20,19 @@ struct FailureWordsTests {
         #expect(DeskStore.reason(EnvelopeError.unknownKind) == Ja.Paper.cannotAnswerHere)
     }
 
+    @Test("the client's own sentence for a conversation it never asked the node for is said in Japanese, and the node's own words are still its own")
+    func noSuchConversation() {
+        #expect(DeskStore.reason(NodeError.http(status: 404, message: NodeClient.noSuchConversationMessage)) == "この会話はありません。")
+        #expect(DeskStore.reason(NodeError.http(status: 404, message: "no such team")) == "no such team", "a message of the node passes through")
+        #expect(DeskStore.reason(NodeError.http(status: 404, message: nil)) == "HTTP 404")
+    }
+
+    @Test("a key that was stored and is then gone says so in Japanese, as the reason on the card of a key that cannot be used")
+    func keyWentMissing() {
+        #expect(Ja.Failure.keyWentMissing == "このアプリの署名の鍵が、見つかりませんでした。")
+        #expect(hasJapanese(Ja.Failure.keychainError) && Ja.Failure.noSuchConversation == "この会話はありません。")
+    }
+
     @Test("a reply that could not be made is said in words, for every reason there is, and never as the name of a case")
     func replyReasons() {
         let all: [DeskReplyError] = [.notYours, .unknownOption("zzz"), .optionsNeedAChoiceOrAComment, .textRequired, .noOptionsToChoose, .cannotAnswerHere]

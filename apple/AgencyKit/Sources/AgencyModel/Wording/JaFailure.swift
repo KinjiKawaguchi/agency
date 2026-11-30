@@ -19,6 +19,13 @@ extension Ja {
             }
         }
 
+        /// A key was stored for this device, and the Keychain then had none: shown as the reason on the card of a key that cannot be used.
+        public static let keyWentMissing = "このアプリの署名の鍵が、見つかりませんでした。"
+        /// What the Keychain's error says when the system gives no message for it (its status follows).
+        public static let keychainError = "キーチェーンのエラー"
+        /// A conversation that the app never asked the node for: its key is not one the node could have given.
+        public static let noSuchConversation = "この会話はありません。"
+
         /// This phone's key could not be made.
         public static let noSecureEnclave = "この端末には Secure Enclave がありません。"
         public static func keyProtectionNotSet(_ reason: String) -> String { "鍵の保護を設定できませんでした: \(reason)" }
