@@ -33,8 +33,10 @@ const context: FeatureContext = {
   teamView: (org, team) => (org === 'acme' && team === 'app' ? app : failure(404, 'No such team.')),
   teamsOf: (org) => (org === 'acme' ? ['app', 'site'] : undefined),
   readWrite: async () => failure(403, 'missing or wrong write token'),
+  deviceIds: () => new Set(),
+  onDeviceRemoved: () => undefined,
 }
-const resolvedOff = { evaluation: false, activity: false, outcomes: false, usage: false, participants: false }
+const resolvedOff = { evaluation: false, activity: false, outcomes: false, usage: false, participants: false, webPush: false, webPushFailing: false }
 const capabilitiesOf = (options: FeatureOptions): readonly string[] => startFeatures(options, context).capabilities
 const answerOf = (request: Request, options: FeatureOptions): Promise<Response | undefined> => startFeatures(options, context).answer(request, new URL(request.url))
 
@@ -117,6 +119,73 @@ describe.each(WITHOUT_CAPABILITY)('the $name feature of the mock node, which is 
   })
 })
 
+describe('the push features of the mock node', () => {
+  it('says each of webPush, pushDevice and teamNodeNotices by its own option, and none by another', () => {
+    expect(capabilitiesOf({ webPush: true })).toEqual(['webPush'])
+    expect(capabilitiesOf({ pushDevice: true })).toEqual(['pushDevice'])
+    expect(capabilitiesOf({ teamNodeNotices: true })).toEqual(['teamNodeNotices'])
+    expect(capabilitiesOf({ webPushFailing: true })).toEqual([])
+  })
+
+  it('serves the key only to a node with Web Push, to a hosted member too, and hands a test what the node holds', async () => {
+    const key = new Request('http://mock.local/api/push/vapid')
+    expect((await createMockNode().handle(key)).status).toBe(404)
+    const node = createMockNode({ webPush: true, guest: { member: 'dave', label: 'Dave' } })
+    expect((await node.handle(key)).status).toBe(200)
+    expect(node.pushSubscriptions()).toEqual([])
+    expect(createMockNode().pushSubscriptions()).toEqual([])
+  })
+
+  /** A subscription as a browser sends it, to the feature started for a node that has the options, with the devices the account has as `devices` says. */
+  const subscribe = async (options: FeatureOptions, body: Record<string, unknown>, devices: Set<string> = new Set()) => {
+    const removed: Array<() => void> = []
+    const given: FeatureContext = { ...context, readWrite: async () => ({ body }), deviceIds: () => devices, onDeviceRemoved: (listener) => void removed.push(listener) }
+    const node = startFeatures(options, given)
+    const request = new Request('http://mock.local/api/push/subscriptions', { method: 'POST' })
+    const answer = await node.answer(request, new URL(request.url))
+    return { answer, node, removed, devices }
+  }
+  const input = (extra: Record<string, unknown> = {}) => ({ endpoint: 'https://push.example.com/a', keys: { p256dh: 'k', auth: 'a' }, events: ['request'], ...extra })
+
+  it('takes a registration that names a device only for a node with pushDevice, and only for a device the account has', async () => {
+    expect((await subscribe({ webPush: true }, input({ device: 'd-1' }), new Set(['d-1']))).answer?.status).toBe(400)
+    expect((await subscribe({ webPush: true, pushDevice: true }, input({ device: 'd-2' }), new Set(['d-1']))).answer?.status).toBe(400)
+    expect((await subscribe({ webPush: true, pushDevice: true }, input({ device: 'd-1' }), new Set(['d-1']))).answer?.status).toBe(200)
+  })
+
+  it('takes the kind teamNode only for a node with teamNodeNotices', async () => {
+    const body = input({ events: ['request', 'teamNode'] })
+    expect((await subscribe({ webPush: true }, body)).answer?.status).toBe(400)
+    expect((await subscribe({ webPush: true, teamNodeNotices: true }, body)).answer?.status).toBe(200)
+  })
+
+  it('says every registration was refused by its push service when it is asked to, and not otherwise', async () => {
+    expect(((await (await subscribe({ webPush: true, webPushFailing: true }, input())).answer?.json()) as { lastFailure?: unknown }).lastFailure).toBeDefined()
+    expect(((await (await subscribe({ webPush: true }, input())).answer?.json()) as { lastFailure?: unknown }).lastFailure).toBeUndefined()
+  })
+
+  it('drops the registrations that name a device the account no longer has, and keeps the ones that name none, once the node says a device was removed, and only for a node with pushDevice', async () => {
+    const withDevice = await subscribe({ webPush: true, pushDevice: true }, input({ device: 'd-1' }), new Set(['d-1']))
+    expect((withDevice.node.api as { pushSubscriptions: () => unknown[] }).pushSubscriptions()).toHaveLength(1)
+    withDevice.devices.delete('d-1')
+    for (const listener of withDevice.removed) listener()
+    expect((withDevice.node.api as { pushSubscriptions: () => unknown[] }).pushSubscriptions()).toHaveLength(0)
+    const none = await subscribe({ webPush: true, pushDevice: true }, input(), new Set(['d-1']))
+    none.devices.delete('d-1')
+    for (const listener of none.removed) listener()
+    expect((none.node.api as { pushSubscriptions: () => unknown[] }).pushSubscriptions()).toHaveLength(1)
+    const without = await subscribe({ webPush: true }, input())
+    expect(without.removed).toHaveLength(0)
+  })
+
+  it('is asked for by the running node from what it resolved, and by a test as the query says', () => {
+    expect(optionsFromQuery(undefined, { ...resolvedOff, webPush: true, webPushFailing: true })).toMatchObject({ webPush: true, webPushFailing: true })
+    expect(optionsFromQuery(undefined, resolvedOff)).not.toHaveProperty('webPush')
+    expect(optionsFromQuery(new URLSearchParams('pushDevice=1&teamNodeNotices=1'), resolvedOff)).toMatchObject({ pushDevice: true, teamNodeNotices: true })
+    expect(queryOfFeatures({ webPush: true, webPushFailing: true, pushDevice: true })).toEqual(expect.arrayContaining([['webPush', '1'], ['webPushFailing', '1'], ['pushDevice', '1']]))
+  })
+})
+
 /** What one entry in a list is enough for: a feature the mock node has never heard of, added as a single entry to a list of its own. */
 describe('a feature that is added as one entry', () => {
   interface LampOptions {
@@ -147,6 +216,29 @@ describe('a feature that is added as one entry', () => {
     expect(registry.queryOf({ lamp: true })).toEqual([['lamp', '1']])
     expect(registry.isOwnerRoute('/api/lamp')).toBe(true)
     expect(registry.isOwnerRoute('/api/budget')).toBe(false)
+  })
+
+  it('hands a test what it keeps, with its answer, from the same start: what the test reads is what the answer wrote', async () => {
+    const counted: MockFeature<object, object, { rings: () => number }> = {
+      select: () => {
+        let rings = 0
+        return {
+          answer: (request, url) => {
+            if (request.method !== 'POST' || url.pathname !== '/api/bell') return undefined
+            rings += 1
+            return json({ rings })
+          },
+          api: { rings: () => rings },
+        }
+      },
+      isOwnerRoute: () => false,
+      fromQuery: () => ({}),
+      toQuery: () => [],
+    }
+    const node = createRegistry([lamp, counted]).start({}, context)
+    await node.answer(new Request('http://mock.local/api/bell', { method: 'POST' }), new URL('http://mock.local/api/bell'))
+    await node.answer(new Request('http://mock.local/api/bell', { method: 'POST' }), new URL('http://mock.local/api/bell'))
+    expect((node.api as { rings: () => number }).rings()).toBe(2)
   })
 
   it('is started once for a node, not for each request, so that it may keep what it needs', async () => {

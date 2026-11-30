@@ -27,7 +27,7 @@ extension Ja {
         public static let noSuchConversation = "この会話はありません。"
 
         /// This phone's key could not be made.
-        public static let noSecureEnclave = "この端末には Secure Enclave がありません。"
+        public static let noSecureEnclave = "この機種には Secure Enclave がありません。"
         public static func keyProtectionNotSet(_ reason: String) -> String { "鍵の保護を設定できませんでした: \(reason)" }
         /// When the system gave no reason.
         public static let unknownReason = "理由は分かりません"

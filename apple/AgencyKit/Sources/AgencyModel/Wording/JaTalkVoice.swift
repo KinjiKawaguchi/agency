@@ -11,7 +11,7 @@ extension Ja.Talk {
         public static let listening = "聞き取り中です。聞き取った言葉は入力欄に入ります。送る前に読んで、直してください。"
         public static let heard = "聞き取り中:"
         public static let denied = "マイクまたは音声認識が許可されていません。設定アプリで許可すると、声で入力できます。文字では、これまでどおり入力できます。"
-        public static let consent = "この言語は、端末の中では聞き取れません。続けると、音声が Apple のサーバーに送られて文字になります。Agency は音声を保存も送信もしません。"
+        public static let consent = "この言語は、通信しないと聞き取れません。続けると、音声が Apple のサーバーに送られて文字になります。Agency は音声を保存も送信もしません。"
         public static let consentContinue = "続ける"
         public static let consentCancel = "やめる"
         public static let languageNotSupported = "この言語では、声で入力できません。文字では入力できます。"

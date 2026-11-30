@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -84,5 +84,45 @@ describe('the settings screen', () => {
     await screen.findByRole('heading', { level: 2, name: 'Browsers and apps that sign' })
     expect(history.location.pathname).toBe('/settings')
     expect(history.location.search).toContain('item=browsers')
+  })
+})
+
+/** Where the router is in its entries. */
+const indexOf = (history: { location: { state: { __TSR_index: number } } }): number => history.location.state.__TSR_index
+
+describe('the back gesture of a phone', () => {
+  it('goes from a row to the list, and the button of the screen does the same without stacking the list twice', async () => {
+    stubMatchMedia([PHONE])
+    const user = userEvent.setup()
+    const { history } = renderApp({ path: '/settings', enrolled: true })
+    const before = history.length
+    await user.click(await screen.findByRole('button', { name: /^Confirm before deciding/ }))
+    expect(history.length).toBe(before + 1)
+    expect(await screen.findByRole('switch')).toBeInTheDocument()
+    act(() => history.back())
+    expect(await screen.findByRole('heading', { level: 2, name: 'Security' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /^Home node/ }))
+    await user.click(await screen.findByRole('button', { name: /Settings/ }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Security' })).toBeInTheDocument()
+    expect(history.location.search).toBe('')
+    expect(indexOf(history)).toBe(before - 1)
+  })
+
+  it('closes a row that was opened by its address, which has nothing to go back to, in place', async () => {
+    stubMatchMedia([PHONE])
+    const user = userEvent.setup()
+    const { history } = renderApp({ path: '/settings?item=confirm', enrolled: true })
+    const index = indexOf(history)
+    await user.click(await screen.findByRole('button', { name: /Settings/ }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Security' })).toBeInTheDocument()
+    expect(indexOf(history)).toBe(index)
+  })
+
+  it('opens a row beside the list on a wide screen in place, so that back leaves the settings', async () => {
+    const user = userEvent.setup()
+    const { history } = renderApp({ path: '/settings', enrolled: true })
+    const before = history.length
+    await user.click(await screen.findByRole('button', { name: /^Home node/ }))
+    expect(history.length).toBe(before)
   })
 })

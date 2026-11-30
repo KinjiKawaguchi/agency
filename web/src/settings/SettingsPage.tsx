@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import type { StepOptions } from '../app/steps'
 import { useApi } from '../api/context'
 import { devicesQuery, meQuery } from '../api/queries'
 import { useConfirmBefore } from '../desk/confirmBefore'
@@ -29,7 +30,7 @@ interface SettingsPageProps {
   /** The open row's id, kept in the address so that a link opens the same row. */
   selected: string | undefined
   /** Opens a row, or none: back to the list. */
-  onSelect: (row: RowId | undefined) => void
+  onSelect: (row: RowId | undefined, options?: StepOptions) => void
 }
 
 /** Below this width the settings are a list, and a row opened from it is a screen of its own. */
@@ -138,7 +139,7 @@ export function SettingsPage({ selected, onSelect }: SettingsPageProps) {
                 <h2 className="settings-group-title">{text.groups[group]}</h2>
                 <div className="settings-rows">
                   {inGroup.map((row) => (
-                    <button key={row.id} type="button" className="settings-row" aria-current={open === row.id ? 'true' : undefined} onClick={() => onSelect(row.id)}>
+                    <button key={row.id} type="button" className="settings-row" aria-current={open === row.id ? 'true' : undefined} onClick={() => onSelect(row.id, { isStep: isPhone })}>
                       <span>{rowTitle(row.id)}</span>
                       <span className="settings-value">
                         {values[row.id]}

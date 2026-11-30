@@ -7,7 +7,7 @@ extension Ja {
         public static let sendAgain = "もう一度送る"
         public static let discard = "破棄"
         /// The decision was signed but could not be written to the device, so it was not accepted and nothing was sent.
-        public static let notKept = "この端末に決定を残せなかったため、送っていません。もう一度お試しください。"
+        public static let notKept = "このアプリに決定を残せなかったため、送っていません。もう一度お試しください。"
         public static let signInEnded = "サインインが切れています。サインインし直すと、続きを送ります。"
     }
 }

@@ -34,7 +34,7 @@ extension Ja {
         public static func resetExplain(_ protection: KeyProtection) -> String {
             switch protection {
             case .faceID:
-                "Face ID の登録を変えたあとで署名できなくなったときに使います。作り直すと、この端末をもう一度追加する必要があります。"
+                "Face ID の登録を変えたあとで署名できなくなったときに使います。作り直すと、このアプリをもう一度追加する必要があります。"
             case .touchIDOrPassword:
                 "鍵を使えなくなったときに使います。作り直すと、この Mac をもう一度追加する必要があります。"
             }
@@ -42,20 +42,20 @@ extension Ja {
 
         /// The screen for a key that is stored and cannot be used now.
         public enum Unusable {
-            public static let title = "この端末の鍵を使えません"
-            public static let explain = "決定に署名する鍵は端末に残っていますが、いまは使えません。端末がロックされている、Face ID の登録を変えた、などが考えられます。鍵は自動では作り直しません。"
+            public static let title = "このアプリの鍵を使えません"
+            public static let explain = "決定に署名する鍵はこのアプリに残っていますが、いまは使えません。画面がロックされている、Face ID の登録を変えた、などが考えられます。鍵は自動では作り直しません。"
             public static func reason(_ text: String) -> String { "理由: \(text)" }
             public static let tryAgain = "もう一度試す"
             /// What a decision that cannot be signed says while the key cannot be used.
-            public static let cannotDecide = "この端末の鍵を使えないため、決定はできません。読むことはできます。端末の画面で、もう一度試すか、鍵を作り直してください。"
+            public static let cannotDecide = "このアプリの鍵を使えないため、決定はできません。読むことはできます。もう一度試すか、鍵を作り直してください。"
             /// Said when the Keychain would not delete the key the person chose to make again: it is still there.
             public static func resetFailed(_ reason: String) -> String { "鍵を作り直せませんでした。いまの鍵はそのまま残っています: \(reason)" }
-            public static let makeExplain = "使えない鍵は残したまま、新しい鍵を作って、この端末をもう一度追加します。追加するまで、この端末では決定も、コメントもできません。"
+            public static let makeExplain = "使えない鍵は残したまま、新しい鍵を作って、このアプリをもう一度追加します。追加するまで、このアプリでは決定も、コメントもできません。"
         }
 
         public static func noKey(_ protection: KeyProtection) -> String {
             switch protection {
-            case .faceID: "この端末では、決定に署名する鍵を作れません。Face ID を設定してから、アプリを開き直してください。"
+            case .faceID: "このアプリでは、決定に署名する鍵を作れません。Face ID を設定してから、アプリを開き直してください。"
             case .touchIDOrPassword: "この Mac では、決定に署名する鍵を作れません。Touch ID かパスワードを使える状態にしてから、アプリを開き直してください。"
             }
         }
