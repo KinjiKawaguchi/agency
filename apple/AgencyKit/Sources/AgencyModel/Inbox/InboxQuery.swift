@@ -94,10 +94,6 @@ public struct InboxQuery: Equatable, Sendable {
         return !isSearching || Self.contains(change.what, words) || Self.contains(change.org, words)
     }
 
-    public func matches(_ entry: DecisionEntry) -> Bool {
-        guard drafters.isEmpty, allows(org: entry.org, team: entry.team) else { return false }
-        return !isSearching || [entry.title ?? entry.target, entry.choiceLabel ?? "", entry.text].contains { Self.contains($0, words) }
-    }
 }
 
 /// Where a search found its words when the title does not hold them: the newest post that does, so that a card says why it is there.

@@ -11,8 +11,10 @@ struct InboxPile: View {
     let situation: Situation
     let now: Date
     /// What the owner decided lately, and why that could not be read: the inbox's last group, which the same conditions narrow.
-    var recent: [DecisionEntry] = []
+    var decided: [DecidedRow] = []
     var recentFailure: String?
+    var onSendAgain: (String) -> Void = { _ in }
+    var onDiscard: (String) -> Void = { _ in }
     var groups = InboxKindGroups.standard
     /// How many replies of a request the owner has not seen; none when nothing is kept.
     var unread: (DeskItem) -> Int = { _ in 0 }
@@ -27,7 +29,8 @@ struct InboxPile: View {
     enum Part { case all, top, list }
 
     init(
-        items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, recent: [DecisionEntry] = [], recentFailure: String? = nil,
+        items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, decided: [DecidedRow] = [], recentFailure: String? = nil,
+        onSendAgain: @escaping (String) -> Void = { _ in }, onDiscard: @escaping (String) -> Void = { _ in },
         groups: [InboxKindGroup] = InboxKindGroups.standard, unread: @escaping (DeskItem) -> Int = { _ in 0 }, filter: InboxFilter = .all, query: InboxQuery = InboxQuery(), folds: InboxFolds = InboxFolds(),
         isFilterOpen: Bool = false, isStatic: Bool = false, part: Part = .all, selection: Binding<String?>? = nil, controller: InboxController? = nil
     ) {
@@ -35,8 +38,10 @@ struct InboxPile: View {
         self.signatures = signatures
         self.situation = situation
         self.now = now
-        self.recent = recent
+        self.decided = decided
         self.recentFailure = recentFailure
+        self.onSendAgain = onSendAgain
+        self.onDiscard = onDiscard
         self.groups = groups
         self.unread = unread
         self.isStatic = isStatic
@@ -48,8 +53,9 @@ struct InboxPile: View {
     private var filter: InboxFilter { controller.filter }
     private var query: InboxQuery { controller.query }
     private var list: InboxList { InboxList(items: items, signatures: signatures, filter: filter, query: query, groups: groups) }
-    /// What the same conditions leave of the decisions made lately: they are shown with every kind, and the kind chosen takes them off.
-    private var shownRecent: [DecisionEntry] { filter == .all ? recent.filter(query.matches) : [] }
+    /// What the same conditions leave of the decisions made lately: they are shown with every kind, and the kind chosen takes them off, except those that did
+    /// not get through, which nothing takes off.
+    private var shownRecent: [DecidedRow] { DecidedRows.shown(decided, filter: filter, query: query) }
     private func isFolded(_ key: InboxSection.Key) -> Bool { controller.folds.isFolded(key, isSearching: query.isSearching) }
 
     private var places: [(org: String, teams: [String])] {
@@ -84,7 +90,7 @@ struct InboxPile: View {
     }
 
     private func listBody(_ list: InboxList) -> some View {
-        let presentation = list.presentation(decidedCount: shownRecent.count, hasDecidedFailure: recentFailure != nil)
+        let presentation = list.presentation(decidedCount: shownRecent.count, hasFailedDecision: shownRecent.contains(where: \.isFailed), hasDecidedFailure: recentFailure != nil)
         return VStack(alignment: .leading, spacing: Theme.spacing) {
             if presentation.isNothing { nothing(list) } else { ForEach(list.sections) { section($0) } }
             if presentation.showsDecided { recentSection }
@@ -147,7 +153,9 @@ struct InboxPile: View {
     @ViewBuilder
     private var recentSection: some View {
         header(.recent, Ja.Inbox.recent, count: shownRecent.count)
-        if !isFolded(.recent) { RecentDecisions(entries: shownRecent, failure: recentFailure, now: now) }
+        if !isFolded(.recent) || shownRecent.contains(where: \.isFailed) {
+            DecidedRowsView(rows: DecidedRows.visible(shownRecent, isFolded: isFolded(.recent)), failure: recentFailure, now: now, onSendAgain: onSendAgain, onDiscard: onDiscard, words: query.words)
+        }
     }
 }
 #endif

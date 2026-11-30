@@ -6,6 +6,8 @@ import SwiftUI
 /// box; sending is the sheet's.
 struct DecideBarView: View {
     let bar: DecideBar
+    /// The explanation is not the one the owner was shown: the bar's buttons wait until they have read it.
+    var isHeld = false
     let onOpen: () -> Void
 
     var body: some View {
@@ -14,11 +16,13 @@ struct DecideBarView: View {
                 Text(bar.mainLabel).font(.headline).lineLimit(2).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
+            .disabled(isHeld)
             if bar.showsComment {
                 Button(action: onOpen) {
                     Text(Ja.InboxItem.barComment).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
+                .disabled(isHeld)
             }
         }
         .padding(.horizontal, Theme.gutter)

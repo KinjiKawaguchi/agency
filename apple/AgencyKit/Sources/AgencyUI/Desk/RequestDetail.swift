@@ -23,6 +23,14 @@ struct RequestDetail: View {
     var isDeviceChecked = true
     /// Draws the note as plain text, for renderings that cannot draw an editable field.
     var isStatic = false
+    /// The explanation is not the one the owner was shown (the runtime replaced it while the request was open): it says so above the box, and what sends waits until
+    /// the owner has read it.
+    var isExplanationChanged = false
+    /// Whether the home node lists `richRequests`: an explanation is drawn only then, and `context` otherwise.
+    var showsExplanation = true
+    var onReadExplanation: () -> Void = {}
+    /// How the inbox is laid out: in a wide layout the parts of an explanation stand two to a row.
+    var layout: InboxLayout = .phone
     /// The box to decide is drawn here, above the posts; in the widest layout it has a column of its own and is left out.
     var showsAnswer = true
     /// Which older posts are shown from the start (a rendering shows them all).
@@ -48,9 +56,10 @@ struct RequestDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             header
+            if isExplanationChanged { ExplanationChangedNotice(onRead: onReadExplanation) }
             if showsAnswer {
                 AnswerSlot(
-                    item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic,
+                    item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic, isHeld: isExplanationChanged,
                     onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment
                 )
                 .background(GeometryReader { box in Color.clear.preference(key: DecideBoxBottomKey.self, value: box.frame(in: .named(Self.scrollSpace)).maxY) })
@@ -124,7 +133,12 @@ struct RequestDetail: View {
     private func firstPost(_ post: Post) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             who(post.who, at: post.at)
-            if !post.text.isEmpty { Text(post.text).font(.body).wrapping() }
+            // What the author wrote in parts, when the node served it; otherwise `context`, which says the same as text.
+            if showsExplanation, let explanation = request.explanation {
+                ExplanationView(explanation: explanation, author: post.who, columns: layout.isSplit ? 2 : 1)
+            } else if !post.text.isEmpty {
+                Text(post.text).font(.body).wrapping()
+            }
             if let document = request.document, !document.isEmpty { documentSection(document) }
         }
         .card()

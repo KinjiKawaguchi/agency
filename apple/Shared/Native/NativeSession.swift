@@ -122,7 +122,8 @@ final class NativeSession {
             storage: DraftDefaultsStorage(host: homeNode.host),
             afterSend: { await cache.invalidate() },
             standing: standing,
-            seen: InboxSeen(storage: InboxSeenDefaultsStorage(host: homeNode.host))
+            seen: InboxSeen(storage: InboxSeenDefaultsStorage(host: homeNode.host)),
+            confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults())
         )
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
@@ -217,6 +218,7 @@ final class NativeSession {
         } catch {
             // Not registered until it has been read.
         }
+        desk.nodeSaid(nodeAbout)
     }
 
     /// The kinds of push the node sends, for the settings: a reply only when it lists `agentMessages`.
