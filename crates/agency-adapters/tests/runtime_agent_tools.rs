@@ -227,3 +227,43 @@ async fn the_view_is_asked_with_the_teams_turn_and_only_the_agents_tools_read_it
         "the request on the team's turn is left out, and one without `waiting` is the addressee's"
     );
 }
+
+#[tokio::test]
+async fn closes_with_who_closes_and_the_note_and_not_when_the_op_is_not_listed() {
+    use agency_proto::agent_tools::AgentClose;
+    let fake = Fake::new();
+    fake.answer(
+        "describe",
+        r#"{"result":{"runtimes":["agency-runtime/1"],"ops":["describe","view","decide","close"],"label":"App"}}"#,
+        0,
+    );
+    fake.answer("close", r#"{"result":{}}"#, 0);
+    let runtime = CommandRuntime::default();
+    let team = fake.team("app");
+    let closing = AgentClose {
+        request: "r-1".into(),
+        note: Some("Merged.".into()),
+    };
+    runtime.close(&team, "backend", closing).await.unwrap();
+    let sent: Value = serde_json::from_str(&fake.read("last-close.json")).unwrap();
+    assert_eq!(
+        sent,
+        json!({ "runtime": "agency-runtime/1", "org": "acme", "team": "app", "op": "close",
+                "request": "r-1", "from": "backend", "note": "Merged." })
+    );
+
+    let other = listing_agent_ops();
+    let refused = CommandRuntime::default()
+        .close(
+            &other.team("app"),
+            "backend",
+            AgentClose {
+                request: "r-1".into(),
+                note: None,
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.status, 404);
+    assert!(!other.read("calls").contains("close"));
+}

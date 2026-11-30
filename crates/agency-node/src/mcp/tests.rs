@@ -79,7 +79,7 @@ async fn initialize_agrees_a_version_and_a_notification_gets_no_answer() {
 }
 
 #[tokio::test]
-async fn the_five_tools_are_listed_each_saying_when_to_use_it() {
+async fn the_six_tools_are_listed_each_saying_when_to_use_it() {
     let server = server("backend", Fake::answering(200, json!({})));
     let answer = server
         .handle(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
@@ -97,6 +97,7 @@ async fn the_five_tools_are_listed_each_saying_when_to_use_it() {
             "my_requests",
             "reply",
             "directory",
+            "close_request",
             "talk_reply"
         ]
     );
@@ -225,4 +226,21 @@ async fn serve_answers_a_line_for_each_request_and_says_a_line_is_not_json() {
     assert_eq!(lines.len(), 2);
     assert_eq!(lines[0]["result"], json!({}));
     assert_eq!(lines[1]["error"]["code"], PARSE_ERROR);
+}
+
+#[tokio::test]
+async fn close_request_posts_the_request_and_its_note_to_the_agents_route() {
+    let server = server("backend", Fake::answering(200, json!({})));
+    let answer = server
+        .handle(call(
+            1,
+            "close_request",
+            json!({ "request": "r-1", "note": "Merged." }),
+        ))
+        .await
+        .unwrap();
+    assert!(!text_of(&answer).1, "{answer}");
+    let calls = server.node.calls();
+    assert_eq!(calls[0].1, "/api/orgs/acme/teams/app/agents/backend/close");
+    assert_eq!(calls[0].2, json!({ "request": "r-1", "note": "Merged." }));
 }

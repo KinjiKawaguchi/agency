@@ -3,7 +3,8 @@ use agency_core::config::HostedTeam;
 use agency_core::ports::TeamRuntime;
 use agency_proto::activity::{Activity, ActivityEvent};
 use agency_proto::agent_tools::{
-    AgentReply, AgentTalkReply, Ask, AskKind, Asked, TalkReplied, ASK_OP, REPLY_OP, TALK_REPLY_OP,
+    AgentClose, AgentReply, AgentTalkReply, Ask, AskKind, Asked, TalkReplied, ASK_OP, CLOSE_OP,
+    REPLY_OP, TALK_REPLY_OP,
 };
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::RuntimeError;
@@ -356,6 +357,42 @@ impl TeamRuntime for MemoryRuntime {
             });
         // The author's reply gives the turn back to the addressee, as `scrum request reply` does.
         request.waiting = Some(RequestTurn::Owner);
+        Ok(())
+    }
+
+    /// Closes an agent's own answered request, as `scrum request close` does: 404 for none, 403 for another's, 409
+    /// while it waits for its addressee. A closed request leaves the view in both turns.
+    async fn close(
+        &self,
+        _team: &HostedTeam,
+        from: &str,
+        close: AgentClose,
+    ) -> Result<(), RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        state.agent_calls.push((CLOSE_OP.into(), from.into()));
+        agent_op_allowed(&state, CLOSE_OP)?;
+        let at = state
+            .asked
+            .iter()
+            .position(|one| one.id == close.request)
+            .ok_or_else(|| RuntimeError {
+                status: 404,
+                message: format!("no request {}", close.request),
+            })?;
+        let request = &state.asked[at];
+        if request.from != from {
+            return Err(RuntimeError {
+                status: 403,
+                message: "not the participant's request".into(),
+            });
+        }
+        if request.waits_for_addressee() {
+            return Err(RuntimeError {
+                status: 409,
+                message: "it still waits for an answer".into(),
+            });
+        }
+        state.asked.remove(at);
         Ok(())
     }
 

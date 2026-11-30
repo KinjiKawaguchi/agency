@@ -11,8 +11,8 @@ use crate::conversations::{ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use agency_proto::agent_tools::{
-    check_name, limits, AgentInbox, AgentMessage, AgentReply, AgentTalkReply, Ask, Asked,
-    TalkReplied,
+    check_name, limits, AgentClose, AgentInbox, AgentMessage, AgentReply, AgentTalkReply, Ask,
+    Asked, TalkReplied,
 };
 use agency_proto::runtime::{RuntimeError, RESERVED_NAMES};
 use agency_proto::{Id, TeamView};
@@ -181,6 +181,34 @@ pub async fn reply(node: &Node, org: &Id, team: &Id, name: &str, reply: AgentRep
     }
     node.runtime()
         .reply(&hosted, name, reply)
+        .await
+        .map_err(refused)
+}
+
+/// `name` closes its own request `close.request`, once it has acted on the answer (agency#1186). A request of another
+/// participant is refused (403) before the runtime is run; the runtime refuses one that still waits for its addressee
+/// (409), since only an answered request closes.
+pub async fn close(node: &Node, org: &Id, team: &Id, name: &str, close: AgentClose) -> Result<()> {
+    close.check().map_err(Error::bad_request)?;
+    let (hosted, view) = agent_of(node, org, team, name).await?;
+    let request = view
+        .requests
+        .iter()
+        .find(|request| request.id == close.request)
+        .ok_or_else(|| {
+            Error::not_found(format!(
+                "team {org}/{team} has no open request {}",
+                close.request
+            ))
+        })?;
+    if request.from != name {
+        return Err(Error::new(
+            ErrorKind::Forbidden,
+            format!("request {} is not {name}'s", close.request),
+        ));
+    }
+    node.runtime()
+        .close(&hosted, name, close)
         .await
         .map_err(refused)
 }
