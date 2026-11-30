@@ -91,25 +91,23 @@ impl AuditStore for DataDir {
                 file.sync_all()
             })
             .map_err(|error| io_error(&path, error))?;
-        // A day is kept while it is within `keep_days` days of today; the older ones go whole, never edited.
-        let Some(today) = clock::parse(now) else {
-            return Ok(());
-        };
-        let oldest = (today - Duration::days(i64::from(keep_days)))
-            .date()
-            .to_string();
-        for (day, old) in Self::audit_days(&dir) {
-            if day < oldest {
-                // A day that cannot be deleted now is deleted with the next line; the line just written is kept either way.
-                let _ = fs::remove_file(&old);
-            }
-        }
+        // A day that cannot be deleted now is deleted by the next line or the daily pass; the line just written is
+        // kept either way.
+        let _ = drop_days_before(oldest_kept_day(now, keep_days), &dir);
         Ok(())
     }
 
-    fn applied_lines(&self, org: &Id, team: &Id) -> Vec<AppliedDecision> {
+    fn applied_lines(
+        &self,
+        org: &Id,
+        team: &Id,
+        keep_days: u32,
+        now: &str,
+    ) -> Vec<AppliedDecision> {
+        let oldest = oldest_kept_day(now, keep_days);
         Self::audit_days(&self.audit_dir(org, team))
             .into_iter()
+            .filter(|(day, _)| is_kept(day, &oldest))
             .filter_map(|(_, path)| fs::read_to_string(path).ok())
             .flat_map(|text| {
                 text.lines()
@@ -118,6 +116,64 @@ impl AuditStore for DataDir {
             })
             .collect()
     }
+
+    fn prune_applied(&self, keep_days: u32, now: &str) -> Result<()> {
+        let oldest = oldest_kept_day(now, keep_days);
+        let mut first_failure = Ok(());
+        for team_dir in team_dirs(&self.root().join(AUDIT)) {
+            if let Err(error) = drop_days_before(oldest.clone(), &team_dir) {
+                first_failure = first_failure.and(Err(error));
+            }
+        }
+        first_failure
+    }
+}
+
+/// The oldest day (`2026-11-24`) still kept: a day is kept while it is within `keep_days` days of today. Nothing is
+/// too old when `now` is not a time.
+fn oldest_kept_day(now: &str, keep_days: u32) -> Option<String> {
+    let today = clock::parse(now)?;
+    Some(
+        (today - Duration::days(i64::from(keep_days)))
+            .date()
+            .to_string(),
+    )
+}
+
+fn is_kept(day: &str, oldest: &Option<String>) -> bool {
+    oldest.as_deref().is_none_or(|oldest| day >= oldest)
+}
+
+/// Deletes the day files of `dir` older than `oldest`, whole, never editing one. Every file is tried; the first
+/// failure is returned.
+fn drop_days_before(oldest: Option<String>, dir: &Path) -> Result<()> {
+    let mut first_failure = Ok(());
+    for (day, path) in DataDir::audit_days(dir) {
+        if is_kept(&day, &oldest) {
+            continue;
+        }
+        if let Err(error) = fs::remove_file(&path) {
+            first_failure = first_failure.and(Err(io_error(&path, error)));
+        }
+    }
+    first_failure
+}
+
+/// Every `<org>/<team>` directory under the record's root. A link is not followed, so a prune never leaves it.
+fn team_dirs(root: &Path) -> Vec<PathBuf> {
+    let subdirs = |dir: &Path| -> Vec<PathBuf> {
+        fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .map(|entry| entry.path())
+            .collect()
+    };
+    subdirs(root)
+        .iter()
+        .flat_map(|org_dir| subdirs(org_dir))
+        .collect()
 }
 
 #[cfg(test)]
@@ -139,5 +195,39 @@ mod tests {
         ] {
             assert_eq!(day_of(name), None, "{name}");
         }
+    }
+
+    fn write(path: &Path) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "{}\n").unwrap();
+    }
+
+    #[test]
+    fn a_pass_reaches_every_team_on_the_disk_and_follows_no_link_out_of_the_record() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path().join("node"));
+        let record = dir.path().join("node").join(AUDIT);
+        let elsewhere = dir.path().join("elsewhere");
+        write(&record.join("acme").join("app").join("2020-01-01.jsonl"));
+        write(&record.join("acme").join("web").join("2020-01-01.jsonl"));
+        write(&record.join("zeta").join("ops").join("2026-11-24.jsonl"));
+        write(&record.join("acme").join("web").join("notes.jsonl"));
+        write(&elsewhere.join("2020-01-01.jsonl"));
+        std::os::unix::fs::symlink(&elsewhere, record.join("acme").join("out")).unwrap();
+
+        data.prune_applied(30, "2026-11-30T00:00:00Z").unwrap();
+
+        let left = |org: &str, team: &str| DataDir::audit_days(&record.join(org).join(team)).len();
+        assert_eq!(left("acme", "app"), 0);
+        assert_eq!(left("acme", "web"), 0);
+        assert_eq!(left("zeta", "ops"), 1, "a day within keepDays stays");
+        assert!(
+            record.join("acme/web/notes.jsonl").exists(),
+            "not a day's file"
+        );
+        assert!(
+            elsewhere.join("2020-01-01.jsonl").exists(),
+            "a link is not followed"
+        );
     }
 }

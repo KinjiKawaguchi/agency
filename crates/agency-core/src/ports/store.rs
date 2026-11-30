@@ -149,8 +149,14 @@ pub trait AuditStore {
         keep_days: u32,
         now: &str,
     ) -> Result<()>;
-    /// Every line kept for a team, oldest first. A line that cannot be read is left out.
-    fn applied_lines(&self, org: &Id, team: &Id) -> Vec<AppliedDecision>;
+    /// The lines kept for a team, oldest first, from the days within `keep_days` days of `now`: a day older than
+    /// that is not served, whether or not it has been deleted yet. A line that cannot be read is left out.
+    fn applied_lines(&self, org: &Id, team: &Id, keep_days: u32, now: &str)
+        -> Vec<AppliedDecision>;
+    /// Drops the day files older than `keep_days` days before `now` of every team that has a record on this
+    /// disk, those of a team the node no longer runs included. Every file is tried; the first one that could not
+    /// be deleted is the error.
+    fn prune_applied(&self, keep_days: u32, now: &str) -> Result<()>;
 }
 
 /// The decisions this node's account made, oldest first in storage.

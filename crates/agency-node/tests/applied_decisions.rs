@@ -1,9 +1,11 @@
 //! The lasting record of the decisions a team's node applied (docs/protocol.md, "The decision record"): one line
 //! for each decision applied, none for a copy or a refusal, the member and device the node verified, the text only
-//! when the node's owner asked for it, and a day's lines dropped whole once the day is too old.
+//! when the node's owner asked for it, and a day's lines dropped whole once the day is too old, and never served
+//! after that, whether or not anything else is written.
 mod common;
 
 use agency_adapters::memory::MemoryRuntimeState;
+use agency_core::applied_decisions::{applied_decisions, RecordQuery};
 use agency_core::decisions::{accept_envelope, Accepted, Decided};
 use agency_core::seats;
 use agency_core::ErrorKind;
@@ -396,4 +398,162 @@ async fn a_line_with_a_field_this_release_does_not_know_is_still_read() {
         "a record written by a later release stays readable"
     );
     assert_eq!(read.entries[0].target, "r-1");
+}
+
+/// The lines the node serves for acme/app, as `applied_decisions` answers them.
+fn served(running: &Running) -> Vec<String> {
+    applied_decisions(
+        &running.node,
+        &id("acme"),
+        &id("app"),
+        &RecordQuery::all(None),
+    )
+    .unwrap()
+    .entries
+    .into_iter()
+    .map(|line| line.target)
+    .collect()
+}
+
+/// What `agency decisions --json` prints for acme/app on the node's data directory, one line each. The command
+/// reads the clock of the system, which is later than any day these tests write on.
+fn printed_by_the_command(running: &Running) -> Vec<String> {
+    let output = common::agency_in(&running.data_dir())
+        .args(["decisions", "--org", "acme", "--team", "app", "--json"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_day_past_keep_days_is_not_served_even_when_nothing_was_written_since() {
+    let (alice, _) = alice().await;
+    alice
+        .node
+        .update_config(|config| {
+            config.audit.keep_days = 1;
+            config.audit.keep_text = true;
+        })
+        .unwrap();
+    let key = device(&alice).await;
+    accept(&alice, with_words(&alice, &key)).await.unwrap();
+    assert_eq!(served(&alice), ["r-1"]);
+
+    alice.clock.advance(Duration::days(3));
+
+    assert!(served(&alice).is_empty(), "the node serves nothing of it");
+    assert_eq!(
+        printed_by_the_command(&alice),
+        Vec::<String>::new(),
+        "and neither does the command"
+    );
+    assert_eq!(day_files(&alice).len(), 1, "the file waits for the pass");
+}
+
+#[tokio::test]
+async fn the_day_on_the_edge_of_keep_days_is_served_and_the_day_before_it_is_not() {
+    let (alice, _) = alice().await;
+    alice
+        .node
+        .update_config(|config| config.audit.keep_days = 3)
+        .unwrap();
+    let key = device(&alice).await;
+    accept(&alice, signed_answer(&alice, &key, "r-1", "a"))
+        .await
+        .unwrap(); // 2026-11-24
+
+    alice.clock.advance(Duration::days(3));
+    assert_eq!(served(&alice), ["r-1"], "three days ago is kept");
+
+    alice.clock.advance(Duration::days(1));
+    assert!(served(&alice).is_empty(), "four days ago is not");
+}
+
+/// Waits for what the node's own schedule does, up to ten seconds.
+async fn until(mut done: impl FnMut() -> bool) {
+    for _ in 0..200 {
+        if done() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("the node did not do it within ten seconds");
+}
+
+#[tokio::test]
+async fn a_node_that_starts_drops_the_old_days_of_a_team_that_gets_no_new_decision() {
+    let (alice, _) = alice().await;
+    alice
+        .node
+        .update_config(|config| {
+            config.audit.keep_days = 1;
+            config.audit.keep_text = true;
+        })
+        .unwrap();
+    let key = device(&alice).await;
+    accept(&alice, with_words(&alice, &key)).await.unwrap();
+    alice.clock.advance(Duration::days(3));
+    assert_eq!(day_files(&alice).len(), 1);
+
+    agency_node::background::start(
+        alice.node.clone(),
+        alice.logger(),
+        agency_node::background::Schedule::default(),
+    );
+
+    until(|| day_files(&alice).is_empty()).await;
+}
+
+#[tokio::test]
+async fn the_pass_drops_the_old_days_of_a_team_the_node_no_longer_runs_and_keeps_the_rest() {
+    let (alice, _) = alice().await;
+    alice
+        .node
+        .update_config(|config| config.audit.keep_days = 3)
+        .unwrap();
+    let key = device(&alice).await;
+    accept(&alice, signed_answer(&alice, &key, "r-1", "a"))
+        .await
+        .unwrap(); // 2026-11-24
+    alice.clock.advance(Duration::days(3));
+    accept(&alice, prioritize(&alice, &key, 201)).await.unwrap(); // 2026-11-27
+    alice.clock.advance(Duration::days(1)); // 2026-11-28: the first day is four days ago
+    alice
+        .node
+        .update_config(|config| config.teams.retain(|one| one.team != id("app")))
+        .unwrap();
+    assert_eq!(day_files(&alice), ["2026-11-24.jsonl", "2026-11-27.jsonl"]);
+
+    agency_node::background::prune_audit(alice.node.clone(), alice.logger()).await;
+
+    assert_eq!(
+        day_files(&alice),
+        ["2026-11-27.jsonl"],
+        "the team's old day is gone, and the day within keepDays stays"
+    );
+}
+
+#[tokio::test]
+async fn turning_keep_text_off_leaves_the_text_already_written_until_its_day_is_dropped() {
+    let (alice, _) = alice().await;
+    alice
+        .node
+        .update_config(|config| config.audit.keep_text = true)
+        .unwrap();
+    let key = device(&alice).await;
+    accept(&alice, with_words(&alice, &key)).await.unwrap();
+    alice
+        .node
+        .update_config(|config| config.audit.keep_text = false)
+        .unwrap();
+    alice.clock.advance(Duration::days(1));
+    accept(&alice, prioritize(&alice, &key, 201)).await.unwrap();
+
+    let written = lines(&alice);
+    assert_eq!(written[0]["text"], "Ship it.", "the earlier day keeps it");
+    assert!(written[1].get("text").is_none() && written[1].get("choice").is_none());
 }
