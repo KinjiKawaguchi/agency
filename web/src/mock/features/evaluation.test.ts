@@ -10,6 +10,8 @@ const context: FeatureContext = {
   teamView: () => failure(404, 'No such team.'),
   teamsOf: (org) => (org === 'acme' ? ['app', 'site'] : undefined),
   readWrite: async () => failure(403, 'missing or wrong write token'),
+  deviceIds: () => new Set(),
+  onDeviceRemoved: () => undefined,
 }
 const ask = (path: string, method = 'GET') => new Request(`http://mock.local${path}`, { method })
 const answerOf = (path: string, options: FeatureOptions, method = 'GET') => startFeatures(options, context).answer(ask(path, method), new URL(`http://mock.local${path}`))

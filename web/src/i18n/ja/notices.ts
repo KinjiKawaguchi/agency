@@ -6,8 +6,8 @@ export const notices: Messages['notices'] = {
   request: (count, title, team) => (count === 1 ? `${team}: 「${title}」があなたを待っています` : `${count} 件のリクエストがあなたを待っています`),
   participant: (count, label) => (count === 1 ? `${label} があなたの返事を待っています` : `メンバー ${count} 人があなたの返事を待っています`),
   blocked: (count, title, team, reason) => (count === 1 ? `${team}: 「${title}」が止まりました${reason === undefined ? '' : ` (${reason})`}` : `${count} 件の仕事が止まりました`),
-  aDevice: '端末',
-  device: (count, label) => (count === 1 ? `端末「${label}」が追加を待っています` : `${count} 台の端末が追加を待っています`),
+  aDevice: 'ブラウザやアプリ',
+  device: (count, label) => (count === 1 ? `ブラウザやアプリ「${label}」が追加を待っています` : `${count} つのブラウザやアプリが追加を待っています`),
   decision: (state, count, title, reason) => {
     if (count > 1) return `${count} 件の決定に変化がありました`
     const named = title === '' ? '決定' : `「${title}」の決定`
@@ -23,7 +23,7 @@ export const notices: Messages['notices'] = {
     request: 'あなたを待っているリクエストがあります',
     participant: 'メンバーがあなたの返事を待っています',
     blocked: '止まった仕事があります',
-    device: '端末が追加を待っています',
+    device: 'ブラウザやアプリが追加を待っています',
     decisionRefused: '決定が断られました',
     reply: 'エージェントが返信しました',
   },

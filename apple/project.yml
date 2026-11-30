@@ -76,7 +76,7 @@ targets:
           「声で入力」のボタンを押している間だけ、メッセージを声で入力するためにマイクを使います。Agency
           自身は音声を保存せず、ノードにも送りません。
         NSSpeechRecognitionUsageDescription: >-
-          声を文字にするために音声認識を使います。端末の中で文字にできる言語は端末の中で処理し、できない言語では、確認のうえ、音声が Apple
+          声を文字にするために音声認識を使います。通信せずに文字にできる言語はそのまま処理し、できない言語では、確認のうえ、音声が Apple
           のサーバーに送られます。Agency 自身は音声を保存せず、ノードにも送りません。
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
@@ -148,7 +148,7 @@ targets:
           「声で入力」のボタンを押している間だけ、メッセージを声で入力するためにマイクを使います。Agency
           自身は音声を保存せず、ノードにも送りません。
         NSSpeechRecognitionUsageDescription: >-
-          声を文字にするために音声認識を使います。端末の中で文字にできる言語は端末の中で処理し、できない言語では、確認のうえ、音声が Apple
+          声を文字にするために音声認識を使います。通信せずに文字にできる言語はそのまま処理し、できない言語では、確認のうえ、音声が Apple
           のサーバーに送られます。Agency 自身は音声を保存せず、ノードにも送りません。
         AgencyAPNsEnvironment: $(APS_ENVIRONMENT)
         AgencyAssociatedHost: $(AGENCY_ASSOCIATED_HOST)

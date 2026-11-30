@@ -20,7 +20,7 @@ struct RootChangeNoticeTests {
     @Test("the answer of #381 as the node writes it (the shared fixture) is worded from its kinds, in the order the node gave")
     func theNodesAnswer() throws {
         let notice = try #require(RootChangeNotice(me: Fixture.decode(Me.self, "me-root-changes")))
-        #expect(notice.items.map(\.what) == ["組織のメンバー Carol（carol）の追加", "bob の端末「iPhone」の追加", "bob の端末 d-dbc298251c51 の削除"])
+        #expect(notice.items.map(\.what) == ["組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の追加", "bob のブラウザやアプリ d-dbc298251c51 の取り外し"])
         #expect(notice.items.map(\.org) == ["Acme", "Acme", "Acme"])
         #expect(Fixture.decode(Me.self, "me-root-changes").rootChanges.compactMap(\.device) == ["d-a652124afda7", "d-dbc298251c51"])
     }
@@ -37,7 +37,7 @@ struct RootChangeNoticeTests {
             change(#","what":"add device iPhone for bob","kind":"addDevice","member":"bob","label":"iPhone""#, id: "b"),
             change(#","what":"remove device d-1 of bob","kind":"removeDevice","member":"bob","device":"d-1""#, id: "c"),
         ])))
-        #expect(notice.items.map(\.what) == ["組織のメンバー Carol（carol）の追加", "bob の端末「iPhone」の追加", "bob の端末 d-1 の削除"])
+        #expect(notice.items.map(\.what) == ["組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の追加", "bob のブラウザやアプリ d-1 の取り外し"])
     }
 
     @Test("the node's own words are said for a kind the app does not know, and for a known kind that lacks a field")

@@ -58,13 +58,13 @@ extension Ja {
             public static func failed(_ reason: String) -> String { "送れませんでした: \(reason)" }
             public static let heading = "送信中のメッセージ"
             public static let discardExplain = "破棄すると、メッセージは会話に戻り、書き直せます。"
-            public static let notKept = "この端末にメッセージを残せなかったため、送っていません。もう一度お試しください。"
+            public static let notKept = "このアプリにメッセージを残せなかったため、送っていません。もう一度お試しください。"
         }
 
         public enum Composer {
             public static let off = "このチームの設定では、メッセージを受け付けていません。"
-            public static let notFromThisDevice = "このチームのノードは、この端末の鍵の保管方法からのメッセージを受け付けません。"
-            public static let noKey = "この端末には署名する鍵がないため、メッセージを送れません。"
+            public static let notFromThisDevice = "このチームのノードは、このアプリの鍵の保管方法からのメッセージを受け付けません。"
+            public static let noKey = "このアプリには署名する鍵がないため、メッセージを送れません。"
             public static let characters = "文字"
             public static func field(_ agent: String) -> String { "\(agent)へのメッセージ" }
             public static let send = "送信"

@@ -38,7 +38,7 @@ struct PushDeliveryTests {
     func words() throws {
         let failing = PushDelivery(token: try token(taken: "2026-11-26T08:00:00Z", failed: "2026-11-26T09:00:00Z", reason: "APNs refused the provider token (ExpiredProviderToken)"))
         #expect(failing.lines(in: tokyo) == [
-            "この端末へのプッシュ通知を、APNs は最後に受け付けませんでした（11月26日 18:00）: APNs refused the provider token (ExpiredProviderToken)。ノードは最大 1 日のあいだ再送します。失敗が続くときは、端末の通知の設定と、ノードの APNs の設定を確かめてください。",
+            "このアプリへのプッシュ通知を、APNs は最後に受け付けませんでした（11月26日 18:00）: APNs refused the provider token (ExpiredProviderToken)。ノードは最大 1 日のあいだ再送します。失敗が続くときは、システムの通知の設定と、ノードの APNs の設定を確かめてください。",
             "最後に受け付けた通知は 11月26日 17:00 のものです。",
         ])
         let never = PushDelivery(token: try token(failed: "2026-11-26T09:00:00Z"))
