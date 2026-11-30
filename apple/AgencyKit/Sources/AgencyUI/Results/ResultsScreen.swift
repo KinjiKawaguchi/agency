@@ -9,6 +9,8 @@ public struct ResultsScreen: View {
     private let evaluation: EvaluationStore
     private let outcomes: OutcomesStore
     private let onSignInAgain: () -> Void
+    /// The org the evaluation is asked to open on (from the chart); the screen opens the evaluation page on it and sets this back to `nil`.
+    @Binding private var orgToOpen: String?
     @State private var page: Page = .costs
 
     enum Page: CaseIterable, Hashable {
@@ -25,8 +27,13 @@ public struct ResultsScreen: View {
 
     /// - Parameters:
     ///   - outcomes: the owner's numbers; its page is offered only when the node lets the owner read them.
+    ///   - orgToOpen: an org to show the evaluation of (a link of the chart); the page says so when the account does not have it.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
-    public init(costs: CostsStore, evaluation: EvaluationStore, outcomes: OutcomesStore, onSignInAgain: @escaping () -> Void) {
+    public init(
+        costs: CostsStore, evaluation: EvaluationStore, outcomes: OutcomesStore, orgToOpen: Binding<String?> = .constant(nil),
+        onSignInAgain: @escaping () -> Void
+    ) {
+        _orgToOpen = orgToOpen
         self.costs = costs
         self.evaluation = evaluation
         self.outcomes = outcomes
@@ -63,6 +70,13 @@ public struct ResultsScreen: View {
             .navigationTitle(Ja.Tabs.results)
             // Whether the page is offered is known only after the node has answered the owner.
             .task { await outcomes.refresh() }
+            // The route is cleared at once and the read runs in a task of its own: clearing it inside `.task(id:)` would change the id and cancel the read half-way.
+            .onChange(of: orgToOpen, initial: true) { _, org in
+                guard let org else { return }
+                orgToOpen = nil
+                page = .evaluation
+                Task { await evaluation.open(org: org) }
+            }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

@@ -8,6 +8,11 @@ import Foundation
 public enum Ja {
     public enum Desk {
         public static let title = "あなた宛てのリクエスト"
+        /// The desk opened on one team, in the web's words (`desk.scope`): that it shows only it, and the way back to every team.
+        public static func onlyTeam(_ label: String) -> String { "\(label) だけを表示しています。" }
+        /// The desk was asked for a team the account does not have: it shows every team, and says so.
+        public static func noSuchTeam(_ id: String) -> String { "チーム「\(id)」はありません。すべてのチームを表示しています。" }
+        public static let showAllTeams = "すべてのチームを表示"
         public static let pileLabel = "届いている書類"
         public static let empty = "待っているものはありません。チームからの新しいリクエストは、ここに出ます。"
         public static let nothingToDecide = "今、あなた宛てのリクエストはありません。"

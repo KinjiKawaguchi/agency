@@ -79,6 +79,18 @@ struct EvaluationSnapshotTests {
         expectFits(Snapshot.capture("evaluation-14", view), "two weeks")
     }
 
+    @Test("the notice of an org that was asked for and is not the account's is drawn above the controls, and makes the page taller than without it")
+    func missingOrgNotice() {
+        let state = EvaluationState.ready([report(days: 14)], unavailable: [])
+        let plain = Snapshot.render(EvaluationContent(orgs: orgs, org: orgs[0], days: 14, state: state))
+        let said = Snapshot.capture(
+            "evaluation-missing-org",
+            EvaluationContent(orgs: orgs, org: orgs[0], days: 14, state: state, notice: Ja.Evaluation.noSuchOrg("nowhere", shown: orgs[0].label))
+        )
+        expectFits(said, "the evaluation with a notice")
+        #expect(said.size.height > plain.size.height, "the notice is a line of its own: \(said.size.height) against \(plain.size.height)")
+    }
+
     @Test("the other outcomes fit the screen: nothing served yet, could not answer, loading, no teams, no orgs")
     func outcomes() {
         let states: [EvaluationState] = [.unavailable, .couldNotAnswer("runtime busy"), .failed("connection refused"), .loading, .ready([], unavailable: [])]
