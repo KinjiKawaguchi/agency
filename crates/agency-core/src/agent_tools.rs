@@ -77,6 +77,7 @@ fn refused(error: RuntimeError) -> Error {
 /// `limits::WAITING_REQUESTS` requests that wait for an answer is refused (429) before the runtime is run.
 pub async fn ask(node: &Node, org: &Id, team: &Id, name: &str, ask: Ask) -> Result<Asked> {
     ask.check().map_err(Error::bad_request)?;
+    let ask = ask.with_context_filled();
     let (hosted, view) = agent_of(node, org, team, name).await?;
     let waiting = view
         .requests

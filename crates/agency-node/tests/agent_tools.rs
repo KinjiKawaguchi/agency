@@ -102,6 +102,129 @@ async fn a_request_an_agent_files_reaches_the_owners_inbox_with_its_document() {
     assert_eq!(kept[1].issue.as_deref(), Some("agency#1167"));
 }
 
+fn explained(context: Option<&str>) -> Value {
+    let mut ask = json!({
+        "kind": "question", "title": "Raise the sampling rate?",
+        "explanation": {
+            "summary": "Raise the sampling rate from 10% to 25%?",
+            "background": {
+                "about": "The count looks at a share of the sign-ups.",
+                "whyNow": "The review is on 11/26.",
+                "ifNobodyDecides": "It stays at 10%."
+            },
+            "parts": [
+                { "type": "delta", "rows": [{ "label": "Spread", "from": "±8.0%", "to": "±3.2%", "effect": "better" }] },
+                { "type": "caution", "text": "Two weeks of counts are redone." }
+            ]
+        }
+    });
+    if let Some(context) = context {
+        ask["context"] = json!(context);
+    }
+    ask
+}
+
+#[tokio::test]
+async fn a_request_with_an_explanation_reaches_the_owner_with_it_and_a_context_made_from_it() {
+    let (alice, memory) = team().await;
+    let (status, asked) = ask(&alice, "backend", explained(None)).await;
+    assert_eq!(status, StatusCode::OK, "{asked}");
+    let kept = memory.lock().unwrap().asked.clone();
+    let request = &kept[0];
+    assert_eq!(
+        request.explanation.as_ref().unwrap().summary,
+        "Raise the sampling rate from 10% to 25%?"
+    );
+    assert!(
+        request
+            .context
+            .starts_with("Raise the sampling rate from 10% to 25%?\n"),
+        "{}",
+        request.context
+    );
+    assert!(request.context.contains("Two weeks of counts are redone."));
+    let (_, view) = read(&alice, "/api/orgs/acme/teams/app/view").await;
+    let ours = view["view"]["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["id"] == asked["id"])
+        .unwrap();
+    assert_eq!(ours["explanation"]["parts"][1]["type"], "caution");
+
+    let mut own = explained(Some("Raise the sampling rate from 10% to 25%? Plainly."));
+    own["title"] = json!("Own context");
+    let (status, said) = ask(&alice, "backend", own).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "a context that begins with the summary is kept: {said}"
+    );
+    let kept = memory.lock().unwrap().asked.clone();
+    assert_eq!(
+        kept[1].context,
+        "Raise the sampling rate from 10% to 25%? Plainly."
+    );
+}
+
+#[tokio::test]
+async fn an_explanation_that_does_not_fit_is_refused_before_the_runtime_is_run() {
+    let (alice, memory) = team().await;
+    let (status, said) = ask(&alice, "backend", explained(Some("Another text."))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{said}");
+    assert!(
+        said.to_string().contains("does not begin with the summary"),
+        "{said}"
+    );
+
+    let mut unknown = explained(None);
+    unknown["explanation"]["parts"][0]["type"] = json!("chart");
+    let (status, said) = ask(&alice, "backend", unknown).await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "an unknown part is refused: {said}"
+    );
+    assert!(
+        said.to_string().contains("caution"),
+        "it names the types there are: {said}"
+    );
+
+    let mut short = explained(None);
+    short["explanation"]["parts"][0] = json!({ "type": "delta" });
+    let (status, _) = ask(&alice, "backend", short).await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "a part without its members"
+    );
+
+    let mut long = explained(None);
+    long["explanation"]["summary"] = json!("x".repeat(301));
+    let (status, said) = ask(&alice, "backend", long).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{said}");
+
+    let mut hidden = explained(None);
+    hidden["explanation"]["parts"][1]["text"] = json!("right\u{202E}left");
+    let (status, _) = ask(&alice, "backend", hidden).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "a hidden character");
+
+    let mut table = explained(None);
+    table["explanation"]["parts"][0] = json!({
+        "type": "table", "columns": ["", "A"], "rows": [["x"]]
+    });
+    let (status, _) = ask(&alice, "backend", table).await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "a row with fewer cells than columns"
+    );
+    assert!(
+        memory.lock().unwrap().agent_calls.is_empty(),
+        "the runtime was never run"
+    );
+}
+
 #[tokio::test]
 async fn an_agent_reads_only_its_own_requests_and_the_messages_written_to_it() {
     let (alice, _) = team().await;
