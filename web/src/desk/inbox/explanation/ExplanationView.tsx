@@ -45,26 +45,13 @@ interface ExplanationViewProps {
   model: ExplanationModel
   /** Who wrote the request: the parts are theirs, and a caution is told as theirs. */
   author: string
-  /** The explanation was replaced after the viewer opened the request, and what changed has not been read. */
-  isChanged: boolean
-  onReadChange: () => void
 }
 
 /** What the request's author wrote to be read by someone who knows nothing of the team: the summary, the background and the parts. It is the body of the first post. */
-export function ExplanationView({ model, author, isChanged, onReadChange }: ExplanationViewProps) {
-  const { t } = useI18n()
-  const text = t.desk.inbox.explanation
+export function ExplanationView({ model, author }: ExplanationViewProps) {
   const alone = wideFlagsOf(model.parts)
   return (
     <div className="inbox-explanation">
-      {isChanged ? (
-        <p className="inbox-exp-changed" role="status">
-          <span>{text.changed}</span>
-          <button type="button" className="btn quiet" onClick={onReadChange}>
-            {text.changedRead}
-          </button>
-        </p>
-      ) : null}
       {model.summary === undefined ? null : <p className="inbox-exp-summary">{model.summary}</p>}
       <Background background={model.background} />
       {model.parts.length === 0 ? null : (

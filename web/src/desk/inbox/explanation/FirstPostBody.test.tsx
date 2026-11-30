@@ -1,10 +1,9 @@
-import { act, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/react'
 import { sampleTeamView, type Explanation, type TeamRequest } from '../../../api/teamview'
 import { I18nProvider } from '../../../i18n'
 import { FirstPostBody } from './FirstPostBody'
 
-// The check of the capability is a query of the node; the replaced explanation is a matter of what the component is given, so it is tried with the capability given.
+// The check of the capability is a query of the node; what the first post draws of a replaced explanation is a matter of what the component is given, so it is tried with the capability given.
 vi.mock('./useRichRequests', () => ({ useRichRequests: () => true }))
 
 const proposal = (): TeamRequest => sampleTeamView.requests.find((request) => request.title === 'Add a second frontend agent') as TeamRequest
@@ -15,32 +14,13 @@ const shown = (explanation: Explanation) => (
   </I18nProvider>
 )
 
-describe('an explanation replaced while the request is open', () => {
-  it('says that it changed, draws the new one, and stops saying so once the change is read', async () => {
+describe('the first post of a request whose explanation is replaced while it is open', () => {
+  it('draws the explanation as it now is, and leaves telling the change to the open request', async () => {
     const view = render(shown(explanationOf('First source.')))
     await screen.findByText(/First source\./)
-    expect(screen.queryByRole('status')).toBeNull()
     view.rerender(shown(explanationOf('Second source.')))
-    expect(screen.getByRole('status')).toHaveTextContent('The explanation was rewritten. Read it again before you decide.')
     expect(screen.getByText(/Second source\./)).toBeVisible()
-    await act(async () => userEvent.click(screen.getByRole('button', { name: 'I have read it' })))
+    expect(screen.queryByText(/First source\./)).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
-  })
-
-  it('does not say it for a request that is given again with the same explanation', async () => {
-    const same = explanationOf('Same.')
-    const view = render(shown(same))
-    await screen.findByText(/Same\./)
-    view.rerender(shown(structuredClone(same)))
-    expect(screen.queryByRole('status')).toBeNull()
-  })
-
-  it('says it again when what was read is replaced once more', async () => {
-    const view = render(shown(explanationOf('One.')))
-    await screen.findByText(/One\./)
-    view.rerender(shown(explanationOf('Two.')))
-    await act(async () => userEvent.click(screen.getByRole('button', { name: 'I have read it' })))
-    view.rerender(shown(explanationOf('Three.')))
-    expect(screen.getByRole('status')).toBeVisible()
   })
 })

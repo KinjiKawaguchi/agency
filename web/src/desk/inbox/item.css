@@ -285,3 +285,18 @@
   margin-top: 2px;
   accent-color: var(--accent);
 }
+
+/* The note that the explanation was replaced: a dashed frame in the colors of the text, one button, and nothing of an alert. */
+.inbox-exp-changed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 6px 6px 6px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-size: 14px;
+}

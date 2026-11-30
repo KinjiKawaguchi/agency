@@ -21,6 +21,9 @@ import { useToast } from '../shared/Toasts'
 import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Draft, type Drafts } from './drafts'
 import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from './items'
 import { actionsOf } from './inbox/DecideBox'
+import { explanationKey } from './inbox/explanation/explanationKey'
+import { useExplanationWatch } from './inbox/explanation/useExplanationWatch'
+import { useRichRequests } from './inbox/explanation/useRichRequests'
 import { InboxItem } from './inbox/InboxItem'
 import { SignDetail } from './inbox/SignDetail'
 import { NO_CONDITIONS, type Conditions } from './inbox/conditions'
@@ -75,7 +78,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   // The requests being signed at this moment: a second press on one of them does nothing. It is not drawn: signing takes a moment and holds nothing up.
   const signingNow = useRef(new Set<string>())
   const isConfirmBefore = useConfirmBefore()
-  const [confirming, setConfirming] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<{ key: string; asComment: boolean } | null>(null)
   const [conditions, setConditions] = useState<Conditions>(NO_CONDITIONS)
   useEffect(() => saveDrafts(drafts), [drafts])
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
@@ -97,6 +100,12 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const isListScreen = isPhone && requested === undefined
   const current = isListScreen ? undefined : items.find((item) => item.key === selectedKey)
   const signing = useSigningState(current?.view.org ?? '' /* stand-in-ok(routing): which org signs for the open request; there is none when no request is open */)
+  // What the owner has been shown of the open request's explanation: a replaced one is shown before they decide, and holds what sends until they have read it.
+  const isRich = useRichRequests(current?.request.explanation !== undefined)
+  const watching = useExplanationWatch(`${current?.key}|${isRich}`, explanationKey(isRich ? current?.request.explanation : undefined))
+  useEffect(() => {
+    if (watching.isHeld) setConfirming(null)
+  }, [watching.isHeld])
 
   const send = useCallback(
     async (item: DeskItem, asComment = false) => {
@@ -150,8 +159,12 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
 
   /** What pressing the button to decide does: asks first while the confirmation is on, and signs and sends at once when it is off. A comment decides nothing and is sent at once. */
   const requestSend = (item: DeskItem, asComment: boolean): void => {
-    if (asComment || !shouldConfirm(isConfirmBefore)) void send(item, asComment)
-    else setConfirming(item.key)
+    // A replaced explanation holds what sends until it is read.
+    if (watching.isHeld) return
+    // A comment decides nothing and is sent at once; the first send after a replaced explanation was read is confirmed whatever the setting says.
+    if (!shouldConfirm(isConfirmBefore && !asComment, watching.isConfirmationForced)) return void send(item, asComment)
+    watching.confirmationAsked()
+    setConfirming({ key: item.key, asComment })
   }
 
   useDeskKeys({
@@ -168,7 +181,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
     },
   })
 
-  const confirmingItem = confirming === null ? undefined : items.find((item) => item.key === confirming)
+  const confirmingItem = confirming === null ? undefined : items.find((item) => item.key === confirming.key)
   if (me === undefined) return <InboxUnread error={error} onRetry={retry} />
 
   return (
@@ -206,6 +219,8 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
             onConditionsChange={setConditions}
             onChange={(change: Partial<Draft>) => setDrafts((now) => withDraft(now, current.key, change))}
             onSend={(asComment) => requestSend(current, asComment)}
+            isHeld={watching.isHeld}
+            onReadExplanation={watching.read}
             onBack={isPhone ? () => onSelect(undefined) : undefined}
           />
         )}
@@ -213,13 +228,15 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       {confirmingItem === undefined ? null : (
         <ConfirmSheet
           item={confirmingItem}
-          draft={draftOf(drafts, confirmingItem.key)}
+          draft={confirming?.asComment === true ? { ...draftOf(drafts, confirmingItem.key), choice: null } : draftOf(drafts, confirmingItem.key)}
           place={placeOf(requestEntryOf(me, confirmingItem), me.orgs.length > 1)}
           onCancel={() => setConfirming(null)}
           onSend={(skipNext) => {
-            if (skipNext) setConfirmBefore(false)
             setConfirming(null)
-            void send(confirmingItem, false)
+            // An explanation replaced while the confirmation was up is not signed on: the sheet closes and the note is what is left.
+            if (watching.isHeld) return
+            if (skipNext) setConfirmBefore(false)
+            void send(confirmingItem, confirming?.asComment === true)
           }}
         />
       )}
