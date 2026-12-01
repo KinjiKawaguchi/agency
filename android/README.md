@@ -53,3 +53,40 @@ loopback HTTP server bound only in ports 4700–4799. They cover compatibility,
 origin and redirect boundaries, complete reads, owner turns, unknown fields and
 kinds, guest restrictions, enrollment identity and one-time token refresh.
 No live node is contacted. CI runs on Ubuntu with a Gradle dependency cache.
+
+## Compose inbox list
+
+`inbox` is the first screen module: kinds fold while keeping their counts; search
+includes explanations, options, documents and posts; organizations, teams and
+authors can be selected together. Search temporarily opens folded groups, marks
+matches and shows a matching post excerpt. Applied conditions can be removed
+individually or together. Empty, loading, failed reads and failed replica refreshes
+have explicit states. Opening a request acknowledges new team replies.
+
+`InboxScreen` takes immutable read and list state. `InboxRoute` reads a `NodeClient`
+on the I/O dispatcher and reports selection to its caller. Wrap either in
+`InboxTheme`. The application host, enrollment, item screen, responsive columns
+and sending actions follow separately; this module does not sign or send decisions.
+
+The node's wire values are retained; display copies replace hidden characters using
+the shared label vectors. Fixed English and Japanese words come from the web:
+
+```sh
+node android/tools/inbox-words.mjs
+# After reviewing an intentional wording change:
+node android/tools/inbox-words.mjs --write
+```
+
+Opt in to Android tasks with `-Pcompose=true`, JDK 17 and SDK 36:
+
+```sh
+android/gradlew -p android -Pcompose=true :inbox:testDebugUnitTest
+```
+
+The unit tests include host-side Compose interactions with Robolectric. The
+[Compose Preview screenshot tests](https://developer.android.com/studio/preview/compose-screenshot-testing)
+render shared fixtures on Ubuntu CI, with phone light/dark states, a wide list,
+folded groups and a hit in a long thread. No emulator is needed. The preview plugin
+is pinned to the standalone release compatible with the current AGP toolchain;
+migrating to AGP test suites is separate from this screen slice. Preview fixtures
+and rendering dependencies belong to test source sets only.
