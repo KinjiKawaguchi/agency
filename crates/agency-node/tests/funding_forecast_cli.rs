@@ -125,8 +125,39 @@ async fn a_wider_lookback_changes_the_rate_and_a_bad_argument_is_refused() {
         &["funding", "forecast", "--running", "a"],
         &["funding", "forecast", "--running", "a=many"],
         &["funding", "forecast", "--running", "nope=2"],
+        &[
+            "funding",
+            "forecast",
+            "--running",
+            "a=2",
+            "--running",
+            "a=3",
+        ],
     ] {
         let refused = agency(&alice, args);
         assert!(!refused.status.success(), "{args:?}");
     }
+}
+
+#[tokio::test]
+async fn a_source_named_twice_says_so() {
+    let (alice, _) = alice().await;
+    with_readings(&alice);
+    let refused = agency(
+        &alice,
+        &[
+            "funding",
+            "forecast",
+            "--running",
+            "a=2",
+            "--running",
+            "a=3",
+        ],
+    );
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr).contains("--running names \"a\" twice"),
+        "{}",
+        String::from_utf8_lossy(&refused.stderr)
+    );
 }

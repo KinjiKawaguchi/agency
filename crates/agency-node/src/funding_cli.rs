@@ -53,7 +53,8 @@ pub enum FundingCommand {
         /// How many hours back the rate looks (1 to 168)
         #[arg(long, default_value_t = 6, value_parser = clap::value_parser!(u32).range(1..=168))]
         hours: u32,
-        /// How many sessions run on a source now, as `<source>=<n>`; repeat it for each source
+        /// How many sessions ran on a source over those hours, as `<source>=<n>`, once for each source: one session
+        /// is taken to use the rate over `n`, so give the number that did the work the rate was measured on
         #[arg(long, value_name = "SOURCE=N", value_parser = running_of)]
         running: Vec<(String, u32)>,
     },
@@ -85,6 +86,17 @@ fn running_of(text: &str) -> Result<(String, u32), String> {
         .parse()
         .map_err(|_| format!("{count:?} is not a number of sessions"))?;
     Ok((source.to_owned(), count))
+}
+
+/// The sessions of each source, once: a source named twice is a mistake, and no count is taken to be the right one.
+fn counts(named: &[(String, u32)]) -> Result<std::collections::BTreeMap<String, u32>> {
+    let mut counts = std::collections::BTreeMap::new();
+    for (source, count) in named {
+        if counts.insert(source.clone(), *count).is_some() {
+            anyhow::bail!("--running names \"{source}\" twice");
+        }
+    }
+    Ok(counts)
 }
 
 /// Prints the answer. Whether the answer is `none`, for the exit status.
@@ -126,7 +138,7 @@ pub fn run(data: &DataDir, command: &FundingCommand) -> Result<bool> {
             let ask = Ask {
                 tool: tool.map(Tool::from),
                 lookback: Duration::hours(i64::from(*hours)),
-                running: running.iter().cloned().collect(),
+                running: counts(running)?,
             };
             let now = OffsetDateTime::now_utc();
             let forecasted =
