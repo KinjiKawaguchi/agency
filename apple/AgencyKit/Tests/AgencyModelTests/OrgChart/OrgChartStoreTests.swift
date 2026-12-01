@@ -398,6 +398,24 @@ struct PeopleChartStoreTests {
         #expect(store.drawing(of: "personal")?.folded.isEmpty == true)
     }
 
+    @Test("choosing every org reads the chart of each org, not only the first: the last org's chart is read and is not left loading")
+    func choosingAllReadsEveryChart() async {
+        let source = FakeChart(me: .success(twoShapes))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(personalChart()), for: "personal")
+        source.set(chart: .success(answer(shape: 1)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        store.choose("personal")
+        await store.chartSettled()
+        let before = source.chartCalls
+        store.choose(OrgChartStore.all)
+        await store.chartSettled()
+        #expect(store.isAll)
+        #expect(source.chartCalls - before == 2, "one read for each org that is drawn")
+        #expect(store.chartState(of: "personal") == .ready(personalChart()) && store.chartState(of: "acme") == .unavailable, "the last org is read to its answer")
+    }
+
     @Test("a node that does not say the shape of the org, as an older node does not, is drawn from the definition")
     func shapeMissing() async {
         let source = FakeChart(me: .success(withTeams))
