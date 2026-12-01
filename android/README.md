@@ -54,7 +54,7 @@ origin and redirect boundaries, complete reads, owner turns, unknown fields and
 kinds, guest restrictions, enrollment identity and one-time token refresh.
 No live node is contacted. CI runs on Ubuntu with a Gradle dependency cache.
 
-## Compose inbox list
+## Compose inbox
 
 `inbox` is the first screen module: kinds fold while keeping their counts; search
 includes explanations, options, documents and posts; organizations, teams and
@@ -65,8 +65,23 @@ have explicit states. Opening a request acknowledges new team replies.
 
 `InboxScreen` takes immutable read and list state. `InboxRoute` reads a `NodeClient`
 on the I/O dispatcher and reports selection to its caller. Wrap either in
-`InboxTheme`. The application host, enrollment, item screen, responsive columns
+`InboxTheme`. The application host, enrollment, responsive columns
 and sending actions follow separately; this module does not sign or send decisions.
+
+`InboxSnapshot.requestItem(RequestKey)` resolves a selected request with the node's
+`mine`, `viewer`, people and read source. `InboxItemScreen` draws its title, decide
+box and posts, newest first. Long feeds show six replies and a fold control, with a
+jump to the initial explanation at the bottom. A proposal's document opens within
+that first post. Posts use plain native text, including the context fallback;
+structured explanation parts follow separately.
+
+The host retains an `ItemDraft` for each request and supplies `canSend` after its
+device and explanation checks. Choosing and writing update that draft; pressing an action emits an
+`ItemResponse` for later confirmation and sending, with the exact `answerWith`.
+Comments omit the selected option; questions also accept text without an option.
+Unknown request/action kinds and requests outside `mine` remain inert. The back,
+team-filter and failed-read retry callbacks return to the host. Moving to another
+request resets the reading position, folds and document, and cannot reuse its draft.
 
 The node's wire values are retained; display copies replace hidden characters using
 the shared label vectors. Fixed English and Japanese words come from the web:
@@ -90,7 +105,9 @@ The
 [Compose Preview screenshot tests](https://developer.android.com/studio/preview/compose-screenshot-testing)
 render shared fixtures on Ubuntu CI, with phone light/dark states, a wide list,
 folded groups, applied conditions, failed replica refreshes and a hit in a long
-thread. No emulator is needed. The preview plugin
+thread. Item previews cover the decision box, questions, a 40-post feed, the initial
+explanation, a wide content column and a request addressed to another reader.
+No emulator is needed. The preview plugin
 is pinned to the standalone release compatible with the current AGP toolchain;
 migrating to AGP test suites is separate from this screen slice. Preview fixtures
 and rendering dependencies belong to test source sets only.
