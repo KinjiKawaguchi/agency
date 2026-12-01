@@ -16,7 +16,10 @@ internal data class MeWire(
 )
 
 @Serializable
-data class RootChange(val id: String, val org: String, val kind: String, val what: String, val receivedAt: String)
+data class RootChange(
+    val id: String, val org: String, val kind: String, val what: String, val receivedAt: String,
+    val member: String? = null, val label: String? = null, val device: String? = null,
+)
 
 @Serializable
 data class TeamSnapshot(
@@ -27,7 +30,9 @@ data class TeamSnapshot(
 )
 
 @Serializable
-data class TeamView(val org: String, val team: String, val label: String, val requests: List<Request>)
+data class TeamView(val org: String, val team: String, val label: String, val requests: List<Request>, val people: List<Person>)
+
+@Serializable data class Person(val id: String, val label: String)
 
 @Serializable
 data class Request(
@@ -39,13 +44,15 @@ data class Request(
     val createdAt: String,
     val options: List<RequestOption>,
     val answerWith: AnswerWith,
+    val blocks: List<String>,
     val waiting: String? = null,
     val thread: List<Post>? = null,
+    val document: String? = null,
 ) {
     val isOwnerTurn: Boolean get() = waiting == null || waiting == "owner"
     val isKnownKind: Boolean get() = kind in setOf("question", "proposal", "pendingDecision")
 }
 
-@Serializable data class RequestOption(val key: String, val text: String, val isRecommended: Boolean)
+@Serializable data class RequestOption(val key: String, val text: String, val isRecommended: Boolean, val detail: String? = null)
 @Serializable data class AnswerWith(val kind: String, val target: String)
 @Serializable data class Post(val from: String, val text: String, val at: String, val by: String? = null)

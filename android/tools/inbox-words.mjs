@@ -1,0 +1,43 @@
+// The web owns the wording. Check the packaged Android copies, or regenerate them with --write.
+import { readFile, writeFile } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+const keys = [
+  'title', 'search', 'filter', 'kindsLabel', 'kinds.all', 'kinds.decision', 'kinds.question', 'kinds.sign',
+  'filters.places', 'filters.froms', 'filters.sort', 'filters.sortRecent', 'filters.sortWaiting',
+  'applied.label', 'applied.clear', 'applied.none', 'card.hitFirst', 'card.hitDocument', 'card.hitOption',
+  'card.signOnRoot', 'loading', 'empty.title', 'empty.text', 'noMatch.title', 'noMatch.text', 'noMatch.clear',
+  'failed.title', 'failed.retry', 'bar.close',
+]
+const templates = {
+  summary: ['{requests}', '{waiting}'], 'filters.orgAll': ['{org}'], 'applied.query': ['{words}'],
+  'applied.drop': ['{what}'], 'applied.results': ['{shown}', '{all}'], 'card.from': ['{name}'], 'card.hit': ['{who}'],
+}
+const lookup = (root, path) => path.split('.').reduce((object, key) => object[key], root)
+for (const locale of ['en', 'ja']) {
+  const { inbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
+  const { app } = await import(new URL(`../../web/src/i18n/${locale}/shell.ts`, import.meta.url))
+  const desk = await readFile(new URL(`../../web/src/i18n/${locale}/desk.ts`, import.meta.url), 'utf8')
+  // These three functions are plain template literals; fail if their shape changes.
+  const rootWords = ['addMember', 'addDevice', 'removeDevice'].map(key => {
+    const template = desk.match(new RegExp(`${key}: [^\\n]+=> \x60([^\x60]+)\x60,`))?.[1]
+    assert(template, `${locale}: review the ${key} wording function`)
+    return [`root.${key}`, template.replace(/\$\{(label|member|device)\}/g, '{$1}')]
+  })
+  const entries = [
+    ...rootWords,
+    ...keys.map(key => [key, lookup(inbox, key)]),
+    ...Object.entries(templates).map(([key, args]) => [key, lookup(inbox, key)(...args)]),
+    ...['posts', 'newReplies', 'waiting'].flatMap(key => [
+      [`card.${key}.one`, inbox.card[key](1)], [`card.${key}.many`, inbox.card[key]('{count}')],
+    ]),
+    ['replica.staleCopy', app.replica.staleCopy('{when}', '{reason}')],
+    ['replica.neverRead', app.replica.neverRead('{reason}')],
+  ]
+  assert(entries.every(([, value]) => typeof value === 'string'))
+  const expected = Object.fromEntries(entries)
+  const path = new URL(`../inbox/src/main/resources/agency/inbox/${locale}.json`, import.meta.url)
+  if (process.argv.includes('--write')) await writeFile(path, JSON.stringify(expected, null, 2) + '\n')
+  else assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), expected, `${locale}: run inbox-words.mjs --write after reviewing the web wording`)
+  console.log(`${locale}: ${entries.length} inbox words match the web`)
+}

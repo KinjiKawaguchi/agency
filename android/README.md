@@ -53,3 +53,54 @@ loopback HTTP server bound only in ports 4700–4799. They cover compatibility,
 origin and redirect boundaries, complete reads, owner turns, unknown fields and
 kinds, guest restrictions, enrollment identity and one-time token refresh.
 No live node is contacted. CI runs on Ubuntu with a Gradle dependency cache.
+
+## Compose inbox list
+
+`inbox` is the first screen module: kinds fold while keeping their counts; search
+includes explanations, options, documents and posts; organizations, teams and
+authors can be selected together. Search temporarily opens folded groups, marks
+matches and shows a matching post excerpt. Applied conditions can be removed
+individually or together. Empty, loading, failed reads and failed replica refreshes
+have explicit states. Opening a request acknowledges new team replies.
+
+`InboxScreen` takes immutable read and list state. `InboxRoute` reads a `NodeClient`
+on the I/O dispatcher and reports selection to its caller. Wrap either in
+`InboxTheme`. The application host, enrollment, item screen, responsive columns
+and sending actions follow separately; this module does not sign or send decisions.
+
+The node's wire values are retained; display copies replace hidden characters using
+the shared label vectors. Fixed English and Japanese words come from the web:
+
+```sh
+node android/tools/inbox-words.mjs
+# After reviewing an intentional wording change:
+node android/tools/inbox-words.mjs --write
+```
+
+Opt in to Android tasks with `-Pcompose=true`, JDK 17 and SDK 36:
+
+```sh
+android/gradlew -p android -Pcompose=true :inbox:testDebugUnitTest
+```
+
+The unit tests include host-side Compose interactions with Robolectric. Its pinned
+Android 35 runtime is a Gradle dependency included in the CI cache; tests use
+[offline runtime resolution](https://robolectric.org/configuring/#system-properties).
+The
+[Compose Preview screenshot tests](https://developer.android.com/studio/preview/compose-screenshot-testing)
+render shared fixtures on Ubuntu CI, with phone light/dark states, a wide list,
+folded groups, applied conditions, failed replica refreshes and a hit in a long
+thread. No emulator is needed. The preview plugin
+is pinned to the standalone release compatible with the current AGP toolchain;
+migrating to AGP test suites is separate from this screen slice. Preview fixtures
+and rendering dependencies belong to test source sets only.
+
+The build embeds the checked wording JSON and preview fixture JSON as generated
+constants so Layoutlib and the app read the same data. Preview fixtures remain
+outside the library's production source set.
+
+The workflow compares previews against the committed reference images. To review
+an intentional visual change, dispatch `android-inbox` on its branch with
+`update_references` enabled, download the `android-inbox-previews` artifact, and
+inspect its images before committing the updated references. Pull requests always
+run comparison without replacing their references.

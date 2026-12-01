@@ -1,0 +1,83 @@
+plugins {
+    id("com.android.library")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.android.compose.screenshot") version "0.0.1-alpha16"
+}
+
+abstract class EmbedInboxJson : DefaultTask() {
+    @get:InputFiles abstract val jsonFiles: ConfigurableFileCollection
+    @get:Input abstract val className: Property<String>
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction fun generate() {
+        val fields = jsonFiles.files.sortedBy { it.name }.joinToString("\n") { file ->
+            val name = file.nameWithoutExtension.replace('-', '_')
+            "    public static final String $name = ${groovy.json.JsonOutput.toJson(file.readText())};"
+        }
+        val output = outputDirectory.file("agency/android/inbox/${className.get()}.java").get().asFile
+        output.parentFile.mkdirs()
+        output.writeText("package agency.android.inbox;\npublic final class ${className.get()} {\n$fields\n}\n")
+    }
+}
+
+val embeddedWords = tasks.register<EmbedInboxJson>("embedInboxWords") {
+    jsonFiles.from(fileTree("src/main/resources/agency/inbox") { include("*.json") })
+    className.set("EmbeddedInboxWords")
+    outputDirectory.set(layout.buildDirectory.dir("generated/inboxWords"))
+}
+val embeddedFixtures = tasks.register<EmbedInboxJson>("embedInboxFixtures") {
+    jsonFiles.from(listOf("me", "me-root-changes", "team-snapshot-local", "team-snapshot-replica")
+        .map { rootProject.file("../testdata/client/$it.json") })
+    className.set("EmbeddedInboxFixtures")
+    outputDirectory.set(layout.buildDirectory.dir("generated/inboxFixtures"))
+}
+tasks.matching { it.name.startsWith("compile") }.configureEach {
+    dependsOn(embeddedWords)
+    if (name.contains("ScreenshotTest")) dependsOn(embeddedFixtures)
+}
+
+val robolectricSdk by configurations.creating { isTransitive = false; isCanBeConsumed = false }
+
+android {
+    namespace = "agency.android.inbox"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
+    defaultConfig { minSdk = 26 }
+    buildFeatures { compose = true }
+    experimentalProperties["android.experimental.enableScreenshotTest"] = true
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    sourceSets.configureEach {
+        if (name == "main") java.srcDir(embeddedWords.flatMap { it.outputDirectory })
+        if (name.contains("screenshot", ignoreCase = true)) java.srcDir(embeddedFixtures.flatMap { it.outputDirectory })
+    }
+    testOptions.unitTests.isIncludeAndroidResources = true
+    testOptions.unitTests.all {
+        it.systemProperty("agency.fixtures", rootProject.file("../testdata").absolutePath)
+        // Resolve the pinned runtime through Gradle so CI caches it with the other dependencies.
+        val test = it
+        test.inputs.files(robolectricSdk)
+        test.systemProperty("robolectric.offline", "true")
+        test.doFirst { test.systemProperty("robolectric.dependency.dir", robolectricSdk.singleFile.parent) }
+        it.testLogging { events("passed", "failed") }
+    }
+}
+kotlin { jvmToolchain(17) }
+dependencies {
+    api(project(":client"))
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    implementation(platform("androidx.compose:compose-bom:2026.03.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
+    // Robolectric 4.16's Android 35 runtime; keep in step with the interaction test's @Config.
+    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    screenshotTestImplementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha16")
+    screenshotTestImplementation("androidx.compose.ui:ui-tooling")
+}
