@@ -2,6 +2,8 @@
 
 Checked on 2026-12-01 for the Windows and Linux desktop client.
 This is a dependency and screen-coverage survey, not a claim that either platform has been built or tested.
+The release-wait recommendation below records the survey's original decision.
+For production, the [current dependency policy](desktop-components.md#build-on-the-existing-controls) permits an exact official Zed Git revision; its evidence requirements replace this survey's release gate.
 
 ## Recommendation
 
