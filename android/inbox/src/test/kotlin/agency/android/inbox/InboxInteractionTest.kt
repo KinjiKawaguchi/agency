@@ -42,6 +42,10 @@ class InboxInteractionTest {
         val org = words.text("filters.orgAll", "org" to "Acme")
         var ui by mutableStateOf(InboxListState())
         compose.setContent { InboxTheme { InboxScreen(InboxRead.Ready(snapshot), ui, { ui = it }, {}, {}) } }
+        compose.onNodeWithTag("kind:SIGNATURES").performClick()
+        compose.onNodeWithText("Make a key?").assertDoesNotExist()
+        compose.onNodeWithTag("kind:ALL").performClick()
+        compose.onNodeWithText("Make a key?").assertExists()
         compose.onNodeWithText("Filter").performClick()
         compose.onNode(hasText(org) and hasAnyAncestor(isDialog())).performClick()
         compose.onNode(hasText(author) and hasAnyAncestor(isDialog())).performClick()

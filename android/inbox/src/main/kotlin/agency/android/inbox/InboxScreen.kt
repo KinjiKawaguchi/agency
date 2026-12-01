@@ -43,8 +43,10 @@ fun InboxScreen(
         when (read) {
             InboxRead.Loading -> InboxSkeleton(words)
             is InboxRead.Failed -> InboxFailure(words, onRetry)
-            is InboxRead.Ready -> InboxRows(read.snapshot, checkNotNull(entries), ui, words, onChange, onRetry) { entry ->
-                onChange(ui.open(entry)); onOpen(entry)
+            is InboxRead.Ready -> key(ui.conditions) {
+                InboxRows(read.snapshot, checkNotNull(entries), ui, words, onChange, onRetry) { entry ->
+                    onChange(ui.open(entry)); onOpen(entry)
+                }
             }
         }
     }

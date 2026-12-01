@@ -2,12 +2,18 @@ package agency.android.inbox
 
 import agency.android.client.inbox.*
 import agency.android.client.text.shownLabel
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -35,15 +41,10 @@ internal fun InboxControls(snapshot: InboxSnapshot?, entries: List<InboxEntry>?,
         }
         if (chips.isNotEmpty() && entries != null) {
             val count = entries.count(conditions::matches)
-            Text(if (count == 0) words.text("applied.none") else words.text("applied.results", "shown" to count, "all" to entries.size),
+            Text(words.text("applied.results", "shown" to count, "all" to entries.size),
                 style = MaterialTheme.typography.bodySmall)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            (listOf(null) + InboxGroup.entries).forEach { kind ->
-                FilterChip(conditions.kind == kind, { onChange(conditions.copy(kind = kind)) }, enabled = snapshot != null,
-                    label = { Text(words.text(kind?.wordKey ?: "kinds.all"), fontSize = 12.sp) }, modifier = Modifier.weight(1f))
-            }
-        }
+        KindChoices(conditions, words, snapshot != null, onChange)
     }
     if (filtersOpen && snapshot != null) InboxFilters(snapshot, entries.orEmpty(), conditions, words, onChange) { filtersOpen = false }
 }
@@ -102,6 +103,25 @@ private fun OrgFilters(org: Org, conditions: InboxConditions, words: InboxWords,
             val key = "${org.id}/${team.id}"
             FilterChip(key in conditions.places, { onChange(conditions.copy(places = conditions.places.toggled(key))) },
                 label = { Text(shownLabel(team.label)) })
+        }
+    }
+}
+
+@Composable
+private fun KindChoices(conditions: InboxConditions, words: InboxWords, enabled: Boolean, onChange: (InboxConditions) -> Unit) {
+    Row(Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+        .padding(3.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        (listOf(null) + InboxGroup.entries).forEach { kind ->
+            val chosen = conditions.kind == kind
+            val surface = if (chosen) MaterialTheme.colorScheme.surface else Color.Transparent
+            TextButton(onClick = { onChange(conditions.copy(kind = kind)) }, enabled = enabled,
+                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 40.dp)
+                    .testTag("kind:${kind?.name ?: "ALL"}").semantics { selected = chosen },
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp), shape = RoundedCornerShape(6.dp),
+                colors = ButtonDefaults.textButtonColors(containerColor = surface, disabledContainerColor = surface,
+                    contentColor = if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)) {
+                Text(words.text(kind?.wordKey ?: "kinds.all"), fontSize = 12.sp, textAlign = TextAlign.Center)
+            }
         }
     }
 }
