@@ -69,21 +69,34 @@ describe('the open request', () => {
     expect(posts[3]).toHaveTextContent('The web client epic is behind its forecast by four days.')
   })
 
-  it('says "You" of a post the viewer wrote whatever the member id on it is, by the runtime’s name of the viewer, and of no one else’s', async () => {
-    // The post's `by` is an org member id (the account's, or the runtime's own `owner` as the sample says it), its `from` the runtime's name of whoever wrote it.
+  it('says "You" of a post whose `by` is the viewer’s account id, and of no other member’s, even one the runtime names the same', async () => {
+    // A post's `by` is an org member id; `from` is the runtime's name, which two members can share (a decider the team's people does not list is written as `owner`).
     const view = withThread(PROPOSAL, [
       { from: 'lead', text: 'The author', at: '2026-11-24T12:00:00Z' },
-      { from: 'owner', by: 'alice', text: 'By the account’s id', at: '2026-11-24T12:10:00Z' },
-      { from: 'owner', by: 'owner', text: 'By the sample’s id', at: '2026-11-24T12:20:00Z' },
-      { from: 'lead', by: 'bob', text: 'Written by another member', at: '2026-11-24T12:30:00Z' },
+      { from: 'owner', by: 'alice', text: 'By the account', at: '2026-11-24T12:10:00Z' },
+      { from: 'owner', by: 'bob', text: 'By another member under the same name', at: '2026-11-24T12:20:00Z' },
+      { from: 'lead', by: 'alice', text: 'By the account under another name', at: '2026-11-24T12:30:00Z' },
     ])
     renderApp({ path: '/desk', node: createTestNode({ view }) })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     const posts = postsOf()
-    expect(posts[0]).toHaveTextContent(/^Lead.*Written by another member$/)
-    expect(posts[1]).toHaveTextContent(/^You.*By the sample’s id$/)
-    expect(posts[2]).toHaveTextContent(/^You.*By the account’s id$/)
+    expect(posts[0]).toHaveTextContent(/^You.*By the account under another name$/)
+    expect(posts[1]).toHaveTextContent(/^Alice.*By another member under the same name$/)
+    expect(posts[2]).toHaveTextContent(/^You.*By the account$/)
     expect(posts[3]).toHaveTextContent(/^Lead.*The author$/)
+  })
+
+  it('names a post with no `by` by its author, even when the runtime’s name for it is the viewer’s own', async () => {
+    // The sample node names its viewer `owner`; a post the team runtime wrote under that name carries no member id.
+    const view = withThread(PROPOSAL, [
+      { from: 'owner', text: 'Written by the team runtime', at: '2026-11-24T12:10:00Z' },
+      { from: 'seat', by: 'alice', text: 'Answered for a seat', at: '2026-11-24T12:20:00Z' },
+    ])
+    renderApp({ path: '/desk', node: createTestNode({ view }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const posts = postsOf()
+    expect(posts[0]).toHaveTextContent(/^You.*Answered for a seat$/)
+    expect(posts[1]).toHaveTextContent(/^Alice.*Written by the team runtime$/)
   })
 
   it('shows the six newest posts, folds the older ones behind a button, and has a jump to the first explanation', async () => {

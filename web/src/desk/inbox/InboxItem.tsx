@@ -86,7 +86,7 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
         <p className="inbox-others">{decider === undefined ? text.card.othersLineUnnamed : text.card.othersLine(decider)}</p>
       )}
       <div className="inbox-feed">
-        <Feed item={item} />
+        <Feed item={item} viewerId={me.account.id} />
       </div>
       {canDecide(item) && !isBoxInView ? <DecideBar item={item} draft={draft} isHeld={isHeld} onSend={onSend} onOpen={() => setIsSheetOpen(true)} /> : null}
       {isSheetOpen && canDecide(item) ? (
