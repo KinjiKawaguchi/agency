@@ -65,6 +65,7 @@ export const inbox: Messages['desk']['inbox'] = {
     replyWith: (option) => `「${option}」で返信する`,
     comment: 'コメントを送る',
     needOption: '決めるには、選択肢を選んでください。',
+    overLimit: (most: string, over: string) => `コメントは ${most} 文字までです。${over} 文字超えています。`,
     keys: '数字キーで選択肢を選び、⌘ + Enter で送ります。',
   },
   bar: {
