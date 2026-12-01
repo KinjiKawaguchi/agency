@@ -21,7 +21,7 @@ use std::sync::PoisonError;
 /// a new one.
 pub const SIGN_IN_AGAIN: &str =
     "sign in again: this sign-in was made with a key the provider does not publish";
-/// The 503 while the provider's keys cannot be read.
+/// The 503 while the provider's keys cannot be read, with `Retry-After` the seconds before the node tries again.
 const NO_KEYS: &str = "the sign-in provider's keys cannot be read now; try again in a moment";
 
 /// Whether the request came through Cloudflare (its tunnel or proxy adds these headers).
@@ -260,6 +260,14 @@ pub(super) async fn guard(
     let admitted = match admit(&api, peer, request.headers()).await {
         Ok(admitted) => admitted,
         Err((StatusCode::UNAUTHORIZED, message)) => return sign_in_again(&api, message),
+        Err((StatusCode::SERVICE_UNAVAILABLE, NO_KEYS)) => {
+            let mut response = refuse(StatusCode::SERVICE_UNAVAILABLE, NO_KEYS);
+            response.headers_mut().insert(
+                header::RETRY_AFTER,
+                axum::http::HeaderValue::from(crate::access::RETRY_SECONDS),
+            );
+            return response;
+        }
         Err((status, message)) => return refuse(status, message),
     };
     let asked_api = match api_version::asked(request.headers()) {

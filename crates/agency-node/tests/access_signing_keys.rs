@@ -1,7 +1,8 @@
 //! A sign-in token signed by a key the node has not loaded (agency#1300): the keys are fetched again once, for all
 //! the requests that wait on it, at most once a minute; a key that appears then is taken; one that stays unknown
-//! asks the browser to sign in again, and the log names it once. A fetch that failed is tried again after a few
-//! seconds, not a minute, and its requests are told the keys cannot be read, not that the key is unknown.
+//! asks the browser to sign in again, and the log names it once for each key set fetched. A fetch that failed is
+//! tried again a few seconds after it failed, not a minute, and its requests are told the keys cannot be read, not
+//! that the key is unknown.
 mod common;
 
 use agency_adapters::access::CertSource;
@@ -155,6 +156,11 @@ async fn a_key_that_stays_unknown_asks_the_browser_to_sign_in_again_and_is_logge
             "{cookies:?}"
         );
     }
+    assert_eq!(
+        log_lines(&running, "unknown signing key k1"),
+        1,
+        "one line for the key id"
+    );
     running.clock.advance(Duration::seconds(61));
     assert_eq!(status(&running).await, 401);
     assert_eq!(
@@ -164,9 +170,11 @@ async fn a_key_that_stays_unknown_asks_the_browser_to_sign_in_again_and_is_logge
     );
     assert_eq!(
         log_lines(&running, "unknown signing key k1"),
-        1,
-        "one line for the key id"
+        2,
+        "named once more for the key set fetched since, and once only"
     );
+    assert_eq!(status(&running).await, 401);
+    assert_eq!(log_lines(&running, "unknown signing key k1"), 2);
 }
 
 #[tokio::test]
@@ -202,6 +210,11 @@ async fn a_failed_fetch_is_tried_again_after_a_few_seconds_and_says_the_keys_can
     assert!(
         response.headers().get("set-cookie").is_none(),
         "the sign-in is not dropped"
+    );
+    assert_eq!(
+        response.headers().get("retry-after").unwrap(),
+        "5",
+        "the seconds before the node tries again"
     );
     assert_eq!(status(&running).await, 503);
     assert_eq!(certs.fetches(), 1, "not tried again at once");
@@ -290,6 +303,11 @@ async fn the_log_names_at_most_32_unknown_key_ids() {
         );
     }
     assert_eq!(log_lines(&running, "unknown signing key u"), 32);
+
+    // A fetch that succeeds starts the list again: the ids sent before cannot keep a later one out of the log.
+    running.clock.advance(Duration::seconds(61));
+    assert_eq!(me_with(&running, token_of_key("late")).await.status(), 401);
+    assert_eq!(log_lines(&running, "unknown signing key late,"), 1);
 }
 
 #[tokio::test]
@@ -312,4 +330,41 @@ async fn a_key_set_with_no_usable_key_is_a_failed_fetch_and_drops_no_sign_in() {
     running.clock.advance(Duration::seconds(6));
     assert_eq!(status(&running).await, 200, "tried again within seconds");
     assert_eq!(certs.fetches(), 2);
+}
+
+/// Fails each fetch after the clock has gone on by `taking`, as a fetch that waits out its timeout does; counts them.
+struct Hanging {
+    clock: Mutex<Option<agency_adapters::memory::ManualClock>>,
+    fetches: AtomicUsize,
+    taking: Duration,
+}
+
+#[async_trait]
+impl CertSource for Hanging {
+    async fn certs(&self, _url: &str) -> Result<Value, String> {
+        self.fetches.fetch_add(1, Ordering::SeqCst);
+        if let Some(clock) = self.clock.lock().unwrap().as_ref() {
+            clock.advance(self.taking);
+        }
+        Err("timed out".into())
+    }
+}
+
+#[tokio::test]
+async fn a_fetch_that_waited_out_its_timeout_is_not_tried_again_at_once() {
+    let certs = Arc::new(Hanging {
+        clock: Mutex::new(None),
+        fetches: AtomicUsize::new(0),
+        taking: Duration::seconds(10),
+    });
+    let running = behind_access_with_certs(certs.clone()).await;
+    *certs.clock.lock().unwrap() = Some(running.clock.clone());
+
+    assert_eq!(status(&running).await, 503);
+    assert_eq!(status(&running).await, 503, "the keys still cannot be read");
+    assert_eq!(
+        certs.fetches.load(Ordering::SeqCst),
+        1,
+        "the next try waits from when the fetch failed, not from when it began"
+    );
 }

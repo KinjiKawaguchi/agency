@@ -19,8 +19,9 @@ const SKEW_SECONDS: i64 = 60;
 const REFETCH_SECONDS: i64 = 60;
 /// After a fetch that failed, the next unknown key id tries again after this long: a node started before its
 /// network was up must not refuse every sign-in for a whole `REFETCH_SECONDS`.
-const RETRY_SECONDS: i64 = 5;
-/// How many unknown key ids the log names, each once; any beyond are refused without a line.
+pub const RETRY_SECONDS: i64 = 5;
+/// How many unknown key ids the log names for one key set, each once; any beyond are refused without a line until
+/// the next fetch that succeeds.
 const LOGGED_KEY_IDS: usize = 32;
 
 /// Whether the Access settings have the expected shape. A malformed setting is treated as no setting.
@@ -450,10 +451,14 @@ impl SignInVerifier {
                 keys.by_id = by_id;
                 keys.fetched_at = Some(now);
                 keys.failed_at = None;
+                // The log names again the key ids unknown to this set, so ids sent to fill the list before cannot keep
+                // a later one out of it.
+                keys.logged.clear();
                 Ok(())
             }
             Err(error) => {
-                keys.failed_at = Some(now);
+                // From when it failed: a fetch that waited out its timeout is not followed by another at once.
+                keys.failed_at = Some(self.clock.now().unix_timestamp());
                 Err(Some(error))
             }
         }
