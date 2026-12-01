@@ -24,7 +24,7 @@ export interface DeskItem {
   drafter: PersonStatus | undefined
   /** The person it is addressed to: the viewer when it is theirs, otherwise whoever `to` names. */
   decider: PersonStatus | undefined
-  /** The viewer's own name in this team: what a post of theirs in the thread is marked with (`by`), which is not the account's id. */
+  /** The viewer's own name in this team, the runtime's name of them: the `from` of the posts they wrote (a post's `by` is their member id, which is another name). */
   viewer: string | undefined
   /** True when the node lists the request as the viewer's to decide. */
   isMine: boolean

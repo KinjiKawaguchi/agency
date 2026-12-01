@@ -55,8 +55,8 @@ describe('the open request', () => {
   it('lists the posts newest first, with the first explanation last, and names a decision and the viewer’s own post', async () => {
     const view = withThread(PROPOSAL, [
       { from: 'lead', text: 'Older', at: '2026-11-24T12:00:00Z' },
-      { from: 'owner', by: 'owner', text: 'Mine', at: '2026-11-24T12:10:00Z' },
-      { from: 'owner', by: 'owner', text: '', choice: 'approve', at: '2026-11-24T12:20:00Z' },
+      { from: 'owner', by: 'alice', text: 'Mine', at: '2026-11-24T12:10:00Z' },
+      { from: 'owner', by: 'alice', text: '', choice: 'approve', at: '2026-11-24T12:20:00Z' },
     ])
     renderApp({ path: '/desk', node: createTestNode({ view }) })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
@@ -67,6 +67,23 @@ describe('the open request', () => {
     expect(posts[2]).toHaveTextContent(/^Lead.*Older$/)
     expect(posts[3]).toHaveClass('is-first')
     expect(posts[3]).toHaveTextContent('The web client epic is behind its forecast by four days.')
+  })
+
+  it('says "You" of a post the viewer wrote whatever the member id on it is, by the runtime’s name of the viewer, and of no one else’s', async () => {
+    // The post's `by` is an org member id (the account's, or the runtime's own `owner` as the sample says it), its `from` the runtime's name of whoever wrote it.
+    const view = withThread(PROPOSAL, [
+      { from: 'lead', text: 'The author', at: '2026-11-24T12:00:00Z' },
+      { from: 'owner', by: 'alice', text: 'By the account’s id', at: '2026-11-24T12:10:00Z' },
+      { from: 'owner', by: 'owner', text: 'By the sample’s id', at: '2026-11-24T12:20:00Z' },
+      { from: 'lead', by: 'bob', text: 'Written by another member', at: '2026-11-24T12:30:00Z' },
+    ])
+    renderApp({ path: '/desk', node: createTestNode({ view }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const posts = postsOf()
+    expect(posts[0]).toHaveTextContent(/^Lead.*Written by another member$/)
+    expect(posts[1]).toHaveTextContent(/^You.*By the sample’s id$/)
+    expect(posts[2]).toHaveTextContent(/^You.*By the account’s id$/)
+    expect(posts[3]).toHaveTextContent(/^Lead.*The author$/)
   })
 
   it('shows the six newest posts, folds the older ones behind a button, and has a jump to the first explanation', async () => {

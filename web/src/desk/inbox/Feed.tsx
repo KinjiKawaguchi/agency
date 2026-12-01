@@ -35,7 +35,7 @@ export function Feed({ item }: { item: DeskItem }) {
       {shown.map((message, index) => (
         <li key={`${index}-${message.at}-${message.from /* shown-ok(key): the key of a row, never drawn */}`} className={`inbox-post${message.by === undefined ? '' : ' is-owner'}`}>
           <span className="inbox-who">
-            <b>{message.by !== undefined && message.by === item.viewer ? text.you : nameOf(message.from /* shown-ok(passed): `nameOf` draws it as the person's label or through `printable(` */)}</b>
+            <b>{message.by !== undefined && message.from === item.viewer ? text.you : nameOf(message.from /* shown-ok(passed): `nameOf` draws it as the person's label or through `printable(` */)}</b>
             {message.choice === undefined ? null : <span>{text.chose(request.options.find((option) => option.key === message.choice)?.text ?? message.choice)}</span>}
             <span>{fmt.relative(message.at, t.time.justNow)}</span>
           </span>
