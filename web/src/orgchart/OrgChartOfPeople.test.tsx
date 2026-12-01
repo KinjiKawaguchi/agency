@@ -391,7 +391,15 @@ describe('which orgs the chart of every org is drawn for', () => {
     expect(document.querySelector('.pc-all')).toBeNull()
   })
 
-  it.each([1, 3])('is the chart of departments and teams for all the orgs when one of them says shape %i, not in units: one picture does not draw its orgs two ways', async (shape) => {
+  /** The area of an org once what it is drawn with is in it: until then it says it is being read (and is another element). */
+  const drawn = (label: string, selector: string): Promise<HTMLElement> =>
+    waitFor(() => {
+      const found = screen.getByRole('region', { name: label })
+      expect(found.querySelector(selector)).not.toBeNull()
+      return found
+    })
+
+  it.each([1, 3])('draws an org that says shape %i, not in units, as the chart of its departments and teams, in its own area, and the others as the chart of people', async (shape) => {
     const node = createTestNode({ chart: 'sample', moreOrgs: true })
     const client = createApiClient(async (request) => {
       const answer = await node.handle(request)
@@ -399,9 +407,34 @@ describe('which orgs the chart of every org is drawn for', () => {
       return new Response(JSON.stringify({ ...((await answer.json()) as object), shape }), { status: 200, headers: { 'content-type': 'application/json' } })
     })
     renderApp({ path: '/org', node, client, enrolled: true })
-    await waitFor(() => expect(document.querySelector('.orgchart.all')).not.toBeNull())
-    expect(document.querySelector('.pc-all')).toBeNull()
+    await drawn('Acme', '.pc')
+    const lab = await drawn('Lab', '.orgchart')
+    expect(lab.querySelector('.pc')).toBeNull()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('draws a team that holds teams with its teams inside it, beside an org that is not in units', async () => {
+    const node = createTestNode({ chart: 'sample', moreOrgs: true })
+    const holding = {
+      org: 'acme', label: 'Acme', version: 32, shape: 2, head: 'owner',
+      units: [
+        { id: 'agency-dev', label: 'Agency 開発部', team: { node: 'https://node.example.com' }, holds: { people: 1, agents: 6 } },
+        ...['seal', 'atlas'].map((id) => ({ id, label: `${id} チーム`, parent: 'agency-dev', team: { node: 'https://node.example.com' }, holds: { people: 0, agents: 2 } })),
+      ],
+      members: [{ id: 'owner', label: 'Owner', kind: 'person', heads: [] }],
+    }
+    const client = createApiClient(async (request) => {
+      const path = new URL(request.url, 'http://mock.local').pathname
+      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+      if (path === '/api/orgs/acme/chart') return json(holding)
+      const answer = await node.handle(request)
+      return path === '/api/orgs/lab/chart' ? json({ ...((await answer.json()) as object), shape: 1 }) : answer
+    })
+    renderApp({ path: '/org', node, client, enrolled: true })
+    const acme = await drawn('Acme', '.pc')
+    const dev = within(acme).getByRole('region', { name: 'Agency 開発部' })
+    for (const label of ['seal チーム', 'atlas チーム']) expect(within(dev).getByRole('region', { name: label })).toBeInTheDocument()
+    await drawn('Lab', '.orgchart')
   })
 })
 
@@ -468,11 +501,15 @@ describe('the chart of every org, drawn the same way', () => {
     expect(within(lab).getByRole('region', { name: 'Research' })).toHaveTextContent('1 person, 1 agent')
   })
 
-  it('says an org that cannot be read in its place, and draws the others', async () => {
+  it('draws an org whose chart of people is not given to the viewer as its departments and teams, and the others as the chart of people', async () => {
     renderApp({ path: '/org', node: everyOrg('partial'), enrolled: true })
-    const club = await screen.findByRole('region', { name: 'Club' })
-    expect(await within(club).findByRole('alert')).toHaveTextContent('Could not be read')
-    expect(within(club).queryByRole('region', { name: 'Garden' })).not.toBeInTheDocument()
+    // The node does not give the Club's chart of people (403): the Club is drawn as the chart of its departments and teams, and the others as the chart of people.
+    await waitFor(() => {
+      const club = screen.getByRole('region', { name: 'Club' })
+      expect(club.querySelector('.orgchart')).not.toBeNull()
+      expect(club.querySelector('.pc')).toBeNull()
+    })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(within(await readyOrg('Lab')).getByRole('region', { name: 'Research' })).toBeInTheDocument()
   })
 
