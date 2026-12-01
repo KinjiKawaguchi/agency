@@ -36,7 +36,7 @@ private fun BackgroundView(background: Background, words: InboxWords) {
             if (text.isNotBlank()) BackgroundRow(words.text("explanation.$key"), text)
         }
         if (background.terms.isNotEmpty()) {
-            PartHeading(words.text("explanation.terms"))
+            BackgroundHeading(words.text("explanation.terms"))
             background.terms.forEach { BackgroundRow(it.term, it.meaning) }
         }
     }
@@ -45,9 +45,14 @@ private fun BackgroundView(background: Background, words: InboxWords) {
 @Composable
 private fun BackgroundRow(heading: String, text: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(heading, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        BackgroundHeading(heading)
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+@Composable
+private fun BackgroundHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

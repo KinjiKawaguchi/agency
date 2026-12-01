@@ -19,6 +19,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import java.io.File
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -110,8 +112,29 @@ class ExplanationInteractionTest {
         val checklist = compose.onNodeWithText("Before the agent starts").getUnclippedBoundsInRoot()
         if (wide) { assertEquals(bars.top, checklist.top); assertTrue(bars.left < checklist.left) }
         else assertTrue(bars.top < checklist.top)
+        assertCatalogLayout(wide, InboxWords.forLanguage(if (dark) "ja" else "en"))
         compose.onNodeWithText("The board's forecast of Nov 24 and the usage report of the same day.").assertIsDisplayed()
         capture(checkNotNull(view), name)
+    }
+
+    private fun assertCatalogLayout(wide: Boolean, words: InboxWords) {
+        val terms = compose.onNodeWithText(words.text("explanation.terms")).getUnclippedBoundsInRoot()
+        val about = compose.onNodeWithText(words.text("explanation.about")).getUnclippedBoundsInRoot()
+        val heading = compose.onNodeWithText(words.text("explanation.background")).getUnclippedBoundsInRoot()
+        assertEquals(about.height, terms.height)
+        assertTrue(terms.height < heading.height)
+        val label = compose.onAllNodesWithText("Epic done")[0].getUnclippedBoundsInRoot()
+        val value = compose.onNodeWithText("Dec 1 ${words.text("explanation.deltaTo")} Nov 27").getUnclippedBoundsInRoot()
+        assertEquals(label.top, value.top)
+        assertTrue(label.right < value.left)
+        if (wide) {
+            val body = compose.onNodeWithTag("rich-explanation").getUnclippedBoundsInRoot()
+            val table = compose.onNodeWithTag("explanation-table").getUnclippedBoundsInRoot()
+            assertTrue(kotlin.math.abs(body.width.value - table.width.value) < 1f)
+        } else {
+            compose.onNodeWithTag("explanation-table").performTouchInput { swipeLeft() }
+            compose.onNodeWithText("Reject").assertIsDisplayed()
+        }
     }
 
     private fun capture(view: View, name: String) {

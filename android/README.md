@@ -136,7 +136,8 @@ thread. Item previews cover the decision box, questions, a 40-post feed, the ini
 explanation, a wide content column and a request addressed to another reader.
 Layout previews cover all three widths in both themes, the 720 dp boundary, long
 posts with ready and unready drafts, and the modal's content. Rich explanation
-previews use the shared request sample at all three widths in both themes.
+previews use the shared request sample at all three widths in both themes,
+including scrolled phone views of the table, bars, checklist, caution and source.
 No emulator is needed. The preview plugin
 is pinned to the standalone release compatible with the current AGP toolchain;
 migrating to AGP test suites is separate from this screen slice. Preview fixtures
