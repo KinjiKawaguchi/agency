@@ -35,11 +35,14 @@
 -keepclasseswithmembers,includedescriptorclasses class uniffi.agency_client_protocol.* { native <methods>; }
 # NativeMappedConverter instantiates mapped field types through their no-argument constructor.
 -keepclassmembers class * implements com.sun.jna.NativeMapped { public <init>(); }
-# Structure field-order annotations and callback methods are read reflectively.
--keepclassmembers class * extends com.sun.jna.Structure {
+# Structure walks the class hierarchy to read FieldOrder. Full-mode R8 needs both
+# the annotation type and annotated classes kept, not only their field members.
+-keep @interface com.sun.jna.Structure$FieldOrder { *; }
+-keep class * extends com.sun.jna.Structure {
     public <fields>;
     public <init>(...);
 }
+# Callback methods are read reflectively.
 -keepclassmembers class * implements com.sun.jna.Callback { public <methods>; }
 -keepclassmembers interface * extends com.sun.jna.Callback { public <methods>; }
 -keepclasseswithmembernames,includedescriptorclasses class * { native <methods>; }

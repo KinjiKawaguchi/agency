@@ -43,24 +43,46 @@ JNI = {
 }
 
 
-def read_symbols(apk: Path, dexdump: Path) -> dict[str, set[tuple[str, str]]]:
+def read_symbols(apk: Path, dexdump: Path) -> tuple[dict, dict]:
     symbols = {}
+    orders = {}
     with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory() as directory:
         for name in archive.namelist():
             if not re.fullmatch(r"classes[0-9]*\.dex", name):
                 continue
             dex = Path(directory) / name
             dex.write_bytes(archive.read(name))
-            dump = subprocess.check_output([str(dexdump), str(dex)], text=True)
+            dump = subprocess.check_output([str(dexdump), "-a", str(dex)], text=True)
             for block in re.split(r"(?m)^Class #[0-9]+", dump)[1:]:
                 descriptor = re.search(r"Class descriptor\s*:\s*'([^']+)'", block)
                 if descriptor:
                     symbols[descriptor[1]] = set(re.findall(r"name\s*:\s*'([^']+)'\s+type\s*:\s*'([^']+)'", block))
-    return symbols
+            for annotation, definition in re.findall(
+                    r"(?ms)^Class #[0-9]+ annotations:\n(.*?)^Class #[0-9]+[ \t]+-\n(.*?)(?=^Class #|\Z)", dump):
+                descriptor = re.search(r"Class descriptor\s*:\s*'([^']+)'", definition)
+                order = re.search(r"VISIBILITY_RUNTIME Lcom/sun/jna/Structure\$FieldOrder; value=\{([^}]+)\}", annotation)
+                if descriptor and order:
+                    orders[descriptor[1]] = re.findall(r'"([^"]+)"', order[1])
+    return symbols, orders
+
+
+def check_field_orders(generated: Path, orders: dict) -> int:
+    expected = {
+        "Lcom/sun/jna/Structure$FFIType;": ["size", "alignment", "type", "elements"],
+    }
+    for source in generated.rglob("*.kt"):
+        for fields, name in re.findall(r'@Structure\.FieldOrder\(([^)]+)\)\s+(?:\w+\s+)*class (\w+)', source.read_text()):
+            expected[f"Luniffi/agency_client_protocol/{name};"] = re.findall(r'"([^"]+)"', fields)
+    if len(expected) <= 1:
+        raise AssertionError("No generated structure field orders found")
+    for name, fields in expected.items():
+        if orders.get(name) != fields:
+            raise AssertionError(f"Release DEX lost FieldOrder: {name}: expected {fields}, got {orders.get(name)}")
+    return len(expected)
 
 
 def check(apk: Path, generated: Path, sdk: Path) -> None:
-    symbols = read_symbols(apk, sdk / "build-tools/36.0.0/dexdump")
+    symbols, orders = read_symbols(apk, sdk / "build-tools/36.0.0/dexdump")
     missing = []
     for name, members in JNI.items():
         descriptor = f"Lcom/sun/jna/{name};"
@@ -79,7 +101,8 @@ def check(apk: Path, generated: Path, sdk: Path) -> None:
     missing.extend(sorted(expected - actual))
     if missing:
         raise AssertionError("Release DEX lost JNI symbols: " + ", ".join(missing))
-    print(f"Release DEX retains {len(JNI)} JNI classes and {len(expected)} generated native function names")
+    count = check_field_orders(generated, orders)
+    print(f"Release DEX retains {len(JNI)} JNI classes, {len(expected)} native function names and {count} field orders")
 
 
 if __name__ == "__main__":
