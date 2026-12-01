@@ -22,8 +22,8 @@ struct StandingTests {
     @Test("a guest has the desk and the devices; so has a viewer not told yet; anyone else has every screen, and a failed read counts as anyone else")
     func tabs() {
         let guest = Standing.guest(GuestRef(member: nil, org: nil))
-        #expect(AppTab.tabs(for: guest) == [.desk, .devices])
-        #expect(AppTab.tabs(for: .loading) == [.desk, .devices], "the owner's screens are not offered for a moment, as on the web")
+        #expect(AppTab.tabs(for: guest) == [.desk])
+        #expect(AppTab.tabs(for: .loading) == [.desk], "the owner's screens are not offered for a moment, as on the web")
         #expect(AppTab.tabs(for: .member) == AppTab.allCases)
         #expect(AppTab.tabs(for: .unknown) == AppTab.allCases, "a failed read: the screens show their own failures")
     }
@@ -43,11 +43,9 @@ struct RouterStandingTests {
         #expect(router.tab == .desk, "when the node says the viewer is a guest, an open owner screen closes")
         router.tab = .organization
         #expect(router.tab == .desk)
-        router.tab = .devices
-        #expect(router.tab == .devices)
         router.tab = .overview
         #expect(router.tab == .desk)
-        #expect(router.availableTabs == [.desk, .devices])
+        #expect(router.availableTabs == [.desk])
     }
 
     @Test("a tapped banner or notification that leads to an owner screen leads a guest to the desk")
@@ -57,7 +55,7 @@ struct RouterStandingTests {
         router.open(NewsBanner(kind: .request, text: "x", count: 1, destination: .people))
         #expect(router.tab == .desk)
         router.open(NewsBanner(kind: .device, text: "x", count: 1, destination: .devices))
-        #expect(router.tab == .devices)
+        #expect(router.tab == .desk && router.settings == SettingsOpen(row: .devices), "the devices are a row of the settings, which everyone has")
         let member = ShellRouter(standing: .member)
         member.open(NewsBanner(kind: .request, text: "x", count: 1, destination: .people))
         #expect(member.tab == .organization && member.organizationPage == .people)

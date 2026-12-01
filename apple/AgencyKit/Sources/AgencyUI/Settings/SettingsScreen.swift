@@ -10,24 +10,25 @@ public struct SettingsScreen<Detail: View>: View {
     private let values: SettingsValues
     private let detail: (SettingsRow) -> Detail
     private let onClose: (() -> Void)?
-    @State private var selection: SettingsRow
-    @State private var path: [SettingsRow] = []
+    /// The row that is open: one value for every width, from which the stack of one column and the row beside the list are both drawn.
+    @Binding private var open: SettingsOpen
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// - Parameters:
     ///   - groups: the rows under their headings (`SettingsGroups.standard`).
     ///   - values: what each row says at its right end.
+    ///   - open: which row is open; the screen changes it when a row is chosen or the back button is pressed.
     ///   - onClose: closes the settings, when they are in a sheet.
     ///   - detail: the screen of a row, which scrolls by itself (a form, or a scroll view).
     public init(
-        groups: [SettingsGroup] = SettingsGroups.standard, values: SettingsValues, selection: SettingsRow = SettingsGroups.first, onClose: (() -> Void)? = nil,
+        groups: [SettingsGroup] = SettingsGroups.standard, values: SettingsValues, open: Binding<SettingsOpen>, onClose: (() -> Void)? = nil,
         @ViewBuilder detail: @escaping (SettingsRow) -> Detail
     ) {
         self.groups = groups
         self.values = values
         self.onClose = onClose
         self.detail = detail
-        _selection = State(initialValue: selection)
+        _open = open
     }
 
     public var body: some View {
@@ -44,14 +45,14 @@ public struct SettingsScreen<Detail: View>: View {
                     .frame(minHeight: 48)
                     Divider()
                     InboxSplit(layout: layout) {
-                        ScrollView { list(selected: selection) { selection = $0 }.padding(Theme.gutter) }
+                        ScrollView { list(selected: open.shown(in: layout)) { open.select($0) }.padding(Theme.gutter) }
                     } detail: {
-                        detail(selection)
+                        if let row = open.shown(in: layout) { detail(row) }
                     }
                 }
             } else {
-                NavigationStack(path: $path) {
-                    ScrollView { list(selected: nil) { path = [$0] }.padding(Theme.gutter) }
+                NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) })) {
+                    ScrollView { list(selected: nil) { open.select($0) }.padding(Theme.gutter) }
                         .navigationTitle(Ja.Settings.title)
                         #if os(iOS)
                         .navigationBarTitleDisplayMode(.inline)
