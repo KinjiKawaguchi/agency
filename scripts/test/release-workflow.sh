@@ -110,6 +110,8 @@ broken "the Play AAB is not signed with the upload key" android-play-internal.ym
 broken "the Play AAB is not published by the script" android-play-internal.yml 's|android/release/play-publish.sh|true|' "does not publish with android/release/play-publish.sh"
 broken "the Play token comes with a credentials file" android-play-internal.yml 's|create_credentials_file: false|create_credentials_file: true|' "leaves a credentials file on the runner"
 broken "the Play token has a broader scope" android-play-internal.yml 's|access_token_scopes: https://www.googleapis.com/auth/androidpublisher|access_token_scopes: https://www.googleapis.com/auth/cloud-platform|' "asks for more than the Play scope"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the signing step does not remove the key itself" android-play-internal.yml "s|^          trap 'rm -f \"\$UPLOAD_KEYSTORE\"' EXIT|          true|" "does not remove the upload key itself when it ends"
 broken "the Play upload key stays on the runner" android-play-internal.yml 's|^        if: always()|        if: success()|' "does not remove the upload key"
 broken "the Play verify checkout keeps the token" android-play-internal.yml '/^  verify:/,/^  publish:/ s|persist-credentials: false|persist-credentials: true|' "'play verify' job does not set persist-credentials: false"
 broken "the Play publish checkout keeps the token" android-play-internal.yml '/^  publish:/,$ s|persist-credentials: false|persist-credentials: true|' "'play publish' job does not set persist-credentials: false"

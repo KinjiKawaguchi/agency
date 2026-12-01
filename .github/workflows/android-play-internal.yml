@@ -118,6 +118,8 @@ jobs:
         run: |
           umask 077
           export UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          # The key goes when this step ends, however it ends; the last step of the job removes it too, in case the step is killed.
+          trap 'rm -f "$UPLOAD_KEYSTORE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$UPLOAD_KEYSTORE"
           android/release/sign-upload.sh aab/*.aab | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Get a Play token from Google

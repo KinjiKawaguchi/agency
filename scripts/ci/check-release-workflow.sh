@@ -133,6 +133,8 @@ require "the 'publish' job of android-play-internal.yml does not publish with an
 require "the 'publish' job of android-play-internal.yml leaves a credentials file on the runner (create_credentials_file: false is missing)." "$play_publish" "create_credentials_file: false"
 require "the 'publish' job of android-play-internal.yml asks for more than the Play scope for its token (access_token_scopes: https://www.googleapis.com/auth/androidpublisher)." "$play_publish" "access_token_scopes: https://www.googleapis.com/auth/androidpublisher"
 require "the 'publish' job of android-play-internal.yml does not remove the upload key from the runner (if: always())." "$play_publish" "if: always()"
+trap_line="trap 'rm -f \"\$UPLOAD_KEYSTORE\"' EXIT"
+require "the signing step of android-play-internal.yml does not remove the upload key itself when it ends (a trap on EXIT), so a step that is cancelled would leave the key on the runner until the last step." "$play_publish" "$trap_line"
 
 if [ "$failures" -gt 0 ]; then
   echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), build Linux releases for the glibc that docs/install.md names, start the Android release before it signs it, and keep the job token out of .git/config." >&2

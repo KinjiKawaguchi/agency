@@ -125,6 +125,12 @@ The gate script and the alignment check are tested against stand-ins for `adb` a
 
 No key file is kept: the token comes from workload identity federation (`google-github-actions/auth`, the Play scope only, no credentials file written), and the upload keystore is on the runner only while the signing step runs. The first AAB of a new app is uploaded by hand in Play Console, which is when Play learns the upload certificate; this workflow is for the ones after it.
 
+**How far the identity reaches.** The Google side decides what a run of this workflow may do, so the owner limits it there, to the least that works:
+
+- The workload identity provider's attribute condition names the repository by its id and the workflow by its reference: `assertion.repository_id == '<id of this repository>' && assertion.job_workflow_ref == '<owner>/<repo>/.github/workflows/android-play-internal.yml@refs/heads/main'`. A run of another workflow, or of this one from another branch, gets no token.
+- `roles/iam.workloadIdentityUser` on the service account is granted to the one subject of the Environment, `principal://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/subject/repo:<owner>/<repo>:environment:play-internal`, and not to the pool or to the repository as a whole. The service account holds only the permission to release to the internal track in Play Console.
+- The Environment's **deployment branches** rule (`main` only) is the boundary that keeps a branch out of the Environment and so out of the secrets and the token. The `if: github.ref == 'refs/heads/main'` of the two jobs is not a control: a branch can carry a copy of the workflow without it. Settings, Environments, `play-internal`, **Required reviewers** and **Deployment branches and tags** are therefore part of the setup, not an option.
+
 The owner sets these in Settings, Environments, `play-internal` (with **Required reviewers**, and deployment branches limited to `main`); nothing runs without them:
 
 | Kind | Name | What it holds |
