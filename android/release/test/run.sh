@@ -68,6 +68,12 @@ fails logcatfail "the log could not be collected"
 fails logcatfail-second "start 2 of 2: the log could not be collected"
 fails logcatempty "the log is empty"
 fails logcatempty-second "start 2 of 2: the log is empty"
+for mode in notok warm stuck crash dead; do
+  gate_run "$mode"
+  for kept in logs/am-start-1.log logs/logcat-1.log logs/activities-1.log logs/ui-1.xml screens/start-1.png; do
+    [ -s "$work/out/$kept" ] || fail "a start that failed in mode $mode leaves $kept"
+  done
+done
 fails dead "process is gone"
 fails dead-second "start 2 of 2: the app's process is gone"
 fails notfront "not in front"

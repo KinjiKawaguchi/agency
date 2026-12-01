@@ -110,41 +110,67 @@ device install -r "$apk" > "$output/logs/install.log" 2>&1 || fail "the release 
 component="$(device shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$app_id" | tr -d '\r' | tail -n 1)"
 [[ "$component" == "$app_id"/* ]] || fail "the app has no launcher activity (resolved: '$component')"
 
+# A start is first run and every piece of evidence collected, then the evidence is checked: a failed start always leaves its log, screen dump and screenshot.
+# A collection that fails is remembered here and fails the gate in check_start; nothing is read from an earlier start.
+collect_start() { # <start>
+  local n="$1"
+  rc_clear=0 rc_am=0 rc_logcat=0 rc_dumpsys=0 rc_rm=0 rc_dump=0 rc_cat=0 rc_shot=0
+  device shell am force-stop "$app_id" > /dev/null
+  pid_before="$(device shell pidof "$app_id" | tr -d '\r')"
+  device logcat -b all -c || rc_clear=$?
+  device shell am start -W -n "$component" > "$output/logs/am-start-$n.log" 2>&1 || rc_am=$?
+  sleep "$settle_seconds"
+  device logcat -d -b all -v brief > "$output/logs/logcat-$n.log" 2>&1 || rc_logcat=$?
+  pid="$(device shell pidof "$app_id" | tr -d '\r')"
+  device shell dumpsys activity activities > "$output/logs/activities-$n.log" 2>&1 || rc_dumpsys=$?
+  # The dump is written to a file on the device; remove the last start's file so a failed dump cannot be read as this start's.
+  device shell rm -f /sdcard/ui.xml > /dev/null 2>&1 || rc_rm=$?
+  device shell uiautomator dump /sdcard/ui.xml > "$output/logs/ui-dump-$n.log" 2>&1 || rc_dump=$?
+  device shell cat /sdcard/ui.xml > "$output/logs/ui-$n.xml" 2>&1 || rc_cat=$?
+  device exec-out screencap -p > "$output/screens/start-$n.png" || rc_shot=$?
+}
+
+check_faults() { # <label> <start>
+  local first_fault
+  grep -E 'FATAL EXCEPTION|ANR in |Fatal signal' "$output/logs/logcat-$2.log" > "$output/logs/faults-$2.log" || return 0
+  first_fault="$(head -n 1 "$output/logs/faults-$2.log")"
+  # Still a failed gate. The name only tells whoever reads it whether to look at the app or to run the gate again.
+  if [[ "$first_fault" == *'(system_server)'* ]]; then
+    fail "$1: the emulator's own system crashed, not necessarily the app (run the gate again, and read logs/logcat-$2.log): $first_fault"
+  fi
+  fail "$1: the log has a crash, an ANR or a native fault: $first_fault"
+}
+
+check_start() { # <start> <the pid of the start before, or empty>
+  local n="$1" before="$2" am="$output/logs/am-start-$1.log"
+  [[ -z "$pid_before" ]] || fail "$label: the app is still running after force-stop, so the start would not be a cold start"
+  [[ "$rc_clear" == 0 ]] || fail "$label: the log could not be cleared"
+  [[ "$rc_am" == 0 ]] || fail "$label: am start failed (see logs/am-start-$n.log)"
+  grep -q '^Status: ok' "$am" || fail "$label: the activity did not report as started (see logs/am-start-$n.log)"
+  # The process was absent before the start and is present after it (checked below). am can report UNKNOWN when it could not time the launch, but never COLD for a launch of a live process, and never WARM or HOT here.
+  grep -Eq '^LaunchState: (COLD|UNKNOWN)' "$am" || fail "$label: the start was not a cold start (see logs/am-start-$n.log)"
+  # The fault check reads this log, so a log that was not collected is a failed gate, not a clean one.
+  [[ "$rc_logcat" == 0 ]] || fail "$label: the log could not be collected (see logs/logcat-$n.log)"
+  [[ -s "$output/logs/logcat-$n.log" ]] || fail "$label: the log is empty, so the start was not checked for crashes"
+  check_faults "$label" "$n"
+  [[ -n "$pid" ]] || fail "$label: the app's process is gone after $settle_seconds seconds"
+  [[ "$pid" != "$before" ]] || fail "$label: the app has the same process ($pid) as the start before, so it was not started again"
+  [[ "$rc_dumpsys" == 0 ]] || fail "$label: the activity list could not be read (see logs/activities-$n.log)"
+  grep -i 'ResumedActivity' "$output/logs/activities-$n.log" | grep -qF "$app_id" || fail "$label: the app's activity is not in front"
+  [[ "$rc_rm" == 0 ]] || fail "$label: the last screen dump could not be removed"
+  [[ "$rc_dump" == 0 ]] || fail "$label: the screen could not be dumped (see logs/ui-dump-$n.log)"
+  [[ "$rc_cat" == 0 ]] || fail "$label: the screen dump could not be read (see logs/ui-$n.xml)"
+  grep -q '<hierarchy' "$output/logs/ui-$n.xml" || fail "$label: the screen dump is not a screen dump (see logs/ui-$n.xml)"
+  grep -Eq "text=\"[^\"]+\"[^>]*package=\"$app_id\"" "$output/logs/ui-$n.xml" || fail "$label: the app shows no text (see logs/ui-$n.xml)"
+  [[ "$rc_shot" == 0 ]] || fail "$label: the screenshot could not be taken"
+}
+
 previous_pid=""
 for start in $(seq 1 "$starts"); do
   label="start $start of $starts"
-  device shell am force-stop "$app_id" > /dev/null
-  [[ -z "$(device shell pidof "$app_id" | tr -d '\r')" ]] || fail "$label: the app is still running after force-stop, so the start would not be a cold start"
-  device logcat -b all -c || fail "$label: the log could not be cleared"
-  device shell am start -W -n "$component" > "$output/logs/am-start-$start.log" 2>&1 || fail "$label: am start failed (see logs/am-start-$start.log)"
-  grep -q '^Status: ok' "$output/logs/am-start-$start.log" || fail "$label: the activity did not report as started (see logs/am-start-$start.log)"
-  # The process was absent before the start (checked above) and is present after it (checked below). am can report UNKNOWN when it could not time the launch, but never COLD for a launch of a live process.
-  grep -Eq '^LaunchState: (COLD|UNKNOWN)' "$output/logs/am-start-$start.log" || fail "$label: the start was not a cold start (see logs/am-start-$start.log)"
-  sleep "$settle_seconds"
-  # The fault check below reads this log, so a log that was not collected is a failed gate, not a clean one.
-  device logcat -d -b all -v brief > "$output/logs/logcat-$start.log" 2>&1 || fail "$label: the log could not be collected (see logs/logcat-$start.log)"
-  [[ -s "$output/logs/logcat-$start.log" ]] || fail "$label: the log is empty, so the start was not checked for crashes"
-  if grep -E 'FATAL EXCEPTION|ANR in |Fatal signal' "$output/logs/logcat-$start.log" > "$output/logs/faults-$start.log"; then
-    first_fault="$(head -n 1 "$output/logs/faults-$start.log")"
-    # Still a failed gate. The name only tells whoever reads it whether to look at the app or to run the gate again.
-    if [[ "$first_fault" == *'(system_server)'* ]]; then
-      fail "$label: the emulator's own system crashed, not necessarily the app (run the gate again, and read logs/logcat-$start.log): $first_fault"
-    fi
-    fail "$label: the log has a crash, an ANR or a native fault: $first_fault"
-  fi
-  pid="$(device shell pidof "$app_id" | tr -d '\r')"
-  [[ -n "$pid" ]] || fail "$label: the app's process is gone after $settle_seconds seconds"
-  [[ "$pid" != "$previous_pid" ]] || fail "$label: the app has the same process ($pid) as the start before, so it was not started again"
+  collect_start "$start"
+  check_start "$start" "$previous_pid"
   previous_pid="$pid"
-  device shell dumpsys activity activities > "$output/logs/activities-$start.log" 2>&1 || fail "$label: the activity list could not be read (see logs/activities-$start.log)"
-  grep -i 'ResumedActivity' "$output/logs/activities-$start.log" | grep -qF "$app_id" || fail "$label: the app's activity is not in front"
-  # The dump is written to a file on the device; remove the last start's file so a failed dump cannot be read as this start's.
-  device shell rm -f /sdcard/ui.xml > /dev/null 2>&1 || fail "$label: the last screen dump could not be removed"
-  device shell uiautomator dump /sdcard/ui.xml > "$output/logs/ui-dump-$start.log" 2>&1 || fail "$label: the screen could not be dumped (see logs/ui-dump-$start.log)"
-  device shell cat /sdcard/ui.xml > "$output/logs/ui-$start.xml" 2>&1 || fail "$label: the screen dump could not be read (see logs/ui-$start.xml)"
-  grep -q '<hierarchy' "$output/logs/ui-$start.xml" || fail "$label: the screen dump is not a screen dump (see logs/ui-$start.xml)"
-  grep -Eq "text=\"[^\"]+\"[^>]*package=\"$app_id\"" "$output/logs/ui-$start.xml" || fail "$label: the app shows no text (see logs/ui-$start.xml)"
-  device exec-out screencap -p > "$output/screens/start-$start.png" || fail "$label: the screenshot could not be taken"
   printf '%s: ok\n' "$label" >> "$output/result.txt"
 done
 cat "$output/result.txt"
