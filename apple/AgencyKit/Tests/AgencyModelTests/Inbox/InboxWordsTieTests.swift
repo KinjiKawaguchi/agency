@@ -48,6 +48,7 @@ struct InboxWordsTieTests {
             ("box.options", [], I.options), ("box.recommended", [], I.recommended), ("box.replyLabel", [], I.replyLabel), ("box.commentLabel", ["Lead"], I.commentLabel(from: "Lead")),
             ("box.decide", [], I.decide), ("box.reply", [], I.reply), ("box.decideWith", ["Yes"], I.decideWith("Yes")), ("box.replyWith", ["Yes"], I.replyWith("Yes")),
             ("box.comment", [], I.comment), ("box.needOption", [], I.needOption),
+            ("box.overLimit", ["4,000", "1,204"], I.commentOverLimit(1204)),
             ("bar.label", [], I.barLabel), ("bar.decideOrComment", [], I.decideOrComment), ("bar.comment", [], I.barComment), ("bar.sheet", [], I.sheetTitle), ("bar.close", [], I.close),
             ("thread.label", [], I.threadLabel), ("thread.you", [], I.you), ("thread.jumpToFirst", [], I.jumpToFirst), ("thread.showOlder", ["5"], I.showOlder(5)),
             ("thread.foldOlder", [], I.foldOlder),
@@ -68,7 +69,7 @@ struct InboxWordsTieTests {
     /// title (the app's failure is the desk's banner).
     private static let notInTheListYet: Set<String> = [
         "card.posts", "card.newReplies", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "applied.matching", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title",
-        "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "box.overLimit", "thread.writing", "thread.chose", "thread.readDocument",
+        "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "thread.writing", "thread.chose", "thread.readDocument",
         "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
     ]
 
