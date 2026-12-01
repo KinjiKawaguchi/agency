@@ -171,7 +171,24 @@ fn plan_lines(progress: &OrgProgress) -> String {
         }
         let _ = writeln!(out, "{}", team.team);
         if let Some(split) = &team.share {
-            let _ = writeln!(out, "  measured: {}", percents(split));
+            // The split is of the classified cost only: say how much of the cost is not in it.
+            let left_out = team.cost_by_type.as_ref().map_or(String::new(), |costs| {
+                let total = costs.new_feature
+                    + costs.improvement
+                    + costs.maintenance
+                    + costs.debt
+                    + costs.incident
+                    + costs.unclassified;
+                if total > 0.0 {
+                    format!(
+                        " (unclassified {:.0}% of the cost, not in these)",
+                        costs.unclassified / total * 100.0
+                    )
+                } else {
+                    String::new()
+                }
+            });
+            let _ = writeln!(out, "  measured: {}{left_out}", percents(split));
         }
         if let Some(plan) = &team.plan {
             let _ = writeln!(out, "  plan:     {}", percents(&plan.allocation));
@@ -213,11 +230,13 @@ fn plan_lines(progress: &OrgProgress) -> String {
     }
     if let Some(budget) = &progress.budget {
         let partial = if budget.partial { ", not all read" } else { "" };
+        let cap = budget
+            .cap_usd
+            .map_or_else(|| ", no cap".to_owned(), |cap| format!(" of ${cap}"));
         let _ = writeln!(
             out,
-            "Org budget this week: ${:.2} of ${}{partial}",
-            budget.spent_usd,
-            budget.cap_usd.unwrap_or(0)
+            "Org budget this week: ${:.2}{cap}{partial}",
+            budget.spent_usd
         );
     }
     out
@@ -370,7 +389,8 @@ mod tests {
         let said = render(&progress);
         for line in [
             "Plan and effort (week from 2026-11-23)",
-            "  measured: new feature 28%, improvement 0%, maintenance 72%, debt 0%, incident 0%",
+            "  measured: new feature 28%, improvement 0%, maintenance 72%, debt 0%, incident 0% (unclassified 0% of the cost, not in these)",
+            "Org budget this week:",
             "  plan:     new feature 60%, improvement 10%, maintenance 15%, debt 10%, incident 5%",
             "new feature $3.75, improvement $0.00, maintenance $9.55",
             "  week: $13.30 of $15 (warning)",
@@ -378,6 +398,30 @@ mod tests {
         ] {
             assert!(said.contains(line), "{line}\n{said}");
         }
+    }
+
+    #[test]
+    fn the_table_names_the_share_of_the_cost_that_is_not_in_the_split_and_an_unknown_cap() {
+        let sample = include_str!("../../../testdata/progress.sample.json");
+        let mut progress: OrgProgress = serde_json::from_str(sample).unwrap();
+        progress.by_team[0]
+            .cost_by_type
+            .as_mut()
+            .unwrap()
+            .unclassified = 13.3;
+        let budget = progress.budget.as_mut().unwrap();
+        budget.cap_usd = None;
+        budget.partial = true;
+        let said = render(&progress);
+        assert!(
+            said.contains("(unclassified 50% of the cost, not in these)"),
+            "{said}"
+        );
+        assert!(
+            said.contains("Org budget this week: $13.30, no cap, not all read"),
+            "{said}"
+        );
+        assert!(!said.contains("of $0"), "{said}");
     }
 
     #[test]

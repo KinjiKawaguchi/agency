@@ -82,7 +82,6 @@ pub fn add_plans(
 ) {
     let mut org_costs = ByWorkType::<f64>::default();
     let mut any = false;
-    let mut budget = None;
     for team in &mut progress.by_team {
         team.plan = doc.team(&team.team).and_then(|place| place.plan);
         if let Some(found) = effort.teams.iter().find(|one| one.team == team.team) {
@@ -112,15 +111,18 @@ pub fn add_plans(
                 team.week_spend_usd = Some(cents(week.team.spent_usd));
                 team.budget_state = team.plan.as_ref().map(|_| week.team.state);
             }
-            if budget.is_none() && week.org.cap_usd.is_some() {
-                budget = Some(week.org);
-            }
         }
     }
     progress.cost_by_type = any.then(|| rounded(&org_costs));
     progress.effort_unavailable = effort.unavailable.clone();
     progress.week_start = Some(start.clone());
-    progress.budget = budget;
+    // The org's part is the one a planned team's status gives: the status counts the team it is asked for toward
+    // `partial`, and an unplanned team whose spend is not known is no planned team's.
+    progress.budget = doc
+        .teams()
+        .find(|place| place.plan.is_some())
+        .and_then(|place| status(doc, start.clone(), &place.id, spends))
+        .map(|week| week.org);
 }
 
 #[cfg(test)]
@@ -313,6 +315,70 @@ mod tests {
             "the budgets of the two planned teams"
         );
         assert!(budget.partial, "far's spend is not known");
+    }
+
+    #[test]
+    fn the_orgs_budget_is_partial_only_when_a_planned_teams_spend_is_not_known() {
+        // An unplanned team comes first and its spend is not known; the planned team's is.
+        let mut answer = progress(&["docs", "app"]);
+        let definition = org(&[("docs", None), ("app", Some(50))]);
+        let spends: BTreeMap<Id, Option<f64>> =
+            [(id("docs"), None), (id("app"), Some(10.0))].into();
+        add_plans(
+            &mut answer,
+            &definition,
+            &effort(vec![], vec![]),
+            &start(),
+            &spends,
+        );
+        let budget = answer.budget.unwrap();
+        assert_eq!((budget.cap_usd, budget.spent_usd), (Some(50), 10.0));
+        assert!(
+            !budget.partial,
+            "docs has no plan: its spend is no part of the org's budget"
+        );
+        // The planned team's own spend not known: partial.
+        let mut answer = progress(&["docs", "app"]);
+        let spends: BTreeMap<Id, Option<f64>> = [(id("docs"), Some(1.0)), (id("app"), None)].into();
+        add_plans(
+            &mut answer,
+            &definition,
+            &effort(vec![], vec![]),
+            &start(),
+            &spends,
+        );
+        assert!(answer.budget.unwrap().partial);
+    }
+
+    #[test]
+    fn when_no_teams_effort_is_known_the_org_and_the_teams_have_no_cost_by_type() {
+        let mut answer = progress(&["app", "web"]);
+        let none_known = effort(
+            vec![],
+            vec![
+                TeamUnavailable {
+                    team: id("app"),
+                    reason: "its node did not answer".into(),
+                },
+                TeamUnavailable {
+                    team: id("web"),
+                    reason: "its node did not answer".into(),
+                },
+            ],
+        );
+        add_plans(
+            &mut answer,
+            &org(&[("app", None), ("web", None)]),
+            &none_known,
+            &start(),
+            &BTreeMap::new(),
+        );
+        assert!(answer.cost_by_type.is_none(), "not zero: nothing is known");
+        assert!(answer
+            .by_team
+            .iter()
+            .all(|team| team.cost_by_type.is_none() && team.share.is_none()));
+        assert_eq!(answer.effort_unavailable.len(), 2);
     }
 
     #[test]
