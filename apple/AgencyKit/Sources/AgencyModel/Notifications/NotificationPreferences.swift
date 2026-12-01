@@ -86,7 +86,7 @@ extension NotificationPreferences: Codable {
 
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
-        try values.encode(EventKind.allCases.filter(bannerKinds.contains).map(\.name), forKey: .banners)
+        try values.encode(EventKind.allCases.filter { bannerKinds.contains($0) }.map(\.name), forKey: .banners)
         try values.encode(pushEventNames, forKey: .pushes)
         try values.encode(PushKind.allCases.map(\.rawValue), forKey: .offeredPushes)
     }

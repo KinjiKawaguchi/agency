@@ -74,7 +74,7 @@ public struct HomeNodeURL: Equatable, Sendable {
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
         return !labels.isEmpty && labels.allSatisfy { label in
             !label.isEmpty && !label.hasPrefix("-") && !label.hasSuffix("-")
-                && label.unicodeScalars.allSatisfy(hostNameScalars.contains)
+                && label.unicodeScalars.allSatisfy({ hostNameScalars.contains($0) })
         }
     }
 

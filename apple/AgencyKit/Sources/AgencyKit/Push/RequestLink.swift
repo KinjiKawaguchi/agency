@@ -36,7 +36,7 @@ public struct RequestLink: Equatable, Sendable {
 
     static func identifier(_ value: Any?) -> String? {
         guard let text = value as? String, !text.isEmpty, text.count <= maximumLength,
-              text.unicodeScalars.allSatisfy(allowedScalars.contains)
+              text.unicodeScalars.allSatisfy({ allowedScalars.contains($0) })
         else { return nil }
         return text
     }
