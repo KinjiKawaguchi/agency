@@ -65,8 +65,8 @@ have explicit states. Opening a request acknowledges new team replies.
 
 `InboxScreen` takes immutable read and list state. `InboxRoute` reads a `NodeClient`
 on the I/O dispatcher and reports selection to its caller. Wrap either in
-`InboxTheme`. The application host, enrollment, responsive columns
-and sending actions follow separately; this module does not sign or send decisions.
+`InboxTheme`. The application host, enrollment and sending actions follow
+separately; this module does not sign or send decisions.
 
 `InboxSnapshot.requestItem(RequestKey)` resolves a selected request with the node's
 `mine`, `viewer`, people and read source. `InboxItemScreen` draws its title, decide
@@ -82,6 +82,24 @@ Comments omit the selected option; questions also accept text without an option.
 Unknown request/action kinds and requests outside `mine` remain inert. The back,
 team-filter and failed-read retry callbacks return to the host. Moving to another
 request resets the reading position, folds and document, and cannot reuse its draft.
+
+`InboxLayoutScreen` measures the available width, including a split window. Below
+720 dp it draws either the list or the selected item; from 720 dp it draws a 340 dp
+list beside the item. From 1,400 dp the list is 360 dp and the item has a separate
+390 dp decision column. Pass the supplied `InboxLayout` to `InboxItemScreen` and
+its `isSplit` to `InboxScreen.showExcerpt`. The slots keep selection, drafts,
+root-change navigation and system back handling in the application host. They
+retain saveable pane state when a phone switches between the list and the item.
+The list controls remain above its own scroll area, independent of the posts.
+
+When less than half of the inline decision box is visible, the item draws a bottom
+bar. Before the draft is ready it opens the same box in a bottom sheet on a phone,
+or a centered modal on wider windows. A ready draft exposes the primary action
+directly and a comment opener where applicable. The host's `canSend` still gates
+every response. Other readers and unknown request kinds have no bar. The fixed
+decision column has its own scroll area and needs no bar. Put the application's
+navigation in `navigationBar` with its system inset; the item meets it without a
+gap. The caller provides the space above the keyboard and the system bars.
 
 The node's wire values are retained; display copies replace hidden characters using
 the shared label vectors. Fixed English and Japanese words come from the web:
@@ -107,6 +125,8 @@ render shared fixtures on Ubuntu CI, with phone light/dark states, a wide list,
 folded groups, applied conditions, failed replica refreshes and a hit in a long
 thread. Item previews cover the decision box, questions, a 40-post feed, the initial
 explanation, a wide content column and a request addressed to another reader.
+Layout previews cover all three widths in both themes, the 720 dp boundary, long
+posts with ready and unready drafts, and the modal's content.
 No emulator is needed. The preview plugin
 is pinned to the standalone release compatible with the current AGP toolchain;
 migrating to AGP test suites is separate from this screen slice. Preview fixtures

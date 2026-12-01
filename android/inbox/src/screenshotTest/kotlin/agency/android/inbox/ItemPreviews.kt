@@ -7,7 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 
-private fun sampleItem(posts: Int = 0): RequestItem {
+internal fun sampleItem(posts: Int = 0): RequestItem {
     val item = sample().requestItem(RequestKey("acme", "app", "r-1"))!!
     return item.copy(request = item.request.copy(kind = "proposal", title = "更新を公開しますか？",
         context = "公開前の確認が終わりました。新しい表示では、返信を待つリクエストをまとめて読めます。",
