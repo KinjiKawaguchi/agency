@@ -56,9 +56,9 @@ mod tickets;
 #[cfg(feature = "test-routes")]
 mod versioned_test_route;
 
-pub use admission::is_via_cloudflare;
 use admission::{caller_of, guard, is_owner_request};
 pub(crate) use admission::{is_owner, is_same_secret};
+pub use admission::{is_via_cloudflare, SIGN_IN_AGAIN};
 pub(crate) use pages::page_response;
 pub use route::Route;
 pub use telemetry::{reportable_routes, route_templates};
