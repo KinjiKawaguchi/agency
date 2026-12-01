@@ -68,7 +68,7 @@ extension Ja {
         public static let failedNote = "ホームノードに届きません。破棄すると、書いた内容つきでリクエストが一覧に戻ります。"
 
         // The posts
-        public static let threadLabel = "説明と返信、新しいものが上"
+        public static let threadLabel = "説明と返信、新しい投稿が上"
         public static let jumpToFirst = "最初の説明へ ↓"
         public static func showOlder(_ count: Int) -> String { "さらに古い \(count) 件を表示" }
         public static let foldOlder = "古い投稿をたたむ"

@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.3.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.2.0...apple-v0.3.0) (2026-12-01)
+
+
+### Features
+
+* **apple:** a bar at the bottom keeps the way to decide in reach ([#1211](https://github.com/KinjiKawaguchi/agency/issues/1211)) ([9573faa](https://github.com/KinjiKawaguchi/agency/commit/9573faa0ac09c486050269a07bb51565d1f2c5e3))
+* **apple:** a list beside the request, and three columns when wide ([#1214](https://github.com/KinjiKawaguchi/agency/issues/1214)) ([d934cac](https://github.com/KinjiKawaguchi/agency/commit/d934cacbbf794f51647556f0de50c944ec6b6744))
+* **apple:** an open request shows the box to decide above its posts ([#1209](https://github.com/KinjiKawaguchi/agency/issues/1209)) ([7607ea7](https://github.com/KinjiKawaguchi/agency/commit/7607ea735fae8c60e8131b4b6e89851ebd437bfb))
+* **apple:** decide at once, confirm, and draw what the author wrote ([#1230](https://github.com/KinjiKawaguchi/agency/issues/1230)) ([65a8617](https://github.com/KinjiKawaguchi/agency/commit/65a8617d19420a9b3769cb544c137e1d262c755a))
+* **apple:** make the app and its extensions for the iPad as well ([#1208](https://github.com/KinjiKawaguchi/agency/issues/1208)) ([e46454b](https://github.com/KinjiKawaguchi/agency/commit/e46454b55bcf4a14c4e0a6e9acbc823cc6cd161f))
+* **apple:** read a request's explanation, as the protocol says ([#1228](https://github.com/KinjiKawaguchi/agency/issues/1228)) ([8ed742b](https://github.com/KinjiKawaguchi/agency/commit/8ed742b9489fd182285ea17c8f522b34385679c9))
+* **apple:** register the teamNode push toward a node that lists teamNodeNotices ([#1173](https://github.com/KinjiKawaguchi/agency/issues/1173)) ([7f5a4af](https://github.com/KinjiKawaguchi/agency/commit/7f5a4af8bb4af55c8d0f2e61fdb3e99acd98222b))
+* **apple:** search the inbox and narrow it by place and drafter ([#1196](https://github.com/KinjiKawaguchi/agency/issues/1196)) ([112ff85](https://github.com/KinjiKawaguchi/agency/commit/112ff854e48a5aaf185deb368934335d478ac001))
+* **apple:** settings as rows under four headings ([#1269](https://github.com/KinjiKawaguchi/agency/issues/1269)) ([cd3a24a](https://github.com/KinjiKawaguchi/agency/commit/cd3a24a6fa4f03c121c68f277ecad3e728702854))
+* **apple:** the devices are a row of the settings, not a tab ([#1295](https://github.com/KinjiKawaguchi/agency/issues/1295)) ([77a56d3](https://github.com/KinjiKawaguchi/agency/commit/77a56d3336a14e1326da6de0abfd99a84bec11f0))
+* **apple:** the inbox counts posts and marks new replies ([#1197](https://github.com/KinjiKawaguchi/agency/issues/1197)) ([9e97a85](https://github.com/KinjiKawaguchi/agency/commit/9e97a857771aa92a028003beca54f593248a4ed3))
+* **apple:** the inbox lists what waits in groups by kind that fold ([#1192](https://github.com/KinjiKawaguchi/agency/issues/1192)) ([7a0b61d](https://github.com/KinjiKawaguchi/agency/commit/7a0b61dc46e2b084cb0d609d8a34111191870732))
+* **apple:** the settings speed row says the last day median ([#1286](https://github.com/KinjiKawaguchi/agency/issues/1286)) ([640a3bc](https://github.com/KinjiKawaguchi/agency/commit/640a3bc696e19ce4492dfdfb49c4fe38b217f179))
+* **node:** show the owner the funding of each node the account uses ([#1114](https://github.com/KinjiKawaguchi/agency/issues/1114)) ([e431f68](https://github.com/KinjiKawaguchi/agency/commit/e431f68af8bfcee7faec09ba4583d0fc6cb0ec53))
+
+
+### Bug fixes
+
+* **apple:** a push kind the app never offered the owner starts on ([#1180](https://github.com/KinjiKawaguchi/agency/issues/1180)) ([1d0c0f9](https://github.com/KinjiKawaguchi/agency/commit/1d0c0f9c45376593a748d30e38b54d6ce9f8ef02))
+* **apple:** check the app words against the glossary too ([#1304](https://github.com/KinjiKawaguchi/agency/issues/1304)) ([587f207](https://github.com/KinjiKawaguchi/agency/commit/587f20779c9b51934919144e33f857866e6b7a67))
+* **apple:** draw each org in its own shape, name a team by its list ([#1315](https://github.com/KinjiKawaguchi/agency/issues/1315)) ([1c74697](https://github.com/KinjiKawaguchi/agency/commit/1c74697d228ae1ded7d3d1dcecb2016d1c3fb9f4))
+* **apple:** end a reply tap's wait when the viewer acts or turns out to be a guest ([#1161](https://github.com/KinjiKawaguchi/agency/issues/1161)) ([b42ba47](https://github.com/KinjiKawaguchi/agency/commit/b42ba471b36f4f7a117e0b42e59ad4ba2234580e)), closes [#1117](https://github.com/KinjiKawaguchi/agency/issues/1117)
+* **apple:** name a device by what it is in Japanese, never 端末 ([#1241](https://github.com/KinjiKawaguchi/agency/issues/1241)) ([014e124](https://github.com/KinjiKawaguchi/agency/commit/014e12453463b428872d293eaba6dd0d35df223e))
+* **apple:** sign in again when the node cannot check the token ([#1306](https://github.com/KinjiKawaguchi/agency/issues/1306)) ([5e4ad30](https://github.com/KinjiKawaguchi/agency/commit/5e4ad30121b3f794e7a40d8c06c654dd3aa42d39))
+
+
+### Documentation
+
+* **apple:** the TestFlight What to Test text for the owner ([#1307](https://github.com/KinjiKawaguchi/agency/issues/1307)) ([bc4e185](https://github.com/KinjiKawaguchi/agency/commit/bc4e185daf7895b84998d3a8f4f24e8faff1e8db))
+* エージェント and 組織の鍵 replace the glossary's two older names ([#1203](https://github.com/KinjiKawaguchi/agency/issues/1203)) ([91779a7](https://github.com/KinjiKawaguchi/agency/commit/91779a7d52ea33bd9085455f531bf010faf4376b))
+
 ## [0.2.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.1.1...apple-v0.2.0) (2026-11-30)
 
 
