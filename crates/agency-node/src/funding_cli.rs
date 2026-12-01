@@ -59,7 +59,9 @@ pub enum FundingCommand {
         running: Vec<(String, u32)>,
         /// The members that ran, from the harness's list (`scrum member list --json`) in this file, or `-` for the
         /// standard input: each member whose `running` is true, whose `standby` is null, and that has a `source` counts for that source.
-        /// Sources this node does not have are left out; naming one in `--running` as well is refused
+        /// Sources this node does not have are left out; naming one in `--running` as well is refused. The list is who
+        /// runs now and `--running` is who ran over the `--hours`: after members start or stop, shorten `--hours` or
+        /// give the counts with `--running`
         #[arg(long, value_name = "FILE")]
         running_from: Option<String>,
     },
