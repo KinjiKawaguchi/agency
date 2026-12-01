@@ -4,6 +4,7 @@
 
 pub mod about;
 pub mod activity;
+pub mod agent_messages;
 pub mod agent_tools;
 pub mod app_floor;
 pub mod applied_decisions;
@@ -29,6 +30,7 @@ pub mod effort;
 pub mod error;
 pub mod evaluation;
 pub mod federation_config;
+pub mod funding_forecast;
 pub mod funding_overview;
 pub mod funding_pick;
 pub mod funding_read;
@@ -58,6 +60,8 @@ pub mod peer_features;
 pub mod pending_root;
 pub mod ports;
 pub mod priorities;
+pub mod progress;
+pub mod progress_github;
 pub mod push;
 mod push_devices;
 mod push_events;

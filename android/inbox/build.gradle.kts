@@ -12,7 +12,7 @@ abstract class EmbedInboxJson : DefaultTask() {
 
     @TaskAction fun generate() {
         val fields = jsonFiles.files.sortedBy { it.name }.joinToString("\n") { file ->
-            val name = file.nameWithoutExtension.replace('-', '_')
+            val name = file.nameWithoutExtension.replace(Regex("[^A-Za-z0-9_]"), "_")
             "    public static final String $name = ${groovy.json.JsonOutput.toJson(file.readText())};"
         }
         val output = outputDirectory.file("agency/android/inbox/${className.get()}.java").get().asFile
@@ -29,6 +29,7 @@ val embeddedWords = tasks.register<EmbedInboxJson>("embedInboxWords") {
 val embeddedFixtures = tasks.register<EmbedInboxJson>("embedInboxFixtures") {
     jsonFiles.from(listOf("me", "me-root-changes", "team-snapshot-local", "team-snapshot-replica")
         .map { rootProject.file("../testdata/client/$it.json") })
+    jsonFiles.from(rootProject.file("../testdata/request-explanation.sample.json"))
     className.set("EmbeddedInboxFixtures")
     outputDirectory.set(layout.buildDirectory.dir("generated/inboxFixtures"))
 }
@@ -56,6 +57,7 @@ android {
     }
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {
+        it.systemProperty("agency.captures", layout.buildDirectory.dir("captures").get().asFile.absolutePath)
         it.systemProperty("agency.fixtures", rootProject.file("../testdata").absolutePath)
         // Resolve the pinned runtime through Gradle so CI caches it with the other dependencies.
         val test = it

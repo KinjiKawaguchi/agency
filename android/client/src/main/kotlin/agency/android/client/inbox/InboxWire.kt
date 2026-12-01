@@ -1,6 +1,7 @@
 package agency.android.client.inbox
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable data class Account(val id: String, val label: String)
 @Serializable data class Org(val id: String, val label: String, val teams: List<Team>)
@@ -49,6 +50,7 @@ data class Request(
     val waiting: String? = null,
     val thread: List<Post>? = null,
     val document: String? = null,
+    val explanation: JsonElement? = null,
 ) {
     val isOwnerTurn: Boolean get() = waiting == null || waiting == "owner"
     val isKnownKind: Boolean get() = kind in setOf("question", "proposal", "pendingDecision")

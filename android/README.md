@@ -1,12 +1,14 @@
 # Android client
 
-The Kotlin Client API module reads an admitted home node and checks device
-enrollment. It has no UI or private-key implementation. It provides the API boundary
-for the planned Compose app and hardware key adapter; signing is described in
+The [application host](app/README.md) connects to a development home node, reads
+the native Compose inbox and enrolls a hardware device key. Production Android
+sign-in and decision sending follow separately. The Kotlin Client API module
+provides the HTTP boundary; signing is described in
 [the Android signing note](../docs/android-signing.md).
 
 `client` is a JVM module so its API and pairing tests run on Linux without an
-emulator. `protocol-probe` is a separate build that measures Rust/JNA packaging
+emulator. `protocol` packages the generated Rust bindings for the app.
+`protocol-probe` is a separate build that measures Rust/JNA packaging
 and exercises it on a hosted 16 KB Android runtime.
 
 ## Client boundary
@@ -39,8 +41,8 @@ and exercises it on a hosted 16 KB Android runtime.
 
 ## Checks
 
-Use JDK 17. The wrapper pins Gradle 8.13 and verifies its distribution hash;
-Kotlin is 2.3.21. Build outputs must go to an absolute disposable directory:
+Use JDK 17. The wrapper pins Gradle 8.14.8 and verifies its distribution hash;
+Kotlin is 2.4.21. Build outputs must go to an absolute disposable directory:
 
 ```sh
 export ANDROID_OUTPUT_DIR="$(mktemp -d)"
@@ -65,15 +67,49 @@ have explicit states. Opening a request acknowledges new team replies.
 
 `InboxScreen` takes immutable read and list state. `InboxRoute` reads a `NodeClient`
 on the I/O dispatcher and reports selection to its caller. Wrap either in
-`InboxTheme`. The application host, enrollment and sending actions follow
-separately; this module does not sign or send decisions.
+`InboxTheme`. The application host owns enrollment; this screen module does not sign or send
+decisions.
 
 `InboxSnapshot.requestItem(RequestKey)` resolves a selected request with the node's
 `mine`, `viewer`, people and read source. `InboxItemScreen` draws its title, decide
 box and posts, newest first. Long feeds show six replies and a fold control, with a
 jump to the initial explanation at the bottom. A proposal's document opens within
 that first post. Posts use plain native text, including the context fallback;
-structured explanation parts follow separately.
+a node advertising `richRequests` also supplies the typed explanation catalog.
+Summary, background and all seven part types stay within the author's first post.
+Unknown parts/effects are ignored; malformed or oversized optional explanations
+fall back to context without dropping the request. Empty content has no heading.
+Source text never becomes a link, and recommendations/effects remain the author's
+claims. Bar values keep unsigned integer precision; only their drawn lengths are
+clamped. Adjacent small parts share a row in split layouts. Explanation-only text
+also participates in search and first-post excerpts through one shared extraction.
+`DecisionInboxScreen` and `rememberDecisionSession` provide the reusable decision
+flow. State is scoped to the canonical home-node identity and authenticated account.
+Tag every read with its originating scope using `DecisionInboxRead`; stale reads
+from another node/account are hidden.
+Confirmation precedes submission unless the owner opts out; the reusable settings
+row can restore it. The host persists that preference. A replaced, added or removed
+explanation (including malformed optional JSON and plain context/document changes)
+holds both decisions and comments without losing the draft. Acknowledgement forces
+the next confirmation. Changing the title, options or target also cancels an open
+confirmation. Replies alone do not cancel it.
+
+The injected suspend callback receives an immutable `DecisionAttempt`. Its command
+identity, response and decision-log notes (`title` and `choiceLabel`) stay fixed
+across retry; only the attempt number changes. Notes preserve the node-provided
+text, with the node's whitespace trimming and 200-code-point limit. They remain
+outside the signed envelope.
+The host must retain and retry the same signed envelope for that command. The UI
+moves the request to recent decisions before invoking the callback, shows actions
+only on failure, and restores the draft on discard. Results from another attempt,
+node, account or session cannot change current state. Recent decisions share the
+list conditions; failures remain visible as on the web. An accepted request can
+return when the node lists it with a new post; pending and failed decisions still
+hide it. Text exceeding 4,000 Unicode code points cannot be submitted.
+`ready` must include the host's current signing/admission checks. This module keeps
+only in-memory UI state;
+biometric signing, durable envelope retention, authoritative history loading and
+application-host integration remain separate. Production sending stays disabled.
 
 The host retains an `ItemDraft` for each request and supplies `canSend` after its
 device and explanation checks. Choosing and writing update that draft; pressing an action emits an
@@ -110,10 +146,10 @@ node android/tools/inbox-words.mjs
 node android/tools/inbox-words.mjs --write
 ```
 
-Opt in to Android tasks with `-Pcompose=true`, JDK 17 and SDK 36:
+All modules are included with JDK 17 and SDK 36:
 
 ```sh
-android/gradlew -p android -Pcompose=true :inbox:testDebugUnitTest
+android/gradlew -p android :inbox:testDebugUnitTest
 ```
 
 The unit tests include host-side Compose interactions with Robolectric. Its pinned
@@ -126,7 +162,9 @@ folded groups, applied conditions, failed replica refreshes and a hit in a long
 thread. Item previews cover the decision box, questions, a 40-post feed, the initial
 explanation, a wide content column and a request addressed to another reader.
 Layout previews cover all three widths in both themes, the 720 dp boundary, long
-posts with ready and unready drafts, and the modal's content.
+posts with ready and unready drafts, and the modal's content. Rich explanation
+previews use the shared request sample at all three widths in both themes,
+including scrolled phone views of the table, bars, checklist, caution and source.
 No emulator is needed. The preview plugin
 is pinned to the standalone release compatible with the current AGP toolchain;
 migrating to AGP test suites is separate from this screen slice. Preview fixtures

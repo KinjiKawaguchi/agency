@@ -12,7 +12,7 @@ data class RequestItem(
     val author: String get() = name(request.from)
     val waiting: Int get() = people.count { it.id in request.blocks }
     val canAnswer: Boolean get() = isMine && request.isOwnerTurn && request.isKnownKind &&
-        request.answerWith.kind in setOf("answer", "judge") && request.answerWith.target.isNotBlank()
+        request.answerWith.kind in setOf("answer", "judge") && validDecisionTarget(request.answerWith.target)
     fun name(id: String): String = shownLabel(people.firstOrNull { it.id == id }?.label ?: id)
 }
 
@@ -32,7 +32,7 @@ data class ItemDraft(val key: RequestKey, val choice: String? = null, val text: 
 data class ItemResponse(val key: RequestKey, val answerWith: AnswerWith, val choice: String?, val text: String)
 
 fun RequestItem.response(draft: ItemDraft, commentOnly: Boolean = false): ItemResponse? {
-    if (!canAnswer || draft.key != key) return null
+    if (!canAnswer || draft.key != key || draft.text.codePointCount(0, draft.text.length) > MAX_DECISION_TEXT) return null
     val choice = request.options.firstOrNull { it.key == draft.choice }
     val hasText = draft.text.isNotBlank()
     val ready = when {

@@ -22,6 +22,10 @@ pub struct Mcp {
     /// The agent's name in the team: its name in the team's view (its runtime name)
     #[arg(long = "as")]
     name: String,
+    /// Also give this agent the tools that read the org's numbers (funding_forecast): what the owner pays and how
+    /// the work goes. Only for the agent that reviews the org, in its own MCP config
+    #[arg(long)]
+    reads_numbers: bool,
 }
 
 /// Where a client of this machine reaches a node that listens on `listen`: its loopback address for a node that
@@ -42,6 +46,35 @@ pub fn loopback_base(listen: &str) -> Result<String> {
     Ok(format!("http://{host}:{}", at.port()))
 }
 
+/// What the node's `about` must list for this server: the agent tools, and the funding forecast for the agent that
+/// reads the org's numbers. A node that does not has not been updated and restarted since the command was.
+fn check_offers(capabilities: &serde_json::Value, reads_numbers: bool, base: &str) -> Result<()> {
+    let lists = |wanted: &str| {
+        capabilities
+            .as_array()
+            .is_some_and(|names| names.iter().any(|name| name == wanted))
+    };
+    ensure!(
+        lists("agentTools"),
+        "the node at {base} does not offer agent tools (agentTools): update it and restart it"
+    );
+    ensure!(
+        !reads_numbers || lists("fundingForecast"),
+        "the node at {base} does not offer the funding forecast (fundingForecast): update it and restart it, or start this server without --reads-numbers"
+    );
+    Ok(())
+}
+
+/// The server of `agent`, with the tools that read the org's numbers only when `reads_numbers` asked for them.
+fn serving<N: NodeCalls>(agent: Agent, node: N, reads_numbers: bool) -> Server<N> {
+    let server = Server::new(agent, node);
+    if reads_numbers {
+        server.reading_numbers()
+    } else {
+        server
+    }
+}
+
 pub async fn run(data: &DataDir, args: Mcp) -> Result<()> {
     let config = data.load_config().context("cannot read config.json")?;
     ensure!(
@@ -54,20 +87,14 @@ pub async fn run(data: &DataDir, args: Mcp) -> Result<()> {
         .get("/api/about")
         .await
         .map_err(|reason| anyhow::anyhow!("the node is not running at {base}: {reason}"))?;
-    let lists_tools = about.body["capabilities"]
-        .as_array()
-        .is_some_and(|names| names.iter().any(|name| name == "agentTools"));
-    ensure!(
-        lists_tools,
-        "the node at {base} does not offer agent tools (agentTools): update it and restart it"
-    );
+    check_offers(&about.body["capabilities"], args.reads_numbers, &base)?;
     let agent = Agent {
         org: Id::parse(&args.org).map_err(anyhow::Error::msg)?,
         team: Id::parse(&args.team).map_err(anyhow::Error::msg)?,
         name: args.name,
     };
     let input = tokio::io::BufReader::new(tokio::io::stdin());
-    Server::new(agent, node)
+    serving(agent, node, args.reads_numbers)
         .serve(input, tokio::io::stdout())
         .await
         .context("stdio closed with an error")
@@ -75,7 +102,66 @@ pub async fn run(data: &DataDir, args: Mcp) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::loopback_base;
+    use super::{check_offers, loopback_base, serving, Mcp};
+    use agency_node::mcp::{Agent, LoopbackNode};
+    use agency_proto::Id;
+    use clap::Parser;
+    use serde_json::json;
+
+    #[derive(Parser)]
+    struct Command {
+        #[command(flatten)]
+        mcp: Mcp,
+    }
+
+    #[tokio::test]
+    async fn the_flag_is_what_offers_an_agent_the_forecast_tool() {
+        for (flags, offered) in [(vec![], false), (vec!["--reads-numbers"], true)] {
+            let mut words = vec!["agency", "--org", "acme", "--team", "web", "--as", "lead"];
+            words.extend(flags);
+            let args = Command::try_parse_from(words).unwrap().mcp;
+            let agent = Agent {
+                org: Id::parse("acme").unwrap(),
+                team: Id::parse("web").unwrap(),
+                name: "lead".into(),
+            };
+            let node = LoopbackNode::new("http://127.0.0.1:9").unwrap();
+            let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
+            let answer = serving(agent, node, args.reads_numbers).handle(list).await;
+            let tools = answer.unwrap()["result"]["tools"].clone();
+            let names: Vec<&str> = tools
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|tool| tool["name"].as_str())
+                .collect();
+            assert_eq!(names.contains(&"funding_forecast"), offered, "{names:?}");
+        }
+    }
+
+    #[test]
+    fn a_node_that_lacks_what_the_server_needs_is_told_to_update() {
+        let base = "http://127.0.0.1:4400";
+        let old = json!(["agentTools"]);
+        let new = json!(["agentTools", "fundingForecast"]);
+        assert!(check_offers(&old, false, base).is_ok());
+        assert!(check_offers(&new, false, base).is_ok());
+        assert!(check_offers(&new, true, base).is_ok());
+        let refused = check_offers(&old, true, base).unwrap_err().to_string();
+        assert!(
+            refused.contains("fundingForecast") && refused.contains("update it"),
+            "{refused}"
+        );
+        for capabilities in [
+            json!([]),
+            json!(["fundingForecast"]),
+            json!({}),
+            json!(null),
+        ] {
+            let refused = check_offers(&capabilities, false, base).unwrap_err();
+            assert!(refused.to_string().contains("agentTools"), "{capabilities}");
+        }
+    }
 
     #[test]
     fn a_client_of_this_machine_reaches_the_node_on_loopback_only() {

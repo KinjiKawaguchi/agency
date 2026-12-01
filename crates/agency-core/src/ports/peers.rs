@@ -154,6 +154,20 @@ pub trait Peers: Send + Sync {
         path: &str,
         message: &Signed<agency_proto::Message>,
     ) -> Result<(), PeerError>;
+    /// Tells the addressee's team's node of an agent message: a POST with no body, signed as a read is.
+    async fn post_agent_notice(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<(), PeerError>;
+    /// Reads an agent message back from the node of the sender's team.
+    async fn get_agent_message(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_proto::agent_message::MessageFromAgent, PeerError>;
     /// Sends a device change to the root's node, which answers with the version it wrote, or holds it.
     async fn post_device_change(
         &self,

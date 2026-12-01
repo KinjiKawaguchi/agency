@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fails when the release workflow no longer makes what a release promises: the SBOMs, and the signed
 # checksums over them and the builds (docs/releasing.md, "Checking a release"), and Linux builds that run on
-# the glibc that docs/install.md names. Its checkouts must also leave the job's token out of .git/config.
+# the glibc that docs/install.md names. Its checkouts must also leave the job's token out of .git/config. The Android
+# release must run its start-up gate before it signs, and neither workflow may attach a file to a GitHub Release.
 # Removing a step of release.yml breaks nothing that runs on a pull request, so a release would simply go out
 # without it.
 #
@@ -14,6 +15,7 @@ root="${1:-$(cd "$(dirname "$0")/../.." && pwd)}"
 release="$root/.github/workflows/release.yml"
 caller="$root/.github/workflows/release-please.yml"
 sbom_workflow="$root/.github/workflows/sbom.yml"
+android_workflow="$root/.github/workflows/android-release.yml"
 failures=0
 
 # job_block <file> <job>: the lines of a job.
@@ -23,6 +25,14 @@ job_block() {
 # require <description> <job block> <fixed text>: counts a failure when the job does not hold the text.
 require() {
   if ! printf '%s\n' "$2" | grep -qF -- "$3"; then
+    echo "$1" >&2
+    failures=$((failures + 1))
+  fi
+}
+
+# forbid <description> <file> <fixed text>: counts a failure when a line of the file that is not a comment holds the text.
+forbid() {
+  if grep -v '^[[:space:]]*#' "$2" | grep -qF -- "$3"; then
     echo "$1" >&2
     failures=$((failures + 1))
   fi
@@ -40,12 +50,16 @@ require_no_kept_token() {
   fi
 }
 
-[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
+[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
 sbom_call="$(job_block "$release" sbom)"
 sbom="$(job_block "$sbom_workflow" sbom)"
 attach="$(job_block "$release" attach)"
 linux="$(job_block "$release" linux)"
 builds="$(job_block "$caller" builds)"
+android_build="$(job_block "$android_workflow" build)"
+android_gate="$(job_block "$android_workflow" gate)"
+android_sign="$(job_block "$android_workflow" sign)"
+android_call="$(job_block "$caller" android-builds)"
 
 require "the 'linux' job of release.yml does not build in an Ubuntu 22.04 container, which keeps the binary to the glibc that docs/install.md promises." "$linux" "image: ubuntu:22.04@sha256:"
 require "the 'linux' job of release.yml does not name bash as its shell: the steps of a job in a container run under sh, which does not read the arrays of its scripts." "$linux" "shell: bash"
@@ -66,8 +80,23 @@ require "the 'attach' job of release.yml has no id-token: write, which keyless s
 require "the 'attach' job of release.yml does not upload dist/*, so the SBOMs and the signature would stay out of the release." "$attach" 'gh release upload "$TAG" dist/*'
 require "the 'builds' job of release-please.yml does not give id-token: write to the release workflow it calls; the call would be refused at the first release." "$builds" "id-token: write"
 
+require_no_kept_token "android build" "$android_build"
+require_no_kept_token "android gate" "$android_gate"
+require_no_kept_token "android sign" "$android_sign"
+require "the 'build' job of android-release.yml does not check the 16 KB alignment of the native libraries (android/release/check-alignment.sh)." "$android_build" "android/release/check-alignment.sh"
+require "the 'gate' job of android-release.yml does not run the start-up gate (android/release/emulator-gate.sh): a release build that crashes at start would count." "$android_gate" "android/release/emulator-gate.sh"
+require "the 'sign' job of android-release.yml does not wait for the 'gate' job (needs), so the release could be signed before it has been started." "$android_sign" "needs: [build, gate]"
+require "the 'sign' job of android-release.yml does not write the checksums (scripts/release/checksums.sh)." "$android_sign" "scripts/release/checksums.sh"
+require "the 'sign' job of android-release.yml does not sign SHA256SUMS (cosign sign-blob)." "$android_sign" "cosign sign-blob"
+require "the 'sign' job of android-release.yml does not name the signature bundle SHA256SUMS.sigstore.json." "$android_sign" "--bundle dist/SHA256SUMS.sigstore.json"
+require "the 'sign' job of android-release.yml has no id-token: write, which keyless signing needs." "$android_sign" "id-token: write"
+require "the 'android-builds' job of release-please.yml does not call android-release.yml." "$android_call" "uses: ./.github/workflows/android-release.yml"
+require "the 'android-builds' job of release-please.yml does not give id-token: write to the workflow it calls; the call would be refused at the first release." "$android_call" "id-token: write"
+forbid "android-release.yml attaches a file to a GitHub Release (gh release): the Android files stay workflow artifacts until the owner decides to publish." "$android_workflow" "gh release"
+forbid "android-release.yml uses an action that publishes a GitHub Release: the Android files stay workflow artifacts until the owner decides to publish." "$android_workflow" "action-gh-release"
+
 if [ "$failures" -gt 0 ]; then
-  echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), build Linux releases for the glibc that docs/install.md names, and keep the job token out of .git/config." >&2
+  echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), build Linux releases for the glibc that docs/install.md names, start the Android release before it signs it, and keep the job token out of .git/config." >&2
   exit 1
 fi
-echo "The release workflow makes the SBOMs and the signed checksums, builds Linux releases for the glibc that docs/install.md names, and keeps the job token out of .git/config."
+echo "The release workflow makes the SBOMs and the signed checksums, builds Linux releases for the glibc that docs/install.md names, starts the Android release before it signs it, and keeps the job token out of .git/config."

@@ -98,7 +98,9 @@ async fn the_six_tools_are_listed_each_saying_when_to_use_it() {
             "reply",
             "directory",
             "close_request",
-            "talk_reply"
+            "talk_reply",
+            "message_agent",
+            "my_messages"
         ]
     );
     for tool in tools {
@@ -301,4 +303,128 @@ async fn close_request_posts_the_request_and_its_note_to_the_agents_route() {
     let calls = server.node.calls();
     assert_eq!(calls[0].1, "/api/orgs/acme/teams/app/agents/backend/close");
     assert_eq!(calls[0].2, json!({ "request": "r-1", "note": "Merged." }));
+}
+
+fn server_reading_numbers(node: Fake) -> Server<Fake> {
+    server("backend", node).reading_numbers()
+}
+
+#[tokio::test]
+async fn the_tools_that_read_the_numbers_are_listed_only_to_the_agent_that_asked_for_them() {
+    let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
+    let plain = server("backend", Fake::answering(200, json!({})));
+    let tools = plain.handle(list.clone()).await.unwrap()["result"]["tools"].clone();
+    assert_eq!(tools.as_array().unwrap().len(), 8);
+    let reading = server_reading_numbers(Fake::answering(200, json!({})));
+    let tools = reading.handle(list).await.unwrap()["result"]["tools"].clone();
+    let names: Vec<&str> = tools
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names.last(), Some(&"funding_forecast"));
+    assert_eq!(names.len(), 9);
+    let forecast = &tools[8];
+    assert_eq!(
+        forecast["inputSchema"]["properties"]["tool"]["enum"],
+        json!(["claude", "codex"])
+    );
+    assert!(forecast["description"].as_str().unwrap().len() > 100);
+
+    let refused = plain
+        .handle(call(2, "funding_forecast", json!({})))
+        .await
+        .unwrap();
+    let (text, is_error) = text_of(&refused);
+    assert!(
+        is_error && text == "There is no tool funding_forecast.",
+        "{text}"
+    );
+    assert!(
+        plain.node.calls().is_empty(),
+        "an agent without them reads no number"
+    );
+}
+
+#[tokio::test]
+async fn a_forecast_is_asked_of_the_owner_route_with_the_counts_and_says_each_source_in_a_line() {
+    let answer = json!([
+        { "source": "max-1", "summary": "max-1 is at 50% and rises 5% an hour; at this rate it reaches 80% at 2026-11-24T18:00:00Z, before the reset at 2026-11-27T00:00:00Z" },
+        { "source": "max-2", "summary": "" }
+    ]);
+    let server = server_reading_numbers(Fake::answering(200, answer));
+    let asked = call(
+        1,
+        "funding_forecast",
+        json!({ "tool": "claude", "hours": 3, "running": { "max-1": 5, "a b": 2 } }),
+    );
+    let (text, is_error) = text_of(&server.handle(asked).await.unwrap());
+    assert!(!is_error, "{text}");
+    assert!(
+        text.starts_with("max-1 is at 50% and rises 5% an hour; at this rate"),
+        "{text}"
+    );
+    assert!(
+        text.contains("\"source\": \"max-2\""),
+        "the data follows the lines: {text}"
+    );
+    assert!(
+        !text.contains("\n\n\n"),
+        "a source with no sentence adds no empty line: {text}"
+    );
+    let calls = server.node.calls();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].0, "GET");
+    let (path, query) = calls[0].1.split_once('?').unwrap();
+    assert_eq!(path, "/api/funding/forecast");
+    let mut parts: Vec<&str> = query.split('&').collect();
+    parts.sort_unstable();
+    assert_eq!(
+        parts,
+        [
+            "hours=3",
+            "running=a%20b%3D2",
+            "running=max-1%3D5",
+            "tool=claude"
+        ],
+        "each value is written as a query's, so that no source name makes another argument"
+    );
+}
+
+#[tokio::test]
+async fn a_forecast_with_arguments_it_does_not_have_reaches_no_node_and_a_refusal_is_told() {
+    let server = server_reading_numbers(Fake::answering(
+        400,
+        json!({ "error": "no funding source \"nope\"" }),
+    ));
+    for arguments in [
+        json!({ "colour": "red" }),
+        json!({ "running": 3 }),
+        json!({ "running": { "a": "many" } }),
+        json!({ "running": { "a": -1 } }),
+        json!({ "hours": { "x": 1 } }),
+        json!("hours"),
+    ] {
+        let (text, is_error) = text_of(
+            &server
+                .handle(call(1, "funding_forecast", arguments.clone()))
+                .await
+                .unwrap(),
+        );
+        assert!(is_error, "{arguments}: {text}");
+    }
+    assert!(server.node.calls().is_empty());
+    let (text, is_error) = text_of(
+        &server
+            .handle(call(
+                1,
+                "funding_forecast",
+                json!({ "running": { "nope": 1 } }),
+            ))
+            .await
+            .unwrap(),
+    );
+    assert!(is_error);
+    assert_eq!(text, "Refused (400): no funding source \"nope\"");
 }

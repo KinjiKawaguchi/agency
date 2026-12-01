@@ -6,6 +6,12 @@
 //!
 //! On the node's own machine every loopback client is the owner already, so the agent's name is what it says it is:
 //! these checks keep agents apart from each other's work, and do not stand between a process and the owner's routes.
+mod messages;
+pub use messages::{
+    log_of as agent_message_log, write as write_agent_message, AgentMessageLog, SentEntry,
+    TakenEntry, ToSend, Written,
+};
+
 use crate::config::HostedTeam;
 use crate::conversations::{ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};

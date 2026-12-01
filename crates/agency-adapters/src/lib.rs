@@ -22,6 +22,7 @@ pub mod keychain_root_keys;
 pub mod keychain_sequencer_keys;
 pub mod launch;
 pub mod logging;
+pub mod loopback;
 pub mod memory;
 pub mod metrics;
 mod org_cache;

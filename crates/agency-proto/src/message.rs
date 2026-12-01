@@ -66,21 +66,38 @@ impl Message {
     /// Whether it is older than it can be taken: more than an hour old. One that is too far ahead is not expired
     /// (it may become fresh), and a time that does not parse is not either.
     pub fn is_expired(&self, now: time::OffsetDateTime) -> bool {
-        clock::parse(&self.at).is_some_and(|at| (now - at).whole_seconds() > MAX_AGE_SECONDS)
+        is_expired_at(&self.at, now)
     }
 
     /// Whether it may be taken now: at most an hour old, and at most 5 minutes ahead (clock skew).
     pub fn is_fresh(&self, now: time::OffsetDateTime) -> bool {
-        clock::parse(&self.at).is_some_and(|at| {
-            let age = (now - at).whole_seconds();
-            (-MAX_AHEAD_SECONDS..=MAX_AGE_SECONDS).contains(&age)
-        })
+        is_fresh_at(&self.at, now)
     }
 
     /// When the runtime must have put it into the agent's session, or report that it did not: `at` and an hour.
     pub fn expires_at(&self) -> Option<time::OffsetDateTime> {
-        clock::parse(&self.at).map(|at| at + time::Duration::seconds(MAX_AGE_SECONDS))
+        expires_after(&self.at)
     }
+}
+
+/// Whether words written at `at` are older than they can be taken: more than an hour old. A time too far ahead is
+/// not expired (it may become fresh), and one that does not parse is not either. A member's message and an agent
+/// message (`agent_message`) live alike.
+pub fn is_expired_at(at: &str, now: time::OffsetDateTime) -> bool {
+    clock::parse(at).is_some_and(|at| (now - at).whole_seconds() > MAX_AGE_SECONDS)
+}
+
+/// Whether words written at `at` may be taken now: at most an hour old, and at most 5 minutes ahead (clock skew).
+pub fn is_fresh_at(at: &str, now: time::OffsetDateTime) -> bool {
+    clock::parse(at).is_some_and(|at| {
+        let age = (now - at).whole_seconds();
+        (-MAX_AHEAD_SECONDS..=MAX_AGE_SECONDS).contains(&age)
+    })
+}
+
+/// When words written at `at` must be in the agent's session, or reported as not: `at` and an hour.
+pub fn expires_after(at: &str) -> Option<time::OffsetDateTime> {
+    clock::parse(at).map(|at| at + time::Duration::seconds(MAX_AGE_SECONDS))
 }
 
 /// Whether a message id recorded as taken at `recorded_at` may still be sent again at `now`, so that its id has to

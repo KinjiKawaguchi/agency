@@ -6,7 +6,11 @@ use std::collections::BTreeSet;
 const PROTOCOL: &str = include_str!("../../../docs/protocol.md");
 
 /// The routes declared behind the guard that the table leaves to a section of their own.
-const ELSEWHERE: [(&str, &str); 2] = [("GET", "/app/handoff"), ("GET", "/app/callback")];
+const ELSEWHERE: [(&str, &str); 3] = [
+    ("GET", "/app/handoff"),
+    ("POST", "/app/handoff"),
+    ("GET", "/app/callback"),
+];
 
 /// `/api/orgs/<org>/usage?days=<n>` as the router has it: `/api/orgs/{org}/usage`.
 fn as_declared(path: &str) -> String {

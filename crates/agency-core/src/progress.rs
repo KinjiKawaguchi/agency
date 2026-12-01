@@ -1,0 +1,421 @@
+//! How the org is doing in one read (docs/protocol.md, "Progress"): what `Evaluation` says of every team on every
+//! node, added up, with the members' time, the ratios between them, and the funding of every node. It adds nothing
+//! of its own to what those say: a number here is the sum or the quotient of numbers a screen can also read.
+use crate::delivery::Period;
+use crate::error::Result;
+use crate::evaluation::org_evaluation;
+use crate::funding_overview::funding_overview;
+use crate::node::Node;
+use crate::progress_github::github_progress;
+use agency_proto::evaluation::{Evaluation, MergedCounts};
+use agency_proto::funding_overview::FundingOverview;
+use agency_proto::progress::{
+    DayProgress, MemberProgress, OrgProgress, Ratios, SourceThreshold, TeamProgress,
+};
+use agency_proto::Id;
+use std::collections::BTreeMap;
+
+/// How many days a progress read covers unless it says: the review the owner asks for is a week's.
+pub const DEFAULT_DAYS: u32 = 7;
+
+/// The progress of `org` over the last `days` days (default 7, at most 90), for its owner.
+pub async fn org_progress(node: &Node, org: &Id, days: Option<u32>) -> Result<OrgProgress> {
+    let evaluation = org_evaluation(node, org, Some(days.unwrap_or(DEFAULT_DAYS))).await?;
+    let funding = funding_overview(node).await;
+    let config = node.config();
+    let thresholds = config
+        .funding
+        .iter()
+        .filter(|source| source.collector.is_some())
+        .map(|source| SourceThreshold {
+            source: source.id.clone(),
+            seven_day_threshold: source
+                .seven_day_threshold
+                .unwrap_or(crate::funding_pick::DEFAULT_THRESHOLD),
+        })
+        .collect();
+    let mut progress = progress_of(&evaluation, funding, thresholds);
+    let period = Period::new(node.now(), node.utc_offset(), progress.days);
+    progress.github = github_progress(node, org, &period).await;
+    Ok(progress)
+}
+
+/// Cents, as a cost is told everywhere else.
+fn cents(cost: f64) -> f64 {
+    (cost * 100.0).round() / 100.0
+}
+
+/// `part` over `whole`, left out when there is no whole.
+fn quotient(part: f64, whole: f64) -> Option<f64> {
+    (whole > 0.0).then(|| part / whole)
+}
+
+/// A ratio to three places, as a screen shows it.
+fn thousandths(ratio: f64) -> f64 {
+    (ratio * 1000.0).round() / 1000.0
+}
+
+/// The progress an evaluation, the funding and the thresholds add up to.
+pub fn progress_of(
+    evaluation: &Evaluation,
+    funding: FundingOverview,
+    thresholds: Vec<SourceThreshold>,
+) -> OrgProgress {
+    let mut merged = MergedCounts::default();
+    let mut reverts = 0;
+    let mut cost = 0.0;
+    let mut days: BTreeMap<String, DayProgress> = BTreeMap::new();
+    let mut by_team = vec![];
+    let mut members = vec![];
+    for team in &evaluation.teams {
+        let mut team_cost = 0.0;
+        for day in &team.by_day {
+            let one = days
+                .entry(day.date.as_str().to_owned())
+                .or_insert_with(|| DayProgress {
+                    date: day.date.clone(),
+                    merged: MergedCounts::default(),
+                    reverts: 0,
+                    cost_usd: 0.0,
+                });
+            one.merged.add(&day.merged);
+            one.reverts += day.reverts;
+            one.cost_usd += day.cost_usd;
+            team_cost += day.cost_usd;
+        }
+        merged.add(&team.summary.merged);
+        reverts += team.summary.reverts;
+        cost += team_cost;
+        by_team.push(TeamProgress {
+            team: team.team.clone(),
+            merged: team.summary.merged,
+            reverts: team.summary.reverts,
+            cost_usd: cents(team_cost),
+            read_at: team.read_at.clone(),
+        });
+        members.extend(team.participants.iter().map(|one| MemberProgress {
+            team: team.team.clone(),
+            name: one.name.clone(),
+            busy_seconds: one.busy_seconds,
+            waiting_seconds: one.waiting_seconds,
+            idle_seconds: one.idle_seconds,
+            cost_usd: one.cost_usd,
+            merged: one.merged,
+        }));
+    }
+    let busy: u64 = members.iter().map(|one| one.busy_seconds).sum();
+    let idle: u64 = members.iter().map(|one| one.idle_seconds).sum();
+    let prs = f64::from(merged.total() + reverts);
+    let ratios = Ratios {
+        utilization: quotient(busy as f64, (busy + idle) as f64).map(thousandths),
+        cost_per_merged_feat_usd: quotient(cost, f64::from(merged.feat)).map(cents),
+        cost_per_merged_pr_usd: quotient(cost, prs).map(cents),
+    };
+    OrgProgress {
+        org: evaluation.org.clone(),
+        days: evaluation.days,
+        from: evaluation.from.clone(),
+        until: evaluation.until.clone(),
+        generated_at: evaluation.generated_at.clone(),
+        merged,
+        reverts,
+        by_day: days
+            .into_values()
+            .map(|one| DayProgress {
+                cost_usd: cents(one.cost_usd),
+                ..one
+            })
+            .collect(),
+        by_team,
+        members_busy: members.iter().filter(|one| one.busy_seconds > 0).count() as u32,
+        members,
+        cost_usd: cents(cost),
+        ratios,
+        funding,
+        thresholds,
+        unavailable: evaluation.unavailable.clone(),
+        github: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn counts(feat: u32, fix: u32) -> serde_json::Value {
+        json!({"feat": feat, "fix": fix, "refactor": 0, "docs": 0, "test": 0, "chore": 0, "other": 0})
+    }
+
+    fn day(date: &str, feat: u32, fix: u32, reverts: u32, cost: f64) -> serde_json::Value {
+        json!({"date": date, "merged": counts(feat, fix), "reverts": reverts, "mainRedSeconds": 0,
+               "costUsd": cost, "prLeadSeconds": [], "issueLeadSeconds": []})
+    }
+
+    fn member(name: &str, busy: u64, waiting: u64, idle: u64, merged: u32) -> serde_json::Value {
+        json!({"name": name, "busySeconds": busy, "waitingSeconds": waiting, "idleSeconds": idle,
+               "costUsd": 1.5, "tokens": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
+               "merged": merged})
+    }
+
+    fn team(
+        name: &str,
+        feat: u32,
+        fix: u32,
+        reverts: u32,
+        days: Vec<serde_json::Value>,
+        members: Vec<serde_json::Value>,
+    ) -> serde_json::Value {
+        json!({"team": name, "from": "2026-11-23", "until": "2026-11-24",
+               "summary": {"merged": counts(feat, fix), "mainRedSeconds": 0, "longestRedSeconds": 0, "reverts": reverts},
+               "byDay": days, "participants": members, "readAt": "2026-11-24T11:50:00Z"})
+    }
+
+    fn evaluation(teams: Vec<serde_json::Value>) -> Evaluation {
+        serde_json::from_value(json!({
+            "org": "acme", "days": 2, "from": "2026-11-23", "until": "2026-11-24",
+            "generatedAt": "2026-11-24T12:00:00Z", "teams": teams,
+            "unavailable": [{"team": "far", "reason": "its node did not answer"}]
+        }))
+        .unwrap()
+    }
+
+    fn nobody() -> FundingOverview {
+        FundingOverview { nodes: vec![] }
+    }
+
+    fn two_teams() -> OrgProgress {
+        let app = team(
+            "app",
+            3,
+            1,
+            1,
+            vec![
+                day("2026-11-23", 2, 1, 0, 9.555),
+                day("2026-11-24", 1, 0, 1, 3.75),
+            ],
+            vec![member("a", 3600, 600, 1200, 3), member("b", 0, 0, 7200, 0)],
+        );
+        let web = team(
+            "web",
+            1,
+            0,
+            0,
+            vec![day("2026-11-24", 1, 0, 0, 2.0)],
+            vec![member("c", 1800, 0, 0, 1)],
+        );
+        progress_of(&evaluation(vec![app, web]), nobody(), vec![])
+    }
+
+    #[test]
+    fn adds_the_teams_up_in_total_by_day_and_by_team() {
+        let progress = two_teams();
+        assert_eq!((progress.merged.feat, progress.merged.fix), (4, 1));
+        assert_eq!(progress.reverts, 1);
+        assert_eq!(progress.cost_usd, 15.31, "9.555 + 3.75 + 2.0 to cents");
+        let days: Vec<_> = progress
+            .by_day
+            .iter()
+            .map(|one| {
+                (
+                    one.date.as_str(),
+                    one.merged.feat,
+                    one.reverts,
+                    one.cost_usd,
+                )
+            })
+            .collect();
+        assert_eq!(
+            days,
+            [("2026-11-23", 2, 0, 9.56), ("2026-11-24", 2, 1, 5.75)],
+            "a day adds up the teams that have it, oldest first"
+        );
+        let teams: Vec<_> = progress
+            .by_team
+            .iter()
+            .map(|one| (one.team.as_str(), one.merged.feat, one.cost_usd))
+            .collect();
+        assert_eq!(teams, [("app", 3, 13.31), ("web", 1, 2.0)]);
+        assert!(progress.by_team[0].read_at.is_some());
+        assert_eq!(progress.unavailable.len(), 1);
+        assert_eq!(
+            (progress.org.as_str(), progress.days, progress.from.as_str()),
+            ("acme", 2, "2026-11-23")
+        );
+    }
+
+    #[test]
+    fn lists_the_members_of_every_team_and_counts_those_with_busy_time() {
+        let progress = two_teams();
+        let members: Vec<_> = progress
+            .members
+            .iter()
+            .map(|one| {
+                (
+                    one.team.as_str(),
+                    one.name.as_str(),
+                    one.busy_seconds,
+                    one.merged,
+                )
+            })
+            .collect();
+        assert_eq!(
+            members,
+            [
+                ("app", "a", 3600, 3),
+                ("app", "b", 0, 0),
+                ("web", "c", 1800, 1)
+            ]
+        );
+        assert_eq!(progress.members_busy, 2, "b was only idle");
+    }
+
+    #[test]
+    fn utilization_is_busy_over_busy_and_idle_and_waiting_is_in_neither() {
+        // busy 3600 + 0 + 1800 = 5400; idle 1200 + 7200 + 0 = 8400; waiting 600 is left out.
+        let ratios = two_teams().ratios;
+        assert_eq!(
+            ratios.utilization,
+            Some(0.391),
+            "5400 / 13800 to thousandths"
+        );
+    }
+
+    #[test]
+    fn the_cost_per_feature_and_per_pull_request_are_of_the_whole_cost() {
+        let ratios = two_teams().ratios;
+        assert_eq!(
+            ratios.cost_per_merged_feat_usd,
+            Some(3.83),
+            "15.305 over 4 features"
+        );
+        // 4 feat + 1 fix + 1 revert = 6 pull requests.
+        assert_eq!(ratios.cost_per_merged_pr_usd, Some(2.55));
+    }
+
+    #[test]
+    fn a_ratio_without_a_whole_is_left_out() {
+        let idle = team(
+            "app",
+            0,
+            2,
+            0,
+            vec![day("2026-11-24", 0, 2, 0, 4.0)],
+            vec![],
+        );
+        let ratios = progress_of(&evaluation(vec![idle]), nobody(), vec![]).ratios;
+        assert_eq!(ratios.utilization, None, "no member reported");
+        assert_eq!(ratios.cost_per_merged_feat_usd, None, "no feature merged");
+        assert_eq!(ratios.cost_per_merged_pr_usd, Some(2.0));
+        let nothing = team("app", 0, 0, 0, vec![], vec![member("a", 0, 5, 0, 0)]);
+        let ratios = progress_of(&evaluation(vec![nothing]), nobody(), vec![]).ratios;
+        assert_eq!(
+            (ratios.utilization, ratios.cost_per_merged_pr_usd),
+            (None, None),
+            "waiting alone is no utilization, and nothing merged has no cost per pull request"
+        );
+        let none = progress_of(&evaluation(vec![]), nobody(), vec![]);
+        assert_eq!((none.cost_usd, none.members_busy), (0.0, 0));
+        assert!(none.by_day.is_empty() && none.members.is_empty());
+    }
+
+    #[test]
+    fn the_funding_and_the_thresholds_go_through_as_given() {
+        let thresholds = vec![SourceThreshold {
+            source: Id::parse("max").unwrap(),
+            seven_day_threshold: 70,
+        }];
+        let progress = progress_of(&evaluation(vec![]), nobody(), thresholds.clone());
+        assert_eq!(progress.thresholds, thresholds);
+        assert_eq!(progress.funding, nobody());
+    }
+
+    #[test]
+    fn answers_json_with_the_names_a_reader_uses_and_leaves_out_what_is_not_there() {
+        let json = serde_json::to_value(two_teams()).unwrap();
+        for name in [
+            "org",
+            "days",
+            "from",
+            "until",
+            "generatedAt",
+            "merged",
+            "reverts",
+            "byDay",
+            "byTeam",
+            "members",
+            "membersBusy",
+            "costUsd",
+            "ratios",
+            "funding",
+            "thresholds",
+            "unavailable",
+        ] {
+            assert!(json.get(name).is_some(), "{name}");
+        }
+        assert_eq!(json["ratios"]["costPerMergedFeatUsd"], 3.83);
+        let idle = team("app", 0, 2, 0, vec![], vec![]);
+        let json =
+            serde_json::to_value(progress_of(&evaluation(vec![idle]), nobody(), vec![])).unwrap();
+        assert!(
+            json["ratios"].get("utilization").is_none(),
+            "left out, never null"
+        );
+        assert!(json["byTeam"][0].get("readAt").is_some());
+    }
+}
+
+#[cfg(test)]
+mod sample_tests {
+    use super::*;
+    use agency_proto::funding_overview::{
+        FundingCard, FundingNode, NodeFundingEntry, NodeFundingState,
+    };
+
+    /// The sample's funding: one source of this node at 62 percent of its week.
+    fn sample_funding() -> FundingOverview {
+        let card = serde_json::from_value::<FundingCard>(serde_json::json!({
+            "id": "max", "label": "Max", "kind": "subscription",
+            "windows": [{"name": "sevenDay", "lengthHours": 168, "utilization": 62, "resetsAt": "2026-11-27T00:00:00Z"}],
+            "readAt": "2026-11-24T11:55:00Z", "sameAs": []
+        }))
+        .unwrap();
+        FundingOverview {
+            nodes: vec![NodeFundingEntry {
+                node: FundingNode {
+                    origin: "https://alice.example".into(),
+                    label: "alice".into(),
+                },
+                is_home: true,
+                state: NodeFundingState::Read {
+                    sources: vec![card],
+                },
+            }],
+        }
+    }
+
+    #[test]
+    fn the_shared_sample_is_what_the_evaluation_sample_adds_up_to() {
+        let evaluation: Evaluation =
+            serde_json::from_str(include_str!("../../../testdata/evaluation.sample.json")).unwrap();
+        let thresholds = vec![SourceThreshold {
+            source: Id::parse("max").unwrap(),
+            seven_day_threshold: 80,
+        }];
+        let made = progress_of(&evaluation, sample_funding(), thresholds);
+        if std::env::var_os("AGENCY_WRITE_FIXTURES").is_some() {
+            let text = serde_json::to_string_pretty(&made).unwrap() + "\n";
+            std::fs::write(
+                concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../testdata/progress.sample.json"
+                ),
+                text,
+            )
+            .unwrap();
+        }
+        let kept: serde_json::Value =
+            serde_json::from_str(include_str!("../../../testdata/progress.sample.json")).unwrap();
+        assert_eq!(serde_json::to_value(&made).unwrap(), kept);
+    }
+}

@@ -1,9 +1,10 @@
 //! A delivery source (`DeliverySource`) that answers what a test sets.
 use agency_core::config::DeliverySite;
 use agency_core::delivery::DeliveryFacts;
-use agency_core::ports::{DeliveryError, DeliverySource};
+use agency_core::ports::{Behind, DeliveryError, DeliverySource, RepoFacts};
 use agency_proto::clock::OffsetDateTime;
 use async_trait::async_trait;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 /// What a `MemoryDelivery` answers, and what it was asked.
@@ -17,6 +18,13 @@ pub struct MemoryDeliveryState {
     pub delay: std::time::Duration,
     /// How old it says the facts it answers are, when set.
     pub age: Option<std::time::Duration>,
+    /// What it answers of a repository besides its pull requests, by the repository's name in lower case; a
+    /// repository not here fails as GitHub being unavailable.
+    pub repos: HashMap<String, Result<RepoFacts, String>>,
+    /// How far the default branch is ahead of a tag, by the tag; a tag not here fails the same way.
+    pub behind: HashMap<String, Result<Behind, String>>,
+    /// The label of the owner's requests each repository read was asked with.
+    pub labels_asked: Vec<String>,
 }
 
 /// A source of delivery facts that answers from memory.
@@ -50,6 +58,37 @@ impl DeliverySource for MemoryDelivery {
                 age: state.age.or(facts.age),
                 ..facts.clone()
             }),
+            Some(Err(reason)) => Err(DeliveryError(reason.clone())),
+            None => Err(DeliveryError("GitHub did not answer the request".into())),
+        }
+    }
+
+    async fn repo_facts(
+        &self,
+        site: &DeliverySite,
+        _since: OffsetDateTime,
+        request_label: &str,
+    ) -> Result<RepoFacts, DeliveryError> {
+        let mut state = self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.labels_asked.push(request_label.to_owned());
+        let repo = site.repos.first().map(|repo| repo.to_ascii_lowercase());
+        match repo.and_then(|repo| state.repos.get(&repo)) {
+            Some(Ok(facts)) => Ok(facts.clone()),
+            Some(Err(reason)) => Err(DeliveryError(reason.clone())),
+            None => Err(DeliveryError("GitHub did not answer the request".into())),
+        }
+    }
+
+    async fn behind(&self, _site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {
+        let state = self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        match state.behind.get(tag) {
+            Some(Ok(behind)) => Ok(*behind),
             Some(Err(reason)) => Err(DeliveryError(reason.clone())),
             None => Err(DeliveryError("GitHub did not answer the request".into())),
         }

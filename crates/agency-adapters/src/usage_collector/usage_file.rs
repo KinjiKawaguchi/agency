@@ -6,6 +6,11 @@ use std::path::Path;
 /// Writes `usage` to `path` in one step, so a reader sees the old file or the new one, never half of
 /// it. Only the node's account reads the file.
 pub fn write(path: &Path, usage: &Value) -> std::io::Result<()> {
+    write_text(path, &usage.to_string())
+}
+
+/// Writes `text` to `path` the same way: in one step, for the node's account only.
+pub fn write_text(path: &Path, text: &str) -> std::io::Result<()> {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     std::fs::create_dir_all(dir)?;
     let mut options = std::fs::OpenOptions::new();
@@ -22,7 +27,7 @@ pub fn write(path: &Path, usage: &Value) -> std::io::Result<()> {
     let _ = std::fs::remove_file(&temporary);
     let result = options
         .open(&temporary)
-        .and_then(|mut file| file.write_all(usage.to_string().as_bytes()))
+        .and_then(|mut file| file.write_all(text.as_bytes()))
         .and_then(|()| std::fs::rename(&temporary, path));
     if result.is_err() {
         let _ = std::fs::remove_file(&temporary);

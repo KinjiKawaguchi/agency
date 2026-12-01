@@ -118,7 +118,7 @@ async fn read_all(node: &Node) -> FundingOverview {
 
 /// The label of the node at `origin` from this node's records: the owner's label of it among their home nodes, or
 /// else the origin's host. Nothing the node said of itself.
-fn label_of(config: &crate::config::NodeConfig, origin: &str) -> String {
+pub(crate) fn label_of(config: &crate::config::NodeConfig, origin: &str) -> String {
     let wanted = home_node_origin(origin);
     let listed = home_nodes(config).0;
     let named = listed

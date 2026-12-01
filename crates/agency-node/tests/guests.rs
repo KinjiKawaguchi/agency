@@ -8,6 +8,7 @@ use agency_proto::org::TeamPlace;
 use agency_proto::{AccountKey, Timestamp};
 use common::access::{access_token, PUBLIC_HOST};
 use common::guests::{call, with_guest, CAROL};
+use common::handoff::{confirm, loopback, VERIFIER};
 use common::id;
 use reqwest::Method;
 use serde_json::{json, Value};
@@ -93,8 +94,13 @@ async fn every_route_outside_the_guest_table_answers_a_guest_403_and_the_owner_s
         // A route that is not there answers "no such route" (or 405 for a method it lacks); a real one may
         // answer 404 for a reason of its own (no Web Push set up), but never that.
         let is_missing = status == 405 || (status == 404 && answer["error"] == "no such route");
+        // The desktop app's sign-in confirmation takes only its page's form, never the write token and JSON that
+        // `call` sends: its own refusal says the route is there.
+        let is_page_only = status == 403
+            && answer["error"]
+                == "the desktop app's sign-in is confirmed only on the node's own page";
         assert!(
-            status != 403 && !is_missing,
+            (status != 403 || is_page_only) && !is_missing,
             "the owner reaches {method} {path}, so the route is real: {status} {answer}"
         );
     }
@@ -421,4 +427,36 @@ async fn a_sign_in_without_an_email_or_with_another_one_is_refused_everywhere() 
             assert_eq!(response.status().as_u16(), 403, "{path}");
         }
     }
+}
+
+/// Turns the desktop app's loopback sign-in on for `running`, as its owner would.
+async fn with_loopback_sign_in(running: &mut common::Running) {
+    running
+        .node
+        .update_config(|config| {
+            if let Some(access) = config.access.as_mut() {
+                access.allow_loopback_sign_in = true;
+            }
+        })
+        .unwrap();
+    running.restart().await;
+}
+
+#[tokio::test]
+async fn a_guest_cannot_confirm_the_desktop_apps_sign_in_even_from_its_page() {
+    let (mut alice, _) = with_guest().await;
+    with_loopback_sign_in(&mut alice).await;
+    let body = loopback(VERIFIER, "49152");
+    let refused = confirm(&alice, &body, CAROL).send().await.unwrap();
+    assert_eq!(refused.status(), 403, "a guest, from the node's own page");
+    assert!(refused.headers().get("location").is_none());
+    let owner = confirm(&alice, &body, "alice@example.com")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        owner.status(),
+        303,
+        "the same post as the owner's is taken: the refusal is the guest's"
+    );
 }

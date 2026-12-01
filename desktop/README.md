@@ -3,12 +3,14 @@
 This is a **disposable prototype**, not a production desktop client or a published component library.
 It evaluates the approved inbox list on Windows and Linux using fictional data only.
 Delete the entire `desktop` directory and its dedicated CI workflow to discard it; no node crate, Client API or shared workspace depends on it.
-Both packages have publication disabled. Creating a public repository, reserving a crate name or publishing requires the project owner's explicit approval.
+Workspace packages have publication disabled. Creating a public repository, reserving a crate name or publishing requires the project owner's explicit approval.
+
+The separate [`desktop-client` crate](crates/desktop-client/README.md) prepares the production Client API read boundary and startup compatibility check. The fictional executable does not use it yet.
 
 ## Dependency boundary
 
 This Cargo workspace is independent of the repository's node workspace and has its own lockfile.
-Both direct dependencies use full Git revisions:
+Both UI dependencies use full Git revisions:
 
 | Dependency | Official source | Revision |
 |---|---|---|

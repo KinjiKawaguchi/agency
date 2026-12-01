@@ -122,6 +122,10 @@ mod tests {
                     "only the node's owner may read the nodes' funding"
                 ),
                 (
+                    "GET /api/funding/forecast".to_owned(),
+                    "only the node's owner may read the nodes' funding"
+                ),
+                (
                     "GET /api/metrics".to_owned(),
                     "only the node's owner may read its measurements"
                 ),
@@ -139,6 +143,14 @@ mod tests {
                     numbers
                 ),
                 ("GET /api/orgs/{org}/outcomes/readings".to_owned(), numbers),
+                (
+                    "GET /api/orgs/{org}/progress".to_owned(),
+                    "only the node's owner may read the org's progress"
+                ),
+                (
+                    "GET /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages".to_owned(),
+                    tools
+                ),
                 (
                     "GET /api/orgs/{org}/teams/{team}/agents/{name}/directory".to_owned(),
                     tools
@@ -162,6 +174,10 @@ mod tests {
                 (
                     "POST /api/orgs/{org}/outcomes/observations".to_owned(),
                     numbers
+                ),
+                (
+                    "POST /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages".to_owned(),
+                    tools
                 ),
                 (
                     "POST /api/orgs/{org}/teams/{team}/agents/{name}/ask".to_owned(),
@@ -193,6 +209,7 @@ mod tests {
         assert_eq!(
             local,
             [
+                "POST /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/ask",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/close",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/reply",

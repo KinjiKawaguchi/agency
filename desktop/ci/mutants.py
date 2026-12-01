@@ -2,6 +2,7 @@
 import os
 import pathlib
 import subprocess
+import sys
 
 assert os.environ.get("CI") == "true", "Prototype tests run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
@@ -61,3 +62,4 @@ run_case(("post-plural", "templates.rs",
 run_case(("literal-value", "templates.rs",
           'format!("「{words}」")', 'format!("「{}」", words.replace("{what}", ""))',
           "values_are_inserted_once_as_plain_text"), "desktop-words")
+subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)

@@ -64,10 +64,16 @@ const REFUSED_TO_A_NODE_ACCOUNT: [&str; 6] = [
     "tickets",
     "conversations",
 ];
-const READ_BY_A_NODE_ACCOUNT: [(&str, &str); 1] = [(
-    "usage",
-    "the cost the org's weekly budget counts, and no more",
-)];
+const READ_BY_A_NODE_ACCOUNT: [(&str, &str); 2] = [
+    (
+        "usage",
+        "the cost the org's weekly budget counts, and no more",
+    ),
+    (
+        "agent-messages/{id}",
+        "an agent message the team's agent wrote, which the addressee's team's node reads back by its id to take it",
+    ),
+];
 
 /// What a team holds, by the route that reads it.
 fn team_reads() -> Vec<(&'static str, String)> {
@@ -83,6 +89,10 @@ fn team_reads() -> Vec<(&'static str, String)> {
         (
             "conversations",
             routes::conversations(&org, &team, None, 500),
+        ),
+        (
+            "agent-messages/{id}",
+            routes::agent_message(&org, &team, &waiting_message().id),
         ),
     ]
 }
@@ -170,6 +180,44 @@ async fn a_node_account_still_reads_what_a_node_needs() {
         let (status, answer) = read(&alice, &bob, "bob", &path).await;
         assert_eq!(status, StatusCode::OK, "{what}: {answer}");
     }
+}
+
+/// An agent message an agent of `app` wrote to an agent of `web`, which alice's node keeps until web's node takes it.
+fn waiting_message() -> agency_proto::agent_message::MessageFromAgent {
+    agency_proto::agent_message::MessageFromAgent {
+        id: agency_proto::EnvelopeId::from_bytes([5; 16]),
+        org: acme(),
+        team: id("web"),
+        to: "author".into(),
+        from_team: id("app"),
+        from: "reviewer".into(),
+        text: "Line 40 drops the error.".into(),
+        in_reply_to: None,
+        at: "2026-11-24T12:00:00Z".into(),
+    }
+}
+
+#[tokio::test]
+async fn a_node_account_reads_back_an_agent_message_to_take_it() {
+    let (alice, bob, _) = org_with_a_node_account().await;
+    let mut message = waiting_message();
+    message.at = alice.node.now_text();
+    let record = agency_core::agent_messages::SentRecord {
+        message: message.clone(),
+        state: agency_core::agent_messages::SentState::Queued,
+        reason: None,
+        told_at: None,
+        tries: 0,
+    };
+    alice
+        .node
+        .store()
+        .save_agent_messages_sent(&acme(), &[record])
+        .unwrap();
+    let path = routes::agent_message(&acme(), &id("app"), &message.id);
+    let (status, answer) = read(&alice, &bob, "bob", &path).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["text"], "Line 40 drops the error.");
 }
 
 #[tokio::test]

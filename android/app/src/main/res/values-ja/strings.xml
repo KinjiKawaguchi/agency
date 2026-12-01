@@ -1,0 +1,26 @@
+<resources>
+    <string name="setup_prompt">自分のホームノードのアドレスを入力してください。</string>
+    <string name="home_address">ホームノードのアドレス</string>
+    <string name="connect">接続</string>
+    <string name="connecting">接続中…</string>
+    <string name="change_node">ホームノードを変更</string>
+    <string name="read_again">もう一度読み込む</string>
+    <string name="back_to_inbox">インボックスに戻る</string>
+    <string name="root_sign_here">まとめて署名するには、組織の鍵のノードで次を実行してください:</string>
+    <string name="device_label">Android アプリ</string>
+    <string name="pairing_checking">このアプリを確認中…</string>
+    <string name="pairing_prompt">決定に署名するには、このアプリを追加してください。</string>
+    <string name="add_device">このアプリを追加</string>
+    <string name="pairing_waiting">このアプリの承認を待っています</string>
+    <string name="pairing_compare">ホームノードの追加申請に表示された照合コードと比べてください。登録済みのブラウザやアプリで承認するか、初めて追加する場合はノードのターミナルで追加してください。</string>
+    <string name="pairing_ready">このアプリは、この組織で承認済みです。</string>
+    <string name="problem_address">パス、クエリ、認証情報を含まないホームノードのアドレスを入力してください。</string>
+    <string name="problem_sign_in">このノードへのサインインには、まだ対応していません。</string>
+    <string name="problem_connection">ホームノードを読み込めませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="problem_update_app">このノードに接続するには、アプリを更新してください。</string>
+    <string name="problem_update_node">続けるには、ホームノードを更新してください。</string>
+    <string name="problem_hardware">使用ごとの認証に対応したハードウェア鍵を利用できません。インボックスは閲覧できます。</string>
+    <string name="problem_enrollment">追加申請の情報が、このアプリの鍵と一致しません。承認しないでください。</string>
+    <string name="problem_account">アカウントまたは組織が変わりました。接続し直してください。</string>
+    <string name="problem_label">このアプリの名前は、不可視文字を含まない1〜80文字にしてください。</string>
+</resources>

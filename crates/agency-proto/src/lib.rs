@@ -3,6 +3,7 @@
 
 pub mod about;
 pub mod activity;
+pub mod agent_message;
 pub mod agent_tools;
 pub mod applied_decisions;
 pub mod budget;
@@ -37,6 +38,7 @@ pub mod org_units;
 pub mod outcome;
 pub mod participant_metrics;
 pub mod prioritize;
+pub mod progress;
 pub mod reading;
 pub mod root_change;
 pub mod runtime;

@@ -10,6 +10,7 @@ use agency_core::ports::TeamRuntime;
 use agency_core::talk_check::TalkSetup;
 use agency_core::views::{check_view, LeftOutSaid};
 use agency_proto::activity::{Activity, MAX_LIMIT};
+use agency_proto::agent_message::{RuntimeMessageFromAgent, AGENT_MESSAGE_OP};
 use agency_proto::agent_tools::{
     AgentClose, AgentReply, AgentTalkReply, Ask, Asked, TalkReplied, ASK_OP, CLOSE_OP, REPLY_OP,
     TALK_REPLY_OP,
@@ -762,6 +763,18 @@ impl TeamRuntime for CommandRuntime {
             text: reply.text,
         };
         self.agent_write(team, TALK_REPLY_OP, call_with).await
+    }
+
+    /// Called only if the runtime listed `agentMessage` in `describe`; otherwise 404 without running the command.
+    async fn agent_message(
+        &self,
+        team: &HostedTeam,
+        message: RuntimeMessageFromAgent,
+    ) -> Result<(), RuntimeError> {
+        let call_with = RuntimeCall::AgentMessage(Box::new(message));
+        self.agent_write::<Decided>(team, AGENT_MESSAGE_OP, call_with)
+            .await
+            .map(|_| ())
     }
 
     /// Asked at each call, for `agency talk-check`: a `talkSettings` answer only when `describe` lists the op.

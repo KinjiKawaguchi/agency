@@ -12,6 +12,9 @@ const REPLY: &str = "reply";
 const DIRECTORY: &str = "directory";
 const TALK_REPLY: &str = "talk_reply";
 const CLOSE_REQUEST: &str = "close_request";
+const MESSAGE_AGENT: &str = "message_agent";
+const MY_MESSAGES: &str = "my_messages";
+const FUNDING_FORECAST: &str = "funding_forecast";
 
 fn option_schema() -> Value {
     json!({
@@ -164,16 +167,67 @@ fn talk_reply() -> Value {
     })
 }
 
-/// The tools, as `tools/list` gives them.
-pub fn list() -> Vec<Value> {
-    vec![
+fn message_agent() -> Value {
+    json!({
+        "name": MESSAGE_AGENT,
+        "description": "Write a short message to an agent of another team of your org, on this machine or another, for example to ask the author of a pull request to fix a finding you reviewed. It reaches that agent's session as a colleague's words, not the owner's, so ask; do not instruct. Do not use it for decisions or for the owner: use ask_owner. Name the team and the agent as they are known there. The result says whether its team's node took it, or whether it is queued and will be told again within the hour. To answer an agent message you got, write back to its sender with this tool and name the message in inReplyTo. An agent of your own team is not written to here, but through your harness.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "team": { "type": "string", "description": "The addressee's team, an id of your org" },
+                "to": { "type": "string", "description": "The addressee, as its team knows it" },
+                "text": { "type": "string", "description": "Your message, up to 4000 characters, no attachments" },
+                "inReplyTo": { "type": "string", "description": "The id of the agent message this answers, if it answers one" }
+            },
+            "required": ["team", "to", "text"]
+        }
+    })
+}
+
+fn my_messages() -> Value {
+    json!({
+        "name": MY_MESSAGES,
+        "description": "Read the agent messages you wrote in the last hour, each with whether it was taken, is still queued, was refused (and why) or expired; and the ones your node took for you, by sender. Their text is in your session, where your harness put it.",
+        "inputSchema": { "type": "object", "properties": {} }
+    })
+}
+
+fn funding_forecast() -> Value {
+    json!({
+        "name": FUNDING_FORECAST,
+        "description": "Forecast each funding source of this node to its reset, to decide how many members can run: for each source, its 7-day use now, its rate in percent an hour over the last hours, when it resets, when it would reach its threshold at that rate (before or after the reset), the use at the reset, and, for a source whose running sessions you name, how many such sessions fit until the reset without passing the threshold. A source with no rate yet (the node keeps readings from its first hour of this release) says so. Give running as the number of sessions that did the work over the hours the rate covers, for each source you want a count for (scrum member list --json shows which member runs on which source).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "tool": { "type": "string", "enum": ["claude", "codex"], "description": "Only the sources that run this tool" },
+                "hours": { "type": "integer", "minimum": 1, "maximum": 168, "description": "How many hours back the rate looks (default 6); more smooths a rough rate" },
+                "running": {
+                    "type": "object",
+                    "description": "Sessions that ran on each source over those hours, by the source's id, such as { \"max-1\": 5 }",
+                    "additionalProperties": { "type": "integer", "minimum": 0 }
+                }
+            }
+        }
+    })
+}
+
+/// The tools, as `tools/list` gives them. The ones that read the org's numbers (`reads_numbers`) are only for an agent
+/// whose server was asked for them: they say what the owner pays and how the work goes, which no other agent needs.
+pub fn list(reads_numbers: bool) -> Vec<Value> {
+    let mut tools = vec![
         ask_owner(),
         my_requests(),
         reply(),
         directory(),
         close_request(),
         talk_reply(),
-    ]
+        message_agent(),
+        my_messages(),
+    ];
+    if reads_numbers {
+        tools.push(funding_forecast());
+    }
+    tools
 }
 
 /// A tool's result: its text, and whether it is an error.
@@ -208,7 +262,12 @@ fn arguments<T: serde::de::DeserializeOwned>(arguments: Value, what: &str) -> Re
 }
 
 /// The answer to `tools/call`.
-pub async fn call<N: NodeCalls>(agent: &Agent, node: &N, params: &Value) -> Value {
+pub async fn call<N: NodeCalls>(
+    agent: &Agent,
+    node: &N,
+    params: &Value,
+    reads_numbers: bool,
+) -> Value {
     let name = params.get("name").and_then(Value::as_str).unwrap_or("");
     let given = params
         .get("arguments")
@@ -230,6 +289,12 @@ pub async fn call<N: NodeCalls>(agent: &Agent, node: &N, params: &Value) -> Valu
         )),
         TALK_REPLY => answer_message(node, &base, given).await,
         CLOSE_REQUEST => close(node, &base, given).await,
+        MESSAGE_AGENT => write_to_agent(node, &base, given).await,
+        MY_MESSAGES => Ok(answered(
+            node.get(&format!("{base}/agent-messages")).await,
+            shown,
+        )),
+        FUNDING_FORECAST if reads_numbers => forecast(node, given).await,
         _ => Err(said(format!("There is no tool {name}."), true)),
     };
     result.unwrap_or_else(|refused| refused)
@@ -281,6 +346,74 @@ async fn answer_message<N: NodeCalls>(node: &N, base: &str, given: Value) -> Res
                 .to_owned()
         } else {
             "Answered.".to_owned()
+        }
+    }))
+}
+
+/// The query a forecast is asked with: the tool, the hours, and each source's count, each value written as a query's.
+fn forecast_query(given: &Map<String, Value>) -> Result<String, Value> {
+    let mut query = vec![];
+    for (name, value) in given {
+        match name.as_str() {
+            "tool" | "hours" => {
+                let text = match value {
+                    Value::String(text) => text.clone(),
+                    Value::Number(number) => number.to_string(),
+                    _ => return Err(said(format!("{name} is not a word or a number."), true)),
+                };
+                query.push(format!("{name}={}", path_segment(&text)));
+            }
+            "running" => {
+                let counts = value.as_object().ok_or_else(|| {
+                    said("running is an object of counts by source.".into(), true)
+                })?;
+                for (source, count) in counts {
+                    let count = count.as_u64().ok_or_else(|| {
+                        said(format!("The count of {source} is not a number."), true)
+                    })?;
+                    query.push(format!(
+                        "running={}",
+                        path_segment(&format!("{source}={count}"))
+                    ));
+                }
+            }
+            _ => return Err(said(format!("There is no argument {name} here."), true)),
+        }
+    }
+    Ok(query.join("&"))
+}
+
+async fn forecast<N: NodeCalls>(node: &N, given: Value) -> Result<Value, Value> {
+    let given: Map<String, Value> = arguments(given, "a forecast's")?;
+    let query = forecast_query(&given)?;
+    let answer = node.get(&format!("/api/funding/forecast?{query}")).await;
+    Ok(answered(answer, |body| {
+        let said_in_a_line: Vec<&str> = body
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|one| one.get("summary").and_then(Value::as_str))
+            .filter(|line| !line.is_empty())
+            .collect();
+        format!("{}\n\n{}", said_in_a_line.join("\n"), shown(body))
+    }))
+}
+
+async fn write_to_agent<N: NodeCalls>(node: &N, base: &str, given: Value) -> Result<Value, Value> {
+    let to_send: agency_core::agent_tools::ToSend = arguments(given, "an agent message")?;
+    let body = serde_json::to_value(&to_send).unwrap_or_default();
+    let sent = node.post(&format!("{base}/agent-messages"), body).await;
+    Ok(answered(sent, |body| {
+        let id = body.get("id").and_then(Value::as_str).unwrap_or("?");
+        match body.get("state").and_then(Value::as_str) {
+            Some("taken") => format!(
+                "Agent message {id} was taken by the node of team {}; {} will read it in their session.",
+                to_send.team, to_send.to
+            ),
+            _ => format!(
+                "Agent message {id} is queued: the node of team {} cannot take it now, and it is told again within its hour. See my_messages.",
+                to_send.team
+            ),
         }
     }))
 }

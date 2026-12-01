@@ -1,6 +1,7 @@
 package agency.android.inbox
 
 import agency.android.client.inbox.*
+import agency.android.inbox.decision.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,11 +28,15 @@ fun InboxScreen(
     read: InboxRead, ui: InboxListState, onChange: (InboxListState) -> Unit,
     onRetry: () -> Unit, onOpen: (InboxEntry) -> Unit, modifier: Modifier = Modifier,
     showExcerpt: Boolean = LocalConfiguration.current.screenWidthDp >= 720,
+    recent: RecentDecisionGroup? = null,
 ) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
     val snapshot = (read as? InboxRead.Ready)?.snapshot
-    val entries = remember(snapshot, words) { snapshot?.entries(words) }
+    val decided = recent?.entries.orEmpty()
+    val entries = remember(snapshot, words, decided) { snapshot?.entries(words)?.filterNot { entry ->
+        entry.request?.let { decided.hides(RequestKey(entry.org, checkNotNull(entry.team), it.id), it) } == true
+    } }
     LaunchedEffect(snapshot) {
         if (entries != null) onChange(ui.copy(seen = ui.seen.receive(entries)))
     }
@@ -43,7 +48,7 @@ fun InboxScreen(
             InboxRead.Loading -> InboxSkeleton(words)
             is InboxRead.Failed -> InboxFailure(words, onRetry)
             is InboxRead.Ready -> key(ui.conditions) {
-                InboxRows(read.snapshot, checkNotNull(entries), ui, words, showExcerpt, onChange, onRetry) { entry ->
+                InboxRows(read.snapshot, checkNotNull(entries), ui, words, showExcerpt, onChange, onRetry, recent) { entry ->
                     onChange(ui.open(entry)); onOpen(entry)
                 }
             }
@@ -54,14 +59,15 @@ fun InboxScreen(
 @Composable
 private fun InboxRows(
     snapshot: InboxSnapshot, entries: List<InboxEntry>, ui: InboxListState, words: InboxWords, showExcerpt: Boolean,
-    onChange: (InboxListState) -> Unit, onRetry: () -> Unit, onOpen: (InboxEntry) -> Unit,
+    onChange: (InboxListState) -> Unit, onRetry: () -> Unit, recent: RecentDecisionGroup?, onOpen: (InboxEntry) -> Unit,
 ) {
+    val decisions = recent?.entries.orEmpty().filter { it.matches(ui.conditions) }
     val groups = sections(entries, ui.conditions, ui.folded)
     LazyColumn(Modifier.testTag("inbox-list-scroll"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         snapshot.teams.filter { it.source.error != null || it.source.knownKind == SnapshotSourceKind.UNKNOWN }.forEach { team ->
             item(key = "source:${team.view.org}:${team.view.team}") { InboxSourceNotice(team.source, team.view.label, words, onRetry) }
         }
-        if (groups.isEmpty()) item(key = "empty") {
+        if (groups.isEmpty() && decisions.isEmpty()) item(key = "empty") {
             InboxEmpty(words, ui.conditions.narrowed) { onChange(ui.copy(conditions = InboxConditions())) }
         }
         groups.forEach { group ->
@@ -75,6 +81,9 @@ private fun InboxRows(
             items(group.rows, key = { it.key }) { entry ->
                 InboxCard(entry, ui, words, showExcerpt, snapshot.me.orgs.size > 1, onOpen)
             }
+        }
+        if (recent != null) item(key = "recent") {
+            RecentDecisions(decisions, ui.conditions.needle.isNotEmpty(), words, recent.canRetry, recent.onRetry, recent.onDiscard)
         }
     }
 }

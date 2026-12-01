@@ -30,6 +30,11 @@ pub struct AccessConfig {
     /// `/.well-known/assetlinks.json` names. Without it (or with a malformed one) the node serves no such file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub android_app: Option<AndroidApp>,
+    /// Whether the desktop app may sign in through a loopback callback (`via=loopback`, RFC 8252), after the
+    /// owner confirms it on a page of the node. Off by default: the callback reaches whatever program listens on
+    /// the port the request names.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_loopback_sign_in: bool,
 }
 
 impl AccessConfig {
@@ -47,6 +52,7 @@ impl AccessConfig {
             app_id: None,
             allow_scheme_sign_in: false,
             android_app: None,
+            allow_loopback_sign_in: false,
         }
     }
 
@@ -59,6 +65,14 @@ impl AccessConfig {
     pub fn with_scheme_sign_in(self, allow: bool) -> Self {
         Self {
             allow_scheme_sign_in: allow,
+            ..self
+        }
+    }
+
+    /// The same setting with the loopback callback on or off.
+    pub fn with_loopback_sign_in(self, allow: bool) -> Self {
+        Self {
+            allow_loopback_sign_in: allow,
             ..self
         }
     }
@@ -116,6 +130,26 @@ mod tests {
         assert!(serde_json::to_string(&with)
             .unwrap()
             .contains("\"allowSchemeSignIn\":true"));
+    }
+
+    #[test]
+    fn the_loopback_sign_in_is_off_unless_the_access_setting_turns_it_on() {
+        let without = read("");
+        assert!(!without.allow_loopback_sign_in);
+        assert!(!serde_json::to_string(&without)
+            .unwrap()
+            .contains("allowLoopbackSignIn"));
+        let with = read(",\"allowLoopbackSignIn\":true");
+        assert_eq!(
+            with,
+            AccessConfig::new(
+                "agency.example.com",
+                "acme.cloudflareaccess.com",
+                "a",
+                "alice@example.com"
+            )
+            .with_loopback_sign_in(true)
+        );
     }
 
     #[test]

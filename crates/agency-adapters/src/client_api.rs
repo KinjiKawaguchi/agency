@@ -50,6 +50,7 @@ mod orgs;
 mod outcomes;
 mod owners;
 mod pages;
+mod progress;
 mod push;
 mod route;
 mod telemetry;
@@ -147,10 +148,14 @@ fn json_body<T: serde::de::DeserializeOwned>(bytes: &Bytes, what: &str) -> Resul
 
 /// The routes behind the guard that this module serves itself: the app's sign-in, whose handlers are in
 /// `handoff`.
-const ROUTES: &[Route] = &[Route::get(HANDOFF_PATH), Route::get(CALLBACK_PATH)];
+const ROUTES: &[Route] = &[
+    Route::get(HANDOFF_PATH),
+    Route::post(HANDOFF_PATH),
+    Route::get(CALLBACK_PATH),
+];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 18] = [
+const PARTS: [&[Route]; 19] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -168,6 +173,7 @@ const PARTS: [&[Route]; 18] = [
     tickets::ROUTES,
     conversations::ROUTES,
     funding::ROUTES,
+    progress::ROUTES,
     agent_tools::ROUTES,
 ];
 
@@ -216,7 +222,10 @@ fn test_routes() -> Router<Arc<ClientApi>> {
 /// The Client API and the pages. Serve it with `into_make_service_with_connect_info::<SocketAddr>()`.
 pub fn router(api: Arc<ClientApi>) -> Router {
     Router::new()
-        .route(HANDOFF_PATH, get(handoff::handoff))
+        .route(
+            HANDOFF_PATH,
+            get(handoff::handoff).post(crate::loopback::confirm),
+        )
         .route(CALLBACK_PATH, get(handoff::callback))
         .merge(account::routes())
         .merge(claimants::routes())
@@ -234,6 +243,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(tickets::routes())
         .merge(conversations::routes())
         .merge(funding::routes())
+        .merge(progress::routes())
         .merge(agent_tools::routes())
         .merge(test_routes())
         // After routing, for every route above: a local agent's write reaches only a route that declares it.
