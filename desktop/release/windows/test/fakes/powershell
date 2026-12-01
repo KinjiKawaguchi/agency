@@ -1,0 +1,6 @@
+#!/bin/bash
+# A stand-in for Windows PowerShell, which verify-signature.sh asks for the status of a file's signature and the subject of
+# the certificate that signed it: it answers FAKE_SIGNATURE (Valid when it is not set) and FAKE_SUBJECT (SignPath
+# Foundation's when it is not set) on two lines, and fails when it is not given the file in INSTALLER.
+[ -f "${INSTALLER:-}" ] || { echo "powershell: INSTALLER is not a file" >&2; exit 1; }
+printf '%s\r\n%s\r\n' "${FAKE_SIGNATURE-Valid}" "${FAKE_SUBJECT-CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US}"
