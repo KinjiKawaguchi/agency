@@ -7,6 +7,7 @@ pub const USER_AGENT: &str = concat!("agency-node/", env!("CARGO_PKG_VERSION"));
 pub mod access;
 mod activity_window;
 pub mod apns;
+pub mod app_links;
 pub mod attempts;
 mod audit_files;
 pub mod budget;
