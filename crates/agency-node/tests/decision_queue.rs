@@ -516,11 +516,11 @@ async fn a_team_runtime_that_is_down_holds_back_no_other_team_on_the_node() {
 /// runtime itself would take a second answer, so this check is the only guard (a client may decide again after an unexpected result).
 async fn second_decision_is_refused(kind: agency_proto::EnvelopeKind, target: &str) {
     let (alice, runtime, memory, key) = with_runtime().await;
-    memory
-        .lock()
-        .unwrap()
-        .pending
-        .push(("app#7".into(), "Merge it?".into()));
+    {
+        let mut state = memory.lock().unwrap();
+        state.moves_turn_on_decide = true;
+        state.pending.push(("app#7".into(), "Merge it?".into()));
+    }
     let first = decision_with_id(&alice, &key, kind, 0x51, target);
     assert_eq!(send(&alice, &first).await.0, 202);
     deliver_due(&alice.node).await.unwrap();

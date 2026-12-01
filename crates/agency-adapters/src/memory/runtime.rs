@@ -31,6 +31,10 @@ pub struct MemoryRuntimeState {
     /// The epics the view shows.
     pub epics: Vec<EpicForecast>,
     pub applied: Vec<RuntimeDecision>,
+    /// Whether `decide` moves an answered request out of its decider's view (the turn becomes the team's), as the reference runtime
+    /// does. Off, it only records the decision and the request keeps waiting; a test of what the node does about a second decision
+    /// on an answered request turns it on, since then the node's addressee check is the only guard.
+    pub moves_turn_on_decide: bool,
     /// The priorities it was asked to set, in order: the ticket's target, the choice, and `by`. It takes
     /// every one; `unprioritizable` makes it refuse.
     pub prioritized: Vec<(String, PriorityChoice, Id)>,
@@ -499,6 +503,7 @@ impl TeamRuntime for MemoryRuntime {
             state.applied.push(decision);
             return Ok(());
         }
+        let moves_turn = state.moves_turn_on_decide;
         let waiting = match decision.kind {
             EnvelopeKind::Answer => &mut state.requests,
             EnvelopeKind::Judge => &mut state.pending,
@@ -515,9 +520,11 @@ impl TeamRuntime for MemoryRuntime {
                 message: format!("no such request: {}", decision.target),
             });
         };
-        // An answered request no longer waits for its decider: the turn is the team's, as the reference runtime moves it, so a
-        // second decision on it finds nothing waiting (the node's addressee check is the guard, this runtime takes a second answer).
-        waiting.remove(position);
+        // With `moves_turn_on_decide`, an answered request no longer waits for its decider: a second decision on it finds nothing
+        // waiting (the node's addressee check is the guard; this runtime would take a second answer).
+        if moves_turn {
+            waiting.remove(position);
+        }
         state.applied.push(decision);
         Ok(())
     }
