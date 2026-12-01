@@ -1,0 +1,17 @@
+# Desktop inbox words
+
+This unpublished crate holds the desktop app's English and Japanese inbox words. It has no GPUI, model, protocol or external dependency, so the generic components never carry app wording.
+
+The words are the web's: `labels.rs` and `templates.rs` are generated from `web/src/i18n/{en,ja}/inbox.ts` and `shell.ts` by `tools/inbox-words.mjs`, which evaluates each web function and writes a Rust method with typed arguments. Nothing interprets a template at run time. A value is inserted as plain text exactly where the web puts it; braces in the wording stay literal.
+
+The generator refuses wording it cannot reproduce: a template that drops a value, a template or count that branches on a value other than a count's singular, a missing entry, a control character or a lone surrogate. A count keeps the web's singular wording for one and its plural wording for every other number, zero included.
+
+## Changing the words
+
+Change the web's wording first (the glossary decides the terms), then run from `desktop/`:
+
+```sh
+node tools/inbox-words.mjs --write
+```
+
+CI's Linux runner runs `node tools/inbox-words.mjs` without `--write`, which fails when the generated files differ from the web. It also runs the guard's refusal tests (`tools/inbox-words.test.mjs`), breaks each deciding line of the guard in turn (`tools/wording-mutants.mjs`) and requires the named test to fail. `ci/mutants.py` changes the generated Japanese failure title, the English singular and value insertion and requires the crate's Rust tests to fail.
