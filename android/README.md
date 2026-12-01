@@ -1,7 +1,8 @@
 # Android client
 
-The [application host](app/README.md) connects to a development home node, reads
-the native Compose inbox and enrolls a hardware device key. Production Android
+The debug [application host](app/README.md) connects to a development home node,
+reads the native Compose inbox and enrolls a hardware device key. Release builds
+refuse connections until production sign-in is available. Production Android
 sign-in and decision sending follow separately. The Kotlin Client API module
 provides the HTTP boundary; signing is described in
 [the Android signing note](../docs/android-signing.md).

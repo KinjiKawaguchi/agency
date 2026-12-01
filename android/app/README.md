@@ -18,9 +18,10 @@ until the upload-key integration is configured. Outputs remain CI artifacts.
 
 Sign-in and device enrollment are separate. The host's admission step is
 replaceable; the Android App Links code/verifier exchange is separate protocol
-work. Until it is available, use only a disposable development node, explicitly
-forwarded to device loopback on ports 4700–4799. The app does not use Apple's
-handoff, accept a copied token or weaken the node's admission rules.
+work. Only debug builds can use a disposable development node, explicitly
+forwarded to device loopback on ports 4700–4799. Release builds refuse all origins.
+The app does not use Apple's handoff, accept a copied token or weaken the node's
+admission rules.
 
 The launcher currently declares no App Link intent filter. The admission
 integration must use HTTPS on the configured node host, `android:autoVerify="true"`
@@ -31,8 +32,8 @@ its filter, not just sign-in callbacks.
 ## Startup and enrollment
 
 Cold start displays the native home-address form without making a request,
-loading the protocol library or creating a key. Connecting reads the inbox on
-the I/O dispatcher. Selection and drafts survive activity recreation; changing
+loading the protocol library or creating a key. Connecting in a debug build reads
+the inbox on the I/O dispatcher. Selection and drafts survive activity recreation; changing
 the node clears them and cancels pending work. No admission credential is saved.
 The address must be entered again after process death.
 
@@ -54,6 +55,24 @@ it approved, and the node's assigned device id is retained. The host currently
 keeps decision sending disabled. The exact `answerWith.target` readiness guard
 allows 1–120 ASCII letters, digits, dots, underscores, hashes or hyphens; a future
 signer must apply the same guard immediately before preparing a signature.
+
+## App admission by build variant
+
+Only the debug app contains `DevelopmentAdmission` and its cleartext loopback
+network exceptions. It opens disposable HTTP nodes on literal IPv4 or IPv6
+loopback, ports 4700–4799. The release app refuses admission for every origin
+until the reviewed Android App Links exchange is implemented. No runtime setting
+can enable the development adapter in release.
+
+The release source set supplies a network security config denying all cleartext
+traffic. The release admission test checks the variant's factory, absence of the
+development adapter, and the config referenced by the merged manifest. Linux CI
+runs it alongside the debug app tests:
+
+```sh
+android/gradlew -p android -Pcompose=true :app:testReleaseUnitTest \
+  --tests agency.android.app.admission.ReleaseAdmissionTest
+```
 
 ## Verification
 
