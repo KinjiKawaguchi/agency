@@ -1,7 +1,7 @@
 //! The progress as a short table for a person: what `agency progress` prints and what the tool `org_progress` of
 //! `agency mcp` says before its data.
 use agency_proto::funding_overview::NodeFundingState;
-use agency_proto::org::printable;
+use agency_proto::org::{printable, Allocation};
 use agency_proto::progress::OrgProgress;
 use std::fmt::Write;
 
@@ -79,6 +79,7 @@ pub fn render(progress: &OrgProgress) -> String {
             member.merged
         );
     }
+    out.push_str(&plan_lines(progress));
     let _ = writeln!(out, "\nFunding");
     for entry in &progress.funding.nodes {
         match &entry.state {
@@ -145,6 +146,83 @@ fn funding_line(
 }
 
 /// What GitHub adds: the issues, the owner's requests, the releases, and how far each node is behind.
+fn percents(split: &Allocation) -> String {
+    format!(
+        "new feature {}%, improvement {}%, maintenance {}%, debt {}%, incident {}%",
+        split.new_feature, split.improvement, split.maintenance, split.debt, split.incident
+    )
+}
+
+/// Each team's measured split beside its plan, its cost by work type, and this week's spend against its budget. Empty
+/// when the node told none of them (an older node, or no team with a plan, an effort or a spend).
+fn plan_lines(progress: &OrgProgress) -> String {
+    let mut out = String::new();
+    let week = progress.week_start.as_ref().map_or(String::new(), |start| {
+        format!(" (week from {})", start.as_str())
+    });
+    for team in &progress.by_team {
+        let told =
+            team.plan.is_some() || team.cost_by_type.is_some() || team.week_spend_usd.is_some();
+        if !told {
+            continue;
+        }
+        if out.is_empty() {
+            let _ = writeln!(out, "\nPlan and effort{week}");
+        }
+        let _ = writeln!(out, "{}", team.team);
+        if let Some(split) = &team.share {
+            let _ = writeln!(out, "  measured: {}", percents(split));
+        }
+        if let Some(plan) = &team.plan {
+            let _ = writeln!(out, "  plan:     {}", percents(&plan.allocation));
+        }
+        if let Some(costs) = &team.cost_by_type {
+            let _ = writeln!(
+                out,
+                "  cost: new feature ${:.2}, improvement ${:.2}, maintenance ${:.2}, debt ${:.2}, incident ${:.2}, unclassified ${:.2}",
+                costs.new_feature, costs.improvement, costs.maintenance, costs.debt, costs.incident, costs.unclassified
+            );
+        }
+        match (team.week_spend_usd, &team.plan) {
+            (Some(spent), Some(plan)) => {
+                let state = team.budget_state.map_or(String::new(), |state| {
+                    format!(" ({state:?})").to_lowercase()
+                });
+                let _ = writeln!(
+                    out,
+                    "  week: ${spent:.2} of ${}{state}",
+                    plan.weekly_budget_usd
+                );
+            }
+            (Some(spent), None) => {
+                let _ = writeln!(out, "  week: ${spent:.2}");
+            }
+            (None, Some(plan)) => {
+                let _ = writeln!(out, "  week: not read, of ${}", plan.weekly_budget_usd);
+            }
+            (None, None) => {}
+        }
+    }
+    for gone in &progress.effort_unavailable {
+        let _ = writeln!(
+            out,
+            "{}: effort not read ({})",
+            gone.team,
+            printable(&gone.reason)
+        );
+    }
+    if let Some(budget) = &progress.budget {
+        let partial = if budget.partial { ", not all read" } else { "" };
+        let _ = writeln!(
+            out,
+            "Org budget this week: ${:.2} of ${}{partial}",
+            budget.spent_usd,
+            budget.cap_usd.unwrap_or(0)
+        );
+    }
+    out
+}
+
 fn github_lines(github: &agency_proto::progress::GithubProgress) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "\nGitHub");
@@ -247,6 +325,42 @@ mod tests {
             "Node lab runs 0.6.0: 300 commits behind main",
             "Node far runs unknown: not compared (this node has not read what the node runs)",
             "acme/gone: not read (GitHub did not answer the request)",
+        ] {
+            assert!(said.contains(line), "{line}\n{said}");
+        }
+    }
+
+    #[test]
+    fn the_plan_part_puts_the_measured_split_beside_the_plan_and_the_week_against_the_budget() {
+        let sample = include_str!("../../../testdata/progress.sample.json");
+        let mut progress: OrgProgress = serde_json::from_str(sample).unwrap();
+        assert!(
+            !render(&progress).contains("Plan and effort"),
+            "an older node tells none"
+        );
+        let team: agency_proto::progress::TeamProgress = serde_json::from_value(json!({
+            "team": "app", "merged": {"feat": 1, "fix": 0, "refactor": 0, "docs": 0, "test": 0, "chore": 0, "other": 0},
+            "reverts": 0, "costUsd": 13.3,
+            "plan": {"allocation": {"newFeature": 60, "improvement": 10, "maintenance": 15, "debt": 10, "incident": 5}, "weeklyBudgetUsd": 15},
+            "costByType": {"newFeature": 3.75, "improvement": 0.0, "maintenance": 9.55, "debt": 0.0, "incident": 0.0, "unclassified": 0.0},
+            "share": {"newFeature": 28, "improvement": 0, "maintenance": 72, "debt": 0, "incident": 0},
+            "weekSpendUsd": 13.3, "budgetState": "warning"
+        }))
+        .unwrap();
+        progress.by_team = vec![team];
+        progress.week_start = Some(agency_proto::Date::parse("2026-11-23").unwrap());
+        progress.effort_unavailable = vec![agency_proto::evaluation::TeamUnavailable {
+            team: agency_proto::Id::parse("far").unwrap(),
+            reason: "its node does not serve effort".into(),
+        }];
+        let said = render(&progress);
+        for line in [
+            "Plan and effort (week from 2026-11-23)",
+            "  measured: new feature 28%, improvement 0%, maintenance 72%, debt 0%, incident 0%",
+            "  plan:     new feature 60%, improvement 10%, maintenance 15%, debt 10%, incident 5%",
+            "new feature $3.75, improvement $0.00, maintenance $9.55",
+            "  week: $13.30 of $15 (warning)",
+            "far: effort not read (its node does not serve effort)",
         ] {
             assert!(said.contains(line), "{line}\n{said}");
         }

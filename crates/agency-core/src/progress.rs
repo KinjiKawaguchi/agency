@@ -41,7 +41,7 @@ pub async fn org_progress(node: &Node, org: &Id, days: Option<u32>) -> Result<Or
 }
 
 /// Cents, as a cost is told everywhere else.
-fn cents(cost: f64) -> f64 {
+pub(crate) fn cents(cost: f64) -> f64 {
     (cost * 100.0).round() / 100.0
 }
 
@@ -92,6 +92,11 @@ pub fn progress_of(
             reverts: team.summary.reverts,
             cost_usd: cents(team_cost),
             read_at: team.read_at.clone(),
+            plan: None,
+            cost_by_type: None,
+            share: None,
+            week_spend_usd: None,
+            budget_state: None,
         });
         members.extend(team.participants.iter().map(|one| MemberProgress {
             team: team.team.clone(),
@@ -135,6 +140,10 @@ pub fn progress_of(
         thresholds,
         unavailable: evaluation.unavailable.clone(),
         github: None,
+        cost_by_type: None,
+        effort_unavailable: vec![],
+        week_start: None,
+        budget: None,
     }
 }
 

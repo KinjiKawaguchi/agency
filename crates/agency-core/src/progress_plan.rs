@@ -1,0 +1,342 @@
+//! What the org intends for each team beside what was measured (docs/protocol.md, "Progress"): the team's plan, its
+//! cost by work type from `Effort`, the measured split in whole percents, and this week's spend against the weekly
+//! budget. It adds nothing of its own to what `Effort` and the budget status say: the split is the rounding of the
+//! costs a screen can also read, and the state is the budget status's.
+use crate::budget::status;
+use crate::client::membership;
+use crate::error::Result;
+use crate::node::Node;
+use crate::progress::cents;
+use agency_proto::effort::{ByWorkType, Effort};
+use agency_proto::org::{Allocation, OrgDefinition};
+use agency_proto::progress::OrgProgress;
+use agency_proto::{Date, Id};
+use std::collections::BTreeMap;
+
+/// The org's definition for a progress read by the node's account: not found when the account is not a member.
+pub fn definition_for_plans(node: &Node, org: &Id) -> Result<OrgDefinition> {
+    Ok(membership(node, org)?.0.body)
+}
+
+/// The classified costs (new feature, improvement, maintenance, debt, incident) as whole percents that add up to 100,
+/// by the largest remainder (a tie goes to the earlier type). Nothing when they add up to nothing.
+pub fn rounded_split(costs: [f64; 5]) -> Option<Allocation> {
+    let total: f64 = costs.iter().sum();
+    if total <= 0.0 {
+        return None;
+    }
+    let exact: Vec<f64> = costs.iter().map(|cost| cost / total * 100.0).collect();
+    let mut split: [u32; 5] = std::array::from_fn(|at| exact[at].floor() as u32);
+    let mut left = 100 - split.iter().sum::<u32>();
+    let mut by_remainder: Vec<usize> = (0..5).collect();
+    by_remainder.sort_by(|a, b| {
+        let (a_rest, b_rest) = (exact[*a].fract(), exact[*b].fract());
+        b_rest.total_cmp(&a_rest).then(a.cmp(b))
+    });
+    for at in by_remainder {
+        if left == 0 {
+            break;
+        }
+        split[at] += 1;
+        left -= 1;
+    }
+    Some(Allocation {
+        new_feature: split[0],
+        improvement: split[1],
+        maintenance: split[2],
+        debt: split[3],
+        incident: split[4],
+    })
+}
+
+fn classified(costs: &ByWorkType<f64>) -> [f64; 5] {
+    [
+        costs.new_feature,
+        costs.improvement,
+        costs.maintenance,
+        costs.debt,
+        costs.incident,
+    ]
+}
+
+fn rounded(costs: &ByWorkType<f64>) -> ByWorkType<f64> {
+    ByWorkType {
+        new_feature: cents(costs.new_feature),
+        improvement: cents(costs.improvement),
+        maintenance: cents(costs.maintenance),
+        debt: cents(costs.debt),
+        incident: cents(costs.incident),
+        unclassified: cents(costs.unclassified),
+    }
+}
+
+/// Puts the plans, the cost by work type, the measured split and this week's budget into `progress`. A team whose
+/// effort is not in `effort` has no `costByType` or `share`, and one whose spend is `None` in `spends` has no
+/// `weekSpendUsd` or `budgetState`: unknown is left out, never zero.
+pub fn add_plans(
+    progress: &mut OrgProgress,
+    doc: &OrgDefinition,
+    effort: &Effort,
+    start: &Date,
+    spends: &BTreeMap<Id, Option<f64>>,
+) {
+    let mut org_costs = ByWorkType::<f64>::default();
+    let mut any = false;
+    let mut budget = None;
+    for team in &mut progress.by_team {
+        team.plan = doc.team(&team.team).and_then(|place| place.plan);
+        if let Some(found) = effort.teams.iter().find(|one| one.team == team.team) {
+            let by_type = &found.by_type;
+            let costs = ByWorkType {
+                new_feature: by_type.new_feature.cost_usd,
+                improvement: by_type.improvement.cost_usd,
+                maintenance: by_type.maintenance.cost_usd,
+                debt: by_type.debt.cost_usd,
+                incident: by_type.incident.cost_usd,
+                unclassified: by_type.unclassified.cost_usd,
+            };
+            team.share = rounded_split(classified(&costs));
+            org_costs = ByWorkType {
+                new_feature: org_costs.new_feature + costs.new_feature,
+                improvement: org_costs.improvement + costs.improvement,
+                maintenance: org_costs.maintenance + costs.maintenance,
+                debt: org_costs.debt + costs.debt,
+                incident: org_costs.incident + costs.incident,
+                unclassified: org_costs.unclassified + costs.unclassified,
+            };
+            team.cost_by_type = Some(rounded(&costs));
+            any = true;
+        }
+        if let Some(week) = status(doc, start.clone(), &team.team, spends) {
+            if !week.team.partial {
+                team.week_spend_usd = Some(cents(week.team.spent_usd));
+                team.budget_state = team.plan.as_ref().map(|_| week.team.state);
+            }
+            if budget.is_none() && week.org.cap_usd.is_some() {
+                budget = Some(week.org);
+            }
+        }
+    }
+    progress.cost_by_type = any.then(|| rounded(&org_costs));
+    progress.effort_unavailable = effort.unavailable.clone();
+    progress.week_start = Some(start.clone());
+    progress.budget = budget;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::progress::progress_of;
+    use agency_proto::budget::BudgetState;
+    use agency_proto::effort::{TeamEffort, TypeUsage};
+    use agency_proto::evaluation::{Evaluation, TeamUnavailable};
+    use agency_proto::funding_overview::FundingOverview;
+    use agency_proto::org::{Root, TeamPlace, TeamPlan};
+    use agency_proto::{AccountKey, Timestamp};
+    use serde_json::json;
+
+    fn id(raw: &str) -> Id {
+        Id::parse(raw).unwrap()
+    }
+
+    fn start() -> Date {
+        Date::parse("2026-11-23").unwrap()
+    }
+
+    fn plan(cap: u32) -> TeamPlan {
+        TeamPlan::new(
+            Allocation {
+                new_feature: 100,
+                improvement: 0,
+                maintenance: 0,
+                debt: 0,
+                incident: 0,
+            },
+            cap,
+        )
+    }
+
+    fn org(teams: &[(&str, Option<u32>)]) -> OrgDefinition {
+        let root = Root::new(id("alice"), AccountKey::from_seed([1; 32]).public());
+        OrgDefinition::new(
+            id("acme"),
+            "Acme".into(),
+            root,
+            "2026-11-24T12:00:00Z".into(),
+        )
+        .with_teams(
+            teams
+                .iter()
+                .map(|(name, cap)| {
+                    TeamPlace::new(id(name), *name, "https://node.example").with_plan(cap.map(plan))
+                })
+                .collect(),
+        )
+    }
+
+    fn progress(teams: &[&str]) -> OrgProgress {
+        let counts = json!({"feat": 0, "fix": 0, "refactor": 0, "docs": 0, "test": 0, "chore": 0, "other": 0});
+        let one = |name: &str| {
+            json!({"team": name, "from": "2026-11-23", "until": "2026-11-24",
+                   "summary": {"merged": counts, "mainRedSeconds": 0, "longestRedSeconds": 0, "reverts": 0},
+                   "byDay": [], "participants": []})
+        };
+        let evaluation: Evaluation = serde_json::from_value(json!({
+            "org": "acme", "days": 2, "from": "2026-11-23", "until": "2026-11-24",
+            "generatedAt": "2026-11-24T12:00:00Z",
+            "teams": teams.iter().map(|name| one(name)).collect::<Vec<_>>(),
+            "unavailable": []
+        }))
+        .unwrap();
+        progress_of(&evaluation, FundingOverview { nodes: vec![] }, vec![])
+    }
+
+    fn usage(cost_usd: f64) -> TypeUsage {
+        TypeUsage {
+            cost_usd,
+            ..TypeUsage::default()
+        }
+    }
+
+    /// `[new feature, improvement, maintenance, debt, incident, unclassified]`.
+    fn team_effort(name: &str, costs: [f64; 6]) -> TeamEffort {
+        TeamEffort {
+            team: id(name),
+            from: start(),
+            until: Date::parse("2026-11-24").unwrap(),
+            by_type: ByWorkType {
+                new_feature: usage(costs[0]),
+                improvement: usage(costs[1]),
+                maintenance: usage(costs[2]),
+                debt: usage(costs[3]),
+                incident: usage(costs[4]),
+                unclassified: usage(costs[5]),
+            },
+            by_day: vec![],
+        }
+    }
+
+    fn effort(teams: Vec<TeamEffort>, unavailable: Vec<TeamUnavailable>) -> Effort {
+        Effort {
+            org: id("acme"),
+            days: 2,
+            from: start(),
+            until: Date::parse("2026-11-24").unwrap(),
+            generated_at: Timestamp::parse("2026-11-24T12:00:00Z").unwrap(),
+            teams,
+            unavailable,
+        }
+    }
+
+    #[test]
+    fn a_split_is_whole_percents_that_add_up_to_100_by_the_largest_remainder() {
+        let split = |costs: [f64; 5]| {
+            rounded_split(costs).map(|one| {
+                [
+                    one.new_feature,
+                    one.improvement,
+                    one.maintenance,
+                    one.debt,
+                    one.incident,
+                ]
+            })
+        };
+        assert_eq!(
+            split([60.0, 10.0, 15.0, 10.0, 5.0]),
+            Some([60, 10, 15, 10, 5])
+        );
+        assert_eq!(
+            split([1.0, 1.0, 1.0, 0.0, 0.0]),
+            Some([34, 33, 33, 0, 0]),
+            "a tie goes to the earlier type"
+        );
+        assert_eq!(
+            split([12.34, 56.78, 9.01, 0.5, 21.37]),
+            Some([12, 57, 9, 1, 21])
+        );
+        assert_eq!(split([0.0; 5]), None);
+    }
+
+    #[test]
+    fn the_orgs_cost_by_type_adds_up_the_teams_whose_effort_is_known_and_the_others_are_named() {
+        let mut answer = progress(&["app", "web", "far"]);
+        let definition = org(&[("app", Some(50)), ("web", None), ("far", Some(10))]);
+        let known = effort(
+            vec![
+                team_effort("app", [10.0, 0.0, 5.0, 0.0, 0.0, 5.0]),
+                team_effort("web", [2.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+            ],
+            vec![TeamUnavailable {
+                team: id("far"),
+                reason: "its node did not answer".into(),
+            }],
+        );
+        let spends: BTreeMap<Id, Option<f64>> = [
+            (id("app"), Some(44.0)),
+            (id("web"), Some(1.0)),
+            (id("far"), None),
+        ]
+        .into();
+        add_plans(&mut answer, &definition, &known, &start(), &spends);
+        let org_costs = answer.cost_by_type.unwrap();
+        assert_eq!(
+            (
+                org_costs.new_feature,
+                org_costs.maintenance,
+                org_costs.unclassified
+            ),
+            (12.0, 5.0, 5.0)
+        );
+        let (app, web, far) = (&answer.by_team[0], &answer.by_team[1], &answer.by_team[2]);
+        assert_eq!(app.plan, Some(plan(50)));
+        assert_eq!(
+            app.share.as_ref().unwrap().new_feature,
+            67,
+            "10 of 15 classified"
+        );
+        assert_eq!(app.week_spend_usd, Some(44.0));
+        assert_eq!(
+            app.budget_state,
+            Some(BudgetState::Warning),
+            "44 of 50 is 88 percent"
+        );
+        assert!(web.plan.is_none() && web.budget_state.is_none());
+        assert_eq!(web.week_spend_usd, Some(1.0));
+        assert!(far.cost_by_type.is_none() && far.share.is_none());
+        assert!(far.week_spend_usd.is_none() && far.budget_state.is_none());
+        assert_eq!(answer.effort_unavailable.len(), 1);
+        assert_eq!(answer.week_start, Some(start()));
+        let budget = answer.budget.unwrap();
+        assert_eq!(
+            budget.cap_usd,
+            Some(60),
+            "the budgets of the two planned teams"
+        );
+        assert!(budget.partial, "far's spend is not known");
+    }
+
+    #[test]
+    fn a_team_with_no_classified_cost_has_costs_and_no_split() {
+        let mut answer = progress(&["app"]);
+        let only_unclassified = effort(
+            vec![team_effort("app", [0.0, 0.0, 0.0, 0.0, 0.0, 8.0])],
+            vec![],
+        );
+        add_plans(
+            &mut answer,
+            &org(&[("app", None)]),
+            &only_unclassified,
+            &start(),
+            &[(id("app"), Some(0.0))].into(),
+        );
+        let team = &answer.by_team[0];
+        assert_eq!(team.cost_by_type.unwrap().unclassified, 8.0);
+        assert!(team.share.is_none());
+        assert_eq!(
+            team.week_spend_usd,
+            Some(0.0),
+            "a spend that was read as zero is zero"
+        );
+        assert!(answer.budget.is_none(), "no plan, no org budget");
+    }
+}
