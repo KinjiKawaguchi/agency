@@ -181,6 +181,7 @@ Names start at what came after the first release: every node has what the first 
 | `fundingReads` | feature | A node's funding for the accounts its owner lists in `federation.fundingReaders`: `GET /fed/v1/orgs/<org>/funding` (see "Funding" in protocol.md). A home node asks only the nodes that list it. |
 | `history` | feature | An org's change history for the node's owner: `GET /api/orgs/<org>/history`, the entries of `agency audit --json`. |
 | `hostedMembers` | signed field | `people[].hostedBy`: a member with no node of its own, hosted by the root's node, with no `publicKey`. |
+| `loopbackSignIn` | feature | The desktop app's sign-in: the handoff's `via=loopback` with a port, confirmed by the owner on a page of the node before the redirect to `http://127.0.0.1:<port>/callback` (see "App sign-in" in protocol.md). It says the release knows it, not that the owner set `access.allowLoopbackSignIn`: until then `via=loopback` answers 400, naming the setting. |
 | `members` | feature | The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`. |
 | `orgAims` | signed field | `teams[].plan.aims`: the epics a plan aims at a KPI. |
 | `orgChart` | feature | The org's chart, worked out by the node: `GET /api/orgs/<org>/chart` (see "Org chart" in protocol.md). |

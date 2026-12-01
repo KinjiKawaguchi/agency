@@ -1,0 +1,23 @@
+{
+  "form": "state={state}&challenge={challenge}&via=loopback&port={port}",
+  "page": {
+    "body": "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Agency</title><h1>Sign in the Agency desktop app?</h1><p>The desktop app that asked waits on port <strong>{port}</strong>. Continue only if the Agency desktop app on this computer shows the same port.</p><form method=\"post\" action=\"/app/handoff\"><input type=\"hidden\" name=\"state\" value=\"{state}\"><input type=\"hidden\" name=\"challenge\" value=\"{challenge}\"><input type=\"hidden\" name=\"via\" value=\"loopback\"><input type=\"hidden\" name=\"port\" value=\"{port}\"><button type=\"submit\">Sign in the desktop app</button></form><p>If you did not start a sign-in in the desktop app, close this page.</p>",
+    "headers": {
+      "cache-control": "no-store",
+      "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' http://127.0.0.1:*",
+      "content-type": "text/html; charset=utf-8",
+      "referrer-policy": "same-origin",
+      "x-content-type-options": "nosniff"
+    },
+    "status": 200
+  },
+  "redirect": {
+    "body": "",
+    "headers": {
+      "cache-control": "no-store",
+      "location": "http://127.0.0.1:{port}/callback?code={code}&state={state}",
+      "referrer-policy": "no-referrer"
+    },
+    "status": 303
+  }
+}

@@ -5,6 +5,7 @@ use super::{
     claimants, guests, header_text, owners, refuse, Admitted, ClientApi, Shared, TOKEN_HEADER,
 };
 use crate::access::{Identity, Refusal};
+use crate::handoff::HANDOFF_PATH;
 use agency_core::clients_seen;
 use agency_core::guests::Caller;
 use agency_proto::client_version;
@@ -166,6 +167,29 @@ pub(crate) fn is_same_secret(given: &str, expected: &str) -> bool {
             == 0
 }
 
+/// The owner's confirmation of the desktop app's sign-in is a browser form, which can send neither the write token
+/// nor JSON. In their place it must come from the node's own page (`loopback::is_from_the_page`: its origin, said
+/// by the browser). Who may confirm (the owner, signed in through Access) is the handler's check, as for the
+/// handoff itself.
+fn check_sign_in_confirmation(
+    api: &ClientApi,
+    headers: &HeaderMap,
+) -> Result<(), (StatusCode, &'static str)> {
+    let is_from_the_page = api
+        .access
+        .as_ref()
+        .and_then(|access| access.provider().access_config())
+        .is_some_and(|config| crate::loopback::is_from_the_page(config, headers));
+    if is_from_the_page {
+        Ok(())
+    } else {
+        Err((
+            StatusCode::FORBIDDEN,
+            "the desktop app's sign-in is confirmed only on the node's own page",
+        ))
+    }
+}
+
 /// A write needs the page's token, a JSON body (a DELETE has none), and the owner: on a node with an
 /// access setting, the owner signed in through Access, even on loopback.
 fn check_write(
@@ -175,6 +199,9 @@ fn check_write(
     path: &str,
     headers: &HeaderMap,
 ) -> Result<(), (StatusCode, &'static str)> {
+    if method == Method::POST && path == HANDOFF_PATH {
+        return check_sign_in_confirmation(api, headers);
+    }
     let has_token =
         header_text(headers, TOKEN_HEADER).is_some_and(|token| is_same_secret(token, &api.token));
     if !has_token {
