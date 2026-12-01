@@ -38,6 +38,16 @@ test('a template that branches on its value is refused', () => {
   assert.throws(() => generate(withEnglish('applied.results', results)), /branches on 0/)
 })
 
+test('a template that branches on a text value is refused', () => {
+  const orgAll = org => (org === '' ? 'All' : `${org} (all)`)
+  assert.throws(() => generate(withEnglish('filters.orgAll', orgAll)), /branches on $/m)
+})
+
+test('a count that groups its digits is refused', () => {
+  const posts = count => (count === 1 ? '1 post' : `${count.toLocaleString('en')} posts`)
+  assert.throws(() => generate(withEnglish('card.posts', posts)), /branches on 1234/)
+})
+
 test('a count with its own zero wording is refused', () => {
   const posts = count => (count === 0 ? 'No posts' : count === 1 ? '1 post' : `${count} posts`)
   assert.throws(() => generate(withEnglish('card.posts', posts)), /branches on 0/)

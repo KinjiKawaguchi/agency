@@ -14,6 +14,8 @@ const cases = [
     'a template that drops its value is refused'],
   ['value-branch', 'assert.equal(filled(source, parameters, values), fn(...values), `the wording branches on ${values.join(\', \')}`)',
     'void values', 'a template that branches on its value is refused'],
+  ['empty-text-sample', "'&str': ['Acme', '']", "'&str': ['Acme']", 'a template that branches on a text value is refused'],
+  ['grouped-sample', 'usize: [0, 1, 2, 101, 1234]', 'usize: [0, 1, 2, 101]', 'a count that groups its digits is refused'],
   ['singular', '`if count == 1 {', '`if false {', 'a count keeps its singular apart from the plural'],
   ['missing', 'assert(value !== undefined, `the web has no wording ${key}`)', 'void key', 'a missing web wording is refused'],
   ['control', '/[\\u0000-\\u001f\\u007f]/u', '/(?!)/u', 'control characters and lone surrogates are refused'],
