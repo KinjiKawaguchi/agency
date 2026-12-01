@@ -1,6 +1,6 @@
 import { isStillReading } from './stillReading'
 import { HOURS_UP_TO_DAYS } from './metricsApi'
-import { infiniteQueryOptions, queryOptions, useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions, skipToken, useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { ApiError, type ApiClient } from './client'
 import { useApi } from './context'
 import type { Me, OrgRef, TeamRef } from './clientApi'
@@ -32,12 +32,23 @@ const retryDelaysOf = (meta: Record<string, unknown> | undefined): readonly numb
  * tries are used up the failure is the answer, unless there is an earlier view to keep showing; the next poll
  * tries again. An aborted read throws, as every read does.
  */
+/** Where a team's read says that it is failing while it is still tried again: the error of the last try, or none. A read is told as failing once its first retry has failed too. */
+export const TEAM_FAILING_KEY = ['team-failing'] as const
+
+/** The try, counting from 0, whose failure is the first retry's: from it a read that is tried again is said to be failing. */
+const FAILING_FROM = 1
+
 export const teamQuery = (api: ApiClient, org: string, team: string) =>
   queryOptions({
     queryKey: [...TEAM_KEY, org, team],
     queryFn: async ({ client, queryKey, signal, meta }): Promise<TeamResult> => {
       try {
-        return { status: 'ready', team: toTeam(await withRetry(() => api.teamSnapshot(org, team), retryDelaysOf(meta), signal)) }
+        const failing = [...TEAM_FAILING_KEY, org, team]
+        const snapshot = await withRetry(() => api.teamSnapshot(org, team), retryDelaysOf(meta), signal, (attempt, failure) => {
+          if (attempt >= FAILING_FROM) client.setQueryData(failing, { error: failure instanceof Error ? failure : new Error(String(failure)) })
+        })
+        client.setQueryData(failing, { error: null })
+        return { status: 'ready', team: toTeam(snapshot) }
       } catch (error) {
         if (signal.aborted) throw error
         const previous = client.getQueryData<TeamResult>(queryKey)
@@ -154,6 +165,17 @@ export interface Teams {
   teams: readonly Team[]
   isLoading: boolean
   error: Error | null
+  /** A read that has failed more than once and is still being tried again: the last error, or none. */
+  failing: Error | null
+}
+
+/** The error a team's read says it is failing with, from what the reads of the teams put under `TEAM_FAILING_KEY`. */
+const failingOf = (results: ReadonlyArray<{ data: unknown }>): Error | null => {
+  for (const { data } of results) {
+    const error = (data as { error?: Error | null } | undefined)?.error
+    if (error != null) return error
+  }
+  return null
 }
 
 /** The viewer and every team they can reach, loaded together. A team that could not be read is left out and named in `error`. */
@@ -164,8 +186,11 @@ export function useTeams(): Teams {
   const refs = (me.data?.orgs ?? [] /* stand-in-ok(routing): the list of team reads to make once the viewer is read; the loading flag of the hook says they are not there yet */).flatMap((org) => org.teams.map((team) => ({ org: org.id, team: team.id })))
   const results = useQueries({ queries: refs.map(({ org, team }) => teamQuery(api, org, team)) })
   const failed = results.find((result) => result.data?.status === 'failed')?.data
+  const failing = useQueries({ queries: refs.map(({ org, team }) => ({ queryKey: [...TEAM_FAILING_KEY, org, team], queryFn: skipToken, staleTime: Infinity })) })
   return {
     me: me.data,
+    // The viewer's read, or a team's, that has failed more than once and is still being tried again: said while the tries go on, so that waiting is not the only thing shown for half a minute.
+    failing: (me.failureCount > FAILING_FROM ? me.failureReason : null) ?? failingOf(failing),
     // What the owner decided and the node has not finished with is not waiting on anyone: it is off the pile, and off every count.
     teams: results.flatMap((result) => (result.data?.status === 'ready' ? [withoutDecided(result.data.team, hiddenKeys)] : [])),
     isLoading: me.isPending || results.some((result) => result.isPending),
