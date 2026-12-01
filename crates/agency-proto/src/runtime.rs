@@ -143,6 +143,9 @@ pub enum RuntimeCall {
         #[ts(optional)]
         note: Option<String>,
     },
+    /// Answered with `Decided`: the runtime has stored an agent message from an agent of another team and will put
+    /// it into the addressee's session before it expires, or drop it. It never means "read" (agency#1373).
+    AgentMessage(Box<crate::agent_message::RuntimeMessageFromAgent>),
     /// Answered with `TalkReplied`: `from`'s answer to the message `inReplyTo`, which the node handed to it.
     TalkReply {
         #[serde(rename = "inReplyTo")]
