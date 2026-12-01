@@ -31,9 +31,31 @@ extension OrgChartStore {
         return ChartDrawing(chart, folded: folds[chart.org] ?? [], focus: focus?.id)
     }
 
+    /// What is known of the chart of one org, in the chart of every org too: each org is drawn in its own shape, an org in units from the node's chart and the others
+    /// from their definitions. `nil` for an org not asked yet.
+    public func chartState(of org: String) -> ChartState? { chartStates[org] }
+
+    /// The chart of an org written in units as the chart of every org draws it: from the top, with its units folded as they are. `nil` until it is read.
+    public func drawing(of org: String) -> ChartDrawing? {
+        guard case .ready(let chart)? = chartStates[org] else { return nil }
+        return ChartDrawing(chart, folded: folds[org] ?? [])
+    }
+
+    /// The orgs of the chart of every org that are drawn from the node's chart and not from their definition: the ones that are in units, and the ones that are not known to
+    /// be anything else yet (a definition's chart is never drawn for a frame in place of the chart that comes).
+    var chartedOrgs: Set<String> {
+        Set(orgs.map(\.id).filter { chartStates[$0] != .unavailable })
+    }
+
     /// Folds a unit of the org drawn, or opens it when it is folded.
     public func toggleFold(_ unit: String) {
-        guard case .ready(let chart)? = chartState else { return }
+        guard let id = org?.id else { return }
+        toggleFold(unit, in: id)
+    }
+
+    /// Folds a unit of one org's chart, or opens it when it is folded.
+    public func toggleFold(_ unit: String, in org: String) {
+        guard case .ready(let chart)? = chartStates[org] else { return }
         var folded = folds[chart.org] ?? []
         if !folded.insert(unit).inserted { folded.remove(unit) }
         folds[chart.org] = folded
@@ -42,7 +64,17 @@ extension OrgChartStore {
     /// Folds every unit below the root that has something in it, or opens them all. What is not drawn keeps how it was.
     public func foldAll(_ isFolded: Bool) {
         guard case .ready(let chart)? = chartState, !isFocusMissing else { return }
-        let drawn = Set(ChartDrawing(chart, folded: [], focus: focus?.id).foldable)
+        foldAll(isFolded, of: chart, focus: focus?.id)
+    }
+
+    /// The same for one org's chart as the chart of every org draws it, from its top.
+    public func foldAll(_ isFolded: Bool, in org: String) {
+        guard case .ready(let chart)? = chartStates[org] else { return }
+        foldAll(isFolded, of: chart, focus: nil)
+    }
+
+    private func foldAll(_ isFolded: Bool, of chart: OrgChartAnswer, focus: String?) {
+        let drawn = Set(ChartDrawing(chart, folded: [], focus: focus).foldable)
         let before = folds[chart.org] ?? []
         folds[chart.org] = isFolded ? before.union(drawn) : before.subtracting(drawn)
     }
@@ -50,16 +82,19 @@ extension OrgChartStore {
     /// Waits for the read that `choose` started, for a test.
     public func chartSettled() async { await chartTask?.value }
 
+    /// The orgs whose charts are drawn: every org when all are drawn, else the one org.
+    private var drawnOrgIDs: [String] { isAll ? orgs.map(\.id) : (org.map { [$0.id] } ?? []) }
+
     func startReadingChart() {
-        guard !isAll, let id = org?.id else { return }
+        let ids = drawnOrgIDs
+        guard !ids.isEmpty else { return }
         // At once, so that the screen of an org not asked yet is loading and never the definition's chart for a frame.
-        if chartStates[id] == nil { chartStates[id] = .loading }
-        chartTask = Task { await readChart(of: id) }
+        for id in ids where chartStates[id] == nil { chartStates[id] = .loading }
+        chartTask = Task { for id in ids { await readChart(of: id) } }
     }
 
     func readDrawnChart() async {
-        guard !isAll, let id = org?.id else { return }
-        await readChart(of: id)
+        for id in drawnOrgIDs { await readChart(of: id) }
     }
 
     /// Reads the chart of one org: the capability first, then the chart. An answer that is no longer the latest read of the org is dropped; a
