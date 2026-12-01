@@ -178,6 +178,7 @@ Names start at what came after the first release: every node has what the first 
 | `claimLinks` | feature | A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim` (see "Claim link" in protocol.md). |
 | `deviceCustody` | signed field | `people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`; see "Devices" in protocol.md). The root signs a version with it only when every node of the org lists it. A device without it counts as `file`. |
 | `effort` | feature | Where a team's tokens went, by work type: `GET /api/orgs/<org>/effort` and `GET /fed/v1/teams/<org>/<team>/effort`. |
+| `fundingForecast` | feature | The owner's forecast of where each of this node's funding sources is going: `GET /api/funding/forecast` (see "Funding forecast" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it. |
 | `fundingReads` | feature | A node's funding for the accounts its owner lists in `federation.fundingReaders`: `GET /fed/v1/orgs/<org>/funding` (see "Funding" in protocol.md). A home node asks only the nodes that list it. |
 | `history` | feature | An org's change history for the node's owner: `GET /api/orgs/<org>/history`, the entries of `agency audit --json`. |
 | `hostedMembers` | signed field | `people[].hostedBy`: a member with no node of its own, hosted by the root's node, with no `publicKey`. |

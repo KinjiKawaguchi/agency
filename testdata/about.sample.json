@@ -25,6 +25,7 @@
     "claimLinks",
     "deviceCustody",
     "effort",
+    "fundingForecast",
     "fundingReads",
     "history",
     "hostedMembers",
