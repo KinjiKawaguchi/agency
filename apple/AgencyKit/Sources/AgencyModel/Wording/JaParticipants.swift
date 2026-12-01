@@ -6,11 +6,11 @@ extension Ja.Evaluation {
         public static let title = "メンバー"
         public static let lead = "期間中にメンバーがどう過ごしたか、トークンの費用、そのメンバーの名前でマージされたプルリクエストです。読めるのはノードの管理者だけです。"
         public static let time = "メンバーが動いていた時間"
-        public static let timeNote = "メンバーのエージェントが 1 つ以上動いていた時間を数えます。重なった時間は 1 回として数えます。返信待ちは、人の判断を待っていた時間の下限です。ランタイムが見える範囲だけを数えます。"
+        public static let timeNote = "メンバーの作業が 1 つでも動いていた時間を数えます。重なった時間は 1 回として数えます。返信待ちは、人の判断を待っていた時間の下限です。ランタイムが見える範囲だけを数えます。"
         public static let working = "作業"
         public static let waiting = "返信待ち（下限）"
         public static let idle = "待機"
-        public static let noSession = "この期間に動いていたエージェントはありません。"
+        public static let noSession = "この期間に動いていたメンバーの作業はありません。"
         public static let cost = "費用"
         public static func tokens(_ count: String) -> String { "\(count) トークン" }
         public static let merged = "マージ"

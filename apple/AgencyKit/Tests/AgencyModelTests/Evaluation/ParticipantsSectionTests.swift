@@ -79,7 +79,7 @@ struct ParticipantsSectionTests {
         #expect(Ja.Evaluation.Participants.title == "メンバー")
         #expect(Ja.Evaluation.Participants.timeNote.contains("重なった時間は 1 回として数えます"))
         #expect(Ja.Evaluation.Participants.timeNote.contains("下限"))
-        #expect(Ja.Evaluation.Participants.noSession == "この期間に動いていたエージェントはありません。")
+        #expect(Ja.Evaluation.Participants.noSession == "この期間に動いていたメンバーの作業はありません。")
         #expect(Ja.Evaluation.Participants.perPullRequest == "マージしたプルリクエスト 1 件あたりの費用")
     }
 }

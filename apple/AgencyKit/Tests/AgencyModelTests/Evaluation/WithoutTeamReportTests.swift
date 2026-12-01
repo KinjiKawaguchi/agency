@@ -29,7 +29,7 @@ struct WithoutTeamReportTests {
     func words() {
         typealias Words = Ja.Evaluation.WithoutTeam
         #expect(Words.title == "チームのないプルリクエスト")
-        #expect(Words.lead == "複数のチームが共有するリポジトリにマージされ、閉じたイシューにチームの欄の値がないもの、またはイシューを閉じていないものです。どのチームの数字にも入らず、ここで 1 件ずつ数えます。イシューを作るときにチームの欄を設定してください。")
+        #expect(Words.lead == "複数のチームが共有するリポジトリにマージされたプルリクエストのうち、閉じたイシューにチームの欄の値がない件と、イシューを閉じていない件です。どのチームの数字にも入らず、ここで 1 件ずつ数えます。イシューを作るときにチームの欄を設定してください。")
         #expect(Words.repository == "リポジトリ")
         #expect(Words.merged == "マージ")
         #expect(Words.byType == "種類別")
