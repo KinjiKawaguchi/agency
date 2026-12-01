@@ -18,7 +18,7 @@ extension Ja.Evaluation {
         public static let perPullRequest = "マージしたプルリクエスト 1 件あたりのコスト"
         public static let noMerged = "マージなし"
         public static func unattributed(_ count: Int) -> String {
-            "メンバーが分からないマージ: \(count) 件。runtime が作者の名前を返しませんでした。メンバーごとのマージ数とこの件数を足すと、チームのマージ数になります。"
+            "メンバーが分からないマージ: \(count) 件。ランタイムが作者の名前を返しませんでした。メンバーごとのマージ数とこの件数を足すと、チームのマージ数になります。"
         }
 
         /// What a screen reader says of a participant's time, for the bar that shows it.
