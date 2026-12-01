@@ -68,7 +68,6 @@ extension Ja {
         /// What happened to a decision the node received and refused for good, above the reason as the node gave it.
         public static let decidedRefused = "ノードが決定を受け付けませんでした。"
         public static let discardNote = "破棄すると、書いた内容つきでリクエストが一覧に戻ります。"
-        public static let failedNote = "ホームノードに届きません。破棄すると、書いた内容つきでリクエストが一覧に戻ります。"
 
         // The posts
         public static let threadLabel = "説明と返信、新しい投稿が上"

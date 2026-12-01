@@ -141,7 +141,6 @@ struct SharedWordsTieTests {
         ("inbox", Ja.InboxItem.confirmShown),
         ("inbox", Ja.InboxItem.confirmHidden),
         ("inbox", Ja.InboxItem.decidedFailed),
-        ("inbox", Ja.InboxItem.failedNote),
         ("inbox", Ja.InboxItem.threadLabel),
         ("inbox", Ja.InboxItem.jumpToFirst),
         ("inbox", Ja.InboxItem.foldOlder),

@@ -78,6 +78,26 @@ struct DecidedRowsTests {
         #expect(rows.allSatisfy { $0.isFailed })
     }
 
+    @Test("a row sent again by itself says when the next try is, and a refused one or one the node refused says nothing of waiting")
+    func waitingLine() throws {
+        var waiting = pending(1)
+        waiting.recordFailure(reason: "HTTP 503", isFinal: false, retryAt: base.addingTimeInterval(300))
+        var soon = pending(2)
+        soon.recordFailure(reason: "HTTP 503", isFinal: false, retryAt: nil)
+        var refused = pending(3)
+        refused.failedForTest(.init(reason: "not yours to decide", isFinal: true))
+        let logged = try entry("n-4", state: #"{"kind":"refused","message":"not yours to decide"}"#)
+        let rows = DecidedRows.rows(pending: [waiting, soon, refused], recent: [logged])
+        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        #expect(byID["id-1"]?.waitingLine(at: base) == Ja.Talk.Kept.retrying(nextInSeconds: 300))
+        #expect(byID["id-1"]?.waitingLine(at: base)?.contains("5 分後") == true)
+        #expect(byID["id-2"]?.waitingLine(at: base) == "まだ送れていません。まもなく再送します。")
+        #expect(byID["id-3"]?.waitingLine(at: base) == nil, "refused for good: nothing is waiting")
+        #expect(byID["n-4"]?.waitingLine(at: base) == nil, "refused by the team's node: nothing is waiting")
+        #expect(DecidedRows.rows(pending: [pending(5)], recent: []).first?.waitingLine(at: base) == nil)
+        #expect(!(byID["id-1"]?.waitingLine(at: base)?.contains("破棄") ?? true), "it names no button the row has not got")
+    }
+
     @Test("the node's list adds the decisions that are not kept here, and what it holds or has taken says nothing, while a refusal is a row that did not get through")
     func fromTheNode() throws {
         let queued = try entry("n-1", state: #"{"kind":"queued","attempts":2,"nextAt":"2026-11-27T10:40:00Z","lastError":"timeout"}"#)

@@ -30,8 +30,8 @@ struct DecidedRowsView: View {
                     if case .failed(let reason, let canSendAgain, let canDiscard) = row.outcome {
                         if canDiscard {
                             Text(Ja.InboxItem.decidedRefused).font(.footnote).foregroundStyle(.secondary).wrapping()
-                        } else if canSendAgain {
-                            Text(Ja.InboxItem.failedNote).font(.footnote).foregroundStyle(.secondary).wrapping()
+                        } else if let waiting = row.waitingLine(at: now) {
+                            Text(waiting).font(.footnote).foregroundStyle(.secondary).wrapping()
                         }
                         if let reason { Text(reason).font(.caption).foregroundStyle(.secondary).wrapping() }
                         if canDiscard { Text(Ja.InboxItem.discardNote).font(.footnote).foregroundStyle(.secondary).wrapping() }

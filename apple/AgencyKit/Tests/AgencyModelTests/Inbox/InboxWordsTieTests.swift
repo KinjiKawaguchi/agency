@@ -53,7 +53,7 @@ struct InboxWordsTieTests {
             ("thread.foldOlder", [], I.foldOlder),
             ("confirm.label", [], I.confirmLabel), ("confirm.title", [], I.confirmTitle), ("confirm.commentOnly", [], I.commentOnly), ("confirm.chose", ["Yes"], I.chose("Yes")),
             ("confirm.note", ["Thanks"], I.note("Thanks")), ("confirm.skip", [], I.confirmSkip), ("confirm.send", [], I.confirmSend), ("confirm.cancel", [], I.confirmCancel),
-            ("decided.failed", [], I.decidedFailed), ("decided.resend", [], I.resend), ("decided.discard", [], I.discard), ("decided.failedNote", [], I.failedNote),
+            ("decided.failed", [], I.decidedFailed), ("decided.resend", [], I.resend), ("decided.discard", [], I.discard),
             ("explanation.background", [], I.explanationBackground), ("explanation.about", [], I.explanationAbout), ("explanation.whyNow", [], I.explanationWhyNow),
             ("explanation.ifNobodyDecides", [], I.explanationIfNobodyDecides), ("explanation.terms", [], I.explanationTerms), ("explanation.caution", ["Lead"], I.explanationCaution(author: "Lead")),
             ("explanation.recommended", [], I.explanationRecommended), ("explanation.effectBetter", [], I.explanationEffectBetter), ("explanation.effectWorse", [], I.explanationEffectWorse),
@@ -68,7 +68,7 @@ struct InboxWordsTieTests {
     /// title (the app's failure is the desk's banner).
     private static let notInTheListYet: Set<String> = [
         "card.posts", "card.newReplies", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "applied.matching", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title",
-        "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "thread.writing", "thread.chose", "thread.readDocument",
+        "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "decided.failedNote", "thread.writing", "thread.chose", "thread.readDocument",
         "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
     ]
 
