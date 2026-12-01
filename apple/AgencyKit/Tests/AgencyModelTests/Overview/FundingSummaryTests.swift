@@ -72,7 +72,7 @@ struct FundingSummaryTests {
         #expect(Ja.Overview.lead(requests: 3, teams: 2) == "2 チームで、3 件のリクエストがあなたを待っています。")
         #expect(Ja.Overview.working(1, of: 4) == "メンバー 4 人のうち 1 人が作業中")
         #expect(Ja.Overview.tag(.active) == nil)
-        #expect(Ja.Overview.tag(.mine) == "あなたの番")
+        #expect(Ja.Overview.tag(.mine) == "あなたの返信待ち")
         #expect(Ja.Work.blockedReason(.waitingOnPrevious) == "先行する仕事待ち")
     }
 }

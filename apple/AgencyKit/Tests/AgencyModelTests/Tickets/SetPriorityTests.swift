@@ -292,7 +292,7 @@ struct PriorityWordsTests {
     @Test("the picks are the envelope's six words")
     func choices() {
         #expect(PriorityChoice.allCases.map(\.rawValue) == DecisionEnvelope.priorityChoices)
-        #expect(PriorityChoice.allCases.map(Ja.Tickets.menuEntry) == ["最優先", "高", "中", "低", "後回し", "外す(エピックのものに従う)"])
+        #expect(PriorityChoice.allCases.map(Ja.Tickets.menuEntry) == ["最優先", "高", "中", "低", "後回し", "外す（エピックに従う）"])
     }
 
     @Test("a refusal of a priority is told in words of the app when it has them: 404, 403 and a newer decision")

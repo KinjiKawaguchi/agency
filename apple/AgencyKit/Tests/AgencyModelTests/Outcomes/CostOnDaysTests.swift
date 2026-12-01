@@ -77,9 +77,9 @@ struct CostOnDaysTests {
     func words() throws {
         let cost = CostOnDays(evaluation: try CostSamples.evaluation(teams: [(from: "2026-11-21", until: "2026-11-23", byDay: [(date: "2026-11-23", usd: 9.55)])]), dates: dates)
         #expect(cost.describe(cost.days[3]) == "2026-11-23: $9.55")
-        #expect(cost.describe(cost.days[0]) == "2026-11-20: コストの報告なし")
+        #expect(cost.describe(cost.days[0]) == "2026-11-20: 費用の報告なし")
         #expect(cost.describe(cost.days[1]) == "2026-11-21: $0.00")
         #expect(cost.maximum >= 9.55 && cost.maximum < 20)
-        #expect(Ja.Outcomes.Cost.title == "同じ日のコスト" && Ja.Outcomes.Cost.none == "この期間のコストは報告されていません。")
+        #expect(Ja.Outcomes.Cost.title == "同じ日の費用" && Ja.Outcomes.Cost.none == "この期間の費用は報告されていません。")
     }
 }

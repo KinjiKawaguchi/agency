@@ -1,9 +1,9 @@
 import Foundation
 
-/// The words of the widgets, in Japanese, with the glossary's names (リクエスト, あなた宛てのリクエスト).
+/// The words of the widgets, in Japanese, with the glossary's names (リクエスト, インボックス).
 public enum WidgetWording {
     /// The widget's name in the gallery.
-    public static let displayName = "あなた宛てのリクエスト"
+    public static let displayName = "インボックス"
     public static let description = "あなたの判断を待っているリクエストを表示します。"
     public static let nothingWaits = "待っているリクエストはありません。"
     public static let notSynced = "アプリを開くと表示されます。"
@@ -24,9 +24,9 @@ public enum WidgetWording {
 
     public static func kind(_ kind: WidgetRequest.Kind) -> String {
         switch kind {
-        case .proposal: "稟議"
+        case .proposal: "判断が必要"
         case .question: "質問"
-        case .pendingDecision: "相談"
+        case .pendingDecision: "判断が必要"
         case .other: "リクエスト"
         }
     }

@@ -234,7 +234,7 @@ struct NewsStoreTests {
         source.snapshot = .success(Teams.snapshot(addWork: [item("app#31", "Migrate the store")]))
         await news.poll()
         #expect(news.banners.map(\.kind) == [.blocked])
-        #expect(news.banners[0].text.contains("Migrate the store") && news.banners[0].text.contains("相談"))
+        #expect(news.banners[0].text.contains("Migrate the store") && news.banners[0].text.contains("返信待ち"))
         #expect(news.banners[0].destination == .people)
         source.snapshot = .success(Teams.snapshot(addWork: [item("app#31", "Migrate the store"), item("app#32", "Two"), item("app#33", "Three")]))
         await news.poll()

@@ -10,7 +10,7 @@ export const overview: Messages['overview'] = {
   nothingWaits: 'あなたを待っているリクエストはありません。',
   working: (working, total) => `メンバー ${total} 人のうち ${working} 人が作業中`,
   noParticipants: 'メンバーの報告がありません。',
-  tags: { mine: 'あなたの番', stuck: '止まっている', idle: '動いていない', failed: '読み込めません' },
+  tags: { mine: 'あなたの返信待ち', stuck: '止まっている', idle: '動いていない', failed: '読み込めません' },
   blocked: (count) => `止まっている項目 ${count} 件`,
   nobodyWorking: '作業中のメンバーはいません。',
   usage: (amount) => `今週 ${amount} (API 換算)`,

@@ -2,7 +2,7 @@
 import type { Messages } from '../en'
 
 export const costs: Messages['costs'] = {
-  title: 'コスト',
+  title: '費用',
   funding: 'サブスクリプション',
   noFunding: '資金源はまだありません。',
   kinds: { subscription: 'サブスクリプション', apiKey: 'API キー' },
@@ -32,7 +32,7 @@ export const costs: Messages['costs'] = {
     inputSide: (value) => `入力側 ${value}`,
     cacheShare: 'キャッシュから読んだ入力',
     cacheNote: '高いほど安く済みます',
-    byDay: '日ごとのコスト',
+    byDay: '日ごとの費用',
     byDayHint: 'メンバーごとの積み上げ',
     dayTotal: (date, total) => `${date}: ${total}`,
     byParticipant: 'メンバーごと',

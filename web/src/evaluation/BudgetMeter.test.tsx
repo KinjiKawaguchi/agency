@@ -113,7 +113,7 @@ describe('the weekly budget, as the node computed it', () => {
   it('says a team’s unknown spend and the org’s lower bound in Japanese', () => {
     draw({ capUsd: 100, spentUsd: 0, state: 'ok', partial: true }, { capUsd: 500, spentUsd: 311, state: 'ok', partial: true }, 'ja')
     expect(screen.getByText('このチームの使用量を読めなかったため、今週の使用額は分かりません。')).toBeInTheDocument()
-    expect(screen.getByText('組織の使用量に読めなかったものがあります: 今週は $500 のうち、少なくとも $311。')).toBeInTheDocument()
+    expect(screen.getByText('組織の使用量に読めなかった分があります: 今週は $500 のうち、少なくとも $311。')).toBeInTheDocument()
   })
 
   it('draws no meter for a team with no cap, and nothing at all while its org is within its budget', () => {

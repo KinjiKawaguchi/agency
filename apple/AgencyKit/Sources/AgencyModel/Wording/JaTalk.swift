@@ -32,7 +32,7 @@ extension Ja {
         public static func conversationWith(_ label: String) -> String { "\(label)との会話" }
         public static let reading = "会話を読み取っています…"
         public static let nothingWritten = "まだ何も書かれていません。"
-        public static let away = "セッションが起動していません。メッセージは起動するまで待ちますが、長引くと期限が切れます。"
+        public static let away = "メンバーが起動していません。メッセージは起動するまで待ちますが、長引くと期限が切れます。"
         public static let held = "この返信は保留されました。秘密が含まれているように見えたためです。"
         public static let noReplyYet = "返信はまだありません"
         public static let readFailed = "会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。"

@@ -16,16 +16,16 @@ struct PushNoticeTests {
     @Test("a recovery says the org, when it was started and when it takes effect, in the viewer's zone")
     func recoveryWithTimes() {
         let keys: [String: Any] = ["type": "recovery", "org": "acme", "startedAt": "2026-11-26T09:30:00Z", "finishesAt": "2026-11-29T09:30:00Z"]
-        #expect(body(keys) == "acme の組織の鍵の回復が始まりました（11月26日 18:30）。11月29日 18:30 に有効になります。インボックスで確認してください。")
-        #expect(body(keys, "ja", newYork) == "acme の組織の鍵の回復が始まりました（11月26日 4:30）。11月29日 4:30 に有効になります。インボックスで確認してください。")
+        #expect(body(keys) == "acme の組織の鍵の復旧が始まりました（11月26日 18:30）。11月29日 18:30 に有効になります。インボックスで確認してください。")
+        #expect(body(keys, "ja", newYork) == "acme の組織の鍵の復旧が始まりました（11月26日 4:30）。11月29日 4:30 に有効になります。インボックスで確認してください。")
         #expect(body(keys, "en-US", newYork) == "A recovery of acme was started at Nov 26, 4:30 AM. It takes effect at Nov 29, 4:30 AM. Open the desk to see it.")
     }
 
     @Test("a recovery with no time, or one that is not a time, says only that it started; with no org it says of an org")
     func recoveryWithout() {
-        #expect(body(["type": "recovery", "org": "acme"]) == "acme の組織の鍵の回復が始まりました。インボックスで確認してください。")
-        #expect(body(["type": "recovery", "org": "acme", "startedAt": "yesterday", "finishesAt": 7]) == "acme の組織の鍵の回復が始まりました。インボックスで確認してください。")
-        #expect(body(["type": "recovery"]) == "組織の鍵の回復が始まりました。インボックスで確認してください。")
+        #expect(body(["type": "recovery", "org": "acme"]) == "acme の組織の鍵の復旧が始まりました。インボックスで確認してください。")
+        #expect(body(["type": "recovery", "org": "acme", "startedAt": "yesterday", "finishesAt": 7]) == "acme の組織の鍵の復旧が始まりました。インボックスで確認してください。")
+        #expect(body(["type": "recovery"]) == "組織の鍵の復旧が始まりました。インボックスで確認してください。")
         #expect(body(["type": "recovery", "org": "a b"], "en") == "A recovery of an org was started. Open the desk to see it.", "an org that is not an identifier is not named")
         #expect(body(["type": "recovery", "org": "acme", "finishesAt": "2026-11-29T09:30:00.250Z"], "en", tokyo) == "A recovery of acme was started. It takes effect at Nov 29, 6:30 PM. Open the desk to see it.")
     }

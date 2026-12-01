@@ -39,7 +39,7 @@ describe('the menus', () => {
   it('reads in Japanese', async () => {
     renderApp({ path: '/org', locale: 'ja' })
     const main = await screen.findByRole('navigation', { name: 'メインメニュー' })
-    expect(labels(main).map((text) => text?.replace(/\d+$/, ''))).toEqual(['あなた宛てのリクエスト', 'チームの状況', '組織', '成果'])
+    expect(labels(main).map((text) => text?.replace(/\d+$/, ''))).toEqual(['インボックス', 'チームの状況', '組織', '成果'])
     expect(labels(screen.getByRole('navigation', { name: '組織のページ' }))).toEqual(['組織図', 'メンバーの作業状況'])
   })
 })

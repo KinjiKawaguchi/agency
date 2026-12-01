@@ -35,8 +35,17 @@ check() {
   fi
 }
 
+# The owner's own words, which outrank the older names: the costs are 費用, a recovery is 復旧, a seat is 「まだ参加していない人」, the org's plan is 方針, a member's
+# session is not a word of a screen, and whose turn it is is never said with 番 (「あなたの返信待ち」). A doc may say a harness's session and a subscription's plan.
+OWNER_SCREENS='コスト|相談|プラン|セッション|ポジション|回復|あなたの番'
+OWNER_DOCS='コスト|相談|ポジション|回復|あなたの番'
+
 for file in web/src/i18n/ja/*.ts docs/*.ja.md apple/AgencyKit/Sources/AgencyModel/Wording/*.swift apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift apple/Shared/ja.lproj/*.strings; do
   [ -f "$file" ] && check "$file" "$JAPANESE" "a word the glossary does not allow"
+  case "$file" in
+    docs/*) [ -f "$file" ] && check "$file" "$OWNER_DOCS" "a word the owner dropped" ;;
+    *) [ -f "$file" ] && check "$file" "$OWNER_SCREENS" "a word the owner dropped" ;;
+  esac
 done
 for file in web/src/i18n/en/*.ts; do
   [ -f "$file" ] && check "$file" "$ENGLISH" "a word the glossary does not allow"

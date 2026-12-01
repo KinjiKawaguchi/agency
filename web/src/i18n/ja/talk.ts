@@ -21,7 +21,7 @@ export const talk: Messages['talk'] = {
   team: (label: string) => `チーム ${label}`,
   reading: '会話を読み取っています…',
   nothingWritten: 'まだ何も書かれていません。',
-  away: 'セッションが起動していません。メッセージは起動するまで待ちますが、長引くと期限が切れます。',
+  away: 'メンバーが起動していません。メッセージは起動するまで待ちますが、長引くと期限が切れます。',
   youWrote: 'あなた',
   replyFrom: (label: string) => label,
   held: 'この返信は保留されました。秘密が含まれているように見えたためです。',
