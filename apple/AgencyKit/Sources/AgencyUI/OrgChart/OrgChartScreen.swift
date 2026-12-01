@@ -50,7 +50,9 @@ struct OrgChartPage: View {
                         rows: store.rows, crumbs: store.crumbs, isFocusMissing: store.isFocusMissing, isEmptyDepartment: store.isEmptyDepartment,
                         isOrgUnavailable: store.isOrgUnavailable, isOrgLoading: store.isOrgLoading,
                         chart: store.chartState, drawing: store.drawing, talk: talk, screenLinks: screenLinks,
+                        chartOf: { OrgChartContent.OrgChart(state: store.chartState(of: $0), drawing: store.drawing(of: $0)) },
                         onToggleFold: { store.toggleFold($0) }, onFoldAll: { store.foldAll($0) },
+                        onToggleFoldIn: { store.toggleFold($0, in: $1) }, onFoldAllIn: { store.foldAll($0, in: $1) },
                         onChoose: { store.choose($0) }, onGo: { store.go(to: $0) }, onOpenCrumb: { store.open($0) },
                         onTryAgain: { Task { await store.refresh() } }
                     )
@@ -97,8 +99,13 @@ struct OrgChartContent: View {
     var talk: TalkEntry?
     /// The screens linked from the heading of the team the chart is focused on; `nil` offers none.
     var screenLinks: ChartScreenLinks?
+    /// The chart of an org written in units, for the chart of every org, which draws each org in its own shape; `nil` offers none.
+    var chartOf: ((String) -> OrgChart)?
     var onToggleFold: ((String) -> Void)?
     var onFoldAll: ((Bool) -> Void)?
+    /// The same for the chart of one org among all: the unit and the org, the choice and the org.
+    var onToggleFoldIn: ((String, String) -> Void)?
+    var onFoldAllIn: ((Bool, String) -> Void)?
     var onChoose: ((String) -> Void)?
     /// Roots the chart at a node: an org, a department or unit, or a team.
     var onGo: ((ChartTarget) -> Void)?
@@ -123,7 +130,11 @@ struct OrgChartContent: View {
                 } else {
                     peopleChart
                     ForEach(rows) { row in
-                        OrgChartRowView(row: row, screenLinks: screenLinks, org: selected, onGo: onGo)
+                        if case .chart(let org) = row.content {
+                            orgChart(of: org).padding(.leading, CGFloat(row.depth) * 14)
+                        } else {
+                            OrgChartRowView(row: row, screenLinks: screenLinks, org: selected, onGo: onGo)
+                        }
                     }
                     if isEmptyDepartment { Text(Ja.OrgChart.emptyDepartment).font(.subheadline).foregroundStyle(.secondary).wrapping() }
                 }
@@ -131,18 +142,39 @@ struct OrgChartContent: View {
         }
     }
 
+    /// What the chart of an org in units is: its state and, once read, its drawing.
+    struct OrgChart {
+        let state: OrgChartStore.ChartState?
+        let drawing: ChartDrawing?
+    }
+
     /// The chart of people and agents: loading until the node answers, and its failure when it fails; a node without it is drawn from the rows.
     @ViewBuilder
     private var peopleChart: some View {
-        switch chart {
+        chartView(OrgChart(state: chart, drawing: drawing), org: selected, onToggleFold: onToggleFold, onFoldAll: onFoldAll)
+    }
+
+    /// The chart of one org in the chart of every org: the same views, with the folds of that org.
+    @ViewBuilder
+    private func orgChart(of org: String) -> some View {
+        let one = chartOf?(org) ?? OrgChart(state: nil, drawing: nil)
+        chartView(
+            one.state == nil ? OrgChart(state: .loading, drawing: nil) : one, org: org,
+            onToggleFold: onToggleFoldIn.map { toggle in { toggle($0, org) } }, onFoldAll: onFoldAllIn.map { fold in { fold($0, org) } }
+        )
+    }
+
+    @ViewBuilder
+    private func chartView(_ one: OrgChart, org: String?, onToggleFold: ((String) -> Void)?, onFoldAll: ((Bool) -> Void)?) -> some View {
+        switch one.state {
         case .loading: ForEach(0..<3, id: \.self) { _ in SkeletonCard() }
         case .failed(let reason): FailedRegion(what: Ja.OrgChart.title, why: reason, onTryAgain: onTryAgain)
         case .ready:
-            if let drawing {
+            if let drawing = one.drawing {
                 PeopleChartView(
-                    drawing: drawing, talking: talk.flatMap { entry in selected.map { ChartTalking(entry: entry, org: $0) } }, screenLinks: screenLinks,
-                    org: selected, onToggleFold: onToggleFold, onFoldAll: onFoldAll,
-                    onFocus: onGo.flatMap { go in selected.map { org in { go(ChartTarget(org: org, focus: .unit($0))) } } }
+                    drawing: drawing, talking: talk.flatMap { entry in org.map { ChartTalking(entry: entry, org: $0) } }, screenLinks: screenLinks,
+                    org: org, onToggleFold: onToggleFold, onFoldAll: onFoldAll,
+                    onFocus: onGo.flatMap { go in org.map { org in { go(ChartTarget(org: org, focus: .unit($0))) } } }
                 )
             }
         case .unavailable, nil: EmptyView()

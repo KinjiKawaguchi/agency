@@ -40,6 +40,12 @@ enum TeamReader {
     /// `org/team`, the key a team is known by across orgs.
     static func key(org: String, team: String) -> String { "\(org)/\(team)" }
 
+    /// What a team is called on the screens: the account's own list of teams names it (`TeamRef.label`, which is the unit's label in an org written in units); where that list
+    /// has no name, the name its runtime reports; its id last. A runtime may report the id for a unit that has a label, and the id is not what the owner calls it.
+    static func name(of team: TeamRef, reported: String) -> String {
+        [team.label, reported].first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? team.id
+    }
+
     /// A team whose view is not ready is asked again (`retry`) while the others are shown; only a read that
     /// keeps failing is handed over as a failure.
     @MainActor
@@ -52,8 +58,10 @@ enum TeamReader {
                 for team in org.teams {
                     let key = key(org: org.id, team: team.id)
                     group.addTask {
-                        do { return (key, .success(try await retry.run { try await source.teamSnapshot(org: org.id, team: team.id) })) }
-                        catch { return (key, .failure(error)) }
+                        do {
+                            let snapshot = try await retry.run { try await source.teamSnapshot(org: org.id, team: team.id) }
+                            return (key, .success(snapshot.labeled(name(of: team, reported: snapshot.view.label))))
+                        } catch { return (key, .failure(error)) }
                     }
                 }
             }

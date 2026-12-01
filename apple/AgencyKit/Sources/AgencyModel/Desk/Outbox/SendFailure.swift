@@ -17,10 +17,15 @@ public enum SendFailure: Equatable, Sendable {
         switch error {
         case NodeError.sessionExpired, NodeError.notSignedIn:
             // The Access sign-in ended: the gate answers with a redirect, which the client reads as `sessionExpired`. A 401 from the node is
-            // not this: on an envelope it says the signing device is not (or no longer) the account's, which sending again will not change.
+            // not this, but for the node's sentence to sign in again (below): on an envelope it says the signing device is not (or no longer) the
+            // account's, which sending again will not change.
             return .signInEnded
         case NodeError.unreadable:
             return .taken
+        case NodeError.http(status: 401, message: NodeClient.signInAgainMessage):
+            // The node cannot check the token the app holds (its provider's key is not one it has): the same sign-in that ended, whatever the route. The client has already run
+            // the sign-in and sent the envelope once more; when this still comes, the decision waits for the sign-in and is sent after it, and is never dropped.
+            return .signInEnded
         case NodeError.busy(let status, let message, let wait):
             return .retry(reason: message ?? "HTTP \(status)", after: wait)
         case NodeError.http(let status, let message):
