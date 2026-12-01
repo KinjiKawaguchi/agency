@@ -33,6 +33,9 @@ impl Default for Schedule {
     }
 }
 
+/// How often the agent messages still queued are told again (agency#1373): each lives an hour.
+const RETELL_EVERY: Duration = Duration::from_secs(30);
+
 /// How often the decision record is pruned, after the pass at the start.
 const AUDIT_PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
 
@@ -45,6 +48,7 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     every(schedule.replicas, node.clone(), logger.clone(), replicas);
     every(schedule.push, node.clone(), logger.clone(), push);
     every(AUDIT_PRUNE_EVERY, node.clone(), logger.clone(), prune_audit);
+    every(RETELL_EVERY, node.clone(), logger.clone(), retell);
     crate::conversation_reads::start(node.clone(), logger.clone());
     tokio::spawn(async move {
         loop {
@@ -113,6 +117,15 @@ async fn push(node: Arc<Node>, logger: Logger) {
 async fn outbox(node: Arc<Node>, logger: Logger) {
     if let Err(error) = deliver_due(&node).await {
         logger.warn("outbox", &format!("retrying the outbox failed: {error}"));
+    }
+}
+
+async fn retell(node: Arc<Node>, logger: Logger) {
+    if let Err(error) = agency_core::agent_messages::retell_due(&node).await {
+        logger.warn(
+            "agent-messages",
+            &format!("telling queued agent messages again failed: {error}"),
+        );
     }
 }
 

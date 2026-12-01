@@ -59,12 +59,20 @@ pub async fn send(node: &Node, org: &Id, outgoing: Outgoing) -> Result<Sent> {
     };
     message.validate().map_err(Error::bad_request)?;
     keep(node, &message).await?;
-    let answer = if node.runs_here(org, &message.team) {
-        take::take(node, message.clone()).await
-    } else {
-        notify(node, &place.node, &message).await
-    };
+    let answer = deliver(node, &place.node, &message).await;
     settle(node, &message, answer).await
+}
+
+/// Hands it to the addressee's team: at once when that team runs here, by a notice to `origin` otherwise.
+pub(super) async fn deliver(
+    node: &Node,
+    origin: &str,
+    message: &MessageFromAgent,
+) -> Result<Accepted> {
+    if node.runs_here(&message.org, &message.team) {
+        return take::take(node, message.clone()).await;
+    }
+    notify(node, origin, message).await
 }
 
 /// Keeps it as `queued`, within the sender's rate.
@@ -101,47 +109,73 @@ async fn keep(node: &Node, message: &MessageFromAgent) -> Result<()> {
 }
 
 /// Tells the addressee's team's node, at the address the org definition gives its team, with a POST signed as a read.
-async fn notify(node: &Node, origin: &str, message: &MessageFromAgent) -> Result<Accepted> {
+pub(super) async fn notify(
+    node: &Node,
+    origin: &str,
+    message: &MessageFromAgent,
+) -> Result<Accepted> {
     let path = routes::agent_notice(&message.org, &message.team, &message.from_team, &message.id);
     let auth = sign_request_for_peer(node, &message.org, origin, "POST", &path);
     match node.peers().post_agent_notice(origin, &path, &auth).await {
         Ok(()) => Ok(Accepted::Applied),
-        Err(PeerError::Status { status, message }) if is_refusal(status) => {
-            Err(Error::new(refusal_kind(status), message))
-        }
-        Err(error) => Err(Error::new(
+        Err(PeerError::Status { status, .. }) => Err(refusal_of(status, message)),
+        Err(_) => Err(Error::new(
             ErrorKind::Unavailable,
-            format!("the node of the addressee's team cannot take it now: {error}"),
+            "the node of the addressee's team cannot be reached now",
         )),
     }
 }
 
-/// A status the addressee's node gives a message it will not take however often it is sent.
-fn is_refusal(status: u16) -> bool {
-    matches!(status, 400 | 403 | 404 | 409 | 429)
-}
-
-fn refusal_kind(status: u16) -> ErrorKind {
+/// What the agent and the sent log are told of the addressee's node's answer: this node's own words by the status,
+/// never that node's text. A 429 (the addressee took its share of the hour) and any status that is not a refusal
+/// leave the message queued, and it is told again.
+fn refusal_of(status: u16, message: &MessageFromAgent) -> Error {
+    let team = &message.team;
     match status {
-        400 => ErrorKind::BadRequest,
-        403 => ErrorKind::Forbidden,
-        404 => ErrorKind::NotFound,
-        409 => ErrorKind::Conflict,
-        _ => ErrorKind::TooMany,
+        400 => Error::bad_request(format!(
+            "the node of team {team} refused the agent message as malformed"
+        )),
+        403 | 409 => Error::new(
+            ErrorKind::Forbidden,
+            format!("the node of team {team} refused the agent message"),
+        ),
+        404 => Error::not_found(format!(
+            "team {team} has no agent {} that takes agent messages",
+            message.to
+        )),
+        _ => Error::new(
+            ErrorKind::Unavailable,
+            format!("the node of team {team} cannot take the agent message now"),
+        ),
     }
 }
 
 /// Writes down what became of it, and answers the agent.
-async fn settle(node: &Node, message: &MessageFromAgent, answer: Result<Accepted>) -> Result<Sent> {
+pub(super) async fn settle(
+    node: &Node,
+    message: &MessageFromAgent,
+    answer: Result<Accepted>,
+) -> Result<Sent> {
     let (state, reason, outcome) = match answer {
         Ok(_) => (SentState::Taken, None, Ok(Sent::Taken(message.id.clone()))),
-        Err(error) if error.kind == ErrorKind::Unavailable => (
+        Err(error) if is_retold(&error) => (
             SentState::Queued,
             None,
             Ok(Sent::Queued(message.id.clone())),
         ),
         Err(error) => (SentState::Refused, Some(error.message.clone()), Err(error)),
     };
+    set_state(node, message, state, reason).await?;
+    outcome
+}
+
+/// Sets the state of the kept record of `message`.
+pub(super) async fn set_state(
+    node: &Node,
+    message: &MessageFromAgent,
+    state: SentState,
+    reason: Option<String>,
+) -> Result<()> {
     let _guard = node.write_lock().lock().await;
     let records: Vec<SentRecord> = node
         .store()
@@ -159,6 +193,11 @@ async fn settle(node: &Node, message: &MessageFromAgent, answer: Result<Accepted
         })
         .collect();
     node.store()
-        .save_agent_messages_sent(&message.org, &records)?;
-    outcome
+        .save_agent_messages_sent(&message.org, &records)
+}
+
+/// A failure after which the message stays queued and is told again: the addressee's node cannot take it now, or the
+/// addressee took its share of the hour from this team.
+pub(super) fn is_retold(error: &Error) -> bool {
+    matches!(error.kind, ErrorKind::Unavailable | ErrorKind::TooMany)
 }

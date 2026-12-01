@@ -3,7 +3,7 @@
 //! the sender's team is another team of the org; that its id was not taken before; the message as the node the org
 //! definition places the sender's team on gives it back, and its freshness; that the runtime offers the addressee;
 //! and the addressee's rate. Only then is the runtime given its words.
-use super::{is_kept, is_within, TakenRecord, TAKEN_PER_HOUR};
+use super::{is_kept, is_within, TakenRecord, TAKEN_PER_TEAM_PER_HOUR};
 use crate::config::HostedTeam;
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
@@ -134,14 +134,15 @@ async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<bool> {
     let recent = kept
         .iter()
         .filter(|record| record.to == message.to)
+        .filter(|record| record.from_team == message.from_team)
         .filter(|record| is_within(&record.taken_at, now, Duration::hours(1)))
         .count();
-    if recent >= TAKEN_PER_HOUR {
+    if recent >= TAKEN_PER_TEAM_PER_HOUR {
         return Err(Error::new(
             ErrorKind::TooMany,
             format!(
-                "{} took {TAKEN_PER_HOUR} agent messages in the last hour",
-                message.to
+                "{} took {TAKEN_PER_TEAM_PER_HOUR} agent messages from team {} in the last hour",
+                message.to, message.from_team
             ),
         ));
     }

@@ -9,18 +9,21 @@ use agency_proto::message::REPLAY_WINDOW_SECONDS;
 use agency_proto::{EnvelopeId, Id};
 use serde::{Deserialize, Serialize};
 
+mod retell;
 mod send;
 mod serve;
 mod take;
 
+pub use retell::{retell_due, Retold};
 pub use send::{send, Outgoing, Sent};
 pub use serve::read_back;
 pub use take::accept_notice;
 
 /// The most agent messages one agent of a team writes in 10 minutes. One beyond is refused (429).
 pub const SENT_PER_TEN_MINUTES: usize = 30;
-/// The most agent messages one agent takes in an hour, from all senders. One beyond is refused (429).
-pub const TAKEN_PER_HOUR: usize = 60;
+/// The most agent messages one agent takes in an hour from the agents of one team, so that no team can use up what
+/// another may write to it. One beyond is refused (429); the sender's node keeps it queued and tells it again.
+pub const TAKEN_PER_TEAM_PER_HOUR: usize = 30;
 
 /// An agent message an agent of a team on this node wrote, and what became of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,12 +39,14 @@ pub struct SentRecord {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SentState {
-    /// The addressee's node has not taken it yet.
+    /// The addressee's node has not taken it yet; it is told again until it expires.
     Queued,
     /// The addressee's node took it and handed it to its runtime.
     Taken,
     /// The addressee's node refused it, and it is not sent again.
     Refused,
+    /// It was not taken within its hour, and is not sent again.
+    Expired,
 }
 
 /// An agent message this node took for an agent of one of its teams. Its text is not kept here: the runtime has it.

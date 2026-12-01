@@ -98,7 +98,9 @@ async fn the_six_tools_are_listed_each_saying_when_to_use_it() {
             "reply",
             "directory",
             "close_request",
-            "talk_reply"
+            "talk_reply",
+            "message_agent",
+            "my_messages"
         ]
     );
     for tool in tools {

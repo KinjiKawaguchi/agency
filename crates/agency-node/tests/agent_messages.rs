@@ -5,40 +5,19 @@ mod common;
 
 use agency_core::agent_messages::{
     read_back, send, Outgoing, Sent, SentRecord, SentState, TakenRecord, SENT_PER_TEN_MINUTES,
-    TAKEN_PER_HOUR,
+    TAKEN_PER_TEAM_PER_HOUR,
 };
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::error::ErrorKind;
-use agency_core::outbox::deliver_due;
 use agency_core::read_auth::sign_request_for_peer;
 use agency_core::routes;
 use agency_proto::agent_message::MessageFromAgent;
 use agency_proto::EnvelopeId;
-use common::talk::{agent, place_web_at, ready, Memory};
-use common::{id, joined, memory_runtime, node, Running};
+use common::talk::{agent, place_web_at, ready, two_teams};
+use common::{id, memory_runtime, node, Running};
 use reqwest::StatusCode;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
-
-/// Alice's node runs `app`, whose runtime offers `author`; bob's runs `web`, whose runtime offers `reviewer`.
-async fn two_nodes() -> (Running, Memory, Running, Memory) {
-    let (alice, app, _) = ready().await;
-    let (runtime, web) = memory_runtime();
-    let bob = joined(&alice, node("bob", runtime).await).await;
-    bob.node
-        .update_config(|config| {
-            let command = RuntimeCommand::of(vec!["/nonexistent".into()]);
-            config
-                .teams
-                .push(HostedTeam::new(id("acme"), id("web"), id("alice"), command));
-        })
-        .unwrap();
-    place_web_at(&alice, &bob.url());
-    deliver_due(&alice.node).await.unwrap();
-    app.lock().unwrap().people = vec![agent("author")];
-    web.lock().unwrap().people = vec![agent("reviewer")];
-    (alice, app, bob, web)
-}
 
 fn review(text: &str) -> Outgoing {
     Outgoing {
@@ -114,7 +93,7 @@ fn sent_state(bob: &Running, message: &EnvelopeId) -> SentState {
 
 #[tokio::test]
 async fn a_reviewer_on_one_node_reaches_the_author_on_another() {
-    let (alice, app, bob, _) = two_nodes().await;
+    let (alice, app, bob, _) = two_teams().await;
     let sent = send(
         &bob.node,
         &id("acme"),
@@ -162,7 +141,7 @@ async fn a_reviewer_on_one_node_reaches_the_author_on_another() {
 
 #[tokio::test]
 async fn the_author_answers_the_same_way_naming_the_message() {
-    let (alice, _, bob, web) = two_nodes().await;
+    let (alice, _, bob, web) = two_teams().await;
     let Sent::Taken(asked) = send(&bob.node, &id("acme"), review("Can you fix it?"))
         .await
         .unwrap()
@@ -189,7 +168,7 @@ async fn the_author_answers_the_same_way_naming_the_message() {
 
 #[tokio::test]
 async fn a_notice_is_taken_only_for_what_the_senders_team_node_gives_back() {
-    let (alice, app, bob, _) = two_nodes().await;
+    let (alice, app, bob, _) = two_teams().await;
     let now = bob.node.now_text();
     let kept = kept_on(&bob, "app", &now, 7);
     // Told by a member whose node does not run web, of an id bob's node never wrote: alice reads it back from web's
@@ -225,7 +204,7 @@ async fn a_notice_is_taken_only_for_what_the_senders_team_node_gives_back() {
 
 #[tokio::test]
 async fn a_message_written_to_another_team_is_not_taken_by_this_one() {
-    let (alice, app, bob, _) = two_nodes().await;
+    let (alice, app, bob, _) = two_teams().await;
     let now = bob.node.now_text();
     let elsewhere = kept_on(&bob, "ops", &now, 8);
     let (status, said) = notice(&bob, &alice, "web", &elsewhere.id).await;
@@ -235,7 +214,7 @@ async fn a_message_written_to_another_team_is_not_taken_by_this_one() {
 
 #[tokio::test]
 async fn an_unsigned_or_strangers_notice_is_the_404_of_every_route() {
-    let (alice, app, bob, _) = two_nodes().await;
+    let (alice, app, bob, _) = two_teams().await;
     let now = bob.node.now_text();
     let kept = kept_on(&bob, "app", &now, 10);
     let path = routes::agent_notice(&id("acme"), &id("app"), &id("web"), &kept.id);
@@ -256,7 +235,7 @@ async fn an_unsigned_or_strangers_notice_is_the_404_of_every_route() {
 
 #[tokio::test]
 async fn the_sender_gives_back_only_a_fresh_message_it_still_waits_on() {
-    let (alice, _, bob, _) = two_nodes().await;
+    let (alice, _, bob, _) = two_teams().await;
     let fresh = kept_on(&bob, "app", &bob.node.now_text(), 11);
     let old = agency_proto::clock::format(bob.node.now() - agency_proto::clock::Duration::hours(2));
     let stale = kept_on(&bob, "app", &old, 12);
@@ -297,22 +276,30 @@ async fn the_sender_gives_back_only_a_fresh_message_it_still_waits_on() {
 
 #[tokio::test]
 async fn an_agent_the_runtime_does_not_offer_or_a_harness_without_the_op_refuses_it() {
-    let (alice, app, bob, _) = two_nodes().await;
+    let (alice, app, bob, _) = two_teams().await;
     let nobody = Outgoing {
         to: "nobody".into(),
         ..review("hi")
     };
     let refused = send(&bob.node, &id("acme"), nobody).await.unwrap_err();
-    assert_eq!(refused.kind, ErrorKind::NotFound, "{}", refused.message);
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        (
+            ErrorKind::NotFound,
+            "team app has no agent nobody that takes agent messages"
+        )
+    );
     app.lock().unwrap().takes_no_agent_ops = true;
     let refused = send(&bob.node, &id("acme"), review("hi"))
         .await
         .unwrap_err();
-    assert_eq!(refused.kind, ErrorKind::NotFound);
-    assert!(
-        refused.message.contains("takes no agent messages"),
-        "{}",
-        refused.message
+    // The sender's node says it in its own words, never in the addressee's node's.
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        (
+            ErrorKind::NotFound,
+            "team app has no agent author that takes agent messages"
+        )
     );
     let kept = bob.node.store().agent_messages_sent(&id("acme"));
     assert!(kept.iter().all(|record| record.state == SentState::Refused));
@@ -331,7 +318,7 @@ async fn an_agent_the_runtime_does_not_offer_or_a_harness_without_the_op_refuses
 
 #[tokio::test]
 async fn an_agent_of_the_same_team_is_written_to_through_its_harness() {
-    let (_, _, bob, _) = two_nodes().await;
+    let (_, _, bob, _) = two_teams().await;
     let own = Outgoing {
         team: id("web"),
         to: "reviewer".into(),
@@ -343,7 +330,9 @@ async fn an_agent_of_the_same_team_is_written_to_through_its_harness() {
 
 #[tokio::test]
 async fn a_sender_writes_at_most_its_rate_in_ten_minutes() {
-    let (alice, app, bob, _) = two_nodes().await;
+    let (alice, app, bob, _) = two_teams().await;
+    // A second agent of app, so that what follows the first 30 is not held back by author's share from web.
+    app.lock().unwrap().people = vec![agent("author"), agent("editor")];
     for n in 0..SENT_PER_TEN_MINUTES {
         let sent = send(&bob.node, &id("acme"), review(&format!("finding {n}"))).await;
         assert!(matches!(sent, Ok(Sent::Taken(_))), "{n}: {sent:?}");
@@ -354,6 +343,7 @@ async fn a_sender_writes_at_most_its_rate_in_ten_minutes() {
     assert_eq!(refused.kind, ErrorKind::TooMany);
     let other = Outgoing {
         from: "lead".into(),
+        to: "editor".into(),
         ..review("another agent of web")
     };
     assert!(matches!(
@@ -365,8 +355,12 @@ async fn a_sender_writes_at_most_its_rate_in_ten_minutes() {
             .clock
             .advance(agency_proto::clock::Duration::minutes(10));
     }
+    let later = Outgoing {
+        to: "editor".into(),
+        ..review("later")
+    };
     assert!(matches!(
-        send(&bob.node, &id("acme"), review("later")).await,
+        send(&bob.node, &id("acme"), later).await,
         Ok(Sent::Taken(_))
     ));
     assert_eq!(
@@ -376,39 +370,35 @@ async fn a_sender_writes_at_most_its_rate_in_ten_minutes() {
 }
 
 #[tokio::test]
-async fn an_addressee_takes_at_most_its_rate_in_an_hour() {
-    let (alice, app, bob, _) = two_nodes().await;
-    let now = alice.node.now_text();
-    let full: Vec<TakenRecord> = (0..TAKEN_PER_HOUR)
-        .map(|n| TakenRecord {
-            id: EnvelopeId::from_bytes([u8::try_from(n).unwrap() + 100; 16]),
-            taken_at: now.clone(),
-            from_team: id("web"),
-            from: format!("agent-{n}"),
-            to: "author".into(),
-            is_refused: false,
-        })
-        .collect();
+async fn an_addressee_takes_at_most_its_share_from_one_team_and_the_rest_waits() {
+    let (alice, app, bob, _) = two_teams().await;
+    let full = taken_for(
+        "web",
+        "author",
+        &alice.node.now_text(),
+        TAKEN_PER_TEAM_PER_HOUR,
+    );
     alice
         .node
         .store()
         .save_agent_messages_taken(&id("acme"), &id("app"), &full)
         .unwrap();
-    let refused = send(&bob.node, &id("acme"), review("hi"))
-        .await
-        .unwrap_err();
-    assert_eq!(refused.kind, ErrorKind::TooMany, "{}", refused.message);
+    let sent = send(&bob.node, &id("acme"), review("hi")).await.unwrap();
+    let Sent::Queued(message) = sent else {
+        panic!("queued, to be told again: {sent:?}")
+    };
+    assert_eq!(sent_state(&bob, &message), SentState::Queued);
     assert!(app.lock().unwrap().agent_messages.is_empty());
     let taken = alice
         .node
         .store()
         .agent_messages_taken(&id("acme"), &id("app"));
-    assert_eq!(taken.len(), TAKEN_PER_HOUR);
+    assert_eq!(taken.len(), TAKEN_PER_TEAM_PER_HOUR);
 }
 
 #[tokio::test]
 async fn a_message_the_senders_node_dates_ahead_is_refused_whatever_it_serves() {
-    let (alice, app, bob, _) = two_nodes().await;
+    let (alice, app, bob, _) = two_teams().await;
     // A node may serve what it likes under its own team: a time two hours ahead would make a message live three.
     let ahead =
         agency_proto::clock::format(bob.node.now() + agency_proto::clock::Duration::hours(2));
@@ -420,7 +410,7 @@ async fn a_message_the_senders_node_dates_ahead_is_refused_whatever_it_serves() 
 
 #[tokio::test]
 async fn a_notice_told_again_after_the_message_was_taken_is_a_duplicate() {
-    let (alice, app, bob, _) = two_nodes().await;
+    let (alice, app, bob, _) = two_teams().await;
     let Sent::Taken(message) = send(&bob.node, &id("acme"), review("hi")).await.unwrap() else {
         panic!("taken")
     };
@@ -455,6 +445,20 @@ async fn a_message_read_back_that_differs_from_the_notice_in_one_field_is_refuse
     let named = EnvelopeId::from_bytes([21; 16]);
     let (alice, app, _) = ready().await;
     app.lock().unwrap().people = vec![agent("author")];
+    // Alice's node also runs a team `app` of another org, with the same runtime: a message of that org taken here
+    // would reach it, so a missing org check shows as a message handed over, not only as another status.
+    alice
+        .node
+        .update_config(|config| {
+            let command = RuntimeCommand::of(vec!["/nonexistent".into()]);
+            config.teams.push(HostedTeam::new(
+                id("other"),
+                id("app"),
+                id("alice"),
+                command,
+            ));
+        })
+        .unwrap();
     let (url, serves) = serving().await;
     place_web_at(&alice, &url);
     let exact = MessageFromAgent {
@@ -502,7 +506,14 @@ async fn a_message_read_back_that_differs_from_the_notice_in_one_field_is_refuse
         *serves.lock().unwrap() = serde_json::to_string(&served).unwrap();
         tick(&[&alice]);
         let (status, said) = notice(&alice, &alice, "web", &named).await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "{field}: {said}");
+        assert_eq!(
+            (status, said["error"].as_str()),
+            (
+                StatusCode::BAD_REQUEST,
+                Some("the agent message the sender's node gave back is not the one named")
+            ),
+            "{field}"
+        );
         assert!(app.lock().unwrap().agent_messages.is_empty(), "{field}");
         assert!(!alice.node.store().is_message_taken(&named), "{field}");
     }
@@ -516,7 +527,7 @@ async fn a_message_read_back_that_differs_from_the_notice_in_one_field_is_refuse
 
 #[tokio::test]
 async fn a_runtime_that_cannot_take_it_now_lets_the_id_go_so_a_new_notice_is_taken() {
-    let (alice, app, bob, _) = two_nodes().await;
+    let (alice, app, bob, _) = two_teams().await;
     app.lock().unwrap().refuses_agent_op = Some(agency_proto::runtime::RuntimeError {
         status: 503,
         message: "busy".into(),
@@ -544,13 +555,13 @@ async fn a_runtime_that_cannot_take_it_now_lets_the_id_go_so_a_new_notice_is_tak
     );
 }
 
-/// `n` agent messages alice's node took for `to` at `taken_at`, from distinct senders of web.
-fn taken_for(to: &str, taken_at: &str, n: usize) -> Vec<TakenRecord> {
+/// `n` agent messages alice's node took for `to` at `taken_at`, from distinct senders of `from_team`.
+fn taken_for(from_team: &str, to: &str, taken_at: &str, n: usize) -> Vec<TakenRecord> {
     (0..n)
         .map(|k| TakenRecord {
             id: EnvelopeId::from_bytes([u8::try_from(k).unwrap() + 100; 16]),
             taken_at: taken_at.into(),
-            from_team: id("web"),
+            from_team: id(from_team),
             from: format!("agent-{k}"),
             to: to.into(),
             is_refused: false,
@@ -559,14 +570,30 @@ fn taken_for(to: &str, taken_at: &str, n: usize) -> Vec<TakenRecord> {
 }
 
 #[tokio::test]
-async fn the_addressees_rate_counts_its_own_messages_of_the_last_hour_only() {
-    let (alice, app, bob, _) = two_nodes().await;
+async fn the_addressees_rate_counts_its_own_messages_from_the_team_of_the_last_hour_only() {
+    let (alice, app, bob, _) = two_teams().await;
     let now = alice.node.now();
     let an_hour_and_two_minutes_ago =
         agency_proto::clock::format(now - agency_proto::clock::Duration::minutes(62));
     let kept = [
-        taken_for("lead", &alice.node.now_text(), TAKEN_PER_HOUR),
-        taken_for("author", &an_hour_and_two_minutes_ago, TAKEN_PER_HOUR),
+        taken_for(
+            "web",
+            "lead",
+            &alice.node.now_text(),
+            TAKEN_PER_TEAM_PER_HOUR,
+        ),
+        taken_for(
+            "web",
+            "author",
+            &an_hour_and_two_minutes_ago,
+            TAKEN_PER_TEAM_PER_HOUR,
+        ),
+        taken_for(
+            "ops",
+            "author",
+            &alice.node.now_text(),
+            TAKEN_PER_TEAM_PER_HOUR,
+        ),
     ]
     .concat();
     alice
@@ -582,7 +609,7 @@ async fn the_addressees_rate_counts_its_own_messages_of_the_last_hour_only() {
 #[tokio::test]
 async fn the_senders_rate_is_its_own_teams_and_a_team_elsewhere_sends_nothing() {
     // Alice's node is kept running: `_` would drop it before bob's node tells it.
-    let (_alice, app, bob, _) = two_nodes().await;
+    let (_alice, app, bob, _) = two_teams().await;
     let now = bob.node.now_text();
     let of_another_team: Vec<SentRecord> = (0..SENT_PER_TEN_MINUTES)
         .map(|k| SentRecord {
@@ -628,7 +655,7 @@ async fn the_senders_rate_is_its_own_teams_and_a_team_elsewhere_sends_nothing() 
 
 #[tokio::test]
 async fn the_sender_gives_back_only_what_a_team_it_runs_wrote() {
-    let (alice, _, bob, _) = two_nodes().await;
+    let (alice, _, bob, _) = two_teams().await;
     // A message of ops, a team bob's node does not run (it left, say), still in the log.
     let mut of_ops = kept_on(&bob, "app", &bob.node.now_text(), 30);
     of_ops.from_team = id("ops");
