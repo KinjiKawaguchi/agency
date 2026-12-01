@@ -67,8 +67,10 @@ impl InboxView {
     }
 
     fn heading(&self, cx: &mut Context<Self>) -> Div {
+        // Longer translated actions move below the title instead of leaving the list column.
         div()
             .flex()
+            .flex_wrap()
             .items_center()
             .justify_between()
             .gap_2()
@@ -80,6 +82,7 @@ impl InboxView {
             )
             .child(
                 div()
+                    .debug_selector(|| "heading-actions".into())
                     .flex()
                     .gap_1()
                     .child(
@@ -178,6 +181,7 @@ impl Render for InboxView {
             .when(wide || !show_detail, |el| {
                 el.child(
                     div()
+                        .debug_selector(|| "list-column".into())
                         .h_full()
                         .min_w_0()
                         .when(wide, |el| {

@@ -124,6 +124,19 @@ fn japanese_failed_read_renders_retry_region_instead_of_empty(cx: &mut TestAppCo
     assert!(cx.debug_bounds("empty").is_none());
 }
 
+#[gpui::test]
+fn japanese_heading_actions_stay_inside_the_list_column(cx: &mut TestAppContext) {
+    let state = Inbox::new(ReadState::Ready(requests()));
+    let (_, cx) = setup_in(cx, state, Words::Japanese);
+    let column = cx
+        .debug_bounds("list-column")
+        .expect("list column rendered");
+    let actions = cx
+        .debug_bounds("heading-actions")
+        .expect("heading actions rendered");
+    assert!(actions.right() <= column.right());
+}
+
 fn assert_rows_hold_their_content(cx: &mut VisualTestContext) {
     for (id, content_id) in [
         ("request-0", "row-content-request-0"),

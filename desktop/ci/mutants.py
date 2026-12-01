@@ -51,6 +51,9 @@ run_case(("row-layout", "ui/grouped_list.rs",
           "gpui_component::Selectable::selected(Button::new(SharedString::from(id.clone())), self.state.selected.as_ref() == Some(&id))",
           "row_content_stays_inside_its_clickable_bounds"), "inbox-prototype")
 
+run_case(("heading-wrap", "ui/mod.rs", "            .flex_wrap()\n            .items_center()\n            .justify_between()",
+          "            .items_center()\n            .justify_between()",
+          "japanese_heading_actions_stay_inside_the_list_column"), "inbox-prototype")
 run_case(("japanese-failure", "labels.rs",
           'Self::Japanese => "リクエストを読み込めませんでした",',
           'Self::Japanese => "リクエストはありません",',
