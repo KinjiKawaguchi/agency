@@ -5,6 +5,11 @@ on:
     paths:
       - '.github/workflows/android-inbox.yml'
       - 'android/**'
+      - 'crates/agency-proto/**'
+      - 'crates/agency-client-protocol/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'testdata/vectors.json'
       - 'testdata/client/**'
       - 'testdata/label-hidden-chars.json'
       - 'web/src/i18n/en/inbox.ts'
@@ -18,6 +23,11 @@ on:
     paths:
       - '.github/workflows/android-inbox.yml'
       - 'android/**'
+      - 'crates/agency-proto/**'
+      - 'crates/agency-client-protocol/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'testdata/vectors.json'
       - 'testdata/client/**'
       - 'testdata/label-hidden-chars.json'
       - 'web/src/i18n/en/inbox.ts'
@@ -43,9 +53,11 @@ concurrency:
 jobs:
   compose-inbox:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       TZ: UTC
+      CARGO_INCREMENTAL: 0
+      CARGO_BUILD_JOBS: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,6 +65,7 @@ jobs:
       - name: Use disposable build outputs
         run: |
           printf 'ANDROID_OUTPUT_DIR=%s/android-inbox\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'CARGO_TARGET_DIR=%s/android-inbox/cargo\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME" >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -73,12 +86,16 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,x86_64-linux-android
       - name: Install Android compile packages
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
       - name: Check the shared words
         run: node android/tools/inbox-words.mjs
-      - name: Build and test the Compose inbox
-        run: android/gradlew -p android -Pcompose=true :inbox:assembleDebug :inbox:testDebugUnitTest --console=plain
+      - name: Build and test the Compose inbox and app
+        run: android/gradlew -p android -Pcompose=true :inbox:assembleDebug :inbox:testDebugUnitTest :app:testDebugUnitTest --console=plain
       - name: Update preview references for review
         if: github.event_name == 'workflow_dispatch' && inputs.update_references
         run: android/gradlew -p android -Pcompose=true :inbox:updateDebugScreenshotTest --console=plain
@@ -95,3 +112,6 @@ jobs:
             android/inbox/src/screenshotTestDebug/reference/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/inbox/reports/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/inbox/test-results/**
+            ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/reports/**
+            ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/test-results/**
+            ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**

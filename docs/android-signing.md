@@ -129,19 +129,26 @@ Report `hardware` only after checking the actual key. On API 31 and later,
 `SECURITY_LEVEL_STRONGBOX`, and `SECURITY_LEVEL_UNKNOWN_SECURE`. The last value
 counts because Android guarantees at least trusted-environment security, even
 when the caller cannot identify its exact kind. Refuse `SECURITY_LEVEL_SOFTWARE`,
-`SECURITY_LEVEL_UNKNOWN`, and any unrecognized value. Earlier supported releases
-must return true from `isInsideSecureHardware()`.
+`SECURITY_LEVEL_UNKNOWN`, and any unrecognized value. The app requires API 31;
+the inbox library's lower minimum does not authorize a weaker key adapter.
 ([KeyInfo reference](https://developer.android.com/reference/android/security/keystore/KeyInfo#getSecurityLevel()),
 [security levels](https://developer.android.com/reference/android/security/keystore/KeyProperties#SECURITY_LEVEL_UNKNOWN_SECURE))
 
 Also inspect the created key's authentication policy. A decision signer requires
 `isUserAuthenticationRequired()` and authentication for each use, with no reusable
 timeout window. Verify the actual per-use setting through
-`getUserAuthenticationValidityDurationSeconds()` (documented as `-1` for each
-use), plus the permitted authentication types where available; setting builder
-flags without checking the resulting key is insufficient. A key without this
-policy must not become a decision signer.
-([authentication policy](https://developer.android.com/reference/android/security/keystore/KeyInfo#getUserAuthenticationValidityDurationSeconds()))
+`getUserAuthenticationValidityDurationSeconds()`: legacy KeyStore represents an
+absent timeout as `-1`, while KeyStore2 reports `0`. Accept only those explicit
+per-use representations, with authentication required and hardware-enforced;
+reject positive windows and other negative values. The app requests and checks
+strong biometric authentication, without an on-body extension, and requires
+`KeyInfo.isInvalidatedByBiometricEnrollment()` to be true. Adding a biometric
+must invalidate the key; a key invalidated this way is lost and requires explicit
+re-pairing and removal of its old registration. Setting builder flags without
+checking the resulting key is insufficient. A key without this policy must not
+become a decision signer.
+([authentication policy](https://developer.android.com/reference/android/security/keystore/KeyInfo#getUserAuthenticationValidityDurationSeconds()),
+[KeyStore2 metadata](https://android.googlesource.com/platform/frameworks/base/+/android-16.0.0_r1/keystore/java/android/security/keystore2/AndroidKeyStoreSecretKeyFactorySpi.java))
 
 Production enrollment requires confirmed hardware; software signers stay in
 tests. The protocol has `hardware`, `browser` (non-extractable WebCrypto), and

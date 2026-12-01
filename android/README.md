@@ -1,12 +1,14 @@
 # Android client
 
-The Kotlin Client API module reads an admitted home node and checks device
-enrollment. It has no UI or private-key implementation. It provides the API boundary
-for the planned Compose app and hardware key adapter; signing is described in
+The [application host](app/README.md) connects to a development home node, reads
+the native Compose inbox and enrolls a hardware device key. Production Android
+sign-in and decision sending follow separately. The Kotlin Client API module
+provides the HTTP boundary; signing is described in
 [the Android signing note](../docs/android-signing.md).
 
 `client` is a JVM module so its API and pairing tests run on Linux without an
-emulator. `protocol-probe` is a separate build that measures Rust/JNA packaging
+emulator. `protocol` packages the generated Rust bindings for the app.
+`protocol-probe` is a separate build that measures Rust/JNA packaging
 and exercises it on a hosted 16 KB Android runtime.
 
 ## Client boundary
@@ -39,8 +41,8 @@ and exercises it on a hosted 16 KB Android runtime.
 
 ## Checks
 
-Use JDK 17. The wrapper pins Gradle 8.13 and verifies its distribution hash;
-Kotlin is 2.3.21. Build outputs must go to an absolute disposable directory:
+Use JDK 17. The wrapper pins Gradle 8.14.8 and verifies its distribution hash;
+Kotlin is 2.4.21. Build outputs must go to an absolute disposable directory:
 
 ```sh
 export ANDROID_OUTPUT_DIR="$(mktemp -d)"
@@ -65,8 +67,8 @@ have explicit states. Opening a request acknowledges new team replies.
 
 `InboxScreen` takes immutable read and list state. `InboxRoute` reads a `NodeClient`
 on the I/O dispatcher and reports selection to its caller. Wrap either in
-`InboxTheme`. The application host, enrollment and sending actions follow
-separately; this module does not sign or send decisions.
+`InboxTheme`. The application host owns enrollment; this screen module does not sign or send
+decisions.
 
 `InboxSnapshot.requestItem(RequestKey)` resolves a selected request with the node's
 `mine`, `viewer`, people and read source. `InboxItemScreen` draws its title, decide
@@ -110,10 +112,10 @@ node android/tools/inbox-words.mjs
 node android/tools/inbox-words.mjs --write
 ```
 
-Opt in to Android tasks with `-Pcompose=true`, JDK 17 and SDK 36:
+All modules are included with JDK 17 and SDK 36:
 
 ```sh
-android/gradlew -p android -Pcompose=true :inbox:testDebugUnitTest
+android/gradlew -p android :inbox:testDebugUnitTest
 ```
 
 The unit tests include host-side Compose interactions with Robolectric. Its pinned

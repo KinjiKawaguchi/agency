@@ -1,0 +1,26 @@
+<resources>
+    <string name="setup_prompt">Enter your home node address.</string>
+    <string name="home_address">Home node address</string>
+    <string name="connect">Connect</string>
+    <string name="connecting">Connecting…</string>
+    <string name="change_node">Change home node</string>
+    <string name="read_again">Read again</string>
+    <string name="back_to_inbox">Back to inbox</string>
+    <string name="root_sign_here">To sign them together, run this on the root key’s node:</string>
+    <string name="device_label">Android app</string>
+    <string name="pairing_checking">Checking this device…</string>
+    <string name="pairing_prompt">Add this device to sign decisions.</string>
+    <string name="add_device">Add this device</string>
+    <string name="pairing_waiting">Waiting for device approval</string>
+    <string name="pairing_compare">Compare this code with the device request on your home node. Approve it from an existing device, or add your first device at the node.</string>
+    <string name="pairing_ready">This device is approved for this org.</string>
+    <string name="problem_address">Enter a home node address with no path, query or credentials.</string>
+    <string name="problem_sign_in">Sign-in is not available for this node yet.</string>
+    <string name="problem_connection">The home node could not be read. Check the connection and try again.</string>
+    <string name="problem_update_app">Update the app to connect to this node.</string>
+    <string name="problem_update_node">Update the home node to continue.</string>
+    <string name="problem_hardware">A hardware device key with authentication for each use is unavailable. You can still read the inbox.</string>
+    <string name="problem_enrollment">The device request did not match this device. Do not approve it.</string>
+    <string name="problem_account">The account or org changed. Connect again.</string>
+    <string name="problem_label">Use 1 to 80 characters for the device label, with no hidden characters.</string>
+</resources>

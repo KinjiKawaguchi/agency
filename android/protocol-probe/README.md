@@ -20,8 +20,16 @@ Kotlin inputs or APK.
 
 Use Linux, JDK 17, Rust stable with the `aarch64-linux-android` and
 `x86_64-linux-android` targets, and an Android SDK with API 36, Build Tools 36.0.0
-and NDK 28.2.13676358. The Gradle wrapper pins 8.13 and its distribution checksum.
-AGP 8.13.2, Kotlin 2.3.21, UniFFI 0.33.0 and JNA 5.19.1 are pinned.
+and NDK 28.2.13676358. The Gradle wrapper pins 8.14.8 and its distribution checksum.
+AGP 8.13.2, Kotlin 2.4.21, UniFFI 0.33.0 and JNA 5.19.1 are pinned.
+The probe and application share `android/tools/native_protocol.py` and the
+JNI/reflection retention rules in `android/protocol/consumer-rules.pro`.
+The build checks the optimized DEX for JNA's native class/member descriptors,
+generated function names and runtime structure field-order annotations before
+the hosted Android runtime probe. The rules follow JNA 5.19.1 `native/dispatch.c`,
+`native/callback.c` and `Structure.getFieldOrder()`. A JNA upgrade must review
+those references together with the DEX check. Full-mode R8 must retain annotated
+structure classes as well as their fields and the annotation type.
 
 From this directory, set `ANDROID_HOME`, `JAVA_HOME` and `PROBE_OUTPUT_DIR` to
 the SDK, JDK and a disposable output directory. Then run:

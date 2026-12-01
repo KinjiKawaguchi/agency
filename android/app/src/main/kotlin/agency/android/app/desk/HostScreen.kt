@@ -1,0 +1,69 @@
+package agency.android.app.desk
+
+import agency.android.app.R
+import agency.android.app.admission.SetupScreen
+import agency.android.app.enrollment.PairingCard
+import agency.android.client.inbox.RequestKey
+import agency.android.inbox.*
+import agency.android.inbox.item.*
+import agency.android.inbox.layout.InboxLayoutScreen
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun HostScreen(model: HostModel) {
+    val state by model.state.collectAsState()
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
+        if (state.address == null) SetupScreen(state.busy, state.problem, model::connect)
+        else ConnectedDesk(state, model)
+    }
+}
+
+@Composable
+private fun ConnectedDesk(state: HostState, model: HostModel) {
+    val snapshot = (state.read as? InboxRead.Ready)?.snapshot
+    val words = InboxWords.forLanguage(LocalConfiguration.current.locales[0].language)
+    val entry = snapshot?.entries(words)?.firstOrNull { it.key == state.selected }
+    val item = entry?.request?.let { request ->
+        entry.team?.let { snapshot.requestItem(RequestKey(entry.org, it, request.id)) }
+    }
+    BackHandler(enabled = state.selected != null, onBack = model::back)
+    Column {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = model::disconnect) { Text(stringResource(R.string.change_node)) }
+            TextButton(onClick = model::refresh, enabled = !state.busy) { Text(stringResource(R.string.read_again)) }
+        }
+        if (snapshot != null) PairingCard(state.enrollment, snapshot.me.orgs, state.org, state.busy,
+            model::selectOrg, model::requestDevice, model::refresh)
+        InboxLayoutScreen(hasSelection = entry != null, modifier = Modifier.weight(1f), list = { layout ->
+            InboxScreen(state.read, state.list, model::listChanged, model::refresh, model::open, showExcerpt = layout.isSplit)
+        }, item = { layout ->
+            if (item != null) InboxItemScreen(item, state.drafts[item.key] ?: ItemDraft(item.key), canSend = false,
+                onDraftChange = model::draftChanged, onRespond = {}, onBack = model::back,
+                onTeam = { model.filterTeam(item.key) }, onRetry = model::refresh, layout = layout)
+            else if (entry?.change != null) RootChangeScreen(entry, model::back)
+        })
+    }
+}
+
+@Composable
+internal fun ProblemText(problem: HostProblem) {
+    val message = when (problem) {
+        HostProblem.ADDRESS -> R.string.problem_address
+        HostProblem.SIGN_IN -> R.string.problem_sign_in
+        HostProblem.CONNECTION -> R.string.problem_connection
+        HostProblem.UPDATE_APP -> R.string.problem_update_app
+        HostProblem.UPDATE_NODE -> R.string.problem_update_node
+        HostProblem.HARDWARE -> R.string.problem_hardware
+        HostProblem.ENROLLMENT -> R.string.problem_enrollment
+        HostProblem.ACCOUNT_CHANGED -> R.string.problem_account
+        HostProblem.LABEL -> R.string.problem_label
+    }
+    Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+}

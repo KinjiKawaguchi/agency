@@ -1,0 +1,83 @@
+"""Build generated Kotlin bindings and the two supported Android Rust libraries.
+
+Run inside the project's heavy-build gate. All generated files belong to the
+provided disposable output directory; Cargo respects CARGO_TARGET_DIR.
+"""
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+REPOSITORY = Path(__file__).resolve().parents[2]
+NDK = "28.2.13676358"
+LIBRARY = "libagency_client_protocol.so"
+
+
+def run(command: list[str], env: dict[str, str], log: Path) -> float:
+    started = time.monotonic()
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("w") as stream:
+        result = subprocess.run(command, cwd=REPOSITORY, env=env, stdout=stream,
+                                stderr=subprocess.STDOUT)
+    if result.returncode:
+        print("\n".join(log.read_text().splitlines()[-35:]), flush=True)
+        raise subprocess.CalledProcessError(result.returncode, command)
+    return round(time.monotonic() - started, 2)
+
+
+def environment(output: Path) -> dict[str, str]:
+    env = dict(os.environ)
+    for name, fallback in [("CARGO_HOME", ".cargo"), ("RUSTUP_HOME", ".rustup")]:
+        env[name] = str(Path(env.get(name, Path.home() / fallback)).resolve())
+    env["CARGO_TARGET_DIR"] = str(Path(env.get("CARGO_TARGET_DIR", output / "cargo")).resolve())
+    env["CARGO_BUILD_JOBS"] = "4"
+    env["ANDROID_HOME"] = str(Path(env.get("ANDROID_HOME") or env["ANDROID_SDK_ROOT"]).resolve())
+    return env
+
+
+def build_native(output: Path, env: dict[str, str]) -> dict:
+    target = Path(env["CARGO_TARGET_DIR"])
+    manifest = str(REPOSITORY / "crates/agency-client-protocol/Cargo.toml")
+    cargo = ["cargo", "build", "--locked", "--manifest-path", manifest, "--release"]
+    host_time = run(cargo + ["--lib", "--features", "bindgen", "--bin", "uniffi-bindgen"],
+                    env, output / "logs/rust-host.log")
+    host = output / "host-libs"
+    host.mkdir(exist_ok=True)
+    shutil.copy2(target / "release" / LIBRARY, host / LIBRARY)
+    run([str(target / "release/uniffi-bindgen"), "generate", "--no-format", "--library",
+         str(host / LIBRARY), "--language", "kotlin", "--out-dir", str(output / "generated")],
+        env, output / "logs/bindgen.log")
+    metrics = {"host_and_generator_seconds": host_time}
+    tools = Path(env["ANDROID_HOME"]) / f"ndk/{NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+    for triple, abi in [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86_64")]:
+        linker = str(tools / f"{triple}26-clang")
+        cross = dict(env, CARGO_PROFILE_RELEASE_STRIP="symbols")
+        cross[f"CARGO_TARGET_{triple.upper().replace('-', '_')}_LINKER"] = linker
+        cross[f"CC_{triple.replace('-', '_')}"] = linker
+        cross[f"AR_{triple.replace('-', '_')}"] = str(tools / "llvm-ar")
+        seconds = run(cargo + ["--lib", "--target", triple], cross, output / f"logs/rust-{abi}.log")
+        source = target / triple / "release" / LIBRARY
+        destination = output / "jniLibs" / abi
+        destination.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination / LIBRARY)
+        metrics[abi] = {"seconds": seconds, "bytes": source.stat().st_size}
+    return metrics
+
+
+
+def main() -> None:
+    output = Path(sys.argv[1])
+    if not output.is_absolute():
+        raise ValueError("native output must be an absolute disposable directory")
+    output.mkdir(parents=True, exist_ok=True)
+    metrics = build_native(output, environment(output))
+    (output / "timings-native.json").write_text(json.dumps(metrics, indent=2) + "\n")
+    print(json.dumps(metrics, indent=2), flush=True)
+
+
+if __name__ == "__main__":
+    main()
