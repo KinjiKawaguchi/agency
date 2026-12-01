@@ -68,6 +68,7 @@ impl InboxView {
 
     fn heading(&self, cx: &mut Context<Self>) -> Div {
         // Longer translated actions move below the title instead of leaving the list column.
+        // GPUI's test platform does not measure text, so the Linux captures show this, not a test.
         div()
             .flex()
             .flex_wrap()
@@ -82,7 +83,6 @@ impl InboxView {
             )
             .child(
                 div()
-                    .debug_selector(|| "heading-actions".into())
                     .flex()
                     .gap_1()
                     .child(
@@ -181,7 +181,6 @@ impl Render for InboxView {
             .when(wide || !show_detail, |el| {
                 el.child(
                     div()
-                        .debug_selector(|| "list-column".into())
                         .h_full()
                         .min_w_0()
                         .when(wide, |el| {

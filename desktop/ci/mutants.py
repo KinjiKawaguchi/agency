@@ -51,9 +51,6 @@ run_case(("row-layout", "ui/grouped_list.rs",
           "gpui_component::Selectable::selected(Button::new(SharedString::from(id.clone())), self.state.selected.as_ref() == Some(&id))",
           "row_content_stays_inside_its_clickable_bounds"), "inbox-prototype")
 
-run_case(("heading-wrap", "ui/mod.rs", "            .flex_wrap()\n            .items_center()\n            .justify_between()",
-          "            .items_center()\n            .justify_between()",
-          "japanese_heading_actions_stay_inside_the_list_column"), "inbox-prototype")
 run_case(("result-count", "ui/filter_bar.rs", "ReadState::Ready(rows) if self.state.filters.count() > 0 =>",
           "ReadState::Ready(rows) =>", "result_count_appears_only_while_conditions_apply"), "inbox-prototype")
 run_case(("japanese-failure", "labels.rs",
