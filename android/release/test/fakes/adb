@@ -16,7 +16,7 @@ case "$1" in
   start-server | connect | kill-server) exit 0 ;;
   install) [ "$mode" = installfail ] && { echo "INSTALL_FAILED"; exit 1; }; exit 0 ;;
   logcat)
-    [ "$2" = -c ] && exit 0
+    case " $* " in *" -c "*) case "$*" in *"-b all"*) exit 0 ;; *) echo "adb: logcat -c clears only the default buffers" >> "$FAKE_STATE/partial-clear"; exit 0 ;; esac ;; esac
     case "$mode:$(starts)" in
       logcatfail:* | logcatfail-second:2) echo "adb: logcat unavailable"; exit 1 ;;
       logcatempty:* | logcatempty-second:2) exit 0 ;;
@@ -25,6 +25,7 @@ case "$1" in
     case "$mode:$(starts)" in
       crash:* | crash-second:2) echo "E/AndroidRuntime( 100): FATAL EXCEPTION: main" ;;
       anr:*) echo "E/ActivityManager(  90): ANR in $app" ;;
+      systemfault:*) echo "F/libc    (  568): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x18 in tid 2039 (binder:568_1E), pid 568 (system_server)" ;;
       native:*) echo "F/libc    ( 100): Fatal signal 11 (SIGSEGV)" ;;
     esac
     exit 0 ;;

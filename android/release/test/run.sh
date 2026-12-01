@@ -40,6 +40,7 @@ gate_run() {
 gate_run ok
 expect "a healthy release passes" "$status" 0
 expect "and starts the app twice" "$(cat "$work/state/starts")" 2
+[ ! -e "$work/state/partial-clear" ] || fail "each start clears every log buffer, not only the default ones"
 mentions "it says both starts were fine" "start 2 of 2: ok" "$(cat "$work/out/result.txt")"
 [ -f "$work/out/screens/start-2.png" ] || fail "it keeps a screenshot of each start"
 
@@ -57,6 +58,7 @@ fails crash "crash, an ANR or a native fault"
 fails crash-second "start 2 of 2: the log has a crash"
 fails anr "crash, an ANR or a native fault"
 fails native "crash, an ANR or a native fault"
+fails systemfault "the emulator's own system crashed"
 fails logcatfail "the log could not be collected"
 fails logcatfail-second "start 2 of 2: the log could not be collected"
 fails logcatempty "the log is empty"

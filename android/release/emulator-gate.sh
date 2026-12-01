@@ -110,7 +110,7 @@ component="$(device shell cmd package resolve-activity --brief -c android.intent
 for start in $(seq 1 "$starts"); do
   label="start $start of $starts"
   device shell am force-stop "$app_id" > /dev/null
-  device logcat -c
+  device logcat -b all -c || fail "$label: the log could not be cleared"
   device shell am start -W -n "$component" > "$output/logs/am-start-$start.log" 2>&1 || fail "$label: am start failed (see logs/am-start-$start.log)"
   grep -q '^Status: ok' "$output/logs/am-start-$start.log" || fail "$label: the activity did not report as started (see logs/am-start-$start.log)"
   grep -q '^LaunchState: COLD' "$output/logs/am-start-$start.log" || fail "$label: the start was not a cold start (see logs/am-start-$start.log)"
@@ -119,7 +119,12 @@ for start in $(seq 1 "$starts"); do
   device logcat -d -b all -v brief > "$output/logs/logcat-$start.log" 2>&1 || fail "$label: the log could not be collected (see logs/logcat-$start.log)"
   [[ -s "$output/logs/logcat-$start.log" ]] || fail "$label: the log is empty, so the start was not checked for crashes"
   if grep -E 'FATAL EXCEPTION|ANR in |Fatal signal' "$output/logs/logcat-$start.log" > "$output/logs/faults-$start.log"; then
-    fail "$label: the log has a crash, an ANR or a native fault: $(head -n 1 "$output/logs/faults-$start.log")"
+    first_fault="$(head -n 1 "$output/logs/faults-$start.log")"
+    # Still a failed gate. The name only tells whoever reads it whether to look at the app or to run the gate again.
+    if [[ "$first_fault" == *'(system_server)'* ]]; then
+      fail "$label: the emulator's own system crashed, not necessarily the app (run the gate again, and read logs/logcat-$start.log): $first_fault"
+    fi
+    fail "$label: the log has a crash, an ANR or a native fault: $first_fault"
   fi
   [[ -n "$(device shell pidof "$app_id" | tr -d '\r')" ]] || fail "$label: the app's process is gone after $settle_seconds seconds"
   device shell dumpsys activity activities > "$output/logs/activities-$start.log" 2>&1 || fail "$label: the activity list could not be read (see logs/activities-$start.log)"
