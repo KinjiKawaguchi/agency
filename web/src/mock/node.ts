@@ -146,10 +146,10 @@ const ORG_PATH = /^\/api\/orgs\/([^/]+)$/
 const TEAM_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/(view|envelopes)$/
 const MESSAGES_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/messages$/
 /** What the mock node says about itself: the capabilities it has by its options, as `testdata/about.sample.json` names them. */
-const aboutOf = (listed: readonly string[], options: { prioritize?: boolean; richRequests?: boolean }): About => ({
+const aboutOf = (listed: readonly string[]): About => ({
   node: '0.4.0',
   contracts: { federation: [1], signedText: [1], runtime: [1], clientApi: { current: 1, oldest: 1 } },
-  capabilities: [...listed, ...(options.prioritize === true ? ['prioritize'] : []), ...(options.richRequests === true ? ['richRequests'] : [])],
+  capabilities: [...listed],
 })
 
 const DEVICES_PATH = '/api/devices'
@@ -363,7 +363,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     if (options.guest !== undefined && isRefusedToGuest(url.pathname)) return failure(403, 'Not for a hosted member.')
     if (request.method === 'GET' && url.pathname === '/api/me') return json({ ...me, orgs: me.orgs.map((org): OrgRef => (recoveries[org.id] === undefined ? org : { ...org, recovery: recoveries[org.id] })), ...(rootChanges.length === 0 ? {} : { rootChanges }) })
     if (request.method === 'GET' && url.pathname === '/api/session') return json({ writeToken, now: new Date().toISOString() } satisfies Session)
-    if (request.method === 'GET' && url.pathname === '/api/about') return json(aboutOf(features.capabilities, options))
+    if (request.method === 'GET' && url.pathname === '/api/about') return json(aboutOf(features.capabilities))
     if (request.method === 'GET' && url.pathname === DECISIONS_PATH) {
       if (options.decisionLogFailsWith !== undefined) return failure(options.decisionLogFailsWith, 'The decision log could not be read.')
       const limit = Number(url.searchParams.get('limit') ?? DEFAULT_LIMIT)
