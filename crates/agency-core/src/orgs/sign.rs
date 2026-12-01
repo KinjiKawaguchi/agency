@@ -114,7 +114,7 @@ pub(crate) fn refuse_new_hidden_labels(node: &Node, body: &OrgDefinition) -> Res
         }
     }
     for (what, text) in ask_about_texts(body) {
-        let is_hidden = text.chars().any(agency_proto::org::is_hidden_char);
+        let is_hidden = agency_proto::org::has_hidden(text);
         if !kept_texts.contains(text) && is_hidden {
             return Err(Error::bad_request(format!(
                 "what to ask {what} about has a character that could reorder or hide how it reads"
