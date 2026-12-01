@@ -21,6 +21,9 @@ pub struct Schedule {
     pub replicas: Duration,
     pub push: Duration,
     pub outbox: Duration,
+    /// How often the agent messages still queued are looked at, to be told again when their wait is over
+    /// (agency#1373): each lives an hour.
+    pub agent_messages: Duration,
 }
 
 impl Default for Schedule {
@@ -29,6 +32,7 @@ impl Default for Schedule {
             replicas: Duration::from_secs(30),
             push: Duration::from_secs(30),
             outbox: Duration::from_secs(2),
+            agent_messages: Duration::from_secs(30),
         }
     }
 }
@@ -45,6 +49,12 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     every(schedule.replicas, node.clone(), logger.clone(), replicas);
     every(schedule.push, node.clone(), logger.clone(), push);
     every(AUDIT_PRUNE_EVERY, node.clone(), logger.clone(), prune_audit);
+    every(
+        schedule.agent_messages,
+        node.clone(),
+        logger.clone(),
+        retell,
+    );
     crate::conversation_reads::start(node.clone(), logger.clone());
     tokio::spawn(async move {
         loop {
@@ -113,6 +123,15 @@ async fn push(node: Arc<Node>, logger: Logger) {
 async fn outbox(node: Arc<Node>, logger: Logger) {
     if let Err(error) = deliver_due(&node).await {
         logger.warn("outbox", &format!("retrying the outbox failed: {error}"));
+    }
+}
+
+async fn retell(node: Arc<Node>, logger: Logger) {
+    if let Err(error) = agency_core::agent_messages::retell_due(&node).await {
+        logger.warn(
+            "agent-messages",
+            &format!("telling queued agent messages again failed: {error}"),
+        );
     }
 }
 

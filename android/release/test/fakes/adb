@@ -10,6 +10,7 @@ while [ $# -gt 0 ]; do
 done
 app="${FAKE_APP_ID:-io.github.kinjikawaguchi.agency}"
 mode="${FAKE_MODE:-ok}"
+logged_pid() { if [ "$mode" = samepid ]; then echo 1234; else echo $((1000 + $(starts))); fi; }
 starts() { cat "$FAKE_STATE/starts" 2> /dev/null || echo 0; }
 echo "$*" >> "$FAKE_STATE/calls"
 case "$1" in
@@ -21,8 +22,15 @@ case "$1" in
       logcatfail:* | logcatfail-second:2) echo "adb: logcat unavailable"; exit 1 ;;
       logcatempty:* | logcatempty-second:2) exit 0 ;;
     esac
-    echo "I/ActivityManager(  90): Start proc $((1000 + $(starts))):$app/u0a207 for next-top-activity"
-    echo "I/am_proc_start(  90): [0,$((1000 + $(starts))),10207,$app,next-top-activity,{$app/.MainActivity}]"
+    case "$mode" in
+      unlogged) echo "I/ActivityManager(  90): Displayed $app/.MainActivity" ;;
+      *) echo "I/ActivityManager(  90): Start proc $(logged_pid):$app/u0a207 for next-top-activity"
+         echo "I/am_proc_start(  90): [0,$(logged_pid),10207,$app,next-top-activity,{$app/.MainActivity}]" ;;
+    esac
+    case "$mode" in
+      restart | restart-second) [ "$mode" = restart ] || [ "$(starts)" = 2 ] && echo "I/am_proc_start(  90): [0,$((5000 + $(starts))),10207,$app,restart,{$app/.MainActivity}]" ;;
+      secondprocess) echo "I/am_proc_start(  90): [0,$((6000 + $(starts))),10207,$app:sync,service,{$app/.SyncService}]" ;;
+    esac
     case "$mode:$(starts)" in
       crash:* | crash-second:2) printf 'E/AndroidRuntime( %s): FATAL EXCEPTION: main\nE/AndroidRuntime( %s): Process: %s, PID: %s\n' 100 100 "$app" "$((1000 + $(starts)))" ;;
       crash-service:*) printf 'E/AndroidRuntime( 100): FATAL EXCEPTION: main\nE/AndroidRuntime( 100): Process: %s:service, PID: 4242\n' "$app" ;;
@@ -63,6 +71,8 @@ case "$1" in
           pidoferr:*) echo "error: device offline"; exit 255 ;;
           pidoferr1:*) echo "adb: error: closed"; exit 1 ;;
           samepid:*) [ -e "$FAKE_STATE/running" ] && { echo 1234; exit 0; }; exit 1 ;;
+          restart:* | restart-second:2) [ -e "$FAKE_STATE/running" ] && { echo $((5000 + $(starts))); exit 0; }; exit 1 ;;
+          otherpid:*) [ -e "$FAKE_STATE/running" ] && { echo $((7000 + $(starts))); exit 0; }; exit 1 ;;
           *) [ -e "$FAKE_STATE/running" ] && { echo $((1000 + $(starts))); exit 0; }; exit 1 ;;
         esac ;;
       "dumpsys activity") case "$mode:$(starts)" in dumpsysfail:* | dumpsysfail-second:2) echo "  topResumedActivity=ActivityRecord{1 u0 $app/.MainActivity t5}"; exit 1 ;; esac

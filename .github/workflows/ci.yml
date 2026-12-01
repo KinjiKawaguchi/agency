@@ -172,9 +172,10 @@ jobs:
         run: scripts/ci/check-release-workflow.sh
       - name: Test the release scripts that write the SBOMs and the checksums, and the check of the workflow
         run: |
-          shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/sbom-fakes/*
+          shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/resolve-ref.sh scripts/release/resolve-ref.sh scripts/test/sbom-fakes/*
           scripts/test/sbom-and-checksums.sh
           scripts/test/release-workflow.sh
+          scripts/test/resolve-ref.sh
       - name: Test the start-up gate, the alignment check and the Play publish scripts of the Android release, against stand-ins for adb, the ELF tools, curl and jarsigner
         run: |
           shellcheck -x android/release/*.sh android/release/test/*.sh android/release/test/fakes/* android/release/test/play-fakes/* android/release/test/sign-fakes/*
