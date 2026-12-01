@@ -107,7 +107,7 @@ describe('deciding without waiting for the node', () => {
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
 
-  it('stops for a refusal that will not change: its row says it could not be sent, with the node’s words, and gives the request back with what was written when it is discarded', async () => {
+  it('stops for a refusal that will not change: its row says the node refused it, with the node’s words, offers only to discard it, and gives the request back with what was written when it is discarded', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client } = clientWith(node, () => json(409, { error: 'the team’s node refused: That request is not open.' }))
@@ -118,8 +118,14 @@ describe('deciding without waiting for the node', () => {
     await waitFor(() => expect(failedRow()).toBeDefined())
     const row = failedRow() as HTMLElement
     expect(row).toHaveTextContent('Could not be sent')
+    expect(row).toHaveTextContent('The node refused the decision.')
     expect(row).toHaveTextContent('the team’s node refused: That request is not open.')
     expect(row).toHaveTextContent('Discarding it puts the request back in the list, with what you wrote.')
+    // It is not said that the node cannot be reached: it was, and it refused.
+    expect(row).not.toHaveTextContent('does not reach the home node')
+    // The same envelope would be refused again, so it is not offered.
+    expect(within(row).queryByRole('button', { name: /^Send again/ })).toBeNull()
+    expect(within(row).getAllByRole('button')).toHaveLength(1)
     // The request stays off the pile while the failure is in the row.
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
     expect(loadOutbox()).toHaveLength(1)
@@ -133,19 +139,18 @@ describe('deciding without waiting for the node', () => {
     expect(node.decisions()).toHaveLength(0)
   })
 
-  it('sends a failed decision again, the same envelope, from the button of its row, and the row is told as made once the node has it', async () => {
+  it('does not offer to send a refused decision again, and gives the request back to decide anew once it is discarded: nothing goes out a second time', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client, bodies } = clientWith(node, (attempt) => (attempt === 1 ? json(409, { error: 'the team’s node refused: Try again later.' }) : undefined))
     renderApp({ node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(failedRow()).toBeDefined())
-    await user.click(within(failedRow() as HTMLElement).getByRole('button', { name: `Send again: ${PROPOSAL}` }))
-    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(within(failedRow() as HTMLElement).queryByRole('button', { name: /^Send again/ })).toBeNull()
+    await user.click(within(failedRow() as HTMLElement).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await waitFor(() => expect(failedRow()).toBeUndefined())
-    const ids = bodies.map((body) => (body as { envelope: { body: { id: string } } }).envelope.body.id)
-    expect(ids).toHaveLength(2)
-    expect(new Set(ids).size).toBe(1)
+    expect(bodies).toHaveLength(1)
+    expect(node.decisions()).toHaveLength(0)
   })
 
   it('takes a 2xx as the node having it, whether it says queued or applied, and says nothing of a decision the node holds', async () => {
