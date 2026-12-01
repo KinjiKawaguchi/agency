@@ -11,6 +11,7 @@ mod replies;
 mod runtime_read;
 mod team_node_read;
 
+pub(crate) use accept::check_agent;
 pub use accept::{accept_message, MESSAGES_PER_HOUR};
 pub(crate) use keep::{apply_here, refused_here, settled};
 pub use keep::{keep_message, Kept, MOST_WAITING_PER_TEAM};

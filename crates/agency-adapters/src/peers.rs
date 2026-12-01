@@ -313,6 +313,29 @@ impl Peers for HttpPeers {
         Ok(())
     }
 
+    async fn post_agent_notice(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<(), PeerError> {
+        let mut request = self.http.post(format!("{node}{path}"));
+        for (name, value) in read_headers(auth) {
+            request = request.header(name, value);
+        }
+        let _: serde_json::Value = answer(request.send().await).await?;
+        Ok(())
+    }
+
+    async fn get_agent_message(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_proto::agent_message::MessageFromAgent, PeerError> {
+        self.get_signed(node, path, auth).await
+    }
+
     async fn post_definition(
         &self,
         node: &str,

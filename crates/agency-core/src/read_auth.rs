@@ -67,12 +67,24 @@ pub fn sign_read_for(
 /// lists `readAudience` (from the `about` this node kept of it), and not naming it otherwise. The read of the
 /// peer's `about` never names it: it is how the capability is learned.
 pub fn sign_for_peer(node: &Node, org: &Id, origin: &str, path: &str) -> ReadAuth {
+    sign_request_for_peer(node, org, origin, "GET", path)
+}
+
+/// `sign_for_peer` for a request of another method: the notice of an agent message is a `POST` signed as a read is
+/// (agency#1373), so the text it signs names the method and no `GET` signature passes for it.
+pub fn sign_request_for_peer(
+    node: &Node,
+    org: &Id,
+    origin: &str,
+    method: &str,
+    path: &str,
+) -> ReadAuth {
     let key = node.key();
     let account = node.account();
     let now = node.now();
     match audience_of_peer(node, org, origin, path) {
-        Some(audience) => sign_read_for(key, &account, "GET", path, now, &audience),
-        None => sign_read(key, &account, "GET", path, now),
+        Some(audience) => sign_read_for(key, &account, method, path, now, &audience),
+        None => sign_read(key, &account, method, path, now),
     }
 }
 

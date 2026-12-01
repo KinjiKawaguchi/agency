@@ -281,6 +281,26 @@ impl<P: Peers> Peers for TimedPeers<P> {
         self.call("peer post_message", node, send).await
     }
 
+    async fn post_agent_notice(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<(), PeerError> {
+        let send = self.inner.post_agent_notice(node, path, auth);
+        self.call("peer post_agent_notice", node, send).await
+    }
+
+    async fn get_agent_message(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_proto::agent_message::MessageFromAgent, PeerError> {
+        let read = self.inner.get_agent_message(node, path, auth);
+        self.call("peer get_agent_message", node, read).await
+    }
+
     async fn post_definition(
         &self,
         node: &str,
@@ -502,6 +522,14 @@ impl TeamRuntime for TimedRuntime {
         reply: agency_proto::agent_tools::AgentTalkReply,
     ) -> Result<agency_proto::agent_tools::TalkReplied, RuntimeError> {
         self.inner.talk_reply(team, from, reply).await
+    }
+
+    async fn agent_message(
+        &self,
+        team: &HostedTeam,
+        message: agency_proto::agent_message::RuntimeMessageFromAgent,
+    ) -> Result<(), RuntimeError> {
+        self.inner.agent_message(team, message).await
     }
 }
 

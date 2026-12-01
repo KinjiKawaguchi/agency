@@ -132,6 +132,17 @@ impl Peers for FakePeers {
     ) -> Result<(), PeerError> {
         self.unit().await
     }
+    async fn post_agent_notice(&self, _: &str, _: &str, _: &ReadAuth) -> Result<(), PeerError> {
+        self.unit().await
+    }
+    async fn get_agent_message(
+        &self,
+        _: &str,
+        _: &str,
+        _: &ReadAuth,
+    ) -> Result<agency_proto::agent_message::MessageFromAgent, PeerError> {
+        Err(PeerError::Unreachable("not in this test".into()))
+    }
     async fn post_unit_version(
         &self,
         _: &str,

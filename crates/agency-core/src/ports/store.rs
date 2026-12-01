@@ -87,7 +87,8 @@ pub trait ClaimStore {
     fn remove_claim_for_seat(&self, org: &Id, seat: &Id) -> Result<()>;
 }
 
-/// The messages to agents a team's node took, and its teams' conversations (`conversations`).
+/// The messages to agents a team's node took, its teams' conversations (`conversations`), and the agent messages it
+/// sent and took (`agent_messages`).
 pub trait ConversationStore {
     /// Whether a message with this id was taken. An id is kept for a message's replay window only
     /// (`message::REPLAY_WINDOW_SECONDS`): a copy after it is refused as expired before this is asked.
@@ -110,6 +111,21 @@ pub trait ConversationStore {
         org: &Id,
         team: &Id,
         marks: &crate::conversations::ConversationMarks,
+    ) -> Result<()>;
+    /// The agent messages the agents of this node's teams wrote in `org`, oldest first.
+    fn agent_messages_sent(&self, org: &Id) -> Vec<crate::agent_messages::SentRecord>;
+    fn save_agent_messages_sent(
+        &self,
+        org: &Id,
+        records: &[crate::agent_messages::SentRecord],
+    ) -> Result<()>;
+    /// The agent messages this node took for `team`, oldest first.
+    fn agent_messages_taken(&self, org: &Id, team: &Id) -> Vec<crate::agent_messages::TakenRecord>;
+    fn save_agent_messages_taken(
+        &self,
+        org: &Id,
+        team: &Id,
+        records: &[crate::agent_messages::TakenRecord],
     ) -> Result<()>;
 }
 

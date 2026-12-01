@@ -144,6 +144,17 @@ pub trait TeamRuntime: Send + Sync {
         Err(not_offered(agency_proto::agent_tools::CLOSE_OP))
     }
 
+    /// Hands an agent message the node has checked to the team's runtime, which stores it and puts it into the
+    /// addressee's session before it expires, or drops it (agency#1373). A runtime that does not list `agentMessage`
+    /// answers 404.
+    async fn agent_message(
+        &self,
+        _team: &HostedTeam,
+        _message: agency_proto::agent_message::RuntimeMessageFromAgent,
+    ) -> Result<(), RuntimeError> {
+        Err(not_offered(agency_proto::agent_message::AGENT_MESSAGE_OP))
+    }
+
     /// `from`'s answer to a message the node handed to it. A runtime that does not list `talkReply` answers 404.
     async fn talk_reply(
         &self,
