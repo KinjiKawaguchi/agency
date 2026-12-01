@@ -4,7 +4,7 @@
 //! blank the others, and what is not read is said, never counted as 0.
 use crate::config::DeliverySite;
 use crate::delivery::{classify, count, Kind, Period};
-use crate::funding_overview::label_of;
+use crate::funding_overview::{label_of, shown_release};
 use crate::node::Node;
 use crate::peer_about::peers_of;
 use crate::ports::{DeliverySource, RepoFacts};
@@ -163,7 +163,7 @@ async fn node_lags(
             let mut lag = NodeRelease {
                 origin,
                 label,
-                release: release.clone(),
+                release: release.as_deref().map(shown_release),
                 behind_commits: None,
                 behind_feat_commits: None,
                 reason: None,
