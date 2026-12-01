@@ -18,6 +18,11 @@ case "$1" in
   logcat)
     [ "$2" = -c ] && exit 0
     case "$mode:$(starts)" in
+      logcatfail:* | logcatfail-second:2) echo "adb: logcat unavailable"; exit 1 ;;
+      logcatempty:* | logcatempty-second:2) exit 0 ;;
+    esac
+    echo "I/ActivityManager(  90): Start proc 1234:$app for activity"
+    case "$mode:$(starts)" in
       crash:* | crash-second:2) echo "E/AndroidRuntime( 100): FATAL EXCEPTION: main" ;;
       anr:*) echo "E/ActivityManager(  90): ANR in $app" ;;
       native:*) echo "F/libc    ( 100): Fatal signal 11 (SIGSEGV)" ;;

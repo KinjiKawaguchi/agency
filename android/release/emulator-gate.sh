@@ -115,7 +115,9 @@ for start in $(seq 1 "$starts"); do
   grep -q '^Status: ok' "$output/logs/am-start-$start.log" || fail "$label: the activity did not report as started (see logs/am-start-$start.log)"
   grep -q '^LaunchState: COLD' "$output/logs/am-start-$start.log" || fail "$label: the start was not a cold start (see logs/am-start-$start.log)"
   sleep "$settle_seconds"
-  device logcat -d -b all -v brief > "$output/logs/logcat-$start.log" 2>&1 || true
+  # The fault check below reads this log, so a log that was not collected is a failed gate, not a clean one.
+  device logcat -d -b all -v brief > "$output/logs/logcat-$start.log" 2>&1 || fail "$label: the log could not be collected (see logs/logcat-$start.log)"
+  [[ -s "$output/logs/logcat-$start.log" ]] || fail "$label: the log is empty, so the start was not checked for crashes"
   if grep -E 'FATAL EXCEPTION|ANR in |Fatal signal' "$output/logs/logcat-$start.log" > "$output/logs/faults-$start.log"; then
     fail "$label: the log has a crash, an ANR or a native fault: $(head -n 1 "$output/logs/faults-$start.log")"
   fi
