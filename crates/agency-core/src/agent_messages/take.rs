@@ -1,0 +1,206 @@
+//! The addressee's team's node takes an agent message, in this order: the notice's signature by a member or a node
+//! account of the org, and that the team runs here (every failure so far is the 404 of every federation route); that
+//! the sender's team is another team of the org; that its id was not taken before; the message as the node the org
+//! definition places the sender's team on gives it back, and its freshness; that the runtime offers the addressee;
+//! and the addressee's rate. Only then is the runtime given its words.
+use super::{is_kept, is_within, TakenRecord, TAKEN_PER_HOUR};
+use crate::config::HostedTeam;
+use crate::decisions::Accepted;
+use crate::error::{Error, ErrorKind, Result};
+use crate::node::Node;
+use crate::ports::PeerError;
+use crate::read_auth::{sign_team_read, verify_read_once, ReadAuth};
+use crate::routes;
+use agency_proto::agent_message::{MessageFromAgent, RuntimeMessageFromAgent};
+use agency_proto::clock::Duration;
+use agency_proto::org::TeamPlace;
+use agency_proto::{EnvelopeId, Id, Timestamp};
+
+/// The notice that `from_team`'s agent wrote the agent message `id` to an agent of `team`, a team on this node.
+pub async fn accept_notice(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    from_team: &Id,
+    id: &EnvelopeId,
+    auth: &ReadAuth,
+) -> Result<Accepted> {
+    let path = routes::agent_notice(org, team, from_team, id);
+    let doc = node.store().load_org(org);
+    let definition = doc.as_ref().map(|doc| &doc.body);
+    verify_read_once(
+        node,
+        definition,
+        node.runs_here(org, team),
+        auth,
+        "POST",
+        &path,
+    )?;
+    let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
+    if from_team == team {
+        return Err(Error::bad_request(
+            "an agent of the same team is written to through its harness",
+        ));
+    }
+    let place = definition
+        .team(from_team)
+        .ok_or_else(|| Error::bad_request(format!("{org} has no team {from_team}")))?;
+    if node.store().is_message_taken(id) {
+        return Ok(Accepted::Duplicate);
+    }
+    let message = read_from(node, org, &place, id).await?;
+    let is_misplaced = &message.id != id
+        || &message.org != org
+        || &message.team != team
+        || &message.from_team != from_team;
+    if is_misplaced {
+        return Err(Error::bad_request(
+            "the agent message the sender's node gave back is not the one named",
+        ));
+    }
+    take(node, message).await
+}
+
+/// The message as the node the definition places the sender's team on gives it back.
+async fn read_from(
+    node: &Node,
+    org: &Id,
+    place: &TeamPlace,
+    id: &EnvelopeId,
+) -> Result<MessageFromAgent> {
+    let from_team = &place.id;
+    let path = routes::agent_message(org, from_team, id);
+    let auth = sign_team_read(node, org, place, &path);
+    match node
+        .peers()
+        .get_agent_message(&place.node, &path, &auth)
+        .await
+    {
+        Ok(message) => Ok(message),
+        Err(PeerError::Status { status: 404, .. }) => Err(Error::not_found(format!(
+            "the node of team {from_team} holds no such agent message"
+        ))),
+        Err(error) => Err(Error::new(
+            ErrorKind::Unavailable,
+            format!("the node of team {from_team} did not give the agent message back: {error}"),
+        )),
+    }
+}
+
+/// Checks a message whose sender is known (read back, or written on this node) and hands it to the runtime of its
+/// team, which runs here. The runtime call is made without the node's write lock, so the id is taken and the record
+/// kept under the lock first: a copy is a duplicate at once, and messages that come together still stop at the rate.
+pub(super) async fn take(node: &Node, message: MessageFromAgent) -> Result<Accepted> {
+    message.validate().map_err(Error::bad_request)?;
+    if !message.is_fresh(node.now()) {
+        return Err(Error::bad_request(
+            "the agent message expired, or its time is too far ahead",
+        ));
+    }
+    let hosted = node
+        .hosted(&message.org, &message.team)
+        .ok_or_else(|| Error::not_found(format!("team {} does not run here", message.team)))?;
+    crate::conversations::check_agent(node, &hosted, &message.to).await?;
+    if !reserve(node, &message).await? {
+        return Ok(Accepted::Duplicate);
+    }
+    let expires_at = message
+        .expires_at()
+        .and_then(|at| Timestamp::parse(&agency_proto::clock::format(at)).ok())
+        .ok_or_else(|| Error::bad_request("malformed time"))?;
+    let handed = RuntimeMessageFromAgent {
+        message: message.clone(),
+        expires_at,
+    };
+    match node.runtime().agent_message(&hosted, handed).await {
+        Ok(()) => Ok(Accepted::Applied),
+        Err(refusal) => Err(settle_refusal(node, &hosted, &message, refusal).await?),
+    }
+}
+
+/// Takes the id and keeps the record, within the addressee's rate. False for an id taken already.
+async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<bool> {
+    let _guard = node.write_lock().lock().await;
+    if node.store().is_message_taken(&message.id) {
+        return Ok(false);
+    }
+    let now = node.now();
+    let kept: Vec<TakenRecord> = node
+        .store()
+        .agent_messages_taken(&message.org, &message.team)
+        .into_iter()
+        .filter(|record| is_kept(&record.taken_at, now))
+        .collect();
+    let recent = kept
+        .iter()
+        .filter(|record| record.to == message.to)
+        .filter(|record| is_within(&record.taken_at, now, Duration::hours(1)))
+        .count();
+    if recent >= TAKEN_PER_HOUR {
+        return Err(Error::new(
+            ErrorKind::TooMany,
+            format!(
+                "{} took {TAKEN_PER_HOUR} agent messages in the last hour",
+                message.to
+            ),
+        ));
+    }
+    node.store()
+        .record_message_taken(&message.id, &node.now_text())?;
+    let record = TakenRecord {
+        id: message.id.clone(),
+        taken_at: node.now_text(),
+        from_team: message.from_team.clone(),
+        from: message.from.clone(),
+        to: message.to.clone(),
+        is_refused: false,
+    };
+    node.store().save_agent_messages_taken(
+        &message.org,
+        &message.team,
+        &[kept, vec![record]].concat(),
+    )?;
+    Ok(true)
+}
+
+/// A runtime's 400 or 404 is final: the record says refused. Anything else lets the id go, so that the message can
+/// be told again.
+async fn settle_refusal(
+    node: &Node,
+    hosted: &HostedTeam,
+    message: &MessageFromAgent,
+    refusal: agency_proto::runtime::RuntimeError,
+) -> Result<Error> {
+    let error = match refusal.status {
+        400 => Error::bad_request("the addressee's runtime refused the agent message"),
+        404 => Error::not_found(format!(
+            "the harness of team {} takes no agent messages",
+            hosted.team
+        )),
+        _ => Error::new(
+            ErrorKind::Unavailable,
+            "the addressee's runtime cannot take the agent message now",
+        ),
+    };
+    let is_final = matches!(error.kind, ErrorKind::BadRequest | ErrorKind::NotFound);
+    let _guard = node.write_lock().lock().await;
+    let kept = node
+        .store()
+        .agent_messages_taken(&message.org, &message.team);
+    let records: Vec<TakenRecord> = if is_final {
+        kept.into_iter()
+            .map(|record| TakenRecord {
+                is_refused: record.is_refused || record.id == message.id,
+                ..record
+            })
+            .collect()
+    } else {
+        node.store().forget_message_taken(&message.id)?;
+        kept.into_iter()
+            .filter(|record| record.id != message.id)
+            .collect()
+    };
+    node.store()
+        .save_agent_messages_taken(&message.org, &message.team, &records)?;
+    Ok(error)
+}

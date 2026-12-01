@@ -1,7 +1,8 @@
 //! Where a team's node keeps the messages to agents it took and its teams' conversations (`docs/data.md`): the ids of
-//! the messages taken, for a message's replay window only, and one file of each team's conversations. Both are read
-//! by the node's account only, and no log line holds a message's or a reply's text.
+//! the messages taken, for a message's replay window only, one file of each team's conversations, and the agent messages
+//! sent and taken. All are read by the node's account only, and no log line holds a message's or a reply's text.
 use crate::files::{read_json, write_json, DataDir};
+use agency_core::agent_messages::{SentRecord, TakenRecord};
 use agency_core::conversations::{ConversationMarks, ConversationRecord};
 use agency_core::error::Result;
 use agency_core::ports::ConversationStore;
@@ -13,6 +14,9 @@ use std::path::PathBuf;
 const MESSAGES_TAKEN: &str = "messages-taken.json";
 /// One file of conversations for each team this node runs: `conversations/<org>/<team>.json`.
 const CONVERSATIONS: &str = "conversations";
+/// The agent messages of an org: `agent-messages/<org>/sent.json`, and `agent-messages/<org>/<team>.taken.json` for
+/// each team this node runs.
+const AGENT_MESSAGES: &str = "agent-messages";
 
 impl DataDir {
     fn taken_path(&self) -> PathBuf {
@@ -36,6 +40,15 @@ impl DataDir {
             .join(CONVERSATIONS)
             .join(org.as_str())
             .join(format!("{team}.marks.json"))
+    }
+}
+
+impl DataDir {
+    fn agent_messages_path(&self, org: &Id, name: &str) -> PathBuf {
+        self.root()
+            .join(AGENT_MESSAGES)
+            .join(org.as_str())
+            .join(name)
     }
 }
 
@@ -80,5 +93,29 @@ impl ConversationStore for DataDir {
         marks: &ConversationMarks,
     ) -> Result<()> {
         write_json(&self.marks_path(org, team), marks)
+    }
+
+    fn agent_messages_sent(&self, org: &Id) -> Vec<SentRecord> {
+        read_json(&self.agent_messages_path(org, "sent.json")).unwrap_or_default()
+    }
+
+    fn save_agent_messages_sent(&self, org: &Id, records: &[SentRecord]) -> Result<()> {
+        write_json(&self.agent_messages_path(org, "sent.json"), records)
+    }
+
+    fn agent_messages_taken(&self, org: &Id, team: &Id) -> Vec<TakenRecord> {
+        read_json(&self.agent_messages_path(org, &format!("{team}.taken.json"))).unwrap_or_default()
+    }
+
+    fn save_agent_messages_taken(
+        &self,
+        org: &Id,
+        team: &Id,
+        records: &[TakenRecord],
+    ) -> Result<()> {
+        write_json(
+            &self.agent_messages_path(org, &format!("{team}.taken.json")),
+            records,
+        )
     }
 }

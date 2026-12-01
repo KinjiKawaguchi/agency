@@ -489,6 +489,57 @@ async fn post_message(
     respond(&fed, &method, &uri, result)
 }
 
+fn parse_envelope_id(raw: &str) -> Result<agency_proto::EnvelopeId, Error> {
+    agency_proto::EnvelopeId::try_from(raw.to_owned())
+        .map_err(|_| unseen::refused("a malformed id in the path"))
+}
+
+/// The notice of an agent message for an agent of a team on this node (agency#1373): a POST with no body, signed as a
+/// read is, by a member or a node account of the org. The node reads the message back from the node the definition
+/// places the sender's team on before its runtime sees a word (`agent_messages::accept_notice`).
+async fn post_agent_notice(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path((org, team, from_team, id)): Path<(String, String, String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let result = async {
+        let (org, team, from_team) = (parse_id(&org)?, parse_id(&team)?, parse_id(&from_team)?);
+        let id = parse_envelope_id(&id)?;
+        agency_core::agent_messages::accept_notice(
+            &fed.node,
+            &org,
+            &team,
+            &from_team,
+            &id,
+            &read_auth(&headers),
+        )
+        .await
+    };
+    let result = result.await.map(|accepted| match accepted {
+        Accepted::Applied => json!({ "taken": true }),
+        Accepted::Duplicate => json!({ "duplicate": true }),
+    });
+    respond(&fed, &method, &uri, result)
+}
+
+/// An agent message an agent of a team on this node wrote, read back by the node that was told of it.
+async fn get_agent_message(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path((org, team, id)): Path<(String, String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let result = (|| {
+        let (org, team) = (parse_id(&org)?, parse_id(&team)?);
+        let id = parse_envelope_id(&id)?;
+        agency_core::agent_messages::read_back(&fed.node, &org, &team, &id, &read_auth(&headers))
+    })();
+    respond(&fed, &method, &uri, result)
+}
+
 /// A member's own conversation entries of a team on this node, for their home node: a signed read whose signature covers
 /// the path with its `after` and `limit`.
 async fn get_conversations(
@@ -554,6 +605,14 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
         .route("/fed/v1/teams/{org}/{team}/tickets", get(get_tickets))
         .route("/fed/v1/teams/{org}/{team}/envelopes", post(post_envelope))
         .route("/fed/v1/teams/{org}/{team}/messages", post(post_message))
+        .route(
+            "/fed/v1/teams/{org}/{team}/agent-notices/{from_team}/{id}",
+            post(post_agent_notice),
+        )
+        .route(
+            "/fed/v1/teams/{org}/{team}/agent-messages/{id}",
+            get(get_agent_message),
+        )
         .route(
             "/fed/v1/teams/{org}/{team}/conversations",
             get(get_conversations),

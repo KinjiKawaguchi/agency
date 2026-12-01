@@ -30,6 +30,7 @@
     "hostedMembers",
     "loopbackSignIn",
     "members",
+    "messagesFromAgents",
     "orgAims",
     "orgChart",
     "orgExternals",

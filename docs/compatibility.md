@@ -183,6 +183,7 @@ Names start at what came after the first release: every node has what the first 
 | `hostedMembers` | signed field | `people[].hostedBy`: a member with no node of its own, hosted by the root's node, with no `publicKey`. |
 | `loopbackSignIn` | feature | The desktop app's sign-in: the handoff's `via=loopback` with a port, confirmed by the owner on a page of the node before the redirect to `http://127.0.0.1:<port>/callback` (see "App sign-in" in protocol.md). It says the release knows it, not that the owner set `access.allowLoopbackSignIn`: until then `via=loopback` answers 400, naming the setting. |
 | `members` | feature | The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`. |
+| `messagesFromAgents` | feature | Agent messages between teams (agency#1373): `POST /fed/v1/teams/<org>/<team>/agent-notices/<fromTeam>/<id>`, which the node takes only after it has read the message back from the node the definition places `fromTeam` on, and `GET /fed/v1/teams/<org>/<team>/agent-messages/<id>`, where it gives back what an agent of its own team wrote (see "Agent messages" in protocol.md). A node that does not list it answers both with the 404 of a route it does not have. |
 | `orgAims` | signed field | `teams[].plan.aims`: the epics a plan aims at a KPI. |
 | `orgChart` | feature | The org's chart, worked out by the node: `GET /api/orgs/<org>/chart` (see "Org chart" in protocol.md). |
 | `orgExternals` | signed field | `externals`: people the org works with who never take a seat. |

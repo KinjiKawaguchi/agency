@@ -399,7 +399,31 @@ An agent writes to an agent of another team of the same org, on this node or ano
 - `at` is the sender's team's node's time when it took the message from the agent (RFC 3339 ending in `Z`). An agent message lives as a message does: taken when at most 1 hour old and at most 5 minutes ahead, its id kept for 1 hour and 5 minutes.
 - An unknown field is refused (400).
 
-The routes that carry it, who may write to whom, the rates, and the copy for the root's node are added with the routes (agency#1373).
+**How it travels.** The sender's team's node keeps the message (`agent-messages/<org>/sent.json`, see data.md) and tells the addressee's team's node of it, at the `node` the org definition gives `team`:
+
+1. `POST /fed/v1/teams/<org>/<team>/agent-notices/<fromTeam>/<id>`, with no body, signed as a read is (the headers of "Signed reads", over the text of `agency/v1/read` or, for a node that lists `readAudience`, `agency/v2/read`, with the method `POST`). The path names both teams and the id, so the signature covers them, and no signature of a `GET` passes for it.
+2. The addressee's team's node reads the message back from the node the definition places `fromTeam` on, never from an address the notice names: `GET /fed/v1/teams/<org>/<fromTeam>/agent-messages/<id>`, a signed read by its account. The answer is the `MessageFromAgent`.
+3. It checks the answer, hands it to its runtime (`agentMessage`), and answers the notice `{ "taken": true }`, or `{ "duplicate": true }` for an id it took before.
+
+An addressee on the sender's own node (another team of it) is handed the message at once, with the same checks after the read-back.
+
+**What the addressee's team's node checks**, in this order:
+
+- The notice's signature, by a member or a node account of the org, within 5 minutes of its clock, once; and that `team` runs on this node. Each failure is the 404 of every federation route.
+- `fromTeam` is a team of the org's definition and not `team` (400).
+- Its id was not taken before: a copy is answered `duplicate` and handed to nothing. The id is in the one set of taken ids with messages and envelopes.
+- The read-back: the node the definition places `fromTeam` on gives back a message of that id. A 404 there is a 404 to the notice; any other failure is 503, and the notice can be sent again. The message's `id`, `org`, `team` and `fromTeam` are the notice's (400 otherwise), its shape is valid (400), and it is fresh (400).
+- The team's runtime offers `to` in its view, as for a member's message (404).
+- `to` took fewer than 60 agent messages in the last hour, by this node's clock (429).
+- The runtime takes it: a runtime that does not list `agentMessage` is 404, and its 400 is 400; both are kept as refused. Any other failure lets the id go (503).
+
+**Who the sender is.** The definition does not say which account runs a team's node, so the notice's signature does not prove the sender: it keeps strangers from making a node read. The read-back proves it: the message is from the participant `from` of `fromTeam` because the node at the address the root signed for `fromTeam` serves it under that id. A member of the org who runs no team cannot pass for an agent of another team. The read-back is answered to a signed read by any member or node account of the org (a node account reads nothing else a team holds), only while the message waits to be taken and is fresh, and 404 otherwise: what keeps others from reading it is its id, 16 random bytes that only the addressee's team's node is told.
+
+**What the sender's team's node checks** before it sends: `fromTeam` runs on it; `team` is a team of the org; the shape (400); and that `from` wrote fewer than 30 agent messages in the last 10 minutes (429). It answers its agent `taken`, the addressee's node's refusal as it was given (400, 403, 404, 409, 429), or `queued` when that node cannot be reached or cannot take it now.
+
+**What this does not protect.** On the sender's machine an agent's name is a name, not a credential (see "Agents' tools"): a process there can write as any agent of that node's teams. The read-back proves the node, not the session.
+
+The capability `messagesFromAgents` says a node has both routes. The copy for the root's node is added later (agency#1373).
 
 ## Invites and joining (kind `join`)
 
@@ -481,6 +505,8 @@ agency export --verify <dir>
 | GET | `/fed/v1/teams/<org>/<team>/tickets` | Like `usage`: a signed read of the path (it has no query) and membership as a member (an answerer gets 403). Answers `Tickets` (see "Tickets") for that one team, as its runtime gave them, checked and printable; 404 when the team's runtime does not report tickets. The reader's node checks the answer again as it does a runtime's (`Tickets::check`) and takes none that is not the team's own or is beyond the limits |
 | POST | `/fed/v1/teams/<org>/<team>/envelopes` | The envelope's signature, membership, expiry, and that it was not applied before |
 | POST | `/fed/v1/teams/<org>/<team>/messages` | A member's message to an agent (see "Messages to agents"): its device signature, that the member owns the team, freshness, that its id was not taken before, the rate, and that the team's runtime offers that agent. Answers `{ "taken": true }` or `{ "duplicate": true }` |
+| POST | `/fed/v1/teams/<org>/<team>/agent-notices/<fromTeam>/<id>` | The notice of an agent message (see "Agent messages"): no body, signed as a read of the path with the method `POST` by a member or a node account of the org; the node takes the message only after it has read it back from the node the definition places `fromTeam` on. Answers `{ "taken": true }` or `{ "duplicate": true }` |
+| GET | `/fed/v1/teams/<org>/<team>/agent-messages/<id>` | A signed read by a member or a node account of the org, of an agent message an agent of `team`, on this node, wrote and that waits to be taken (see "Agent messages"). Answers `MessageFromAgent` |
 | GET | `/fed/v1/teams/<org>/<team>/conversations?after=<n>&limit=<1 to 500>` | A member's signed read (the signature covers the path with its query, `after` first when given) of their own entries of a team on this node, from what the node keeps, never from the runtime: a `ConversationFeed` whose cursor is the node's own order of changes (`after` is the last `cursor` read; none reads from the oldest). A message is an entry once it is `delivered` (id `delivered-<message id>`) or `expired` (`expired-<message id>`), never with its text; a reply with its text; a held reply without. A message that changes is listed again after the cursor. Times never go back in a feed: an entry is listed at its own time or the latest before it. A reader who owns no team here gets an empty feed, never 403; every failure before the read is authenticated is the 404 of every route. The member's home node reads it every 2 seconds while a message it sent there in the last 30 minutes waits for a reply, with the 30-second replica pass for a team with an entry in the last 7 days, and never for a team it never wrote to; it checks the answer as the team's node checks its runtime's (`ConversationFeed::check`, dropped whole when it fails) and takes it in under the same rules against its own copies (RED-73): an entry moves a message it sent from `queued`, or adds the reply to messages it sent in the last 7 days; a message's words are never taken from the team's node, and an entry about a message it never sent is dropped. A read that brings a reply runs the push pass at once |
 
 The federation routes bypass Cloudflare Access, so anyone can call them, and nothing in an answer may tell a caller what the node holds until the caller is authenticated.
