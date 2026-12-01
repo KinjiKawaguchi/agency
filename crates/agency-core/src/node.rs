@@ -61,6 +61,9 @@ pub struct Node {
     /// The owner's view of the nodes' funding, given again for a minute (`funding_overview`). The route is the owner's
     /// alone, so it is kept for one viewer; in memory only.
     funding_overview: Mutex<Option<crate::funding_overview::KeptOverview>>,
+    /// What GitHub said for the org's progress, given again for a minute (`progress_github`): one slot, since the
+    /// route is the owner's alone; in memory only.
+    progress_github: Mutex<Option<crate::progress_github::KeptGithub>>,
     /// What was said in the log of explanations left out of the views of teams on other nodes (see `views::refresh`).
     left_out_said: crate::views::LeftOutSaid,
 }
@@ -115,6 +118,7 @@ impl Node {
             failed_catch_ups: Mutex::default(),
             is_serving: AtomicBool::new(false),
             funding_overview: Mutex::default(),
+            progress_github: Mutex::default(),
             left_out_said: crate::views::LeftOutSaid::default(),
         };
         node.remember_own_origin()?;
@@ -464,6 +468,20 @@ impl Node {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .clone()
+    }
+
+    pub(crate) fn kept_progress_github(&self) -> Option<crate::progress_github::KeptGithub> {
+        self.progress_github
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
+    pub(crate) fn keep_progress_github(&self, kept: crate::progress_github::KeptGithub) {
+        *self
+            .progress_github
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(kept);
     }
 
     pub(crate) fn keep_funding_overview(&self, kept: crate::funding_overview::KeptOverview) {

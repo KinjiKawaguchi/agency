@@ -318,3 +318,65 @@ async fn a_release_whose_tag_cannot_be_compared_says_why_and_a_node_without_deli
         "no repository to read: left out, never empty"
     );
 }
+
+#[tokio::test]
+async fn what_github_said_is_given_again_for_ten_minutes_and_read_again_when_it_matters() {
+    use agency_proto::clock::Duration;
+    let (alice, _) = alice().await;
+    configure(&alice);
+    read_github(&alice);
+    let asked = |alice: &Running| alice.delivery.0.lock().unwrap().labels_asked.len();
+    progress(&alice).await;
+    assert_eq!(asked(&alice), 1);
+    progress(&alice).await;
+    assert_eq!(
+        asked(&alice),
+        1,
+        "a second review within the window makes no new call to GitHub"
+    );
+
+    alice.clock.advance(Duration::minutes(9));
+    progress(&alice).await;
+    assert_eq!(
+        asked(&alice),
+        1,
+        "9 minutes on, it is still the same answer"
+    );
+
+    let wider = Client::new()
+        .get(format!("{}/api/orgs/acme/progress?days=30", alice.url()))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(wider.status().as_u16(), 200);
+    assert_eq!(asked(&alice), 2, "other days are another question");
+
+    alice
+        .node
+        .update_config(|config| {
+            config.progress =
+                agency_core::config::ProgressConfig::new().with_owner_request_label("ask");
+        })
+        .unwrap();
+    progress(&alice).await;
+    assert_eq!(
+        asked(&alice),
+        3,
+        "a change of the configuration is read again"
+    );
+    assert_eq!(
+        alice
+            .delivery
+            .0
+            .lock()
+            .unwrap()
+            .labels_asked
+            .last()
+            .unwrap(),
+        "ask"
+    );
+
+    alice.clock.advance(Duration::minutes(11));
+    progress(&alice).await;
+    assert_eq!(asked(&alice), 4, "past ten minutes, it is read again");
+}

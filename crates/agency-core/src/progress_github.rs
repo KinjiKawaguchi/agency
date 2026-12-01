@@ -181,9 +181,40 @@ async fn node_lags(
         .collect()
 }
 
+/// How long what GitHub said is given again: reading is slow and spends the rate limit of the login that the
+/// evaluation also needs, so a review asked for again within ten minutes reads nothing.
+pub const KEPT_FOR: agency_proto::clock::Duration = agency_proto::clock::Duration::minutes(10);
+
+/// An answer given lately, and what it was made for: the org, the period, and the node's configuration, which any
+/// change of makes it stale.
+#[derive(Clone, Debug)]
+pub struct KeptGithub {
+    at: agency_proto::clock::OffsetDateTime,
+    made_for: String,
+    progress: Option<GithubProgress>,
+}
+
 /// What GitHub says of the repositories the node's `progress` setting names (or its teams'), over `period`; none
-/// when it names none.
+/// when it names none. Given again for `KEPT_FOR` after it was read, for the same org and days and the same
+/// configuration.
 pub async fn github_progress(node: &Node, org: &Id, period: &Period) -> Option<GithubProgress> {
+    let made_for = format!("{org}/{}/{:?}", period.first().as_str(), node.config());
+    let now = node.now();
+    if let Some(kept) = node.kept_progress_github() {
+        if kept.made_for == made_for && now - kept.at < KEPT_FOR {
+            return kept.progress;
+        }
+    }
+    let progress = read_github(node, org, period).await;
+    node.keep_progress_github(KeptGithub {
+        at: now,
+        made_for,
+        progress: progress.clone(),
+    });
+    progress
+}
+
+async fn read_github(node: &Node, org: &Id, period: &Period) -> Option<GithubProgress> {
     let config = node.config();
     let sites = config.progress.sites(&config);
     if sites.is_empty() {
