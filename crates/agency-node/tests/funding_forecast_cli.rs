@@ -161,3 +161,116 @@ async fn a_source_named_twice_says_so() {
         String::from_utf8_lossy(&refused.stderr)
     );
 }
+
+const MEMBERS: &str = r#"[
+  {"name": "AgencyRed", "running": true, "state": "idle", "source": "a", "standby": null},
+  {"name": "AgencyWeb", "running": true, "state": "busy", "source": "a", "standby": null},
+  {"name": "AgencyCore", "running": true, "state": "idle", "source": "a", "standby": {"reason": "usage", "since": "2026-12-01T00:00:00Z"}},
+  {"name": "AgencyLead", "running": false, "state": "not running", "source": "a", "standby": null},
+  {"name": "AgencyOps", "running": true, "state": "busy", "source": "on-another-node", "standby": null}
+]"#;
+
+#[tokio::test]
+async fn the_members_the_harness_lists_are_counted_for_the_sources_this_node_has() {
+    let (alice, _) = alice().await;
+    with_readings(&alice);
+    let list = alice.data_dir().join("members.json");
+    std::fs::write(&list, MEMBERS).unwrap();
+    let said = json_of(&agency(
+        &alice,
+        &[
+            "funding",
+            "forecast",
+            "--running-from",
+            list.to_str().unwrap(),
+        ],
+    ));
+    assert_eq!(
+        said[0]["sessions"]["running"], 2,
+        "two run; standby and stopped do not; the other node's is left out"
+    );
+    assert!(said[1].get("sessions").is_none());
+}
+
+#[tokio::test]
+async fn the_list_can_come_on_the_standard_input() {
+    use std::io::Write;
+    let (alice, _) = alice().await;
+    with_readings(&alice);
+    let mut child = common::agency_in(&alice.data_dir())
+        .args(["funding", "forecast", "--running-from", "-"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(MEMBERS.as_bytes())
+        .unwrap();
+    let said = json_of(&child.wait_with_output().unwrap());
+    assert_eq!(said[0]["sessions"]["running"], 2);
+}
+
+#[tokio::test]
+async fn a_source_in_both_ways_a_missing_file_and_a_bad_list_are_refused() {
+    let (alice, _) = alice().await;
+    with_readings(&alice);
+    let list = alice.data_dir().join("members.json");
+    std::fs::write(&list, MEMBERS).unwrap();
+    let both = agency(
+        &alice,
+        &[
+            "funding",
+            "forecast",
+            "--running",
+            "a=1",
+            "--running-from",
+            list.to_str().unwrap(),
+        ],
+    );
+    assert!(!both.status.success());
+    assert!(
+        String::from_utf8_lossy(&both.stderr).contains("is in --running and in the list"),
+        "{}",
+        String::from_utf8_lossy(&both.stderr)
+    );
+    let missing = agency(
+        &alice,
+        &[
+            "funding",
+            "forecast",
+            "--running-from",
+            "/nonexistent/members.json",
+        ],
+    );
+    assert!(!missing.status.success());
+    std::fs::write(&list, "not json").unwrap();
+    let bad = agency(
+        &alice,
+        &[
+            "funding",
+            "forecast",
+            "--running-from",
+            list.to_str().unwrap(),
+        ],
+    );
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("not a JSON array"));
+    let other_source = std::fs::write(&list, r#"[{"running":true,"source":"b"}]"#);
+    other_source.unwrap();
+    let ok = agency(
+        &alice,
+        &[
+            "funding",
+            "forecast",
+            "--running",
+            "a=3",
+            "--running-from",
+            list.to_str().unwrap(),
+        ],
+    );
+    assert!(ok.status.success(), "different sources do not clash");
+}
