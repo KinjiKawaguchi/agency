@@ -11,7 +11,9 @@ Two kinds of things are versioned, separately.
 | Artifact | Version and tag | What it includes |
 |---|---|---|
 | The node | `vX.Y.Z` in this repository | The node, the web client it embeds (also installed as an app on Windows and Linux, which therefore has no version of its own), and the CLI. They always ship together, so they always match. |
-| The Apple apps | `apple-vX.Y.Z` in this repository: one marketing version for the iPhone and Mac apps, with a build number per platform | The native apps. An Android app would be `android-vX.Y.Z`. |
+| The Apple apps | `apple-vX.Y.Z` in this repository: one marketing version for the iPhone and Mac apps, with a build number per platform | The native apps for iPhone and Mac. |
+| The Android app | `android-vX.Y.Z` in this repository | The native Android app. |
+| The desktop app | `desktop-vX.Y.Z` in this repository | The native app for Windows and Linux. The web client installed as an app, above, has no version of its own. |
 | scrum-harness | `vX.Y.Z` in its own repository | The harness and its runtime command. |
 
 The crates (`agency-proto`, `agency-core`, …) have no versions of their own. They get one only if they are ever published for others to use.
@@ -127,7 +129,7 @@ Rollout:
 What is built before the first break (agency#1092):
 
 - Step 2: the floor, which the owner sets in `config.json` and discovery gives the apps.
-- Step 3: the Apple apps compare at start (agency#576).
+- Step 3: the Apple apps compare at start (agency#576), and so do the Android app (`Compatibility.kt` in `android/client`) and the desktop client (`about.rs` in `desktop/crates/desktop-client`).
 - Step 1: the guard reads `x-agency-client-api`, and a route whose answer changes with N answers N-1 to an app that says nothing (see "`x-agency-client-api`" in protocol.md). No route of this release answers in two versions; the node's tests serve one that does.
 - Step 4 is the release that drops N-1.
 
