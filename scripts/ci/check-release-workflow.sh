@@ -2,7 +2,8 @@
 # Fails when the release workflow no longer makes what a release promises: the SBOMs, and the signed
 # checksums over them and the builds (docs/releasing.md, "Checking a release"), and Linux builds that run on
 # the glibc that docs/install.md names. Its checkouts must also leave the job's token out of .git/config. The Android
-# release must run its start-up gate before it signs, and neither workflow may attach a file to a GitHub Release.
+# release must run its start-up gate before it signs, the Play publish must run only by hand, check the signature before
+# the owner's approval and hold no key file, and none of the workflows may attach a file to a GitHub Release.
 # Removing a step of release.yml breaks nothing that runs on a pull request, so a release would simply go out
 # without it.
 #
@@ -16,6 +17,7 @@ release="$root/.github/workflows/release.yml"
 caller="$root/.github/workflows/release-please.yml"
 sbom_workflow="$root/.github/workflows/sbom.yml"
 android_workflow="$root/.github/workflows/android-release.yml"
+play_workflow="$root/.github/workflows/android-play-internal.yml"
 failures=0
 
 # job_block <file> <job>: the lines of a job.
@@ -38,6 +40,14 @@ forbid() {
   fi
 }
 
+# lacks <description> <job block> <fixed text>: counts a failure when a line of the job that is not a comment holds the text.
+lacks() {
+  if printf '%s\n' "$2" | grep -v '^[[:space:]]*#' | grep -qF -- "$3"; then
+    echo "$1" >&2
+    failures=$((failures + 1))
+  fi
+}
+
 # require_no_kept_token <job> <job block>: every checkout of the job leaves the job's token out of .git/config. Both
 # are counted as whole lines, so a comment that carries the text is not taken for a step or for the setting.
 require_no_kept_token() {
@@ -50,7 +60,7 @@ require_no_kept_token() {
   fi
 }
 
-[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
+[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] && [ -f "$play_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
 sbom_call="$(job_block "$release" sbom)"
 sbom="$(job_block "$sbom_workflow" sbom)"
 attach="$(job_block "$release" attach)"
@@ -60,6 +70,8 @@ android_build="$(job_block "$android_workflow" build)"
 android_gate="$(job_block "$android_workflow" gate)"
 android_sign="$(job_block "$android_workflow" sign)"
 android_call="$(job_block "$caller" android-builds)"
+play_verify="$(job_block "$play_workflow" verify)"
+play_publish="$(job_block "$play_workflow" publish)"
 
 require "the 'linux' job of release.yml does not build in an Ubuntu 22.04 container, which keeps the binary to the glibc that docs/install.md promises." "$linux" "image: ubuntu:22.04@sha256:"
 require "the 'linux' job of release.yml does not name bash as its shell: the steps of a job in a container run under sh, which does not read the arrays of its scripts." "$linux" "shell: bash"
@@ -94,6 +106,32 @@ require "the 'android-builds' job of release-please.yml does not call android-re
 require "the 'android-builds' job of release-please.yml does not give id-token: write to the workflow it calls; the call would be refused at the first release." "$android_call" "id-token: write"
 forbid "android-release.yml attaches a file to a GitHub Release (gh release): the Android files stay workflow artifacts until the owner decides to publish." "$android_workflow" "gh release"
 forbid "android-release.yml uses an action that publishes a GitHub Release: the Android files stay workflow artifacts until the owner decides to publish." "$android_workflow" "action-gh-release"
+
+require_no_kept_token "play verify" "$play_verify"
+require_no_kept_token "play publish" "$play_publish"
+for trigger in pull_request push: schedule workflow_call merge_group release: repository_dispatch; do
+  forbid "android-play-internal.yml listens to '$trigger': it must run only by hand (workflow_dispatch), since it puts a build on Google Play." "$play_workflow" "$trigger"
+done
+forbid "android-play-internal.yml attaches a file to a GitHub Release (gh release)." "$play_workflow" "gh release"
+forbid "android-play-internal.yml uses an action that publishes a GitHub Release." "$play_workflow" "action-gh-release"
+forbid "android-play-internal.yml names credentials_json: the Play token must come from the workflow's identity (workload identity federation), never from a key file." "$play_workflow" "credentials_json"
+require "the 'verify' job of android-play-internal.yml does not run only on main (if: github.ref == 'refs/heads/main')." "$play_verify" "if: github.ref == 'refs/heads/main'"
+require "the 'publish' job of android-play-internal.yml does not run only on main (if: github.ref == 'refs/heads/main')." "$play_publish" "if: github.ref == 'refs/heads/main'"
+require "the 'verify' job of android-play-internal.yml does not verify the Sigstore signature of SHA256SUMS (cosign verify-blob)." "$play_verify" "cosign verify-blob"
+require "the 'verify' job of android-play-internal.yml does not name the identity of android-release.yml on main for the signature." "$play_verify" "/.github/workflows/android-release.yml@refs/heads/main"
+require "the 'verify' job of android-play-internal.yml does not check the sums of the files (sha256sum --check)." "$play_verify" "sha256sum --check"
+lacks "the 'verify' job of android-play-internal.yml uses a secret: it runs before the owner's approval and must hold none." "$play_verify" "secrets."
+lacks "the 'verify' job of android-play-internal.yml runs in an Environment: the approval belongs to the 'publish' job, after the checks." "$play_verify" "environment:"
+lacks "the 'verify' job of android-play-internal.yml has id-token: write: only the 'publish' job may ask for a token." "$play_verify" "id-token: write"
+require "the 'publish' job of android-play-internal.yml does not wait for the 'verify' job (needs: verify), so an unchecked build could go to Play." "$play_publish" "needs: verify"
+require "the 'publish' job of android-play-internal.yml does not run in the Environment 'play-internal', where the owner's approval and settings are." "$play_publish" "environment: play-internal"
+require "the 'publish' job of android-play-internal.yml has no id-token: write, which the workload identity federation needs." "$play_publish" "id-token: write"
+require "the 'publish' job of android-play-internal.yml does not first check the owner's settings (android/release/check-play-setup.sh)." "$play_publish" "android/release/check-play-setup.sh"
+require "the 'publish' job of android-play-internal.yml does not sign with the upload key (android/release/sign-upload.sh)." "$play_publish" "android/release/sign-upload.sh"
+require "the 'publish' job of android-play-internal.yml does not publish with android/release/play-publish.sh." "$play_publish" "android/release/play-publish.sh"
+require "the 'publish' job of android-play-internal.yml leaves a credentials file on the runner (create_credentials_file: false is missing)." "$play_publish" "create_credentials_file: false"
+require "the 'publish' job of android-play-internal.yml asks for more than the Play scope for its token (access_token_scopes: https://www.googleapis.com/auth/androidpublisher)." "$play_publish" "access_token_scopes: https://www.googleapis.com/auth/androidpublisher"
+require "the 'publish' job of android-play-internal.yml does not remove the upload key from the runner (if: always())." "$play_publish" "if: always()"
 
 if [ "$failures" -gt 0 ]; then
   echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), build Linux releases for the glibc that docs/install.md names, start the Android release before it signs it, and keep the job token out of .git/config." >&2

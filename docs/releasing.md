@@ -116,6 +116,29 @@ Nothing of it is attached to a GitHub Release, and `scripts/ci/check-release-wor
 The gate script and the alignment check are tested against stand-ins for `adb` and the ELF tools in the `linux-scripts` job (`android/release/test/run.sh`): each way a start can fail has a case, so removing the line that looks for it fails there.
 
 
+### Publishing to the internal test track
+
+`android-play-internal.yml` puts the AAB of an Android release on the internal testing track of Google Play. Whether Play is used, and when, is the owner's decision, so it only runs by hand: from the Actions tab, on `main`, with the id of the `android-release` run of a release tag (the run's artifact is kept for 30 days) and the status of the release (`completed`; `draft` for an app that Play has not released yet, where Play accepts nothing else).
+
+1. **verify** (no secret, no Environment): downloads the run's artifact and checks the Sigstore signature of `SHA256SUMS` against the identity `android-release.yml@refs/heads/main`, then the sums of the files, and passes on only the AAB. A build of a branch or of a pull request has no such signature and stops here.
+2. **publish** (the Environment `play-internal`, which waits for the owner's approval): checks that the owner's settings are all there (`android/release/check-play-setup.sh` names the missing ones and stops), signs the AAB with the upload key (`android/release/sign-upload.sh`: the debug signature of the build is taken off, and the SHA-256 fingerprint of the upload certificate goes to the run summary, to compare with the one in Play Console), gets a short-lived token from Google with the workflow's own identity, and publishes (`android/release/play-publish.sh`: the Play Developer API's edit is opened, the bundle uploaded, the `internal` track set to its version code, the edit validated and committed; an edit that fails before the commit is deleted).
+
+No key file is kept: the token comes from workload identity federation (`google-github-actions/auth`, the Play scope only, no credentials file written), and the upload keystore is on the runner only while the signing step runs. The first AAB of a new app is uploaded by hand in Play Console, which is when Play learns the upload certificate; this workflow is for the ones after it.
+
+The owner sets these in Settings, Environments, `play-internal` (with **Required reviewers**, and deployment branches limited to `main`); nothing runs without them:
+
+| Kind | Name | What it holds |
+|---|---|---|
+| Secret | `ANDROID_UPLOAD_KEYSTORE_BASE64` | the upload keystore, `base64 -w0` |
+| Secret | `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | its store password |
+| Secret | `ANDROID_UPLOAD_KEY_ALIAS` | the alias of the upload key |
+| Secret | `ANDROID_UPLOAD_KEY_PASSWORD` | the key's password |
+| Variable | `GCP_WORKLOAD_IDENTITY_PROVIDER` | the provider's resource name (not secret) |
+| Variable | `GCP_SERVICE_ACCOUNT` | the service account's email (not secret); it holds only the permission to release to the internal track in Play Console |
+| Variable | `ANDROID_APPLICATION_ID` | the application id registered in Play |
+
+The publish script and the signing script are tested against stand-ins for `curl`, `jarsigner` and the others in the `linux-scripts` job (`android/release/test/play.sh`, `android/release/test/sign.sh`): each step Play can refuse and each way signing can fail has a case. `scripts/ci/check-release-workflow.sh` fails a change that lets the workflow run on anything but a hand-started run, publish before `verify`, keep a key file, attach a file to a GitHub Release, or use a secret before the owner's approval.
+
 ## What a release holds
 
 For each of macOS (arm64, x86_64) and Linux (x86_64, arm64): `agency-<version>-<os>-<arch>.tar.gz` and `agency-<version>-<os>-<arch>.tar.gz.sha256`. Each Linux build also has `agency_<version>_<amd64|arm64>.deb` and its `.sha256`. The tarball holds the `agency` binary (with the web client inside), the script that runs it as a service (`systemd-unit.sh` or `launchd-plist.sh` and `deploy-macos.sh`), the install guides, and the licenses. The Debian package installs the binary, the guides, licenses, and its user-unit script, but not a system service. [install.md](install.md) says how to install it.

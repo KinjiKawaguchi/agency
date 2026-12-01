@@ -1,0 +1,141 @@
+name: android-play-internal
+
+# Puts the Android release that a run of android-release built, verified and signed on the internal testing track of
+# Google Play. It runs only by hand, from main, for the run id of an android-release run of a release tag: Play is the
+# owner's to open (docs/releasing.md, "Publishing to the internal test track"). Until the owner sets the Environment
+# 'play-internal' and its settings, a run fails at its first step with the names that are missing, before it signs or
+# publishes anything.
+#
+# 'verify' has no secret and no Environment: it checks the Sigstore signature of SHA256SUMS and the sums of the files, and
+# passes on only the AAB. 'publish' runs behind the Environment's approval: it signs the AAB with the upload key, gets a
+# short-lived Play token from Google with the workflow's identity (no key file is kept anywhere), and publishes.
+on:
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: The id of the android-release run whose AAB goes to Play (the run of a release tag, not of a pull request).
+        required: true
+        type: string
+      status:
+        description: completed, or draft for an app that Play has not released yet (Play accepts only drafts there).
+        required: true
+        type: choice
+        default: completed
+        options:
+          - completed
+          - draft
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-play-internal
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.aab.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: agency-android-*
+          merge-multiple: true
+          path: dist
+          run-id: ${{ inputs.run-id }}
+          github-token: ${{ github.token }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # The signature is the one android-release.yml makes on main with its own identity; a build of a branch or of a pull
+      # request has none and stops here.
+      - name: Verify the checksums and the files
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          cd dist
+          cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+            --certificate-identity "https://github.com/$REPOSITORY/.github/workflows/android-release.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          sha256sum --check --strict SHA256SUMS
+      - name: Take the one AAB
+        id: aab
+        run: |
+          [ "$(find dist -name '*.aab' | wc -l)" -eq 1 ] || { echo "expected one AAB in the run's artifact" >&2; exit 1; }
+          name="$(basename "$(find dist -name '*.aab')" .aab)"
+          version="${name#agency-android-}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release version: $version" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          mkdir aab
+          cp "dist/$name.aab" aab/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-aab
+          path: aab/*.aab
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: play-internal
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require the owner's settings
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          ANDROID_APPLICATION_ID: ${{ vars.ANDROID_APPLICATION_ID }}
+        run: android/release/check-play-setup.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-aab
+          path: aab
+      - name: Sign with the upload key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          umask 077
+          export UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$UPLOAD_KEYSTORE"
+          android/release/sign-upload.sh aab/*.aab | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Get a Play token from Google
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Publish to the internal test track
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          APPLICATION_ID: ${{ vars.ANDROID_APPLICATION_ID }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          STATUS: ${{ inputs.status }}
+        run: android/release/play-publish.sh aab/*.aab "$APPLICATION_ID" "$VERSION" "$STATUS" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Remove the upload key from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
