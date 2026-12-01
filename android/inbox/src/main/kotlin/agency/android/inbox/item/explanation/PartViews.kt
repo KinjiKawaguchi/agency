@@ -19,19 +19,31 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun DeltaView(part: Part.Delta, words: InboxWords) {
     PartHeading(part.title)
-    part.rows.forEach { row ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${row.from} ${words.text("explanation.deltaTo")} ${row.to}",
-                    style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.End)
-                row.effect?.let { effect ->
-                    val key = if (effect == "better") "effectBetter" else "effectWorse"
-                    Text(words.text("explanation.$key"), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < 360.dp
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            part.rows.forEach { row ->
+                if (narrow) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(row.label, style = MaterialTheme.typography.bodyMedium)
+                    DeltaValue(row, words, Modifier.fillMaxWidth())
+                } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    DeltaValue(row, words, Modifier.weight(1f))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DeltaValue(row: agency.android.client.inbox.explanation.DeltaRow, words: InboxWords, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("${row.from} ${words.text("explanation.deltaTo")} ${row.to}",
+            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.End)
+        row.effect?.let { effect ->
+            val key = if (effect == "better") "effectBetter" else "effectWorse"
+            Text(words.text("explanation.$key"), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
         }
     }
 }
