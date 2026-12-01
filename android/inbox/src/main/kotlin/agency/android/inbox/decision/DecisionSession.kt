@@ -8,7 +8,8 @@ import java.time.Duration
 /** UI adapter: commit optimistic state before invoking the injected submission callback. */
 class DecisionSession internal constructor(initial: DecisionFlow, private val jobs: CoroutineScope,
     private val submit: suspend (DecisionAttempt) -> DecisionResult, private val preference: (Boolean) -> Unit,
-    private val clock: Clock = Clock.systemUTC(), private val onSignInRequired: () -> Unit = {}) {
+    private val clock: Clock = Clock.systemUTC(), private val onSignInRequired: () -> Unit = {},
+    private val onDiscard: (DecisionCommand) -> Unit = {}) {
     var state by mutableStateOf(initial)
         private set
 
@@ -26,6 +27,13 @@ class DecisionSession internal constructor(initial: DecisionFlow, private val jo
         if (scope != state.scope || !ready) return
         val waiting = state.recent.filter { (it.result as? DecisionResult.Retryable)?.kind == RetryKind.SIGN_IN }
         waiting.forEach { apply(state.retry(it.command.id, ready, clock.instant(), signInCompleted = true)) }
+    }
+
+    /** The host must remove retained data and cancel its retries before returning. */
+    fun discard(id: String) {
+        val entry = state.recent.firstOrNull { it.command.id == id && it.needsAttention } ?: return
+        try { onDiscard(entry.command) } catch (_: Exception) { return }
+        change(state.discard(id))
     }
 
     fun refreshExpiry() = change(state.expire(clock.instant()))
@@ -47,7 +55,9 @@ class DecisionSession internal constructor(initial: DecisionFlow, private val jo
 @Composable
 fun rememberDecisionSession(scope: DecisionScope, initialConfirmBefore: Boolean = true,
     onConfirmationChange: (Boolean) -> Unit, onSubmit: suspend (DecisionAttempt) -> DecisionResult,
-    clock: Clock = Clock.systemUTC(), onSignInRequired: () -> Unit = {}): DecisionSession {
+    clock: Clock = Clock.systemUTC(), onSignInRequired: () -> Unit = {},
+    onDiscard: (DecisionCommand) -> Unit = {}): DecisionSession {
+    val latestDiscard by rememberUpdatedState(onDiscard)
     val latestSignIn by rememberUpdatedState(onSignInRequired)
     val latestSubmit by rememberUpdatedState(onSubmit)
     val latestPreference by rememberUpdatedState(onConfirmationChange)
@@ -55,7 +65,7 @@ fun rememberDecisionSession(scope: DecisionScope, initialConfirmBefore: Boolean 
     val jobs = remember(scope) { CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job])) }
     DisposableEffect(jobs) { onDispose { jobs.cancel() } }
     val session = remember(scope, clock) { DecisionSession(DecisionFlow(scope, confirmBefore = initialConfirmBefore), jobs,
-        { latestSubmit(it) }, { latestPreference(it) }, clock, { latestSignIn() }) }
+        { latestSubmit(it) }, { latestPreference(it) }, clock, { latestSignIn() }, { latestDiscard(it) }) }
     LaunchedEffect(session, session.state.recent) {
         session.refreshExpiry()
         session.state.recent.mapNotNull { it.retryExpiresAt }.minOrNull()?.let { expires ->

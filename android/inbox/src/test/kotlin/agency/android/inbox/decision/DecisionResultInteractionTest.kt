@@ -32,9 +32,9 @@ class DecisionResultInteractionTest {
         override fun withZone(zone: ZoneId): Clock = this
     }
 
-    private fun show(submit: suspend (DecisionAttempt) -> DecisionResult) {
+    private fun show(onDiscard: (DecisionCommand) -> Unit = {}, submit: suspend (DecisionAttempt) -> DecisionResult) {
         compose.setContent { InboxTheme {
-            session = rememberDecisionSession(scope, false, {}, submit, clock, { signInRequests++ })
+            session = rememberDecisionSession(scope, false, {}, submit, clock, { signInRequests++ }, onDiscard)
             DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(item))), true, {}, {})
         } }
         compose.runOnIdle {
@@ -92,6 +92,46 @@ class DecisionResultInteractionTest {
             session.resumeAfterSignIn(scope, true)
         }
         compose.runOnIdle { assertEquals(2, calls.size) }
+    }
+
+    @Test fun discardDropsTheRetainedCommandOnceAndCannotResumeOrRetry() {
+        var calls = emptyList<DecisionAttempt>()
+        var discarded = emptyList<DecisionCommand>()
+        var retained = emptySet<String>()
+        show(onDiscard = { command ->
+            assertTrue(session.state.recent.any { it.command == command })
+            discarded = discarded + command
+            retained = retained - command.id
+        }) {
+            calls = calls + it
+            retained = retained + it.command.id
+            DecisionResult.Retryable(signedAt, kind = RetryKind.SIGN_IN)
+        }
+        compose.onNodeWithContentDescription("Discard: Release the update?").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(calls.single().command), discarded)
+            assertTrue(retained.isEmpty())
+            assertTrue(session.state.recent.isEmpty())
+            assertEquals(draft, session.state.draft(item))
+            val id = calls.single().command.id
+            session.discard(id)
+            session.discard("unknown")
+            session.resumeAfterSignIn(scope, true)
+            session.retry(id, true)
+            session.change(session.state.complete(calls.single(), DecisionResult.Accepted, signedAt))
+        }
+        compose.runOnIdle { assertEquals(1, calls.size); assertEquals(1, discarded.size); assertTrue(session.state.recent.isEmpty()) }
+    }
+
+    @Test fun failedHostDiscardKeepsTheRowAndDraftUntilCleanupSucceeds() {
+        var cleanupWorks = false
+        var callbacks = 0
+        show(onDiscard = { callbacks++; if (!cleanupWorks) error("private storage detail") }) { DecisionResult.Retryable(signedAt) }
+        compose.onNodeWithContentDescription("Discard: Release the update?").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, callbacks); assertEquals(1, session.state.recent.size); cleanupWorks = true }
+        compose.onNodeWithText("private storage detail", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Discard: Release the update?").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(2, callbacks); assertTrue(session.state.recent.isEmpty()); assertEquals(draft, session.state.draft(item)) }
     }
 
     @Test fun unexpectedExceptionDoesNotLeakItsMessageOrOfferRetry() {

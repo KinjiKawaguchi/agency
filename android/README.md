@@ -117,7 +117,14 @@ stop submission without exposing exception details.
 Only ordinary retryable rows offer Send again. Sign-in rows explain the wait. Refusals show the node's reader-facing
 reason, passed through `DecisionReason.fromNode` (500 code points, display-safe,
 with the status retained); do not pass response bodies or diagnostic exceptions.
-Unknown reasons remain the node's words, as on the web. Discard restores the draft.
+Unknown reasons remain the node's words, as on the web. The host must supply
+`onDiscard(command)` when it retains envelopes: before returning, remove that
+command's retained envelope and cancel any host-level retries, including retries
+waiting for sign-in. Serialize this with the host's sender so discarded commands
+cannot be submitted later. `DecisionSession.discard` calls it once before removing
+the row and restoring the draft; use this method for discard actions. If cleanup
+fails, throw: the row stays available for another discard, and no fresh decision
+is enabled. Discard does not revoke an envelope the node has already received.
 The UI moves a request to recent decisions before invoking the callback. Results from another attempt,
 node, account or session cannot change current state.
 Retries preserve `signedAt`; a changed timestamp stops the attempt. The flow
