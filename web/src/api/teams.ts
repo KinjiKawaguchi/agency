@@ -25,6 +25,12 @@ export const toTeam = (snapshot: TeamSnapshot): Team => ({
   relayedFor: new Map(Object.entries(snapshot.relayedFor ?? {} /* stand-in-ok(optional): the node leaves it out when no request is for a seat the viewer answers for, in an answer that has come */).filter(([, label]) => label.trim() !== '')),
 })
 
+/**
+ * The team under the name its org gives it (`TeamRef.label`, the unit's label in the definition): the label in the team's own view is what the team's runtime calls itself,
+ * which can be an id. Every screen that says a team's name reads it from the view, so the view is the one place it is put right.
+ */
+export const named = (team: Team, label: string): Team => (team.view.label === label ? team : { ...team, view: { ...team.view, label } })
+
 export const teamKey = (team: Team): string => `${team.view.org}/${team.view.team}`
 
 /** The key of one request among all the teams': what the desk opens by, and what a decision made on it is kept under until the node has it. */
