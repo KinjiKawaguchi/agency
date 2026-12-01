@@ -17,6 +17,16 @@ import { ticketsCalls } from './tickets'
 import type { Transport } from './transport'
 import { usageCalls } from './usage'
 
+export type * from './budget'
+export type * from './chart'
+export type * from './conversations'
+export type * from './devices'
+export type * from './history'
+export type * from './members'
+export type * from './push'
+export type * from './telemetry'
+export type * from './usage'
+
 /** The feature modules, in the order their calls are put together. */
 export const CALL_MODULES = [activityCalls, budgetCalls, chartCalls, claimCalls, conversationsCalls, devicesCalls, evaluationCalls, historyCalls, membersCalls, metricsCalls, outcomesCalls, pushCalls, telemetryCalls, ticketsCalls, usageCalls] as const
 

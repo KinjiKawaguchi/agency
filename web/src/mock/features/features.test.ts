@@ -127,6 +127,14 @@ describe('the push features of the mock node', () => {
     expect(capabilitiesOf({ webPushFailing: true })).toEqual([])
   })
 
+  it('says prioritize and richRequests by their own options, asked for by a running node and a test as the query says', () => {
+    expect(capabilitiesOf({ prioritize: true })).toEqual(['prioritize'])
+    expect(capabilitiesOf({ richRequests: true })).toEqual(['richRequests'])
+    expect(capabilitiesOf({})).toEqual([])
+    expect(optionsFromQuery(new URLSearchParams('richRequests=1&prioritize=1'), resolvedOff)).toMatchObject({ richRequests: true, prioritize: true })
+    expect(queryOfFeatures({ richRequests: true, prioritize: true })).toEqual(expect.arrayContaining([['richRequests', '1'], ['prioritize', '1']]))
+  })
+
   it('serves the key only to a node with Web Push, to a hosted member too, and hands a test what the node holds', async () => {
     const key = new Request('http://mock.local/api/push/vapid')
     expect((await createMockNode().handle(key)).status).toBe(404)
