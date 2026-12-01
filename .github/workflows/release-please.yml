@@ -29,42 +29,55 @@ jobs:
           manifest-file: .release-please-manifest.json
 
   # release-please cannot update Cargo.lock (its TOML updater does not match entries by name), so the lock
-  # file of the release pull request is brought up to date here: the version of each workspace crate. A
-  # push with the workflow's own token starts no other workflow, so this does not loop.
+  # file of a release pull request is brought up to date here: the version of each workspace crate. There are two
+  # Cargo workspaces with a lock file, the node's and the desktop app's, each with its own release pull request.
+  # A push with the workflow's own token starts no other workflow, so this does not loop.
   cargo-lock:
     needs: release-please
     if: needs.release-please.outputs.prs != ''
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { component: agency, manifest: Cargo.toml, lock: Cargo.lock }
+          - { component: desktop, manifest: desktop/Cargo.toml, lock: desktop/Cargo.lock }
     steps:
-      # The release pull requests are one for the node and one for the Apple apps; the lock file is the node's.
-      - name: Find the node's release pull request
-        id: node
+      # The release pull requests are one for the node, one for the Apple apps, and one each for the Android and
+      # desktop apps; this leg's lock file belongs to the one of its component, if it is open.
+      - name: Find the release pull request of ${{ matrix.component }}
+        id: pr
         env:
           PULL_REQUESTS: ${{ needs.release-please.outputs.prs }}
+          COMPONENT: ${{ matrix.component }}
         run: |
-          branch="$(printf '%s' "$PULL_REQUESTS" | jq -r '[.[] | select(.headBranchName | endswith("--components--agency"))][0].headBranchName // empty')"
+          branch="$(printf '%s' "$PULL_REQUESTS" | jq -r --arg suffix "--components--$COMPONENT" '[.[] | select(.headBranchName | endswith($suffix))][0].headBranchName // empty')"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
-      - if: steps.node.outputs.branch != ''
+      - if: steps.pr.outputs.branch != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.node.outputs.branch }}
-      - if: steps.node.outputs.branch != ''
+          ref: ${{ steps.pr.outputs.branch }}
+      - if: steps.pr.outputs.branch != ''
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
-      - if: steps.node.outputs.branch != ''
-        name: Update the workspace crates' versions in Cargo.lock
-        run: cargo update --workspace
-      - if: steps.node.outputs.branch != ''
+      - if: steps.pr.outputs.branch != ''
+        name: Update the workspace crates' versions in ${{ matrix.lock }}
+        env:
+          MANIFEST: ${{ matrix.manifest }}
+        run: cargo update --workspace --manifest-path "$MANIFEST"
+      - if: steps.pr.outputs.branch != ''
         name: Commit it to the release pull request
+        env:
+          LOCK: ${{ matrix.lock }}
         run: |
-          if git diff --quiet -- Cargo.lock; then
-            echo "Cargo.lock is already up to date"
+          if git diff --quiet -- "$LOCK"; then
+            echo "$LOCK is already up to date"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: update Cargo.lock for the release" -- Cargo.lock
+          git commit -m "chore: update $LOCK for the release" -- "$LOCK"
           git push
 
   # A tag made with the workflow's own token starts no other workflow, so the builds are called from here.
