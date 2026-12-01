@@ -25,7 +25,7 @@ fn read_closed(text: &str, since: OffsetDateTime, label: &str) -> Vec<ClosedIssu
             let closed_at = clock::parse(fields.next()?)?;
             (closed_at >= since).then(|| ClosedIssue {
                 closed_at,
-                is_request: fields.any(|name| name == label),
+                is_request: fields.any(|name| name.eq_ignore_ascii_case(label)),
             })
         })
         .collect()
@@ -170,7 +170,7 @@ mod tests {
 
     #[test]
     fn closed_issues_count_from_the_start_and_tell_the_owners_requests() {
-        let text = "2026-11-24T10:00:00Z\tbug\towner-request\n2026-11-17T00:00:00Z\n2026-11-16T23:59:59Z\towner-request\nbroken\n\tbug\n2026-11-20T09:00:00Z\n2026-11-21T09:00:00Z\tnot-owner-request\towner-requests\tOwner-Request\n";
+        let text = "2026-11-24T10:00:00Z\tbug\towner-request\n2026-11-17T00:00:00Z\n2026-11-16T23:59:59Z\towner-request\nbroken\n\tbug\n2026-11-20T09:00:00Z\n2026-11-21T09:00:00Z\tnot-owner-request\towner-requests\n2026-11-22T09:00:00Z\tOwner-Request\n";
         let found = read_closed(text, at("2026-11-17T00:00:00Z"), "owner-request");
         let summary: Vec<(&str, bool)> = found
             .iter()
@@ -183,13 +183,13 @@ mod tests {
             .collect();
         assert_eq!(
             found.len(),
-            4,
+            5,
             "the one before the start and the broken ones are left out"
         );
         assert_eq!(
             summary.iter().filter(|(_, request)| *request).count(),
-            1,
-            "a label that only holds the name, or differs in case, is another label"
+            2,
+            "a label that only holds the name is another label; one that differs in case is the same, as GitHub's own filter has it"
         );
         assert_eq!(
             found[1].closed_at,

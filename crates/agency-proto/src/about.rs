@@ -238,6 +238,7 @@ capabilities! {
     OrgExternals "orgExternals" SignedField r#"`externals`: people the org works with who never take a seat."#;
     OrgKpis "orgKpis" SignedField r#"`kpis`: what the org measures."#;
     OrgPlan "orgPlan" SignedField r#"`teams[].plan` in the org definition: what the org intends for a team."#;
+    OrgProgress "orgProgress" Feature r#"How the org is doing in one read, for the node's owner: `GET /api/orgs/<org>/progress` (see "Progress" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it."#;
     OrgRecovery "orgRecovery" SignedField r#"`root.recovery` and `root.pending`: the org's recovery key, and a recovery that was started and waits."#;
     OrgSeats "orgSeats" SignedField r#"`seats`: places in the org that no one has taken yet (see Seat in the glossary), and the seats a member took: `people[].formerly` and `people[].askAbout`."#;
     Outcomes "outcomes" Feature r#"The owner's numbers and the readings of them."#;
