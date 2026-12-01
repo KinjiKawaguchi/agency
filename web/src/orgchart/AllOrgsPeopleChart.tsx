@@ -11,7 +11,7 @@ import '../i18n/areas/org'
 import '../i18n/areas/chart'
 
 /** What the node answered of one org's chart: it is being read, it could not be, or it is here. */
-export type OrgChartResult = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; chart: OrgChart; mine: Mine }
+export type OrgChartResult = { state: 'loading' } | { state: 'failed' } | { state: 'older' } | { state: 'ready'; chart: OrgChart; mine: Mine }
 
 export interface OrgOfAll {
   id: string
@@ -56,17 +56,32 @@ function MissingOrg({ org }: { org: OrgOfAll }) {
   )
 }
 
+/** An org the node does not draw as a chart of people (it is not written in units, or the viewer is not given the chart): drawn as the chart of its departments and teams, in its own area. */
+function OlderOrg({ org, children }: { org: OrgOfAll; children: ReactNode }) {
+  return (
+    <section className="pc-orgarea" aria-label={org.label}>
+      <OrgBar org={org} />
+      {children}
+    </section>
+  )
+}
+
 /**
  * The chart of every org the account has: one area for each, in the order the node lists them, each drawn as that org's own chart is, one after the
- * other (side by side would be as wide as all of them together, and a phone has one list). An org that is being read or cannot be is a line in its place.
+ * other (side by side would be as wide as all of them together, and a phone has one list). An org that is being read or cannot be is a line in its place, and an org that is
+ * not in units is drawn as the chart of its departments and teams (`older`), in its own area, so that each org is drawn as its own shape asks.
  */
-export function AllOrgsPeopleChart({ orgs }: { orgs: readonly OrgOfAll[] }) {
+export function AllOrgsPeopleChart({ orgs, older }: { orgs: readonly OrgOfAll[]; older: (org: OrgOfAll) => ReactNode }) {
   const { t } = useI18n()
   const ready = orgs.filter((org) => org.result.state === 'ready').length
   return (
     <OrgChartViewer resetKey={`all/${ready}`} fileName="org-chart-all-orgs">
       <div className="pc-all" role="group" aria-label={t.org.allChartLabel}>
-        {orgs.map((org) => (org.result.state === 'ready' ? <ReadyOrg key={org.id} org={org} chart={org.result.chart} mine={org.result.mine} /> : <MissingOrg key={org.id} org={org} />))}
+        {orgs.map((org) => {
+          if (org.result.state === 'ready') return <ReadyOrg key={org.id} org={org} chart={org.result.chart} mine={org.result.mine} />
+          if (org.result.state === 'older') return <OlderOrg key={org.id} org={org}>{older(org)}</OlderOrg>
+          return <MissingOrg key={org.id} org={org} />
+        })}
       </div>
     </OrgChartViewer>
   )

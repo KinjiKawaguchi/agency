@@ -63,6 +63,13 @@ function AllOrgsChart({ me, teams, loading, onChoose }: ChartProps) {
   )
 }
 
+/** One org's departments and teams as the old chart draws them, for its area in the chart of every org: its definition suspends the region, as the chart of one org does. */
+function OlderOrgBody({ me, teams, loading, org, orgLabel }: { me: Me; teams: readonly Team[]; loading: ReadonlySet<string>; org: string; orgLabel: string }) {
+  const api = useApi()
+  const { data: definition } = useSuspenseQuery(orgDefinitionQuery(api, org))
+  return <OrgTree tree={buildOrgTree(definition, teams, me.account.id, {}, loading)} org={org} orgLabel={orgLabel} />
+}
+
 /** The menu of the chart's organizations, with "all" first when there is more than one. */
 function OrgMenu({ value, orgs, onChoose }: { value: string; orgs: ReadonlyArray<{ id: string; label: string }>; onChoose: (org: string) => void }) {
   const { t } = useI18n()
@@ -162,31 +169,35 @@ function OneOrgChart(props: OneOrgProps) {
 /** What each org's own chart says, as the area of that org in the chart of every org: being read, not readable, or here. */
 function resultOf(chart: UseQueryResult<OrgChart>, mineOf: (chart: OrgChart) => Mine): OrgOfAll['result'] {
   if (chart.isPending) return { state: 'loading' }
-  return chart.error !== null || chart.data === undefined ? { state: 'failed' } : { state: 'ready', chart: chart.data, mine: mineOf(chart.data) }
+  // Not given to this viewer (403 or 404), or not in units: the org is drawn as the chart of its departments and teams, whatever shape the others are in.
+  if (chart.error !== null) return isNotTheOwner(chart.error) ? { state: 'older' } : { state: 'failed' }
+  if (chart.data === undefined) return { state: 'failed' }
+  return isInUnits(chart.data) ? { state: 'ready', chart: chart.data, mine: mineOf(chart.data) } : { state: 'older' }
 }
 
 /**
- * Every org's chart of people and AI agents, each in an area of its own. Where the node gives the viewer none of them (403 or 404 for every org), or says that an org
- * it did read is not in units, it is the chart of departments and teams, as for one org: a chart that drew some orgs one way and the others the other way would show
- * less of the orgs in departments and teams than the chart that is there today.
+ * Every org's chart, each in an area of its own, drawn as that org's shape asks: the chart of people for an org written in units, and the chart of its departments and teams
+ * for one that is not (a shape other than 2) or whose chart of people the node does not give the viewer (403 or 404). Drawing them all the older way because one of them is
+ * not in units would lose what the others say (a team that holds teams is drawn beside its department there, since the older shape has no team in a team). Where none of them is
+ * drawn as a chart of people, it is the chart of every org of departments and teams, as for a node that gives none.
  */
 function AllPeopleCharts(props: ChartProps) {
   const { t } = useI18n()
   const api = useApi()
   const charts = useQueries({ queries: props.me.orgs.map((org) => orgChartQuery(api, org.id)) })
-  if (charts.every((chart) => chart.error !== null && isNotTheOwner(chart.error))) return <AllOrgsChart {...props} />
-  if (charts.some((chart) => chart.data !== undefined && !isInUnits(chart.data))) return <AllOrgsChart {...props} />
   const orgs = props.me.orgs.flatMap((org, index): OrgOfAll[] => {
     const chart = charts[index]
     return chart === undefined ? [] : [{ id: org.id, label: org.label, result: resultOf(chart, (read) => mineOfOrg(read, props.teams, props.loading)) }]
   })
+  // None of them is drawn as a chart of people: it is the chart of every org of departments and teams, as for a node that gives no chart of people.
+  if (orgs.every((org) => org.result.state === 'older')) return <AllOrgsChart {...props} />
   return (
     <>
       <div className="page-head">
         <h1 className="page-title">{t.org.allTitle}</h1>
         <OrgMenu value={ALL_ORGS} orgs={props.me.orgs} onChoose={props.onChoose} />
       </div>
-      <AllOrgsPeopleChart orgs={orgs} />
+      <AllOrgsPeopleChart orgs={orgs} older={(org) => <OlderOrgBody me={props.me} teams={props.teams} loading={props.loading} org={org.id} orgLabel={org.label} />} />
     </>
   )
 }
