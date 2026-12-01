@@ -2,7 +2,7 @@
 //! the messages taken, for a message's replay window only, one file of each team's conversations, and the agent messages
 //! sent and taken. All are read by the node's account only, and no log line holds a message's or a reply's text.
 use crate::files::{read_json, write_json, DataDir};
-use agency_core::agent_messages::{CopiedMessage, SentRecord, TakenRecord};
+use agency_core::agent_messages::{CopiedMessage, DroppedCopies, SentRecord, TakenRecord};
 use agency_core::conversations::{ConversationMarks, ConversationRecord};
 use agency_core::error::Result;
 use agency_core::ports::ConversationStore;
@@ -125,5 +125,13 @@ impl ConversationStore for DataDir {
 
     fn save_agent_message_copies(&self, org: &Id, copies: &[CopiedMessage]) -> Result<()> {
         write_json(&self.agent_messages_path(org, "copies.json"), copies)
+    }
+
+    fn agent_message_copies_dropped(&self, org: &Id) -> Vec<DroppedCopies> {
+        read_json(&self.agent_messages_path(org, "copies-dropped.json")).unwrap_or_default()
+    }
+
+    fn save_agent_message_copies_dropped(&self, org: &Id, tally: &[DroppedCopies]) -> Result<()> {
+        write_json(&self.agent_messages_path(org, "copies-dropped.json"), tally)
     }
 }

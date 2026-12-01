@@ -169,11 +169,14 @@ async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<Option<Resul
         )));
     }
     let now = node.now();
+    // A record of this id with no taken id is one whose id could not be written (a store that failed): it is replaced,
+    // never added to, so the id has one record and counts once in the rate.
     let kept: Vec<TakenRecord> = node
         .store()
         .agent_messages_taken(&message.org, &message.team)
         .into_iter()
         .filter(|record| is_kept(&record.taken_at, now))
+        .filter(|record| record.id != message.id)
         .collect();
     let recent = kept
         .iter()

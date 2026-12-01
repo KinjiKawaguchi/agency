@@ -10,14 +10,17 @@ use agency_proto::{EnvelopeId, Id};
 use serde::{Deserialize, Serialize};
 
 mod copies;
+mod gather;
 mod retell;
 mod send;
 mod serve;
 mod take;
 
 pub use copies::{
-    copies_of, read_copies, CopiedMessage, COPIES_PER_ORG, COPIES_PER_READ, COPY_DAYS,
+    copies_of, read_copies, CopiedMessage, DroppedCopies, TeamCopies, COPIES_PER_READ,
+    COPIES_PER_TEAM, COPY_DAYS,
 };
+pub use gather::{org_copies, OrgCopies, TeamRead, ORG_COPIES_DEFAULT, ORG_COPIES_MOST};
 pub use retell::{retell_due, Retold};
 pub use send::{send, Outgoing, Sent};
 pub use serve::read_back;
