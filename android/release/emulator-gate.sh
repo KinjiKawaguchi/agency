@@ -146,15 +146,49 @@ collect_start() { # <start>
   device exec-out screencap -p > "$output/screens/start-$n.png" || rc_shot=$?
 }
 
+other_fault_note() { # <start>
+  [[ -s "$output/logs/other-faults-$1.log" ]] || return 0
+  printf '; another process crashed first: %s' "$(head -n 1 "$output/logs/other-faults-$1.log")"
+}
+
+# Sorts the faults of a log into the app's own (any process named like the app) and the emulator's other processes (the launcher, system services).
+# What it cannot attribute counts as the app's. A fault of another process still fails the gate through the checks of the app's own state: its process, its activity in front, its text.
+classify_faults() { # <log> <the app's faults out> <other processes' faults out>
+  local pids
+  pids="$(sed -n -e "s/.*am_proc_start.*\[[0-9]*,\([0-9][0-9]*\),[0-9]*,${app_id}[,:].*/\1/p" -e "s/.*Start proc \([0-9][0-9]*\):${app_id}[\/:].*/\1/p" "$1" | sort -u | tr '\n' ' ')"
+  : > "$2"
+  : > "$3"
+  awk -v app="$app_id" -v pids=" $pids" -v appfile="$2" -v otherfile="$3" '
+    function isapp(name) { return name == app || index(name, app ":") == 1 }
+    held != "" {
+      dest = appfile
+      if (match($0, /Process: [^,]+/) && !isapp(substr($0, RSTART + 9, RLENGTH - 9))) dest = otherfile
+      print held > dest
+      print $0 > dest
+      held = ""
+      next
+    }
+    /FATAL EXCEPTION/ { held = $0; next }
+    /ANR in / {
+      dest = appfile
+      if (match($0, /ANR in [^ ]+/) && !isapp(substr($0, RSTART + 7, RLENGTH - 7))) dest = otherfile
+      print $0 > dest
+      next
+    }
+    /Fatal signal/ {
+      dest = appfile
+      if (match($0, /pid [0-9]+/) && index(pids, " " substr($0, RSTART + 4, RLENGTH - 4) " ") == 0 && index($0, app) == 0) dest = otherfile
+      print $0 > dest
+    }
+    END { if (held != "") print held > appfile }
+  ' "$1"
+}
+
 check_faults() { # <label> <start>
-  local first_fault
-  grep -E 'FATAL EXCEPTION|ANR in |Fatal signal' "$output/logs/logcat-$2.log" > "$output/logs/faults-$2.log" || return 0
-  first_fault="$(head -n 1 "$output/logs/faults-$2.log")"
-  # Still a failed gate. The name only tells whoever reads it whether to look at the app or to run the gate again.
-  if [[ "$first_fault" == *'(system_server)'* ]]; then
-    fail "$1: the emulator's own system crashed, not necessarily the app (run the gate again, and read logs/logcat-$2.log): $first_fault"
-  fi
-  fail "$1: the log has a crash, an ANR or a native fault: $first_fault"
+  local log="$output/logs/logcat-$2.log" mine="$output/logs/faults-$2.log" others="$output/logs/other-faults-$2.log"
+  classify_faults "$log" "$mine" "$others"
+  [[ ! -s "$others" ]] || printf '%s: faults of other processes, kept in logs/other-faults-%s.log: %s\n' "$1" "$2" "$(head -n 1 "$others")" | tee -a "$output/notes.txt" >&2
+  [[ ! -s "$mine" ]] || fail "$1: the log has a crash, an ANR or a native fault of the app: $(head -n 1 "$mine")"
 }
 
 check_start() { # <start> <the pid of the start before, or empty>
@@ -169,7 +203,7 @@ check_start() { # <start> <the pid of the start before, or empty>
   [[ "$rc_logcat" == 0 ]] || fail "$label: the log could not be collected (see logs/logcat-$n.log)"
   [[ -s "$output/logs/logcat-$n.log" ]] || fail "$label: the log is empty, so the start was not checked for crashes"
   check_faults "$label" "$n"
-  [[ -n "$pid" ]] || fail "$label: the app's process is gone after $settle_seconds seconds"
+  [[ -n "$pid" ]] || fail "$label: the app's process is gone after $settle_seconds seconds$(other_fault_note "$n")"
   [[ "$pid" != "$before" ]] || fail "$label: the app has the same process ($pid) as the start before, so it was not started again"
   [[ "$rc_dumpsys" == 0 ]] || fail "$label: the activity list could not be read (see logs/activities-$n.log)"
   grep -i 'ResumedActivity' "$output/logs/activities-$n.log" | grep -qF "$app_id" || fail "$label: the app's activity is not in front"
