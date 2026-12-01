@@ -61,7 +61,7 @@ struct MenuBarWordingTests {
         #expect(Ja.MenuBar.symbol(.count(0, isStale: false), hasRecovery: false) == "tray")
         #expect(Ja.MenuBar.symbol(.count(3, isStale: false), hasRecovery: false) == "tray.full")
         #expect(Ja.MenuBar.symbol(.notRead, hasRecovery: false) == "tray")
-        #expect(Ja.MenuBar.accessibility(.count(2, isStale: false), recoveries: ["アクミ のルートキーの回復が始まりました。"]) == "Agency: 2 件があなたを待っています。アクミ のルートキーの回復が始まりました。")
+        #expect(Ja.MenuBar.accessibility(.count(2, isStale: false), recoveries: ["アクミ の組織の鍵の回復が始まりました。"]) == "Agency: 2 件があなたを待っています。アクミ の組織の鍵の回復が始まりました。")
         #expect(Ja.MenuBar.accessibility(.count(2, isStale: false), recoveries: []) == "Agency: 2 件があなたを待っています")
     }
 }

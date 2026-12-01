@@ -77,6 +77,53 @@ struct WebWords {
             }
         }
 
+        /// Copies a `${…}` of a template as written, the strings and templates inside it too.
+        mutating func hole(into text: inout String) throws {
+            var depth = 0
+            while let c = current {
+                if c == "'" || c == "`" || c == "\"" {
+                    text.unicodeScalars.append(c)
+                    text += try literal()
+                    text.unicodeScalars.append(c)
+                    continue
+                }
+                text.unicodeScalars.append(c)
+                pos += 1
+                if c == "{" { depth += 1 } else if c == "}" { depth -= 1; if depth == 0 { return } }
+            }
+            throw ReadError.unexpected("a hole that does not end", at: pos)
+        }
+
+        /// Spaces and line ends, and not the comma that ends a key.
+        mutating func skipBlank() {
+            while let c = current, c == " " || c == "\n" || c == "\t" { pos += 1 }
+        }
+
+        /// `(condition ? 'a' : 'b')` as its two strings, or, when it is not of that shape, stepped over as a whole.
+        mutating func ternary() throws -> (String, String)? {
+            let start = pos
+            pos += 1
+            while let c = current, c != "?", c != ")", c != "'", c != "`", c != "\"" { pos += 1 }
+            if current == "?" {
+                pos += 1
+                skipBlank()
+                if let first = try? literal() {
+                    skipBlank()
+                    if current == ":" {
+                        pos += 1
+                        skipBlank()
+                        if let second = try? literal() {
+                            skipBlank()
+                            if current == ")" { pos += 1; return (first, second) }
+                        }
+                    }
+                }
+            }
+            pos = start
+            try skipBalanced(open: "(", close: ")")
+            return nil
+        }
+
         mutating func object(path: [String], into found: inout [String: Entry]) throws {
             guard current == "{" else { throw ReadError.unexpected("expected {", at: pos) }
             pos += 1
@@ -85,7 +132,9 @@ struct WebWords {
                 if current == "}" { pos += 1; return }
                 let isQuoted = current == "'"
                 guard let key = isQuoted ? try literal() : identifier() else { throw ReadError.unexpected("expected a key", at: pos) }
-                space()
+                skipBlank()
+                // A key with no value (`inbox,`) is a word file imported and put here: it is not read.
+                if current == "," || current == "}" { continue }
                 guard current == ":" else { throw ReadError.unexpected("expected : after \(key)", at: pos) }
                 pos += 1
                 space()
@@ -101,8 +150,14 @@ struct WebWords {
                     guard skip(exact: "=>") else { throw ReadError.unexpected("expected =>", at: pos) }
                     space()
                     if current == "(" {
-                        // A word that depends on its numbers (`count === 1 ? … : …`) is two words, which this reading does not tell apart.
-                        try skipBalanced(open: "(", close: ")")
+                        // A word that depends on a number (`count === 1 ? … : …`) is two words: the key with `.if` and `.else` after it.
+                        if let (first, second) = try ternary() {
+                            found[here.joined(separator: ".") + ".if"] = Entry(parameters: parameters, template: first)
+                            found[here.joined(separator: ".") + ".else"] = Entry(parameters: parameters, template: second)
+                        }
+                    } else if current == "{" {
+                        // A word made by a function with statements is not read: it is code.
+                        try skipBalanced(open: "{", close: "}")
                     } else {
                         found[here.joined(separator: ".")] = Entry(parameters: parameters, template: try literal())
                     }
@@ -145,6 +200,8 @@ struct WebWords {
                 if current == ")" { pos += 1; return names }
                 guard let name = identifier() else { throw ReadError.unexpected("expected a parameter", at: pos) }
                 names.append(name)
+                // A type after the name (`retry: string | null`) is not part of the word.
+                if current == ":" { while let c = current, c != ",", c != ")" { pos += 1 } }
             }
         }
 
@@ -156,6 +213,8 @@ struct WebWords {
             while let c = current {
                 if c == "\\", pos + 1 < chars.count { text.unicodeScalars.append(chars[pos + 1]); pos += 2; continue }
                 if c == quote { pos += 1; return text }
+                // A hole of a template that holds code with strings of its own (`${a ? 'x' : `y`}`) is kept as written.
+                if quote == "`", c == "$", pos + 1 < chars.count, chars[pos + 1] == "{" { try hole(into: &text); continue }
                 text.unicodeScalars.append(c)
                 pos += 1
             }
