@@ -435,10 +435,19 @@ impl SignInVerifier {
             Ok(url) => self.source.certs(&url).await,
             Err(error) => Err(error),
         };
+        // A set with no key the node can use is a fetch that failed: taken as read, it would answer every sign-in
+        // with the 401 that drops the browser's sign-in, until the next fetch a minute on.
+        let fetched = fetched.map(|jwks| keys_from_jwks(&jwks)).and_then(|by_id| {
+            if by_id.is_empty() {
+                Err("the key set has no RS256 key".to_owned())
+            } else {
+                Ok(by_id)
+            }
+        });
         let mut keys = self.key_set();
         match fetched {
-            Ok(jwks) => {
-                keys.by_id = keys_from_jwks(&jwks);
+            Ok(by_id) => {
+                keys.by_id = by_id;
                 keys.fetched_at = Some(now);
                 keys.failed_at = None;
                 Ok(())
