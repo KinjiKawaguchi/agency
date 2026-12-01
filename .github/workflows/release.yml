@@ -113,7 +113,7 @@ jobs:
           scripts/release/debian-package.sh target/release/agency "${{ matrix.arch }}" dist "${args[@]}"
       - name: Check the Debian package
         run: |
-          apt-get install --yes lintian
+          apt-get -o Acquire::Retries=5 install --yes lintian
           scripts/release/debian-check.sh dist/*.deb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
