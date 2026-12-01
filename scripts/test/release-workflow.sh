@@ -14,11 +14,13 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
-# fresh_root: a copy of the five workflow files, in $work/root.
+# fresh_root: a copy of the six workflow files and the snapshot's pull request script, in $work/root.
 fresh_root() {
   rm -rf "$work/root"
   mkdir -p "$work/root/.github/workflows"
-  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/resolve-ref.yml "$work/root/.github/workflows/"
+  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/resolve-ref.yml .github/workflows/release-snapshot.yml "$work/root/.github/workflows/"
+  mkdir -p "$work/root/scripts/release"
+  cp scripts/release/open-snapshot-pr.sh "$work/root/scripts/release/"
 }
 run() { status=0; output="$("$check_script" "$work/root" 2>&1)" || status=$?; }
 
@@ -109,6 +111,22 @@ broken "the Android gate does not wait for resolve" android-release.yml 's|needs
 fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.tag \|\| github.sha }} would take a branch first\n      - name: Trust the checkout|' "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that holds the old ref fails the check: $output"
 }
+
+# The snapshot of a release is kept by a pull request that the release flow opens with fix-main.
+broken "the release flow does not call the snapshot workflow" release-please.yml 's|uses: ./.github/workflows/release-snapshot.yml|uses: ./.github/workflows/other.yml|' "'snapshot' job of release-please.yml does not call release-snapshot.yml"
+broken "the snapshot call has no contents: write" release-please.yml '/^  snapshot:/,/^  # The Android build/ s|contents: write|contents: read|' "does not give contents: write to the workflow it calls"
+broken "the snapshot call has no pull-requests: write" release-please.yml '/^  snapshot:/,/^  # The Android build/ s|pull-requests: write|pull-requests: read|' "does not give pull-requests: write to the workflow it calls"
+broken "the snapshot workflow does not resolve the commit" release-snapshot.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of release-snapshot.yml does not call resolve-ref.yml"
+broken "the snapshot is not made" release-snapshot.yml 's|scripts/release/snapshot-data.sh|true|' "does not keep the data of the release"
+broken "the pull request is not opened" release-snapshot.yml 's|scripts/release/open-snapshot-pr.sh|true|' "does not open the pull request"
+broken "the snapshot job does not wait for resolve" release-snapshot.yml 's|^    needs: resolve|    needs: []|' "'snapshot' job of release-snapshot.yml does not wait for the 'resolve' job"
+broken "the snapshot checkout keeps the token" release-snapshot.yml 's|persist-credentials: false|persist-credentials: true|' "'snapshot' job does not set persist-credentials: false"
+broken "the snapshot workflow listens to merge_group" release-snapshot.yml 's|^  workflow_dispatch:|  merge_group:\n  workflow_dispatch:|' "release-snapshot.yml listens to merge_group"
+fresh_root; sed -i 's|^# This workflow writes a branch, so it must not listen to merge_group\.|# This workflow writes a branch, so it must not listen to merge_group (a comment).|' "$work/root/.github/workflows/release-snapshot.yml"; run
+[ "$status" -eq 0 ] || fail "a comment that names merge_group fails the check: $output"
+fresh_root; sed -i 's|--label fix-main|--label other|' "$work/root/scripts/release/open-snapshot-pr.sh"; run
+[ "$status" -eq 1 ] || fail "a pull request without fix-main passes the check: $status $output"
+case "$output" in *"does not open the pull request with the label fix-main"*) ;; *) fail "the output does not name the missing label: $output" ;; esac
 
 fresh_root; rm "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 2 ] || fail "a repository with no release workflow gave $status, not 2"

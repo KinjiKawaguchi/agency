@@ -17,6 +17,8 @@ caller="$root/.github/workflows/release-please.yml"
 sbom_workflow="$root/.github/workflows/sbom.yml"
 android_workflow="$root/.github/workflows/android-release.yml"
 resolve_workflow="$root/.github/workflows/resolve-ref.yml"
+snapshot_workflow="$root/.github/workflows/release-snapshot.yml"
+snapshot_script="$root/scripts/release/open-snapshot-pr.sh"
 failures=0
 
 # job_block <file> <job>: the lines of a job.
@@ -64,6 +66,9 @@ android_call="$(job_block "$caller" android-builds)"
 resolve_job="$(job_block "$resolve_workflow" resolve)"
 release_resolve="$(job_block "$release" resolve)"
 android_resolve="$(job_block "$android_workflow" resolve)"
+snapshot_resolve="$(job_block "$snapshot_workflow" resolve)"
+snapshot_job="$(job_block "$snapshot_workflow" snapshot)"
+snapshot_call="$(job_block "$caller" snapshot)"
 
 require "the 'linux' job of release.yml does not build in an Ubuntu 22.04 container, which keeps the binary to the glibc that docs/install.md promises." "$linux" "image: ubuntu:22.04@sha256:"
 require "the 'linux' job of release.yml does not name bash as its shell: the steps of a job in a container run under sh, which does not read the arrays of its scripts." "$linux" "shell: bash"
@@ -125,6 +130,20 @@ require "the 'sbom' job of release.yml does not pass the commit that resolve-ref
 require "the 'sbom' job of sbom.yml does not check out the commit it was given." "$sbom" 'ref: ${{ inputs.sha || github.sha }}'
 require "the 'build' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_build" "needs: resolve"
 require "the 'gate' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_gate" "needs: [resolve, build]"
+
+# The snapshot of a release is kept by a pull request that the release flow opens with fix-main: opened without the label, it
+# waits behind the queue while main is red for want of it. The workflow writes a branch, so it never listens to merge_group
+# (CLAUDE.md, "Workflow"), and its token stays out of .git/config.
+require_no_kept_token "snapshot" "$snapshot_job"
+require "the 'snapshot' job of release-please.yml does not call release-snapshot.yml: a node tag would leave main red until someone opens the snapshot's pull request." "$snapshot_call" "uses: ./.github/workflows/release-snapshot.yml"
+require "the 'snapshot' job of release-please.yml does not give contents: write to the workflow it calls; the call would be refused at the first release." "$snapshot_call" "contents: write"
+require "the 'snapshot' job of release-please.yml does not give pull-requests: write to the workflow it calls; the call would be refused at the first release." "$snapshot_call" "pull-requests: write"
+require "the 'resolve' job of release-snapshot.yml does not call resolve-ref.yml." "$snapshot_resolve" "uses: ./.github/workflows/resolve-ref.yml"
+require "the 'snapshot' job of release-snapshot.yml does not keep the data of the release (scripts/release/snapshot-data.sh)." "$snapshot_job" "scripts/release/snapshot-data.sh"
+require "the 'snapshot' job of release-snapshot.yml does not open the pull request (scripts/release/open-snapshot-pr.sh)." "$snapshot_job" "scripts/release/open-snapshot-pr.sh"
+require "the 'snapshot' job of release-snapshot.yml does not wait for the 'resolve' job (needs)." "$snapshot_job" "needs: resolve"
+forbid "release-snapshot.yml listens to merge_group: a workflow that writes must not run for a group that has not merged yet." "$snapshot_workflow" "merge_group"
+require "scripts/release/open-snapshot-pr.sh does not open the pull request with the label fix-main: while main is red for want of the snapshot, the merge daemon takes only fix-main pull requests." "$(cat "$snapshot_script")" "--label fix-main"
 
 if [ "$failures" -gt 0 ]; then
   echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), build Linux releases for the glibc that docs/install.md names, start the Android release before it signs it, and keep the job token out of .git/config." >&2

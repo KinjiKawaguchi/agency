@@ -94,6 +94,18 @@ jobs:
       # The attach job signs the checksums with the workflow's identity.
       id-token: write
 
+  # Keeps the data of the release and opens the pull request for it with fix-main (release-snapshot.yml), so that main is not left red
+  # after a tag until someone remembers to.
+  snapshot:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/release-snapshot.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+    permissions:
+      contents: write
+      pull-requests: write
+
   # The Android build, from the tag of an Android release. Its files are workflow artifacts; none goes to a release.
   android-builds:
     needs: release-please

@@ -176,6 +176,10 @@ jobs:
           scripts/test/sbom-and-checksums.sh
           scripts/test/release-workflow.sh
           scripts/test/resolve-ref.sh
+      - name: Test the script that opens the pull request that keeps a release's data, against stand-ins for gh and a remote
+        run: |
+          shellcheck -x scripts/test/open-snapshot-pr.sh scripts/test/snapshot-pr-fakes/*
+          scripts/test/open-snapshot-pr.sh
       - name: Test the start-up gate and the alignment check of the Android release, against stand-ins for adb and the ELF tools
         run: |
           shellcheck -x android/release/*.sh android/release/test/run.sh android/release/test/fakes/*

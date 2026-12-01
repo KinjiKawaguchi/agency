@@ -1,0 +1,7 @@
+#!/bin/bash
+# A stand-in for gh: `pr create` notes what it was given.
+state="${FAKE_STATE:?}"
+case "$1 $2" in
+  "pr create") shift 2; printf '%s\n' "$*" >> "$state/created" ;;
+  *) echo "gh stand-in: unexpected $*" >&2; exit 64 ;;
+esac

@@ -1,0 +1,6 @@
+#!/bin/bash
+# The real git, with each call noted, so that a test can see how the push was made.
+state="${FAKE_STATE:?}"
+printf '%s\n' "$*" >> "$state/git-calls"
+real="$(PATH="${PATH#*:}" command -v git)"
+exec "$real" "$@"
