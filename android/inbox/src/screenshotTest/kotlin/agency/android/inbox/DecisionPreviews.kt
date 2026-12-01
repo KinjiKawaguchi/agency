@@ -89,3 +89,6 @@ private fun ShowRecentDecisions(problem: DecisionResult = DecisionResult.Retryab
 
 @PreviewTest @PhonePreviews @Composable fun SignInPhone() = ShowRecentDecisions(
     DecisionResult.Retryable(java.time.Instant.parse("2026-12-01T12:00:00Z"), kind = RetryKind.SIGN_IN))
+
+@PreviewTest @PhonePreviews @Composable fun UnexpectedPhone() = ShowRecentDecisions(DecisionResult.Unexpected())
+@PreviewTest @WideLayoutPreviews @Composable fun UnexpectedWide() = ShowRecentDecisions(DecisionResult.Unexpected())

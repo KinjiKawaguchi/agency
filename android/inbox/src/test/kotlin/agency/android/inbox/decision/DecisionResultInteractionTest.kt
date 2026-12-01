@@ -60,7 +60,7 @@ class DecisionResultInteractionTest {
         compose.runOnIdle { now = signedAt.plusSeconds(DECISION_MAX_AGE_SECONDS + 1) }
         compose.onNodeWithContentDescription("Send again: Release the update?").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(2, calls.size) }
-        compose.onNodeWithText("This decision is more than seven days old. Discard it and decide again.").assertExists()
+        compose.onNodeWithText("This decision was signed more than seven days ago. Discard it and decide again.").assertExists()
         compose.onNodeWithContentDescription("Send again: Release the update?").assertDoesNotExist()
     }
 
@@ -74,7 +74,8 @@ class DecisionResultInteractionTest {
             calls = calls + attempt
             if (calls.size == 1) decisionHttpFailure(status, reason, signedAt) else DecisionResult.Accepted
         }
-        compose.onNodeWithText("Your sign-in expired. Sign in again to send this decision.").assertExists()
+        compose.onNodeWithText("Your sign-in expired. Sign in again and this decision is sent.").assertExists()
+        compose.onNodeWithText("Discarding it puts the request back in the list, with what you wrote.").assertExists()
         compose.onNodeWithContentDescription("Send again: Release the update?").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(1, signInRequests)
@@ -136,7 +137,7 @@ class DecisionResultInteractionTest {
 
     @Test fun unexpectedExceptionDoesNotLeakItsMessageOrOfferRetry() {
         show { throw IllegalStateException("internal diagnostic") }
-        compose.onNodeWithText("The result of sending could not be confirmed.").assertExists()
+        compose.onNodeWithText("The result of sending could not be confirmed. It may have reached the team. If it did, deciding again is refused.").assertExists()
         compose.onNodeWithText("internal diagnostic", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Send again: Release the update?").assertDoesNotExist()
     }

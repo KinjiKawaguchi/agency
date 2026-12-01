@@ -63,7 +63,9 @@ private fun DecisionProblemRow(entry: RecentDecision, title: String, words: Inbo
     }
     Text(detail, style = MaterialTheme.typography.bodySmall)
     if (result is DecisionResult.Retryable) result.reason?.text?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-    if (result !is DecisionResult.Retryable) Text(words.text("decided.discardNote"), style = MaterialTheme.typography.bodySmall)
+    if (result !is DecisionResult.Retryable || result.kind == RetryKind.SIGN_IN) {
+        Text(words.text("decided.discardNote"), style = MaterialTheme.typography.bodySmall)
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (result is DecisionResult.Retryable && result.kind == RetryKind.SEND_AGAIN) Button(onClick = onRetry, enabled = canRetry, modifier = Modifier.semantics {
             contentDescription = words.text("decided.resendFor", "title" to title)
