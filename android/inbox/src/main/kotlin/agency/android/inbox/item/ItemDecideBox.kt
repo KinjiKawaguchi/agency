@@ -77,18 +77,14 @@ private fun ItemAnswerField(item: RequestItem, draft: ItemDraft, words: InboxWor
 @Composable
 private fun ItemButtons(item: RequestItem, draft: ItemDraft, canSend: Boolean, words: InboxWords,
     onRespond: (ItemResponse) -> Unit) {
-    val primary = item.response(draft)
-    val comment = item.response(draft, commentOnly = true)
-    val picked = item.request.options.firstOrNull { it.key == draft.choice }
-    val verb = if (item.request.kind == "question") "reply" else "decide"
-    val label = picked?.let { words.text("box.${verb}With", "option" to shownLabel(it.text)) } ?: words.text("box.$verb")
-    Button(onClick = { if (canSend) primary?.let(onRespond) }, enabled = canSend && primary != null,
+    val actions = ItemActions(item, draft, words)
+    Button(onClick = { if (canSend) actions.primary?.let(onRespond) }, enabled = canSend && actions.primary != null,
         modifier = Modifier.fillMaxWidth().testTag("decide"),
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)) { Text(label) }
-    if (item.request.kind != "question" && item.request.options.isNotEmpty()) {
-        OutlinedButton(onClick = { if (canSend) comment?.let(onRespond) }, enabled = canSend && comment != null,
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)) { Text(actions.primaryLabel) }
+    if (actions.hasComment) {
+        OutlinedButton(onClick = { if (canSend) actions.comment?.let(onRespond) }, enabled = canSend && actions.comment != null,
             modifier = Modifier.fillMaxWidth().testTag("comment")) { Text(words.text("box.comment")) }
-        if (picked == null) Text(words.text("box.needOption"), style = MaterialTheme.typography.bodySmall,
+        if (actions.needsOption) Text(words.text("box.needOption"), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -58,6 +58,4 @@ internal class PostFeed(item: RequestItem, expanded: Boolean, words: InboxWords)
     val shown = if (expanded) replies else replies.take(6)
     val hidden = replies.size - shown.size
     val hasOlder = replies.size > 6
-    // Header and decide box, then the jump and fold controls around a long feed.
-    val firstIndex = 2 + shown.size + if (hasOlder) 2 else 0
 }

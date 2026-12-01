@@ -10,9 +10,9 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun ItemHeader(item: RequestItem, words: InboxWords, onBack: () -> Unit, onTeam: () -> Unit, onRetry: () -> Unit) {
+internal fun ItemHeader(item: RequestItem, words: InboxWords, onBack: (() -> Unit)?, onTeam: () -> Unit, onRetry: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onBack) { Text("‹  " + words.text("detail.back")) }
+        if (onBack != null) TextButton(onClick = onBack) { Text("‹  " + words.text("detail.back")) }
         val teamLabel = "${shownLabel(item.orgLabel)} / ${shownLabel(item.teamLabel)}"
         AssistChip(onClick = onTeam, label = { Text(teamLabel) }, modifier = Modifier.semantics {
             contentDescription = words.text("detail.onlyThisTeam")
