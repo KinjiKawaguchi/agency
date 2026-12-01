@@ -1,9 +1,15 @@
-import type { MessageResult, SignedMessageInput } from '../clientApi'
+import type { MessageResult } from '../../../../bindings/MessageResult'
+import type { SignedMessageInput } from '../../../../bindings/SignedMessageInput'
 import { ApiError } from '../errors'
 import type { ConversationAnswer, ConversationListAnswer } from '../conversationAnswers'
 import { at } from '../routes'
 import { isTalkTarget } from '../talkTarget'
 import { checked, type Transport } from './transport'
+
+export type { Message } from '../../../../bindings/Message'
+export type { MessageOutcome } from '../../../../bindings/MessageOutcome'
+export type { MessageResult } from '../../../../bindings/MessageResult'
+export type { SignedMessageInput } from '../../../../bindings/SignedMessageInput'
 
 export interface ConversationsCalls {
   /** Sends a message to an agent, signed by one of the account's devices: kept by the node (202 `queued`) and carried on; the same signed message again is safe (202 `queued`, or 200 `delivered` once the team took it). A refusal is an error. */

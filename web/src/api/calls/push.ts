@@ -1,6 +1,22 @@
-import type { PushSubscription, PushSubscriptionInput, PushSubscriptionList, PushTokenInput, PushTokenList, VapidKey } from '../clientApi'
+import type { PushSubscription } from '../../../../bindings/PushSubscription'
+import type { PushSubscriptionInput } from '../../../../bindings/PushSubscriptionInput'
+import type { PushSubscriptionList } from '../../../../bindings/PushSubscriptionList'
+import type { PushTokenInput } from '../../../../bindings/PushTokenInput'
+import type { PushTokenList } from '../../../../bindings/PushTokenList'
+import type { VapidKey } from '../../../../bindings/VapidKey'
 import { at } from '../routes'
 import type { Transport } from './transport'
+
+export type { PushEnvironment } from '../../../../bindings/PushEnvironment'
+export type { PushToken } from '../../../../bindings/PushToken'
+export type { PushTokenList } from '../../../../bindings/PushTokenList'
+export type { PushTokenInput } from '../../../../bindings/PushTokenInput'
+export type { PushFailure } from '../../../../bindings/PushFailure'
+export type { PushSubscription } from '../../../../bindings/PushSubscription'
+export type { PushEvent } from '../../../../bindings/PushEvent'
+export type { PushSubscriptionInput } from '../../../../bindings/PushSubscriptionInput'
+export type { PushSubscriptionList } from '../../../../bindings/PushSubscriptionList'
+export type { VapidKey } from '../../../../bindings/VapidKey'
 
 export interface PushCalls {
   /** Registers this phone's push token with the node. Idempotent: the node keeps one entry per token. */

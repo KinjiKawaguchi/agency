@@ -1,6 +1,13 @@
-import type { TokenUsage } from '../clientApi'
+import type { TokenUsage } from '../../../../bindings/TokenUsage'
 import { at } from '../routes'
 import type { Transport } from './transport'
+
+export type { DayCost } from '../../../../bindings/DayCost'
+export type { PersonUsage } from '../../../../bindings/PersonUsage'
+export type { TokenCounts } from '../../../../bindings/TokenCounts'
+export type { TokenUsage } from '../../../../bindings/TokenUsage'
+export type { UsageWindow } from '../../../../bindings/UsageWindow'
+export type { UsageWindowName } from '../../../../bindings/UsageWindowName'
 
 export interface UsageCalls {
   usage: (org: string, team: string, days: number) => Promise<TokenUsage>

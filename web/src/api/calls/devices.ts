@@ -1,6 +1,20 @@
-import type { DeviceChange, DeviceChangeResult, DeviceList, DeviceRequest, DeviceRequestInput, Signed } from '../clientApi'
+import type { DeviceChange } from '../../../../bindings/DeviceChange'
+import type { DeviceChangeResult } from '../../../../bindings/DeviceChangeResult'
+import type { DeviceList } from '../../../../bindings/DeviceList'
+import type { DeviceRequest } from '../../../../bindings/DeviceRequest'
+import type { DeviceRequestInput } from '../../../../bindings/DeviceRequestInput'
+import type { Signed } from '../../../../bindings/Signed'
 import { at } from '../routes'
 import type { Transport } from './transport'
+
+export type { Custody } from '../../../../bindings/Custody'
+export type { Device } from '../../../../bindings/Device'
+export type { DeviceChange } from '../../../../bindings/DeviceChange'
+export type { DeviceChangeResult } from '../../../../bindings/DeviceChangeResult'
+export type { DeviceList } from '../../../../bindings/DeviceList'
+export type { DeviceRequest } from '../../../../bindings/DeviceRequest'
+export type { DeviceRequestInput } from '../../../../bindings/DeviceRequestInput'
+export type { DeviceChangeOutcome } from '../../../../bindings/DeviceChangeOutcome'
 
 export interface DevicesCalls {
   /** The account's devices in each org, and the devices waiting to be added. */
