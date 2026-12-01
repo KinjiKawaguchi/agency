@@ -32,6 +32,8 @@ final class AccessSignInFlow: NSObject {
     private let associatedHosts: [String]
     private let tokens: AccessTokenStore
     private var session: ASWebAuthenticationSession?
+    /// One sign-in at a time: the launch asks for one and a tap, or a read the node refused, may ask for another before it ends.
+    private let flight = OneAtATime<Outcome>()
 
     init(homeNode: HomeNodeURL, tokens: AccessTokenStore, associatedHosts: [String] = AccessSignInFlow.configuredAssociatedHosts) {
         self.homeNode = homeNode
@@ -40,8 +42,12 @@ final class AccessSignInFlow: NSObject {
     }
 
     /// Runs one sign-in: the owner signs in to Access in the system session, the code it returns is redeemed at this node,
-    /// and the token goes to the Keychain under this node's host.
+    /// and the token goes to the Keychain under this node's host. A call that comes while one runs waits for it and gets its outcome.
     func signIn() async -> Outcome {
+        await flight.run { [self] in await runSignIn() }
+    }
+
+    private func runSignIn() async -> Outcome {
         guard let exchange = SignInExchange(homeNode: homeNode, associatedHosts: associatedHosts), exchange.host == homeNode.host else {
             return .unavailable
         }
@@ -74,19 +80,23 @@ final class AccessSignInFlow: NSObject {
         } else {
             throw SignInExchangeError.notTheCallback
         }
+        // The session is refused when there is no window to present it in (the sign-in the launch asks for comes before the first one is on screen), so it starts when there is one.
+        try await WaitUntil.ready { hasPresentationWindow }
+        defer { session = nil }
         return try await withCheckedThrowingContinuation { continuation in
+            // The completion handler and a `start()` that answers `false` can both report the same failure; the continuation takes the first.
+            let once = ResumeOnce(continuation)
             let session = ASWebAuthenticationSession(url: exchange.startURL, callback: callback) { url, error in
                 if let url {
-                    continuation.resume(returning: url)
+                    once.resume(returning: url)
                 } else {
-                    continuation.resume(throwing: error ?? SignInExchangeError.notTheCallback)
+                    once.resume(throwing: error ?? SignInExchangeError.notTheCallback)
                 }
             }
             session.presentationContextProvider = self
             self.session = session
             if !session.start() {
-                self.session = nil
-                continuation.resume(throwing: SignInExchangeError.notTheCallback)
+                once.resume(throwing: SignInExchangeError.notTheCallback)
             }
         }
     }

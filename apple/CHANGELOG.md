@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.3.0...apple-v0.3.1) (2026-12-01)
+
+
+### Bug fixes
+
+* **apple:** resume the sign-in once, one sign-in at a time, and only with a window ([#1328](https://github.com/KinjiKawaguchi/agency/issues/1328)) ([b6b9cda](https://github.com/KinjiKawaguchi/agency/commit/b6b9cda8217068b85f191d59c4479182808b0418))
+* **web:** close the inbox gaps an acceptance check found ([#1317](https://github.com/KinjiKawaguchi/agency/issues/1317)) ([1332663](https://github.com/KinjiKawaguchi/agency/commit/1332663461a2614cd3782f8b57652a279df30654))
+* **web:** use the owner's words on the screens, and check for them ([#1321](https://github.com/KinjiKawaguchi/agency/issues/1321)) ([7665840](https://github.com/KinjiKawaguchi/agency/commit/766584078b7befb1f23094a78f0198e343519635))
+
 ## [0.3.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.2.0...apple-v0.3.0) (2026-12-01)
 
 
