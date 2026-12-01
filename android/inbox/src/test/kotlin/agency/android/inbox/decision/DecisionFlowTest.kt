@@ -25,7 +25,7 @@ class DecisionFlowTest {
         assertFalse(sent.state.confirmBefore)
         assertNull(sent.state.selected)
         assertEquals(draft, sent.state.recent.single().draft)
-        assertEquals(draft.text, sent.attempt!!.command.response.text)
+        assertEquals("Keep my words\nexactly", sent.attempt!!.command.response.text)
         assertNull(sent.state.confirm(item, true, false).attempt)
         assertTrue(step.state.confirm(item, true, false).state.confirmBefore)
     }

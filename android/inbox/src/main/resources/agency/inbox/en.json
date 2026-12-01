@@ -83,6 +83,7 @@
   "explanation.deltaTo": "to",
   "explanation.done": "(done)",
   "explanation.todo": "(to do)",
+  "box.overLimit": "A comment is at most {most} characters. It is over by {over}.",
   "confirm.chose": "You chose “{choice}”.",
   "confirm.note": "Note: {text}",
   "decided.resendFor": "Send again: {title}",
