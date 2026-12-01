@@ -272,6 +272,8 @@ cd apple/AgencyKit && swift test
 
 Continuous integration runs the same command on Linux. The app itself is not built in CI, because the repository has no macOS runner.
 
+The same tests in the optimized configuration, which is the build TestFlight gets: `cd apple/AgencyKit && swift test -c release -Xswiftc -enable-testing`. A crash that only the optimizer makes passes the debug run (the 0.3.1 app ended at launch on `map(group.kinds.contains)`, a method passed on without being called; `UnappliedContainsGuardTests` now forbids that spelling). Continuous integration runs this on Linux too, but only a Mac has the Apple compiler, so it is run on a Mac before an Apple release is cut.
+
 ## Signing values
 
 Copy `apple/Local.xcconfig.example` to `apple/Local.xcconfig` and set:

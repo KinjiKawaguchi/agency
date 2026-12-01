@@ -96,8 +96,10 @@ public struct InboxList: Equatable, Sendable {
         let signatures = signatures.filter(query.matches)
         var sections: [InboxSection] = []
         for group in groups where filter == .all || filter == .group(group.id) {
-            let own = items.filter { $0.group != .others && InboxKind($0.group).map(group.kinds.contains) == true }
-            let signs = group.kinds.contains(.sign) ? signatures : []
+            // A closure over a local, not `group.kinds.contains` passed on: the optimizer reads the array of that reference from nothing and the app ends.
+            let kinds = group.kinds
+            let own = items.filter { $0.group != .others && InboxKind($0.group).map { kinds.contains($0) } == true }
+            let signs = kinds.contains(.sign) ? signatures : []
             if !own.isEmpty || !signs.isEmpty { sections.append(InboxSection(key: .group(group.id), heading: group.heading, items: own, signatures: signs)) }
         }
         let others = items.filter { $0.group == .others }
