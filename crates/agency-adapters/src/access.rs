@@ -9,7 +9,7 @@ use agency_core::ports::Clock;
 use async_trait::async_trait;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -17,6 +17,11 @@ use std::time::Duration;
 const SKEW_SECONDS: i64 = 60;
 /// Certs are fetched again for an unknown key id at most this often.
 const REFETCH_SECONDS: i64 = 60;
+/// After a fetch that failed, the next unknown key id tries again after this long: a node started before its
+/// network was up must not refuse every sign-in for a whole `REFETCH_SECONDS`.
+const RETRY_SECONDS: i64 = 5;
+/// How many unknown key ids the log names, each once; any beyond are refused without a line.
+const LOGGED_KEY_IDS: usize = 32;
 
 /// Whether the Access settings have the expected shape. A malformed setting is treated as no setting.
 pub fn is_valid_config(config: &AccessConfig) -> bool {
@@ -253,15 +258,42 @@ pub struct Identity {
 
 enum Check {
     Passed(Identity),
-    UnknownKey,
+    /// The token names a key id the fetched key set does not have.
+    UnknownKey(String),
     Failed(String),
+}
+
+/// Why a sign-in token was refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// The token itself fails: none, unreadable, a wrong signature, audience, issuer or time.
+    Failed(String),
+    /// Signed by a key the provider does not publish, even after fetching its keys again: the browser's sign-in
+    /// is one the node cannot check, and signing in again gives a token it can. `is_new` is true the first time
+    /// this key id is refused, for the log to say it once.
+    UnknownKey { key_id: String, is_new: bool },
+    /// The provider's keys cannot be read now, so nothing can be checked. The reason is the fetch's error when this
+    /// request tried one, and none when a fetch failed a moment ago and was not tried again.
+    NoKeys(Option<String>),
+}
+
+/// The keys fetched last, when, and the key ids the log has named.
+#[derive(Default)]
+struct KeySet {
+    by_id: HashMap<String, DecodingKey>,
+    fetched_at: Option<i64>,
+    failed_at: Option<i64>,
+    logged: HashSet<String>,
 }
 
 pub struct SignInVerifier {
     provider: Provider,
     source: Arc<dyn CertSource>,
     clock: Arc<dyn Clock>,
-    keys: Mutex<(HashMap<String, DecodingKey>, Option<i64>)>,
+    keys: Mutex<KeySet>,
+    /// Held while the keys are fetched again: a request with an unknown key id waits for the fetch another
+    /// one started, instead of being refused by the key set that fetch is replacing.
+    fetching: tokio::sync::Mutex<()>,
 }
 
 impl SignInVerifier {
@@ -270,7 +302,8 @@ impl SignInVerifier {
             provider,
             source,
             clock,
-            keys: Mutex::new((HashMap::new(), None)),
+            keys: Mutex::new(KeySet::default()),
+            fetching: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -328,12 +361,17 @@ impl SignInVerifier {
         let Ok(header) = jsonwebtoken::decode_header(token) else {
             return Check::Failed("unreadable token".into());
         };
-        let keys = self
-            .keys
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let Some(key) = header.kid.as_ref().and_then(|kid| keys.0.get(kid)) else {
-            return Check::UnknownKey;
+        // A token in another algorithm, or one that names no key, cannot pass whatever keys are fetched: it fails
+        // here, and fetches nothing.
+        if header.alg != Algorithm::RS256 {
+            return Check::Failed("not RS256".into());
+        }
+        let Some(key_id) = header.kid else {
+            return Check::Failed("the token names no signing key".into());
+        };
+        let keys = self.key_set();
+        let Some(key) = keys.by_id.get(&key_id) else {
+            return Check::UnknownKey(key_id);
         };
         // Only RS256: a token in any other algorithm (such as HS256 keyed with the public key) fails.
         let mut validation = Validation::new(Algorithm::RS256);
@@ -374,43 +412,81 @@ impl SignInVerifier {
         Ok(url.to_owned())
     }
 
-    /// Fetches the keys again, unless they were fetched in the last minute.
-    async fn refetch(&self) -> Result<(), String> {
-        let now = self.clock.now().unix_timestamp();
-        {
-            let mut keys = self
-                .keys
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            if keys.1.is_some_and(|at| now - at < REFETCH_SECONDS) {
-                return Ok(());
-            }
-            keys.1 = Some(now);
-        }
-        let jwks = self.source.certs(&self.keys_url().await?).await?;
+    fn key_set(&self) -> std::sync::MutexGuard<'_, KeySet> {
         self.keys
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .0 = keys_from_jwks(&jwks);
-        Ok(())
     }
 
-    /// Checks a sign-in token. An unknown key id fetches the keys again (keys rotate).
-    pub async fn verify(&self, token: Option<&str>) -> Result<Identity, String> {
+    /// Fetches the keys again, unless they were fetched in the last `REFETCH_SECONDS`, or a fetch failed in the
+    /// last `RETRY_SECONDS` (`Err(None)`). Called with `fetching` held.
+    async fn refetch(&self) -> Result<(), Option<String>> {
+        let now = self.clock.now().unix_timestamp();
+        {
+            let keys = self.key_set();
+            if keys.fetched_at.is_some_and(|at| now - at < REFETCH_SECONDS) {
+                return Ok(());
+            }
+            if keys.failed_at.is_some_and(|at| now - at < RETRY_SECONDS) {
+                return Err(None);
+            }
+        }
+        let fetched = match self.keys_url().await {
+            Ok(url) => self.source.certs(&url).await,
+            Err(error) => Err(error),
+        };
+        let mut keys = self.key_set();
+        match fetched {
+            Ok(jwks) => {
+                keys.by_id = keys_from_jwks(&jwks);
+                keys.fetched_at = Some(now);
+                keys.failed_at = None;
+                Ok(())
+            }
+            Err(error) => {
+                keys.failed_at = Some(now);
+                Err(Some(error))
+            }
+        }
+    }
+
+    /// A key id still unknown after the keys were fetched again, and whether the log has not named it yet. A key id
+    /// that is not one a provider would write is named as malformed, so no text of the token reaches the log.
+    fn unknown_key(&self, key_id: String) -> Refusal {
+        let is_plain = (1..=64).contains(&key_id.len())
+            && key_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+        let key_id = if is_plain {
+            key_id
+        } else {
+            "(malformed)".into()
+        };
+        let mut keys = self.key_set();
+        let is_new = keys.logged.len() < LOGGED_KEY_IDS && keys.logged.insert(key_id.clone());
+        Refusal::UnknownKey { key_id, is_new }
+    }
+
+    /// Checks a sign-in token. An unknown key id fetches the keys again (keys rotate), once for all the requests
+    /// that wait on it.
+    pub async fn verify(&self, token: Option<&str>) -> Result<Identity, Refusal> {
         let name = self.provider.name;
-        let token = token.ok_or_else(|| format!("no {name} token"))?;
+        let token = token.ok_or_else(|| Refusal::Failed(format!("no {name} token")))?;
         match self.check(token) {
             Check::Passed(identity) => return Ok(identity),
-            Check::Failed(reason) => return Err(reason),
-            Check::UnknownKey => {}
+            Check::Failed(reason) => return Err(Refusal::Failed(reason)),
+            Check::UnknownKey(_) => {}
         }
-        self.refetch()
-            .await
-            .map_err(|error| format!("cannot fetch the {name} certs: {error}"))?;
+        // A request that waited here for another one's fetch is not fetched for again: `refetch` holds to its limits,
+        // and the check after it reads the keys that fetch put in place.
+        let _fetching = self.fetching.lock().await;
+        self.refetch().await.map_err(|error| {
+            Refusal::NoKeys(error.map(|error| format!("cannot fetch the {name} certs: {error}")))
+        })?;
         match self.check(token) {
             Check::Passed(identity) => Ok(identity),
-            Check::Failed(reason) => Err(reason),
-            Check::UnknownKey => Err("unknown signing key".into()),
+            Check::Failed(reason) => Err(Refusal::Failed(reason)),
+            Check::UnknownKey(key_id) => Err(self.unknown_key(key_id)),
         }
     }
 }

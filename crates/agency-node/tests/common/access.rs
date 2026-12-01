@@ -67,18 +67,27 @@ pub async fn behind_access_with_runtime(
     Running,
     Arc<std::sync::Mutex<agency_adapters::memory::MemoryRuntimeState>>,
 ) {
-    behind_access_configured(app_id, false).await
+    behind_access_configured(app_id, false, Arc::new(TestCerts)).await
 }
 
 /// `behind_access` for a node that lets the app sign in through its custom scheme (`allowSchemeSignIn`).
 #[allow(dead_code)]
 pub async fn behind_access_allowing_scheme(app_id: Option<&str>) -> Running {
-    behind_access_configured(app_id, true).await.0
+    behind_access_configured(app_id, true, Arc::new(TestCerts))
+        .await
+        .0
+}
+
+/// `behind_access`, with the keys Access publishes coming from `certs`.
+#[allow(dead_code)]
+pub async fn behind_access_with_certs(certs: Arc<dyn CertSource>) -> Running {
+    behind_access_configured(None, false, certs).await.0
 }
 
 async fn behind_access_configured(
     app_id: Option<&str>,
     allow_scheme_sign_in: bool,
+    certs: Arc<dyn CertSource>,
 ) -> (
     Running,
     Arc<std::sync::Mutex<agency_adapters::memory::MemoryRuntimeState>>,
@@ -89,7 +98,7 @@ async fn behind_access_configured(
         .unwrap()
         .requests
         .push(("r-1".into(), "Ship it?".into()));
-    let mut running = node_with("alice", runtime, Some(Arc::new(TestCerts))).await;
+    let mut running = node_with("alice", runtime, Some(certs)).await;
     agency_core::orgs::create(&running.node, id("acme"), "Acme".into()).unwrap();
     let access = AccessConfig {
         public_host: PUBLIC_HOST.into(),

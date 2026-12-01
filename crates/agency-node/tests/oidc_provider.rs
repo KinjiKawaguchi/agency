@@ -180,9 +180,9 @@ async fn only_a_token_with_every_check_passing_is_let_in() {
             403,
         ),
         (
-            "a key the provider does not publish",
+            "a key the provider does not publish: sign in again",
             ok("k9", &|_| {}),
-            403,
+            401,
         ),
         (
             "signed by another key than its kid says",
@@ -345,7 +345,7 @@ async fn keys_that_rotate_are_followed_no_more_than_once_a_minute() {
     issuer.publish(vec![jwk("k2", ROTATED_KEY_N)]);
     assert_eq!(
         bearer(&running, k2()).await,
-        403,
+        401,
         "the new key is looked for no sooner than a minute after the last look"
     );
     assert_eq!(issuer.times_asked(KEYS), 1);
@@ -359,7 +359,7 @@ async fn keys_that_rotate_are_followed_no_more_than_once_a_minute() {
     assert_eq!(issuer.times_asked(KEYS), 2);
     assert_eq!(
         bearer(&running, k1()).await,
-        403,
+        401,
         "the old key left the provider's set, and is gone from the node's"
     );
     assert_eq!(
@@ -385,13 +385,10 @@ async fn a_provider_that_does_not_answer_properly_lets_nobody_in_and_is_not_aske
     issuer.answer(DISCOVERY, Answer::Status(503));
     let (running, _) = behind_oidc(&issuer, |setting| setting).await;
 
-    assert_eq!(bearer(&running, owner_token(&issuer, |_| {})).await, 403);
-    assert_eq!(bearer(&running, owner_token(&issuer, |_| {})).await, 403);
-    assert_eq!(
-        issuer.times_asked(DISCOVERY),
-        1,
-        "not asked twice within a minute"
-    );
+    // The keys cannot be read: 503, not a refusal of the sign-in.
+    assert_eq!(bearer(&running, owner_token(&issuer, |_| {})).await, 503);
+    assert_eq!(bearer(&running, owner_token(&issuer, |_| {})).await, 503);
+    assert_eq!(issuer.times_asked(DISCOVERY), 1, "not asked twice at once");
 
     issuer.answer(
         DISCOVERY,
@@ -399,8 +396,8 @@ async fn a_provider_that_does_not_answer_properly_lets_nobody_in_and_is_not_aske
     );
     assert_eq!(
         bearer(&running, owner_token(&issuer, |_| {})).await,
-        403,
-        "still within the minute"
+        503,
+        "still within the seconds a failed fetch waits"
     );
     running.clock.advance(Duration::seconds(61));
     assert_eq!(bearer(&running, owner_token(&issuer, |_| {})).await, 200);
@@ -425,8 +422,8 @@ async fn a_redirect_from_the_provider_is_not_followed() {
 
         assert_eq!(
             bearer(&running, owner_token(&issuer, |_| {})).await,
-            403,
-            "{what}"
+            503,
+            "{what}: no keys were read"
         );
         assert_eq!(
             issuer.times_asked("/realms/acme/moved-keys"),
@@ -473,8 +470,8 @@ async fn a_key_set_address_in_discovery_that_is_not_https_is_refused_unread() {
 
         assert_eq!(
             bearer(&running, owner_token(&issuer, |_| {})).await,
-            403,
-            "{what}"
+            503,
+            "{what}: no keys were read"
         );
         assert_eq!(
             issuer.asked(),
@@ -568,7 +565,7 @@ async fn a_discovery_document_for_another_issuer_is_not_taken() {
     );
     let (running, _) = behind_oidc(&issuer, |setting| setting).await;
 
-    assert_eq!(bearer(&running, owner_token(&issuer, |_| {})).await, 403);
+    assert_eq!(bearer(&running, owner_token(&issuer, |_| {})).await, 503);
     assert_eq!(
         issuer.times_asked(KEYS),
         0,

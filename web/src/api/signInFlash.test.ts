@@ -1,5 +1,5 @@
 import { createMockNode } from '../mock/node'
-import { createApiClient, type SessionState } from './client'
+import { createApiClient, SIGN_IN_AGAIN, type SessionState } from './client'
 import { SignInExpiredError } from './session'
 
 const AWAY = { hostname: () => 'agency.example.test', isOnline: () => true }
@@ -166,6 +166,27 @@ describe('a notice that the sign-in expired is not shown for a moment', () => {
       expect(told).not.toContain('expired')
     } finally {
       vi.useRealTimers()
+    }
+  })
+})
+
+describe("the node's request to sign in again", () => {
+  const answer = (status: number, error: string): Response => new Response(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json' } })
+
+  it('is an expired sign-in at once, for a sign-in signed by a key the provider does not publish', async () => {
+    const client = createApiClient(() => Promise.resolve(answer(401, SIGN_IN_AGAIN)), AWAY, { confirmAfterMs: 0 })
+    const told = watch(client)
+    await expect(client.me()).rejects.toBeInstanceOf(SignInExpiredError)
+    expect(told).toEqual(['expired'])
+  })
+
+  it('is not read into another 401, or into a 403 with the same words', async () => {
+    for (const other of [answer(401, 'something else'), answer(403, SIGN_IN_AGAIN)]) {
+      const client = createApiClient(() => Promise.resolve(other.clone()), AWAY, { confirmAfterMs: 0 })
+      const told = watch(client)
+      const failure = await client.me().catch((error: unknown) => error)
+      expect(failure).not.toBeInstanceOf(SignInExpiredError)
+      expect(told).not.toContain('expired')
     }
   })
 })
