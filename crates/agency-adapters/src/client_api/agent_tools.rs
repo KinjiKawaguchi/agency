@@ -21,6 +21,7 @@ const REPLY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/reply";
 const TALK_REPLY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/talk-reply";
 const DIRECTORY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/directory";
 const CLOSE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/close";
+const AGENT_MESSAGE_ROUTE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/agent-messages";
 
 /// A request's document is up to 40,000 characters, which is more than the Client API's 64 KiB in most scripts.
 const ASK_BODY_LIMIT: usize = 256 * 1024;
@@ -38,6 +39,10 @@ pub(super) const ROUTES: &[Route] = &[
         .for_local_agents(),
     Route::get(DIRECTORY).owner_only(OWNER_ONLY),
     Route::post(CLOSE).owner_only(OWNER_ONLY).for_local_agents(),
+    Route::post(AGENT_MESSAGE_ROUTE)
+        .owner_only(OWNER_ONLY)
+        .for_local_agents(),
+    Route::get(AGENT_MESSAGE_ROUTE).owner_only(OWNER_ONLY),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
@@ -51,6 +56,10 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
         .route(TALK_REPLY, post(post_talk_reply))
         .route(DIRECTORY, get(get_directory))
         .route(CLOSE, post(post_close))
+        .route(
+            AGENT_MESSAGE_ROUTE,
+            post(post_agent_message).get(get_agent_messages),
+        )
 }
 
 async fn post_close(
@@ -130,6 +139,32 @@ async fn post_talk_reply(
         let (org, team) = team_of(&org, &team)?;
         let reply: AgentTalkReply = json_body(&bytes, "answer")?;
         agent_tools::talk_reply(&api.node, &org, &team, &name, reply).await
+    };
+    respond(result.await)
+}
+
+/// An agent message `name` writes to an agent of another team (agency#1373).
+async fn post_agent_message(
+    api: Shared,
+    Path((org, team, name)): Path<(String, String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let result = async {
+        let (org, team) = team_of(&org, &team)?;
+        let to_send: agent_tools::ToSend = json_body(&bytes, "agent message")?;
+        agent_tools::write_agent_message(&api.node, &org, &team, &name, to_send).await
+    };
+    respond(result.await)
+}
+
+/// What `name` wrote and took as agent messages, as long as the node keeps them.
+async fn get_agent_messages(
+    api: Shared,
+    Path((org, team, name)): Path<(String, String, String)>,
+) -> Response {
+    let result = async {
+        let (org, team) = team_of(&org, &team)?;
+        agent_tools::agent_message_log(&api.node, &org, &team, &name).await
     };
     respond(result.await)
 }

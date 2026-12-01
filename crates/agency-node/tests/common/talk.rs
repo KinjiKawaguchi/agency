@@ -212,3 +212,23 @@ pub fn with_people(running: &Running, team: &str, people: &[(&str, &str)]) {
         })
         .unwrap();
 }
+
+/// Alice's node runs `app`, whose runtime offers `author`; bob's runs `web`, whose runtime offers `reviewer`.
+pub async fn two_teams() -> (Running, Memory, Running, Memory) {
+    let (alice, app, _) = ready().await;
+    let (runtime, web) = memory_runtime();
+    let bob = joined(&alice, node("bob", runtime).await).await;
+    bob.node
+        .update_config(|config| {
+            let command = RuntimeCommand::of(vec!["/nonexistent".into()]);
+            config
+                .teams
+                .push(HostedTeam::new(id("acme"), id("web"), id("alice"), command));
+        })
+        .unwrap();
+    place_web_at(&alice, &bob.url());
+    deliver_due(&alice.node).await.unwrap();
+    app.lock().unwrap().people = vec![agent("author")];
+    web.lock().unwrap().people = vec![agent("reviewer")];
+    (alice, app, bob, web)
+}
