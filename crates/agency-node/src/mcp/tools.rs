@@ -13,6 +13,7 @@ const DIRECTORY: &str = "directory";
 const TALK_REPLY: &str = "talk_reply";
 const CLOSE_REQUEST: &str = "close_request";
 const FUNDING_FORECAST: &str = "funding_forecast";
+const ORG_PROGRESS: &str = "org_progress";
 
 fn option_schema() -> Value {
     json!({
@@ -184,6 +185,19 @@ fn funding_forecast() -> Value {
     })
 }
 
+fn org_progress() -> Value {
+    json!({
+        "name": ORG_PROGRESS,
+        "description": "How the organization is doing over the last days, from every node its teams run on, in one call: the pull requests merged by type, day and team, the issues closed and the owner's requests (closed, and open with the oldest), the releases cut and how far each node's release is behind the default branch, each member's busy, waiting and idle time and cost, the utilization (busy over busy plus idle) and the cost per merged feature and per merged pull request, and where each funding source stands. A table for a person comes first, then the data. A team or a repository that could not be read is named and the rest is counted: say what is missing, never count it as 0. GitHub's numbers are given again for ten minutes.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "days": { "type": "integer", "minimum": 1, "maximum": 90, "description": "How many days back, today included (default 7)" }
+            }
+        }
+    })
+}
+
 /// The tools, as `tools/list` gives them. The ones that read the org's numbers (`reads_numbers`) are only for an agent
 /// whose server was asked for them: they say what the owner pays and how the work goes, which no other agent needs.
 pub fn list(reads_numbers: bool) -> Vec<Value> {
@@ -197,6 +211,7 @@ pub fn list(reads_numbers: bool) -> Vec<Value> {
     ];
     if reads_numbers {
         tools.push(funding_forecast());
+        tools.push(org_progress());
     }
     tools
 }
@@ -261,6 +276,7 @@ pub async fn call<N: NodeCalls>(
         TALK_REPLY => answer_message(node, &base, given).await,
         CLOSE_REQUEST => close(node, &base, given).await,
         FUNDING_FORECAST if reads_numbers => forecast(node, given).await,
+        ORG_PROGRESS if reads_numbers => progress(node, &agent.org, given).await,
         _ => Err(said(format!("There is no tool {name}."), true)),
     };
     result.unwrap_or_else(|refused| refused)
@@ -362,5 +378,30 @@ async fn forecast<N: NodeCalls>(node: &N, given: Value) -> Result<Value, Value> 
             .filter(|line| !line.is_empty())
             .collect();
         format!("{}\n\n{}", said_in_a_line.join("\n"), shown(body))
+    }))
+}
+
+/// The progress of the agent's org: a table for a person, then the data. A node that answers something that is not a
+/// progress (an older one) gives the data as it came.
+async fn progress<N: NodeCalls>(
+    node: &N,
+    org: &agency_proto::Id,
+    given: Value,
+) -> Result<Value, Value> {
+    let given: Map<String, Value> = arguments(given, "a progress's")?;
+    let mut query = String::new();
+    for (name, value) in &given {
+        match (name.as_str(), value.as_u64()) {
+            ("days", Some(days)) => query = format!("?days={days}"),
+            ("days", None) => return Err(said("days is a whole number.".into(), true)),
+            _ => return Err(said(format!("There is no argument {name} here."), true)),
+        }
+    }
+    let answer = node.get(&format!("/api/orgs/{org}/progress{query}")).await;
+    Ok(answered(answer, |body| {
+        let table = serde_json::from_value::<agency_proto::progress::OrgProgress>(body.clone())
+            .map(|progress| crate::progress_table::render(&progress))
+            .unwrap_or_default();
+        format!("{table}\n{}", shown(body))
     }))
 }
