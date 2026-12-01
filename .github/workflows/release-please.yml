@@ -21,6 +21,8 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       prs: ${{ steps.release.outputs.prs }}
+      android_released: ${{ steps.release.outputs['android--release_created'] }}
+      android_tag: ${{ steps.release.outputs['android--tag_name'] }}
     steps:
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
@@ -90,4 +92,16 @@ jobs:
     permissions:
       contents: write
       # The attach job signs the checksums with the workflow's identity.
+      id-token: write
+
+  # The Android build, from the tag of an Android release. Its files are workflow artifacts; none goes to a release.
+  android-builds:
+    needs: release-please
+    if: needs.release-please.outputs.android_released == 'true'
+    uses: ./.github/workflows/android-release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.android_tag }}
+    permissions:
+      contents: read
+      # The sign job signs the checksums with the workflow's identity.
       id-token: write

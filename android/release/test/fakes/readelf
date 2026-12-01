@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Prints the program headers of a library with the alignment FAKE_ALIGN (or none, for FAKE_ALIGN=none).
+[ "${FAKE_ALIGN:-0x4000}" = none ] && { echo "Program Headers:"; exit 0; }
+printf 'Program Headers:\n  Type Offset VirtAddr PhysAddr FileSiz MemSiz Flg Align\n  LOAD 0x000000 0x0 0x0 0x100 0x100 R 0x4000\n  LOAD 0x001000 0x1000 0x1000 0x100 0x100 R E %s\n  GNU_STACK 0 0 0 0 0 RW 0x10\n' "${FAKE_ALIGN:-0x4000}"
