@@ -74,5 +74,6 @@ export const talk = {
     retrying: (retry: string | null) => `Not sent yet. ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
     failed: (reason: string) => `Not sent: ${reason}`,
   },
+  notFound: 'There is no conversation with this agent. Its team may not offer it any more.',
   readFailed: 'The conversation could not be read just now. What is shown is what was read last.',
 } as const
