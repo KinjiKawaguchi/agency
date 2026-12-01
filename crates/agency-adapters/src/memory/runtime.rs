@@ -77,6 +77,8 @@ pub struct MemoryRuntimeState {
     pub refuses_agent_op: Option<RuntimeError>,
     /// Whether `talkReply` holds every answer back, as a runtime does with one that looks like a secret.
     pub holds_talk_replies: bool,
+    /// The agent messages handed to it (`agentMessage`), which it takes unless `takes_no_agent_ops` or `refuses_agent_op`.
+    pub agent_messages: Vec<agency_proto::agent_message::RuntimeMessageFromAgent>,
     /// Every `ask`, `reply` and `talkReply` it was run for, by op and agent, refused or not: what a test reads to
     /// know the runtime was never run.
     pub agent_calls: Vec<(String, String)>,
@@ -417,6 +419,17 @@ impl TeamRuntime for MemoryRuntime {
             .talk_replies
             .push((reply.in_reply_to, from.to_owned(), reply.text));
         Ok(TalkReplied { held })
+    }
+
+    async fn agent_message(
+        &self,
+        _team: &HostedTeam,
+        message: agency_proto::agent_message::RuntimeMessageFromAgent,
+    ) -> Result<(), RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        agent_op_allowed(&state, agency_proto::agent_message::AGENT_MESSAGE_OP)?;
+        state.agent_messages.push(message);
+        Ok(())
     }
 
     async fn message(

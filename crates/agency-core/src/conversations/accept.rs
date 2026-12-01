@@ -215,7 +215,7 @@ fn check_rate(node: &Node, kept: &[ConversationRecord], member: &Id) -> Result<(
 }
 
 /// The team's runtime offers that agent now: a participant of kind `agent` whose `talkWith` is the message's `to`.
-async fn check_agent(node: &Node, hosted: &HostedTeam, to: &str) -> Result<()> {
+pub(crate) async fn check_agent(node: &Node, hosted: &HostedTeam, to: &str) -> Result<()> {
     let view = views::runtime_view(node, hosted).await?;
     let is_offered = view
         .people

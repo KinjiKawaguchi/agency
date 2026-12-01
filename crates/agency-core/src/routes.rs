@@ -1,6 +1,6 @@
 //! The federation routes (`/fed/v1`). Read signatures cover the path, so both sides build it here.
 //! Where a route takes a query, the signed path includes it.
-use agency_proto::{Id, Timestamp};
+use agency_proto::{EnvelopeId, Id, Timestamp};
 
 pub fn definition(org: &Id) -> String {
     format!("/fed/v1/orgs/{org}/definition")
@@ -61,6 +61,23 @@ pub fn conversations(org: &Id, team: &Id, after: Option<u64>, limit: u32) -> Str
 /// Where a member's message to an agent goes on the team's node.
 pub fn messages(org: &Id, team: &Id) -> String {
     format!("/fed/v1/teams/{org}/{team}/messages")
+}
+
+/// Where the sender's team's node tells the addressee's team's node of an agent message (agency#1373): a POST signed
+/// as a read is, whose path names the addressee's team, the sender's team and the id, so the signature covers all three.
+pub fn agent_notice(org: &Id, team: &Id, from_team: &Id, id: &EnvelopeId) -> String {
+    format!(
+        "/fed/v1/teams/{org}/{team}/agent-notices/{from_team}/{}",
+        id.as_str()
+    )
+}
+
+/// Where the addressee's team's node reads an agent message back, on the node of the sender's team `from_team`.
+pub fn agent_message(org: &Id, from_team: &Id, id: &EnvelopeId) -> String {
+    format!(
+        "/fed/v1/teams/{org}/{from_team}/agent-messages/{}",
+        id.as_str()
+    )
 }
 
 /// The query is part of the signed path, so a signature for one range cannot read another.

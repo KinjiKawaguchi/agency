@@ -1,0 +1,69 @@
+//! Agent messages (docs/protocol.md, "Agent messages"; agency#1373): an agent of a team on this node writes to an
+//! agent of another team of the same org, on this node or another. The sender's team's node keeps what its agents
+//! wrote (`send`) and gives it back to the addressee's team's node (`serve`); that node takes it only from the node
+//! the org definition places the sender's team on, by reading it back from there, and hands it to its runtime
+//! (`take`).
+use agency_proto::agent_message::MessageFromAgent;
+use agency_proto::clock::{self, Duration, OffsetDateTime};
+use agency_proto::message::REPLAY_WINDOW_SECONDS;
+use agency_proto::{EnvelopeId, Id};
+use serde::{Deserialize, Serialize};
+
+mod send;
+mod serve;
+mod take;
+
+pub use send::{send, Outgoing, Sent};
+pub use serve::read_back;
+pub use take::accept_notice;
+
+/// The most agent messages one agent of a team writes in 10 minutes. One beyond is refused (429).
+pub const SENT_PER_TEN_MINUTES: usize = 30;
+/// The most agent messages one agent takes in an hour, from all senders. One beyond is refused (429).
+pub const TAKEN_PER_HOUR: usize = 60;
+
+/// An agent message an agent of a team on this node wrote, and what became of it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SentRecord {
+    pub message: MessageFromAgent,
+    pub state: SentState,
+    /// Why it was refused, in the addressee's node's words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SentState {
+    /// The addressee's node has not taken it yet.
+    Queued,
+    /// The addressee's node took it and handed it to its runtime.
+    Taken,
+    /// The addressee's node refused it, and it is not sent again.
+    Refused,
+}
+
+/// An agent message this node took for an agent of one of its teams. Its text is not kept here: the runtime has it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakenRecord {
+    pub id: EnvelopeId,
+    /// When this node took it, by its own clock: the rate counts this, never the sender's `at`.
+    pub taken_at: String,
+    pub from_team: Id,
+    pub from: String,
+    pub to: String,
+    pub is_refused: bool,
+}
+
+/// Whether a record made at `at` is still kept at `now`: as long as a copy of its message could still come, which is
+/// longer than the hour the rates count.
+fn is_kept(at: &str, now: OffsetDateTime) -> bool {
+    clock::parse(at).is_none_or(|at| now - at <= Duration::seconds(REPLAY_WINDOW_SECONDS))
+}
+
+/// Whether `at` is after `now` less `window`.
+fn is_within(at: &str, now: OffsetDateTime, window: Duration) -> bool {
+    clock::parse(at).is_some_and(|at| at > now - window)
+}
