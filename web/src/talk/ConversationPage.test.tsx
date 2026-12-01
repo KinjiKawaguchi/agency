@@ -69,6 +69,17 @@ describe('a conversation with an agent', () => {
     expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
   })
 
+  it('says there is no conversation when the node has none (404), not that the node cannot be reached, and says the other failures as unreachable', async () => {
+    const missing = answering(() => json({ error: 'No such conversation.' }, 404))
+    const { unmount } = renderApp({ path: PATH, node: missing.node, client: missing.client, enrolled: true })
+    expect(await screen.findByRole('alert')).toHaveTextContent('There is no conversation with this agent. Its team may not offer it any more.')
+    expect(screen.queryByText(/cannot reach|could not be reached/i)).not.toBeInTheDocument()
+    unmount()
+    const down = answering(() => json({ error: 'The node is unavailable.' }, 503))
+    renderApp({ path: PATH, node: down.node, client: down.client, enrolled: true })
+    expect(await screen.findByRole('alert')).not.toHaveTextContent('no conversation with this agent')
+  })
+
   it('keeps what it read when a later read fails, and says so', async () => {
     let reads = 0
     const { node, client } = answering(() => (++reads === 1 ? json(sample) : json({ error: 'down' }, 503)))
