@@ -558,6 +558,14 @@ agency progress --org acme --days 7
 
 asks the running node (over loopback, as its owner) how the org is doing over the last days (default 7, at most 90) and prints a short table: the pull requests merged by type and by day, the members' busy, waiting and idle time and their cost, the cost, the utilization (busy over busy and idle time of the members) and the cost per merged feature and per merged pull request, and where each funding source of every node stands, with its threshold for this node's. `--json` prints what `GET /api/orgs/<org>/progress` answers instead (see "Progress" in [protocol.md](protocol.md)), for a program. The numbers are those of the evaluation and of the funding view, from every node the org's teams run on; a team whose node cannot be reached is named at the end, and the others are still counted. The node must be running, and it must be the owner's.
 
+What GitHub adds is read from the repositories of the teams this node hosts (their `delivery.repos`, each once), or from the ones the node's `progress` setting names:
+
+```json
+"progress": { "repos": ["acme/app", "acme/web"], "ownerRequestLabel": "owner-request", "releaseRepo": "acme/app" }
+```
+
+`repos` (at most 50, each `owner/name`; with `host` for a GitHub Enterprise Server) replaces the teams' repositories. `ownerRequestLabel` is the label of the issues the owner asked for (default `owner-request`; no comma). `releaseRepo` is where the nodes' releases are cut (tags `v<release>`); without it, the one repository of the review when there is exactly one, and no distance is told otherwise. The table then adds the issues closed (and the owner's requests closed and open, with the oldest open one), the releases cut, each repository's merged pull requests, and for each node of the org the commits its release is behind the default branch (and how many begin with `feat`; the feature count is left out when GitHub lists fewer than all of them). A repository that cannot be read is named and the others are counted. GitHub is read with the machine's `gh` login, read-only, each time the review is asked for, so it takes longer than the rest.
+
 ### Letting another node read the usage
 
 When some of your teams run on another node, your home node can read that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. Your home node gives them to you at `GET /api/funding` of its Client API (see "The owner's view: `GET /api/funding`" in [protocol.md](protocol.md)); the web client and the apps do not show them in this release. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:

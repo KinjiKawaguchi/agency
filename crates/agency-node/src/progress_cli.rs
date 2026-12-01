@@ -150,6 +150,9 @@ pub fn render(progress: &OrgProgress) -> String {
             }
         }
     }
+    if let Some(github) = &progress.github {
+        out.push_str(&github_lines(github));
+    }
     for gap in &progress.unavailable {
         let _ = writeln!(
             out,
@@ -188,5 +191,123 @@ fn funding_line(
             printable(node),
             printable(&source.label)
         ),
+    }
+}
+
+/// What GitHub adds: the issues, the owner's requests, the releases, and how far each node is behind.
+fn github_lines(github: &agency_proto::progress::GithubProgress) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "\nGitHub");
+    let _ = writeln!(
+        out,
+        "Issues closed: {} (owner requests closed {}, open {})",
+        github.issues_closed, github.owner_requests_closed, github.owner_requests_open
+    );
+    if let Some(oldest) = &github.oldest_owner_request {
+        let _ = writeln!(
+            out,
+            "Oldest open owner request: {}#{} since {}",
+            printable(&oldest.repo),
+            oldest.number,
+            oldest.opened_at
+        );
+    }
+    for repo in &github.by_repository {
+        let _ = writeln!(
+            out,
+            "{}: merged {} (feat {}), issues closed {}, releases {}",
+            printable(&repo.repo),
+            repo.merged.total() + repo.reverts,
+            repo.merged.feat,
+            repo.issues_closed,
+            repo.releases
+        );
+    }
+    for release in &github.releases {
+        let _ = writeln!(
+            out,
+            "Release {} of {} at {}",
+            printable(&release.tag),
+            printable(&release.repo),
+            release.published_at
+        );
+    }
+    for node in &github.nodes {
+        let release = node
+            .release
+            .as_deref()
+            .map_or("unknown".to_owned(), printable);
+        let behind = match (node.behind_commits, node.behind_feat_commits, &node.reason) {
+            (Some(commits), Some(feat), _) => {
+                format!("{commits} commits behind main ({feat} feat)")
+            }
+            (Some(commits), None, _) => format!("{commits} commits behind main"),
+            (None, _, Some(reason)) => format!("not compared ({})", printable(reason)),
+            (None, _, None) => "not compared".to_owned(),
+        };
+        let _ = writeln!(
+            out,
+            "Node {} runs {release}: {behind}",
+            printable(&node.label)
+        );
+    }
+    for gap in &github.unavailable {
+        let _ = writeln!(
+            out,
+            "{}: not read ({})",
+            printable(&gap.repo),
+            printable(&gap.reason)
+        );
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::progress::GithubProgress;
+    use serde_json::json;
+
+    fn github() -> GithubProgress {
+        serde_json::from_value(json!({
+            "issuesClosed": 9, "ownerRequestsClosed": 3, "ownerRequestsOpen": 2,
+            "oldestOwnerRequest": {"repo": "acme/app", "number": 30, "openedAt": "2026-11-10T08:00:00Z"},
+            "releases": [{"repo": "acme/app", "tag": "v0.7.0", "publishedAt": "2026-11-23T08:00:00Z"}],
+            "byRepository": [{"repo": "acme/app", "merged": {"feat": 3, "fix": 1, "refactor": 0, "docs": 0, "test": 0, "chore": 0, "other": 0},
+                              "reverts": 1, "issuesClosed": 9, "ownerRequestsClosed": 3, "ownerRequestsOpen": 2, "releases": 1}],
+            "nodes": [
+                {"origin": "https://alice.example", "label": "alice", "release": "0.7.0", "behindCommits": 12, "behindFeatCommits": 4},
+                {"origin": "https://lab.example", "label": "lab", "release": "0.6.0", "behindCommits": 300},
+                {"origin": "https://far.example", "label": "far", "reason": "this node has not read what the node runs"}
+            ],
+            "unavailable": [{"repo": "acme/gone", "reason": "GitHub did not answer the request"}]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn says_the_issues_the_requests_the_releases_and_how_far_each_node_is_behind() {
+        let said = github_lines(&github());
+        for line in [
+            "Issues closed: 9 (owner requests closed 3, open 2)",
+            "Oldest open owner request: acme/app#30 since 2026-11-10T08:00:00Z",
+            "acme/app: merged 5 (feat 3), issues closed 9, releases 1",
+            "Release v0.7.0 of acme/app at 2026-11-23T08:00:00Z",
+            "Node alice runs 0.7.0: 12 commits behind main (4 feat)",
+            "Node lab runs 0.6.0: 300 commits behind main",
+            "Node far runs unknown: not compared (this node has not read what the node runs)",
+            "acme/gone: not read (GitHub did not answer the request)",
+        ] {
+            assert!(said.contains(line), "{line}\n{said}");
+        }
+    }
+
+    #[test]
+    fn a_table_without_github_has_no_github_part() {
+        let sample = include_str!("../../../testdata/progress.sample.json");
+        let mut progress: OrgProgress = serde_json::from_str(sample).unwrap();
+        assert!(!render(&progress).contains("GitHub\n"));
+        progress.github = Some(github());
+        assert!(render(&progress).contains("\nGitHub\n"));
     }
 }

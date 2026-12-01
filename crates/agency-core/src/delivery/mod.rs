@@ -16,6 +16,7 @@ pub use day_numbers::{day_numbers, DayNumbers};
 pub use effort::{effort, EffortInput};
 pub use evaluate::{evaluate, Input};
 pub use facts::{BoardValue, DeliveryFacts, MainRun, MergedPullRequest, Verdict};
+pub(crate) use kinds::count;
 pub use kinds::{board_work_type, classify, Kind};
 pub use participants::attribute;
 pub(crate) use period::proto_date;

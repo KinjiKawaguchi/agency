@@ -15,7 +15,7 @@
 //! Nothing is written to disk, and a failed read is never kept.
 use agency_core::config::DeliverySite;
 use agency_core::delivery::DeliveryFacts;
-use agency_core::ports::{DeliveryError, DeliverySource, STILL_BEING_READ};
+use agency_core::ports::{Behind, DeliveryError, DeliverySource, RepoFacts, STILL_BEING_READ};
 use agency_proto::clock::OffsetDateTime;
 use async_trait::async_trait;
 use std::collections::HashMap;
@@ -180,6 +180,23 @@ impl<D: DeliverySource + 'static> DeliverySource for CachedDelivery<D> {
     ) -> Result<DeliveryFacts, DeliveryError> {
         self.facts_within(site, since, Duration::from_secs(3600))
             .await
+    }
+
+    /// Not kept: the issues, requests and releases of a review of progress are read when it asks.
+    async fn repo_facts(
+        &self,
+        site: &DeliverySite,
+        since: OffsetDateTime,
+        request_label: &str,
+    ) -> Result<RepoFacts, DeliveryError> {
+        self.shared
+            .source
+            .repo_facts(site, since, request_label)
+            .await
+    }
+
+    async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {
+        self.shared.source.behind(site, tag).await
     }
 
     async fn facts_within(
