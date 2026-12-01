@@ -46,16 +46,27 @@ jobs:
         with:
           persist-credentials: false
       - name: Use disposable build outputs
-        run: printf 'ANDROID_OUTPUT_DIR=%s/android-inbox\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+        run: |
+          printf 'ANDROID_OUTPUT_DIR=%s/android-inbox\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME" >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
-          cache-dependency-path: |
-            android/**/*.gradle.kts
-            android/gradle.properties
-            android/gradle/wrapper/gradle-wrapper.properties
+      - name: Cache Compose dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GRADLE_USER_HOME }}/caches
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
+            setup-java-Linux-x64-gradle-f454ae79fa9d85aba9979c6acbbe422dab10814b7fdfc96c8fa8cb75eacccd50
+      - name: Cache Gradle wrapper
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GRADLE_USER_HOME }}/wrapper
+          key: android-inbox-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: setup-java-Linux-x64-gradle-wrapper-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
