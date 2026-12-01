@@ -37,6 +37,20 @@ struct CommentLimitTests {
         #expect(CommentLimit.over(String(repeating: "🙂", count: 4001)) == 1)
     }
 
+    @Test("a character of several scalars counts each scalar, as the node does, not once as a grapheme")
+    func graphemes() {
+        // One grapheme of seven scalars: four emoji joined by three zero width joiners.
+        let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}"
+        #expect(family.count == 1 && family.unicodeScalars.count == 7)
+        #expect(CommentLimit.over(String(repeating: "a", count: 3993) + family) == 0)
+        #expect(CommentLimit.over(String(repeating: "a", count: 3994) + family) == 1)
+        // One grapheme of two scalars: e and a combining acute accent.
+        let accented = "e\u{0301}"
+        #expect(accented.count == 1 && accented.unicodeScalars.count == 2)
+        #expect(CommentLimit.over(String(repeating: "a", count: 3998) + accented) == 0)
+        #expect(CommentLimit.over(String(repeating: "a", count: 3999) + accented) == 1)
+    }
+
     @Test("spaces around the note are not counted, as it is signed trimmed")
     func trimmed() {
         #expect(CommentLimit.over("  \n" + String(repeating: "a", count: 4000) + "\u{3000} ") == 0)
