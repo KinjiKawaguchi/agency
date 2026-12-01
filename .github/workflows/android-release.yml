@@ -8,6 +8,11 @@ name: android-release
 # signing, which needs a tag.
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of an Android release to build again (android-vX.Y.Z); empty builds the commit it is run on, without signing.
+        required: false
+        type: string
   workflow_call:
     inputs:
       tag:
