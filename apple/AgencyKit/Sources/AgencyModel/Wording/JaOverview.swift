@@ -31,7 +31,7 @@ extension Ja {
 
         public static func tag(_ attention: Attention) -> String? {
             switch attention {
-            case .mine: "あなたの番"
+            case .mine: "あなたの返信待ち"
             case .stuck: "止まっている"
             case .idle: "動いていない"
             case .active: nil

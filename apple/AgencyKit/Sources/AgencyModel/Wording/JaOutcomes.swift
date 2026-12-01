@@ -17,12 +17,12 @@ extension Ja {
 
         /// The cost of the same days under a KPI's numbers, in the web's words.
         public enum Cost {
-            public static let title = "同じ日のコスト"
-            public static let series = "コスト"
+            public static let title = "同じ日の費用"
+            public static let series = "費用"
             public static func day(_ date: String, _ cost: String) -> String { "\(date): \(cost)" }
-            public static let unavailable = "この期間のコストを読み込めませんでした。"
-            public static let none = "この期間のコストは報告されていません。"
-            public static let noCost = "コストの報告なし"
+            public static let unavailable = "この期間の費用を読み込めませんでした。"
+            public static let none = "この期間の費用は報告されていません。"
+            public static let noCost = "費用の報告なし"
             public static func partial(_ count: Int) -> String { "報告できなかった \(count) チームを除きます。" }
         }
 

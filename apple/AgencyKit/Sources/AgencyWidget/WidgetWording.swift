@@ -24,9 +24,9 @@ public enum WidgetWording {
 
     public static func kind(_ kind: WidgetRequest.Kind) -> String {
         switch kind {
-        case .proposal: "稟議"
+        case .proposal: "判断が必要"
         case .question: "質問"
-        case .pendingDecision: "相談"
+        case .pendingDecision: "判断が必要"
         case .other: "リクエスト"
         }
     }

@@ -1,13 +1,13 @@
 import Foundation
 
 extension Ja {
-    /// A started recovery of an org, on the desk (the same words as the web's, and the glossary's: 組織の鍵の回復, リカバリーキー). It says what is happening and how to stop it,
+    /// A started recovery of an org, on the desk (the same words as the web's, and the glossary's: 組織の鍵の復旧, リカバリーキー). It says what is happening and how to stop it,
     /// and never offers to hide it: the owner must be able to cancel it while it waits.
     public enum Recovery {
         /// For the owner of the root key (`OrgRef.isRoot`), who can cancel it.
-        public static func title(org: String) -> String { "\(org) の組織の鍵の回復が始まりました。" }
+        public static func title(org: String) -> String { "\(org) の組織の鍵の復旧が始まりました。" }
         /// For anyone else the org's root change concerns: it is said, and who can cancel it.
-        public static func titleForMember(org: String) -> String { "\(org) の組織の鍵の回復が進んでいます。" }
+        public static func titleForMember(org: String) -> String { "\(org) の組織の鍵の復旧が進んでいます。" }
         public static let ownerCanCancel = "取り消せるのは、その組織の鍵のノードの管理者です。"
         public static func takesEffect(at time: String) -> String { "\(time) に有効になります。" }
         public static let notYours = "心当たりがないときは、組織の鍵のノードで取り消してください:"

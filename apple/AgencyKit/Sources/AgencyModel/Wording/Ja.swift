@@ -7,7 +7,7 @@ import Foundation
 /// Nothing here describes keys or shortcuts: the phone has no keyboard to explain.
 public enum Ja {
     public enum Desk {
-        public static let title = "あなた宛てのリクエスト"
+        public static let title = "インボックス"
         /// The desk opened on one team, in the web's words (`desk.scope`): that it shows only it, and the way back to every team.
         public static func onlyTeam(_ label: String) -> String { "\(label) だけを表示しています。" }
         /// The desk was asked for a team the account does not have: it shows every team, and says so.
