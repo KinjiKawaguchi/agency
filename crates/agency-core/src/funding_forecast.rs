@@ -101,6 +101,11 @@ impl Default for Ask {
     }
 }
 
+/// The forecast of this node's own sources now.
+pub fn forecast_of_node(node: &crate::node::Node, ask: &Ask) -> Result<Vec<Forecast>, String> {
+    forecast(&node.config().funding, node.funding(), ask, node.now())
+}
+
 /// A forecast for each source that has a collector, in order.
 pub fn forecast(
     sources: &[FundingConfig],
