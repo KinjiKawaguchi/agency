@@ -377,9 +377,13 @@ mod tests {
 #[cfg(test)]
 mod sample_tests {
     use super::*;
+    use agency_proto::effort::{ByWorkType, Effort, TeamEffort, TypeUsage};
+    use agency_proto::evaluation::TeamUnavailable;
     use agency_proto::funding_overview::{
         FundingCard, FundingNode, NodeFundingEntry, NodeFundingState,
     };
+    use agency_proto::org::{Allocation, OrgDefinition, Root, TeamPlace, TeamPlan};
+    use agency_proto::AccountKey;
 
     /// The sample's funding: one source of this node at 62 percent of its week.
     fn sample_funding() -> FundingOverview {
@@ -411,7 +415,73 @@ mod sample_tests {
             source: Id::parse("max").unwrap(),
             seven_day_threshold: 80,
         }];
-        let made = progress_of(&evaluation, sample_funding(), thresholds);
+        let mut made = progress_of(&evaluation, sample_funding(), thresholds);
+        // The plan part: app has a plan, a cost by type and a spend; docs has none of them, and its effort is not told.
+        let plan = TeamPlan::new(
+            Allocation {
+                new_feature: 60,
+                improvement: 10,
+                maintenance: 15,
+                debt: 10,
+                incident: 5,
+            },
+            15,
+        );
+        let root = Root::new(
+            Id::parse("alice").unwrap(),
+            AccountKey::from_seed([1; 32]).public(),
+        );
+        let definition = OrgDefinition::new(
+            Id::parse("acme").unwrap(),
+            "Acme".into(),
+            root,
+            "2026-11-24T12:00:00Z".into(),
+        )
+        .with_teams(vec![
+            TeamPlace::new(Id::parse("app").unwrap(), "app", "https://node.example")
+                .with_plan(Some(plan)),
+            TeamPlace::new(Id::parse("docs").unwrap(), "docs", "https://node.example"),
+        ]);
+        let usage = |cost_usd: f64| TypeUsage {
+            cost_usd,
+            ..TypeUsage::default()
+        };
+        let effort = Effort {
+            org: Id::parse("acme").unwrap(),
+            days: evaluation.days,
+            from: evaluation.from.clone(),
+            until: evaluation.until.clone(),
+            generated_at: evaluation.generated_at.clone(),
+            teams: vec![TeamEffort {
+                team: Id::parse("app").unwrap(),
+                from: evaluation.from.clone(),
+                until: evaluation.until.clone(),
+                by_type: ByWorkType {
+                    new_feature: usage(3.75),
+                    improvement: usage(0.0),
+                    maintenance: usage(9.55),
+                    debt: usage(0.0),
+                    incident: usage(0.0),
+                    unclassified: usage(0.0),
+                },
+                by_day: vec![],
+            }],
+            unavailable: vec![TeamUnavailable {
+                team: Id::parse("docs").unwrap(),
+                reason: "its node does not serve effort".into(),
+            }],
+        };
+        let spends = BTreeMap::from([
+            (Id::parse("app").unwrap(), Some(13.3)),
+            (Id::parse("docs").unwrap(), None),
+        ]);
+        crate::progress_plan::add_plans(
+            &mut made,
+            &definition,
+            &effort,
+            &agency_proto::Date::parse("2026-11-23").unwrap(),
+            &spends,
+        );
         if std::env::var_os("AGENCY_WRITE_FIXTURES").is_some() {
             let text = serde_json::to_string_pretty(&made).unwrap() + "\n";
             std::fs::write(

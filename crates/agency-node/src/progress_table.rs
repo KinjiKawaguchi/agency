@@ -334,9 +334,23 @@ mod tests {
     fn the_plan_part_puts_the_measured_split_beside_the_plan_and_the_week_against_the_budget() {
         let sample = include_str!("../../../testdata/progress.sample.json");
         let mut progress: OrgProgress = serde_json::from_str(sample).unwrap();
+        let mut older = progress.clone();
+        older.by_team.iter_mut().for_each(|team| {
+            team.plan = None;
+            team.cost_by_type = None;
+            team.share = None;
+            team.week_spend_usd = None;
+            team.budget_state = None;
+        });
+        older.effort_unavailable.clear();
+        older.budget = None;
         assert!(
-            !render(&progress).contains("Plan and effort"),
+            !render(&older).contains("Plan and effort"),
             "an older node tells none"
+        );
+        assert!(
+            render(&progress).contains("Plan and effort"),
+            "the sample tells them"
         );
         let team: agency_proto::progress::TeamProgress = serde_json::from_value(json!({
             "team": "app", "merged": {"feat": 1, "fix": 0, "refactor": 0, "docs": 0, "test": 0, "chore": 0, "other": 0},
