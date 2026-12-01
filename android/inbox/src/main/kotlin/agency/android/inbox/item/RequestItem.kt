@@ -7,7 +7,7 @@ import agency.android.inbox.InboxWords
 /** The node's request and addressing data, before any display substitutions. */
 data class RequestItem(
     val key: RequestKey, val request: Request, val orgLabel: String, val teamLabel: String,
-    val people: List<Person>, val viewer: String?, val isMine: Boolean, val source: SnapshotSource,
+    val people: List<Person>, val viewer: String?, val accountId: String, val isMine: Boolean, val source: SnapshotSource,
 ) {
     val author: String get() = name(request.from)
     val waiting: Int get() = people.count { it.id in request.blocks }
@@ -20,7 +20,7 @@ fun InboxSnapshot.requestItem(key: RequestKey): RequestItem? {
     val team = teams.firstOrNull { it.view.org == key.org && it.view.team == key.team } ?: return null
     val request = team.view.requests.firstOrNull { it.id == key.request } ?: return null
     val org = me.orgs.firstOrNull { it.id == key.org } ?: return null
-    return RequestItem(key, request, org.label, team.view.label, team.view.people, team.viewer, request.id in team.mine, team.source)
+    return RequestItem(key, request, org.label, team.view.label, team.view.people, team.viewer, me.account.id, request.id in team.mine, team.source)
 }
 
 /** Drafts are keyed so moving to another request cannot carry a choice or comment with it. */
@@ -50,7 +50,7 @@ internal data class FeedPost(val id: Int, val author: String, val at: String, va
 internal class PostFeed(item: RequestItem, expanded: Boolean, words: InboxWords) {
     val first = FeedPost(0, item.author, item.request.createdAt, shownText(item.request.context))
     private val replies = item.request.thread.orEmpty().mapIndexed { index, post ->
-        val own = post.by != null && post.from == item.viewer
+        val own = post.by == item.accountId
         val author = if (own) words.text("thread.you") else item.name(post.from)
         val choice = post.choice?.let { key -> item.request.options.firstOrNull { it.key == key }?.text ?: key }
         FeedPost(index + 1, author, post.at, shownText(post.text), choice?.let(::shownLabel))

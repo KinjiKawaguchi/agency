@@ -29,6 +29,7 @@ class RequestItemTest {
         val snapshot = fixtureInbox()
         val key = RequestKey("acme", "app", "r-1")
         assertEquals("owner", snapshot.requestItem(key)!!.viewer)
+        assertEquals(snapshot.me.account.id, snapshot.requestItem(key)!!.accountId)
         assertTrue(snapshot.requestItem(key)!!.isMine)
         assertNull(snapshot.requestItem(key.copy(team = "absent")))
         val other = snapshot.copy(teams = snapshot.teams.map { it.copy(mine = emptyList()) }).requestItem(key)!!
@@ -57,17 +58,19 @@ class RequestItemTest {
     }
 
     @Test fun wireChoicesAndViewerNamesAreShownWithoutChangingWireText() {
-        val raw = """{"from":"owner","text":"Note\u202e\nnext","at":"2026-12-01T00:00:00Z","by":"member-id","choice":"go"}"""
+        val raw = """{"from":"release-seat","text":"Note\u202e\nnext","at":"2026-12-01T00:00:00Z","by":"alice","choice":"go"}"""
         val own = Json.decodeFromString<Post>(raw)
         val base = fixtureItem().copy(people = listOf(Person("other", "Another reader")))
-        val request = base.request.copy(thread = listOf(own, own.copy(from = "other", choice = "future\u202e"), own.copy(by = null)))
+        val request = base.request.copy(thread = listOf(own, own.copy(from = "other", by = "bob", choice = "future\u202e"), own.copy(from = "owner", by = null)))
         val feed = PostFeed(base.copy(request = request), true, words)
         assertEquals(listOf("owner", "Another reader", "You"), feed.shown.map { it.author })
         assertEquals(listOf("Release", "future?", "Release"), feed.shown.map { it.choice })
         assertEquals("Note?\nnext", feed.shown.last().text)
         assertEquals("Note\u202e\nnext", request.thread!!.first().text)
         assertEquals("go", request.thread!!.first().choice)
-        assertEquals("owner", PostFeed(base.copy(viewer = null, request = request), true, words).shown.last().author)
+        assertEquals("You", PostFeed(base.copy(viewer = null, request = request), true, words).shown.last().author)
+        val other = request.copy(thread = listOf(own.copy(from = "owner", by = "bob")))
+        assertEquals("owner", PostFeed(base.copy(request = other), true, words).shown.single().author)
     }
 
     @Test fun decidingAndCommentingKeepDifferentChoiceSemantics() {

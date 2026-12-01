@@ -13,9 +13,9 @@ private fun sampleItem(posts: Int = 0): RequestItem {
         context = "公開前の確認が終わりました。新しい表示では、返信を待つリクエストをまとめて読めます。",
         options = listOf(RequestOption("go", "公開する", true, "確認した内容で公開します。"),
             RequestOption("wait", "もう一度確認する", false)),
-        thread = List(posts) { index -> Post(if (index % 3 == 0) "owner" else "lead",
+        thread = List(posts) { index -> Post(if (index % 3 == 0) "release-seat" else "lead",
             "${index + 1}: 小さい画面でも、内容を最後まで読めることを確認しました。", "2026-12-01T00:00:00Z",
-            by = if (index % 3 == 0) "reader" else null, choice = if (index % 3 == 0) "go" else null) },
+            by = if (index % 3 == 0) item.accountId else null, choice = if (index % 3 == 0) "go" else null) },
         document = "公開する内容と確認の記録。\n".repeat(20)))
 }
 
@@ -34,7 +34,7 @@ private fun ShowItem(item: RequestItem = sampleItem(), start: Int = 0, picked: S
     ShowItem(item.copy(request = item.request.copy(kind = "question", title = "どちらを先に確認しますか？")), picked = "go")
 }
 
-@PreviewTest @PhonePreviews @Composable fun LongItemFeed() = ShowItem(sampleItem(posts = 40), start = 3)
+@PreviewTest @PhonePreviews @Composable fun LongItemFeed() = ShowItem(sampleItem(posts = 40).copy(viewer = null), start = 3)
 
 @PreviewTest @PhonePreviews @Composable fun FirstExplanation() {
     val item = sampleItem(posts = 40)

@@ -48,7 +48,7 @@ private fun ItemOptions(item: RequestItem, draft: ItemDraft, words: InboxWords, 
 private fun ItemOption(option: RequestOption, number: Int, selected: Boolean, enabled: Boolean,
     words: InboxWords, onPick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(color = if (selected) colors.primaryContainer else colors.surface,
+    Surface(contentColor = colors.onSurface, color = if (selected) colors.primaryContainer else colors.surface,
         shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, if (selected) colors.tertiary else colors.outlineVariant)) {
         Row(Modifier.fillMaxWidth().selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onPick)
             .testTag("option:${option.key}").padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
