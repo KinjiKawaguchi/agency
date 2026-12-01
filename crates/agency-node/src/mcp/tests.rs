@@ -98,7 +98,9 @@ async fn the_six_tools_are_listed_each_saying_when_to_use_it() {
             "reply",
             "directory",
             "close_request",
-            "talk_reply"
+            "talk_reply",
+            "message_agent",
+            "my_messages"
         ]
     );
     for tool in tools {
@@ -312,7 +314,7 @@ async fn the_tools_that_read_the_numbers_are_listed_only_to_the_agent_that_asked
     let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
     let plain = server("backend", Fake::answering(200, json!({})));
     let tools = plain.handle(list.clone()).await.unwrap()["result"]["tools"].clone();
-    assert_eq!(tools.as_array().unwrap().len(), 6);
+    assert_eq!(tools.as_array().unwrap().len(), 8);
     let reading = server_reading_numbers(Fake::answering(200, json!({})));
     let tools = reading.handle(list).await.unwrap()["result"]["tools"].clone();
     let names: Vec<&str> = tools
@@ -321,9 +323,9 @@ async fn the_tools_that_read_the_numbers_are_listed_only_to_the_agent_that_asked
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
-    assert_eq!(&names[6..], ["funding_forecast", "org_progress"]);
-    assert_eq!(names.len(), 8);
-    let forecast = &tools[6];
+    assert_eq!(&names[8..], ["funding_forecast", "org_progress"]);
+    assert_eq!(names.len(), 10);
+    let forecast = &tools[8];
     assert_eq!(
         forecast["inputSchema"]["properties"]["tool"]["enum"],
         json!(["claude", "codex"])

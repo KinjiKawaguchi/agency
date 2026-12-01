@@ -12,6 +12,8 @@ const REPLY: &str = "reply";
 const DIRECTORY: &str = "directory";
 const TALK_REPLY: &str = "talk_reply";
 const CLOSE_REQUEST: &str = "close_request";
+const MESSAGE_AGENT: &str = "message_agent";
+const MY_MESSAGES: &str = "my_messages";
 const FUNDING_FORECAST: &str = "funding_forecast";
 const ORG_PROGRESS: &str = "org_progress";
 
@@ -166,6 +168,31 @@ fn talk_reply() -> Value {
     })
 }
 
+fn message_agent() -> Value {
+    json!({
+        "name": MESSAGE_AGENT,
+        "description": "Write a short message to an agent of another team of your org, on this machine or another, for example to ask the author of a pull request to fix a finding you reviewed. It reaches that agent's session as a colleague's words, not the owner's, so ask; do not instruct. Do not use it for decisions or for the owner: use ask_owner. Name the team and the agent as they are known there. The result says whether its team's node took it, or whether it is queued and will be told again within the hour. To answer an agent message you got, write back to its sender with this tool and name the message in inReplyTo. An agent of your own team is not written to here, but through your harness.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "team": { "type": "string", "description": "The addressee's team, an id of your org" },
+                "to": { "type": "string", "description": "The addressee, as its team knows it" },
+                "text": { "type": "string", "description": "Your message, up to 4000 characters, no attachments" },
+                "inReplyTo": { "type": "string", "description": "The id of the agent message this answers, if it answers one" }
+            },
+            "required": ["team", "to", "text"]
+        }
+    })
+}
+
+fn my_messages() -> Value {
+    json!({
+        "name": MY_MESSAGES,
+        "description": "Read the agent messages you wrote in the last hour, each with whether it was taken, is still queued, was refused (and why) or expired; and the ones your node took for you, by sender. Their text is in your session, where your harness put it.",
+        "inputSchema": { "type": "object", "properties": {} }
+    })
+}
+
 fn funding_forecast() -> Value {
     json!({
         "name": FUNDING_FORECAST,
@@ -208,6 +235,8 @@ pub fn list(reads_numbers: bool) -> Vec<Value> {
         directory(),
         close_request(),
         talk_reply(),
+        message_agent(),
+        my_messages(),
     ];
     if reads_numbers {
         tools.push(funding_forecast());
@@ -275,6 +304,11 @@ pub async fn call<N: NodeCalls>(
         )),
         TALK_REPLY => answer_message(node, &base, given).await,
         CLOSE_REQUEST => close(node, &base, given).await,
+        MESSAGE_AGENT => write_to_agent(node, &base, given).await,
+        MY_MESSAGES => Ok(answered(
+            node.get(&format!("{base}/agent-messages")).await,
+            shown,
+        )),
         FUNDING_FORECAST if reads_numbers => forecast(node, given).await,
         ORG_PROGRESS if reads_numbers => progress(node, &agent.org, given).await,
         _ => Err(said(format!("There is no tool {name}."), true)),
@@ -403,5 +437,24 @@ async fn progress<N: NodeCalls>(
             .map(|progress| crate::progress_table::render(&progress))
             .unwrap_or_default();
         format!("{table}\n{}", shown(body))
+    }))
+}
+
+async fn write_to_agent<N: NodeCalls>(node: &N, base: &str, given: Value) -> Result<Value, Value> {
+    let to_send: agency_core::agent_tools::ToSend = arguments(given, "an agent message")?;
+    let body = serde_json::to_value(&to_send).unwrap_or_default();
+    let sent = node.post(&format!("{base}/agent-messages"), body).await;
+    Ok(answered(sent, |body| {
+        let id = body.get("id").and_then(Value::as_str).unwrap_or("?");
+        match body.get("state").and_then(Value::as_str) {
+            Some("taken") => format!(
+                "Agent message {id} was taken by the node of team {}; {} will read it in their session.",
+                to_send.team, to_send.to
+            ),
+            _ => format!(
+                "Agent message {id} is queued: the node of team {} cannot take it now, and it is told again within its hour. See my_messages.",
+                to_send.team
+            ),
+        }
     }))
 }

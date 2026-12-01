@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Stands in for adb in android/release/test/run.sh. FAKE_MODE says how the app behaves; FAKE_STATE is a directory.
+# The start counter lets a mode break the second start only.
+set -u
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -P | -s) shift 2 ;;
+    *) break ;;
+  esac
+done
+app="${FAKE_APP_ID:-io.github.kinjikawaguchi.agency}"
+mode="${FAKE_MODE:-ok}"
+starts() { cat "$FAKE_STATE/starts" 2> /dev/null || echo 0; }
+echo "$*" >> "$FAKE_STATE/calls"
+case "$1" in
+  start-server | connect | kill-server) exit 0 ;;
+  install) [ "$mode" = installfail ] && { echo "INSTALL_FAILED"; exit 1; }; exit 0 ;;
+  logcat)
+    case " $* " in *" -c "*) case "$*" in *"-b all"*) exit 0 ;; *) echo "adb: logcat -c clears only the default buffers" >> "$FAKE_STATE/partial-clear"; exit 0 ;; esac ;; esac
+    case "$mode:$(starts)" in
+      logcatfail:* | logcatfail-second:2) echo "adb: logcat unavailable"; exit 1 ;;
+      logcatempty:* | logcatempty-second:2) exit 0 ;;
+    esac
+    echo "I/ActivityManager(  90): Start proc $((1000 + $(starts))):$app/u0a207 for next-top-activity"
+    echo "I/am_proc_start(  90): [0,$((1000 + $(starts))),10207,$app,next-top-activity,{$app/.MainActivity}]"
+    case "$mode:$(starts)" in
+      crash:* | crash-second:2) printf 'E/AndroidRuntime( %s): FATAL EXCEPTION: main\nE/AndroidRuntime( %s): Process: %s, PID: %s\n' 100 100 "$app" "$((1000 + $(starts)))" ;;
+      crash-service:*) printf 'E/AndroidRuntime( 100): FATAL EXCEPTION: main\nE/AndroidRuntime( 100): Process: %s:service, PID: 4242\n' "$app" ;;
+      crash-noprocess:*) echo "E/AndroidRuntime( 100): FATAL EXCEPTION: main" ;;
+      launchercrash:*) printf 'E/AndroidRuntime( 1213): FATAL EXCEPTION: ReferenceQueueDaemon\nE/AndroidRuntime( 1213): Process: com.google.android.apps.nexuslauncher, PID: 1213\n' ;;
+      anr:*) echo "E/ActivityManager(  90): ANR in $app (io.github.kinjikawaguchi.agency/.MainActivity)" ;;
+      anr-other:*) echo "E/ActivityManager(  90): ANR in com.android.systemui (com.android.systemui/.Main)" ;;
+      native:*) echo "F/libc    ( 1001): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x18 in tid 1002 (RenderThread), pid $((1000 + $(starts))) (agency)" ;;
+      native-reused:*) printf 'I/am_proc_start(  90): [0,4732,10207,%s,next-top-activity,{x}]\nF/libc    ( 4732): Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 4750 (Profile Saver), pid 4732 (gle.android.gms)\n' "$app" ;;
+      native-gms:*) echo "F/libc    ( 4732): Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 4750 (Profile Saver), pid 4732 (gle.android.gms)" ;;
+      native-unmapped:*) echo "F/libc    ( 4242): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x18 in tid 4243 (agency:worker), pid 4242 (agency:worker)" ;;
+      native-other:*) printf 'I/am_proc_start(  90): [0,1213,10100,com.google.android.apps.nexuslauncher,next-top-activity,{x}]\nF/libc    ( 1213): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x18 in tid 1214 (RenderThread), pid 1213 (nexuslauncher)\n' ;;
+      systemfault:*) echo "F/libc    (  568): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x18 in tid 2039 (binder:568_1E), pid 568 (system_server)" ;;
+    esac
+    exit 0 ;;
+  exec-out) printf 'PNG'; exit 0 ;;
+  shell)
+    shift
+    case "$1 $2" in
+      "getprop sys.boot_completed") [ "$mode" = noboot ] && echo 0 || echo 1 ;;
+      "getconf PAGE_SIZE") [ "$mode" = page4k ] && echo 4096 || echo 16384 ;;
+      "cmd package") if [ "$mode" = nolauncher ]; then echo "No activity found"; else printf 'priority=0 preferredOrder=0\n%s/.MainActivity\n' "$app"; fi ;;
+      "ps -A") [ "$mode" = psfail ] && { echo "ps: permission denied"; exit 1; }
+        [ "$mode" = psempty ] && exit 0
+        printf 'PID NAME\n1 init\n568 system_server\n1213 com.google.android.apps.nexuslauncher\n4732 com.google.android.gms\n'
+        [ -e "$FAKE_STATE/running" ] && echo "$((1000 + $(starts))) $app" ;;
+      "am force-stop") [ "$mode" = forcestopfail ] && exit 1; [ "$mode" = stuck ] || rm -f "$FAKE_STATE/running" ;;
+      "am start") n=$(( $(starts) + 1 )); echo "$n" > "$FAKE_STATE/starts"
+        case "$mode:$n" in
+          notok:* | notok-second:2) printf 'Error type 3\nError: Activity class does not exist.\n' ;;
+          *) state=COLD; { [ -e "$FAKE_STATE/running" ] || [ "$mode" = warm ]; } && state=WARM
+             touch "$FAKE_STATE/running"
+             [ "$mode" = unknownlaunch ] && state="UNKNOWN (0)"
+             printf 'Starting: Intent\nStatus: ok\nLaunchState: %s\nActivity: %s/.MainActivity\n' "$state" "$app" ;;
+        esac ;;
+      "pidof $app") case "$mode:$(starts)" in
+          dead:* | dead-second:2 | systemfault:*) exit 1 ;;
+          pidoferr:*) echo "error: device offline"; exit 255 ;;
+          pidoferr1:*) echo "adb: error: closed"; exit 1 ;;
+          samepid:*) [ -e "$FAKE_STATE/running" ] && { echo 1234; exit 0; }; exit 1 ;;
+          *) [ -e "$FAKE_STATE/running" ] && { echo $((1000 + $(starts))); exit 0; }; exit 1 ;;
+        esac ;;
+      "dumpsys activity") case "$mode:$(starts)" in dumpsysfail:* | dumpsysfail-second:2) echo "  topResumedActivity=ActivityRecord{1 u0 $app/.MainActivity t5}"; exit 1 ;; esac
+        if [ "$mode" = notfront ]; then echo "  topResumedActivity=ActivityRecord{1 u0 com.android.launcher3/.Launcher t1}"
+        else echo "  topResumedActivity=ActivityRecord{1 u0 $app/.MainActivity t5}"; fi ;;
+      "rm -f") rm -f "$FAKE_STATE/ui.xml" ;;
+      "uiautomator dump")
+        case "$mode:$(starts)" in uidump:* | uidump-second:2) echo "ERROR: could not get idle state."; exit 1 ;; esac
+        case "$mode:$(starts)" in uidump-silent-second:2) exit 0 ;; esac
+        case "$mode" in
+          notext) node="<node text=\"\" resource-id=\"\" package=\"$app\" />" ;;
+          othertext) node='<node text="Home" resource-id="" package="com.android.launcher3" />' ;;
+          *) node="<node text=\"Node address\" resource-id=\"\" class=\"android.widget.EditText\" package=\"$app\" />" ;;
+        esac
+        printf '<?xml version="1.0"?>\n<hierarchy rotation="0">\n%s\n</hierarchy>\n' "$node" > "$FAKE_STATE/ui.xml"
+        echo "UI hierarchy dumped to: /sdcard/ui.xml" ;;
+      "cat /sdcard/ui.xml")
+        [ -e "$FAKE_STATE/ui.xml" ] || { echo "cat: /sdcard/ui.xml: No such file or directory"; exit 1; }
+        case "$mode" in
+          nohierarchy) echo "ERROR: null root node returned by UiTestAutomationBridge." ;;
+          *) cat "$FAKE_STATE/ui.xml" ;;
+        esac ;;
+    esac
+    exit 0 ;;
+esac
+exit 0

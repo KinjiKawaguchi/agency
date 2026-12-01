@@ -9,18 +9,21 @@ use agency_proto::message::REPLAY_WINDOW_SECONDS;
 use agency_proto::{EnvelopeId, Id};
 use serde::{Deserialize, Serialize};
 
+mod retell;
 mod send;
 mod serve;
 mod take;
 
+pub use retell::{retell_due, Retold};
 pub use send::{send, Outgoing, Sent};
 pub use serve::read_back;
 pub use take::accept_notice;
 
 /// The most agent messages one agent of a team writes in 10 minutes. One beyond is refused (429).
 pub const SENT_PER_TEN_MINUTES: usize = 30;
-/// The most agent messages one agent takes in an hour, from all senders. One beyond is refused (429).
-pub const TAKEN_PER_HOUR: usize = 60;
+/// The most agent messages one agent takes in an hour from the agents of one team, so that no team can use up what
+/// another may write to it. One beyond is refused (429); the sender's node keeps it queued and tells it again.
+pub const TAKEN_PER_TEAM_PER_HOUR: usize = 30;
 
 /// An agent message an agent of a team on this node wrote, and what became of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,20 +31,28 @@ pub const TAKEN_PER_HOUR: usize = 60;
 pub struct SentRecord {
     pub message: MessageFromAgent,
     pub state: SentState,
-    /// Why it was refused, in the addressee's node's words.
+    /// Why it was refused, in this node's words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// When this node last told the addressee's node of it, and how often it has: a queued message is told again
+    /// only after a wait that doubles with each try (`retell`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub told_at: Option<String>,
+    #[serde(default)]
+    pub tries: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SentState {
-    /// The addressee's node has not taken it yet.
+    /// The addressee's node has not taken it yet; it is told again until it expires.
     Queued,
     /// The addressee's node took it and handed it to its runtime.
     Taken,
     /// The addressee's node refused it, and it is not sent again.
     Refused,
+    /// It was not taken within its hour, and is not sent again.
+    Expired,
 }
 
 /// An agent message this node took for an agent of one of its teams. Its text is not kept here: the runtime has it.
@@ -55,6 +66,15 @@ pub struct TakenRecord {
     pub from: String,
     pub to: String,
     pub is_refused: bool,
+    /// Whether the runtime took it. Until it has, a copy of the notice is answered "tell it again later", never
+    /// `duplicate`: the runtime may yet fail and the id be let go, and a sender told `duplicate` would never tell it again.
+    #[serde(default = "handed")]
+    pub is_handed: bool,
+}
+
+/// A record kept before `is_handed` was: its runtime took it, or it was refused.
+fn handed() -> bool {
+    true
 }
 
 /// Whether a record made at `at` is still kept at `now`: as long as a copy of its message could still come, which is

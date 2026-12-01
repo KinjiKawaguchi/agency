@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Stands in for the emulator: it only has to stay alive until the gate kills it.
+exec sleep 300
