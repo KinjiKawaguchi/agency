@@ -79,9 +79,12 @@ jobs:
     outputs:
       name: ${{ steps.version.outputs.name }}
     steps:
+      # The packaging of a release finds the tag of the commit (git tag --points-at HEAD), and a checkout of one commit
+      # fetches no tags unless it is told to.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve.outputs.sha }}
+          fetch-tags: true
           persist-credentials: false
       # The files are named with the version, and with the short commit when the build is not of a release.
       - name: Name the build
@@ -168,6 +171,7 @@ jobs:
   sign:
     needs: [resolve, build, smoke]
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write

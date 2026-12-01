@@ -154,7 +154,16 @@ require "the 'build' job of desktop-release.yml does not pack the AppImage (desk
 require "the 'build' job of desktop-release.yml does not pass --release to the packaging of a release, which is what ties a package to its tag." "$desktop_build" "inputs.tag != '' && '--release'"
 require "the 'smoke' job of desktop-release.yml does not wait for the 'build' job (needs)." "$desktop_smoke" "needs: [resolve, build]"
 require "the 'smoke' job of desktop-release.yml does not start the packages in a container (docker run) that holds nothing but the system: the runner has the build's libraries, and would hide a library that the package does not name." "$desktop_smoke" "docker run"
-require "the 'smoke' job of desktop-release.yml does not pin its container image by digest." "$desktop_smoke" "ubuntu:24.04@sha256:"
+# Every container the smoke job starts is pinned, not only one of them.
+runs="$(printf '%s\n' "$desktop_smoke" | grep -c 'docker run' || true)"
+pinned="$(printf '%s\n' "$desktop_smoke" | grep -c 'ubuntu:24.04@sha256:[0-9a-f]\{64\}' || true)"
+if [ "$runs" -lt 2 ] || [ "$runs" -ne "$pinned" ]; then
+  echo "the 'smoke' job of desktop-release.yml starts $runs containers (docker run) and pins $pinned of them by digest: it must start two (the package and the AppImage), each pinned by digest." >&2
+  failures=$((failures + 1))
+fi
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'build' job of desktop-release.yml does not fetch the tags with its checkout (fetch-tags: true): the packaging of a release finds the tag of the commit, which a checkout of one commit does not fetch." "$desktop_build" "fetch-tags: true"
+require "the 'sign' job of desktop-release.yml has no timeout-minutes." "$desktop_sign" "timeout-minutes:"
 require "the 'smoke' job of desktop-release.yml does not start the installed Debian package (smoke-linux.sh deb)." "$desktop_smoke" "/release/smoke-linux.sh deb"
 require "the 'smoke' job of desktop-release.yml does not start the AppImage (smoke-linux.sh appimage)." "$desktop_smoke" "/release/smoke-linux.sh appimage"
 require "the 'sign' job of desktop-release.yml does not wait for the 'smoke' job (needs), so the release could be signed before its packages have been started." "$desktop_sign" "needs: [resolve, build, smoke]"
