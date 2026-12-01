@@ -141,4 +141,76 @@ class DecisionFlowTest {
             assertTrue(entry.copy(phase = DecisionPhase.FAILED).matches(conditions))
         }
     }
+
+    /** The owner's answer is in the thread, the author asked again, and the turn is the owner's once more. */
+    private val back = item.copy(request = item.request.copy(thread = listOf(
+        Post("owner", "Keep my words", "2026-12-01T10:00:00Z", by = item.accountId, choice = "go"),
+        Post("lead", "One more question before it goes out.", "2026-12-02T09:00:00Z"))))
+
+    @Test fun anAcceptedDecisionDoesNotBlockTheRequestThatComesBackToTheOwner() {
+        val sent = send()
+        val accepted = sent.state.complete(sent.attempt!!, true)
+        // The node has not shown the answer yet: the request is still the one decided, and stays out of the way.
+        assertEquals(accepted, accepted.open(item))
+        // The node shows the answer and the author's new question: a new turn, which the owner can answer.
+        val reopened = accepted.open(back)
+        assertEquals(back.key, reopened.selected)
+        val again = ItemDraft(back.key, "wait", "Not yet")
+        val edited = reopened.edit(back, again)
+        assertEquals(again, edited.draft(back))
+        assertNotNull(edited.copy(confirmBefore = false).request(back, back.response(again)!!, true).attempt)
+        assertEquals(DecisionPhase.ACCEPTED, edited.recent.single().phase)
+    }
+
+    @Test fun aDecisionThatIsStillUnsentKeepsItsRequestOutOfTheWayWhateverThreadComesBack() {
+        val sent = send()
+        for (state in listOf(sent.state, sent.state.complete(sent.attempt!!, false))) {
+            assertEquals(state, state.open(back))
+            assertNull(state.edit(back, ItemDraft(back.key, "wait", "x")).drafts[back.key]?.takeIf { it.text == "x" })
+        }
+    }
+
+    @Test fun theListHidesAnAcceptedDecisionOnlyUntilTheNodeShowsTheRequestAgainWithANewPost() {
+        val sent = send()
+        val pending = sent.state.recent
+        val accepted = sent.state.complete(sent.attempt!!, true).recent
+        val failed = sent.state.complete(sent.attempt, false).recent
+        for (entries in listOf(pending, accepted, failed)) assertTrue(entries.hides(item.key, item.request))
+        assertTrue(pending.hides(back.key, back.request))
+        assertTrue(failed.hides(back.key, back.request))
+        assertFalse(accepted.hides(back.key, back.request))
+        assertFalse(accepted.hides(RequestKey("acme", "app", "another"), item.request))
+    }
+
+    @Test fun theCommandCarriesTheNotesTheNodeKeepsInItsLogAsTheNodeGaveThemAndRetriesKeepThem() {
+        val sent = send()
+        assertEquals(DecisionNotes("Release the update?", "Release"), sent.attempt!!.command.notes)
+        val retried = sent.state.complete(sent.attempt, false).retry(sent.attempt.command.id, true)
+        assertEquals(sent.attempt.command.notes, retried.attempt!!.command.notes)
+        val comment = flow(false).request(item, item.response(draft, commentOnly = true)!!, true)
+        assertNull(comment.attempt!!.command.notes.choiceLabel)
+        val long = item.copy(request = item.request.copy(title = "  Padded\u202E " + "\uD83D\uDE00".repeat(300) + "  "))
+        val notes = DecisionFlow(scope, confirmBefore = false).open(long).edit(long, draft)
+            .request(long, long.response(draft)!!, true).attempt!!.command.notes
+        assertTrue(notes.title!!.startsWith("Padded\u202E "))
+        assertEquals(200, notes.title!!.codePointCount(0, notes.title!!.length))
+        val whitespace = item.copy(request = item.request.copy(title = "\u0085\u001Craw\u001F\u0085"))
+        assertEquals("\u001Craw\u001F", whitespace.notes(item.response(draft)!!).title)
+        val blank = item.copy(request = item.request.copy(title = "\u0085 "))
+        assertNull(blank.notes(item.response(draft)!!).title)
+        val paddedLimit = item.copy(request = item.request.copy(title = "\u0085" + "a".repeat(200)))
+        assertEquals("a".repeat(200), paddedLimit.notes(item.response(draft)!!).title)
+    }
+
+    @Test fun aDecisionTextOverTheNodesLimitIsNotReady() {
+        val at = ItemDraft(item.key, "go", "a".repeat(MAX_DECISION_TEXT))
+        assertNotNull(item.response(at))
+        assertNotNull(item.response(at, commentOnly = true))
+        val over = at.copy(text = "a".repeat(MAX_DECISION_TEXT + 1))
+        assertNull(item.response(over))
+        assertNull(item.response(over, commentOnly = true))
+        val emoji = at.copy(text = "\uD83D\uDE00".repeat(MAX_DECISION_TEXT))
+        assertNotNull("characters, not UTF-16 units", item.response(emoji))
+        assertNull(item.response(emoji.copy(text = emoji.text + "\uD83D\uDE00")))
+    }
 }

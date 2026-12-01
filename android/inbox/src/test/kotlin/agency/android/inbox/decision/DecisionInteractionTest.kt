@@ -1,6 +1,7 @@
 package agency.android.inbox.decision
 
 import agency.android.inbox.*
+import agency.android.client.inbox.Post
 import agency.android.inbox.item.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
@@ -128,5 +129,31 @@ class DecisionInteractionTest {
             session.apply(session.state.confirm(item, true, true))
             assertEquals(listOf(true, false), preferences)
         }
+    }
+
+    @Test fun acceptedRequestReturnsToTheListAndCanBeOpenedAfterTheAuthorReplies() {
+        lateinit var session: DecisionSession
+        var current by mutableStateOf(item)
+        val card = hasText("Release the update?") and hasClickAction()
+        compose.setContent { InboxTheme {
+            session = rememberDecisionSession(scope, false, {}, { true })
+            DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(current))), true, {}, {})
+        } }
+        compose.runOnIdle {
+            session.change(session.state.open(item).edit(item, draft))
+            session.apply(session.state.request(item, item.response(draft)!!, true))
+        }
+        compose.runOnIdle { assertEquals(DecisionPhase.ACCEPTED, session.state.recent.single().phase) }
+        compose.onNode(card).assertDoesNotExist()
+        compose.runOnIdle {
+            current = item.copy(request = item.request.copy(thread = listOf(
+                Post("owner", "My comment", "2026-12-01T10:00:00Z", by = item.accountId, choice = "go"),
+                Post("lead", "One more question.", "2026-12-02T09:00:00Z"))))
+        }
+        compose.onNodeWithTag("inbox-list-scroll").performScrollToNode(card)
+        compose.onNode(card).performClick()
+        compose.onNodeWithTag("item-scroll").assertExists()
+        compose.onNodeWithTag("option:go").performScrollTo().performClick()
+        compose.onNodeWithTag("decide").performScrollTo().assertIsEnabled()
     }
 }

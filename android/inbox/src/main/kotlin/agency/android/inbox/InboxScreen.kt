@@ -33,9 +33,9 @@ fun InboxScreen(
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
     val snapshot = (read as? InboxRead.Ready)?.snapshot
-    val hidden = recent?.entries.orEmpty().map { it.response.key }.toSet()
-    val entries = remember(snapshot, words, hidden) { snapshot?.entries(words)?.filterNot { entry ->
-        entry.request?.let { RequestKey(entry.org, checkNotNull(entry.team), it.id) in hidden } == true
+    val decided = recent?.entries.orEmpty()
+    val entries = remember(snapshot, words, decided) { snapshot?.entries(words)?.filterNot { entry ->
+        entry.request?.let { decided.hides(RequestKey(entry.org, checkNotNull(entry.team), it.id), it) } == true
     } }
     LaunchedEffect(snapshot) {
         if (entries != null) onChange(ui.copy(seen = ui.seen.receive(entries)))

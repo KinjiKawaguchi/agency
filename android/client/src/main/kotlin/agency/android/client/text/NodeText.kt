@@ -15,6 +15,9 @@ internal fun isNodeWhitespace(char: Char): Boolean = when (char.code) {
     else -> false
 }
 
+/** Trim metadata using the node's Unicode White_Space set. */
+fun trimNodeWhitespace(raw: String): String = raw.trim(::isNodeWhitespace)
+
 /** A display copy only. The original wire values remain available for signing. */
 fun shownLabel(raw: String): String = printable(raw, keepLines = false)
 fun shownText(raw: String): String = printable(raw, keepLines = true)

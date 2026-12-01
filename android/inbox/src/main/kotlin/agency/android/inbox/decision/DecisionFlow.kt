@@ -23,9 +23,9 @@ data class DecisionFlow(
 ) {
     fun draft(item: RequestItem): ItemDraft = drafts[item.key] ?: ItemDraft(item.key)
     fun held(item: RequestItem): Boolean = watches[item.key]?.held(item) == true
-    fun hasDecided(key: RequestKey): Boolean = recent.any { it.response.key == key }
+    fun hasDecided(item: RequestItem): Boolean = recent.hides(item.key, item.request)
 
-    fun open(item: RequestItem): DecisionFlow = if (item.accountId != scope.account || hasDecided(item.key)) this
+    fun open(item: RequestItem): DecisionFlow = if (item.accountId != scope.account || hasDecided(item)) this
         else observe(item).copy(selected = item.key, confirmation = null)
 
     fun observe(item: RequestItem): DecisionFlow {
@@ -36,7 +36,7 @@ data class DecisionFlow(
     }
 
     fun edit(item: RequestItem, draft: ItemDraft): DecisionFlow =
-        if (item.accountId != scope.account || draft.key != item.key || hasDecided(item.key)) this
+        if (item.accountId != scope.account || draft.key != item.key || hasDecided(item)) this
         else copy(drafts = drafts + (item.key to draft), confirmation = null)
 
     fun acknowledge(item: RequestItem): DecisionFlow {
@@ -66,11 +66,11 @@ data class DecisionFlow(
     }
 
     private fun canSubmit(item: RequestItem, response: ItemResponse, ready: Boolean): Boolean =
-        ready && item.accountId == scope.account && selected == item.key && !hasDecided(item.key) && !held(item) &&
+        ready && item.accountId == scope.account && selected == item.key && !hasDecided(item) && !held(item) &&
             (response == item.response(draft(item)) || response == item.response(draft(item), commentOnly = true))
 
     private fun enqueue(item: RequestItem, response: ItemResponse): DecisionStep {
-        val command = DecisionCommand(scope, session, UUID.randomUUID().toString(), response)
+        val command = DecisionCommand(scope, session, UUID.randomUUID().toString(), response, item.notes(response))
         val entry = RecentDecision(command, item, draft(item))
         return DecisionStep(copy(confirmation = null, selected = null, recent = listOf(entry) + recent), entry.attempt)
     }

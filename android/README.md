@@ -95,13 +95,19 @@ the next confirmation. Changing the title, options or target also cancels an ope
 confirmation. Replies alone do not cancel it.
 
 The injected suspend callback receives an immutable `DecisionAttempt`. Its command
-identity and response stay fixed across retry; only the attempt number changes.
+identity, response and decision-log notes (`title` and `choiceLabel`) stay fixed
+across retry; only the attempt number changes. Notes preserve the node-provided
+text, with the node's whitespace trimming and 200-code-point limit. They remain
+outside the signed envelope.
 The host must retain and retry the same signed envelope for that command. The UI
 moves the request to recent decisions before invoking the callback, shows actions
 only on failure, and restores the draft on discard. Results from another attempt,
 node, account or session cannot change current state. Recent decisions share the
-list conditions; failures remain visible as on the web. `ready` must include the
-host's current signing/admission checks. This module keeps only in-memory UI state;
+list conditions; failures remain visible as on the web. An accepted request can
+return when the node lists it with a new post; pending and failed decisions still
+hide it. Text exceeding 4,000 Unicode code points cannot be submitted.
+`ready` must include the host's current signing/admission checks. This module keeps
+only in-memory UI state;
 biometric signing, durable envelope retention, authoritative history loading and
 application-host integration remain separate. Production sending stays disabled.
 
