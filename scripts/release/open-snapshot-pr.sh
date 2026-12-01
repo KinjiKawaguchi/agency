@@ -7,8 +7,8 @@
 #
 #   scripts/release/open-snapshot-pr.sh <tag>
 #
-# Environment: GH_TOKEN (the token that pushes the branch and opens the pull request; it is given to the one push
-# and kept in no git configuration) and GH_REPO, as gh reads them.
+# Environment: GH_TOKEN (the token that pushes the branch, opens the pull request and runs ci.yml on the branch; it is
+# given to the one push and kept in no git configuration) and GH_REPO, as gh reads them.
 set -euo pipefail
 
 tag="${1:?usage: $0 <tag, such as v0.8.0>}"
@@ -44,6 +44,12 @@ Upgrades are forward-only, so every later build must read what $tag wrote and an
 ## What
 \`scripts/release/snapshot-data.sh $tag\`, run by the release flow: the tag's client answers, and the data directories of two throwaway nodes of that build (test keys made by the run; nothing of a real node).
 
-This pull request was opened by the workflow's own token, which starts no checks: close it and reopen it (\`gh pr close\` and \`gh pr reopen\`), as for the release pull request, and merge it after a reviewer's go.
+This pull request was opened by the workflow's own token, which starts no checks, so the flow ran \`ci.yml\` on its branch (\`workflow_dispatch\`): those checks report on this head. If none appears, close the pull request and reopen it (\`gh pr close\` and \`gh pr reopen\`), as for the release pull request. Merge it after a reviewer's go.
 BODY
 gh pr create --base main --head "$branch" --title "test: keep the data of $tag" --label fix-main --body "$body"
+
+# A pull request opened with the workflow's own token starts no checks. A run of ci.yml that this token dispatches does start, and
+# its checks report on the head of the branch, which is the pull request's head: the ten required checks are all jobs of ci.yml.
+if ! gh workflow run ci.yml --ref "$branch"; then
+  echo "::warning::ci.yml could not be run on $branch: close the pull request and reopen it to start its checks"
+fi

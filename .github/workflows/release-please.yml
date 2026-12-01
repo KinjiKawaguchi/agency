@@ -105,6 +105,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write
 
   # The Android build, from the tag of an Android release. Its files are workflow artifacts; none goes to a release.
   android-builds:

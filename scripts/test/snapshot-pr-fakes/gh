@@ -1,7 +1,8 @@
 #!/bin/bash
-# A stand-in for gh: `pr create` notes what it was given.
+# A stand-in for gh: `pr create` and `workflow run` note what they were given (`workflow run` fails when FAKE_NO_DISPATCH is set).
 state="${FAKE_STATE:?}"
 case "$1 $2" in
   "pr create") shift 2; printf '%s\n' "$*" >> "$state/created" ;;
+  "workflow run") shift 2; printf '%s\n' "$*" >> "$state/dispatched"; [ -z "${FAKE_NO_DISPATCH:-}" ] ;;
   *) echo "gh stand-in: unexpected $*" >&2; exit 64 ;;
 esac

@@ -9,7 +9,8 @@ name: release-snapshot
 # exists nowhere else, and nothing of a real node.
 #
 # This workflow writes a branch, so it must not listen to merge_group. A pull request opened with the workflow's own token
-# starts no checks, so a person closes it and reopens it, as for the release pull request.
+# starts no checks, so it runs ci.yml on the branch (workflow_dispatch, which a run of this token does start); if that fails, a
+# person closes the pull request and reopens it, as for the release pull request.
 on:
   workflow_dispatch:
     inputs:
@@ -44,6 +45,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # Runs ci.yml on the branch (workflow_dispatch): the pull request opened by this token starts no checks of its own.
+      actions: write
     env:
       TAG: ${{ inputs.tag }}
     steps:

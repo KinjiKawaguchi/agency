@@ -33,9 +33,10 @@ fresh() {
 snapshot() { mkdir -p "$work/clone/testdata/releases/$1/data/alice" "$work/clone/testdata/releases/$1/client"; echo a > "$work/clone/testdata/releases/$1/data/alice/config.json"; echo c > "$work/clone/testdata/releases/$1/client/me.json"; }
 run() { # <tag>
   status=0
-  output="$(cd "$work/clone" && PATH="$fakes:$PATH" FAKE_STATE="$work/state" GH_TOKEN=secret-token-value GH_REPO=o/r scripts/release/open-snapshot-pr.sh "$1" 2>&1)" || status=$?
+  output="$(cd "$work/clone" && PATH="$fakes:$PATH" FAKE_STATE="$work/state" FAKE_NO_DISPATCH="${FAKE_NO_DISPATCH:-}" GH_TOKEN=secret-token-value GH_REPO=o/r scripts/release/open-snapshot-pr.sh "$1" 2>&1)" || status=$?
 }
 created() { cat "$work/state/created" 2>/dev/null || true; }
+dispatched() { cat "$work/state/dispatched" 2>/dev/null || true; }
 
 fresh; snapshot v0.8.0; run v0.8.0
 [ "$status" -eq 0 ] || fail "a new snapshot: wanted success, got $status: $output"
@@ -43,6 +44,7 @@ case "$(created)" in *"--label fix-main"*) ;; *) fail "the pull request is not o
 case "$(created)" in *"--title test: keep the data of v0.8.0"*"--head test/keep-data-v0.8.0"*|*"--head test/keep-data-v0.8.0"*"--title test: keep the data of v0.8.0"*) ;; *) fail "the title or the branch is wrong: $(created)" ;; esac
 case "$(created)" in *"--base main"*) ;; *) fail "the pull request is not against main: $(created)" ;; esac
 git -C "$work/remote.git" rev-parse --verify -q refs/heads/test/keep-data-v0.8.0 >/dev/null || fail "the branch was not pushed"
+[ "$(dispatched)" = "ci.yml --ref test/keep-data-v0.8.0" ] || fail "ci.yml is not run on the branch: '$(dispatched)'"
 files="$(git -C "$work/remote.git" diff --name-only main refs/heads/test/keep-data-v0.8.0 | sort | tr '\n' ' ')"
 [ "$files" = "testdata/releases/v0.8.0/client/me.json testdata/releases/v0.8.0/data/alice/config.json " ] || fail "the branch holds more or less than the snapshot: $files"
 [ "$(git -C "$work/remote.git" log -1 --format=%s refs/heads/test/keep-data-v0.8.0)" = "test: keep the data of v0.8.0" ] || fail "the commit has another title"
@@ -54,8 +56,13 @@ fresh; snapshot v0.8.0; echo stray > "$work/clone/stray.txt"; run v0.8.0
 files="$(git -C "$work/remote.git" diff --name-only main refs/heads/test/keep-data-v0.8.0 | grep -c stray || true)"
 [ "$files" -eq 0 ] || fail "a file outside the snapshot was committed"
 
+fresh; snapshot v0.8.0; FAKE_NO_DISPATCH=1 run v0.8.0
+[ "$status" -eq 0 ] || fail "ci.yml could not be run: the pull request is opened all the same, got $status: $output"
+case "$output" in *"::warning::"*"reopen"*) ;; *) fail "a ci.yml that cannot be run does not say to reopen the pull request: $output" ;; esac
+[ -n "$(created)" ] || fail "no pull request when ci.yml could not be run"
+
 fresh; run v0.8.0
-[ "$status" -eq 0 ] && [ -z "$(created)" ] || fail "nothing new: wanted success and no pull request, got $status and '$(created)': $output"
+[ "$status" -eq 0 ] && [ -z "$(created)" ] && [ -z "$(dispatched)" ] || fail "nothing new: wanted success, no pull request and no run, got $status and '$(created)': $output"
 git -C "$work/remote.git" rev-parse --verify -q refs/heads/test/keep-data-v0.8.0 >/dev/null && fail "nothing new pushed a branch"
 
 fresh; snapshot v0.8.0; git -C "$work/clone" push -q origin HEAD:refs/heads/test/keep-data-v0.8.0; run v0.8.0

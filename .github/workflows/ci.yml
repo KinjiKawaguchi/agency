@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The snapshot pull request of a release is opened by the workflow's own token, which starts no checks on it; the flow runs this
+  # workflow on its branch instead (open-snapshot-pr.sh), and the checks it makes report on the branch's head like a pull request's.
+  workflow_dispatch:
   # The merge queue tests a group of queued pull requests on top of main, and the nine required checks must
   # report for that group. Only this workflow listens to merge_group: the ones that write (release,
   # release-please) must not run for a group that has not merged yet.
