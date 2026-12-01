@@ -1,0 +1,163 @@
+//! `agency funding forecast`: each source's rate from the readings its collector kept, through the `agency` binary.
+mod common;
+
+use agency_core::config::{FundingConfig, UsageCollector};
+use agency_proto::client::FundingKind;
+use agency_proto::clock::{self, Duration, OffsetDateTime};
+use common::{alice, id, Running};
+use serde_json::Value;
+
+fn agency(alice: &Running, args: &[&str]) -> std::process::Output {
+    common::agency_in(&alice.data_dir())
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn source(name: &str) -> FundingConfig {
+    FundingConfig {
+        id: id(name),
+        label: name.into(),
+        kind: FundingKind::Subscription,
+        usage_file: None,
+        collector: Some(UsageCollector::Claude {
+            config_dir: None,
+            renew: false,
+            command: None,
+        }),
+        seven_day_threshold: None,
+    }
+}
+
+fn text(at: OffsetDateTime) -> String {
+    clock::format(at)
+}
+
+/// Gives the node source `a`, read now at 50 percent, with readings that say it was at 40 two hours ago, and a
+/// source `b` that nothing was read of. Its window ends in 3 days.
+fn with_readings(alice: &Running) {
+    alice
+        .node
+        .update_config(|config| config.funding = vec![source("a"), source("b")])
+        .unwrap();
+    let now = OffsetDateTime::now_utc();
+    let ends = text(now + Duration::days(3));
+    let usage = alice.data_dir().join("usage");
+    std::fs::create_dir_all(&usage).unwrap();
+    std::fs::write(
+        usage.join("a.json"),
+        format!(r#"{{"seven_day":{{"utilization":50,"resets_at":"{ends}"}}}}"#),
+    )
+    .unwrap();
+    let lines: Vec<String> = [(2, 40), (0, 50)]
+        .into_iter()
+        .map(|(hours_ago, used)| {
+            let at = text(now - Duration::hours(hours_ago));
+            format!(r#"{{"at":"{at}","sevenDay":{used},"resetsAt":"{ends}"}}"#)
+        })
+        .collect();
+    std::fs::write(usage.join("a.readings"), lines.join("\n")).unwrap();
+}
+
+fn json_of(output: &std::process::Output) -> Value {
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[tokio::test]
+async fn prints_the_rate_the_threshold_time_and_the_sessions_a_source_can_carry() {
+    let (alice, _) = alice().await;
+    with_readings(&alice);
+    let said = json_of(&agency(
+        &alice,
+        &[
+            "funding",
+            "forecast",
+            "--running",
+            "a=5",
+            "--running",
+            "b=2",
+        ],
+    ));
+    let sources = said.as_array().unwrap();
+    assert_eq!(sources.len(), 2);
+    let a = &sources[0];
+    assert_eq!(a["source"], "a");
+    assert_eq!(a["state"], "ok");
+    assert_eq!(a["used"], 50);
+    assert_eq!(a["percentPerHour"], 5.0, "10 percent in 2 hours");
+    assert_eq!(
+        a["reachesThresholdBeforeReset"], true,
+        "6 hours, and the reset is 3 days off"
+    );
+    assert!(a["reachesThresholdAt"].is_string());
+    assert_eq!(a["sessions"]["running"], 5);
+    assert!(a["summary"].as_str().unwrap().contains("before the reset"));
+    let b = &sources[1];
+    assert_eq!(
+        (b["source"].as_str(), b["state"].as_str()),
+        (Some("b"), Some("unknown"))
+    );
+    assert!(
+        b.get("sessions").is_none(),
+        "nothing to say of sessions of a source that cannot be read"
+    );
+}
+
+#[tokio::test]
+async fn a_wider_lookback_changes_the_rate_and_a_bad_argument_is_refused() {
+    let (alice, _) = alice().await;
+    with_readings(&alice);
+    let narrow = json_of(&agency(&alice, &["funding", "forecast", "--hours", "1"]));
+    assert_eq!(
+        narrow[0]["state"], "notEnoughReadings",
+        "one reading in the last hour"
+    );
+    let wide = json_of(&agency(&alice, &["funding", "forecast", "--hours", "3"]));
+    assert_eq!(wide[0]["percentPerHour"], 5.0);
+
+    for args in [
+        &["funding", "forecast", "--hours", "0"][..],
+        &["funding", "forecast", "--running", "a"],
+        &["funding", "forecast", "--running", "a=many"],
+        &["funding", "forecast", "--running", "nope=2"],
+        &[
+            "funding",
+            "forecast",
+            "--running",
+            "a=2",
+            "--running",
+            "a=3",
+        ],
+    ] {
+        let refused = agency(&alice, args);
+        assert!(!refused.status.success(), "{args:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_source_named_twice_says_so() {
+    let (alice, _) = alice().await;
+    with_readings(&alice);
+    let refused = agency(
+        &alice,
+        &[
+            "funding",
+            "forecast",
+            "--running",
+            "a=2",
+            "--running",
+            "a=3",
+        ],
+    );
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr).contains("--running names \"a\" twice"),
+        "{}",
+        String::from_utf8_lossy(&refused.stderr)
+    );
+}
