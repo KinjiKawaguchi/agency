@@ -16,6 +16,7 @@ release="$root/.github/workflows/release.yml"
 caller="$root/.github/workflows/release-please.yml"
 sbom_workflow="$root/.github/workflows/sbom.yml"
 android_workflow="$root/.github/workflows/android-release.yml"
+resolve_workflow="$root/.github/workflows/resolve-ref.yml"
 failures=0
 
 # job_block <file> <job>: the lines of a job.
@@ -50,7 +51,7 @@ require_no_kept_token() {
   fi
 }
 
-[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
+[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] && [ -f "$resolve_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
 sbom_call="$(job_block "$release" sbom)"
 sbom="$(job_block "$sbom_workflow" sbom)"
 attach="$(job_block "$release" attach)"
@@ -60,6 +61,9 @@ android_build="$(job_block "$android_workflow" build)"
 android_gate="$(job_block "$android_workflow" gate)"
 android_sign="$(job_block "$android_workflow" sign)"
 android_call="$(job_block "$caller" android-builds)"
+resolve_job="$(job_block "$resolve_workflow" resolve)"
+release_resolve="$(job_block "$release" resolve)"
+android_resolve="$(job_block "$android_workflow" resolve)"
 
 require "the 'linux' job of release.yml does not build in an Ubuntu 22.04 container, which keeps the binary to the glibc that docs/install.md promises." "$linux" "image: ubuntu:22.04@sha256:"
 require "the 'linux' job of release.yml does not name bash as its shell: the steps of a job in a container run under sh, which does not read the arrays of its scripts." "$linux" "shell: bash"
@@ -71,7 +75,7 @@ require_no_kept_token "sbom" "$sbom"
 require "release.yml has no job 'sbom' that calls sbom.yml: a release would carry no SBOM." "$sbom_call" "uses: ./.github/workflows/sbom.yml"
 require "sbom.yml has no job 'sbom' that runs scripts/release/sbom.sh: a release would carry no SBOM." "$sbom" "scripts/release/sbom.sh"
 require "the 'sbom' job of sbom.yml does not upload its lists as an artifact, so the release cannot carry them." "$sbom" "actions/upload-artifact"
-require "the 'attach' job of release.yml does not wait for the 'sbom' job (needs), so the release could go out without the SBOMs." "$attach" "needs: [linux, sbom]"
+require "the 'attach' job of release.yml does not wait for the 'sbom' job (needs), so the release could go out without the SBOMs." "$attach" "needs: [resolve, linux, sbom]"
 require "the 'attach' job of release.yml does not write the checksums (scripts/release/checksums.sh)." "$attach" "scripts/release/checksums.sh"
 require "the 'attach' job of release.yml does not sign SHA256SUMS (cosign sign-blob)." "$attach" "cosign sign-blob"
 require "the 'attach' job of release.yml does not name the signature bundle SHA256SUMS.sigstore.json, which the release's documentation checks." "$attach" "--bundle dist/SHA256SUMS.sigstore.json"
@@ -85,7 +89,7 @@ require_no_kept_token "android gate" "$android_gate"
 require_no_kept_token "android sign" "$android_sign"
 require "the 'build' job of android-release.yml does not check the 16 KB alignment of the native libraries (android/release/check-alignment.sh)." "$android_build" "android/release/check-alignment.sh"
 require "the 'gate' job of android-release.yml does not run the start-up gate (android/release/emulator-gate.sh): a release build that crashes at start would count." "$android_gate" "android/release/emulator-gate.sh"
-require "the 'sign' job of android-release.yml does not wait for the 'gate' job (needs), so the release could be signed before it has been started." "$android_sign" "needs: [build, gate]"
+require "the 'sign' job of android-release.yml does not wait for the 'gate' job (needs), so the release could be signed before it has been started." "$android_sign" "needs: [resolve, build, gate]"
 require "the 'sign' job of android-release.yml does not write the checksums (scripts/release/checksums.sh)." "$android_sign" "scripts/release/checksums.sh"
 require "the 'sign' job of android-release.yml does not sign SHA256SUMS (cosign sign-blob)." "$android_sign" "cosign sign-blob"
 require "the 'sign' job of android-release.yml does not name the signature bundle SHA256SUMS.sigstore.json." "$android_sign" "--bundle dist/SHA256SUMS.sigstore.json"
@@ -94,6 +98,33 @@ require "the 'android-builds' job of release-please.yml does not call android-re
 require "the 'android-builds' job of release-please.yml does not give id-token: write to the workflow it calls; the call would be refused at the first release." "$android_call" "id-token: write"
 forbid "android-release.yml attaches a file to a GitHub Release (gh release): the Android files stay workflow artifacts until the owner decides to publish." "$android_workflow" "gh release"
 forbid "android-release.yml uses an action that publishes a GitHub Release: the Android files stay workflow artifacts until the owner decides to publish." "$android_workflow" "action-gh-release"
+
+# What a release builds is the commit of its tag, named once. A checkout of a bare name takes a branch of that name before a
+# tag, so a branch called like the next tag would be built and signed as the release.
+require_no_kept_token "resolve" "$resolve_job"
+require "resolve-ref.yml does not check out the tag by its full name (refs/tags/<tag>): a branch with the name of the tag would be taken for it." "$resolve_job" "refs/tags/{0}"
+require "resolve-ref.yml does not fetch the history (fetch-depth: 0) that the check against main needs." "$resolve_job" "fetch-depth: 0"
+require "resolve-ref.yml does not run scripts/release/resolve-ref.sh, which requires the tag's commit to be on main." "$resolve_job" "scripts/release/resolve-ref.sh"
+require "the 'resolve' job of release.yml does not call resolve-ref.yml." "$release_resolve" "uses: ./.github/workflows/resolve-ref.yml"
+require "the 'resolve' job of android-release.yml does not call resolve-ref.yml." "$android_resolve" "uses: ./.github/workflows/resolve-ref.yml"
+# shellcheck disable=SC2016  # the text of the workflow
+for file in "$release" "$android_workflow" "$sbom_workflow"; do
+  forbid "$(basename "$file") checks out a ref made from inputs.tag: a name that is not written in full takes a branch before a tag. Check out needs.resolve.outputs.sha (resolve-ref.yml) instead." "$file" 'ref: ${{ inputs.tag'
+done
+# shellcheck disable=SC2016  # the text of the workflow
+for job in linux attach; do
+  require "the '$job' job of release.yml does not check out the commit that resolve-ref.yml named." "$(job_block "$release" "$job")" 'ref: ${{ needs.resolve.outputs.sha }}'
+done
+# shellcheck disable=SC2016
+for job in build gate sign; do
+  require "the '$job' job of android-release.yml does not check out the commit that resolve-ref.yml named." "$(job_block "$android_workflow" "$job")" 'ref: ${{ needs.resolve.outputs.sha }}'
+done
+# shellcheck disable=SC2016
+require "the 'sbom' job of release.yml does not pass the commit that resolve-ref.yml named to sbom.yml." "$sbom_call" 'sha: ${{ needs.resolve.outputs.sha }}'
+# shellcheck disable=SC2016
+require "the 'sbom' job of sbom.yml does not check out the commit it was given." "$sbom" 'ref: ${{ inputs.sha || github.sha }}'
+require "the 'build' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_build" "needs: resolve"
+require "the 'gate' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_gate" "needs: [resolve, build]"
 
 if [ "$failures" -gt 0 ]; then
   echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), build Linux releases for the glibc that docs/install.md names, start the Android release before it signs it, and keep the job token out of .git/config." >&2

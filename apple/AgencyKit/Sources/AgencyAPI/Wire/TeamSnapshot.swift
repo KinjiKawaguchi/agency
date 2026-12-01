@@ -14,6 +14,11 @@ public struct TeamSnapshot: Decodable, Equatable, Sendable {
     /// the label of whom it is for, as the org's definition has it. Absent when there is none. Clients show it and never work it out.
     @ShownValuesIfPresent public private(set) var relayedFor: [String: String]?
     public let source: Source
+    /// The account that read this snapshot (`Me.account.id`), put here by the one reader of teams (`TeamReader`); the node does not send it. A message of the thread is the reader's own
+    /// when its `by` is this.
+    public private(set) var reader: String?
+
+    private enum CodingKeys: String, CodingKey { case view, viewer, mine, waitingOnViewer, relayedFor, source }
 
     public enum Source: Decodable, Equatable, Sendable {
         case local

@@ -9,6 +9,7 @@ struct PostFeedTests {
     private func item(messages count: Int, choiceOnFirst: Bool = false, id: String = "a") -> DeskItem {
         let thread: [[String: Any]] = (0..<count).map { index in
             var message: [String: Any] = ["from": index.isMultiple(of: 2) ? "owner" : "lead", "text": "post \(index)", "at": String(format: "2026-11-24T%02d:00:00Z", 13 + index % 8)]
+            if index.isMultiple(of: 2) { message["by"] = Teams.reader }
             if choiceOnFirst, index == 0 { message["choice"] = "yes" }
             return message
         }

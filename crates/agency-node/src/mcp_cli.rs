@@ -46,8 +46,8 @@ pub fn loopback_base(listen: &str) -> Result<String> {
     Ok(format!("http://{host}:{}", at.port()))
 }
 
-/// What the node's `about` must list for this server: the agent tools, and the funding forecast for the agent that
-/// reads the org's numbers. A node that does not has not been updated and restarted since the command was.
+/// What the node's `about` must list for this server: the agent tools, and the funding forecast and the org's progress
+/// for the agent that reads the org's numbers. A node that does not has not been updated and restarted since the command was.
 fn check_offers(capabilities: &serde_json::Value, reads_numbers: bool, base: &str) -> Result<()> {
     let lists = |wanted: &str| {
         capabilities
@@ -58,10 +58,15 @@ fn check_offers(capabilities: &serde_json::Value, reads_numbers: bool, base: &st
         lists("agentTools"),
         "the node at {base} does not offer agent tools (agentTools): update it and restart it"
     );
-    ensure!(
-        !reads_numbers || lists("fundingForecast"),
-        "the node at {base} does not offer the funding forecast (fundingForecast): update it and restart it, or start this server without --reads-numbers"
-    );
+    for (capability, what) in [
+        ("fundingForecast", "the funding forecast"),
+        ("orgProgress", "the org's progress"),
+    ] {
+        ensure!(
+            !reads_numbers || lists(capability),
+            "the node at {base} does not offer {what} ({capability}): update it and restart it, or start this server without --reads-numbers"
+        );
+    }
     Ok(())
 }
 
@@ -136,6 +141,7 @@ mod tests {
                 .filter_map(|tool| tool["name"].as_str())
                 .collect();
             assert_eq!(names.contains(&"funding_forecast"), offered, "{names:?}");
+            assert_eq!(names.contains(&"org_progress"), offered, "{names:?}");
         }
     }
 
@@ -143,7 +149,8 @@ mod tests {
     fn a_node_that_lacks_what_the_server_needs_is_told_to_update() {
         let base = "http://127.0.0.1:4400";
         let old = json!(["agentTools"]);
-        let new = json!(["agentTools", "fundingForecast"]);
+        let forecast_only = json!(["agentTools", "fundingForecast"]);
+        let new = json!(["agentTools", "fundingForecast", "orgProgress"]);
         assert!(check_offers(&old, false, base).is_ok());
         assert!(check_offers(&new, false, base).is_ok());
         assert!(check_offers(&new, true, base).is_ok());
@@ -152,9 +159,17 @@ mod tests {
             refused.contains("fundingForecast") && refused.contains("update it"),
             "{refused}"
         );
+        let refused = check_offers(&forecast_only, true, base)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refused.contains("orgProgress") && refused.contains("update it"),
+            "a node that has the forecast and not the progress: {refused}"
+        );
+        assert!(check_offers(&forecast_only, false, base).is_ok());
         for capabilities in [
             json!([]),
-            json!(["fundingForecast"]),
+            json!(["fundingForecast", "orgProgress"]),
             json!({}),
             json!(null),
         ] {

@@ -41,7 +41,8 @@ public struct DeskItem: Equatable, Identifiable, Sendable {
     /// Who wrote each earlier message of the thread, drawn the same way as the drafter and in the same order as `request.thread`: the
     /// person's label when the team lists them, else the runtime's name shown.
     public let threadAuthors: [String]
-    /// Whether the viewer wrote each earlier message, in the same order: a comment of their own is no reply to them.
+    /// Whether the reader's own account decided each earlier message, in the same order (its `by` is the account id, never a comparison of the runtime's name with the viewer's, which
+    /// one name can stand for more than one member): a comment of their own is no reply to them.
     public let threadIsFromViewer: [Bool]
     /// How many posts it holds: the drafter's first, and every message after it.
     public var postCount: Int { 1 + (request.thread ?? []).count }
@@ -84,7 +85,7 @@ public struct DeskItem: Equatable, Identifiable, Sendable {
         teamLabel = team.view.label
         drafter = team.person(named: request.from)
         threadAuthors = (request.thread ?? []).map { message in team.person(named: message.from)?.label ?? message.shownFrom }
-        threadIsFromViewer = (request.thread ?? []).map { message in team.viewer != nil && team.person(named: message.from)?.id == team.viewer }
+        threadIsFromViewer = (request.thread ?? []).map { message in message.by != nil && message.by == team.reader }
         decider = addressee.flatMap(team.person(named:))
         self.isMine = isMine
         blockedPeople = request.blocks.compactMap(team.person(named:))

@@ -21,7 +21,11 @@ struct InboxSeenTests {
         [
             "id": id, "kind": "proposal", "title": "Pick a date \(id)", "context": "", "from": "lead", "createdAt": "2026-11-24T12:00:00Z", "blocks": [],
             "options": [], "answerWith": ["kind": "answer", "target": id],
-            "thread": thread.map { ["from": $0.who, "text": $0.text, "at": "2026-11-24T13:00:00Z"] },
+            "thread": thread.map { message in
+                var entry: [String: Any] = ["from": message.who, "text": message.text, "at": "2026-11-24T13:00:00Z"]
+                if message.who == "owner" { entry["by"] = Teams.reader }
+                return entry
+            },
         ]
     }
 

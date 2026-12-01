@@ -166,7 +166,7 @@ public final class DeskStore {
             let keys = Set(me.orgs.flatMap { org in org.teams.map { "\(org.id)/\($0.id)" } })
             var snapshots: [(key: String, result: Result<TeamSnapshot, Error>)] = []
             // Each team is shown as soon as it answers, so one that is not ready does not hold back the others.
-            await TeamReader.read(me.orgs, from: source, retry: retry) { key, result in
+            await TeamReader.read(me.orgs, readBy: me.account.id, from: source, retry: retry) { key, result in
                 snapshots.append((key: key, result: result))
                 apply(snapshots, keys: keys)
             }
