@@ -1,4 +1,4 @@
-# Inbox prototype
+# Inbox prototype and production dependency baseline
 
 This is a **disposable prototype**, not a production desktop client or a published component library.
 It evaluates the approved inbox list on Windows and Linux using fictional data only.
@@ -8,13 +8,31 @@ Both packages have publication disabled. Creating a public repository, reserving
 ## Dependency boundary
 
 This Cargo workspace is independent of the repository's node workspace and has its own lockfile.
-It pins the official crates.io [`gpui` 0.2.2](https://docs.rs/crate/gpui/0.2.2) and the compatible published [`gpui-component` 0.5.1](https://docs.rs/crate/gpui-component/0.5.1).
-The latter declares `gpui ^0.2.2`; the lockfile and CI guard require exactly one official GPUI package and reject Git dependencies and substitute backends.
-This is an isolated evaluation of the older official baseline described in the survey, not adoption of the upcoming extracted API.
-The Linux dependency constraint on `libc 0.2.182` retains the `ENOATTR` alias used by GPUI's archive dependency (`zed-async-tar` through `xattr 0.2.3`); resolving current `libc` fails before the app builds. The lockfile also selects compatible transitive packages. No dependency source is patched.
-The production app may use the official Zed repository at an exact Git revision, under the [current dependency policy](../docs/desktop-components.md#build-on-the-existing-controls).
-That migration is a separate change: this prototype retains the published baseline above.
-The [device-key design](../docs/desktop-signing.md) needs protocol review before signing code; it does not block read-only UI work.
+Both direct dependencies use full Git revisions:
+
+| Dependency | Official source | Revision |
+|---|---|---|
+| GPUI | [zed-industries/zed](https://github.com/zed-industries/zed/tree/69e2130295c2649963eb639fc70b4f2ee8ea1624/crates/gpui) | `69e2130295c2649963eb639fc70b4f2ee8ea1624` |
+| Components | [longbridge/gpui-kit](https://github.com/longbridge/gpui-kit/tree/0f0ab35233212f8f3277028995caf0c41e13ee6c) (component 0.5.1) | `0f0ab35233212f8f3277028995caf0c41e13ee6c` |
+
+The component commit requests registry GPUI 0.2.2. The workspace's `[patch.crates-io]` resolves that request to the same official Zed revision as the app; no upstream source is edited and no substitute backend is used.
+The dependency guard requires exactly one resolved GPUI package at that revision, the pinned component source, and publication disabled for every workspace member.
+It rejects `gpui-ce`, `gpui-pre`, `gpui-fast`, `xgpui` and `gpui-box`, including snapshot helper packages.
+
+The GPUI commit is the source revision recorded by the official 0.2.2 crate, which makes it a conservative starting point for the controls already used here.
+That crate's source metadata also records a dirty publishing tree, so the published archive does **not** prove Git compatibility: Linux and Windows builds and interaction tests must establish it.
+The lockfile records the official source's transitive Git dependencies as well as registry dependencies.
+The Linux constraint `libc =0.2.182` retains the `ENOATTR` alias used by the archive dependency (`zed-async-tar` through `xattr 0.2.3`).
+
+Production may proceed on this official Git baseline under the [current dependency policy](../docs/desktop-components.md#build-on-the-existing-controls). The app's Client API reads, startup compatibility notice and production inbox are separate changes; this executable remains the disposable UI harness.
+Signing adapters follow the reviewed [device-key design](../docs/desktop-signing.md) and still need provider qualification; read-only UI work can proceed.
+
+### Upgrading the pins
+
+1. Select a full commit from the official Zed repository and a component commit that builds against it. Change the two workspace dependencies and the identical GPUI patch together. If no component commit is compatible, omit it and review the replacement control work; do not use a substitute backend or edit upstream APIs to force a match.
+2. Regenerate `Cargo.lock` in an isolated dependency-resolution environment and review every changed source. Commit it; both platform runners use `--locked`. Neither production nor component packages may enable publication.
+3. Run the source guard and its refusal tests/mutants, then native build, all behavior/interaction tests, clippy and deciding-line mutants on GitHub Linux and Windows. Inspect the captured light/dark states and all widths before asking for review.
+4. Record the new pins, reason, compatibility evidence and any migration work here. When an official extracted GPUI release becomes available, evaluate it through the same process instead of changing sources automatically. Native IME and assistive-technology qualification remains separate from CI.
 
 The component library supplies retained text input, focus handling, list items, buttons and themes.
 The app composes a read region, filter bar and grouped list in private modules; it does not create the proposed public library or promise to keep these APIs.
