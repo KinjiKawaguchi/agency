@@ -82,7 +82,7 @@ struct DeviceRemovalPlanTests {
         #expect(Ja.Devices.Remove.confirm == "このアプリを外す" && Ja.Devices.Remove.cancel == "キャンセル" && Ja.Devices.Remove.removing == "外しています…")
         #expect(Ja.Devices.Remove.removed("Old phone") == "Old phoneを外しました。二度と署名できません。")
         #expect(Ja.Devices.Remove.failed("no") == "ブラウザやアプリを外せませんでした: no")
-        #expect(Ja.Devices.Remove.pendingRoot(command: "agency root-sign") == "ここでは外すことをリクエストしました。組織のルートキーのノードが署名すると有効になります。そのノードで agency root-sign を実行してください。")
+        #expect(Ja.Devices.Remove.pendingRoot(command: "agency root-sign") == "ここでは外すことをリクエストしました。組織の鍵のノードが署名すると有効になります。そのノードで agency root-sign を実行してください。")
     }
 }
 
@@ -351,7 +351,7 @@ struct DeviceRemovalStoreTests {
         await store.refresh()
         let target = try row(store, Keys.phone)
         await store.remove(target)
-        #expect(store.removalNotes[target.id] == "ここでは外すことをリクエストしました。組織のルートキーのノードが署名すると有効になります。そのノードで agency root-sign を実行してください。")
+        #expect(store.removalNotes[target.id] == "ここでは外すことをリクエストしました。組織の鍵のノードが署名すると有効になります。そのノードで agency root-sign を実行してください。")
         #expect(store.removedNotice == nil && !store.didRemoveThisDevice)
         await store.remove(target)
         #expect(remover.plans.count == 1)

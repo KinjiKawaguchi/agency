@@ -102,7 +102,7 @@ extension Ja {
             public static let cannotHere = "このアプリは、ここでは外せません。一覧を読み直してください。"
             /// Said when the root's node holds the removal for its owner to sign: the same sentence as for an approval, with its own verb.
             public static func pendingRoot(command: String) -> String {
-                "ここでは外すことをリクエストしました。組織のルートキーのノードが署名すると有効になります。そのノードで \(command) を実行してください。"
+                "ここでは外すことをリクエストしました。組織の鍵のノードが署名すると有効になります。そのノードで \(command) を実行してください。"
             }
             public static func faceIDReason(_ label: String) -> String { "ブラウザやアプリを外す: \(label)" }
         }
