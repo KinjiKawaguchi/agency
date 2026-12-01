@@ -62,13 +62,13 @@ struct ChartDrawingTests {
         let unitHead = ChartNodeText(try #require(node("product/alice", in: drawing)))
         #expect(unitHead.role == "部長" && unitHead.alsoHeads == "2 つを兼務" && unitHead.notes.isEmpty)
         let agentHead = ChartNodeText(try #require(node("dev/dev-lead", in: drawing)))
-        #expect(agentHead.role == "部長" && agentHead.notes == ["AI エージェント", "報告先: Alice"])
+        #expect(agentHead.role == "部長" && agentHead.notes == ["エージェント", "報告先: Alice"])
         let teamCopy = ChartNodeText(try #require(node("web/dev-lead", in: drawing)))
-        #expect(teamCopy.role == "リーダー" && teamCopy.notes == ["AI エージェント", "所属: Development"])
+        #expect(teamCopy.role == "リーダー" && teamCopy.notes == ["エージェント", "所属: Development"])
         let carol = ChartNodeText(try #require(node("web/carol", in: drawing)))
         #expect(carol.role == "組織のメンバー" && carol.alsoHeads == nil && carol.notes == ["報告先: Development lead"])
         let plain = ChartDrawing(OrgChartAnswer(org: "o", label: "O", version: 1, units: [], members: [ChartMember(id: "bot", label: "Bot", kind: .agent)]), folded: [])
-        #expect(ChartNodeText(plain.orgNodes[0]).role == "AI エージェント" && ChartNodeText(plain.orgNodes[0]).notes.isEmpty)
+        #expect(ChartNodeText(plain.orgNodes[0]).role == "エージェント" && ChartNodeText(plain.orgNodes[0]).notes.isEmpty)
     }
 
     @Test("the only line is reports-to: to the manager's drawing in the nearest area above, else where they sit")
@@ -139,14 +139,14 @@ struct ChartDrawingTests {
         let drawing = ChartDrawing(chart, folded: [])
         let dev = ChartAreaText(try #require(area("dev", in: drawing)))
         #expect(dev.kind == "部署" && dev.head == "部長: Development lead" && !dev.isTeam)
-        #expect(dev.holds == "組織のメンバー 1 人、AI エージェント 2 体" && dev.waiting == "7 件のリクエストが待っています")
+        #expect(dev.holds == "組織のメンバー 1 人、エージェント 2 体" && dev.waiting == "7 件のリクエストが待っています")
         let studio = ChartAreaText(try #require(area("studio", in: drawing)))
         #expect(studio.waiting == nil, "a unit the node gives no number for does not say 0")
         #expect(studio.head == "責任者はいません")
         let web = ChartAreaText(try #require(area("web", in: drawing)))
         #expect(web.kind == "チーム" && web.head == "リーダー: Development lead" && web.isTeam)
         #expect(web.runtimeLead == "チームのランタイムは、Carol をリーダーとしています" && dev.runtimeLead == nil)
-        #expect(web.summary == "Web、チーム、リーダー: Development lead、組織のメンバー 1 人、AI エージェント 0 体、2 件のリクエストが待っています、チームのランタイムは、Carol をリーダーとしています")
+        #expect(web.summary == "Web、チーム、リーダー: Development lead、組織のメンバー 1 人、エージェント 0 体、2 件のリクエストが待っています、チームのランタイムは、Carol をリーダーとしています")
     }
 
     @Test("a unit whose parent the answer does not hold is drawn at the top, a member of such a unit in the org's area, and a loop of parents is not drawn for ever")

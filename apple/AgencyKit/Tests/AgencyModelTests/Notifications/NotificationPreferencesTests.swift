@@ -42,7 +42,7 @@ struct NotificationPreferencesTests {
         #expect(PushKind.offered(by: About(capabilities: ["agentMessages", "teamNodeNotices"])) == PushKind.allCases)
         #expect(PushKind.offered(by: nil) == [.request, .device, .decision])
         #expect(About.Capability.agentMessages.rawValue == "agentMessages")
-        #expect(Ja.NotificationSettings.title(of: PushKind.reply) == "AI エージェントが返信したとき")
+        #expect(Ja.NotificationSettings.title(of: PushKind.reply) == "エージェントが返信したとき")
     }
 
     @Test("a team's node is registered only toward a node that lists teamNodeNotices, whatever else it lists, and never toward one that has not said")

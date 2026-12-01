@@ -15,7 +15,7 @@ extension Ja {
             case .empty: "ホームノードのアドレスを入力してください。"
             case .invalid: "このアドレスは正しくありません。"
             case .unsupportedScheme: "https のアドレスを入力してください。"
-            case .hasCredentials: "アドレスには、ユーザー名やパスワードを含めないでください。"
+            case .hasCredentials: "アドレスに、名前やパスワードを含めないでください。"
             case .insecureRemoteHost: "https を使ってください。http が使えるのは、このマシンと .local の名前だけです。"
             }
         }

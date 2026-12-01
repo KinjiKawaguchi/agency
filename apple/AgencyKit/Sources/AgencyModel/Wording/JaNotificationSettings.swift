@@ -25,7 +25,7 @@ extension Ja {
             case .request: title(of: EventKind.request)
             case .device: title(of: EventKind.device)
             case .decision: "決定が断られたとき"
-            case .reply: "AI エージェントが返信したとき"
+            case .reply: "エージェントが返信したとき"
             case .teamNode: "チームのノードが応答しなくなったとき、また応答したとき"
             }
         }

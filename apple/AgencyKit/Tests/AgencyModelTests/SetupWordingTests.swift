@@ -16,7 +16,7 @@ struct SetupWordingTests {
         #expect(Ja.Setup.problem(.empty) == "ホームノードのアドレスを入力してください。")
         #expect(Ja.Setup.problem(.invalid) == "このアドレスは正しくありません。")
         #expect(Ja.Setup.problem(.unsupportedScheme) == "https のアドレスを入力してください。")
-        #expect(Ja.Setup.problem(.hasCredentials) == "アドレスには、ユーザー名やパスワードを含めないでください。")
+        #expect(Ja.Setup.problem(.hasCredentials) == "アドレスに、名前やパスワードを含めないでください。")
         #expect(Ja.Setup.problem(.insecureRemoteHost) == "https を使ってください。http が使えるのは、このマシンと .local の名前だけです。")
         for input in ["", "   ", "ftp://node.example.com", "https://alice:secret@node.example.com", "http://node.example.com", "not an address"] {
             do {
