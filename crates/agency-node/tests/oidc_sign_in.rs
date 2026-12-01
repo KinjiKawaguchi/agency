@@ -212,7 +212,7 @@ async fn the_owner_is_its_subject_and_a_guest_its_verified_email() {
 #[tokio::test]
 async fn a_token_that_fails_any_check_is_refused() {
     let running = behind_oidc(setting().with_keys_url(KEYS), provider(KEYS)).await;
-    let cases: [(&str, String); 10] = [
+    let cases: [(&str, String); 9] = [
         (
             "another subject and email",
             token("sub-mallory", "mallory@example.com", |c| {
@@ -246,17 +246,19 @@ async fn a_token_that_fails_any_check_is_refused() {
             "an expiry that is a string",
             owner(|c| c["exp"] = json!((T0 + 600).to_string())),
         ),
-        (
-            "an unknown key",
-            sign(
-                &json!({ "aud": AUDIENCE, "iss": ISSUER, "exp": T0 + 600, "sub": OWNER_SUBJECT }),
-                "k2",
-            ),
-        ),
     ];
     for (case, token) in cases {
         assert_eq!(me(&running, token).await, 403, "{case}");
     }
+    let unknown_key = sign(
+        &json!({ "aud": AUDIENCE, "iss": ISSUER, "exp": T0 + 600, "sub": OWNER_SUBJECT }),
+        "k2",
+    );
+    assert_eq!(
+        me(&running, unknown_key).await,
+        401,
+        "an unknown key asks to sign in again"
+    );
     let hs256 = jsonwebtoken::encode(
         &jsonwebtoken::Header {
             kid: Some("k1".into()),
@@ -331,7 +333,11 @@ async fn the_key_set_is_found_through_discovery_and_must_be_https() {
 
     let source = provider("http://login.example.com/tenant/keys");
     let running = behind_oidc(setting(), source.clone()).await;
-    assert_eq!(me(&running, owner(|_| {})).await, 403, "an http jwks_uri");
+    assert_eq!(
+        me(&running, owner(|_| {})).await,
+        503,
+        "an http jwks_uri: no keys were read"
+    );
     assert!(
         !source
             .asked
@@ -345,8 +351,8 @@ async fn the_key_set_is_found_through_discovery_and_must_be_https() {
     let running = behind_oidc(setting(), source.clone()).await;
     assert_eq!(
         me(&running, owner(|_| {})).await,
-        403,
-        "a discovery document of another issuer"
+        503,
+        "a discovery document of another issuer: no keys were read"
     );
     assert!(
         !source.asked.lock().unwrap().iter().any(|url| url == KEYS),

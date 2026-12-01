@@ -4,7 +4,7 @@ use super::api_version;
 use super::{
     claimants, guests, header_text, owners, refuse, Admitted, ClientApi, Shared, TOKEN_HEADER,
 };
-use crate::access::Identity;
+use crate::access::{Identity, Refusal};
 use agency_core::clients_seen;
 use agency_core::guests::Caller;
 use agency_proto::client_version;
@@ -15,6 +15,14 @@ use axum::middleware::Next;
 use axum::response::Response;
 use std::net::SocketAddr;
 use std::sync::PoisonError;
+
+/// The 401 for a sign-in signed by a key the provider does not publish. The web client reads it as a sign-in that
+/// ran out, and with Access the answer also drops the browser's `CF_Authorization` cookie, so signing in again makes
+/// a new one.
+pub const SIGN_IN_AGAIN: &str =
+    "sign in again: this sign-in was made with a key the provider does not publish";
+/// The 503 while the provider's keys cannot be read, with `Retry-After` the seconds before the node tries again.
+const NO_KEYS: &str = "the sign-in provider's keys cannot be read now; try again in a moment";
 
 /// Whether the request came through Cloudflare (its tunnel or proxy adds these headers).
 pub fn is_via_cloudflare(headers: &HeaderMap) -> bool {
@@ -97,17 +105,43 @@ async fn admit(
                     "this sign-in is not the node's owner or a guest of it",
                 )
             }),
-        Err(reason) => {
-            let name = access.provider().name();
+        Err(refusal) => Err(refused(api, access, refusal)),
+    }
+}
+
+/// The answer to a sign-in token that was refused, and its line in the log: a key the provider does not publish asks
+/// the browser to sign in again and is logged once for each key id; keys that cannot be read are a 503.
+fn refused(
+    api: &ClientApi,
+    access: &crate::access::SignInVerifier,
+    refusal: Refusal,
+) -> (StatusCode, &'static str) {
+    let name = access.provider().name();
+    match refusal {
+        Refusal::UnknownKey { key_id, is_new } => {
+            if is_new {
+                (api.log)(&format!(
+                    "refused an {name} request (unknown signing key {key_id}, also after fetching the keys again); the browser is asked to sign in again"
+                ));
+            }
+            (StatusCode::UNAUTHORIZED, SIGN_IN_AGAIN)
+        }
+        Refusal::NoKeys(reason) => {
+            if let Some(reason) = reason {
+                (api.log)(&format!("refused an {name} request ({reason})"));
+            }
+            (StatusCode::SERVICE_UNAVAILABLE, NO_KEYS)
+        }
+        Refusal::Failed(reason) => {
             (api.log)(&format!("refused an {name} request ({reason})"));
-            Err((
+            (
                 StatusCode::FORBIDDEN,
                 if access.provider().access_config().is_some() {
                     "not signed in through Cloudflare Access"
                 } else {
                     "not signed in through the node's OpenID Connect provider"
                 },
-            ))
+            )
         }
     }
 }
@@ -192,6 +226,31 @@ pub(crate) fn is_owner(api: &ClientApi, identity: &Identity) -> bool {
         .is_some_and(|access| access.provider().is_owner(identity))
 }
 
+/// The 401 that asks for a new sign-in. With Access it also expires `CF_Authorization` for the public host, as a
+/// host-only cookie and as one set for the domain, so the browser's next request goes to Access's sign-in instead
+/// of carrying the same token again.
+fn sign_in_again(api: &ClientApi, message: &str) -> Response {
+    let mut response = refuse(StatusCode::UNAUTHORIZED, message);
+    let Some(config) = api
+        .access
+        .as_ref()
+        .and_then(|access| access.provider().access_config())
+    else {
+        return response;
+    };
+    let expired = "CF_Authorization=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax";
+    let cookies = [
+        expired.to_owned(),
+        format!("{expired}; Domain={}", config.public_host),
+    ];
+    for cookie in cookies {
+        if let Ok(value) = axum::http::HeaderValue::from_str(&cookie) {
+            response.headers_mut().append(header::SET_COOKIE, value);
+        }
+    }
+    response
+}
+
 pub(super) async fn guard(
     State(api): Shared,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -200,6 +259,15 @@ pub(super) async fn guard(
 ) -> Response {
     let admitted = match admit(&api, peer, request.headers()).await {
         Ok(admitted) => admitted,
+        Err((StatusCode::UNAUTHORIZED, message)) => return sign_in_again(&api, message),
+        Err((StatusCode::SERVICE_UNAVAILABLE, NO_KEYS)) => {
+            let mut response = refuse(StatusCode::SERVICE_UNAVAILABLE, NO_KEYS);
+            response.headers_mut().insert(
+                header::RETRY_AFTER,
+                axum::http::HeaderValue::from(crate::access::RETRY_SECONDS),
+            );
+            return response;
+        }
         Err((status, message)) => return refuse(status, message),
     };
     let asked_api = match api_version::asked(request.headers()) {
