@@ -4,7 +4,7 @@
 # meant (人 for a participant, 稟議書 for a document) are left to review. The glossary's "Do not use" table
 # is the source of the list.
 #
-# Checked: the screens' text (web/src/i18n) and any Japanese document (docs/*.ja.md). Comment lines are not.
+# Checked: the screens' text (web/src/i18n, and the iPhone app's wording files and localized strings) and any Japanese document (docs/*.ja.md). Comment lines are not.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 shopt -s nullglob
@@ -35,7 +35,7 @@ check() {
   fi
 }
 
-for file in web/src/i18n/ja/*.ts docs/*.ja.md; do
+for file in web/src/i18n/ja/*.ts docs/*.ja.md apple/AgencyKit/Sources/AgencyModel/Wording/*.swift apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift apple/Shared/ja.lproj/*.strings; do
   [ -f "$file" ] && check "$file" "$JAPANESE" "a word the glossary does not allow"
 done
 for file in web/src/i18n/en/*.ts; do
