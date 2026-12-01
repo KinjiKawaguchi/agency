@@ -40,8 +40,13 @@ impl Render for Shell {
 /// drawn by this render was shown, so it asks for one more frame; the second runs only after a frame went through
 /// drawing and presenting.
 fn quit_after_a_shown_frame(window: &Window) {
+    crate::smoke::say("the first frame is drawn");
     window.on_next_frame(|window, _| {
+        crate::smoke::say("the next frame was requested");
         window.refresh();
-        window.on_next_frame(|_, cx| cx.quit());
+        window.on_next_frame(|_, cx| {
+            crate::smoke::say("a frame was shown; quitting");
+            cx.quit();
+        });
     });
 }

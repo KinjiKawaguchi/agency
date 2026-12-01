@@ -8,6 +8,7 @@
 
 mod launch;
 mod shell;
+mod smoke;
 
 use gpui::{
     Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
@@ -27,13 +28,7 @@ fn main() -> ExitCode {
         }
     };
     if mode == Mode::Smoke {
-        launch::fail_after(
-            launch::SMOKE_DEADLINE,
-            format!(
-                "agency-desktop --smoke: no frame was shown within {} seconds",
-                launch::SMOKE_DEADLINE.as_secs()
-            ),
-        );
+        smoke::start();
     }
     Application::new().run(move |cx| {
         gpui_component::init(cx);
@@ -55,6 +50,9 @@ fn main() -> ExitCode {
         if let Err(error) = opened {
             eprintln!("agency-desktop: the window could not open: {error:#}");
             std::process::exit(1);
+        }
+        if mode == Mode::Smoke {
+            smoke::say("the window is open");
         }
         cx.on_window_closed(|cx| {
             if cx.windows().is_empty() {

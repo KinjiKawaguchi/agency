@@ -1,4 +1,8 @@
-"""Break the app's start test and its packaging checks in turn, and require each check to fail. Run after a debug build."""
+"""Break the app's start test and its packaging checks in turn, and require each check to fail. Run after a debug build.
+
+    python ci/app_mutants.py
+"""
+import contextlib
 import os
 import pathlib
 import re
@@ -20,19 +24,38 @@ def run(name, command, expected):
     print(f"KILLED {name}: {expected}", flush=True)
 
 
-def smoke_without_quit():
-    """With no quit after the first frame, --smoke must end with status 1 at its deadline."""
-    shell = root / "crates" / "agency-desktop" / "src" / "shell.rs"
-    original = shell.read_text()
-    deciding = "window.on_next_frame(|_, cx| cx.quit());"
-    assert original.count(deciding) == 1, "the quit line changed"
+@contextlib.contextmanager
+def changed(path, deciding, replacement):
+    original = path.read_text()
+    assert original.count(deciding) == 1, (path, "the deciding line changed")
     try:
-        shell.write_text(original.replace(deciding, "window.on_next_frame(|_, _| {});"))
-        subprocess.run(["cargo", "build", "--locked", "-p", "agency-desktop"], cwd=root, check=True)
-        run("smoke-quit", ["bash", "ci/smoke.sh"], "no frame was shown within 30 seconds")
+        path.write_text(original.replace(deciding, replacement))
+        yield
     finally:
-        shell.write_text(original)
-        subprocess.run(["cargo", "build", "--locked", "-p", "agency-desktop"], cwd=root, check=True)
+        path.write_text(original)
+
+
+def build():
+    subprocess.run(["cargo", "build", "--locked", "-p", "agency-desktop"], cwd=root, check=True)
+
+
+def smoke_without_quit():
+    """With no quit after a shown frame, --smoke must end with status 1 at its deadline."""
+    shell = root / "crates" / "agency-desktop" / "src" / "shell.rs"
+    try:
+        with changed(shell, "            cx.quit();\n", "            let _ = cx;\n"):
+            build()
+            run("smoke-quit", [sys.executable, "ci/smoke.py", "mutant-quit"], "no frame was shown within 30 seconds")
+    finally:
+        build()
+
+
+def linked_package():
+    """A package the binary links, other than libc6, as the Depends check reports it."""
+    report = subprocess.run([sys.executable, "ci/check_depends.py", str(binary)], cwd=root, check=True,
+                            text=True, stdout=subprocess.PIPE).stdout
+    packages = [line.split(": ")[1] for line in report.splitlines() if ".so" in line.split(": ")[0]]
+    return next(package for package in packages if package != "libc6")
 
 
 def depends_without(package):
@@ -49,14 +72,21 @@ def depends_without(package):
             f"does not name: {package}")
 
 
-def linked_package():
-    """A package the binary links, other than libc6, as the check reports it."""
-    report = subprocess.run([sys.executable, "ci/check_depends.py", str(binary)], cwd=root, check=True,
-                            text=True, stdout=subprocess.PIPE).stdout
-    packages = [line.split(": ")[1] for line in report.splitlines() if ".so" in line.split(": ")[0]]
-    return next(package for package in packages if package != "libc6")
+def import_check_mutants():
+    """The Windows import check, broken line by line, must fail its synthetic-executable test."""
+    check = root / "ci" / "check_windows_imports.py"
+    for name, deciding, replacement in [
+        ("imports-runtime", 'RUNTIME = re.compile(r"^(vcruntime|msvcp|api-ms-win-crt-)", re.I)',
+         'RUNTIME = re.compile(r"^(vcruntime)", re.I)'),
+        ("imports-delayed", "TABLES = {IMPORTS: (20, 12), DELAY_IMPORTS: (32, 4)}", "TABLES = {IMPORTS: (20, 12)}"),
+        ("imports-walk", "while entry is not None and any(data[entry:entry + entry_size]):",
+         "while entry is not None and False:"),
+    ]:
+        with changed(check, deciding, replacement):
+            run(name, [sys.executable, "ci/test_windows_imports.py"], "AssertionError")
 
 
 smoke_without_quit()
 if sys.platform == "linux":
     depends_without(linked_package())
+    import_check_mutants()

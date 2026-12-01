@@ -1,9 +1,7 @@
 //! How the app was asked to start, read from its arguments without touching a window.
-use std::{ffi::OsString, time::Duration};
+use std::ffi::OsString;
 
 pub const USAGE: &str = "usage: agency-desktop [--smoke]";
-/// How long `--smoke` may take to open its window and show a frame.
-pub const SMOKE_DEADLINE: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Mode {
@@ -23,15 +21,6 @@ impl Mode {
     }
 }
 
-/// Ends the process with status 1 once the deadline passes, whatever the window is doing.
-pub fn fail_after(deadline: Duration, message: String) {
-    std::thread::spawn(move || {
-        std::thread::sleep(deadline);
-        eprintln!("{message}");
-        std::process::exit(1);
-    });
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Mode, USAGE};
@@ -48,11 +37,5 @@ mod tests {
         assert_eq!(mode(&["--smoke", "--smoke"]), Err(USAGE));
         assert_eq!(mode(&["--smok"]), Err(USAGE));
         assert_eq!(mode(&["smoke"]), Err(USAGE));
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn the_windows_app_links_the_c_runtime_statically() {
-        assert!(cfg!(target_feature = "crt-static"));
     }
 }
