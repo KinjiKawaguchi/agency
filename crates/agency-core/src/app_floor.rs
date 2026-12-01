@@ -6,7 +6,7 @@ use agency_proto::client_version::{is_older, is_version, Platform};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// For each platform (`ios`, `macos`, `android`), the oldest release served, as `MAJOR.MINOR.PATCH`.
+/// For each platform (`Platform::ALL`), the oldest release served, as `MAJOR.MINOR.PATCH`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct AppFloor(BTreeMap<String, String>);
@@ -17,7 +17,8 @@ impl AppFloor {
         for (platform, version) in &self.0 {
             if Platform::parse(platform).is_none() {
                 return Err(format!(
-                    "oldestApp names {platform}, which is no platform (ios, macos, android)"
+                    "oldestApp names {platform}, which is no platform ({})",
+                    Platform::names()
                 ));
             }
             if !is_version(version) {
@@ -70,9 +71,13 @@ mod tests {
     #[test]
     fn a_floor_names_known_platforms_with_exact_versions() {
         assert!(floor(&[("ios", "0.4.0"), ("macos", "0.10.2")]).is_ok());
-        assert!(floor(&[("windows", "1.0.0")])
-            .unwrap_err()
-            .contains("no platform"));
+        assert!(floor(&[("windows", "1.0.0"), ("linux", "1.0.1")]).is_ok());
+        let unknown = floor(&[("desktop", "1.0.0")]).unwrap_err();
+        assert!(unknown.contains("no platform"), "{unknown}");
+        assert!(
+            unknown.contains("windows, linux"),
+            "names them all: {unknown}"
+        );
         for bad in ["0.4", "0.4.0.1", "v0.4.0", "0.4.x", "1234567.0.0"] {
             assert!(floor(&[("ios", bad)]).is_err(), "{bad}");
         }

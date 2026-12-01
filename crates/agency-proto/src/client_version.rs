@@ -13,27 +13,44 @@ const MAX_LENGTH: usize = 64;
 /// The most digits of a version's number.
 const MAX_DIGITS: usize = 6;
 
+/// The platform an app runs on. `Windows` and `Linux` are the desktop app's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Platform {
     Ios,
     Macos,
     Android,
+    Windows,
+    Linux,
 }
 
 impl Platform {
+    /// Every platform, in the order the node lists them.
+    pub const ALL: [Platform; 5] = [
+        Platform::Ios,
+        Platform::Macos,
+        Platform::Android,
+        Platform::Windows,
+        Platform::Linux,
+    ];
+
     pub fn name(self) -> &'static str {
         match self {
             Platform::Ios => "ios",
             Platform::Macos => "macos",
             Platform::Android => "android",
+            Platform::Windows => "windows",
+            Platform::Linux => "linux",
         }
     }
 
-    /// The platform of this name (`ios`, `macos`, `android`), or `None`.
+    /// The platform of this name, or `None`.
     pub fn parse(raw: &str) -> Option<Self> {
-        [Platform::Ios, Platform::Macos, Platform::Android]
-            .into_iter()
-            .find(|one| one.name() == raw)
+        Self::ALL.into_iter().find(|one| one.name() == raw)
+    }
+
+    /// The names of every platform, as a list to put in a sentence: `ios, macos, android, windows, linux`.
+    pub fn names() -> String {
+        Self::ALL.map(Platform::name).join(", ")
     }
 }
 
@@ -124,6 +141,22 @@ mod tests {
             Some((Platform::Android, "0.1.0", None)),
             "the build is optional"
         );
+        assert_eq!(
+            read("windows/0.1.0 (7)"),
+            Some((Platform::Windows, "0.1.0", Some(7)))
+        );
+        assert_eq!(read("linux/2.0.0"), Some((Platform::Linux, "2.0.0", None)));
+    }
+
+    #[test]
+    fn every_platform_reads_back_from_its_name_and_no_other_does() {
+        for platform in Platform::ALL {
+            assert_eq!(Platform::parse(platform.name()), Some(platform));
+        }
+        for other in ["", "web", "desktop", "Windows", "LINUX", "win32", "darwin"] {
+            assert_eq!(Platform::parse(other), None, "{other}");
+        }
+        assert_eq!(Platform::names(), "ios, macos, android, windows, linux");
     }
 
     #[test]
@@ -145,7 +178,8 @@ mod tests {
             "ios/",
             "/0.3.0",
             "iOS/0.3.0",
-            "windows/0.3.0",
+            "desktop/0.3.0",
+            "Windows/0.3.0",
             "ios/0.3",
             "ios/0.3.0.1",
             "ios/0.3.0-beta",
