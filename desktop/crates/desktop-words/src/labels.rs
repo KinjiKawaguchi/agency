@@ -66,6 +66,13 @@ impl Words {
         }
     }
 
+    pub const fn nothing_matches(self) -> &'static str {
+        match self {
+            Self::English => "No request matches.",
+            Self::Japanese => "条件に合うリクエストはありません。",
+        }
+    }
+
     pub const fn loading(self) -> &'static str {
         match self {
             Self::English => "Reading the requests.",

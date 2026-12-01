@@ -137,6 +137,18 @@ fn japanese_heading_actions_stay_inside_the_list_column(cx: &mut TestAppContext)
     assert!(actions.right() <= column.right());
 }
 
+#[gpui::test]
+fn result_count_appears_only_while_conditions_apply(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, ReadState::Ready(requests()));
+    assert!(cx.debug_bounds("result-count").is_none());
+    view.update_in(cx, |view, window, cx| {
+        view.search.update(cx, |input, cx| input.focus(window, cx))
+    });
+    cx.simulate_input("captioning");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("result-count").is_some());
+}
+
 fn assert_rows_hold_their_content(cx: &mut VisualTestContext) {
     for (id, content_id) in [
         ("request-0", "row-content-request-0"),

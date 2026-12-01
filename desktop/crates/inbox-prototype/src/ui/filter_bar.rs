@@ -34,18 +34,29 @@ impl InboxView {
             )
             .when(self.filters_open, |el| el.child(self.filter_choices(cx)))
             .child(self.conditions(cx))
-            .child(match &self.state.read {
-                ReadState::Ready(rows) => div()
+            .child(self.result_count(cx))
+    }
+
+    /// Like the web, the count appears only while conditions narrow the list.
+    fn result_count(&self, cx: &mut Context<Self>) -> Div {
+        match &self.state.read {
+            ReadState::Ready(rows) if self.state.filters.count() > 0 => {
+                let shown = self.state.visible().len();
+                div()
+                    .debug_selector(|| "result-count".into())
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
-                    .child(self.words.results(self.state.visible().len(), rows.len())),
-                ReadState::Loading => div()
-                    .debug_selector(|| "loading-count".into())
-                    .text_xs()
-                    .child(self.words.loading())
-                    .child(super::read_region::bar(40.)),
-                ReadState::Failed(_) => div(),
-            })
+                    .child(if shown == 0 {
+                        self.words.nothing_matches().to_owned()
+                    } else {
+                        self.words.results(shown, rows.len())
+                    })
+            }
+            ReadState::Loading => div()
+                .debug_selector(|| "loading-count".into())
+                .child(super::read_region::bar(40.)),
+            ReadState::Ready(_) | ReadState::Failed(_) => div(),
+        }
     }
 
     fn filter_choices(&self, cx: &mut Context<Self>) -> Div {
