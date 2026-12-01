@@ -31,13 +31,6 @@ impl Words {
         }
     }
 
-    pub fn from(self, name: &str) -> String {
-        match self {
-            Self::English => format!("From {name}"),
-            Self::Japanese => format!("{name} から"),
-        }
-    }
-
     pub fn posts(self, count: usize) -> String {
         match self {
             Self::English => if count == 1 { "1 post".to_owned() } else { format!("{count} posts") },

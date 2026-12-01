@@ -7,11 +7,12 @@ use gpui::{
 use gpui_component::{Root, Theme, ThemeMode};
 use inbox_model::{ReadState, requests};
 
-fn sample_state(words: Words) -> ReadState {
+fn sample_state() -> ReadState {
     match std::env::var("PROTOTYPE_STATE").as_deref() {
         Ok("loading") => ReadState::Loading,
         Ok("empty") => ReadState::Ready(Vec::new()),
-        Ok("failed") => ReadState::Failed(words.retry().into()),
+        // The node gives no reason in this sample; the region still says the read failed.
+        Ok("failed") => ReadState::Failed(String::new()),
         Ok("ready") | Err(_) => ReadState::Ready(requests()),
         _ => panic!("PROTOTYPE_STATE must be ready, loading, empty or failed"),
     }
@@ -35,7 +36,7 @@ fn main() {
         Ok("en") | Err(_) => Words::English,
         _ => panic!("PROTOTYPE_LOCALE must be en or ja"),
     };
-    let state = sample_state(words);
+    let state = sample_state();
     Application::new().run(move |cx| {
         gpui_component::init(cx);
         Theme::change(

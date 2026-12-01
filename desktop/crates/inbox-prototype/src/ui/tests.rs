@@ -12,11 +12,19 @@ fn setup_inbox(
     cx: &mut TestAppContext,
     state: Inbox,
 ) -> (Entity<InboxView>, &mut VisualTestContext) {
+    setup_in(cx, state, Words::English)
+}
+
+fn setup_in(
+    cx: &mut TestAppContext,
+    state: Inbox,
+    words: Words,
+) -> (Entity<InboxView>, &mut VisualTestContext) {
     cx.update(gpui_component::init);
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
         let inbox = cx.new(|cx| {
-            let mut view = InboxView::new(state.read.clone(), false, Words::English, window, cx);
+            let mut view = InboxView::new(state.read.clone(), false, words, window, cx);
             view.state = state;
             view
         });
@@ -98,6 +106,25 @@ fn acknowledged_request_has_no_new_marker_on_first_paint(cx: &mut TestAppContext
 #[gpui::test]
 fn row_content_stays_inside_its_clickable_bounds(cx: &mut TestAppContext) {
     let (_, cx) = setup(cx, ReadState::Ready(requests()));
+    assert_rows_hold_their_content(cx);
+}
+
+#[gpui::test]
+fn japanese_row_content_stays_inside_its_clickable_bounds(cx: &mut TestAppContext) {
+    let state = Inbox::new(ReadState::Ready(requests()));
+    let (_, cx) = setup_in(cx, state, Words::Japanese);
+    assert_rows_hold_their_content(cx);
+}
+
+#[gpui::test]
+fn japanese_failed_read_renders_retry_region_instead_of_empty(cx: &mut TestAppContext) {
+    let state = Inbox::new(ReadState::Failed(String::new()));
+    let (_, cx) = setup_in(cx, state, Words::Japanese);
+    assert!(cx.debug_bounds("failed").is_some());
+    assert!(cx.debug_bounds("empty").is_none());
+}
+
+fn assert_rows_hold_their_content(cx: &mut VisualTestContext) {
     for (id, content_id) in [
         ("request-0", "row-content-request-0"),
         ("request-3", "row-content-request-3"),

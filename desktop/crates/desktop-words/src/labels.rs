@@ -59,13 +59,6 @@ impl Words {
         }
     }
 
-    pub const fn conditions(self) -> &'static str {
-        match self {
-            Self::English => "Conditions applied",
-            Self::Japanese => "かけている条件",
-        }
-    }
-
     pub const fn clear(self) -> &'static str {
         match self {
             Self::English => "Remove all",
@@ -140,13 +133,6 @@ impl Words {
         match self {
             Self::English => "Open a request from the list.",
             Self::Japanese => "一覧から、1 件を開いてください。",
-        }
-    }
-
-    pub const fn hit_first(self) -> &'static str {
-        match self {
-            Self::English => "First explanation: ",
-            Self::Japanese => "最初の説明：",
         }
     }
 

@@ -44,10 +44,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk
+      # The wording is the same on every platform, so one runner checks it against the web.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: runner.os == 'Linux'
         with:
           node-version: 26
-      - name: Check shared inbox wording and guard mutants
+      - name: Check the inbox words against the web, with guard tests and mutants
+        if: runner.os == 'Linux'
         run: |
           node tools/inbox-words.mjs
           node --test tools/inbox-words.test.mjs

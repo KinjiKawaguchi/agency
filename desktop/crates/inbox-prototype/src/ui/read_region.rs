@@ -68,7 +68,7 @@ impl InboxView {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(self.words.failed_title()),
             )
-            .child(reason.to_owned())
+            .when(!reason.is_empty(), |el| el.child(reason.to_owned()))
             .child(
                 Button::new("retry")
                     .label(self.words.retry())
