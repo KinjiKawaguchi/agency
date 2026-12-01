@@ -5,6 +5,38 @@ plugins {
     id("com.android.compose.screenshot") version "0.0.1-alpha16"
 }
 
+abstract class EmbedInboxJson : DefaultTask() {
+    @get:InputFiles abstract val jsonFiles: ConfigurableFileCollection
+    @get:Input abstract val className: Property<String>
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction fun generate() {
+        val fields = jsonFiles.files.sortedBy { it.name }.joinToString("\n") { file ->
+            val name = file.nameWithoutExtension.replace('-', '_')
+            "    public static final String $name = ${groovy.json.JsonOutput.toJson(file.readText())};"
+        }
+        val output = outputDirectory.file("agency/android/inbox/${className.get()}.java").get().asFile
+        output.parentFile.mkdirs()
+        output.writeText("package agency.android.inbox;\npublic final class ${className.get()} {\n$fields\n}\n")
+    }
+}
+
+val embeddedWords = tasks.register<EmbedInboxJson>("embedInboxWords") {
+    jsonFiles.from(fileTree("src/main/resources/agency/inbox") { include("*.json") })
+    className.set("EmbeddedInboxWords")
+    outputDirectory.set(layout.buildDirectory.dir("generated/inboxWords"))
+}
+val embeddedFixtures = tasks.register<EmbedInboxJson>("embedInboxFixtures") {
+    jsonFiles.from(listOf("me", "me-root-changes", "team-snapshot-local", "team-snapshot-replica")
+        .map { rootProject.file("../testdata/client/$it.json") })
+    className.set("EmbeddedInboxFixtures")
+    outputDirectory.set(layout.buildDirectory.dir("generated/inboxFixtures"))
+}
+tasks.matching { it.name.startsWith("compile") }.configureEach {
+    dependsOn(embeddedWords)
+    if (name.contains("ScreenshotTest")) dependsOn(embeddedFixtures)
+}
+
 val robolectricSdk by configurations.creating { isTransitive = false; isCanBeConsumed = false }
 
 android {
@@ -19,7 +51,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets.configureEach {
-        if (name.contains("screenshot", ignoreCase = true)) resources.srcDir(rootProject.file("../testdata/client"))
+        if (name == "main") java.srcDir(embeddedWords.flatMap { it.outputDirectory })
+        if (name.contains("screenshot", ignoreCase = true)) java.srcDir(embeddedFixtures.flatMap { it.outputDirectory })
     }
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {

@@ -14,9 +14,8 @@ class InboxWords private constructor(private val words: Map<String, String>) {
 
     companion object {
         fun forLanguage(language: String): InboxWords {
-            val locale = if (language == "ja") "ja" else "en"
-            val source = checkNotNull(InboxWords::class.java.getResourceAsStream("/agency/inbox/$locale.json"))
-            return InboxWords(source.bufferedReader().use { Json.decodeFromString<Map<String, String>>(it.readText()) })
+            val source = if (language == "ja") EmbeddedInboxWords.ja else EmbeddedInboxWords.en
+            return InboxWords(Json.decodeFromString<Map<String, String>>(source))
         }
     }
 }

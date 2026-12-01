@@ -14,11 +14,11 @@ annotation class PhonePreviews
 
 private fun sample(replica: Boolean = false): InboxSnapshot {
     val json = Json { ignoreUnknownKeys = true }
-    fun file(name: String) = checkNotNull(InboxWords::class.java.getResourceAsStream("/$name.json")).bufferedReader().use { it.readText() }
-    val me = json.parseToJsonElement(file("me")).jsonObject
-    val changes = json.parseToJsonElement(file("me-root-changes")).jsonObject
+    val me = json.parseToJsonElement(EmbeddedInboxFixtures.me).jsonObject
+    val changes = json.parseToJsonElement(EmbeddedInboxFixtures.me_root_changes).jsonObject
+    val team = if (replica) EmbeddedInboxFixtures.team_snapshot_replica else EmbeddedInboxFixtures.team_snapshot_local
     return InboxSnapshot(Me(json.decodeFromJsonElement(me.getValue("account")), json.decodeFromJsonElement(me.getValue("orgs")),
-        json.decodeFromJsonElement(changes.getValue("rootChanges")), false), listOf(json.decodeFromString<TeamSnapshot>(file(if (replica) "team-snapshot-replica" else "team-snapshot-local"))))
+        json.decodeFromJsonElement(changes.getValue("rootChanges")), false), listOf(json.decodeFromString<TeamSnapshot>(team)))
 }
 
 @Composable
