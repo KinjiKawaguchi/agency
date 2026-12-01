@@ -575,7 +575,7 @@ Requests:
   - A reader the team does not address (no `viewer`) has only the requests of the seats and external parties in `answersFor`, if any.
 - `context`, `detail`, `status`, and messages are plain text. `document` is Markdown; clients render a safe subset and never render raw HTML from it.
 - `thread` holds earlier messages, oldest first, when a request was answered and then reopened.
-  - `from` is the runtime's name of the participant the message is from. `by` is optional and, when a message carries a decision, names the org member who decided: an `Id`, the `by` of the decision the node passed to the runtime (see "agency-runtime/1"), never a participant name. A message the team wrote has no `by`. A `by` that is not a valid `Id` makes the whole view fail to parse, like any other malformed field.
+  - `from` is the runtime's name of the participant the message is from. `by` is optional and, when a message carries a decision, names the org member who decided: an `Id`, the `by` of the decision the node passed to the runtime (see "agency-runtime/1"), never a participant name. A message the team wrote has no `by`. A `by` that is not a valid `Id` makes the whole view fail to parse, like any other malformed field. A client shows a message as the reader's own exactly when its `by` is the reader's account id (`Me.account.id`, which is their member id in every org), never by comparing `from` with `viewer`: one runtime name can stand for more than one member (a decider the team's `people` does not list is sent as `owner`, see `decide`), and a reader the team does not address (no `viewer`) still decides for the parties in `answersFor`.
 
 ### Rich requests
 
