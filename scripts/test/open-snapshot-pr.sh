@@ -33,7 +33,7 @@ fresh() {
 snapshot() { mkdir -p "$work/clone/testdata/releases/$1/data/alice" "$work/clone/testdata/releases/$1/client"; echo a > "$work/clone/testdata/releases/$1/data/alice/config.json"; echo c > "$work/clone/testdata/releases/$1/client/me.json"; }
 run() { # <tag>
   status=0
-  output="$(cd "$work/clone" && PATH="$fakes:$PATH" FAKE_STATE="$work/state" FAKE_NO_DISPATCH="${FAKE_NO_DISPATCH:-}" GH_TOKEN=secret-token-value GH_REPO=o/r scripts/release/open-snapshot-pr.sh "$1" 2>&1)" || status=$?
+  output="$(cd "$work/clone" && PATH="$fakes:$PATH" FAKE_STATE="$work/state" FAKE_NO_DISPATCH="${FAKE_NO_DISPATCH:-}" FAKE_PR_FAILS_ONCE="${FAKE_PR_FAILS_ONCE:-}" GH_TOKEN=secret-token-value GH_REPO=o/r scripts/release/open-snapshot-pr.sh "$1" 2>&1)" || status=$?
 }
 created() { cat "$work/state/created" 2>/dev/null || true; }
 dispatched() { cat "$work/state/dispatched" 2>/dev/null || true; }
@@ -50,6 +50,7 @@ files="$(git -C "$work/remote.git" diff --name-only main refs/heads/test/keep-da
 [ "$(git -C "$work/remote.git" log -1 --format=%s refs/heads/test/keep-data-v0.8.0)" = "test: keep the data of v0.8.0" ] || fail "the commit has another title"
 if grep -rq secret-token-value "$work/clone/.git" "$work/remote.git"; then fail "the token is written in a git file"; fi
 expected_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' secret-token-value | base64 | tr -d '\n')"
+case "$output" in *"::add-mask::${expected_header#AUTHORIZATION: basic }"*) ;; *) fail "the base64 of the token is not masked before the push: $output" ;; esac
 grep -qF -- "-c http.extraheader=$expected_header push" "$work/state/git-calls" || fail "the push is not made with the token as a header: $(grep push "$work/state/git-calls" || true)"
 
 fresh; snapshot v0.8.0; echo stray > "$work/clone/stray.txt"; run v0.8.0
@@ -57,16 +58,38 @@ files="$(git -C "$work/remote.git" diff --name-only main refs/heads/test/keep-da
 [ "$files" -eq 0 ] || fail "a file outside the snapshot was committed"
 
 fresh; snapshot v0.8.0; FAKE_NO_DISPATCH=1 run v0.8.0
-[ "$status" -eq 0 ] || fail "ci.yml could not be run: the pull request is opened all the same, got $status: $output"
-case "$output" in *"::warning::"*"reopen"*) ;; *) fail "a ci.yml that cannot be run does not say to reopen the pull request: $output" ;; esac
-[ -n "$(created)" ] || fail "no pull request when ci.yml could not be run"
+[ "$status" -ne 0 ] || fail "ci.yml could not be run: the run must fail, since the pull request would wait for checks that never come: $output"
+case "$output" in *"::error::"*"reopen"*) ;; *) fail "a ci.yml that cannot be run does not say to reopen the pull request: $output" ;; esac
+[ -n "$(created)" ] || fail "the pull request is made before ci.yml is run, so it exists when the run fails"
+
+# A rerun finishes what a run that stopped half way began: the push is made once, the pull request and the run are made when missing.
+fresh; snapshot v0.8.0; FAKE_PR_FAILS_ONCE=1 run v0.8.0
+[ "$status" -ne 0 ] && [ -z "$(created)" ] || fail "the first run, whose pull request could not be made, should fail with none made: $status '$(created)'"
+run v0.8.0
+[ "$status" -eq 0 ] || fail "the rerun after a pull request that could not be made: wanted success, got $status: $output"
+[ -n "$(created)" ] || fail "the rerun does not make the pull request when the branch exists and has none"
+[ "$(dispatched)" = "ci.yml --ref test/keep-data-v0.8.0" ] || fail "the rerun does not run ci.yml on the branch: '$(dispatched)'"
+[ "$(grep -c ' push ' "$work/state/git-calls")" -eq 1 ] || fail "the branch was pushed again: $(grep ' push ' "$work/state/git-calls")"
+
+fresh; snapshot v0.8.0; FAKE_NO_DISPATCH=1 run v0.8.0 || true
+run v0.8.0
+[ "$status" -eq 0 ] && [ -n "$(dispatched)" ] || fail "the rerun after a run of ci.yml that could not be made does not make it: $status '$(dispatched)' $output"
+[ "$(grep -c . "$work/state/prs")" -eq 1 ] || fail "the rerun made a second pull request"
+
+fresh; snapshot v0.8.0; run v0.8.0; run v0.8.0
+[ "$status" -eq 0 ] && [ "$(grep -c . "$work/state/prs")" -eq 1 ] && [ "$(grep -c . "$work/state/runs")" -eq 1 ] || fail "a second run of a finished snapshot made more: $status"
 
 fresh; run v0.8.0
 [ "$status" -eq 0 ] && [ -z "$(created)" ] && [ -z "$(dispatched)" ] || fail "nothing new: wanted success, no pull request and no run, got $status and '$(created)': $output"
 git -C "$work/remote.git" rev-parse --verify -q refs/heads/test/keep-data-v0.8.0 >/dev/null && fail "nothing new pushed a branch"
 
-fresh; snapshot v0.8.0; git -C "$work/clone" push -q origin HEAD:refs/heads/test/keep-data-v0.8.0; run v0.8.0
-[ "$status" -eq 0 ] && [ -z "$(created)" ] || fail "the branch exists: wanted success and no pull request, got $status and '$(created)': $output"
+# The branch, its pull request and a run of ci.yml exist: nothing is made again.
+fresh; snapshot v0.8.0; git -C "$work/clone" push -q origin HEAD:refs/heads/test/keep-data-v0.8.0; echo pr > "$work/state/prs"; echo run > "$work/state/runs"; run v0.8.0
+if [ "$status" -ne 0 ] || [ -n "$(created)" ] || [ -n "$(dispatched)" ]; then fail "a finished snapshot: wanted success and nothing made, got $status, '$(created)', '$(dispatched)': $output"; fi
+
+# A remote that cannot be asked is an error, not "no such branch": the push must not be made over a branch that may exist.
+fresh; snapshot v0.8.0; git -C "$work/clone" remote set-url origin "$work/missing.git"; run v0.8.0
+if [ "$status" -eq 0 ] || [ -n "$(created)" ] || grep -q ' push ' "$work/state/git-calls" 2>/dev/null; then fail "an unreachable remote was taken for no branch: $status"; fi
 
 fresh; snapshot v0.8.0; run "v0.8.0; rm -rf x"
 [ "$status" -ne 0 ] && [ -z "$(created)" ] || fail "a tag that is not vX.Y.Z was taken: $status"

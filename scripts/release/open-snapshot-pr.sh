@@ -2,8 +2,10 @@
 # Opens the pull request that keeps what a release wrote, once scripts/release/snapshot-data.sh has made
 # testdata/releases/<tag>/ in the working tree (docs/releasing.md, "Keeping what the release wrote"): it commits
 # that directory to test/keep-data-<tag> and opens "test: keep the data of <tag>" with the label fix-main, so that the
-# merge daemon takes it while main is red for want of it. Nothing new in the directory (it is kept already), or a
-# branch of that name that exists, opens nothing. usage:
+# merge daemon takes it while main is red for want of it, and runs ci.yml on the branch, since a pull request opened with the
+# workflow's own token starts no checks. Nothing new in the directory (it is kept already) opens nothing. A branch that exists
+# is not pushed again, and the pull request and the run of ci.yml are made if either is missing, so that a rerun finishes what a
+# run that stopped half way began. The run fails when ci.yml cannot be run on the branch. usage:
 #
 #   scripts/release/open-snapshot-pr.sh <tag>
 #
@@ -18,26 +20,40 @@ cd "$repository"
 directory="testdata/releases/$tag"
 branch="test/keep-data-$tag"
 
-if [ -z "$(git status --porcelain -- "$directory")" ]; then
-  echo "$directory has nothing to add: the data of $tag is kept already"
-  exit 0
+# Does the branch exist? `ls-remote --exit-code` says 2 for none, and anything else that fails (128: no reach to the remote) is an error and
+# not "none", which would push over a branch that exists.
+status=0
+git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1 || status=$?
+case "$status" in
+  0) must_push=false ;;
+  2) must_push=true ;;
+  *) echo "could not ask the remote for $branch (ls-remote exited $status)" >&2; exit 1 ;;
+esac
+
+if [ "$must_push" = true ]; then
+  if [ -z "$(git status --porcelain -- "$directory")" ]; then
+    echo "$directory has nothing to add: the data of $tag is kept already"
+    exit 0
+  fi
+  git config user.name "github-actions[bot]"
+  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+  git switch --quiet -c "$branch"
+  git add -- "$directory"
+  git commit --quiet -m "test: keep the data of $tag"
+
+  # The token goes to this one push as a header and is written nowhere: a later step cannot read it from .git/config. The header holds the
+  # token in base64, which the runner does not mask by itself.
+  encoded="$(printf 'x-access-token:%s' "${GH_TOKEN:?GH_TOKEN is not set}" | base64 | tr -d '\n')"
+  echo "::add-mask::$encoded"
+  git -c "http.extraheader=AUTHORIZATION: basic $encoded" push --quiet origin "$branch"
+else
+  echo "the branch $branch exists already: the push is not made again; the pull request and the run of ci.yml on it are made if they are missing"
 fi
-if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-  echo "the branch $branch exists already: someone has opened the snapshot of $tag, or a run did and stopped before the pull request"
-  exit 0
-fi
 
-git config user.name "github-actions[bot]"
-git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-git switch --quiet -c "$branch"
-git add -- "$directory"
-git commit --quiet -m "test: keep the data of $tag"
-
-# The token goes to this one push as a header and is written nowhere: a later step cannot read it from .git/config.
-header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GH_TOKEN:?GH_TOKEN is not set}" | base64 | tr -d '\n')"
-git -c "http.extraheader=$header" push --quiet origin "$branch"
-
-read -r -d '' body <<BODY || true
+# A run that stopped after the push leaves a branch with no pull request, and main red: each step below is made when it is missing, so that
+# a rerun finishes what the first run began.
+if [ "$(gh pr list --head "$branch" --state all --json number --jq length)" = 0 ]; then
+  read -r -d '' body <<BODY || true
 ## Why
 Upgrades are forward-only, so every later build must read what $tag wrote and answered (docs/compatibility.md, "Checks in CI"). Until the newest tag has its \`$directory/\`, the \`release-snapshot\` job fails on every push to main, and while main is red the merge daemon takes only \`fix-main\` pull requests.
 
@@ -46,10 +62,19 @@ Upgrades are forward-only, so every later build must read what $tag wrote and an
 
 This pull request was opened by the workflow's own token, which starts no checks, so the flow ran \`ci.yml\` on its branch (\`workflow_dispatch\`): those checks report on this head. If none appears, close the pull request and reopen it (\`gh pr close\` and \`gh pr reopen\`), as for the release pull request. Merge it after a reviewer's go.
 BODY
-gh pr create --base main --head "$branch" --title "test: keep the data of $tag" --label fix-main --body "$body"
+  gh pr create --base main --head "$branch" --title "test: keep the data of $tag" --label fix-main --body "$body"
+else
+  echo "a pull request from $branch exists already"
+fi
 
 # A pull request opened with the workflow's own token starts no checks. A run of ci.yml that this token dispatches does start, and
 # its checks report on the head of the branch, which is the pull request's head: the ten required checks are all jobs of ci.yml.
-if ! gh workflow run ci.yml --ref "$branch"; then
-  echo "::warning::ci.yml could not be run on $branch: close the pull request and reopen it to start its checks"
+# Without a run on the branch the pull request waits for checks that never come, so that is a failure of this run and not a warning.
+if [ "$(gh run list --workflow ci.yml --branch "$branch" --limit 1 --json databaseId --jq length)" = 0 ]; then
+  gh workflow run ci.yml --ref "$branch" || {
+    echo "::error::ci.yml could not be run on $branch: the pull request has no checks. Close it and reopen it to start them." >&2
+    exit 1
+  }
+else
+  echo "ci.yml has run on $branch already"
 fi

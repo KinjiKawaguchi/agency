@@ -40,6 +40,8 @@ jobs:
 
   snapshot:
     needs: resolve
+    # A hand run from another branch would push that branch's commits with the snapshot: only main keeps it.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
