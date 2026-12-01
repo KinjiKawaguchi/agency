@@ -262,6 +262,7 @@ fn a_route_is_in_the_group_of_its_template_and_a_call_in_the_group_of_its_first_
         ("GET /api/orgs/{org}/teams/{team}/budget", "usage"),
         ("GET /api/orgs/{org}/evaluation", "evaluation"),
         ("GET /api/orgs/{org}/effort", "evaluation"),
+        ("GET /api/orgs/{org}/progress", "evaluation"),
         ("GET /api/orgs/{org}/outcomes", "outcomes"),
         ("POST /api/orgs/{org}/outcomes/observations", "outcomes"),
         ("GET /api/devices", "devices"),

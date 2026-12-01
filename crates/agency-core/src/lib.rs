@@ -59,6 +59,7 @@ pub mod peer_features;
 pub mod pending_root;
 pub mod ports;
 pub mod priorities;
+pub mod progress;
 pub mod push;
 mod push_devices;
 mod push_events;
