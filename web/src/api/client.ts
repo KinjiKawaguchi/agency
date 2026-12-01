@@ -61,6 +61,16 @@ export function forLog(text: string): string {
 /** What the node's 403 says when the write token is missing or wrong (it starts again with a new one), as against a refusal of the viewer. */
 export const STALE_TOKEN = 'write token'
 
+/** What the node's 401 says for a sign-in made with a key the provider does not publish (docs/protocol.md, "Who is let in"); it dropped the Access cookie with it, so signing in again makes one it can check. */
+export const SIGN_IN_AGAIN = 'sign in again: this sign-in was made with a key the provider does not publish'
+
+/** Whether an answer is the node's request to sign in again. */
+async function asksToSignInAgain(response: Response): Promise<boolean> {
+  if (response.status !== 401) return false
+  const body: unknown = await response.clone().json().catch(() => undefined)
+  return typeof body === 'object' && body !== null && (body as { error?: unknown }).error === SIGN_IN_AGAIN
+}
+
 /** The node puts a token for this page in its served index.html; every write sends it back. */
 function readToken(): string {
   return document.querySelector('meta[name="agency-token"]')?.getAttribute('content') ?? '' /* stand-in-ok(device): the write token the node put in this page, not a value the node answers with */
@@ -138,6 +148,10 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
       response = await send(request)
     } catch (cause) {
       if (wasCancelled(cause, request) || !looksLikeExpiredSignIn({ hostname: page.hostname() }, page.isOnline()) || !(await isSignInGone())) throw cause
+      tell('expired')
+      throw new SignInExpiredError()
+    }
+    if (await asksToSignInAgain(response)) {
       tell('expired')
       throw new SignInExpiredError()
     }
