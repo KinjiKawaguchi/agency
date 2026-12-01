@@ -244,11 +244,12 @@ test('on a phone the orgs are one list: each in turn, no lines, nothing wider th
   }
 })
 
-test('an org that cannot be read is said in its place, and the others are drawn', async ({ page, request }) => {
+test('an org whose chart of people is not given to the viewer is drawn as its departments and teams, and the others as the chart of people', async ({ page, request }) => {
   await resetNode(request, { chart: 'partial', moreOrgs: true })
   await page.goto('/org')
   const club = page.getByRole('region', { name: 'Club' })
-  await expect(club.getByRole('alert')).toHaveText('Could not be read')
+  await expect(club.locator('.orgchart')).toHaveCount(1)
+  await expect(club.getByRole('alert')).toHaveCount(0)
   await expect(club.locator('.pc')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Lab' }).locator('.pc')).toHaveCount(1)
   await expect(page.getByRole('region', { name: 'Acme' }).locator('.pc')).toHaveCount(1)
