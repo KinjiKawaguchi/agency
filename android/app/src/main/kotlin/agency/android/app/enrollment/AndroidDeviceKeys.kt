@@ -61,7 +61,7 @@ private class AndroidHardwareKeys : HardwareKeys {
         KeyPolicy(info.securityLevel, info.origin, info.keySize, info.purposes, info.digests.toSet(),
             info.isUserAuthenticationRequired, info.userAuthenticationValidityDurationSeconds,
             info.userAuthenticationType, info.isUserAuthenticationRequirementEnforcedBySecureHardware,
-            info.isUserAuthenticationValidWhileOnBody).requireHardware()
+            info.isUserAuthenticationValidWhileOnBody, info.isInvalidatedByBiometricEnrollment).requireHardware()
         val publicKey = store.getCertificate(alias)?.publicKey as? ECPublicKey ?: throw KeyUnavailable()
         encodedPoint(publicKey)
     }

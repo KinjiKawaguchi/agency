@@ -7,6 +7,7 @@ internal data class KeyPolicy(
     val securityLevel: Int, val origin: Int, val size: Int, val purposes: Int,
     val digests: Set<String>, val authenticationRequired: Boolean, val authenticationSeconds: Int,
     val authenticationTypes: Int, val authenticationInHardware: Boolean, val onBody: Boolean,
+    val invalidatedByBiometricEnrollment: Boolean,
 ) {
     fun requireHardware() {
         val hardware = securityLevel in setOf(KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT,
@@ -15,7 +16,8 @@ internal data class KeyPolicy(
             purposes == KeyProperties.PURPOSE_SIGN && digests == setOf(KeyProperties.DIGEST_SHA256)
         // KeyStore2 reports an absent timeout as zero; the legacy representation is -1.
         val perUse = authenticationRequired && authenticationSeconds in setOf(-1, 0) &&
-            authenticationTypes == KeyProperties.AUTH_BIOMETRIC_STRONG && authenticationInHardware && !onBody
+            authenticationTypes == KeyProperties.AUTH_BIOMETRIC_STRONG && authenticationInHardware && !onBody &&
+            invalidatedByBiometricEnrollment
         if (!hardware || !signingKey || !perUse) throw KeyUnavailable()
     }
 }

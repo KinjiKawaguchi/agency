@@ -6,7 +6,7 @@ import org.junit.Test
 
 class KeyCustodyTest {
     private val hardware = KeyPolicy(SECURITY_LEVEL_TRUSTED_ENVIRONMENT, ORIGIN_GENERATED, 256,
-        PURPOSE_SIGN, setOf(DIGEST_SHA256), true, 0, AUTH_BIOMETRIC_STRONG, true, false)
+        PURPOSE_SIGN, setOf(DIGEST_SHA256), true, 0, AUTH_BIOMETRIC_STRONG, true, false, true)
 
     @Test fun acceptsExplicitHardwareLevelsWithAuthenticationForEveryUse() {
         for (level in listOf(SECURITY_LEVEL_TRUSTED_ENVIRONMENT, SECURITY_LEVEL_STRONGBOX, SECURITY_LEVEL_UNKNOWN_SECURE)) {
@@ -34,5 +34,11 @@ class KeyCustodyTest {
             hardware.copy(purposes = PURPOSE_SIGN or PURPOSE_VERIFY), hardware.copy(purposes = 0),
             hardware.copy(digests = setOf(DIGEST_SHA256, DIGEST_NONE)), hardware.copy(digests = emptySet()))
         policies.forEach { assertThrows(KeyUnavailable::class.java, it::requireHardware) }
+    }
+
+    @Test fun refusesKeysThatSurviveBiometricEnrollment() {
+        assertThrows(KeyUnavailable::class.java) {
+            hardware.copy(invalidatedByBiometricEnrollment = false).requireHardware()
+        }
     }
 }
