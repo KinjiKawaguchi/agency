@@ -79,6 +79,9 @@ struct DecideBox: View {
             Text(hasOptions ? Ja.InboxItem.commentLabel(from: item.drafterName) : Ja.InboxItem.replyLabel)
                 .font(.footnote).foregroundStyle(.secondary).wrapping()
             note
+            if controls.overLimit > 0 {
+                Text(Ja.InboxItem.commentOverLimit(controls.overLimit)).font(.footnote).foregroundStyle(Theme.danger).wrapping()
+            }
             if !isDeviceReady && isDeviceChecked {
                 Label(Ja.Device.heading, systemImage: "iphone.badge.exclamationmark").font(.footnote).foregroundStyle(Theme.warning).wrapping()
             }
