@@ -24,4 +24,4 @@ const ORG_ROUTE = /^\/api\/orgs\/[^/]+$/
 
 /** The routes that are the owner's: a hosted member has no owner action, and no read beyond their seat. */
 export const isRefusedToGuest = (pathname: string): boolean =>
-  ORG_ROUTE.test(pathname) || isOwnerRoute(pathname) || pathname === '/api/push/tokens' || pathname.startsWith('/api/push/tokens/')
+  ORG_ROUTE.test(pathname) || isOwnerRoute(pathname)

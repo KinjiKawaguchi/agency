@@ -2,7 +2,6 @@
 // (through `vite/mock-node-plugin.ts`) and the component tests (through an injected `fetch`).
 import { metricsAnswer, type MetricsVariant } from './metrics'
 import type { KeptSample } from './telemetry'
-import { idOf } from './webPush'
 import type { ClaimState } from '../claim/provisional'
 import { createMockClaim, type MockClaimOptions } from './claim'
 import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, Message, MessageResult, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource } from '../api/clientApi.ts'
@@ -108,8 +107,6 @@ type MockNodeOptions = FeatureOptions & {
   metricsWithoutHourBuckets?: boolean | readonly string[]
   /** A claim link the node has made for one seat (agency#201): the code, and how a redeem of it ends. Without it the claim routes answer 404. */
   claim?: MockClaimOptions
-  /** Makes `POST /api/push/tokens` answer this status, as a node that does not serve it yet (404) or is failing. */
-  pushTokensFailWith?: number
   /** Makes only the decision log calls fail with this status. */
   decisionLogFailsWith?: number
   /** Makes the team's node refuse every decision for this reason (HTTP 409). */
@@ -153,7 +150,6 @@ const aboutOf = (listed: readonly string[]): About => ({
 })
 
 const DEVICES_PATH = '/api/devices'
-const PUSH_TOKENS_PATH = '/api/push/tokens'
 
 const teamKey = (org: string, team: string): string => `${org}/${team}`
 
@@ -169,7 +165,6 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   let writeToken = MOCK_TOKEN
   let accepted: readonly Signed<Envelope>[] = []
   let sentMessages: readonly Signed<Message>[] = []
-  let pushTokenEntries: ReadonlyArray<PushToken> = []
   let log: readonly DecisionEntry[] = options.earlierDecisions === false || options.guest !== undefined ? [] : earlierDecisions(now)
 
   let recoveries: Readonly<Record<string, StartedRecovery>> = options.recoveries ?? {}
@@ -306,21 +301,6 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     const without = options.metricsWithoutHourBuckets
     return json(metricsAnswer(now, days, options.metrics, (group) => asked && without !== true && !(Array.isArray(without) && without.includes(group))))
   }
-  /** The owner's write: the page's token and JSON, a lowercase-hex token, its environment, and a label. Idempotent per token. */
-  const registerPushToken = async (request: Request): Promise<Response> => {
-    if (options.pushTokensFailWith !== undefined) return failure(options.pushTokensFailWith, 'The node does not take push tokens.')
-    const write = await readWrite(request)
-    if (write instanceof Response) return write
-    const { token, environment, label, device } = (write.body ?? {}) as Record<string, unknown>
-    if (typeof token !== 'string' || !/^[0-9a-f]{32,200}$/.test(token)) return failure(400, 'The token is hex of 32 to 200 characters.')
-    if (environment !== 'sandbox' && environment !== 'production') return failure(400, 'The environment is sandbox or production.')
-    if (typeof label !== 'string' || label.trim() === '') return failure(400, 'The label is missing.')
-    // As for a subscription: a node without `pushDevice` refuses a field it does not know, and one with it takes `device` only for a current device.
-    if (device !== undefined && (typeof device !== 'string' || options.pushDevice !== true || !devices.deviceIds().has(device))) return failure(400, options.pushDevice === true ? 'That is not a device of this account.' : 'Unknown field `device`.')
-    pushTokenEntries = [...pushTokenEntries.filter((one) => one.token !== token), { id: idOf(token), token, environment, label, registeredAt: now.toISOString(), events: ['request'], ...(typeof device === 'string' ? { device } : {}) }]
-    return json({})
-  }
-
   /** What the features keep of a device goes when the device does: they say so here. */
   const deviceRemovedListeners: Array<() => void> = []
 
@@ -343,7 +323,6 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
         const body = (write.body as { body?: { op?: string } } | null)?.body
         if (options.pushDevice === true && body?.op === 'remove') {
           for (const listener of deviceRemovedListeners) listener()
-          pushTokenEntries = pushTokenEntries.filter((one) => one.device === undefined || devices.deviceIds().has(one.device))
         }
       }
       return refusal === undefined ? json({ outcome: 'applied' }) : failure(refusal.status, refusal.message)
@@ -371,16 +350,6 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     }
     const claimed = claim.handle(request, url, () => readWrite(request))
     if (claimed !== undefined) return claimed
-    if (url.pathname === PUSH_TOKENS_PATH && request.method === 'POST') return registerPushToken(request)
-    if (url.pathname === PUSH_TOKENS_PATH && request.method === 'GET') return json({ tokens: pushTokenEntries.map((one) => ({ ...one, token: one.token.slice(-8) })) })
-    const tokenRemoval = /^\/api\/push\/tokens\/([^/]+)$/.exec(url.pathname)
-    if (tokenRemoval !== null && request.method === 'DELETE') {
-      const write = await readWrite(request)
-      if (write instanceof Response) return write
-      const named = decodeURIComponent(tokenRemoval[1] ?? '')
-      pushTokenEntries = pushTokenEntries.filter((one) => one.id !== named && one.token !== named)
-      return new Response(null, { status: 204 })
-    }
     if (url.pathname.startsWith(DEVICES_PATH)) return handleDevices(request, url)
     const messagesMatch = MESSAGES_PATH.exec(url.pathname)
     if (messagesMatch !== null && request.method === 'POST' && options.conversations === true) return sendMessage(request, decodeURIComponent(messagesMatch[1] ?? ''), decodeURIComponent(messagesMatch[2] ?? ''))
@@ -408,8 +377,8 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     decisions: () => received,
     envelopes: () => accepted,
     messages: () => sentMessages,
-    pushTokens: () => pushTokenEntries.map(({ token, environment, label }) => ({ token, environment, label })),
-    pushTokenEntries: () => pushTokenEntries,
+    pushTokens: features.api.pushTokens,
+    pushTokenEntries: features.api.pushTokenEntries,
     pushSubscriptions: features.api.pushSubscriptions,
     telemetry: features.api.telemetry,
     recordPushDelivery: features.api.recordPushDelivery,

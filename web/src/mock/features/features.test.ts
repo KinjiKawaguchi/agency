@@ -194,6 +194,61 @@ describe('the push features of the mock node', () => {
   })
 })
 
+describe('the push tokens of the mock node', () => {
+  const TOKEN = 'ab'.repeat(32)
+  /** A call to the feature started for a node with these options; `devices` are the ones the account has. */
+  const start = (options: FeatureOptions, body: unknown = undefined, devices: Set<string> = new Set()) => {
+    const removed: Array<() => void> = []
+    const given: FeatureContext = { ...context, readWrite: async () => ({ body }), deviceIds: () => devices, onDeviceRemoved: (listener) => void removed.push(listener) }
+    const node = startFeatures(options, given)
+    const call = (method: string, path: string, withBody: unknown = body) => {
+      given.readWrite = async () => ({ body: withBody })
+      return node.answer(new Request(`http://mock.local${path}`, { method }), new URL(`http://mock.local${path}`))
+    }
+    return { node, call, removed, devices }
+  }
+  const registration = (extra: Record<string, unknown> = {}) => ({ token: TOKEN, environment: 'production', label: 'Alice’s iPhone', ...extra })
+
+  it('takes a registration that is well formed, keeps one for each token, and lists each by the last 8 characters of its token', async () => {
+    const { call, node } = start({})
+    expect((await call('POST', '/api/push/tokens', registration()))?.status).toBe(200)
+    expect((await call('POST', '/api/push/tokens', registration({ label: 'Renamed' })))?.status).toBe(200)
+    expect(((await (await call('GET', '/api/push/tokens'))?.json()) as { tokens: Array<{ token: string; label: string }> }).tokens).toEqual([expect.objectContaining({ token: TOKEN.slice(-8), label: 'Renamed' })])
+    expect((node.api as { pushTokens: () => unknown[] }).pushTokens()).toEqual([{ token: TOKEN, environment: 'production', label: 'Renamed' }])
+  })
+
+  it('refuses a token that is not hex, an environment it does not know and a label that is empty', async () => {
+    const { call } = start({})
+    expect((await call('POST', '/api/push/tokens', registration({ token: 'xyz' })))?.status).toBe(400)
+    expect((await call('POST', '/api/push/tokens', registration({ environment: 'staging' })))?.status).toBe(400)
+    expect((await call('POST', '/api/push/tokens', registration({ label: ' ' })))?.status).toBe(400)
+  })
+
+  it('answers the status it is asked to for a registration, as a node that does not take tokens or is failing', async () => {
+    expect((await start({ pushTokensFailWith: 404 }).call('POST', '/api/push/tokens', registration()))?.status).toBe(404)
+  })
+
+  it('takes a device only for a node with pushDevice and a device the account has, and drops what names a removed one', async () => {
+    expect((await start({}, undefined, new Set(['d-1'])).call('POST', '/api/push/tokens', registration({ device: 'd-1' })))?.status).toBe(400)
+    expect((await start({ pushDevice: true }, undefined, new Set(['d-1'])).call('POST', '/api/push/tokens', registration({ device: 'd-2' })))?.status).toBe(400)
+    const tied = start({ pushDevice: true }, undefined, new Set(['d-1']))
+    expect((await tied.call('POST', '/api/push/tokens', registration({ device: 'd-1' })))?.status).toBe(200)
+    expect((await tied.call('POST', '/api/push/tokens', registration({ token: 'cd'.repeat(32), label: 'Old iPad' })))?.status).toBe(200)
+    tied.devices.delete('d-1')
+    for (const listener of tied.removed) listener()
+    expect((tied.node.api as { pushTokens: () => Array<{ label: string }> }).pushTokens().map((one) => one.label)).toEqual(['Old iPad'])
+    expect(start({}).removed).toHaveLength(0)
+  })
+
+  it('removes a token by its id or by the token, and answers 204', async () => {
+    const { call, node } = start({})
+    await call('POST', '/api/push/tokens', registration())
+    const id = ((node.api as { pushTokenEntries: () => Array<{ id: string }> }).pushTokenEntries()[0] as { id: string }).id
+    expect((await call('DELETE', `/api/push/tokens/${id}`))?.status).toBe(204)
+    expect((node.api as { pushTokens: () => unknown[] }).pushTokens()).toEqual([])
+  })
+})
+
 /** What one entry in a list is enough for: a feature the mock node has never heard of, added as a single entry to a list of its own. */
 describe('a feature that is added as one entry', () => {
   interface LampOptions {
