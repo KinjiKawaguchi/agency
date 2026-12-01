@@ -17,14 +17,7 @@ async fn a_line_the_node_would_have_printed_goes_to_the_log_file_with_the_nodes_
         "a node that has nothing to say creates no log"
     );
 
-    let malformed = AccessConfig {
-        public_host: "not a host".into(),
-        team_domain: "x".into(),
-        audience: "y".into(),
-        owner_email: "alice@example.com".into(),
-        app_id: None,
-        allow_scheme_sign_in: false,
-    };
+    let malformed = AccessConfig::new("not a host", "x", "y", "alice@example.com");
     running
         .node
         .update_config(|config| config.access = Some(malformed))

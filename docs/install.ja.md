@@ -281,15 +281,16 @@ Cloudflare Zero Trust で、`agency.example.com` のセルフホスト型 Access
 
 ### Access を通さないパス
 
-次の三つのパスは、Access のサインインなしでノードに届く必要があります。
-それぞれのパスについて、アクションが Bypass の Access アプリケーション（またはポリシー）を追加します。
+次の四つのパスは、Access のサインインなしでノードに届く必要があります。
+それぞれのパスについて、そのパスだけを指定して、アクションが Bypass の Access アプリケーション（またはポリシー）を追加します。
 
 - `agency.example.com/fed/*`：連合のルートです。ほかのノードは Access にサインインできないので、ノードは代わりに署名を検証します（[protocol.md](protocol.md) の「Federation routes」を参照）。
 - `agency.example.com/.well-known/apple-app-site-association`：iPhone アプリのサインインのために、Apple のサーバーがサインインなしで取得します。下の `appId` を設定するときだけ必要です。
-- `agency.example.com/app/redeem`：Apple のアプリが、サインインで受け取ったコードを Access のトークンに引き換えます。この時点のアプリは Access にサインインしていません（求めているのがそのトークンだからです）。ノードが受け付けるのは、サインインが作ったコードと、アプリだけが持つ検証値の組だけです。コードは 1 回しか使えず、1 分で切れ、クライアントのアドレスごとに 1 分あたり数回しか試せません。下の `appId` を設定するときだけ必要です。
+- `agency.example.com/.well-known/assetlinks.json`：Android アプリのサインインのために、Google の検証の仕組みがサインインなしで取得します。下の `androidApp` を設定するときだけ必要です。
+- `agency.example.com/app/redeem`：アプリが、サインインで受け取ったコードを Access のトークンに引き換えます。この時点のアプリは Access にサインインしていません（求めているのがそのトークンだからです）。ノードが受け付けるのは、サインインが作ったコードと、アプリだけが持つ検証値の組だけです。コードは 1 回しか使えず、1 分で切れ、クライアントのアドレスごとに 1 分あたり数回しか試せません。下の `appId` か `androidApp` を設定するときだけ必要です。
 
-これ以外のパスは Bypass にしないでください。
-外から届いたリクエストのうち、ほかのパスへのものは、正しい Access トークンがなければノードが拒否します。
+Bypass にするのは、それぞれのパスそのものだけです。`/.well-known/*` のような広い指定にはせず、これ以外のパスも Bypass にしないでください。
+外から届いたリクエストのうち、ほかのパスへのものは、`/.well-known/` の下のほかのパスも含めて、正しい Access トークンがなければノードが拒否します。
 
 ### access の設定
 
@@ -308,6 +309,7 @@ Cloudflare Zero Trust で、`agency.example.com` のセルフホスト型 Access
 - このノードがつなぐ、ノードを持たないメンバーが見て答えられるのは、このノードで動くチームのリクエストだけです。別のノードで動くチームのリクエストは、そのメンバーには表示されません。
 - `access` を設定すると、ノードの Mac 上の `http://127.0.0.1:4400/` は読むためだけのものになります。決定や、署名に使うブラウザやアプリの追加は、その Mac の上でも Access にサインインして `https://agency.example.com/` から行います。同じ Mac のほかのプログラムが、あなたとして書き込めないようにするためです。
 - iPhone アプリが Web ビューの外で Access にサインインできるようにするには、`"appId": "ABCDE12345.com.example.agency"`（`<チーム ID>.<バンドル ID>`）を追加し、上の二つ目の Bypass も設定します。`appId` だけでサインインできるのは、アプリのビルドの関連ドメインに入っているホスト名だけです。そのときアプリは、ノード自身のホスト名のユニバーサルリンクでサインインし、それを受け取れるのは、関連付けファイルが名指しするアプリだけです。自分でアプリをビルドするなら、ホスト名を `AGENCY_ASSOCIATED_HOST` に入れ、`allowSchemeSignIn` は無効のままにします。これが安全な方法です。関連ドメインを自分では決められないビルドのアプリを使うなら、ホスト名はその中にありません。その場合は、`access` の中の `appId` の隣に `"allowSchemeSignIn": true` を設定するか（既定は無効で、`appId` がなければ効きません）、アプリからはそのノードにサインインしないでください（ノードのアドレスのページはブラウザで使え、通知も届きます）。スキームのコールバックは、サインインを始めたアプリに届きます。それがどのアプリでも同じです。サインインするすべての iPhone や Mac の、すべてのアプリが信頼できる場合にだけ、有効にしてください。詳しくは [apple.md](apple.md) を参照してください。
+- Android アプリがサインインできるようにするには、`access` に `"androidApp": { "package": "com.example.agency", "certFingerprints": ["AB:CD:…"] }` を追加し、上の `assetlinks.json` と `/app/redeem` の Bypass も設定します。`package` はアプリのアプリケーション ID です。`certFingerprints` には、アプリの署名に使う証明書の SHA-256 フィンガープリントを、Play Console の「アプリの完全性」に表示される形で並べます。アプリ署名鍵のものと、Play 以外から入れたビルドも使うならアップロード鍵のものです。数は 1 から 8 で、それぞれ大文字の 16 進数 2 桁を `:` でつないだ 32 組です。ノードはこれを `/.well-known/assetlinks.json` で返し、Android はあなたのホスト名のサインインのリンクを、そのアプリでだけ開きます。設定がないと、リンクはアプリでなくブラウザで開き、アプリはサインインできません。これより前のリリースは、`access` に `androidApp` がある `config.json` を断ります。そのリリースに戻す前に、この設定を消します。
 - 新しいリクエスト、追加を待つブラウザやアプリ、拒否された決定を iPhone に通知するには、アプリの APNs キーを指定した `push` の設定を追加します。書き方は README にあります。タイトルやラベルを Apple に送りたくないときは、`push` に `"hideTitles": true` を加えます。
 - ブラウザにも通知するには（Android、Windows、Linux、macOS の Chrome、Edge、Firefox、Mac の Safari、インストールしたアプリ。iPhone のブラウザは対象外で、iPhone には専用のアプリがあります）、`config.json` に `"webPush": {}` を加えて再起動します。ノードがデータディレクトリに自分の鍵（`web-push-vapid.key`。アカウント鍵と同じように人に見せないでください）を作り、「設定」の「通知とウィジェット」に、ブラウザごとに通知を入れるボタンが出ます。通知は、そのブラウザのプッシュサービス（Google、Mozilla、Apple、Microsoft）を通り、ブラウザ宛てに暗号化されます。`"subject"` は、そのプッシュサービスの運営者にノードの運営者への連絡先を伝えます。既定では、`access` に公開ホスト名があるときは `https://<publicHost>`、`access` がないときはノード自身のアドレスです。Google、Mozilla、Apple、Microsoft はこれを読めるので、どのノードかが伝わります。ノードをこれより特定させたくないときは、`"subject": "mailto:push@example.com"` や `"subject": "https://example.com/contact"` のような連絡先を指定します。空の値、空白、`mailto:` でも `https://` でも始まらない値は設定の検査が拒否します。`access` がないとき、Apple のプッシュサービスはノード自身の `http` のアドレスを受け付けないので、`mailto:` の連絡先を指定してください。`"extraHosts"`（許すプッシュサービスを増やす）は任意です。タイトルやラベルをどのサービスにも送りたくないときは（Apple にも）、`config.json` の一番上に `"hideTitles": true` を加えます。iPhone への通知でも隠れます。
 
@@ -856,8 +858,9 @@ agency logs --json | jq 'select(.event == "push")'   # ファイルにあるま�
 | ノードが起動せず、`access.<フィールド> …` または `oidc.<フィールド> …` と言う | その設定のそのフィールドが正しくありません。`config.json` で直します。 |
 | ノードが起動せず、`access and oidc are both set …` と言う | どちらか一方だけを残します。 |
 | `agency: the access appId is malformed (…)` | `appId` を直します。`access` のほかの部分は有効ですが、アプリのサインインは使えません。 |
+| `agency: the access androidApp is malformed (…)` | `androidApp` を直します。アプリケーション ID と、Play Console の書き方のフィンガープリントを 1 から 8 個です。`access` のほかの部分は有効ですが、Android アプリのサインインは使えず、`/.well-known/assetlinks.json` は 404 を返します。 |
 | アプリのサインインのシートに `this node signs the app in only through the universal link of its own host; the custom scheme is off (access.allowSchemeSignIn)` と出て、ノードが `via=scheme` に `400` を返した | ノードのホスト名が、アプリのビルドの関連ドメインに入っていないため、アプリがカスタムスキームを求め、ノードが既定で断っています。自分でアプリをビルドするなら、ビルドの `AGENCY_ASSOCIATED_HOST` にそのホスト名を入れます。そうでなければ、`access` の中の `appId` の隣に `"allowSchemeSignIn": true` を設定します（危険は、設定を説明している箇所で確認してください）。 |
-| `agency: refused an Access request (no Access token)` | Access のサインインがないリクエストが Cloudflare から届きました。Bypass が二つのパス以外にも及んでいるか、ホスト名の前に Access がありません。 |
+| `agency: refused an Access request (no Access token)` | Access のサインインがないリクエストが Cloudflare から届きました。Bypass が上のパス以外にも及んでいるか、ホスト名の前に Access がありません。 |
 | `agency: refused an Access request (wrong audience)` | `audience` がアプリケーションの AUD タグと違います。 |
 | `agency: refused an Access request (wrong issuer)` | `teamDomain` が自分のチームドメインと違います。 |
 | `agency: refused an Access request (expired)` または `(not valid yet)` | サインインの期限が切れたか、このマシンの時計がずれています。 |

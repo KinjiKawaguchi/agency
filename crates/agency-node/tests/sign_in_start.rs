@@ -24,14 +24,12 @@ fn oidc() -> OidcConfig {
 }
 
 fn access() -> AccessConfig {
-    AccessConfig {
-        public_host: "agency.example.com".into(),
-        team_domain: "acme.cloudflareaccess.com".into(),
-        audience: "a".repeat(64),
-        owner_email: "alice@example.com".into(),
-        app_id: None,
-        allow_scheme_sign_in: false,
-    }
+    AccessConfig::new(
+        "agency.example.com",
+        "acme.cloudflareaccess.com",
+        "a".repeat(64),
+        "alice@example.com",
+    )
 }
 
 /// Opens a node with the configuration `edit` makes, and says why it did not start, if it did not.

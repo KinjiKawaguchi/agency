@@ -1,12 +1,13 @@
-//! Signing in to Access outside the Apple apps' web view (docs/protocol.md, "App sign-in"). The app opens
-//! `/app/handoff?state=<s>&challenge=<c>&via=<link|scheme>` in a system browser session, where passkeys
-//! work; Access signs the owner in and the node answers with a redirect to one of two fixed callbacks, with
-//! a single-use `code` and the app's `state` in the fragment: no token. The app then redeems the code with
-//! the verifier whose SHA-256 is `challenge` (`POST /app/redeem`), and only then gets the Access JWT. A
-//! callback that someone else read is useless without the verifier, which never left the app.
+//! Signing in a native app to Access in a system browser session (docs/protocol.md, "App sign-in"). The app
+//! opens `/app/handoff?state=<s>&challenge=<c>&via=<link|scheme>`, where passkeys work; Access signs the owner
+//! in and the node answers with a redirect to one of two fixed callbacks, with a single-use `code` and the
+//! app's `state` in the fragment: no token. The app then redeems the code with the verifier whose SHA-256 is
+//! `challenge` (`POST /app/redeem`), and only then gets the Access JWT. A callback that someone else read is
+//! useless without the verifier, which never left the app.
 //!
-//! Nothing here is logged: the request URL holds only `state`, `challenge` and `via`, the callback holds
-//! a code that is worth nothing alone, and the token appears only in the answer to the redeem.
+//! Nothing here is logged: the request URL holds only `state`, `challenge` and `via`, the callback holds a
+//! code that is worth nothing alone, and the token appears only in the answer to the redeem.
+use crate::app_links::{android_app, app_id};
 use crate::attempts::Attempts;
 use crate::client_api::{
     header_text, is_owner, is_same_secret, page_response, refuse, Admitted, ClientApi, Shared,
@@ -30,7 +31,6 @@ use std::sync::Mutex;
 pub const HANDOFF_PATH: &str = "/app/handoff";
 pub const CALLBACK_PATH: &str = "/app/callback";
 pub const REDEEM_PATH: &str = "/app/redeem";
-pub const ASSOCIATION_PATH: &str = "/.well-known/apple-app-site-association";
 /// The scheme of the callback for a host the app has no universal link for. It carries no secret alone.
 pub const CALLBACK_SCHEME: &str = "agency-signin";
 /// The header Access sends the verified JWT in.
@@ -45,30 +45,19 @@ const MOST_PENDING: usize = 64;
 const REDEEMS_PER_MINUTE: usize = 20;
 /// Why `via=scheme` is refused: the answer a browser session shows the person who sees it.
 const SCHEME_REFUSED: &str = "this node signs the app in only through the universal link of its own host; the custom scheme is off (access.allowSchemeSignIn)";
+/// Why the state-only form is refused on a node that names no Apple app, the only one that sent it.
+const LEGACY_REFUSED: &str = "this node names no Apple app (access.appId)";
+const BAD_QUERY: &str =
+    "the query must be state, challenge (43 base64url characters each) and via (link or scheme)";
 const CALLBACK_PAGE: &str =
     "<!doctype html><meta charset=\"utf-8\"><title>Agency</title><p>Return to the Agency app.</p>";
 
-/// The app identifier, `<team id>.<bundle id>`: ten uppercase letters or digits, a dot, and a bundle
-/// id of letters, digits, dots, and hyphens. A malformed value counts as none.
-pub fn app_id(config: &AccessConfig) -> Option<&str> {
-    let id = config.app_id.as_deref()?;
-    let (team, bundle) = id.split_once('.')?;
-    let is_team = team.len() == 10
-        && team
-            .bytes()
-            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit());
-    let is_bundle = (1..=155).contains(&bundle.len())
-        && bundle
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
-        && !bundle.starts_with('.')
-        && !bundle.ends_with('.');
-    (is_team && is_bundle).then_some(id)
-}
-
-fn configured_app(api: &ClientApi) -> Option<(&AccessConfig, &str)> {
+/// The access setting, when it names an app to hand the session to: an Apple app or an Android app. Without
+/// one there is no handoff and no redeem.
+fn enabled(api: &ClientApi) -> Option<&AccessConfig> {
     let config = api.access.as_ref()?.provider().access_config()?;
-    Some((config, app_id(config)?))
+    let is_on = app_id(config).is_some() || android_app(config).is_some();
+    is_on.then_some(config)
 }
 
 fn is_secret(text: &str) -> bool {
@@ -78,7 +67,8 @@ fn is_secret(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// Where the callback goes: the universal link on the node's own host, or the app's custom scheme.
+/// Where the callback goes: the App Link or universal link on the node's own host, or the Apple app's custom
+/// scheme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Via {
     Link,
@@ -99,6 +89,25 @@ fn query_of(uri: &Uri) -> Option<(&str, &str, Via)> {
     };
     let is_exact = parts.next().is_none() && is_secret(state) && is_secret(challenge);
     is_exact.then_some((state, challenge, via))
+}
+
+/// Why the node does not take this way in, when it does not. The link is on wherever the handoff is (an app
+/// is named for it); the scheme is the Apple app's, and needs `allowSchemeSignIn` as well.
+fn refusal_of(config: &AccessConfig, via: Via) -> Option<&'static str> {
+    let is_scheme_off =
+        via == Via::Scheme && !(app_id(config).is_some() && config.allow_scheme_sign_in);
+    is_scheme_off.then_some(SCHEME_REFUSED)
+}
+
+/// Where the callback with `code` goes. It is built only from the configured public host or the fixed scheme.
+fn callback_of(config: &AccessConfig, via: Via, code: &str, state: &str) -> String {
+    match via {
+        Via::Link => format!(
+            "https://{}{CALLBACK_PATH}#code={code}&state={state}",
+            config.public_host
+        ),
+        Via::Scheme => format!("{CALLBACK_SCHEME}://callback#code={code}&state={state}"),
+    }
 }
 
 /// The form of the handoff before the code exchange: the query is exactly `state=<43>`. It is answered as
@@ -183,16 +192,15 @@ impl Codes {
     }
 }
 
-/// Redirects the owner's verified Access session to one of the app's two fixed callbacks with a single-use
-/// code. The target is built only from the configured public host or the fixed scheme; the request contributes
-/// nothing but `state`, the code's challenge, and which of the two.
+/// Redirects the owner's verified Access session to one of the apps' two fixed callbacks with a single-use
+/// code. The request contributes nothing to the target but `state`, the code's challenge, and which of the two.
 pub(crate) async fn handoff(
     State(api): Shared,
     Extension(admitted): Extension<Admitted>,
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
-    let Some((config, _)) = configured_app(&api) else {
+    let Some(config) = enabled(&api) else {
         return refuse(StatusCode::NOT_FOUND, "no such route");
     };
     let Admitted::Access(identity) = admitted else {
@@ -208,18 +216,15 @@ pub(crate) async fn handoff(
     // The two forms exclude each other: the old one is exactly `state=<43>`, which has no `&`.
     let legacy = legacy_state_of(&uri);
     if exchange.is_none() && legacy.is_none() {
-        return refuse(
-            StatusCode::BAD_REQUEST,
-            "the query must be state, challenge (43 base64url characters each) and via (link or scheme)",
-        );
+        return refuse(StatusCode::BAD_REQUEST, BAD_QUERY);
     }
     let Some(token) = header_text(&headers, ACCESS_HEADER) else {
         return refuse(StatusCode::FORBIDDEN, "no Access token");
     };
     let location = match (exchange, legacy) {
         (Some((state, challenge, via)), _) => {
-            if via == Via::Scheme && !config.allow_scheme_sign_in {
-                return refuse(StatusCode::BAD_REQUEST, SCHEME_REFUSED);
+            if let Some(refusal) = refusal_of(config, via) {
+                return refuse(StatusCode::BAD_REQUEST, refusal);
             }
             let Some(code) = api.handoff.mint(api.node.now(), token, challenge) else {
                 return refuse(
@@ -227,15 +232,12 @@ pub(crate) async fn handoff(
                     "too many sign-ins are waiting",
                 );
             };
-            match via {
-                Via::Link => format!(
-                    "https://{}{CALLBACK_PATH}#code={code}&state={state}",
-                    config.public_host
-                ),
-                Via::Scheme => format!("{CALLBACK_SCHEME}://callback#code={code}&state={state}"),
-            }
+            callback_of(config, via, &code, state)
         }
         (None, Some(state)) => {
+            if app_id(config).is_none() {
+                return refuse(StatusCode::BAD_REQUEST, LEGACY_REFUSED);
+            }
             // Deprecated: the token travels in the fragment of the universal link. Logged in the node's log, with
             // the node's time, so that it can be told when it was last used; the line holds no URL, no token and
             // no state. The request comes from a browser session, which carries no app version.
@@ -294,7 +296,7 @@ pub(crate) async fn redeem(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if configured_app(&api).is_none() {
+    if enabled(&api).is_none() {
         return refuse(StatusCode::NOT_FOUND, "no such route");
     }
     let client = client_of(peer, &headers);
@@ -325,23 +327,6 @@ pub(crate) async fn redeem(
 /// gets a page with no script that reads nothing from the URL.
 pub(crate) async fn callback() -> Response {
     page_response("text/html; charset=utf-8", Body::from(CALLBACK_PAGE))
-}
-
-/// The association file Apple's servers fetch without signing in. It is fixed JSON from the app
-/// identifier setting; without the setting there is no such file.
-pub(crate) async fn association(State(api): Shared) -> Response {
-    let Some((_, id)) = configured_app(&api) else {
-        return refuse(StatusCode::NOT_FOUND, "no such route");
-    };
-    let body = json!({
-        "applinks": { "details": [{ "appIDs": [id], "components": [{ "/": CALLBACK_PATH }] }] },
-        "webcredentials": { "apps": [id] },
-    });
-    let headers = [
-        (header::CONTENT_TYPE, "application/json"),
-        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-    ];
-    (StatusCode::OK, headers, body.to_string()).into_response()
 }
 
 #[cfg(test)]
