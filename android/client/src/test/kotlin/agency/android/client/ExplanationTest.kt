@@ -108,4 +108,108 @@ class ExplanationTest {
         assertEquals(context, malformed.context)
         assertNull(readExplanation(malformed.explanation, malformed.context))
     }
+
+    // The limits are the node's (`agency_proto::explanation::limits`): at the limit the part is read, one over it the
+    // whole explanation is left out, and the request shows its context.
+    private fun JsonObject.with(name: String, value: JsonElement) = JsonObject(this + (name to value))
+    private fun text(length: Int, unit: String = "a") = JsonPrimitive(unit.repeat(length))
+    private fun background(change: (JsonObject) -> JsonObject) = JsonObject(raw + ("background" to change(raw.getValue("background").jsonObject)))
+    private fun part(index: Int, name: String, value: JsonElement) = changedPart(index) { it.with(name, value) }
+    private fun cells(count: Int, text: String = "x") = JsonArray(List(count) { JsonPrimitive(text) })
+    private fun items(count: Int, item: JsonObject) = JsonArray(List(count) { item })
+
+    @Test fun everyLimitOfTheNodeHoldsAtItsEdge() {
+        val kinds = raw.getValue("parts").jsonArray.map { it.jsonObject.getValue("type").jsonPrimitive.content }
+        assertEquals(listOf("text", "delta", "table", "bars", "checklist", "caution", "source"), kinds)
+        val term = { length: Int, meaning: Int -> buildJsonObject { put("term", "t".repeat(length)); put("meaning", "m".repeat(meaning)) } }
+        val row = { label: Int, from: Int, to: Int -> buildJsonObject {
+            put("label", "l".repeat(label)); put("from", "f".repeat(from)); put("to", "t".repeat(to)) } }
+        val width = raw.getValue("parts").jsonArray[2].jsonObject.getValue("columns").jsonArray.size
+        val limits: List<Pair<String, Pair<Int, (Int) -> JsonObject>>> = listOf(
+            "about" to (1000 to { n -> background { it.with("about", text(n)) } }),
+            "whyNow" to (1000 to { n -> background { it.with("whyNow", text(n)) } }),
+            "ifNobodyDecides" to (1000 to { n -> background { it.with("ifNobodyDecides", text(n)) } }),
+            "terms" to (20 to { n -> background { it.with("terms", items(n, term(1, 1))) } }),
+            "term" to (80 to { n -> background { it.with("terms", items(1, term(n, 1))) } }),
+            "meaning" to (300 to { n -> background { it.with("terms", items(1, term(1, n))) } }),
+            "parts" to (20 to { n -> JsonObject(raw + ("parts" to items(n, buildJsonObject { put("type", "caution"); put("text", "c") }))) }),
+            "title" to (100 to { n -> part(0, "title", text(n)) }),
+            "text" to (2000 to { n -> part(0, "text", text(n)) }),
+            "caution" to (1000 to { n -> part(5, "text", text(n)) }),
+            "source" to (300 to { n -> part(6, "text", text(n)) }),
+            "delta rows" to (12 to { n -> part(1, "rows", items(n, row(1, 1, 1))) }),
+            "delta label" to (100 to { n -> part(1, "rows", items(1, row(n, 1, 1))) }),
+            "delta from" to (60 to { n -> part(1, "rows", items(1, row(1, n, 1))) }),
+            "delta to" to (60 to { n -> part(1, "rows", items(1, row(1, 1, n))) }),
+            "table columns" to (6 to { n -> changedPart(2) { it.with("columns", cells(n)).with("rows", JsonArray(listOf(cells(n)))).with("recommended", JsonPrimitive(1)) } }),
+            "table rows" to (30 to { n -> part(2, "rows", JsonArray(List(n) { cells(width) })) }),
+            "table header cell" to (120 to { n -> part(2, "columns", JsonArray(listOf(JsonPrimitive("n".repeat(n))) + cells(width - 1))) }),
+            "table cell" to (120 to { n -> part(2, "rows", JsonArray(listOf(JsonArray(listOf(JsonPrimitive("c".repeat(n))) + cells(width - 1))))) }),
+            "bars items" to (20 to { n -> part(3, "items", items(n, buildJsonObject { put("label", "b"); put("value", 1) })) }),
+            "bars label" to (60 to { n -> part(3, "items", items(1, buildJsonObject { put("label", "b".repeat(n)); put("value", 1) })) }),
+            "bars unit" to (12 to { n -> part(3, "unit", text(n)) }),
+            "checklist items" to (30 to { n -> part(4, "items", items(n, buildJsonObject { put("text", "c"); put("done", false) })) }),
+            "checklist text" to (200 to { n -> part(4, "items", items(1, buildJsonObject { put("text", "c".repeat(n)); put("done", false) })) }),
+        )
+        for ((name, limit) in limits) {
+            val (edge, build) = limit
+            assertNotNull("$name at $edge", read(build(edge)))
+            assertNull("$name at ${edge + 1}", read(build(edge + 1)))
+        }
+    }
+
+    @Test fun theSummaryAndTheWholeAreCountedInCodePoints() {
+        val emoji = "\uD83D\uDE00"
+        for (unit in listOf("a", emoji)) {
+            val at = JsonObject(raw + ("summary" to text(300, unit)))
+            assertNotNull(unit, readExplanation(at, unit.repeat(300)))
+            val over = JsonObject(raw + ("summary" to text(301, unit)))
+            assertNull(unit, readExplanation(over, unit.repeat(301)))
+        }
+        // The whole JSON admits 30,000 code points, with each text part within its own limit.
+        fun whole(extra: Int, unit: String): JsonObject {
+            val empty = JsonObject(raw + mapOf("background" to buildJsonObject { put("about", ""); put("whyNow", ""); put("ifNobodyDecides", "") }))
+            fun with(count: Int, last: Int) = JsonObject(empty + ("parts" to JsonArray(List(count) { buildJsonObject {
+                put("type", "text"); put("text", unit.repeat(2000)) } } + buildJsonObject { put("type", "text"); put("text", unit.repeat(last)) })))
+            fun size(count: Int) = with(count, 0).toString().let { it.codePointCount(0, it.length) }
+            val count = (1..19).first { 30_000 - size(it) <= 2000 }
+            return with(count, 30_000 - size(count) + extra)
+        }
+        for (unit in listOf("a", emoji)) {
+            val at = whole(0, unit)
+            val encoded = at.toString()
+            assertEquals(30_000, encoded.codePointCount(0, encoded.length))
+            assertNotNull(unit, read(at))
+            assertNull(unit, read(whole(1, unit)))
+        }
+    }
+
+    @Test fun theNodesWhitespaceSetDecidesWhereTheContextBeginsWithTheSummary() {
+        val summary = raw.getValue("summary").jsonPrimitive.content
+        for (char in "\u0085\u00A0\u2007\u3000\t\n") assertNotNull("U+%04X".format(char.code), readExplanation(raw, "$char$summary\nmore"))
+        for (char in '\u001C'..'\u001F') assertNull("U+%04X".format(char.code), readExplanation(raw, "$char$summary\nmore"))
+        val spaced = JsonObject(raw + ("summary" to JsonPrimitive("\u3000$summary")))
+        assertNotNull(readExplanation(spaced, summary))
+        assertNull(readExplanation(raw, summary.drop(1)))
+    }
+
+    @Test fun valuesOfTheWrongTypeAreMalformedAndBlankTermsAreNotShown() {
+        val width = raw.getValue("parts").jsonArray[2].jsonObject.getValue("columns").jsonArray.size
+        val row = { effect: JsonElement -> buildJsonObject { put("label", "l"); put("from", "f"); put("to", "t"); put("effect", effect) } }
+        val malformed = listOf(
+            part(1, "rows", items(1, row(JsonPrimitive(5)))),
+            part(4, "items", items(1, buildJsonObject { put("text", "c"); put("done", "true") })),
+            part(4, "items", items(1, buildJsonObject { put("text", "c"); put("done", 1) })),
+            part(2, "recommended", JsonPrimitive(width)),
+            changedPart(2) { it.with("columns", JsonArray(emptyList())).with("rows", JsonArray(emptyList())).with("recommended", JsonNull) },
+        )
+        malformed.forEach { assertNull(it.toString().take(80), read(it)) }
+        assertNotNull(read(part(1, "rows", items(1, row(JsonNull)))))
+        val terms = JsonArray(listOf(buildJsonObject { put("term", ""); put("meaning", "m") }, buildJsonObject { put("term", "t"); put("meaning", "m") }))
+        assertEquals(listOf(Term("t", "m")), read(background { it.with("terms", terms) })!!.background.terms)
+        val whole = JsonObject(raw + ("parts" to buildJsonArray { add(wireJson.parseToJsonElement(
+            """{"type":"bars","items":[{"label":"n","value":18446744073709551615}]}""")) }))
+        val bars = read(whole)!!.parts.single() as Part.Bars
+        assertEquals("18446744073709551615", bars.number(bars.items.single()))
+    }
 }

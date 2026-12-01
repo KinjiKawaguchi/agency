@@ -8,6 +8,13 @@ internal fun isHidden(code: Int): Boolean = when (code) {
     else -> false
 }
 
+// Kotlin's whitespace set includes U+001C..U+001F and omits U+0085; Rust uses Unicode White_Space.
+internal fun isNodeWhitespace(char: Char): Boolean = when (char.code) {
+    in 0x0009..0x000D, 0x0020, 0x0085, 0x00A0, 0x1680, in 0x2000..0x200A,
+    0x2028, 0x2029, 0x202F, 0x205F, 0x3000 -> true
+    else -> false
+}
+
 /** A display copy only. The original wire values remain available for signing. */
 fun shownLabel(raw: String): String = printable(raw, keepLines = false)
 fun shownText(raw: String): String = printable(raw, keepLines = true)

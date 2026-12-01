@@ -1,6 +1,7 @@
 package agency.android.client.inbox.explanation
 
 import agency.android.client.text.isHidden
+import agency.android.client.text.isNodeWhitespace
 import kotlinx.serialization.json.*
 
 /** A malformed optional explanation must not make a request, or its team's inbox, unreadable. */
@@ -10,7 +11,7 @@ fun readExplanation(raw: JsonElement?, context: String): Explanation? = try {
         require(encoded.codePointCount(0, encoded.length) <= 30_000)
         val root = raw.jsonObject
         val summary = root.text("summary", 300)
-        require(context.trimStart().startsWith(summary.trimStart()))
+        require(context.trimStart(::isNodeWhitespace).startsWith(summary.trimStart(::isNodeWhitespace)))
         Explanation(summary, readBackground(root.getValue("background").jsonObject),
             root.array("parts", 20).mapNotNull { readPart(it.jsonObject) }).takeIf { it.hasContent }
     }
