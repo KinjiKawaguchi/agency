@@ -15,11 +15,13 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     fun about(): About = decode<About>(get("/api/about")).also { it.check(release) }
 
     fun inbox(): InboxSnapshot {
-        about()
+        val richRequests = "richRequests" in about().capabilities
         val me = me()
         val teams = me.orgs.flatMap { org -> org.teams.map { team ->
             decode<TeamSnapshot>(get("/api/orgs/${pathId(org.id)}/teams/${pathId(team.id)}/view"))
                 .also { requireNode(it.view.org == org.id && it.view.team == team.id) }
+                .let { snapshot -> if (richRequests) snapshot else snapshot.copy(view = snapshot.view.copy(
+                    requests = snapshot.view.requests.map { it.copy(explanation = null) })) }
         } }
         return InboxSnapshot(me, teams)
     }

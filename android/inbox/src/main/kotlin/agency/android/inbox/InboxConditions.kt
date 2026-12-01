@@ -45,7 +45,8 @@ fun searchHit(entry: InboxEntry, query: String, words: InboxWords): SearchHit? {
     if (needle.isEmpty() || entry.title.contains(needle, ignoreCase = true)) return null
     val sources = request.thread.orEmpty().asReversed().map { words.text("card.hit", "who" to shownLabel(it.from)) to shownText(it.text) } +
         listOf(words.text("card.hitFirst") to shownText(request.context), words.text("card.hitDocument") to shownText(request.document.orEmpty())) +
-        request.options.map { words.text("card.hitOption") to shownText(it.text + " " + it.detail.orEmpty()) }
+        request.options.map { words.text("card.hitOption") to shownText(it.text + " " + it.detail.orEmpty()) } +
+        entry.explanationTexts.map { words.text("card.hitFirst") to it }
     return sources.firstNotNullOfOrNull { (label, text) ->
         val flat = text.replace(Regex("\\s+"), " ")
         val at = flat.indexOf(needle, ignoreCase = true)

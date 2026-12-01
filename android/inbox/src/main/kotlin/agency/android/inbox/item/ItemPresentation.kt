@@ -31,7 +31,7 @@ internal fun ItemPresentation(item: RequestItem, draft: ItemDraft, canSend: Bool
     Row(modifier.fillMaxSize()) {
         Column(Modifier.weight(1f)) {
             ItemContent(item, draft, canSend, onDraftChange, onRespond, if (layout.isSplit) null else onBack,
-                onTeam, onRetry, Modifier.weight(1f), listState, hasInlineDecision = !layout.hasDecisionColumn)
+                onTeam, onRetry, Modifier.weight(1f), listState, hasInlineDecision = !layout.hasDecisionColumn, wide = layout.isSplit)
             if (hasBar) {
                 ItemDecideBar(item, draft, canSend, words, onRespond) { opener = it; isSheetOpen = true }
             }

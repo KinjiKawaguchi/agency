@@ -1,6 +1,7 @@
 package agency.android.inbox
 
 import agency.android.client.inbox.*
+import agency.android.client.inbox.explanation.*
 import agency.android.client.text.*
 
 /** A display copy; the request and its wire values remain untouched. */
@@ -11,10 +12,11 @@ data class InboxEntry(
 ) {
     val posts: Int get() = request?.let { 1 + it.thread.orEmpty().size } ?: 0
     val firstLine: String get() = shownText(request?.context.orEmpty()).lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+    val explanationTexts: List<String> get() = request?.let { readExplanation(it.explanation, it.context)?.searchTexts() }.orEmpty()
     val searchable: List<String> get() = listOfNotNull(title, org, team, orgLabel, teamLabel, author) +
         request?.let { listOf(shownText(it.context), shownText(it.document.orEmpty())) +
             it.options.flatMap { option -> listOf(shownText(option.text), shownText(option.detail.orEmpty())) } +
-            it.thread.orEmpty().map { post -> shownText(post.text) } }.orEmpty()
+            it.thread.orEmpty().map { post -> shownText(post.text) } }.orEmpty() + explanationTexts
 }
 
 fun InboxSnapshot.entries(words: InboxWords = InboxWords.forLanguage("en")): List<InboxEntry> {
