@@ -22,7 +22,8 @@ class DecisionReason private constructor(val text: String?, val status: Int?) {
 /** The host reports the result of sending the retained envelope, including its original signed `at`. */
 sealed interface DecisionResult {
     data object Accepted : DecisionResult
-    data class Retryable(val signedAt: Instant, val reason: DecisionReason? = null) : DecisionResult
+    data class Retryable(val signedAt: Instant, val reason: DecisionReason? = null,
+        val kind: RetryKind = RetryKind.SEND_AGAIN) : DecisionResult
     data class Refused(val reason: DecisionReason) : DecisionResult
     data class Unexpected(val status: Int? = null) : DecisionResult {
         init { require(status == null || status in 100..599) }
@@ -30,11 +31,17 @@ sealed interface DecisionResult {
     data object Expired : DecisionResult
 }
 
+enum class RetryKind { SEND_AGAIN, SIGN_IN }
+
+internal const val SIGN_IN_AGAIN = "sign in again: this sign-in was made with a key the provider does not publish"
+
 /** Classify a failed HTTP call. A successful call needs its decision result decoded by the host first. */
 fun decisionHttpFailure(status: Int, reason: String?, signedAt: Instant): DecisionResult {
     if (status !in 100..599) return DecisionResult.Unexpected()
     val detail = DecisionReason.fromNode(reason, status)
     return when {
+        status in 300..399 || (status == 401 && reason == SIGN_IN_AGAIN) ->
+            DecisionResult.Retryable(signedAt, kind = RetryKind.SIGN_IN)
         status in listOf(408, 425, 429) || status >= 500 -> DecisionResult.Retryable(signedAt, detail)
         status in 400..499 -> DecisionResult.Refused(detail)
         else -> DecisionResult.Unexpected(status)

@@ -25,6 +25,7 @@ class DecisionResultInteractionTest {
     private lateinit var session: DecisionSession
     private val signedAt = Instant.parse("2026-12-01T12:00:00Z")
     private var now = signedAt
+    private var signInRequests = 0
     private val clock = object : Clock() {
         override fun instant() = now
         override fun getZone(): ZoneId = ZoneOffset.UTC
@@ -33,7 +34,7 @@ class DecisionResultInteractionTest {
 
     private fun show(submit: suspend (DecisionAttempt) -> DecisionResult) {
         compose.setContent { InboxTheme {
-            session = rememberDecisionSession(scope, false, {}, submit, clock)
+            session = rememberDecisionSession(scope, false, {}, submit, clock, { signInRequests++ })
             DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(item))), true, {}, {})
         } }
         compose.runOnIdle {
@@ -61,6 +62,36 @@ class DecisionResultInteractionTest {
         compose.runOnIdle { assertEquals(2, calls.size) }
         compose.onNodeWithText("This decision is more than seven days old. Discard it and decide again.").assertExists()
         compose.onNodeWithContentDescription("Send again: Release the update?").assertDoesNotExist()
+    }
+
+    @Test fun admission401ResumesAfterSignInWithTheSameCommand() = signInResumes(401, SIGN_IN_AGAIN)
+
+    @Test fun accessRedirectResumesAfterSignInWithTheSameCommand() = signInResumes(302, null)
+
+    private fun signInResumes(status: Int, reason: String?) {
+        var calls = emptyList<DecisionAttempt>()
+        show { attempt ->
+            calls = calls + attempt
+            if (calls.size == 1) decisionHttpFailure(status, reason, signedAt) else DecisionResult.Accepted
+        }
+        compose.onNodeWithText("Your sign-in expired. Sign in again to send this decision.").assertExists()
+        compose.onNodeWithContentDescription("Send again: Release the update?").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, signInRequests)
+            session.retry(calls.single().command.id, true)
+            session.resumeAfterSignIn(scope, false)
+            session.resumeAfterSignIn(scope.copy(account = "another"), true)
+            session.resumeAfterSignIn(scope.copy(node = "https://other.example"), true)
+        }
+        compose.runOnIdle { assertEquals(1, calls.size); session.resumeAfterSignIn(scope, true) }
+        compose.runOnIdle {
+            assertEquals(2, calls.size)
+            assertEquals(calls[0].command, calls[1].command)
+            assertEquals(signedAt, session.state.recent.single().signedAt)
+            assertEquals(DecisionResult.Accepted, session.state.recent.single().result)
+            session.resumeAfterSignIn(scope, true)
+        }
+        compose.runOnIdle { assertEquals(2, calls.size) }
     }
 
     @Test fun unexpectedExceptionDoesNotLeakItsMessageOrOfferRetry() {

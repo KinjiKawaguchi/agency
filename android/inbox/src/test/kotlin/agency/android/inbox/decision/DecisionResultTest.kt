@@ -48,8 +48,32 @@ class DecisionResultTest {
         }
     }
 
+    @Test fun signInResponsesKeepTheSignatureAndWaitForFreshAdmission() {
+        for (status in listOf(300, 302, 303, 307, 308, 399, 401)) {
+            val result = decisionHttpFailure(status, if (status == 401)
+                "sign in again: this sign-in was made with a key the provider does not publish" else null, at)
+            assertTrue(result is DecisionResult.Retryable)
+            assertEquals(RetryKind.SIGN_IN, (result as DecisionResult.Retryable).kind)
+            val sent = sent()
+            val queued = sent.state.complete(sent.attempt!!, result, at)
+            assertEquals(at, queued.recent.single().signedAt)
+            assertNull(queued.retry(sent.attempt.command.id, true, at).attempt)
+            val retry = queued.retry(sent.attempt.command.id, true, at, signInCompleted = true)
+            assertEquals(sent.attempt.command, retry.attempt!!.command)
+            assertEquals(at, retry.state.recent.single().signedAt)
+            val expired = queued.retry(sent.attempt.command.id, true,
+                at.plusSeconds(DECISION_MAX_AGE_SECONDS + 1), signInCompleted = true)
+            assertNull(expired.attempt)
+            assertEquals(DecisionResult.Expired, expired.state.recent.single().result)
+        }
+        for (reason in listOf(null, "invalid device signature", SIGN_IN_AGAIN + " ", SIGN_IN_AGAIN.uppercase())) {
+            assertTrue(decisionHttpFailure(401, reason, at) is DecisionResult.Refused)
+        }
+        assertTrue(decisionHttpFailure(403, SIGN_IN_AGAIN, at) is DecisionResult.Refused)
+    }
+
     @Test fun unexpectedResponsesAndStaleResultsCannotCreateARetry() {
-        for (status in listOf(-1, 0, 100, 200, 302, 600)) {
+        for (status in listOf(-1, 0, 100, 200, 600)) {
             val sent = sent()
             val result = decisionHttpFailure(status, "not a decoded decision", at)
             assertTrue(result is DecisionResult.Unexpected)

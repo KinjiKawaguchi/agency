@@ -86,3 +86,6 @@ private fun ShowRecentDecisions(problem: DecisionResult = DecisionResult.Retryab
     DecisionResult.Refused(DecisionReason.fromNode("このリクエストはすでに終了しています。", 409)))
 @PreviewTest @PhonePreviews @Composable fun ExpiredPhone() = ShowRecentDecisions(DecisionResult.Expired)
 @PreviewTest @WideLayoutPreviews @Composable fun ExpiredWide() = ShowRecentDecisions(DecisionResult.Expired)
+
+@PreviewTest @PhonePreviews @Composable fun SignInPhone() = ShowRecentDecisions(
+    DecisionResult.Retryable(java.time.Instant.parse("2026-12-01T12:00:00Z"), kind = RetryKind.SIGN_IN))

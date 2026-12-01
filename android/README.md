@@ -104,11 +104,17 @@ callback returns `DecisionResult`: accepted, retryable, refused, unexpected, or
 expired. A retryable result must carry the retained envelope's original `at` as
 `signedAt`, including when the home node cannot be reached. `decisionHttpFailure`
 classifies failed HTTP calls like the web: 408/425/429 and 5xx are retryable; other
-4xx responses are refused. A 2xx response still needs its decision state decoded
+4xx responses are refused except the exact admission-guard `SIGN_IN_AGAIN` 401.
+That 401 and Access's 3xx redirects yield `Retryable(kind = SIGN_IN)`. Never follow
+these redirects. The session calls the injected `onSignInRequired`; the host runs
+its sign-in handoff, preserving the session and retained envelope. After verifying
+fresh admission for the same node/account, call `resumeAfterSignIn(scope, ready)`
+to send the same command again. Ordinary retry is blocked while sign-in waits;
+completion for another scope, failed admission, and expired envelopes cannot send. A 2xx response still needs its decision state decoded
 by the host; it can report a refusal. Unknown statuses and unexpected exceptions
 stop submission without exposing exception details.
 
-Only retryable rows offer Send again. Refusals show the node's reader-facing
+Only ordinary retryable rows offer Send again. Sign-in rows explain the wait. Refusals show the node's reader-facing
 reason, passed through `DecisionReason.fromNode` (500 code points, display-safe,
 with the status retained); do not pass response bodies or diagnostic exceptions.
 Unknown reasons remain the node's words, as on the web. Discard restores the draft.

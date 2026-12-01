@@ -77,10 +77,11 @@ data class DecisionFlow(
     }
 
     /** Retry the same command; the host must reuse its signed envelope, never sign a second decision. */
-    fun retry(id: String, ready: Boolean, now: Instant = Instant.now()): DecisionStep {
+    fun retry(id: String, ready: Boolean, now: Instant = Instant.now(), signInCompleted: Boolean = false): DecisionStep {
         val current = expire(now)
         val entry = current.recent.firstOrNull { it.command.id == id } ?: return DecisionStep(current)
         if (!ready || entry.result !is DecisionResult.Retryable) return DecisionStep(current)
+        if (entry.result.kind == RetryKind.SIGN_IN && !signInCompleted) return DecisionStep(current)
         val next = entry.copy(result = null, tries = entry.tries + 1)
         return DecisionStep(current.copy(recent = current.recent.map { if (it == entry) next else it }), next.attempt)
     }

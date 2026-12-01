@@ -2,6 +2,12 @@
   "root.addMember": "組織のメンバー {label}（{member}）の追加",
   "root.addDevice": "{member} のブラウザやアプリ「{label}」の追加",
   "root.removeDevice": "{member} のブラウザやアプリ {device} の取り外し",
+  "decided.refusedNoReason": "チームのノードが決定を受け付けませんでした。",
+  "decided.expired": "この決定から 7 日を過ぎています。破棄して、もう一度決めてください。",
+  "decided.unexpected": "送信の結果を確認できませんでした。",
+  "decided.discardNote": "破棄すると、書いた内容つきでリクエストが一覧に戻ります。",
+  "decided.signIn": "サインインの有効期限が切れました。この決定を送るには、もう一度サインインしてください。",
+  "decided.refused": "チームのノードが受け付けませんでした: {reason}",
   "confirm.hint": "このアプリで署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、最初の 1 回だけ出ます。",
   "paper.noteLabelOpen": "答え",
   "title": "インボックス",
@@ -111,10 +117,5 @@
   "detail.blocked.one": "メンバー 1 人が、これが決まるまで先に進めません",
   "detail.blocked.many": "メンバー {count} 人が、これが決まるまで先に進めません",
   "replica.staleCopy": "このチームは {when} に読んだ写しを表示しています。チームのノードに接続できません: {reason}",
-  "replica.neverRead": "このチームのノードはまだ読めていません: {reason}",
-  "decided.refused": "チームのノードが受け付けませんでした: {reason}",
-  "decided.refusedNoReason": "チームのノードが決定を受け付けませんでした。",
-  "decided.expired": "この決定から 7 日を過ぎています。破棄して、もう一度決めてください。",
-  "decided.unexpected": "送信の結果を確認できませんでした。",
-  "decided.discardNote": "破棄すると、書いた内容つきでリクエストが一覧に戻ります。"
+  "replica.neverRead": "このチームのノードはまだ読めていません: {reason}"
 }

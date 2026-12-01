@@ -29,6 +29,23 @@ const templates = {
   'box.decideWith': ['{option}'], 'box.replyWith': ['{option}'],
   'thread.showOlder': ['{count}'], 'thread.chose': ['{choice}'], 'thread.readDocument': ['{characters}'],
 }
+// Native decision states without a shared web wording entry.
+const decisionWords = {
+  "en": {
+    "decided.refusedNoReason": "The team’s node refused the decision.",
+    "decided.expired": "This decision is more than seven days old. Discard it and decide again.",
+    "decided.unexpected": "The result of sending could not be confirmed.",
+    "decided.discardNote": "Discarding it puts the request back in the list, with what you wrote.",
+    "decided.signIn": "Your sign-in expired. Sign in again to send this decision."
+  },
+  "ja": {
+    "decided.refusedNoReason": "チームのノードが決定を受け付けませんでした。",
+    "decided.expired": "この決定から 7 日を過ぎています。破棄して、もう一度決めてください。",
+    "decided.unexpected": "送信の結果を確認できませんでした。",
+    "decided.discardNote": "破棄すると、書いた内容つきでリクエストが一覧に戻ります。",
+    "decided.signIn": "サインインの有効期限が切れました。この決定を送るには、もう一度サインインしてください。"
+  }
+}
 const lookup = (root, path) => path.split('.').reduce((object, key) => object[key], root)
 for (const locale of ['en', 'ja']) {
   const { inbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
@@ -42,6 +59,8 @@ for (const locale of ['en', 'ja']) {
   })
   const entries = [
     ...rootWords,
+    ...Object.entries(decisionWords[locale]),
+    ['decided.refused', desk.match(/refusedDetail: [^\n]+=> `([^`]+)`/)?.[1]?.replace('${reason}', '{reason}')],
     // The same confirmation refers to this native app rather than the web browser.
     ['confirm.hint', inbox.confirm.hint.replace(locale === 'ja' ? 'このブラウザ' : 'this browser', locale === 'ja' ? 'このアプリ' : 'this app')],
     ['paper.noteLabelOpen', desk.match(/noteLabelOpen: '([^']+)'/)?.[1]],
