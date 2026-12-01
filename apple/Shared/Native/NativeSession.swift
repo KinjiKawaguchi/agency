@@ -80,10 +80,11 @@ final class NativeSession {
         // starts empty because the telemetry needs the client that this transport is for.
         let tap = TelemetryTap()
         let transport = URLSessionTransport(homeNode: homeNode)
+        let renewal = SignInRenewal(signIn: signIn, tokens: tokens)
         let client = NodeClient(
             transport: ClientTelemetry.reports(from: Self.platform)
                 ? TimedTransport(transport) { sample in Task { @MainActor in tap.telemetry?.record(sample) } } : transport,
-            accessToken: { tokens.current()?.value }, clientIdentity: ClientIdentity.current()
+            accessToken: { tokens.current()?.value }, signInAgain: { await renewal.run() }, clientIdentity: ClientIdentity.current()
         )
         self.client = client
         let signer: (any DeviceSigner)?
