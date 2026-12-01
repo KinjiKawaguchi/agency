@@ -2,10 +2,10 @@ name: desktop-prototype
 
 on:
   pull_request:
-    paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", ".github/workflows/desktop-prototype.yml"]
+    paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml"]
   push:
     branches: [main]
-    paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", ".github/workflows/desktop-prototype.yml"]
+    paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml"]
 
 permissions:
   contents: read
@@ -61,6 +61,17 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Run deciding-line mutants
         run: python ci/mutants.py
+      - name: Start the app once and check what its packages need
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          cmp packaging/agency-desktop.svg ../web/public/icons/seal.svg
+          bash ci/smoke.sh
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ci/check_depends.py "$CARGO_TARGET_DIR/debug/agency-desktop"
+          else
+            python ci/check_windows_imports.py "$CARGO_TARGET_DIR/debug/agency-desktop.exe"
+          fi
+          python ci/app_mutants.py
       - name: Capture Linux rendering
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
         run: dbus-run-session -- xvfb-run -a -s '-screen 0 1800x1000x24' bash ci/screenshots.sh

@@ -51,4 +51,6 @@ run_case(("row-layout", "ui/grouped_list.rs",
           "gpui_component::Selectable::selected(Button::new(SharedString::from(id.clone())), self.state.selected.as_ref() == Some(&id))",
           "row_content_stays_inside_its_clickable_bounds"), "inbox-prototype")
 
+run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Smoke),', '[_] => Ok(Self::Smoke),',
+          "only_no_argument_or_smoke_starts_the_app"), "agency-desktop")
 subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)
