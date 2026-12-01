@@ -37,6 +37,7 @@ pub mod org_units;
 pub mod outcome;
 pub mod participant_metrics;
 pub mod prioritize;
+pub mod progress;
 pub mod reading;
 pub mod root_change;
 pub mod runtime;

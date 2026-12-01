@@ -20,6 +20,7 @@ mod metrics_cli;
 mod org_cli;
 mod outcome_cli;
 mod peer_cli;
+mod progress_cli;
 mod prompt;
 mod recovery_cli;
 mod root_sign_cli;
@@ -135,6 +136,7 @@ enum Command {
     Logs(logs_cli::LogsArgs),
     /// Prints the node's own measurements (how long routes and calls take) as a table, from the files in the data directory; reads no key and needs no running node
     Metrics(metrics_cli::MetricsArgs),
+    Progress(progress_cli::Progress),
     Export(agency_node::export::ExportArgs),
     /// Runs the node: serves the federation routes, the Client API, and the web client, and keeps replicas and the outbox moving
     Serve,
@@ -174,6 +176,9 @@ async fn run(cli: Cli) -> Result<()> {
     if let Command::Mcp(args) = cli.command {
         return mcp_cli::run(&data, args).await;
     }
+    if let Command::Progress(args) = cli.command {
+        return progress_cli::run(&data, args).await;
+    }
     if let Command::Logs(args) = &cli.command {
         return logs_cli::run(&data, args);
     }
@@ -193,6 +198,7 @@ async fn run(cli: Cli) -> Result<()> {
         | Command::Funding { .. }
         | Command::Logs(_)
         | Command::Metrics(_)
+        | Command::Progress(_)
         | Command::Mcp(_) => {
             unreachable!()
         }

@@ -535,6 +535,14 @@ A session that is running keeps the source it started on; only new sessions move
 
 Each source is one person's own subscription, and a node serves one account, so switching stays within one person's subscriptions. Never share a login with another person or pool logins across people: Claude's consumer terms forbid sharing an account. Switching is also not a way around a limit: a source at its limit is not picked until its window resets.
 
+### Reviewing the org's progress
+
+```sh
+agency progress --org acme --days 7
+```
+
+asks the running node (over loopback, as its owner) how the org is doing over the last days (default 7, at most 90) and prints a short table: the pull requests merged by type and by day, the members' busy, waiting and idle time and their cost, the cost, the utilization (busy over busy and idle time of the members) and the cost per merged feature and per merged pull request, and where each funding source of every node stands, with its threshold for this node's. `--json` prints what `GET /api/orgs/<org>/progress` answers instead (see "Progress" in [protocol.md](protocol.md)), for a program. The numbers are those of the evaluation and of the funding view, from every node the org's teams run on; a team whose node cannot be reached is named at the end, and the others are still counted. The node must be running, and it must be the owner's.
+
 ### Letting another node read the usage
 
 When some of your teams run on another node, your home node can read that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. Your home node gives them to you at `GET /api/funding` of its Client API (see "The owner's view: `GET /api/funding`" in [protocol.md](protocol.md)); the web client and the apps do not show them in this release. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:

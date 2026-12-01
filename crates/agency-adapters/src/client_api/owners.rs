@@ -140,6 +140,10 @@ mod tests {
                 ),
                 ("GET /api/orgs/{org}/outcomes/readings".to_owned(), numbers),
                 (
+                    "GET /api/orgs/{org}/progress".to_owned(),
+                    "only the node's owner may read the org's progress"
+                ),
+                (
                     "GET /api/orgs/{org}/teams/{team}/agents/{name}/directory".to_owned(),
                     tools
                 ),

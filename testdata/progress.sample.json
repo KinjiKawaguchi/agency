@@ -1,0 +1,155 @@
+{
+  "org": "acme",
+  "days": 14,
+  "from": "2026-11-11",
+  "until": "2026-11-24",
+  "generatedAt": "2026-11-24T12:00:00Z",
+  "merged": {
+    "feat": 3,
+    "fix": 1,
+    "refactor": 0,
+    "docs": 1,
+    "test": 0,
+    "chore": 1,
+    "other": 0
+  },
+  "reverts": 1,
+  "byDay": [
+    {
+      "date": "2026-11-23",
+      "merged": {
+        "feat": 2,
+        "fix": 1,
+        "refactor": 0,
+        "docs": 0,
+        "test": 0,
+        "chore": 0,
+        "other": 0
+      },
+      "reverts": 0,
+      "costUsd": 9.55
+    },
+    {
+      "date": "2026-11-24",
+      "merged": {
+        "feat": 1,
+        "fix": 0,
+        "refactor": 0,
+        "docs": 1,
+        "test": 0,
+        "chore": 1,
+        "other": 0
+      },
+      "reverts": 1,
+      "costUsd": 3.75
+    }
+  ],
+  "byTeam": [
+    {
+      "team": "app",
+      "merged": {
+        "feat": 3,
+        "fix": 1,
+        "refactor": 0,
+        "docs": 1,
+        "test": 0,
+        "chore": 1,
+        "other": 0
+      },
+      "reverts": 1,
+      "costUsd": 13.3,
+      "readAt": "2026-11-24T11:55:00Z"
+    },
+    {
+      "team": "docs",
+      "merged": {
+        "feat": 0,
+        "fix": 0,
+        "refactor": 0,
+        "docs": 0,
+        "test": 0,
+        "chore": 0,
+        "other": 0
+      },
+      "reverts": 0,
+      "costUsd": 0.0
+    }
+  ],
+  "members": [
+    {
+      "team": "app",
+      "name": "backend",
+      "busySeconds": 30600,
+      "waitingSeconds": 2400,
+      "idleSeconds": 4800,
+      "costUsd": 8.45,
+      "merged": 3
+    },
+    {
+      "team": "app",
+      "name": "lead",
+      "busySeconds": 10800,
+      "waitingSeconds": 4800,
+      "idleSeconds": 25200,
+      "costUsd": 4.35,
+      "merged": 3
+    },
+    {
+      "team": "app",
+      "name": "reviewer",
+      "busySeconds": 1500,
+      "waitingSeconds": 0,
+      "idleSeconds": 300,
+      "costUsd": 0.5,
+      "merged": 0
+    }
+  ],
+  "membersBusy": 3,
+  "costUsd": 13.3,
+  "ratios": {
+    "utilization": 0.586,
+    "costPerMergedFeatUsd": 4.43,
+    "costPerMergedPrUsd": 1.9
+  },
+  "funding": {
+    "nodes": [
+      {
+        "node": {
+          "origin": "https://alice.example",
+          "label": "alice"
+        },
+        "isHome": true,
+        "state": "read",
+        "sources": [
+          {
+            "id": "max",
+            "label": "Max",
+            "kind": "subscription",
+            "windows": [
+              {
+                "name": "sevenDay",
+                "lengthHours": 168,
+                "utilization": 62,
+                "resetsAt": "2026-11-27T00:00:00Z"
+              }
+            ],
+            "readAt": "2026-11-24T11:55:00Z",
+            "sameAs": []
+          }
+        ]
+      }
+    ]
+  },
+  "thresholds": [
+    {
+      "source": "max",
+      "sevenDayThreshold": 80
+    }
+  ],
+  "unavailable": [
+    {
+      "team": "ops",
+      "reason": "the team's node could not be reached"
+    }
+  ]
+}
