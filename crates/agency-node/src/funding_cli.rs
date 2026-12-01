@@ -57,6 +57,11 @@ pub enum FundingCommand {
         /// is taken to use the rate over `n`, so give the number that did the work the rate was measured on
         #[arg(long, value_name = "SOURCE=N", value_parser = running_of)]
         running: Vec<(String, u32)>,
+        /// The members that ran, from the harness's list (`scrum member list --json`) in this file, or `-` for the
+        /// standard input: each member whose `running` is true, whose `standby` is null, and that has a `source` counts for that source.
+        /// Sources this node does not have are left out; naming one in `--running` as well is refused
+        #[arg(long, value_name = "FILE")]
+        running_from: Option<String>,
     },
     /// Lets a member of an org read this node's funding (its sources' usage, never how it reaches them), signing
     /// with the account key the org's definition gives them now; a later change of key needs `allow` again
@@ -89,14 +94,44 @@ fn running_of(text: &str) -> Result<(String, u32), String> {
 }
 
 /// The sessions of each source, once: a source named twice is a mistake, and no count is taken to be the right one.
-fn counts(named: &[(String, u32)]) -> Result<std::collections::BTreeMap<String, u32>> {
+/// The harness's list adds the sources this node has; the others are the sources of another node.
+fn counts(
+    named: &[(String, u32)],
+    list: Option<&str>,
+    sources: &[agency_core::config::FundingConfig],
+) -> Result<std::collections::BTreeMap<String, u32>> {
     let mut counts = std::collections::BTreeMap::new();
     for (source, count) in named {
         if counts.insert(source.clone(), *count).is_some() {
             anyhow::bail!("--running names \"{source}\" twice");
         }
     }
+    if let Some(list) = list {
+        let text = read_list(list)?;
+        let found = crate::funding_members::running_by_source(&text).map_err(anyhow::Error::msg)?;
+        for (source, count) in found {
+            if !sources.iter().any(|one| one.id.as_str() == source) {
+                continue;
+            }
+            if counts.insert(source.clone(), count).is_some() {
+                anyhow::bail!(
+                    "\"{source}\" is in --running and in the list of --running-from; name it in one"
+                );
+            }
+        }
+    }
     Ok(counts)
+}
+
+/// The list of members in the file `from`, or on the standard input for `-`.
+fn read_list(from: &str) -> Result<String> {
+    if from == "-" {
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut text)
+            .context("cannot read the list of members from the standard input")?;
+        return Ok(text);
+    }
+    std::fs::read_to_string(from).with_context(|| format!("cannot read the list of members {from}"))
 }
 
 /// Prints the answer. Whether the answer is `none`, for the exit status.
@@ -133,12 +168,13 @@ pub fn run(data: &DataDir, command: &FundingCommand) -> Result<bool> {
             tool,
             hours,
             running,
+            running_from,
         } => {
             let usage = UsageFiles::new(data.root().to_owned());
             let ask = Ask {
                 tool: tool.map(Tool::from),
                 lookback: Duration::hours(i64::from(*hours)),
-                running: counts(running)?,
+                running: counts(running, running_from.as_deref(), &config.funding)?,
             };
             let now = OffsetDateTime::now_utc();
             let forecasted =

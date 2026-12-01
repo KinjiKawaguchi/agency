@@ -10,6 +10,7 @@ mod dept_cli;
 mod device_cli;
 mod directory_cli;
 mod funding_cli;
+mod funding_members;
 mod init_cli;
 mod invite_cli;
 mod kpi_cli;
