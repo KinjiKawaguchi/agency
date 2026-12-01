@@ -56,7 +56,7 @@ impl InboxView {
                                     .label(format!(
                                         "{} {}   {}",
                                         if expanded { "▾" } else { "▸" },
-                                        kind.label(),
+                                        super::kind_label(self.words, kind),
                                         rows.len()
                                     ))
                                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -118,14 +118,15 @@ impl InboxView {
             .flex()
             .gap_3()
             .text_xs()
-            .child(format!("{} posts", row.posts.len() + 1))
+            .child(self.words.posts(row.posts.len() + 1))
             .when(self.state.has_new_reply(row), |el| {
                 let id = row.id.clone();
                 el.child(
                     div()
                         .debug_selector(move || format!("new-reply-{id}"))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("New reply"),
+                        // The fictional marker represents one new reply.
+                        .child(self.words.new_replies(1)),
                 )
             })
     }

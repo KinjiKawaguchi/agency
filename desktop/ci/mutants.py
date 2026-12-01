@@ -49,3 +49,15 @@ run_case(("row-layout", "ui/grouped_list.rs",
           "ListItem::new(SharedString::from(id.clone()))\n                .selected(self.state.selected.as_ref() == Some(&id))",
           "gpui_component::Selectable::selected(Button::new(SharedString::from(id.clone())), self.state.selected.as_ref() == Some(&id))",
           "row_content_stays_inside_its_clickable_bounds"), "inbox-prototype")
+
+run_case(("japanese-failure", "labels.rs",
+          'Self::Japanese => "リクエストを読み込めませんでした",',
+          'Self::Japanese => "リクエストはありません",',
+          "locales_keep_loading_failure_and_empty_distinct"), "desktop-words")
+run_case(("post-plural", "templates.rs",
+          'Self::English => if count == 1 { "1 post".to_owned() }',
+          'Self::English => if false { "1 post".to_owned() }',
+          "counts_distinguish_zero_one_and_many_in_each_language"), "desktop-words")
+run_case(("literal-value", "templates.rs",
+          'format!("「{words}」")', 'format!("「{}」", words.replace("{what}", ""))',
+          "values_are_inserted_once_as_plain_text"), "desktop-words")

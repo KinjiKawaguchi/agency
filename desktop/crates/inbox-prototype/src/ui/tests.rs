@@ -1,4 +1,5 @@
 use super::InboxView;
+use desktop_words::Words;
 use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::Root;
 use inbox_model::{Inbox, Kind, ReadState, requests};
@@ -15,7 +16,7 @@ fn setup_inbox(
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
         let inbox = cx.new(|cx| {
-            let mut view = InboxView::new(state.read.clone(), false, window, cx);
+            let mut view = InboxView::new(state.read.clone(), false, Words::English, window, cx);
             view.state = state;
             view
         });

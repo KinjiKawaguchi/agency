@@ -11,9 +11,9 @@ cleanup() {
 }
 trap cleanup EXIT
 capture() {
-  local width="$1" theme="$2" state="$3" window=''
-  export PROTOTYPE_WIDTH="$width" PROTOTYPE_THEME="$theme" PROTOTYPE_STATE="$state"
-  "$CARGO_TARGET_DIR/debug/inbox-prototype" >"artifacts/$width-$theme-$state.log" 2>&1 &
+  local width="$1" theme="$2" state="$3" locale="${4:-en}" window=''
+  export PROTOTYPE_WIDTH="$width" PROTOTYPE_THEME="$theme" PROTOTYPE_STATE="$state" PROTOTYPE_LOCALE="$locale"
+  "$CARGO_TARGET_DIR/debug/inbox-prototype" >"artifacts/$width-$theme-$state-$locale.log" 2>&1 &
   app_pid=$!
   for _ in $(seq 1 60); do
     window=$(xdotool search --onlyvisible --pid "$app_pid" --name 'Inbox prototype' 2>/dev/null | head -1 || true)
@@ -31,11 +31,16 @@ capture() {
     xdotool mousemove --window "$window" 160 235 click 1
     sleep 1
   fi
-  import -window "$window" "artifacts/$width-$theme-$state.png"
-  [[ "$(identify -format '%k' "artifacts/$width-$theme-$state.png")" -gt 1 ]]
+  import -window "$window" "artifacts/$width-$theme-$state-$locale.png"
+  [[ "$(identify -format '%k' "artifacts/$width-$theme-$state-$locale.png")" -gt 1 ]]
   cleanup
 }
 for theme in light dark; do
   for width in 390 1000 1560; do capture "$width" "$theme" ready; done
 done
 for state in loading empty failed; do capture 1000 light "$state"; done
+
+for theme in light dark; do
+  for width in 390 1000 1560; do capture "$width" "$theme" ready ja; done
+done
+for state in loading empty failed; do capture 1000 light "$state" ja; done
