@@ -128,16 +128,19 @@ component="$(device shell cmd package resolve-activity --brief -c android.intent
 # A collection that fails is remembered here and fails the gate in check_start; nothing is read from an earlier start.
 collect_start() { # <start>
   local n="$1"
-  rc_clear=0 rc_am=0 rc_logcat=0 rc_dumpsys=0 rc_rm=0 rc_dump=0 rc_cat=0 rc_shot=0
+  rc_ps_before=0 rc_ps_after=0 rc_clear=0 rc_am=0 rc_logcat=0 rc_dumpsys=0 rc_rm=0 rc_dump=0 rc_cat=0 rc_shot=0
   device shell am force-stop "$app_id" > /dev/null
   process_id
   pid_before="$process_found"
+  # Which pid is which process, before and after the start, so that a fault of a process that started earlier can be told from the app's.
+  device shell ps -A -o PID,NAME > "$output/logs/processes-before-$n.txt" 2>&1 || rc_ps_before=$?
   device logcat -b all -c || rc_clear=$?
   device shell am start -W -n "$component" > "$output/logs/am-start-$n.log" 2>&1 || rc_am=$?
   sleep "$settle_seconds"
   device logcat -d -b all -v brief > "$output/logs/logcat-$n.log" 2>&1 || rc_logcat=$?
   process_id
   pid="$process_found"
+  device shell ps -A -o PID,NAME > "$output/logs/processes-after-$n.txt" 2>&1 || rc_ps_after=$?
   device shell dumpsys activity activities > "$output/logs/activities-$n.log" 2>&1 || rc_dumpsys=$?
   # The dump is written to a file on the device; remove the last start's file so a failed dump cannot be read as this start's.
   device shell rm -f /sdcard/ui.xml > /dev/null 2>&1 || rc_rm=$?
@@ -153,15 +156,18 @@ other_fault_note() { # <start>
 
 # Sorts the faults of a log into the app's own (any process named like the app) and the emulator's other processes (the launcher, system services).
 # What it cannot attribute counts as the app's. A fault of another process still fails the gate through the checks of the app's own state: its process, its activity in front, its text.
-# A native fault is another process's only when it is positively one: its pid was started in this log under another name, or it is the system server. A pid it cannot map is the app's.
-classify_faults() { # <log> <the app's faults out> <other processes' faults out>
-  local pids others
+# A native fault is another process's only when it is positively one: its pid is listed under another name before or after the start or started in this log under another name, or it is the system server. A pid it cannot map is the app's.
+classify_faults() { # <log> <the app's faults out> <other processes' faults out> <process lists>
+  local pids others log="$1" mine="$2" others_out="$3"
+  shift 3
   pids="$(sed -n -e "s/.*am_proc_start.*\[[0-9]*,\([0-9][0-9]*\),[0-9]*,${app_id}[,:].*/\1/p" -e "s/.*Start proc \([0-9][0-9]*\):${app_id}[\/:].*/\1/p" "$1" | sort -u | tr '\n' ' ')"
-  others="$(sed -n -e 's/.*am_proc_start.*\[[0-9]*,\([0-9][0-9]*\),[0-9]*,\([^,]*\),.*/\1 \2/p' -e 's/.*Start proc \([0-9][0-9]*\):\([^\/ ]*\)[\/ ].*/\1 \2/p' "$1" |
-    awk -v app="$app_id" '$2 != app && index($2, app ":") != 1 { printf " %s", $1 }')"
-  : > "$2"
-  : > "$3"
-  awk -v app="$app_id" -v pids=" $pids" -v others=" $others " -v appfile="$2" -v otherfile="$3" '
+  others="$({
+    sed -n -e 's/.*am_proc_start.*\[[0-9]*,\([0-9][0-9]*\),[0-9]*,\([^,]*\),.*/\1 \2/p' -e 's/.*Start proc \([0-9][0-9]*\):\([^\/ ]*\)[\/ ].*/\1 \2/p' "$log"
+    awk '$1 ~ /^[0-9]+$/ { print $1, $2 }' "$@"
+  } | awk -v app="$app_id" '$2 != app && index($2, app ":") != 1 { printf " %s", $1 }')"
+  : > "$mine"
+  : > "$others_out"
+  awk -v app="$app_id" -v pids=" $pids" -v others=" $others " -v appfile="$mine" -v otherfile="$others_out" '
     function isapp(name) { return name == app || index(name, app ":") == 1 }
     held != "" {
       dest = appfile
@@ -189,12 +195,12 @@ classify_faults() { # <log> <the app's faults out> <other processes' faults out>
       print $0 > dest
     }
     END { if (held != "") print held > appfile }
-  ' "$1"
+  ' "$log"
 }
 
 check_faults() { # <label> <start>
   local log="$output/logs/logcat-$2.log" mine="$output/logs/faults-$2.log" others="$output/logs/other-faults-$2.log"
-  classify_faults "$log" "$mine" "$others"
+  classify_faults "$log" "$mine" "$others" "$output/logs/processes-before-$2.txt" "$output/logs/processes-after-$2.txt"
   [[ ! -s "$others" ]] || printf '%s: faults of other processes, kept in logs/other-faults-%s.log: %s\n' "$1" "$2" "$(head -n 1 "$others")" | tee -a "$output/notes.txt" >&2
   [[ ! -s "$mine" ]] || fail "$1: the log has a crash, an ANR or a native fault of the app: $(head -n 1 "$mine")"
 }
@@ -202,6 +208,8 @@ check_faults() { # <label> <start>
 check_start() { # <start> <the pid of the start before, or empty>
   local n="$1" before="$2" am="$output/logs/am-start-$1.log"
   [[ -z "$pid_before" ]] || fail "$label: the app is still running after force-stop, so the start would not be a cold start"
+  [[ "$rc_ps_before" == 0 && "$rc_ps_after" == 0 ]] || fail "$label: the process list could not be read (see logs/processes-*-$n.txt)"
+  [[ -s "$output/logs/processes-before-$n.txt" && -s "$output/logs/processes-after-$n.txt" ]] || fail "$label: the process list is empty (see logs/processes-*-$n.txt)"
   [[ "$rc_clear" == 0 ]] || fail "$label: the log could not be cleared"
   [[ "$rc_am" == 0 ]] || fail "$label: am start failed (see logs/am-start-$n.log)"
   grep -q '^Status: ok' "$am" || fail "$label: the activity did not report as started (see logs/am-start-$n.log)"

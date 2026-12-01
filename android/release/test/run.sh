@@ -64,10 +64,12 @@ fails crash-second "start 2 of 2: the log has a crash"
 fails anr "crash, an ANR or a native fault of the app"
 fails native "crash, an ANR or a native fault of the app"
 fails crash-service "crash, an ANR or a native fault of the app"
+fails psfail "the process list could not be read"
+fails psempty "the process list is empty"
 fails native-unmapped "crash, an ANR or a native fault of the app"
 fails crash-noprocess "crash, an ANR or a native fault of the app"
 fails systemfault "process is gone after 0 seconds; another process crashed first: F/libc    (  568): Fatal signal 11"
-for mode in launchercrash anr-other native-other; do
+for mode in launchercrash anr-other native-other native-gms; do
   gate_run "$mode"
   expect "a fault of another process alone does not fail a start that the app survives ($mode)" "$status" 0
   mentions "mode $mode names the other process's fault" "faults of other processes" "$output"
@@ -80,7 +82,7 @@ fails logcatempty "the log is empty"
 fails logcatempty-second "start 2 of 2: the log is empty"
 for mode in notok warm stuck crash dead; do
   gate_run "$mode"
-  for kept in logs/am-start-1.log logs/logcat-1.log logs/activities-1.log logs/ui-1.xml screens/start-1.png; do
+  for kept in logs/processes-before-1.txt logs/am-start-1.log logs/logcat-1.log logs/activities-1.log logs/ui-1.xml screens/start-1.png; do
     [ -s "$work/out/$kept" ] || fail "a start that failed in mode $mode leaves $kept"
   done
 done
