@@ -100,7 +100,7 @@ describe('the node’s own response time, on the evaluation page', () => {
     await found.findAllByText('Requests')
     const [serve] = found.getAllByRole('table')
     const groups = within(serve as HTMLElement).getAllByRole('rowheader').filter((one) => one.closest('tr')?.classList.contains('mt-group')).map((one) => one.textContent)
-    expect(groups).toEqual(['Teams', 'Desk', 'Usage', 'Evaluation', 'Devices'])
+    expect(groups).toEqual(['Teams', 'Inbox', 'Usage', 'Evaluation', 'Devices'])
     const teamsView = row(found, 'GET /api/orgs/{org}/teams/{team}/viewIn-node read')
     expect(teamsView).toHaveTextContent('In-node read')
     expect(row(found, 'GET /api/orgs/{org}/teams/{team}/activity')).not.toHaveTextContent('In-node read')
@@ -110,7 +110,7 @@ describe('the node’s own response time, on the evaluation page', () => {
     open({ metrics: 'usual' })
     const found = await section()
     await found.findAllByText('Requests')
-    const desk = within(row(found, 'Desk'))
+    const desk = within(row(found, 'Inbox'))
     // 4 040 durations, 3 200 of them in the 2 ms bucket and 800 in the 5 ms: p50 is the 2 020th, p95 the 3 838th, p99 the 4 000th.
     expect(desk.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['4,040', '0', '≤ 2 ms', '≤ 5 ms', '≤ 5 ms'])
     const usage = within(row(found, 'Usage'))
@@ -132,7 +132,7 @@ describe('the node’s own response time, on the evaluation page', () => {
     expect(calls.getByRole('rowheader', { name: 'Other nodes' })).toBeInTheDocument()
     expect(calls.getByText('peer get_view (node-b.example)')).toBeInTheDocument()
     expect(calls.getByRole('rowheader', { name: 'Team runtime' })).toBeInTheDocument()
-    expect(calls.queryByText('Desk')).not.toBeInTheDocument()
+    expect(calls.queryByText('Inbox')).not.toBeInTheDocument()
   })
 
   it('says each objective, what the node says of it, and what it measured, and says "cannot be told" for one it cannot tell', async () => {
@@ -143,7 +143,7 @@ describe('the node’s own response time, on the evaluation page', () => {
     expect(items[0]).toHaveTextContent('Teams: p95 ≤ 100 ms')
     expect(items[0]).toHaveTextContent('Not met')
     expect(items[0]).toHaveTextContent('Measured: ≤ 1 s.')
-    expect(items[1]).toHaveTextContent('Desk: p95 ≤ 50 ms')
+    expect(items[1]).toHaveTextContent('Inbox: p95 ≤ 50 ms')
     expect(items[1]).toHaveTextContent('Met')
     expect(items[2]).toHaveTextContent('Usage: p95 ≤ 3 s')
     expect(items[2]).toHaveTextContent('Cannot be told against this objective')
@@ -239,7 +239,7 @@ describe('the node’s own response time, on the evaluation page', () => {
     open({ metrics: 'usual' }, { locale: 'ja' })
     const found = within((await screen.findByRole('heading', { level: 2, name: 'このノードの応答時間' })).closest('section') as HTMLElement)
     expect(await found.findByText(/上限の内です: p95 は 50 ミリ秒 以下。/)).toBeInTheDocument()
-    expect(found.getByRole('rowheader', { name: 'デスク' })).toBeInTheDocument()
+    expect(found.getByRole('rowheader', { name: 'インボックス' })).toBeInTheDocument()
     expect(found.getAllByText('ルートの区分')).toHaveLength(2)
   })
 
@@ -253,13 +253,13 @@ describe('the node’s own response time, on the evaluation page', () => {
       await found.findAllByText('Requests')
       const web = tableOf(found, 'What the web client waited for')
       const groups = web.getAllByRole('rowheader').filter((one) => one.closest('tr')?.classList.contains('mt-group')).map((one) => one.textContent)
-      expect(groups).toEqual(['Desk', 'Teams', 'Usage'])
+      expect(groups).toEqual(['Inbox', 'Teams', 'Usage'])
       // 1 360 durations: 900 in the 10 ms bucket, 400 in the 50 ms, 60 in the 250 ms.
-      expect(cells(web, 'Desk')).toEqual(['1,360', '0', '≤ 10 ms', '≤ 50 ms', '≤ 250 ms'])
+      expect(cells(web, 'Inbox')).toEqual(['1,360', '0', '≤ 10 ms', '≤ 50 ms', '≤ 250 ms'])
       expect(web.getByText('GET /api/orgs/{org}/teams/{team}/view')).toBeInTheDocument()
       const ios = tableOf(found, 'What the iPhone app waited for')
       expect(cells(ios, 'Teams')).toEqual(['302', '0', '≤ 100 ms', '≤ 250 ms', '≤ 1 s'])
-      expect(ios.queryByRole('rowheader', { name: 'Desk' })).not.toBeInTheDocument()
+      expect(ios.queryByRole('rowheader', { name: 'Inbox' })).not.toBeInTheDocument()
     })
 
     it('puts the web client first, then the iPhone app, then any other, whatever order the node lists them in', async () => {
@@ -324,7 +324,7 @@ describe('the node’s own response time, on the evaluation page', () => {
       open({ metrics: 'usual' })
       const found = await section()
       await found.findAllByText('Requests')
-      expect(charts(found).map((one) => titleOf(one))).toEqual(['In-node reads', 'Teams', 'Desk', 'Usage', 'Evaluation', 'Devices', 'Calls: Team runtime', 'Calls: Other nodes', 'Calls: Push notices'])
+      expect(charts(found).map((one) => titleOf(one))).toEqual(['In-node reads', 'Teams', 'Inbox', 'Usage', 'Evaluation', 'Devices', 'Calls: Team runtime', 'Calls: Other nodes', 'Calls: Push notices'])
     })
 
     it('draws the budget as a line on the in-node reads only, with its number', async () => {
@@ -353,9 +353,9 @@ describe('the node’s own response time, on the evaluation page', () => {
       const byTitle = new Map(charts(found).map((one) => [titleOf(one), one]))
       const noted = (title: string) => byTitle.get(title)?.querySelectorAll('.mt-note').length
       // The teams routes are among the in-node reads, so that chart is approximate too; the desk's and the others' are exact.
-      expect([noted('Teams'), noted('In-node reads'), noted('Desk'), noted('Usage')]).toEqual([1, 2, 0, 0])
+      expect([noted('Teams'), noted('In-node reads'), noted('Inbox'), noted('Usage')]).toEqual([1, 2, 0, 0])
       expect(within(byTitle.get('Teams') as HTMLElement).getByRole('img').getAttribute('aria-label')).toMatch(/: the slowest route’s p95 for each hour,/)
-      expect(within(byTitle.get('Desk') as HTMLElement).getByRole('img').getAttribute('aria-label')).toMatch(/: the p95 of its routes together for each hour,/)
+      expect(within(byTitle.get('Inbox') as HTMLElement).getByRole('img').getAttribute('aria-label')).toMatch(/: the p95 of its routes together for each hour,/)
       expect(within(byTitle.get('Teams') as HTMLElement).getByText(/A point is the slowest route’s p95/)).toBeInTheDocument()
     })
 
@@ -398,7 +398,7 @@ describe('the node’s own response time, on the evaluation page', () => {
       open({ metrics: 'usual' })
       const found = await section()
       await found.findAllByText('Requests')
-      const desk = charts(found).find((one) => titleOf(one) === 'Desk') as HTMLElement
+      const desk = charts(found).find((one) => titleOf(one) === 'Inbox') as HTMLElement
       const dots = desk.querySelectorAll('.mt-dot').length
       expect(dots).toBeGreaterThan(0)
       expect(dots).toBeLessThan(24)

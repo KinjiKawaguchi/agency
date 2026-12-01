@@ -33,7 +33,7 @@ export const metrics = {
     errors: 'Errors',
     routes: (group: string) => `Routes of ${group}`,
     inNodeRead: 'In-node read',
-    names: { desk: 'Desk', teams: 'Teams', usage: 'Usage', evaluation: 'Evaluation', outcomes: 'Outcomes', devices: 'Devices', push: 'Push notices', federation: 'Federation', metrics: 'Measurements', unmatched: 'Not a route of this node', other: 'Other', runtime: 'Team runtime', peer: 'Other nodes', github: 'GitHub' } as Record<string, string>,
+    names: { desk: 'Inbox', teams: 'Teams', usage: 'Usage', evaluation: 'Evaluation', outcomes: 'Outcomes', devices: 'Devices', push: 'Push notices', federation: 'Federation', metrics: 'Measurements', unmatched: 'Not a route of this node', other: 'Other', runtime: 'Team runtime', peer: 'Other nodes', github: 'GitHub' } as Record<string, string>,
   },
   trend: {
     title: 'Hour by hour',

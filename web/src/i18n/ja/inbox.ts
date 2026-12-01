@@ -75,7 +75,7 @@ export const inbox: Messages['desk']['inbox'] = {
     close: '閉じる',
   },
   thread: {
-    label: '説明と返信、新しいものが上',
+    label: '説明と返信、新しい投稿が上',
     you: 'あなた',
     writing: '返信を書いています…',
     jumpToFirst: '最初の説明へ ↓',

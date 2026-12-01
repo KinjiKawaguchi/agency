@@ -12,7 +12,7 @@ const Markdown = lazy(() => import('../../markdown/Markdown').then((module) => (
 const SHOWN = 6
 
 /** The posts of a request, the newest first, with the first explanation last as the first post: what the author wrote at the start, then every reply and comment above it. */
-export function Feed({ item, viewerId }: { item: DeskItem; viewerId: string }) {
+export function Feed({ item }: { item: DeskItem }) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.thread
   const [isOpen, setIsOpen] = useState(false)
@@ -35,7 +35,7 @@ export function Feed({ item, viewerId }: { item: DeskItem; viewerId: string }) {
       {shown.map((message, index) => (
         <li key={`${index}-${message.at}-${message.from /* shown-ok(key): the key of a row, never drawn */}`} className={`inbox-post${message.by === undefined ? '' : ' is-owner'}`}>
           <span className="inbox-who">
-            <b>{message.by === viewerId ? text.you : nameOf(message.from /* shown-ok(passed): `nameOf` draws it as the person's label or through `printable(` */)}</b>
+            <b>{message.by !== undefined && message.from === item.viewer ? text.you : nameOf(message.from /* shown-ok(passed): `nameOf` draws it as the person's label or through `printable(` */)}</b>
             {message.choice === undefined ? null : <span>{text.chose(request.options.find((option) => option.key === message.choice)?.text ?? message.choice)}</span>}
             <span>{fmt.relative(message.at, t.time.justNow)}</span>
           </span>

@@ -33,7 +33,7 @@ function stubIntersectionObserver(): void {
 }
 
 const setBoxInView = (isInView: boolean): void => {
-  for (const { callback, target } of watchers) if (target?.classList.contains('inbox-act')) act(() => callback([{ isIntersecting: isInView, target } as IntersectionObserverEntry], {} as IntersectionObserver))
+  for (const { callback, target } of watchers) if (target?.classList.contains('inbox-act')) act(() => callback([{ isIntersecting: isInView, intersectionRatio: isInView ? 1 : 0, target } as IntersectionObserverEntry], {} as IntersectionObserver))
 }
 
 /** A browser whose window is as wide as the queries asked for say. */

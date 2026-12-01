@@ -30,6 +30,13 @@
   font-weight: 600;
 }
 
+/* On a phone the page itself scrolls, and the bar can go no lower than the open request's own bottom edge, so the page's space beneath that is taken away while a request is open: the bar ends flush with the screen, with nothing under it. */
+@media (max-width: 719px) {
+  main.page:has(.desk[data-screen='detail']) {
+    padding-bottom: 0;
+  }
+}
+
 /* The bar: docked to the bottom of what is read, joined to its edges. */
 .inbox-bar {
   position: sticky;
@@ -40,6 +47,7 @@
   margin: auto -16px -24px;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
+  border-radius: 0 0 11px 11px;
   background: var(--panel);
   box-shadow: 0 -6px 16px rgb(14 20 40 / 0.1);
 }
@@ -121,7 +129,9 @@
     display: none;
   }
 
+  /* A sticky edge is measured from the content box of the scrolling item, so the bar sits as far below it as the item's padding to meet the bottom of the item. */
   .inbox-bar {
+    bottom: -28px;
     margin: auto -28px -28px;
     padding-inline: 28px;
   }
