@@ -6,6 +6,7 @@ method=GET
 out=
 data=
 binary=no
+fail_flag=no
 header_file=
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -14,7 +15,8 @@ while [ $# -gt 0 ]; do
     -H) case "$2" in @*) header_file="${2#@}" ;; esac; shift 2 ;;
     --data) data="$2"; shift 2 ;;
     --data-binary) binary=yes; shift 2 ;;
-    -sS | --fail-with-body) shift ;;
+    --fail-with-body) fail_flag=yes; shift ;;
+    -sS) shift ;;
     *) url="$1"; shift ;;
   esac
 done
@@ -23,7 +25,8 @@ case "$data" in @*) data="$(cat "${data#@}")" ;; esac
 [ "$binary" = yes ] && data="<binary>"
 echo "$method ${url#*://*/} $data" | sed 's/ *$//' >> "$FAKE_STATE/calls"
 mode="${FAKE_MODE:-ok}"
-refuse() { printf '{"error":{"code":403,"message":"%s"}}' "$1" > "$out"; echo "curl: (22) The requested URL returned error: 403" >&2; exit 22; }
+# curl exits with an error for an HTTP error answer only when it is told to (--fail-with-body); otherwise it exits 0 with the error as the body.
+refuse() { printf '{"error":{"code":403,"message":"%s"}}' "$1" > "$out"; [ "$fail_flag" = yes ] || exit 0; echo "curl: (22) The requested URL returned error: 403" >&2; exit 22; }
 case "$method ${url##*/}" in
   "POST edits") [ "$mode" = insertfail ] && refuse "The caller does not have permission"
     if [ "$mode" = noedit ]; then echo '{}' > "$out"; else echo '{"id":"edit42","expiryTimeSeconds":"1"}' > "$out"; fi ;;

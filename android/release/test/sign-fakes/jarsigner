@@ -7,7 +7,7 @@ case "$1" in
   -verify)
     case "${FAKE_MODE:-ok}" in
       noverify) echo "jar is unsigned." ; exit 0 ;;
-      verifyfail) echo "jarsigner: java.lang.SecurityException" ; exit 1 ;;
+      verifyfail) echo "jar verified." ; exit 1 ;;
       *) echo "jar verified." ; exit 0 ;;
     esac ;;
   *)

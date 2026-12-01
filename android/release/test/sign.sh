@@ -19,7 +19,7 @@ key_pass="k$RANDOM$RANDOM"
 keytool -genkeypair -keystore "$work/upload.jks" -alias upload -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=test' \
   -storepass "$store_pass" -keypass "$key_pass" > /dev/null 2>&1 || fail "keytool could not make the test keystore"
 mkdir -p "$work/bin"
-cp "$here/sign-fakes/jarsigner" "$work/bin/jarsigner"
+cp "$here/sign-fakes/jarsigner" "$here/sign-fakes/zip" "$work/bin/"
 
 make_aab() {
   rm -rf "$work/aab" "$work/app.aab"
@@ -57,7 +57,7 @@ lacks "no key password on a command line" "$key_pass" "$calls"
 mentions "jarsigner takes the passwords from the environment" "-storepass:env UPLOAD_KEYSTORE_PASSWORD -keypass:env UPLOAD_KEY_PASSWORD" "$calls"
 mentions "jarsigner signs with SHA-256" "-sigalg SHA256withRSA -digestalg SHA-256" "$calls"
 
-for mode in signfail noverify verifyfail; do
+for mode in signfail noverify verifyfail zipfail; do
   run "$mode"
   expect "mode $mode fails the signing" "$status" 1
   mentions "mode $mode says so" "SIGNING FAILED" "$output"

@@ -84,4 +84,29 @@ env PATH="$work/bin:$PATH" FAKE_STATE="$work" PLAY_API=https://play.example "$sc
 status=$?
 set -e
 expect "no token is refused" "$status" 1
+
+# The owner's settings: every one of them is needed, and the one that is missing is named, never its value.
+setup="$here/../check-play-setup.sh"
+names="ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_KEYSTORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASSWORD GCP_WORKLOAD_IDENTITY_PROVIDER GCP_SERVICE_ACCOUNT ANDROID_APPLICATION_ID"
+for omit in $names; do
+  args=()
+  for name in $names; do [ "$name" = "$omit" ] || args+=("$name=value-of-$name"); done
+  set +e
+  output="$(env -i PATH="$PATH" "${args[@]}" "$setup" 2>&1)"
+  status=$?
+  set -e
+  expect "setup without $omit fails" "$status" 1
+  mentions "setup names $omit" "Not set: $omit"$'\n' "$output"
+  lacks "setup prints no value" "value-of-" "$output"
+done
+args=()
+for name in $names; do args+=("$name=value-of-$name"); done
+output="$(env -i PATH="$PATH" "${args[@]}" "$setup" 2>&1)"
+mentions "a repository with all the settings passes" "The Play publish is set up." "$output"
+set +e
+output="$(env -i PATH="$PATH" "$setup" 2>&1)"
+status=$?
+set -e
+expect "no setting at all fails" "$status" 1
+mentions "no setting at all names them all" "Not set: $names" "$output"
 echo "play publish script: ok"
