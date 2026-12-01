@@ -216,6 +216,30 @@ async fn a_message_written_to_another_team_is_not_taken_by_this_one() {
 }
 
 #[tokio::test]
+async fn a_message_read_back_from_a_name_the_runtime_keeps_is_not_taken() {
+    let (alice, app, bob, _) = two_teams().await;
+    let now = bob.node.now_text();
+    let kept = kept_on(&bob, "app", &now, 12);
+    let posing: Vec<SentRecord> = bob
+        .node
+        .store()
+        .agent_messages_sent(&id("acme"))
+        .into_iter()
+        .map(|mut record| {
+            record.message.from = "owner".into();
+            record
+        })
+        .collect();
+    bob.node
+        .store()
+        .save_agent_messages_sent(&id("acme"), &posing)
+        .unwrap();
+    let (status, said) = notice(&bob, &alice, "web", &kept.id).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{said}");
+    assert!(app.lock().unwrap().agent_messages.is_empty());
+}
+
+#[tokio::test]
 async fn an_unsigned_or_strangers_notice_is_the_404_of_every_route() {
     let (alice, app, bob, _) = two_teams().await;
     let now = bob.node.now_text();
