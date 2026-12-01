@@ -125,8 +125,16 @@ class ExplanationInteractionTest {
         assertTrue(terms.height < heading.height)
         val label = compose.onAllNodesWithText("Epic done")[0].getUnclippedBoundsInRoot()
         val value = compose.onNodeWithText("Dec 1 ${words.text("explanation.deltaTo")} Nov 27").getUnclippedBoundsInRoot()
-        assertEquals(label.top, value.top)
-        assertTrue(label.right < value.left)
+        if (wide) {
+            assertEquals(label.top, value.top)
+            assertTrue(label.right < value.left)
+        } else {
+            assertTrue(label.bottom <= value.top)
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            compose.onAllNodesWithText(words.text("explanation.effectBetter"))[0]
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(1, layouts.single().lineCount)
+        }
         if (wide) {
             val body = compose.onNodeWithTag("rich-explanation").getUnclippedBoundsInRoot()
             val table = compose.onNodeWithTag("explanation-table").getUnclippedBoundsInRoot()

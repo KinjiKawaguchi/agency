@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ItemPresentation(item: RequestItem, draft: ItemDraft, canSend: Boolean, onDraftChange: (ItemDraft) -> Unit,
     onRespond: (ItemResponse) -> Unit, onBack: () -> Unit, onTeam: () -> Unit, onRetry: () -> Unit,
-    layout: InboxLayout, modifier: Modifier = Modifier, listState: LazyListState = rememberLazyListState()) {
+    layout: InboxLayout, modifier: Modifier = Modifier, listState: LazyListState = rememberLazyListState(), beforeExplanation: @Composable () -> Unit = {}) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
     var isSheetOpen by remember { mutableStateOf(false) }
@@ -31,7 +31,7 @@ internal fun ItemPresentation(item: RequestItem, draft: ItemDraft, canSend: Bool
     Row(modifier.fillMaxSize()) {
         Column(Modifier.weight(1f)) {
             ItemContent(item, draft, canSend, onDraftChange, onRespond, if (layout.isSplit) null else onBack,
-                onTeam, onRetry, Modifier.weight(1f), listState, hasInlineDecision = !layout.hasDecisionColumn, wide = layout.isSplit)
+                onTeam, onRetry, Modifier.weight(1f), listState, hasInlineDecision = !layout.hasDecisionColumn, wide = layout.isSplit, beforeExplanation = beforeExplanation)
             if (hasBar) {
                 ItemDecideBar(item, draft, canSend, words, onRespond) { opener = it; isSheetOpen = true }
             }

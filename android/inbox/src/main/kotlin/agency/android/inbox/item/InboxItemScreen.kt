@@ -18,16 +18,16 @@ import kotlinx.coroutines.launch
 @Composable
 fun InboxItemScreen(item: RequestItem, draft: ItemDraft, canSend: Boolean, onDraftChange: (ItemDraft) -> Unit,
     onRespond: (ItemResponse) -> Unit, onBack: () -> Unit, onTeam: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier,
-    layout: InboxLayout = InboxLayout.PHONE) {
+    layout: InboxLayout = InboxLayout.PHONE, beforeExplanation: @Composable () -> Unit = {}) {
     key(item.key) {
-        ItemPresentation(item, draft.forItem(item), canSend, onDraftChange, onRespond, onBack, onTeam, onRetry, layout, modifier)
+        ItemPresentation(item, draft.forItem(item), canSend, onDraftChange, onRespond, onBack, onTeam, onRetry, layout, modifier, beforeExplanation = beforeExplanation)
     }
 }
 
 @Composable
 internal fun ItemContent(item: RequestItem, draft: ItemDraft, canSend: Boolean, onDraftChange: (ItemDraft) -> Unit,
     onRespond: (ItemResponse) -> Unit, onBack: (() -> Unit)?, onTeam: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState(), hasInlineDecision: Boolean = true, wide: Boolean = false) {
+    listState: LazyListState = rememberLazyListState(), hasInlineDecision: Boolean = true, wide: Boolean = false, beforeExplanation: @Composable () -> Unit = {}) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -53,6 +53,7 @@ internal fun ItemContent(item: RequestItem, draft: ItemDraft, canSend: Boolean, 
             }
         }
         item(key = "first") {
+            beforeExplanation()
             ItemPost(feed.first, words, item.request.document, documentOpen, { documentOpen = !documentOpen }, explanation, wide)
         }
     }

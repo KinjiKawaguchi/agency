@@ -1,0 +1,98 @@
+package agency.android.inbox.decision
+
+import agency.android.client.inbox.RequestKey
+import agency.android.inbox.item.*
+import java.util.UUID
+
+/** A host must use the canonical home-node identity and the authenticated account. */
+data class DecisionScope(val node: String, val account: String)
+
+data class DecisionConfirmation(val item: RequestItem, val response: ItemResponse, val draft: ItemDraft)
+data class DecisionStep(val state: DecisionFlow, val attempt: DecisionAttempt? = null)
+
+/** Immutable, in-memory UI state. Signing and durable envelope retention belong to the host. */
+data class DecisionFlow(
+    val scope: DecisionScope,
+    val session: String = UUID.randomUUID().toString(),
+    val confirmBefore: Boolean = true,
+    val selected: RequestKey? = null,
+    val drafts: Map<RequestKey, ItemDraft> = emptyMap(),
+    val watches: Map<RequestKey, ExplanationWatch> = emptyMap(),
+    val confirmation: DecisionConfirmation? = null,
+    val recent: List<RecentDecision> = emptyList(),
+) {
+    fun draft(item: RequestItem): ItemDraft = drafts[item.key] ?: ItemDraft(item.key)
+    fun held(item: RequestItem): Boolean = watches[item.key]?.held(item) == true
+    fun hasDecided(key: RequestKey): Boolean = recent.any { it.response.key == key }
+
+    fun open(item: RequestItem): DecisionFlow = if (item.accountId != scope.account || hasDecided(item.key)) this
+        else observe(item).copy(selected = item.key, confirmation = null)
+
+    fun observe(item: RequestItem): DecisionFlow {
+        if (item.accountId != scope.account) return this
+        val watch = watches[item.key] ?: ExplanationWatch(item.explanationStamp())
+        val valid = confirmation?.takeIf { it.item.sameDecisionBasis(item) && !watch.held(item) }
+        return copy(watches = watches + (item.key to watch), confirmation = valid)
+    }
+
+    fun edit(item: RequestItem, draft: ItemDraft): DecisionFlow =
+        if (item.accountId != scope.account || draft.key != item.key || hasDecided(item.key)) this
+        else copy(drafts = drafts + (item.key to draft), confirmation = null)
+
+    fun acknowledge(item: RequestItem): DecisionFlow {
+        if (item.accountId != scope.account) return this
+        val watch = watches[item.key] ?: return this
+        return copy(watches = watches + (item.key to watch.acknowledge(item)), confirmation = null)
+    }
+
+    fun request(item: RequestItem, response: ItemResponse, ready: Boolean): DecisionStep {
+        val current = observe(item)
+        if (!current.canSubmit(item, response, ready)) return DecisionStep(current.copy(confirmation = null))
+        val watch = current.watches.getValue(item.key)
+        if (current.confirmBefore || watch.forceConfirmation) {
+            return DecisionStep(current.copy(confirmation = DecisionConfirmation(item, response, current.draft(item)),
+                watches = current.watches + (item.key to watch.copy(forceConfirmation = false))))
+        }
+        return current.enqueue(item, response)
+    }
+
+    fun confirm(item: RequestItem, ready: Boolean, skipNext: Boolean): DecisionStep {
+        val expected = confirmation ?: return DecisionStep(this)
+        val current = observe(item)
+        if (current.confirmation != expected || !current.canSubmit(item, expected.response, ready)) {
+            return DecisionStep(current.copy(confirmation = null))
+        }
+        return current.copy(confirmBefore = current.confirmBefore && !skipNext).enqueue(item, expected.response)
+    }
+
+    private fun canSubmit(item: RequestItem, response: ItemResponse, ready: Boolean): Boolean =
+        ready && item.accountId == scope.account && selected == item.key && !hasDecided(item.key) && !held(item) &&
+            (response == item.response(draft(item)) || response == item.response(draft(item), commentOnly = true))
+
+    private fun enqueue(item: RequestItem, response: ItemResponse): DecisionStep {
+        val command = DecisionCommand(scope, session, UUID.randomUUID().toString(), response)
+        val entry = RecentDecision(command, item, draft(item))
+        return DecisionStep(copy(confirmation = null, selected = null, recent = listOf(entry) + recent), entry.attempt)
+    }
+
+    /** Retry the same command; the host must reuse its signed envelope, never sign a second decision. */
+    fun retry(id: String, ready: Boolean): DecisionStep {
+        val entry = recent.firstOrNull { it.command.id == id } ?: return DecisionStep(this)
+        if (!ready || entry.phase != DecisionPhase.FAILED) return DecisionStep(this)
+        val next = entry.copy(phase = DecisionPhase.PENDING, tries = entry.tries + 1)
+        return DecisionStep(copy(recent = recent.map { if (it == entry) next else it }), next.attempt)
+    }
+
+    fun complete(attempt: DecisionAttempt, success: Boolean): DecisionFlow {
+        if (attempt.command.scope != scope || attempt.command.session != session) return this
+        return copy(recent = recent.map { entry ->
+            if (entry.attempt != attempt || entry.phase != DecisionPhase.PENDING) entry
+            else entry.copy(phase = if (success) DecisionPhase.ACCEPTED else DecisionPhase.FAILED)
+        })
+    }
+
+    fun discard(id: String): DecisionFlow {
+        val entry = recent.firstOrNull { it.command.id == id && it.phase == DecisionPhase.FAILED } ?: return this
+        return copy(recent = recent - entry, drafts = drafts + (entry.response.key to entry.draft))
+    }
+}
