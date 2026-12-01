@@ -206,6 +206,8 @@ async fn a_node_account_reads_back_an_agent_message_to_take_it() {
         message: message.clone(),
         state: agency_core::agent_messages::SentState::Queued,
         reason: None,
+        told_at: None,
+        tries: 0,
     };
     alice
         .node

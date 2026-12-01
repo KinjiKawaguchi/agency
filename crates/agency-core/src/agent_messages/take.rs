@@ -3,7 +3,7 @@
 //! the sender's team is another team of the org; that its id was not taken before; the message as the node the org
 //! definition places the sender's team on gives it back, and its freshness; that the runtime offers the addressee;
 //! and the addressee's rate. Only then is the runtime given its words.
-use super::{is_kept, is_within, TakenRecord, TAKEN_PER_HOUR};
+use super::{is_kept, is_within, TakenRecord, TAKEN_PER_TEAM_PER_HOUR};
 use crate::config::HostedTeam;
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
@@ -46,7 +46,7 @@ pub async fn accept_notice(
         .team(from_team)
         .ok_or_else(|| Error::bad_request(format!("{org} has no team {from_team}")))?;
     if node.store().is_message_taken(id) {
-        return Ok(Accepted::Duplicate);
+        return copy_of(node, org, team, id);
     }
     let message = read_from(node, org, &place, id).await?;
     let is_misplaced = &message.id != id
@@ -101,8 +101,8 @@ pub(super) async fn take(node: &Node, message: MessageFromAgent) -> Result<Accep
         .hosted(&message.org, &message.team)
         .ok_or_else(|| Error::not_found(format!("team {} does not run here", message.team)))?;
     crate::conversations::check_agent(node, &hosted, &message.to).await?;
-    if !reserve(node, &message).await? {
-        return Ok(Accepted::Duplicate);
+    if let Some(copy) = reserve(node, &message).await? {
+        return copy;
     }
     let expires_at = message
         .expires_at()
@@ -113,16 +113,57 @@ pub(super) async fn take(node: &Node, message: MessageFromAgent) -> Result<Accep
         expires_at,
     };
     match node.runtime().agent_message(&hosted, handed).await {
-        Ok(()) => Ok(Accepted::Applied),
+        Ok(()) => {
+            mark_handed(node, &message).await?;
+            Ok(Accepted::Applied)
+        }
         Err(refusal) => Err(settle_refusal(node, &hosted, &message, refusal).await?),
     }
 }
 
-/// Takes the id and keeps the record, within the addressee's rate. False for an id taken already.
-async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<bool> {
+/// What a copy of a taken id is told: `duplicate` once the runtime took it or it was refused, and "tell it again
+/// later" while it is still being handed over, since the runtime may yet fail and the id be let go.
+fn copy_of(node: &Node, org: &Id, team: &Id, id: &EnvelopeId) -> Result<Accepted> {
+    let is_being_handed = node
+        .store()
+        .agent_messages_taken(org, team)
+        .iter()
+        .any(|record| &record.id == id && !record.is_handed && !record.is_refused);
+    if is_being_handed {
+        return Err(Error::new(
+            ErrorKind::Unavailable,
+            "the agent message is being handed to its agent; tell it again later",
+        ));
+    }
+    Ok(Accepted::Duplicate)
+}
+
+/// The runtime took it: a copy is a duplicate from now on.
+async fn mark_handed(node: &Node, message: &MessageFromAgent) -> Result<()> {
+    let _guard = node.write_lock().lock().await;
+    let records: Vec<TakenRecord> = node
+        .store()
+        .agent_messages_taken(&message.org, &message.team)
+        .into_iter()
+        .map(|record| TakenRecord {
+            is_handed: record.is_handed || record.id == message.id,
+            ..record
+        })
+        .collect();
+    node.store()
+        .save_agent_messages_taken(&message.org, &message.team, &records)
+}
+
+/// Takes the id and keeps the record, within the addressee's rate. For an id taken already, what its copy is told.
+async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<Option<Result<Accepted>>> {
     let _guard = node.write_lock().lock().await;
     if node.store().is_message_taken(&message.id) {
-        return Ok(false);
+        return Ok(Some(copy_of(
+            node,
+            &message.org,
+            &message.team,
+            &message.id,
+        )));
     }
     let now = node.now();
     let kept: Vec<TakenRecord> = node
@@ -134,14 +175,15 @@ async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<bool> {
     let recent = kept
         .iter()
         .filter(|record| record.to == message.to)
+        .filter(|record| record.from_team == message.from_team)
         .filter(|record| is_within(&record.taken_at, now, Duration::hours(1)))
         .count();
-    if recent >= TAKEN_PER_HOUR {
+    if recent >= TAKEN_PER_TEAM_PER_HOUR {
         return Err(Error::new(
             ErrorKind::TooMany,
             format!(
-                "{} took {TAKEN_PER_HOUR} agent messages in the last hour",
-                message.to
+                "{} took {TAKEN_PER_TEAM_PER_HOUR} agent messages from team {} in the last hour",
+                message.to, message.from_team
             ),
         ));
     }
@@ -154,13 +196,14 @@ async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<bool> {
         from: message.from.clone(),
         to: message.to.clone(),
         is_refused: false,
+        is_handed: false,
     };
     node.store().save_agent_messages_taken(
         &message.org,
         &message.team,
         &[kept, vec![record]].concat(),
     )?;
-    Ok(true)
+    Ok(None)
 }
 
 /// A runtime's 400 or 404 is final: the record says refused. Anything else lets the id go, so that the message can
