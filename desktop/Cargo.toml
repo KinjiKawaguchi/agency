@@ -9,8 +9,13 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-gpui = "=0.2.2"
-gpui-component = "=0.5.1"
+gpui = { git = "https://github.com/zed-industries/zed", rev = "69e2130295c2649963eb639fc70b4f2ee8ea1624" }
+gpui-component = { git = "https://github.com/longbridge/gpui-kit", rev = "0f0ab35233212f8f3277028995caf0c41e13ee6c" }
+
+# The component commit requests registry GPUI 0.2.2. Resolve it to the same
+# official source as the app, so controls and the app share GPUI types.
+[patch.crates-io]
+gpui = { git = "https://github.com/zed-industries/zed", rev = "69e2130295c2649963eb639fc70b4f2ee8ea1624" }
 
 [profile.dev]
 debug = 0
