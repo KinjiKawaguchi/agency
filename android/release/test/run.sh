@@ -64,9 +64,10 @@ fails crash-second "start 2 of 2: the log has a crash"
 fails anr "crash, an ANR or a native fault of the app"
 fails native "crash, an ANR or a native fault of the app"
 fails crash-service "crash, an ANR or a native fault of the app"
+fails native-unmapped "crash, an ANR or a native fault of the app"
 fails crash-noprocess "crash, an ANR or a native fault of the app"
 fails systemfault "process is gone after 0 seconds; another process crashed first: F/libc    (  568): Fatal signal 11"
-for mode in launchercrash anr-other; do
+for mode in launchercrash anr-other native-other; do
   gate_run "$mode"
   expect "a fault of another process alone does not fail a start that the app survives ($mode)" "$status" 0
   mentions "mode $mode names the other process's fault" "faults of other processes" "$output"

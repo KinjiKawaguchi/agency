@@ -153,12 +153,15 @@ other_fault_note() { # <start>
 
 # Sorts the faults of a log into the app's own (any process named like the app) and the emulator's other processes (the launcher, system services).
 # What it cannot attribute counts as the app's. A fault of another process still fails the gate through the checks of the app's own state: its process, its activity in front, its text.
+# A native fault is another process's only when it is positively one: its pid was started in this log under another name, or it is the system server. A pid it cannot map is the app's.
 classify_faults() { # <log> <the app's faults out> <other processes' faults out>
-  local pids
+  local pids others
   pids="$(sed -n -e "s/.*am_proc_start.*\[[0-9]*,\([0-9][0-9]*\),[0-9]*,${app_id}[,:].*/\1/p" -e "s/.*Start proc \([0-9][0-9]*\):${app_id}[\/:].*/\1/p" "$1" | sort -u | tr '\n' ' ')"
+  others="$(sed -n -e 's/.*am_proc_start.*\[[0-9]*,\([0-9][0-9]*\),[0-9]*,\([^,]*\),.*/\1 \2/p' -e 's/.*Start proc \([0-9][0-9]*\):\([^\/ ]*\)[\/ ].*/\1 \2/p' "$1" |
+    awk -v app="$app_id" '$2 != app && index($2, app ":") != 1 { printf " %s", $1 }')"
   : > "$2"
   : > "$3"
-  awk -v app="$app_id" -v pids=" $pids" -v appfile="$2" -v otherfile="$3" '
+  awk -v app="$app_id" -v pids=" $pids" -v others=" $others " -v appfile="$2" -v otherfile="$3" '
     function isapp(name) { return name == app || index(name, app ":") == 1 }
     held != "" {
       dest = appfile
@@ -177,7 +180,12 @@ classify_faults() { # <log> <the app's faults out> <other processes' faults out>
     }
     /Fatal signal/ {
       dest = appfile
-      if (match($0, /pid [0-9]+/) && index(pids, " " substr($0, RSTART + 4, RLENGTH - 4) " ") == 0 && index($0, app) == 0) dest = otherfile
+      if (match($0, /pid [0-9]+ \([^)]*\)/)) {
+        split(substr($0, RSTART, RLENGTH), tok, " ")
+        comm = tok[3]
+        gsub(/[()]/, "", comm)
+        if (index(pids, " " tok[2] " ") == 0 && index($0, app) == 0 && (index(others, " " tok[2] " ") > 0 || comm == "system_server")) dest = otherfile
+      }
       print $0 > dest
     }
     END { if (held != "") print held > appfile }

@@ -31,6 +31,8 @@ case "$1" in
       anr:*) echo "E/ActivityManager(  90): ANR in $app (io.github.kinjikawaguchi.agency/.MainActivity)" ;;
       anr-other:*) echo "E/ActivityManager(  90): ANR in com.android.systemui (com.android.systemui/.Main)" ;;
       native:*) echo "F/libc    ( 1001): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x18 in tid 1002 (RenderThread), pid $((1000 + $(starts))) (agency)" ;;
+      native-unmapped:*) echo "F/libc    ( 4242): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x18 in tid 4243 (agency:worker), pid 4242 (agency:worker)" ;;
+      native-other:*) printf 'I/am_proc_start(  90): [0,1213,10100,com.google.android.apps.nexuslauncher,next-top-activity,{x}]\nF/libc    ( 1213): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x18 in tid 1214 (RenderThread), pid 1213 (nexuslauncher)\n' ;;
       systemfault:*) echo "F/libc    (  568): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x18 in tid 2039 (binder:568_1E), pid 568 (system_server)" ;;
     esac
     exit 0 ;;
