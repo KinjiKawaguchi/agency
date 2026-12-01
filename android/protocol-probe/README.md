@@ -24,6 +24,10 @@ and NDK 28.2.13676358. The Gradle wrapper pins 8.14.8 and its distribution check
 AGP 8.13.2, Kotlin 2.4.21, UniFFI 0.33.0 and JNA 5.19.1 are pinned.
 The probe and application share `android/tools/native_protocol.py` and the
 JNI/reflection retention rules in `android/protocol/consumer-rules.pro`.
+The build checks the optimized DEX for JNA's native class/member descriptors and
+the generated function names before the hosted Android runtime probe. The rules
+follow JNA 5.19.1 `native/dispatch.c` and `native/callback.c`; a JNA upgrade must
+review those references together with the DEX check.
 
 From this directory, set `ANDROID_HOME`, `JAVA_HOME` and `PROBE_OUTPUT_DIR` to
 the SDK, JDK and a disposable output directory. Then run:

@@ -10,6 +10,7 @@ import sys
 import time
 
 from fixtures import generate_fixtures
+from check_jni import check as check_jni
 
 PROJECT = Path(__file__).resolve().parents[1]
 REPOSITORY = PROJECT.parents[1]
@@ -58,6 +59,7 @@ def build_android(output: Path, env: dict[str, str]) -> dict:
         metrics[flavor.lower()] = {"clean_outputs_seconds": seconds}
         for apk in (output / f"gradle/app/outputs/apk/{flavor.lower()}/release").glob("*.apk"):
             shutil.copy2(apk, apks / apk.name)
+    check_jni(apks / "app-ffi-universal-release.apk", output / "generated", Path(env["ANDROID_HOME"]))
     return metrics
 
 
