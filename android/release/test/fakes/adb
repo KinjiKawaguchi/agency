@@ -44,7 +44,8 @@ case "$1" in
              printf 'Starting: Intent\nStatus: ok\nLaunchState: %s\nActivity: %s/.MainActivity\n' "$state" "$app" ;;
         esac ;;
       "pidof $app") case "$mode:$(starts)" in dead:* | dead-second:2) ;; *) echo 1234 ;; esac ;;
-      "dumpsys activity") if [ "$mode" = notfront ]; then echo "  topResumedActivity=ActivityRecord{1 u0 com.android.launcher3/.Launcher t1}"
+      "dumpsys activity") case "$mode:$(starts)" in dumpsysfail:* | dumpsysfail-second:2) echo "  topResumedActivity=ActivityRecord{1 u0 $app/.MainActivity t5}"; exit 1 ;; esac
+        if [ "$mode" = notfront ]; then echo "  topResumedActivity=ActivityRecord{1 u0 com.android.launcher3/.Launcher t1}"
         else echo "  topResumedActivity=ActivityRecord{1 u0 $app/.MainActivity t5}"; fi ;;
       "rm -f") rm -f "$FAKE_STATE/ui.xml" ;;
       "uiautomator dump")
