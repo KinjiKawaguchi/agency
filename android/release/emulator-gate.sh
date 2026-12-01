@@ -160,7 +160,7 @@ other_fault_note() { # <start>
 classify_faults() { # <log> <the app's faults out> <other processes' faults out> <process lists>
   local pids others log="$1" mine="$2" others_out="$3"
   shift 3
-  pids="$(sed -n -e "s/.*am_proc_start.*\[[0-9]*,\([0-9][0-9]*\),[0-9]*,${app_id}[,:].*/\1/p" -e "s/.*Start proc \([0-9][0-9]*\):${app_id}[\/:].*/\1/p" "$1" | sort -u | tr '\n' ' ')"
+  pids="$(sed -n -e "s/.*am_proc_start.*\[[0-9]*,\([0-9][0-9]*\),[0-9]*,${app_id}[,:].*/\1/p" -e "s/.*Start proc \([0-9][0-9]*\):${app_id}[\/:].*/\1/p" "$log" | sort -u | tr '\n' ' ')"
   others="$({
     sed -n -e 's/.*am_proc_start.*\[[0-9]*,\([0-9][0-9]*\),[0-9]*,\([^,]*\),.*/\1 \2/p' -e 's/.*Start proc \([0-9][0-9]*\):\([^\/ ]*\)[\/ ].*/\1 \2/p' "$log"
     awk '$1 ~ /^[0-9]+$/ { print $1, $2 }' "$@"
