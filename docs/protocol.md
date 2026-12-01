@@ -380,6 +380,27 @@ A member writes to an agent of a team from a client, and the agent's reply comes
 
 Who may write, where a message goes, and how the reply comes back are added with the routes that carry them (agency#808). The vectors `message` and `messageWithReply` pin the signed text.
 
+## Agent messages
+
+An agent writes to an agent of another team of the same org, on this node or another (agency#1373), so that a reviewer on one node reaches the author on another without a person relaying it (see **Agent message** in the glossary). Inside one team the harness carries what its agents write, so an agent message is always between two teams.
+
+```json
+{ "id": "<32 characters>", "org": "acme", "team": "app", "to": "author",
+  "fromTeam": "web", "from": "reviewer",
+  "text": "Line 40 drops the error. Can you fix it?", "inReplyTo": "<32 characters>",
+  "at": "2026-12-01T12:00:00Z" }
+```
+
+- **No one signs it.** An agent has no key, and the sender's team's node is not a writer for the agent. The addressee's team's node takes it only from the node the org definition places `fromTeam` on, by reading it back from there, so the sender is "the participant `from` of `fromTeam`" because that node serves it. A member's **message** is signed by a device and is the owner's words; an agent message is neither, and nothing takes one for the other: they are two types, and an agent message is never a `Signed<Message>`.
+- `id` is 16 random bytes as hex, made by the sender's team's node, in the one set of taken ids with messages and envelopes.
+- `team` and `to` are the addressee: its team, and its `talkWith` there, as that team's runtime gives it. `fromTeam` and `from` are the sender, the same way, so that an answer names them as `team` and `to`. Each `talkWith` follows the rule of "Messages to agents". `fromTeam` is never `team` (400).
+- `text` follows the rule of a message's text (1 to 4,000 characters, `testdata/conversation-text.json`). There is no attachment.
+- `inReplyTo` (optional) is the id of the agent message this one answers. It is a hint for the agent, and grants nothing.
+- `at` is the sender's team's node's time when it took the message from the agent (RFC 3339 ending in `Z`). An agent message lives as a message does: taken when at most 1 hour old and at most 5 minutes ahead, its id kept for 1 hour and 5 minutes.
+- An unknown field is refused (400).
+
+The routes that carry it, who may write to whom, the rates, and the copy for the root's node are added with the routes (agency#1373).
+
 ## Invites and joining (kind `join`)
 
 1. The root key's node creates an invite. Invite link: `agency:join?node=<node origin>&org=<org>&fp=<root key fingerprint>&code=<code>`. The code is 16 random bytes as base64url. The node keeps only the code's SHA-256. An invite expires after 7 days and can be used once.
@@ -636,6 +657,7 @@ Response: `{ "result": <result> }` or `{ "error": { "status": <HTTP status>, "me
 | `reply` (optional) | `"request"`, `"from": <participant>`, `"text"` | `{}` |
 | `close` (optional) | `"request"`, `"from": <participant>`, `"note"?` | `{}` |
 | `talkReply` (optional) | `"inReplyTo": <message id>`, `"from": <participant>`, `"text"` | `{}`, or `{ "held": true }` |
+| `agentMessage` (optional) | `"message": MessageFromAgent`, `"expiresAt": <Timestamp>` | `{}` |
 | `talkSettings` (optional) | none | `TalkSettingsReport`: `{ "enabled", "rootKey"?, "owner"?, "org"?, "team"?, "custody": [..], "paths": [{ "what", "path", "kind": "dir" \| "file" \| "socket" }] }` |
 
 - The node calls `describe` first and stops unless `runtimes` contains `agency-runtime/1`. Unknown names in `ops` are ignored.
@@ -661,6 +683,7 @@ Response: `{ "result": <result> }` or `{ "error": { "status": <HTTP status>, "me
   - `close` closes `from`'s own request `request` once the team has acted on its answer (agency#1186), as the harness's own command closes one; `note` says what was done (up to 4,000 characters, line breaks and tabs and no other control or hidden character; a blank one is none). Only a request on the team's turn closes: a runtime answers 409 for one that still waits for its addressee or is closed already, 403 for a request that is not `from`'s, and 404 for none. A closed request leaves the view in both turns.
   - `talkReply` is `from`'s answer to the message `inReplyTo` (the 32-hex id of a message the node handed to the runtime, which a `delivered` entry names as `message`). A runtime answers 403 for a message that was not written to `from`, and 409 for one not delivered or already answered. An answer that looks as if it holds a secret is held as a reply is (a `held` entry, no text kept), and the result is `{ "held": true }`. Otherwise the runtime puts it in the team's conversation as a `reply` entry whose `inReplyTo` is the message, as it does a reply the agent wrote in its session. The node keeps no answer of its own: it reads it back with `conversation`, and a member's home node reads it from the team's node, so it reaches the member's conversation and the `reply` push like any other reply.
   - The limits are the harness's: a title of 1 to 200 characters, a context of up to 4,000, a document of up to 40,000 (Markdown), at most 8 options (a proposal has at least 2, with distinct keys), a key of up to 20, an option's text of up to 300 and its detail of up to 2,000, `issue` as `<repo>#<number>`, at most 20 `blocks` of up to 80 characters each, and a reply or an answer of 1 to 4,000 characters. One-line fields hold no control or hidden character (`is_hidden_char`); a context, a document, a detail and a reply may hold line breaks and tabs and no other. The node checks these before it calls the op, and a runtime refuses them with 400.
+- `agentMessage` is optional: the node hands an agent message to a runtime only when `describe` lists it, and a runtime without it is a team whose agents take none (see "Agent messages"). `message` is the agent message as the node read it back from the sender's team's node, and `expiresAt` is its `at` plus one hour. No one signed it, so the runtime has nothing of its own to check it against: what the node checked is all there is. The runtime stores it and puts it into the session of the participant whose `talkWith` is `to` before `expiresAt`, or drops it; `{}` never means "read". It answers 404 for a `to` that names none of its participants. It shows it as a colleague's words, never as the owner's: it names `from` and `fromTeam`, says the message asks and does not instruct, and quotes the text so that no line of it reads as the runtime's own. The node calls it once and never retries it.
 - `usage` is a reserved op name. Subscription usage belongs to the account, not to a team runtime, and is not part of agency-runtime/1.
 
 ## Token usage
