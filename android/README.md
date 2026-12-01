@@ -89,7 +89,18 @@ Android 35 runtime is a Gradle dependency included in the CI cache; tests use
 The
 [Compose Preview screenshot tests](https://developer.android.com/studio/preview/compose-screenshot-testing)
 render shared fixtures on Ubuntu CI, with phone light/dark states, a wide list,
-folded groups and a hit in a long thread. No emulator is needed. The preview plugin
+folded groups, applied conditions, failed replica refreshes and a hit in a long
+thread. No emulator is needed. The preview plugin
 is pinned to the standalone release compatible with the current AGP toolchain;
 migrating to AGP test suites is separate from this screen slice. Preview fixtures
 and rendering dependencies belong to test source sets only.
+
+The build embeds the checked wording JSON and preview fixture JSON as generated
+constants so Layoutlib and the app read the same data. Preview fixtures remain
+outside the library's production source set.
+
+The workflow compares previews against the committed reference images. To review
+an intentional visual change, dispatch `android-inbox` on its branch with
+`update_references` enabled, download the `android-inbox-previews` artifact, and
+inspect its images before committing the updated references. Pull requests always
+run comparison without replacing their references.
