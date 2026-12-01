@@ -22,7 +22,7 @@ internal fun ItemPresentation(item: RequestItem, draft: ItemDraft, canSend: Bool
     val words = remember(language) { InboxWords.forLanguage(language) }
     var isSheetOpen by remember { mutableStateOf(false) }
     var opener by remember { mutableStateOf<FocusRequester?>(null) }
-    val isBoxVisible by remember(listState) { derivedStateOf { listState.layoutInfo.isDecisionBoxVisible() } }
+    val isBoxVisible by remember(listState) { derivedStateOf { listState.isDecisionBoxVisible() } }
     val hasBar = !layout.hasDecisionColumn && item.canAnswer && !isBoxVisible
     LaunchedEffect(layout.hasDecisionColumn, item.canAnswer) {
         if (layout.hasDecisionColumn || !item.canAnswer) isSheetOpen = false
@@ -55,9 +55,11 @@ internal fun ItemPresentation(item: RequestItem, draft: ItemDraft, canSend: Bool
 }
 
 /** Match the web: half of the box must be visible; a sliver at the edge is insufficient. */
-private fun LazyListLayoutInfo.isDecisionBoxVisible(): Boolean {
-    if (visibleItemsInfo.isEmpty()) return true
-    val box = visibleItemsInfo.firstOrNull { it.key == "decide" } ?: return false
-    val visible = minOf(box.offset + box.size, viewportEndOffset) - maxOf(box.offset, viewportStartOffset)
+private fun LazyListState.isDecisionBoxVisible(): Boolean {
+    val info = layoutInfo
+    // A restored position below the inline box already needs the bar before the first measure.
+    if (info.visibleItemsInfo.isEmpty()) return firstVisibleItemIndex <= 1
+    val box = info.visibleItemsInfo.firstOrNull { it.key == "decide" } ?: return false
+    val visible = minOf(box.offset + box.size, info.viewportEndOffset) - maxOf(box.offset, info.viewportStartOffset)
     return visible >= box.size / 2f
 }

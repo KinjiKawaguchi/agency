@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -43,7 +44,7 @@ internal fun ItemSheetContent(words: InboxWords, onClose: () -> Unit, content: @
         .onPreviewKeyEvent { event ->
             if (event.key == Key.Escape && event.type == KeyEventType.KeyUp) { onClose(); true } else false
         }.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(words.text("bar.sheet"), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = onClose, modifier = Modifier.focusRequester(focus).focusProperties { canFocus = true }) {
                 Text(words.text("bar.close"))
