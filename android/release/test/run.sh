@@ -77,6 +77,7 @@ done
 gate_run forcestopfail
 expect "a command with no check of its own fails the gate" "$status" 1
 mentions "an unchecked failure still says what failed" "FAILED: unexpected exit 1" "$(cat "$work/out/result.txt")"
+fails pidoferr1 "pidof failed with status 1: adb: error: closed"
 fails pidoferr "pidof failed with status 255: error: device offline"
 fails dead "process is gone"
 fails dead-second "start 2 of 2: the app's process is gone"

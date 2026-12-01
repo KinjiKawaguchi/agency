@@ -48,6 +48,7 @@ case "$1" in
       "pidof $app") case "$mode:$(starts)" in
           dead:* | dead-second:2) exit 1 ;;
           pidoferr:*) echo "error: device offline"; exit 255 ;;
+          pidoferr1:*) echo "adb: error: closed"; exit 1 ;;
           samepid:*) [ -e "$FAKE_STATE/running" ] && { echo 1234; exit 0; }; exit 1 ;;
           *) [ -e "$FAKE_STATE/running" ] && { echo $((1000 + $(starts))); exit 0; }; exit 1 ;;
         esac ;;
