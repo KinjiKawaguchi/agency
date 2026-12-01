@@ -1,0 +1,229 @@
+use crate::{CLIENT_API, ClientIdentity, Error, Result};
+use reqwest::{blocking::Client, redirect::Policy};
+use std::{io::Read, time::Duration};
+use url::Url;
+
+#[cfg(test)]
+#[path = "../tests/support/server.rs"]
+mod server;
+
+pub const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ReadRoute {
+    About,
+    Me,
+    TeamView { org: String, team: String },
+}
+
+impl ReadRoute {
+    pub fn path(&self) -> Result<String> {
+        match self {
+            Self::About => Ok("/api/about".into()),
+            Self::Me => Ok("/api/me".into()),
+            Self::TeamView { org, team } => {
+                path_id(org)?;
+                path_id(team)?;
+                Ok(format!("/api/orgs/{org}/teams/{team}/view"))
+            }
+        }
+    }
+}
+
+pub(crate) fn path_id(value: &str) -> Result<()> {
+    if !(1..=40).contains(&value.len())
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+        || value.starts_with('-')
+    {
+        return Err(Error::InvalidPath);
+    }
+    Ok(())
+}
+
+pub struct ReadResponse {
+    pub status: u16,
+    pub body: Vec<u8>,
+}
+
+/// A signed-in adapter can replace development admission without changing inbox reads.
+pub trait ReadTransport: Send + Sync {
+    fn get(&self, route: &ReadRoute, identity: &ClientIdentity) -> Result<ReadResponse>;
+}
+
+/// For disposable local nodes only. It never reads credentials or starts sign-in.
+pub struct DevelopmentTransport {
+    origin: Url,
+    client: Client,
+    timeout: Duration,
+}
+
+impl DevelopmentTransport {
+    pub fn new(address: &str) -> Result<Self> {
+        Self::with_timeout(address, Duration::from_secs(10))
+    }
+
+    fn with_timeout(address: &str, timeout: Duration) -> Result<Self> {
+        let origin = development_origin(address)?;
+        let client = Client::builder()
+            .redirect(Policy::none())
+            .no_proxy()
+            .timeout(timeout)
+            .connect_timeout(timeout)
+            .build()
+            .map_err(|_| Error::Transport)?;
+        Ok(Self {
+            origin,
+            client,
+            timeout,
+        })
+    }
+}
+
+fn development_origin(input: &str) -> Result<Url> {
+    let authority = input.strip_prefix("http://").ok_or(Error::InvalidAddress)?;
+    let authority = authority.strip_suffix('/').unwrap_or(authority);
+    let port = authority
+        .strip_prefix("127.0.0.1:")
+        .or_else(|| authority.strip_prefix("[::1]:"))
+        .ok_or(Error::InvalidAddress)?;
+    if port.len() != 4
+        || !port.bytes().all(|byte| byte.is_ascii_digit())
+        || !port
+            .parse::<u16>()
+            .is_ok_and(|port| (4700..=4799).contains(&port))
+    {
+        return Err(Error::InvalidAddress);
+    }
+    Url::parse(input).map_err(|_| Error::InvalidAddress)
+}
+
+impl ReadTransport for DevelopmentTransport {
+    fn get(&self, route: &ReadRoute, identity: &ClientIdentity) -> Result<ReadResponse> {
+        let url = self
+            .origin
+            .join(&route.path()?)
+            .map_err(|_| Error::InvalidPath)?;
+        let response = self
+            .client
+            .get(url)
+            .timeout(self.timeout)
+            .header("Accept", "application/json")
+            .header("x-agency-client", identity.header())
+            .header("x-agency-client-api", CLIENT_API.to_string())
+            .send()
+            .map_err(|_| Error::Transport)?;
+        if response.status().is_redirection() {
+            return Err(Error::Redirect);
+        }
+        let status = response.status().as_u16();
+        let mut body = Vec::new();
+        response
+            .take(MAX_RESPONSE_BYTES as u64 + 1)
+            .read_to_end(&mut body)
+            .map_err(|_| Error::Transport)?;
+        if body.len() > MAX_RESPONSE_BYTES {
+            return Err(Error::ResponseTooLarge);
+        }
+        Ok(ReadResponse { status, body })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn development_addresses_are_literal_loopback_and_only_the_test_ports() {
+        for good in ["http://127.0.0.1:4700", "http://[::1]:4799/"] {
+            assert!(development_origin(good).is_ok());
+        }
+        for bad in [
+            "http://127.0.0.1:4400",
+            "http://127.0.0.1:4800",
+            "http://127.0.0.1:04711",
+            "http://127.0.0.1",
+            "http://localhost:4711",
+            "http://127.1:4711",
+            "http://2130706433:4711",
+            "http://127.0.0.1.example:4711",
+            "http://user@127.0.0.1:4711",
+            "http://127.0.0.1:4711/api",
+            "http://127.0.0.1:4711/a/..",
+            "http://127.0.0.1:4711?q=1",
+            "http://127.0.0.1:4711#token",
+            "http://127.0.0.1:4711\n",
+            "https://127.0.0.1:4711",
+            "http://node.example:4711",
+            "http://127.0.0.1:4711\\@example",
+        ] {
+            assert_eq!(development_origin(bad), Err(Error::InvalidAddress), "{bad}");
+        }
+    }
+
+    #[test]
+    fn route_ids_cannot_change_the_origin_or_path() {
+        for bad in ["", "..", "a/b", "%2f", "A", "a_b", "-acme", &"a".repeat(41)] {
+            assert_eq!(
+                ReadRoute::TeamView {
+                    org: bad.into(),
+                    team: "app".into()
+                }
+                .path(),
+                Err(Error::InvalidPath)
+            );
+        }
+        assert_eq!(
+            ReadRoute::TeamView {
+                org: "acme-1".into(),
+                team: "app".into()
+            }
+            .path()
+            .unwrap(),
+            "/api/orgs/acme-1/teams/app/view"
+        );
+    }
+
+    #[test]
+    fn an_established_connection_still_has_a_response_deadline() {
+        let node = server::Server::start(|_| {
+            std::thread::sleep(Duration::from_millis(250));
+            server::response(200, b"{}")
+        });
+        let transport =
+            DevelopmentTransport::with_timeout(&node.address, Duration::from_millis(50)).unwrap();
+        let result = transport.get(
+            &ReadRoute::About,
+            &ClientIdentity::current("0.1.0", None).unwrap(),
+        );
+        assert!(matches!(result, Err(Error::Transport)));
+        node.finish();
+    }
+
+    #[test]
+    fn a_trickling_body_cannot_extend_the_whole_response_deadline() {
+        use std::io::Write;
+
+        let node = server::Server::start_io(|_, stream| {
+            let head = b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\n";
+            if stream.write_all(head).is_err() {
+                return;
+            }
+            for _ in 0..4 {
+                std::thread::sleep(Duration::from_millis(250));
+                if stream.write_all(b" ").is_err() {
+                    return;
+                }
+            }
+        });
+        let transport =
+            DevelopmentTransport::with_timeout(&node.address, Duration::from_millis(600)).unwrap();
+        let result = transport.get(
+            &ReadRoute::About,
+            &ClientIdentity::current("0.1.0", None).unwrap(),
+        );
+        assert!(matches!(result, Err(Error::Transport)));
+        node.finish();
+    }
+}

@@ -2,6 +2,7 @@
 import os
 import pathlib
 import subprocess
+import sys
 
 assert os.environ.get("CI") == "true", "Prototype tests run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
@@ -49,3 +50,5 @@ run_case(("row-layout", "ui/grouped_list.rs",
           "ListItem::new(SharedString::from(id.clone()))\n                .selected(self.state.selected.as_ref() == Some(&id))",
           "gpui_component::Selectable::selected(Button::new(SharedString::from(id.clone())), self.state.selected.as_ref() == Some(&id))",
           "row_content_stays_inside_its_clickable_bounds"), "inbox-prototype")
+
+subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)

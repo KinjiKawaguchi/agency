@@ -1,0 +1,40 @@
+use std::fmt;
+
+/// Failures contain no response body, credentials, node address or request text.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Error {
+    InvalidAddress,
+    InvalidIdentity,
+    InvalidPath,
+    InvalidResponse,
+    ResponseTooLarge,
+    NotAdmitted,
+    Redirect,
+    Transport,
+    Rejected(u16),
+    UpdateApp,
+    UpdateNode,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let message = match self {
+            Self::InvalidAddress => "The development node address is not valid.",
+            Self::InvalidIdentity => "The app release identity is not valid.",
+            Self::InvalidPath => "The node identifier is not valid.",
+            Self::InvalidResponse => "The node answer could not be read.",
+            Self::ResponseTooLarge => "The node answer is too large.",
+            Self::NotAdmitted => "The node did not admit the app.",
+            Self::Redirect => "The node redirected a Client API read.",
+            Self::Transport => "The node could not be reached.",
+            Self::Rejected(_) => "The node refused the read.",
+            Self::UpdateApp => "The app needs to be updated.",
+            Self::UpdateNode => "The home node needs to be updated.",
+        };
+        out.write_str(message)
+    }
+}
+
+impl std::error::Error for Error {}
+
+pub type Result<T> = std::result::Result<T, Error>;
