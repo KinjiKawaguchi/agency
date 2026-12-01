@@ -96,6 +96,7 @@ broken "the Play verify job runs from any branch" android-play-internal.yml '/^ 
 broken "the Play publish job runs from any branch" android-play-internal.yml '/^  publish:/,$ s|if: github.ref == .refs/heads/main.|if: true|' "'publish' job of android-play-internal.yml does not run only on main"
 broken "the Play signature is not verified" android-play-internal.yml 's|cosign verify-blob|true|' "does not verify the Sigstore signature"
 broken "the Play signature identity is not named" android-play-internal.yml 's|/.github/workflows/android-release.yml@refs/heads/main|/.github/workflows/other.yml@refs/heads/main|' "does not name the identity of android-release.yml on main"
+broken "the Play AAB is taken by its extension, not from SHA256SUMS" android-play-internal.yml 's|android/release/pick-aab.sh|ls dist/*.aab \|\| true|' "does not take the AAB that the signed SHA256SUMS lists"
 broken "the Play sums are not checked" android-play-internal.yml 's|sha256sum --check|true|' "does not check the sums of the files"
 # shellcheck disable=SC2016  # ${{ }} is the text of the workflow
 broken "the Play verify job uses a secret" android-play-internal.yml 's|^          REPOSITORY: \${{ github.repository }}|          REPOSITORY: ${{ secrets.X }}|' "'verify' job of android-play-internal.yml uses a secret"

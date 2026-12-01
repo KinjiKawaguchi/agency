@@ -120,6 +120,7 @@ require "the 'publish' job of android-play-internal.yml does not run only on mai
 require "the 'verify' job of android-play-internal.yml does not verify the Sigstore signature of SHA256SUMS (cosign verify-blob)." "$play_verify" "cosign verify-blob"
 require "the 'verify' job of android-play-internal.yml does not name the identity of android-release.yml on main for the signature." "$play_verify" "/.github/workflows/android-release.yml@refs/heads/main"
 require "the 'verify' job of android-play-internal.yml does not check the sums of the files (sha256sum --check)." "$play_verify" "sha256sum --check"
+require "the 'verify' job of android-play-internal.yml does not take the AAB that the signed SHA256SUMS lists (android/release/pick-aab.sh): an AAB added to the artifact would be published." "$play_verify" "android/release/pick-aab.sh"
 lacks "the 'verify' job of android-play-internal.yml uses a secret: it runs before the owner's approval and must hold none." "$play_verify" "secrets."
 lacks "the 'verify' job of android-play-internal.yml runs in an Environment: the approval belongs to the 'publish' job, after the checks." "$play_verify" "environment:"
 lacks "the 'verify' job of android-play-internal.yml has id-token: write: only the 'publish' job may ask for a token." "$play_verify" "id-token: write"

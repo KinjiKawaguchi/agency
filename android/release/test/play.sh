@@ -85,6 +85,56 @@ status=$?
 set -e
 expect "no token is refused" "$status" 1
 
+# The AAB that goes to Play is the one that the signed SHA256SUMS lists, never one that is only in the download.
+pick="$here/../pick-aab.sh"
+hash="$(printf 'x' | sha256sum | cut -d' ' -f1)"
+dl() { # dl <SHA256SUMS lines, one per argument>: a download directory in $work/dl
+  rm -rf "$work/dl"
+  mkdir -p "$work/dl"
+  printf '%s\n' "$@" > "$work/dl/SHA256SUMS"
+}
+picked() { # picked <what the output says>: runs the script on the download
+  set +e
+  output="$("$pick" "$work/dl" 2>&1)"
+  status=$?
+  set -e
+}
+dl "$hash  agency-android-1.2.3.apk" "$hash  agency-android-1.2.3.aab"
+touch "$work/dl/agency-android-1.2.3.apk" "$work/dl/agency-android-1.2.3.aab"
+picked
+expect "the listed AAB is picked" "$status" 0
+expect "and named" "$output" "agency-android-1.2.3.aab"
+touch "$work/dl/agency-android-9.9.9.aab"
+picked
+expect "an AAB that SHA256SUMS does not list is refused" "$status" 1
+mentions "it says how many there are" "the download holds 2 AABs" "$output"
+dl "$hash  agency-android-1.2.3.apk"
+touch "$work/dl/agency-android-1.2.3.apk" "$work/dl/agency-android-9.9.9.aab"
+picked
+expect "an AAB when SHA256SUMS lists none is refused" "$status" 1
+mentions "it says none is listed" "lists 0 AABs" "$output"
+dl "$hash  agency-android-1.2.3.aab" "$hash  agency-android-1.2.4.aab"
+touch "$work/dl/agency-android-1.2.3.aab" "$work/dl/agency-android-1.2.4.aab"
+picked
+expect "two listed AABs are refused" "$status" 1
+dl "$hash  agency-android-1.2.3.aab"
+picked
+expect "a listed AAB that the download lacks is refused" "$status" 1
+mentions "it names the missing file" "which the download does not hold" "$output"
+for bad in "../agency-android-1.2.3.aab" "x/agency-android-1.2.3.aab" "other.aab" "agency-android-1.2.aab"; do
+  dl "$hash  $bad"
+  mkdir -p "$work/dl/x"
+  touch "$work/dl/$bad" 2> /dev/null || true
+  picked
+  expect "the name '$bad' is refused" "$status" 1
+  mentions "'$bad' is not a bundle name" "is not the name of an Android release bundle" "$output"
+done
+rm -rf "$work/dl"
+mkdir -p "$work/dl"
+touch "$work/dl/agency-android-1.2.3.aab"
+picked
+expect "a download with no SHA256SUMS is refused" "$status" 1
+
 # The owner's settings: every one of them is needed, and the one that is missing is named, never its value.
 setup="$here/../check-play-setup.sh"
 names="ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_KEYSTORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASSWORD GCP_WORKLOAD_IDENTITY_PROVIDER GCP_SERVICE_ACCOUNT ANDROID_APPLICATION_ID"

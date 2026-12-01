@@ -7,7 +7,7 @@ name: android-play-internal
 # publishes anything.
 #
 # 'verify' has no secret and no Environment: it checks the Sigstore signature of SHA256SUMS and the sums of the files, and
-# passes on only the AAB. 'publish' runs behind the Environment's approval: it signs the AAB with the upload key, gets a
+# passes on only the AAB that the signed SHA256SUMS lists. 'publish' runs behind the Environment's approval: it signs the AAB with the upload key, gets a
 # short-lived Play token from Google with the workflow's identity (no key file is kept anywhere), and publishes.
 on:
   workflow_dispatch:
@@ -68,13 +68,13 @@ jobs:
       - name: Take the one AAB
         id: aab
         run: |
-          [ "$(find dist -name '*.aab' | wc -l)" -eq 1 ] || { echo "expected one AAB in the run's artifact" >&2; exit 1; }
-          name="$(basename "$(find dist -name '*.aab')" .aab)"
+          name="$(android/release/pick-aab.sh dist)"
           version="${name#agency-android-}"
+          version="${version%.aab}"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release version: $version" >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
           mkdir aab
-          cp "dist/$name.aab" aab/
+          cp "dist/$name" aab/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verified-aab
