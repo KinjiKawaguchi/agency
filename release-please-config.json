@@ -80,7 +80,9 @@
         }
       ],
       "exclude-paths": [
-        "apple"
+        "android",
+        "apple",
+        "desktop"
       ],
       "pull-request-title-pattern": "chore: release ${version}"
     },
@@ -98,6 +100,33 @@
           "jsonpath": "$.settings.base.MARKETING_VERSION"
         }
       ]
+    },
+    "android": {
+      "package-name": "android",
+      "component": "android",
+      "include-component-in-tag": true,
+      "tag-separator": "-",
+      "changelog-path": "CHANGELOG.md",
+      "pull-request-title-pattern": "chore: release${component} ${version}",
+      "draft": true,
+      "force-tag-creation": true
+    },
+    "desktop": {
+      "package-name": "desktop",
+      "component": "desktop",
+      "include-component-in-tag": true,
+      "tag-separator": "-",
+      "changelog-path": "CHANGELOG.md",
+      "pull-request-title-pattern": "chore: release${component} ${version}",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "Cargo.toml",
+          "jsonpath": "$.workspace.package.version"
+        }
+      ],
+      "draft": true,
+      "force-tag-creation": true
     }
   },
   "separate-pull-requests": true
