@@ -2,7 +2,7 @@
 //! context needs, and parts from a closed catalog that the apps draw themselves. It is plain data: text, booleans and
 //! non-negative integers, no markup, no links, no images, and no floats, so its canonical JSON is the same on every
 //! client and node. See "Rich requests" in docs/protocol.md.
-use crate::org::is_hidden_char;
+use crate::org::{has_hidden, hidden_in};
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
@@ -260,7 +260,7 @@ fn at_most<T>(what: &str, items: &[T], limit: usize) -> Result<(), String> {
 /// A line of text: within the limit, with no hidden character (a control character, a newline included).
 fn line(what: &str, text: &str, limit: usize) -> Result<(), String> {
     within(what, text, limit)?;
-    if text.chars().any(is_hidden_char) {
+    if has_hidden(text) {
         return Err(format!("{what} holds a control or hidden character"));
     }
     Ok(())
@@ -269,7 +269,7 @@ fn line(what: &str, text: &str, limit: usize) -> Result<(), String> {
 /// A paragraph: a line that may also hold newlines.
 fn paragraph(what: &str, text: &str, limit: usize) -> Result<(), String> {
     within(what, text, limit)?;
-    if text.chars().any(|c| c != '\n' && is_hidden_char(c)) {
+    if hidden_in(text).iter().any(|c| *c != '\n') {
         return Err(format!("{what} holds a control or hidden character"));
     }
     Ok(())
