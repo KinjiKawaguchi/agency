@@ -457,6 +457,6 @@ async fn a_guest_cannot_confirm_the_desktop_apps_sign_in_even_from_its_page() {
     assert_eq!(
         owner.status(),
         303,
-        "the same post as the owner's is taken: the refusal is the a guest's"
+        "the same post as the owner's is taken: the refusal is the guest's"
     );
 }

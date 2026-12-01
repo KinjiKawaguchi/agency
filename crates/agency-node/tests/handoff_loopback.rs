@@ -119,6 +119,36 @@ async fn the_loopback_callback_is_off_unless_the_owner_turned_it_on() {
         StatusCode::NOT_FOUND,
         "no way in, no route"
     );
+    let body = loopback(VERIFIER, "49152");
+    let from_the_page = confirm(&nothing, &body, "alice@example.com");
+    assert_eq!(
+        status(from_the_page).await,
+        StatusCode::NOT_FOUND,
+        "no way in, no route for the page's post either"
+    );
+    let elsewhere = Said {
+        origin: None,
+        ..FROM_THE_PAGE
+    };
+    let not_from_the_page = post(&nothing, &body, "alice@example.com", &elsewhere);
+    assert_eq!(
+        status(not_from_the_page).await,
+        StatusCode::FORBIDDEN,
+        "a post that is not the page's is refused before the route is looked for"
+    );
+}
+
+#[tokio::test]
+async fn a_query_the_node_refuses_names_loopback_among_the_ways_in() {
+    let running = loopback_only().await;
+    let refused = handoff(&running, &loopback(VERIFIER, "80"), "alice@example.com")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
+    let said = refused.text().await.unwrap();
+    assert!(said.contains("loopback"), "{said}");
+    assert!(said.contains("1024"), "the lowest port is said: {said}");
 }
 
 #[tokio::test]
