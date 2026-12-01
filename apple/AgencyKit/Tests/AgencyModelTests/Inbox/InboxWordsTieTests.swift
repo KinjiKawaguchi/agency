@@ -99,6 +99,29 @@ struct InboxWordsTieTests {
         #expect(seen.subtracting(Set(web.entries.keys)).isEmpty, "named here and gone from the web: \(seen.subtracting(Set(web.entries.keys)).sorted())")
     }
 
+    @Test("the reading of the web's file sees a word that depends on a number as two, steps over code and lists, and reads a typed parameter and a hole with strings in it")
+    func readerForms() throws {
+        let source = """
+        x: T = {
+          imported,
+          pick: (count, label) => (count === 1 ? `one ${label}` : `${count} labels`),
+          code: (state) => {
+            if (state) return 'x'
+            return 'y'
+          },
+          pieces: ['a ', ' b'],
+          typed: (retry: string | null) => `wait ${retry === null ? 'soon' : `at ${retry}`}`,
+          'quoted-key': 'plain',
+          last: 'end',
+        }
+        """
+        let words = try WebWords(source: source)
+        #expect(words.text("pick.if", "1", "x") == "one x" && words.text("pick.else", "3", "") == "3 labels" && words.text("pick") == nil)
+        #expect(words.text("code") == nil && words.text("pieces") == nil && words.text("imported") == nil)
+        #expect(words.text("typed", "7") == "wait ${retry === null ? 'soon' : `at 7`}", "a hole of code is kept as written, with the name filled where it stands")
+        #expect(words.text("quoted-key") == "plain" && words.text("last") == "end", "what follows is read")
+    }
+
     @Test("the confirmation's hint is the web's with Face ID where the web says the browser, the one difference of the words")
     func confirmHint() throws {
         let web = try #require(try WebWords.inbox().text("confirm.hint"))
