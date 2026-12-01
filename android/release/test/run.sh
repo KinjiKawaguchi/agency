@@ -40,6 +40,8 @@ gate_run() {
 gate_run ok
 expect "a healthy release passes" "$status" 0
 expect "and starts the app twice" "$(cat "$work/state/starts")" 2
+gate_run secondprocess
+expect "a second process of the app (a service process) is not a restart of the app" "$status" 0
 gate_run unknownlaunch
 expect "a launch am could not time still passes when the process was absent before and present after" "$status" 0
 gate_run ok
@@ -67,6 +69,10 @@ fails crash-service "crash, an ANR or a native fault of the app"
 fails psfail "the process list could not be read"
 fails psempty "the process list is empty"
 fails native-reused "crash, an ANR or a native fault of the app"
+fails restart "started 2 times in this start (pids 1001 5001)"
+fails restart-second "start 2 of 2: the app's process was started 2 times"
+fails unlogged "the log does not show the app's process being started"
+fails otherpid "the app runs as pid 7001 but the log shows it started as pid 1001"
 fails native-unmapped "crash, an ANR or a native fault of the app"
 fails crash-noprocess "crash, an ANR or a native fault of the app"
 fails systemfault "process is gone after 0 seconds; another process crashed first: F/libc    (  568): Fatal signal 11"
