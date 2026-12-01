@@ -11,11 +11,17 @@ const keys = [
   'detail.back', 'detail.onlyThisTeam', 'detail.nothingOpen', 'card.othersLineUnnamed', 'box.options', 'box.recommended',
   'box.replyLabel', 'box.decide', 'box.reply', 'box.comment', 'box.needOption',
   'thread.label', 'thread.you', 'thread.jumpToFirst', 'thread.foldOlder',
+  'confirm.label', 'confirm.title', 'confirm.commentOnly', 'confirm.skip', 'confirm.send', 'confirm.cancel',
+  'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.failedNote',
+  'settings.title', 'settings.label', 'settings.onNote', 'settings.offNote', 'settings.hint',
+  'explanation.changed', 'explanation.changedRead',
   'explanation.background', 'explanation.about', 'explanation.whyNow', 'explanation.ifNobodyDecides',
   'explanation.terms', 'explanation.source', 'explanation.recommended', 'explanation.effectBetter',
   'explanation.effectWorse', 'explanation.deltaTo', 'explanation.done', 'explanation.todo',
 ]
 const templates = {
+  'confirm.chose': ['{choice}'], 'confirm.note': ['{text}'],
+  'decided.resendFor': ['{title}'], 'decided.discardFor': ['{title}'],
   'explanation.caution': ['{author}'],
   summary: ['{requests}', '{waiting}'], 'filters.orgAll': ['{org}'], 'applied.query': ['{words}'],
   'applied.drop': ['{what}'], 'applied.results': ['{shown}', '{all}'], 'card.from': ['{name}'], 'card.hit': ['{who}'],
@@ -36,6 +42,8 @@ for (const locale of ['en', 'ja']) {
   })
   const entries = [
     ...rootWords,
+    // The same confirmation refers to this native app rather than the web browser.
+    ['confirm.hint', inbox.confirm.hint.replace(locale === 'ja' ? 'このブラウザ' : 'this browser', locale === 'ja' ? 'このアプリ' : 'this app')],
     ['paper.noteLabelOpen', desk.match(/noteLabelOpen: '([^']+)'/)?.[1]],
     ...keys.map(key => [key, lookup(inbox, key)]),
     ...Object.entries(templates).map(([key, args]) => [key, lookup(inbox, key)(...args)]),
