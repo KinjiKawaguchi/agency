@@ -131,7 +131,7 @@ public enum Base64URL {
     private static let alphabet = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".unicodeScalars)
 
     public static func isAlphabet(_ text: Substring) -> Bool {
-        text.unicodeScalars.allSatisfy(alphabet.contains)
+        text.unicodeScalars.allSatisfy({ alphabet.contains($0) })
     }
 
     public static func encode(_ bytes: [UInt8]) -> String {

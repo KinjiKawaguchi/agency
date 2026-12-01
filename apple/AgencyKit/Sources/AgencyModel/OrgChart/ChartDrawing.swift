@@ -91,7 +91,7 @@ public struct ChartDrawing: Equatable, Sendable {
     public let folded: Set<String>
 
     /// Every unit that can be folded is, and so there is nothing more to fold.
-    public var isAllFolded: Bool { foldable.allSatisfy(folded.contains) }
+    public var isAllFolded: Bool { foldable.allSatisfy({ folded.contains($0) }) }
     public var isNoneFolded: Bool { folded.isEmpty }
 
     public var isEmpty: Bool { orgNodes.isEmpty && areas.isEmpty }
