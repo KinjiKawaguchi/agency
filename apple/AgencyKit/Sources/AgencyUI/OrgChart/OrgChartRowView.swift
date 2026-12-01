@@ -36,6 +36,8 @@ struct OrgChartRowView: View {
         case .team(let node): TeamBox(node: node, onOpen: go)
         case .person(let node): person(node)
         case .agent(let node): agent(node)
+        // The chart of an org in units is drawn by the content around the rows, which has the drawing.
+        case .chart: EmptyView()
         }
     }
 

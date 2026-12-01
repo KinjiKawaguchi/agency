@@ -60,7 +60,7 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "return talk.entry { conversations.append($0) }", "a card's button opens"),
         ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "OrgChartPage(store: orgChart, talk: talkEntry,", "the chart is given the talk"),
         ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "PeoplePage(store: people, talk: talkEntry,", "the participants are given the talk"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "talking: talk.flatMap { entry in selected.map { ChartTalking(entry: entry, org: $0) } }", "the chart of one org knows who it can talk to"),
+        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "talking: talk.flatMap { entry in org.map { ChartTalking(entry: entry, org: $0) } }", "the chart of one org, and of each org among all, knows who it can talk to"),
         ("AgencyKit/Sources/AgencyUI/OrgChart/PeopleChartView.swift", "TalkToButton(agentLabel: node.member.label) { talking.entry.open(target) }", "the button on an agent's card opens"),
         ("AgencyKit/Sources/AgencyUI/People/PeopleContent.swift", "talkTarget: talk?.target(org: section.team.view.org, team: section.team.view.team, talkWith: card.person.talkTarget)", "a participant's card is given its conversation"),
         ("AgencyKit/Sources/AgencyUI/People/PeopleContent.swift", "onTalk: talk?.open", "and what opening does"),
