@@ -69,16 +69,20 @@ struct JapaneseScreensGuardTests {
         #expect(!widget.contains("ハーネス"))
     }
 
-    /// The owner ruled 端末 out (docs/glossary.md): a device is named by what it is, the browser or the app. No text a person reads says it: the wording files, the screens'
-    /// own strings, the localized strings and the permission texts in `project.yml`, where a sentence is written again and can drift from the strings file.
-    @Test("no text the app shows says 端末, a word the owner ruled out")
-    func noTanmatsuOnAScreen() throws {
+    /// Words the owner ruled out (docs/glossary.md, "Do not use"): a device is named by what it is, the browser or the app (not 端末); the key that signs the org is
+    /// 組織の鍵 (not ルートキー); the inbox is the inbox (not 机). No text a person reads says one: the wording files, the screens' own strings, the push notice, the localized
+    /// strings and the permission texts in `project.yml`, where a sentence is written again and can drift from the strings file.
+    static let ruledOut = ["端末", "ルートキー", "机"]
+
+    @Test("no text the app shows says a word the owner ruled out")
+    func noRuledOutWordOnAScreen() throws {
         var texts: [String: String] = [:]
         let wording = Self.rootURL().appendingPathComponent("AgencyKit/Sources/AgencyModel/Wording")
         for file in try FileManager.default.contentsOfDirectory(atPath: wording.path).filter({ $0.hasSuffix(".swift") }) {
             texts["Wording/\(file)"] = TicketsScreenGuardTests.code(try String(contentsOf: wording.appendingPathComponent(file), encoding: .utf8))
         }
         texts["WidgetWording.swift"] = try Self.read("AgencyKit/Sources/AgencyWidget/WidgetWording.swift")
+        texts["PushNotice.swift"] = try Self.read("AgencyKit/Sources/AgencyKit/Push/PushNotice.swift")
         for path in ["Shared/ja.lproj/Localizable.strings", "Shared/ja.lproj/InfoPlist.strings", "project.yml"] {
             texts[path] = try String(contentsOf: Self.rootURL().appendingPathComponent(path), encoding: .utf8)
         }
@@ -88,7 +92,7 @@ struct JapaneseScreensGuardTests {
         }
         #expect(texts.count > 30, "the scan reads the wording files, the screens and the strings")
         for (name, text) in texts.sorted(by: { $0.key < $1.key }) {
-            #expect(!text.contains("端末"), Comment(rawValue: "\(name) says 端末"))
+            for word in Self.ruledOut { #expect(!text.contains(word), Comment(rawValue: "\(name) says \(word)")) }
         }
     }
 
