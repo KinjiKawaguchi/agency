@@ -3,6 +3,7 @@ package agency.android.inbox.decision
 import agency.android.client.inbox.RequestKey
 import agency.android.inbox.item.*
 import java.util.UUID
+import java.time.Instant
 
 /** A host must use the canonical home-node identity and the authenticated account. */
 data class DecisionScope(val node: String, val account: String)
@@ -76,23 +77,31 @@ data class DecisionFlow(
     }
 
     /** Retry the same command; the host must reuse its signed envelope, never sign a second decision. */
-    fun retry(id: String, ready: Boolean): DecisionStep {
-        val entry = recent.firstOrNull { it.command.id == id } ?: return DecisionStep(this)
-        if (!ready || entry.phase != DecisionPhase.FAILED) return DecisionStep(this)
-        val next = entry.copy(phase = DecisionPhase.PENDING, tries = entry.tries + 1)
-        return DecisionStep(copy(recent = recent.map { if (it == entry) next else it }), next.attempt)
+    fun retry(id: String, ready: Boolean, now: Instant = Instant.now()): DecisionStep {
+        val current = expire(now)
+        val entry = current.recent.firstOrNull { it.command.id == id } ?: return DecisionStep(current)
+        if (!ready || entry.result !is DecisionResult.Retryable) return DecisionStep(current)
+        val next = entry.copy(result = null, tries = entry.tries + 1)
+        return DecisionStep(current.copy(recent = current.recent.map { if (it == entry) next else it }), next.attempt)
     }
 
-    fun complete(attempt: DecisionAttempt, success: Boolean): DecisionFlow {
+    fun complete(attempt: DecisionAttempt, result: DecisionResult, now: Instant = Instant.now()): DecisionFlow {
         if (attempt.command.scope != scope || attempt.command.session != session) return this
         return copy(recent = recent.map { entry ->
             if (entry.attempt != attempt || entry.phase != DecisionPhase.PENDING) entry
-            else entry.copy(phase = if (success) DecisionPhase.ACCEPTED else DecisionPhase.FAILED)
+            else entry.withResult(result, now)
         })
     }
 
+    /** Expiry never signs again; discard restores the draft for a fresh owner action. */
+    fun expire(now: Instant): DecisionFlow = copy(recent = recent.map { entry ->
+        val at = entry.signedAt
+        if (entry.result is DecisionResult.Retryable && at != null && decisionExpired(at, now))
+            entry.copy(result = DecisionResult.Expired) else entry
+    })
+
     fun discard(id: String): DecisionFlow {
-        val entry = recent.firstOrNull { it.command.id == id && it.phase == DecisionPhase.FAILED } ?: return this
+        val entry = recent.firstOrNull { it.command.id == id && it.needsAttention } ?: return this
         return copy(recent = recent - entry, drafts = drafts + (entry.response.key to entry.draft))
     }
 }

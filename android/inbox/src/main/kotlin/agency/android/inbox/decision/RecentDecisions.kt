@@ -40,20 +40,34 @@ private fun RecentDecisionRow(entry: RecentDecision, words: InboxWords, canRetry
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(entry.choiceLabel?.let { words.text("thread.chose", "choice" to it) } ?: words.text("decided.commentOnly"))
             if (entry.response.text.isNotBlank()) Text(shownText(entry.response.text))
-            if (entry.phase == DecisionPhase.FAILED) {
-                Text(words.text("decided.failed"), color = MaterialTheme.colorScheme.error)
-                Text(words.text("decided.failedNote"), style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onRetry, enabled = canRetry, modifier = Modifier.semantics {
-                        contentDescription = words.text("decided.resendFor", "title" to title)
-                    }) { Text(words.text("decided.resend")) }
-                    TextButton(onClick = onDiscard, modifier = Modifier.semantics {
-                        contentDescription = words.text("decided.discardFor", "title" to title)
-                    }) { Text(words.text("decided.discard")) }
-                }
-            }
+            if (entry.needsAttention) DecisionProblemRow(entry, title, words, canRetry, onRetry, onDiscard)
             Text(inboxTime(entry.createdAt), style = MaterialTheme.typography.bodySmall)
             Text("${shownLabel(entry.item.orgLabel)} / ${shownLabel(entry.item.teamLabel)}", style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+@Composable
+private fun DecisionProblemRow(entry: RecentDecision, title: String, words: InboxWords, canRetry: Boolean,
+    onRetry: () -> Unit, onDiscard: () -> Unit) {
+    Text(words.text("decided.failed"), color = MaterialTheme.colorScheme.error)
+    val result = entry.result
+    val detail = when (result) {
+        is DecisionResult.Refused -> result.reason.text?.let { words.text("decided.refused", "reason" to it) }
+            ?: words.text("decided.refusedNoReason")
+        DecisionResult.Expired -> words.text("decided.expired")
+        is DecisionResult.Unexpected -> words.text("decided.unexpected")
+        else -> words.text("decided.failedNote")
+    }
+    Text(detail, style = MaterialTheme.typography.bodySmall)
+    if (result is DecisionResult.Retryable) result.reason?.text?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    if (result !is DecisionResult.Retryable) Text(words.text("decided.discardNote"), style = MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (result is DecisionResult.Retryable) Button(onClick = onRetry, enabled = canRetry, modifier = Modifier.semantics {
+            contentDescription = words.text("decided.resendFor", "title" to title)
+        }) { Text(words.text("decided.resend")) }
+        TextButton(onClick = onDiscard, modifier = Modifier.semantics {
+            contentDescription = words.text("decided.discardFor", "title" to title)
+        }) { Text(words.text("decided.discard")) }
     }
 }

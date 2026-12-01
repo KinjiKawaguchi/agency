@@ -1,0 +1,72 @@
+package agency.android.inbox.decision
+
+import agency.android.inbox.*
+import agency.android.inbox.item.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
+class DecisionResultInteractionTest {
+    @get:Rule val compose = createComposeRule()
+    private val item = fixtureItem()
+    private val draft = ItemDraft(item.key, "go", "My words")
+    private val scope = DecisionScope("https://node.example", item.accountId)
+    private lateinit var session: DecisionSession
+    private val signedAt = Instant.parse("2026-12-01T12:00:00Z")
+    private var now = signedAt
+    private val clock = object : Clock() {
+        override fun instant() = now
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+        override fun withZone(zone: ZoneId): Clock = this
+    }
+
+    private fun show(submit: suspend (DecisionAttempt) -> DecisionResult) {
+        compose.setContent { InboxTheme {
+            session = rememberDecisionSession(scope, false, {}, submit, clock)
+            DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(item))), true, {}, {})
+        } }
+        compose.runOnIdle {
+            session.change(session.state.open(item).edit(item, draft))
+            session.apply(session.state.request(item, item.response(draft)!!, true))
+        }
+    }
+
+    @Test fun refusalShowsTheReaderReasonWithoutRetryAndDiscardRestoresTheDraft() {
+        show { DecisionResult.Refused(DecisionReason.fromNode("This request is closed.", 409)) }
+        compose.onNodeWithText("The team’s node refused it: This request is closed.").assertExists()
+        compose.onNodeWithText("It does not reach the home node. Discarding it puts the request back in the list, with what you wrote.").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Send again: Release the update?").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Discard: Release the update?").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(draft, session.state.draft(item)); assertTrue(session.state.recent.isEmpty()) }
+    }
+
+    @Test fun unreachableRetriesTheSameCommandButExpiresBeforeCallingTheHostAgain() {
+        var calls = emptyList<DecisionAttempt>()
+        show { calls = calls + it; DecisionResult.Retryable(signedAt) }
+        compose.onNodeWithContentDescription("Send again: Release the update?").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(2, calls.size); assertEquals(calls[0].command, calls[1].command) }
+        compose.runOnIdle { now = signedAt.plusSeconds(DECISION_MAX_AGE_SECONDS + 1) }
+        compose.onNodeWithContentDescription("Send again: Release the update?").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(2, calls.size) }
+        compose.onNodeWithText("This decision is more than seven days old. Discard it and decide again.").assertExists()
+        compose.onNodeWithContentDescription("Send again: Release the update?").assertDoesNotExist()
+    }
+
+    @Test fun unexpectedExceptionDoesNotLeakItsMessageOrOfferRetry() {
+        show { throw IllegalStateException("internal diagnostic") }
+        compose.onNodeWithText("The result of sending could not be confirmed.").assertExists()
+        compose.onNodeWithText("internal diagnostic", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Send again: Release the update?").assertDoesNotExist()
+    }
+}

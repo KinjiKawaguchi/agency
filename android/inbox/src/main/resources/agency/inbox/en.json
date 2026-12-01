@@ -111,5 +111,10 @@
   "detail.blocked.one": "1 participant cannot go on until this is decided",
   "detail.blocked.many": "{count} participants cannot go on until this is decided",
   "replica.staleCopy": "Showing a copy of this team from {when}. Its node could not be reached: {reason}",
-  "replica.neverRead": "This team’s node has not been read yet: {reason}"
+  "replica.neverRead": "This team’s node has not been read yet: {reason}",
+  "decided.refused": "The team’s node refused it: {reason}",
+  "decided.refusedNoReason": "The team’s node refused the decision.",
+  "decided.expired": "This decision is more than seven days old. Discard it and decide again.",
+  "decided.unexpected": "The result of sending could not be confirmed.",
+  "decided.discardNote": "Discarding it puts the request back in the list, with what you wrote."
 }

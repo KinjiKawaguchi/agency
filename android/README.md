@@ -99,10 +99,28 @@ identity, response and decision-log notes (`title` and `choiceLabel`) stay fixed
 across retry; only the attempt number changes. Notes preserve the node-provided
 text, with the node's whitespace trimming and 200-code-point limit. They remain
 outside the signed envelope.
-The host must retain and retry the same signed envelope for that command. The UI
-moves the request to recent decisions before invoking the callback, shows actions
-only on failure, and restores the draft on discard. Results from another attempt,
-node, account or session cannot change current state. Recent decisions share the
+The host must retain and retry the same signed envelope for that command. The
+callback returns `DecisionResult`: accepted, retryable, refused, unexpected, or
+expired. A retryable result must carry the retained envelope's original `at` as
+`signedAt`, including when the home node cannot be reached. `decisionHttpFailure`
+classifies failed HTTP calls like the web: 408/425/429 and 5xx are retryable; other
+4xx responses are refused. A 2xx response still needs its decision state decoded
+by the host; it can report a refusal. Unknown statuses and unexpected exceptions
+stop submission without exposing exception details.
+
+Only retryable rows offer Send again. Refusals show the node's reader-facing
+reason, passed through `DecisionReason.fromNode` (500 code points, display-safe,
+with the status retained); do not pass response bodies or diagnostic exceptions.
+Unknown reasons remain the node's words, as on the web. Discard restores the draft.
+The UI moves a request to recent decisions before invoking the callback. Results from another attempt,
+node, account or session cannot change current state.
+Retries preserve `signedAt`; a changed timestamp stops the attempt. The flow
+refuses retry after seven days using the node's whole-second boundary, and the
+screen refreshes expiry at that deadline. It checks again when Send again is
+pressed, including after the app resumes. Expiry does not sign again: discard and
+a fresh owner action create a new command. The host must also check the retained
+envelope's expiry immediately before network submission; its signature and
+durable storage remain the host's responsibility. Recent decisions share the
 list conditions; failures remain visible as on the web. An accepted request can
 return when the node lists it with a new post; pending and failed decisions still
 hide it. Text exceeding 4,000 Unicode code points cannot be submitted.

@@ -111,5 +111,10 @@
   "detail.blocked.one": "メンバー 1 人が、これが決まるまで先に進めません",
   "detail.blocked.many": "メンバー {count} 人が、これが決まるまで先に進めません",
   "replica.staleCopy": "このチームは {when} に読んだ写しを表示しています。チームのノードに接続できません: {reason}",
-  "replica.neverRead": "このチームのノードはまだ読めていません: {reason}"
+  "replica.neverRead": "このチームのノードはまだ読めていません: {reason}",
+  "decided.refused": "チームのノードが受け付けませんでした: {reason}",
+  "decided.refusedNoReason": "チームのノードが決定を受け付けませんでした。",
+  "decided.expired": "この決定から 7 日を過ぎています。破棄して、もう一度決めてください。",
+  "decided.unexpected": "送信の結果を確認できませんでした。",
+  "decided.discardNote": "破棄すると、書いた内容つきでリクエストが一覧に戻ります。"
 }
