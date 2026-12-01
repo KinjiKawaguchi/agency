@@ -14,7 +14,8 @@ export function useInView(target: RefObject<Element | null>, root: RefObject<Ele
     const element = target.current
     if (element === null || typeof IntersectionObserver === 'undefined') return undefined
     const scrollingBox = root?.current ?? null
-    const coveredAtTop = scrollingBox === null ? document.querySelector<HTMLElement>('.appbar')?.offsetHeight ?? 0 : 0
+    const appBar = scrollingBox === null ? document.querySelector<HTMLElement>('.appbar') : null
+    const coveredAtTop = appBar === null ? 0 : appBar.offsetHeight
     const watch = new IntersectionObserver((entries) => setIsInView(entries.some((entry) => entry.intersectionRatio >= HALF)), { root: scrollingBox, rootMargin: `-${coveredAtTop}px 0px 0px 0px`, threshold: HALF })
     watch.observe(element)
     return () => watch.disconnect()
