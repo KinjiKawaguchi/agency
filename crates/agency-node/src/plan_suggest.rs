@@ -243,6 +243,18 @@ mod tests {
     }
 
     #[test]
+    fn a_sum_that_is_whole_in_dollars_is_not_pushed_up_by_floating_point() {
+        let one = effort(
+            7,
+            vec![team(
+                "app",
+                [1.000_000_000_000_000_2, 0.0, 0.0, 0.0, 0.0, 0.0],
+            )],
+        );
+        assert_eq!(suggest(&one, 0)[0].weekly_budget_usd, 1);
+    }
+
+    #[test]
     fn what_was_not_classified_is_spent_but_has_no_share_in_the_split() {
         let one = effort(28, vec![team("app", [50.0, 0.0, 50.0, 0.0, 0.0, 100.0])]);
         let plan = &suggest(&one, 0)[0];
