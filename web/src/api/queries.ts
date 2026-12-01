@@ -26,18 +26,21 @@ export type TeamResult = Exclude<TeamState, { status: 'loading' }>
 const retryDelaysOf = (meta: Record<string, unknown> | undefined): readonly number[] =>
   Array.isArray(meta?.retryDelays) ? (meta.retryDelays as number[]) : RETRY_DELAYS_MS
 
+/** Where a team's read says that it is failing while it is still tried again: the error of the last try, or none. A read is said to be failing from the try `FAILING_FROM`. */
+export const TEAM_FAILING_KEY = ['team-failing'] as const
+
+/**
+ * The try, counting from 0, whose failure is the first that is said: the fourth read, made after the waits of 1, 2 and 4 seconds, so a read is said to be failing about 7 seconds
+ * after it began (before that a node that is starting up would flash a failure and then the list), and well before the half minute of all the tries.
+ */
+const FAILING_FROM = 3
+
 /**
  * One read of a team's view. A retryable failure (the node answers 503 while the view is not ready) is
  * tried again with backoff, and the query stays pending meanwhile: it is loading, not failed. When the
  * tries are used up the failure is the answer, unless there is an earlier view to keep showing; the next poll
- * tries again. An aborted read throws, as every read does.
+ * tries again. An aborted read throws, as every read does. While it is tried again it says it is failing (`TEAM_FAILING_KEY`) once its tries have failed for about 7 seconds.
  */
-/** Where a team's read says that it is failing while it is still tried again: the error of the last try, or none. A read is told as failing once its first retry has failed too. */
-export const TEAM_FAILING_KEY = ['team-failing'] as const
-
-/** The try, counting from 0, whose failure is the first retry's: from it a read that is tried again is said to be failing. */
-const FAILING_FROM = 1
-
 export const teamQuery = (api: ApiClient, org: string, team: string) =>
   queryOptions({
     queryKey: [...TEAM_KEY, org, team],

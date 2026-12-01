@@ -21,45 +21,51 @@ function failingFirst(failures: number) {
   return { node, client, reads }
 }
 
+/** The waits of the page (1, 2, 4, 8 and 15 seconds) at a tenth of their length: a failure said at 7 seconds is said at 700 ms here. */
+const TENTH = [100, 200, 400, 800, 1500]
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
 describe('the inbox while its requests cannot be read yet', () => {
-  it('says so once the first retry has failed, goes on trying, and is the list as soon as a retry answers', async () => {
-    const { node, client, reads } = failingFirst(4)
-    renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: [40, 40, 40, 40, 40] })
-    expect(await screen.findByText('Requests could not be read')).toBeInTheDocument()
+  it('says so once the reads have failed for about 7 seconds (the fourth try), not before, goes on trying, and is the list as soon as a try answers', async () => {
+    const { node, client, reads } = failingFirst(5)
+    renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: TENTH })
+    await waitFor(() => expect(reads.size).toBeGreaterThan(0))
+    // At 500 ms (5 seconds) three tries have failed: it is still the skeleton.
+    await wait(500)
+    expect(screen.queryByText('Requests could not be read')).not.toBeInTheDocument()
+    expect(await screen.findByText('Requests could not be read', {}, { timeout: 2000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Read again' })).toBeInTheDocument()
-    // The failure was said while the reads were still being tried: they have not all failed for good.
-    expect([...reads.values()].every((count) => count <= 4)).toBe(true)
-    expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) }, { timeout: 4000 })).toBeInTheDocument()
+    // It was said while the tries went on: the fifth read has not been made.
+    expect(Math.max(...reads.values())).toBeLessThanOrEqual(4)
+    expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) }, { timeout: 6000 })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Requests could not be read')).not.toBeInTheDocument())
   })
 
-  it('shows the skeleton, not the failure, while only the first read has failed', async () => {
-    const { node, client, reads } = failingFirst(1)
-    renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: [600, 600, 600, 600, 600] })
+  it('shows the skeleton, not the failure, while the first three tries have failed and the fourth answers', async () => {
+    const { node, client, reads } = failingFirst(3)
+    renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: TENTH })
     await waitFor(() => expect(reads.size).toBeGreaterThan(0))
-    await new Promise((resolve) => setTimeout(resolve, 250))
+    await wait(500)
     expect(screen.queryByText('Requests could not be read')).not.toBeInTheDocument()
     expect(screen.queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) }, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.queryByText('Requests could not be read')).not.toBeInTheDocument()
   })
 
-  it('says it as soon as the first retry has failed, not after more of them', async () => {
-    const { node, client, reads } = failingFirst(5)
-    renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: [500, 500, 500, 500, 500] })
-    expect(await screen.findByText('Requests could not be read', {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(Math.max(...reads.values())).toBeLessThanOrEqual(2)
-  })
-
-  it('says it too when the viewer’s own read is the one that fails, and is the list once it answers', async () => {
+  it('says it too, at the same time, when the viewer’s own read is the one that fails, and is the list once it answers', async () => {
     const node = createTestNode()
     let reads = 0
     const client = createApiClient(async (request) => {
-      if (new URL(request.url, 'http://mock.local').pathname === '/api/me' && (reads += 1) <= 3) return new Response(JSON.stringify({ error: 'The node is starting.' }), { status: 503, headers: { 'content-type': 'application/json' } })
+      if (new URL(request.url, 'http://mock.local').pathname === '/api/me' && (reads += 1) <= 5) return new Response(JSON.stringify({ error: 'The node is starting.' }), { status: 503, headers: { 'content-type': 'application/json' } })
       return node.handle(request)
     })
-    renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: [300, 300, 300, 300, 300] })
-    expect(await screen.findByText('Requests could not be read', {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(reads).toBeLessThanOrEqual(2)
-    expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) }, { timeout: 4000 })).toBeInTheDocument()
+    renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: TENTH })
+    await waitFor(() => expect(reads).toBeGreaterThan(0))
+    await wait(500)
+    expect(screen.queryByText('Requests could not be read')).not.toBeInTheDocument()
+    expect(await screen.findByText('Requests could not be read', {}, { timeout: 2000 })).toBeInTheDocument()
+    expect(reads).toBeLessThanOrEqual(4)
+    expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) }, { timeout: 6000 })).toBeInTheDocument()
   })
 })

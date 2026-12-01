@@ -54,9 +54,9 @@ describe('a team read', () => {
     expect((await read(client, refused.api)).status).toBe('failed')
   })
 
-  it('says it is failing once its first retry has failed too, while the tries go on, and says it no more once it answers', async () => {
-    const { api } = apiAnswering([503, 503, 503, 'ok'])
-    const client = createQueryClient([0, 0, 0])
+  it('says it is failing from its fourth try (about 7 seconds in, with the waits of 1, 2 and 4), while the tries go on, and says it no more once it answers', async () => {
+    const { api } = apiAnswering([503, 503, 503, 503, 503, 'ok'])
+    const client = createQueryClient([0, 0, 0, 0, 0])
     const told: Array<string | null> = []
     client.getQueryCache().subscribe((event) => {
       if (event.type !== 'updated' || event.query.queryKey[0] !== TEAM_FAILING_KEY[0]) return
@@ -64,13 +64,13 @@ describe('a team read', () => {
       if (data !== undefined) told.push(data.error === null ? null : data.error.message)
     })
     await read(client, api)
-    // The first failure is not said (a read that only fails once is a read that is not ready yet); the second and third are, and the answer takes it back.
+    // The failures of the first three tries are not said (a read that fails for a moment is a read that is not ready yet); the fourth and fifth are, and the answer takes it back.
     expect(told).toEqual(['The board has not been read yet.', 'The board has not been read yet.', null])
   })
 
-  it('says nothing of failing for a read that fails once and answers', async () => {
-    const { api } = apiAnswering([503, 'ok'])
-    const client = createQueryClient([0, 0, 0])
+  it('says nothing of failing for a read that fails three times and answers', async () => {
+    const { api } = apiAnswering([503, 503, 503, 'ok'])
+    const client = createQueryClient([0, 0, 0, 0])
     await read(client, api)
     expect(client.getQueryData([...TEAM_FAILING_KEY, 'acme', 'app'])).toEqual({ error: null })
   })
