@@ -134,6 +134,7 @@ mkdir -p "$work/dl"
 touch "$work/dl/agency-android-1.2.3.aab"
 picked
 expect "a download with no SHA256SUMS is refused" "$status" 1
+mentions "it says that SHA256SUMS is missing" "no SHA256SUMS in the download" "$output"
 
 # The owner's settings: every one of them is needed, and the one that is missing is named, never its value.
 setup="$here/../check-play-setup.sh"
