@@ -95,7 +95,7 @@ describe('the participants of a team', () => {
     draw([person()], undefined, 'ja')
     const japanese = document.querySelector('.ev-participants .ev-note')?.textContent ?? ''
     expect(japanese).toContain('重なった時間は 1 回として数えます')
-    expect(japanese).toContain('別のエージェントが待っていても作業に数えます')
+    expect(japanese).toContain('別の作業が待っていても、作業に数えます')
     expect(japanese).toContain('ほかのエージェントを待っている間は待機に数えます')
     expect(japanese).toContain('下限')
   })

@@ -4,7 +4,7 @@ import type { Messages } from '../en'
 export const outcomes: Messages['outcomes'] = {
   title: 'KPI',
   lead: '組織の仕事が何を生んでいるかを示す数値と、それぞれの仕事が完了した日の前後で数値がどう動いたかです。このページが見えるのはあなただけで、数値はこのノードの外に出ません。',
-  note: '数値は、指標の変化を読むための目安です。会計用ではありません。',
+  note: '指標の変化を読むための数値です。会計用ではありません。',
   org: '組織',
   period: '期間',
   days: (count) => `${count} 日`,
