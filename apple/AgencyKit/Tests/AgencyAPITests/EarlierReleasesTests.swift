@@ -42,10 +42,13 @@ struct EarlierReleasesTests {
         return true
     }
 
-    @Test("the answers of v0.3.0 are kept")
+    @Test("the answers of earlier releases are kept, and each has the answer of `me`")
     func kept() throws {
         let answers = try Fixtures.earlierAnswers()
-        #expect(answers.contains { $0.tag == "v0.3.0" && $0.name == "me" })
+        #expect(!answers.isEmpty, "no answer of an earlier release is kept")
+        for tag in Set(answers.map(\.tag)) {
+            #expect(answers.contains { $0.tag == tag && $0.name == "me" }, "\(tag) has no answer of me")
+        }
     }
 
     @Test("every kept answer has a decoder, or is named as one the apps never read")
