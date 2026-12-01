@@ -35,14 +35,17 @@ function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
 
 /**
  * Runs a read, and again after each delay while it fails in a retryable way. Throws the last error once the
- * delays are used up, at once for a final one, and as soon as the signal aborts.
+ * delays are used up, at once for a final one, and as soon as the signal aborts. `onFailure` is told of each
+ * failure that is to be tried again, with the number of the try that failed (0 is the first read), so that
+ * what waits on the read can say it is failing while the tries go on.
  */
-export async function withRetry<T>(read: () => Promise<T>, delays: readonly number[], signal?: AbortSignal): Promise<T> {
+export async function withRetry<T>(read: () => Promise<T>, delays: readonly number[], signal?: AbortSignal, onFailure?: (attempt: number, error: unknown) => void): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await read()
     } catch (error) {
       if (!isRetryable(error) || attempt >= delays.length) throw error
+      onFailure?.(attempt, error)
       await sleep(retryDelayFor(delays, attempt), signal)
     }
   }
