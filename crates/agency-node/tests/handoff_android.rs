@@ -145,7 +145,15 @@ async fn the_scheme_and_the_deprecated_form_stay_the_apple_apps() {
         .unwrap();
     assert_eq!(scheme.status(), StatusCode::BAD_REQUEST);
     assert!(header(scheme.headers(), "location").is_none());
-    assert!(scheme.text().await.unwrap().contains("allowSchemeSignIn"));
+    let said = scheme.text().await.unwrap();
+    assert!(
+        said.contains("access.appId"),
+        "names what is missing: {said}"
+    );
+    assert!(
+        !said.contains("allowSchemeSignIn"),
+        "the setting is on, so it is not what the owner is told to set: {said}"
+    );
 
     let deprecated = handoff(&running, &format!("state={STATE}"), "alice@example.com")
         .send()

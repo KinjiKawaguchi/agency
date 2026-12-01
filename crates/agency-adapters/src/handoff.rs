@@ -45,6 +45,10 @@ const MOST_PENDING: usize = 64;
 const REDEEMS_PER_MINUTE: usize = 20;
 /// Why `via=scheme` is refused: the answer a browser session shows the person who sees it.
 const SCHEME_REFUSED: &str = "this node signs the app in only through the universal link of its own host; the custom scheme is off (access.allowSchemeSignIn)";
+/// Why `via=scheme` is refused on a node that names no Apple app: the scheme is that app's way in, whatever
+/// `allowSchemeSignIn` says.
+const SCHEME_NEEDS_APPLE_APP: &str =
+    "the custom scheme is the Apple app's way in, and this node names no Apple app (access.appId)";
 /// Why the state-only form is refused on a node that names no Apple app, the only one that sent it.
 const LEGACY_REFUSED: &str = "this node names no Apple app (access.appId)";
 const BAD_QUERY: &str =
@@ -94,9 +98,13 @@ fn query_of(uri: &Uri) -> Option<(&str, &str, Via)> {
 /// Why the node does not take this way in, when it does not. The link is on wherever the handoff is (an app
 /// is named for it); the scheme is the Apple app's, and needs `allowSchemeSignIn` as well.
 fn refusal_of(config: &AccessConfig, via: Via) -> Option<&'static str> {
-    let is_scheme_off =
-        via == Via::Scheme && !(app_id(config).is_some() && config.allow_scheme_sign_in);
-    is_scheme_off.then_some(SCHEME_REFUSED)
+    if via != Via::Scheme {
+        return None;
+    }
+    if app_id(config).is_none() {
+        return Some(SCHEME_NEEDS_APPLE_APP);
+    }
+    (!config.allow_scheme_sign_in).then_some(SCHEME_REFUSED)
 }
 
 /// Where the callback with `code` goes. It is built only from the configured public host or the fixed scheme.
