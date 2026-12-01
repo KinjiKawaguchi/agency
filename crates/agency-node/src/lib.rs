@@ -202,6 +202,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
     config.metrics.check().map_err(anyhow::Error::msg)?;
     config.audit.check().map_err(anyhow::Error::msg)?;
     config.oldest_app.check().map_err(anyhow::Error::msg)?;
+    config.progress.check().map_err(anyhow::Error::msg)?;
     check_sign_in(&config).map_err(anyhow::Error::msg)?;
     config
         .outcomes

@@ -35,7 +35,7 @@ fn read_runs(repo: &str, text: &str) -> Vec<MainRun> {
 }
 
 /// The default branch of `owner/name`.
-async fn default_branch(gh: &dyn Gh, repo: &Repo<'_>) -> Result<String, GhError> {
+pub(super) async fn default_branch(gh: &dyn Gh, repo: &Repo<'_>) -> Result<String, GhError> {
     let args = repo.api(
         [
             &format!("repos/{}", repo.full_name()),

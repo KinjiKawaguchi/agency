@@ -43,6 +43,9 @@ pub struct OrgProgress {
     pub thresholds: Vec<SourceThreshold>,
     /// Teams whose numbers could not be had, so that one of them does not blank the others.
     pub unavailable: Vec<TeamUnavailable>,
+    /// What GitHub says of the repositories the node's `progress` setting names; left out when none is named.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub github: Option<GithubProgress>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -111,4 +114,91 @@ pub struct Ratios {
 pub struct SourceThreshold {
     pub source: Id,
     pub seven_day_threshold: u32,
+}
+
+/// What GitHub says of the repositories of the review, over the same days: the issues closed, the requests of the
+/// owner, the releases cut, and how far each node's release is behind the default branch.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct GithubProgress {
+    /// Issues (pull requests are not issues) closed in the period, in all the repositories read.
+    pub issues_closed: u32,
+    /// Of those, the ones that carry the label of the owner's requests.
+    pub owner_requests_closed: u32,
+    /// The owner's requests that are open now.
+    pub owner_requests_open: u32,
+    /// The oldest of the open ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oldest_owner_request: Option<OpenRequestProgress>,
+    /// Releases published in the period, oldest first.
+    pub releases: Vec<ReleaseProgress>,
+    /// The same by repository, in the order the repositories are named.
+    pub by_repository: Vec<RepositoryProgress>,
+    /// Each node's release against the default branch of the release repository; empty when the setting names none.
+    pub nodes: Vec<NodeRelease>,
+    /// Repositories that could not be read, so that one of them does not blank the others.
+    pub unavailable: Vec<RepoUnavailable>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OpenRequestProgress {
+    /// `owner/name`.
+    pub repo: String,
+    pub number: u64,
+    pub opened_at: Timestamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReleaseProgress {
+    pub repo: String,
+    pub tag: String,
+    pub published_at: Timestamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RepositoryProgress {
+    pub repo: String,
+    /// The pull requests merged into it in the period, by type (a revert is in `reverts`).
+    pub merged: MergedCounts,
+    pub reverts: u32,
+    pub issues_closed: u32,
+    pub owner_requests_closed: u32,
+    pub owner_requests_open: u32,
+    pub releases: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RepoUnavailable {
+    pub repo: String,
+    pub reason: String,
+}
+
+/// One node of the org and how far its release is behind. A node whose release is not known has `reason`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct NodeRelease {
+    pub origin: String,
+    pub label: String,
+    /// The release the node says it runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release: Option<String>,
+    /// The commits the default branch has that the release's tag does not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behind_commits: Option<u32>,
+    /// Of those, the ones whose message begins with `feat`; left out when GitHub did not list them all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behind_feat_commits: Option<u32>,
+    /// Why there is no distance: no release known, or the tag could not be compared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }

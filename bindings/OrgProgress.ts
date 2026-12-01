@@ -2,6 +2,7 @@
 import type { Date } from "./Date.js";
 import type { DayProgress } from "./DayProgress.js";
 import type { FundingOverview } from "./FundingOverview.js";
+import type { GithubProgress } from "./GithubProgress.js";
 import type { Id } from "./Id.js";
 import type { MemberProgress } from "./MemberProgress.js";
 import type { MergedCounts } from "./MergedCounts.js";
@@ -59,4 +60,8 @@ thresholds: Array<SourceThreshold>,
 /**
  * Teams whose numbers could not be had, so that one of them does not blank the others.
  */
-unavailable: Array<TeamUnavailable>, };
+unavailable: Array<TeamUnavailable>, 
+/**
+ * What GitHub says of the repositories the node's `progress` setting names; left out when none is named.
+ */
+github?: GithubProgress, };

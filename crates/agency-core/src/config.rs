@@ -3,12 +3,14 @@
 mod access;
 mod delivery;
 mod funding;
+mod progress;
 mod push;
 mod teams;
 
 pub use access::{AccessConfig, AndroidApp};
 pub use delivery::{is_host_name, DeliveryConfig, DeliverySite};
 pub use funding::{FundingConfig, Tool, UsageCollector};
+pub use progress::{ProgressConfig, DEFAULT_REQUEST_LABEL};
 pub use push::{PushConfig, WebPushConfig};
 pub use teams::{Account, HostedTeam, RuntimeCommand};
 
@@ -87,6 +89,9 @@ pub struct NodeConfig {
     /// The KPIs whose daily number the node works out itself, from its delivery numbers.
     #[serde(default, skip_serializing_if = "OutcomesConfig::is_default")]
     pub outcomes: OutcomesConfig,
+    /// What a review of the org's progress reads from GitHub besides the teams' pull requests.
+    #[serde(default, skip_serializing_if = "ProgressConfig::is_default")]
+    pub progress: ProgressConfig,
     /// Where the org root keys this node holds are kept.
     #[serde(default, skip_serializing_if = "RootKeyStore::is_default")]
     pub root_keys: RootKeyStore,
@@ -173,6 +178,7 @@ impl NodeConfig {
             audit: AuditConfig::default(),
             metrics: MetricsConfig::default(),
             outcomes: OutcomesConfig::default(),
+            progress: ProgressConfig::default(),
             root_keys: RootKeyStore::Files,
             federation: FederationConfig::default(),
             local_clients: true,
