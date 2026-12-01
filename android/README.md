@@ -83,7 +83,10 @@ Opt in to Android tasks with `-Pcompose=true`, JDK 17 and SDK 36:
 android/gradlew -p android -Pcompose=true :inbox:testDebugUnitTest
 ```
 
-The unit tests include host-side Compose interactions with Robolectric. The
+The unit tests include host-side Compose interactions with Robolectric. Its pinned
+Android 35 runtime is a Gradle dependency included in the CI cache; tests use
+[offline runtime resolution](https://robolectric.org/configuring/#system-properties).
+The
 [Compose Preview screenshot tests](https://developer.android.com/studio/preview/compose-screenshot-testing)
 render shared fixtures on Ubuntu CI, with phone light/dark states, a wide list,
 folded groups and a hit in a long thread. No emulator is needed. The preview plugin

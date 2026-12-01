@@ -72,11 +72,7 @@ private fun InboxFilters(snapshot: InboxSnapshot, entries: List<InboxEntry>, con
             Text(words.text("filters.places"))
             snapshot.me.orgs.forEach { org -> OrgFilters(org, conditions, words, onChange) }
             Text(words.text("filters.froms"))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                entries.mapNotNull { it.author }.distinct().forEach { author ->
-                    FilterChip(author in conditions.authors, { onChange(conditions.copy(authors = conditions.authors.toggled(author))) }, label = { Text(author) })
-                }
-            }
+            AuthorFilters(entries.mapNotNull { it.author }.distinct(), conditions, onChange)
             Text(words.text("filters.sort"))
             InboxOrder.entries.forEach { order ->
                 FilterChip(conditions.order == order, { onChange(conditions.copy(order = order)) },
@@ -84,6 +80,16 @@ private fun InboxFilters(snapshot: InboxSnapshot, entries: List<InboxEntry>, con
             }
         }
     })
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AuthorFilters(authors: List<String>, conditions: InboxConditions, onChange: (InboxConditions) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        authors.forEach { author ->
+            FilterChip(author in conditions.authors, { onChange(conditions.copy(authors = conditions.authors.toggled(author))) }, label = { Text(author) })
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
