@@ -14,11 +14,11 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
-# fresh_root: a copy of the four workflow files, in $work/root.
+# fresh_root: a copy of the five workflow files, in $work/root.
 fresh_root() {
   rm -rf "$work/root"
   mkdir -p "$work/root/.github/workflows"
-  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml "$work/root/.github/workflows/"
+  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/resolve-ref.yml "$work/root/.github/workflows/"
 }
 run() { status=0; output="$("$check_script" "$work/root" 2>&1)" || status=$?; }
 
@@ -46,7 +46,7 @@ broken "the SBOM job is gone from the release workflow" release.yml '/^  sbom:/,
 broken "the release workflow does not call sbom.yml" release.yml 's|uses: ./.github/workflows/sbom.yml|uses: ./.github/workflows/other.yml|' "release.yml has no job 'sbom' that calls sbom.yml"
 broken "the SBOM job is gone from sbom.yml" sbom.yml 's|^  sbom:|  lists:|' "sbom.yml has no job 'sbom'"
 broken "the lists are not uploaded" sbom.yml 's|actions/upload-artifact|actions/cache|' "does not upload its lists"
-broken "attach does not wait for the SBOMs" release.yml 's|needs: \[linux, sbom\]|needs: linux|' "does not wait for the 'sbom' job"
+broken "attach does not wait for the SBOMs" release.yml 's|needs: \[resolve, linux, sbom\]|needs: linux|' "does not wait for the 'sbom' job"
 broken "the checksums are not written" release.yml 's|scripts/release/checksums.sh|true|' "does not write the checksums"
 broken "the checksums are not signed" release.yml 's|cosign sign-blob|true|' "does not sign SHA256SUMS"
 broken "the bundle has another name" release.yml 's|SHA256SUMS.sigstore.json|SHA256SUMS.sig|' "SHA256SUMS.sigstore.json"
@@ -71,7 +71,7 @@ broken "the caller gives no id-token" release-please.yml 's|id-token: write|id-t
 
 broken "the Android alignment is not checked" android-release.yml 's|android/release/check-alignment.sh|true|' "does not check the 16 KB alignment"
 broken "the Android gate is not run" android-release.yml 's|android/release/emulator-gate.sh|true|' "does not run the start-up gate"
-broken "the Android signing does not wait for the gate" android-release.yml 's|needs: \[build, gate\]|needs: build|' "does not wait for the 'gate' job"
+broken "the Android signing does not wait for the gate" android-release.yml 's|needs: \[resolve, build, gate\]|needs: build|' "does not wait for the 'gate' job"
 broken "the Android checksums are not written" android-release.yml 's|scripts/release/checksums.sh|true|' "'sign' job of android-release.yml does not write the checksums"
 broken "the Android checksums are not signed" android-release.yml 's|cosign sign-blob|true|' "'sign' job of android-release.yml does not sign SHA256SUMS"
 broken "the Android bundle has another name" android-release.yml 's|SHA256SUMS.sigstore.json|SHA256SUMS.sig|' "does not name the signature bundle"
@@ -85,6 +85,30 @@ broken "an Android file is attached to a release" android-release.yml 's|^      
 broken "an Android file is published by an action" android-release.yml 's|^      - name: Collect the files|      - uses: softprops/action-gh-release@v1\n      - name: Collect the files|' "uses an action that publishes a GitHub Release"
 fresh_root; sed -i 's|^      - name: Collect the files|      # gh release upload would attach it\n      - name: Collect the files|' "$work/root/.github/workflows/android-release.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that names gh release fails the check: $output"
+
+# The commit of a release is named once, from the tag by its full name, and passed on.
+# shellcheck disable=SC2016  # ${{ }} is the text of the workflow
+{
+broken "the tag is checked out by a bare name" resolve-ref.yml "s|format('refs/tags/{0}', inputs.tag)|inputs.tag|" "does not check out the tag by its full name"
+broken "the history is not fetched" resolve-ref.yml 's|fetch-depth: 0|fetch-depth: 1|' "does not fetch the history"
+broken "the commit is not checked against main" resolve-ref.yml 's|scripts/release/resolve-ref.sh|true|' "does not run scripts/release/resolve-ref.sh"
+broken "the resolve checkout keeps the token" resolve-ref.yml 's|persist-credentials: false|persist-credentials: true|' "'resolve' job does not set persist-credentials: false"
+broken "release.yml does not resolve the commit" release.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of release.yml does not call resolve-ref.yml"
+broken "android-release.yml does not resolve the commit" android-release.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of android-release.yml does not call resolve-ref.yml"
+broken "the Linux builds check out the tag by a bare name" release.yml '/^  linux:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag \|\| github.sha }}|' "release.yml checks out a ref made from inputs.tag"
+broken "the Linux builds check out another commit" release.yml '/^  linux:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'linux' job of release.yml does not check out the commit that resolve-ref.yml named"
+broken "the attach job checks out the tag by a bare name" release.yml '/^  attach:/,$ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag }}|' "release.yml checks out a ref made from inputs.tag"
+broken "the SBOMs are not made for the named commit" release.yml 's|sha: ${{ needs.resolve.outputs.sha }}|sha: ""|' "does not pass the commit that resolve-ref.yml named to sbom.yml"
+broken "the SBOM job checks out the tag by a bare name" sbom.yml 's|ref: ${{ inputs.sha \|\| github.sha }}|ref: ${{ inputs.tag \|\| github.sha }}|' "sbom.yml checks out a ref made from inputs.tag"
+broken "the SBOM job ignores the commit it was given" sbom.yml 's|ref: ${{ inputs.sha \|\| github.sha }}|ref: ${{ github.sha }}|' "does not check out the commit it was given"
+broken "the Android build checks out the tag by a bare name" android-release.yml '/^  build:/,/^  gate:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag \|\| github.sha }}|' "android-release.yml checks out a ref made from inputs.tag"
+broken "the Android gate checks out another commit" android-release.yml '/^  gate:/,/^  sign:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'gate' job of android-release.yml does not check out the commit that resolve-ref.yml named"
+broken "the Android sign job checks out another commit" android-release.yml '/^  sign:/,$ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'sign' job of android-release.yml does not check out the commit that resolve-ref.yml named"
+broken "the Android build does not wait for resolve" android-release.yml 's|^    needs: resolve|    needs: []|' "'build' job of android-release.yml does not wait for the 'resolve' job"
+broken "the Android gate does not wait for resolve" android-release.yml 's|needs: \[resolve, build\]|needs: build|' "'gate' job of android-release.yml does not wait for the 'resolve' job"
+fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.tag \|\| github.sha }} would take a branch first\n      - name: Trust the checkout|' "$work/root/.github/workflows/release.yml"; run
+[ "$status" -eq 0 ] || fail "a comment that holds the old ref fails the check: $output"
+}
 
 fresh_root; rm "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 2 ] || fail "a repository with no release workflow gave $status, not 2"
