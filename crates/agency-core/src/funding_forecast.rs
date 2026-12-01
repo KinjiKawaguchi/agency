@@ -250,7 +250,7 @@ impl Source {
         };
         let id = &self.id;
         let threshold = self.threshold;
-        let head = format!("{id} is at {used}% and rises {per_hour}% an hour");
+        let standing = format!("{id} is at {used}% and rises {per_hour}% an hour");
         let reaching = match (
             &forecast.reaches_threshold_at,
             forecast.reaches_threshold_before_reset,
@@ -279,7 +279,7 @@ impl Source {
                     sessions.can_carry, sessions.more, sessions.running
                 )
             });
-        format!("{head}; {reaching}{carried}")
+        format!("{standing}; {reaching}{carried}")
     }
 
     fn empty(&self, state: ForecastState, summary: String) -> Forecast {
