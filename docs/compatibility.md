@@ -190,6 +190,7 @@ Names start at what came after the first release: every node has what the first 
 | `orgExternals` | signed field | `externals`: people the org works with who never take a seat. |
 | `orgKpis` | signed field | `kpis`: what the org measures. |
 | `orgPlan` | signed field | `teams[].plan` in the org definition: what the org intends for a team. |
+| `orgProgress` | feature | How the org is doing in one read, for the node's owner: `GET /api/orgs/<org>/progress` (see "Progress" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it. |
 | `orgRecovery` | signed field | `root.recovery` and `root.pending`: the org's recovery key, and a recovery that was started and waits. |
 | `orgSeats` | signed field | `seats`: places in the org that no one has taken yet (see Seat in the glossary), and the seats a member took: `people[].formerly` and `people[].askAbout`. |
 | `outcomes` | feature | The owner's numbers and the readings of them. |
