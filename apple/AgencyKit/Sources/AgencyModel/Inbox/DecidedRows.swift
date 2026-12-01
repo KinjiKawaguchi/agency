@@ -7,8 +7,9 @@ public struct DecidedRow: Identifiable, Equatable, Sendable {
     public enum Outcome: Equatable, Sendable {
         /// Nothing to say: the decision was made, and is on its way or has arrived.
         case made
-        /// It did not get through. The reason is as the node or the network gave it; a decision kept on this device can be sent again, and, when the node
-        /// refused it for good, discarded (the request comes back on the list with what was written).
+        /// It did not get through. The reason is as the node or the network gave it; a decision kept on this device is sent again while another try may mend
+        /// it, and, when the node received it and refused it for good, only discarded (sending it again would be refused again; the request comes back on the
+        /// list with what was written).
         case failed(reason: String?, canSendAgain: Bool, canDiscard: Bool)
     }
 
@@ -51,7 +52,7 @@ public enum DecidedRows {
 
     private static func row(_ entry: PendingDecision) -> DecidedRow {
         let outcome: DecidedRow.Outcome = entry.failure.map {
-            .failed(reason: entry.shownReason(of: $0).nonEmpty, canSendAgain: true, canDiscard: $0.isFinal)
+            .failed(reason: entry.shownReason(of: $0).nonEmpty, canSendAgain: !$0.isFinal, canDiscard: $0.isFinal)
         } ?? .made
         return DecidedRow(
             id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.chosenWords, at: entry.createdAt, outcome: outcome

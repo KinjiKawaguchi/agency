@@ -65,7 +65,7 @@ struct DecidedRowsTests {
         #expect(kind.presentation(decidedCount: 1, hasFailedDecision: false, hasDecidedFailure: false).showsDecided == false)
     }
 
-    @Test("one that did not get through says so and can be sent again; a refusal for good can also be discarded")
+    @Test("one that did not get through says so; it can be sent again while that may help, and a refusal for good can only be discarded")
     func failed() throws {
         var waiting = pending(1)
         waiting.failedForTest(.init(reason: "HTTP 503", isFinal: false))
@@ -74,7 +74,7 @@ struct DecidedRowsTests {
         let rows = DecidedRows.rows(pending: [waiting, refused], recent: [])
         let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
         #expect(byID["id-1"]?.outcome == .failed(reason: "HTTP 503", canSendAgain: true, canDiscard: false), "it will be tried again by itself, and may be taken any moment: no discard")
-        #expect(byID["id-2"]?.outcome == .failed(reason: "the org does not have this device", canSendAgain: true, canDiscard: true))
+        #expect(byID["id-2"]?.outcome == .failed(reason: "the org does not have this device", canSendAgain: false, canDiscard: true), "the node received it and refused it: sending it again is refused again")
         #expect(rows.allSatisfy { $0.isFailed })
     }
 

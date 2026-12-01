@@ -65,6 +65,9 @@ extension Ja {
         public static let decidedFailed = "送信できませんでした"
         public static let resend = "再送信"
         public static let discard = "破棄"
+        /// What happened to a decision the node received and refused for good, above the reason as the node gave it.
+        public static let decidedRefused = "ノードが決定を受け付けませんでした。"
+        public static let discardNote = "破棄すると、書いた内容つきでリクエストが一覧に戻ります。"
         public static let failedNote = "ホームノードに届きません。破棄すると、書いた内容つきでリクエストが一覧に戻ります。"
 
         // The posts

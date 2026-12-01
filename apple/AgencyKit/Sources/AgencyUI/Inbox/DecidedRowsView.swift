@@ -3,7 +3,8 @@ import AgencyModel
 import SwiftUI
 
 /// What the owner decided lately: a card for each, saying what was chosen. Nothing says how far a decision has got; a decision that did not get through says
-/// so, with the reason as it was given, and the buttons that send it again and, when it was refused for good, discard it.
+/// so, with the reason as it was given. One that may still get through has the button that sends it again; one the node received and refused for good has only the
+/// button that discards it, since sending it again would be refused again.
 struct DecidedRowsView: View {
     let rows: [DecidedRow]
     let failure: String?
@@ -27,8 +28,13 @@ struct DecidedRowsView: View {
                     Text(InboxHighlight.text(row.title, words: words)).font(.subheadline.weight(.semibold)).lineLimit(2).wrapping()
                     if let line = row.line { Text(InboxHighlight.text(line, words: words)).font(.footnote).foregroundStyle(.secondary).lineLimit(3).wrapping() }
                     if case .failed(let reason, let canSendAgain, let canDiscard) = row.outcome {
-                        if canSendAgain || canDiscard { Text(Ja.InboxItem.failedNote).font(.footnote).foregroundStyle(.secondary).wrapping() }
+                        if canDiscard {
+                            Text(Ja.InboxItem.decidedRefused).font(.footnote).foregroundStyle(.secondary).wrapping()
+                        } else if canSendAgain {
+                            Text(Ja.InboxItem.failedNote).font(.footnote).foregroundStyle(.secondary).wrapping()
+                        }
                         if let reason { Text(reason).font(.caption).foregroundStyle(.secondary).wrapping() }
+                        if canDiscard { Text(Ja.InboxItem.discardNote).font(.footnote).foregroundStyle(.secondary).wrapping() }
                         HStack(spacing: 8) {
                             if canSendAgain { Button(Ja.InboxItem.resend) { onSendAgain(row.id) }.buttonStyle(.borderedProminent) }
                             if canDiscard { Button(Ja.InboxItem.discard, role: .destructive) { onDiscard(row.id) }.buttonStyle(.bordered) }
