@@ -41,6 +41,45 @@ describe('what the buttons of the box offer', () => {
   })
 })
 
+describe('a comment over the node’s limit', () => {
+  const LIMIT = 4000
+  const sendable = (text: string, choice: string | null) => {
+    const actions = actionsOf(itemFor(PROPOSAL), { text, choice })
+    return [actions.isPrimaryReady, actions.isCommentReady]
+  }
+
+  it('is sent at the limit and at its trimmed length, and held one over, with a decision or alone', () => {
+    expect(sendable('a'.repeat(LIMIT), 'approve')).toEqual([true, true])
+    expect(sendable(`  ${'a'.repeat(LIMIT)}\n`, 'approve')).toEqual([true, true])
+    expect(sendable('a'.repeat(LIMIT + 1), 'approve')).toEqual([false, false])
+    expect(sendable('a'.repeat(LIMIT + 1), null)).toEqual([false, false])
+  })
+
+  it('counts a character the way the node does, by Unicode scalar value: an emoji is one, so one more makes it over by one', () => {
+    expect(sendable('a'.repeat(LIMIT - 1) + '\u{1F44D}', 'approve')).toEqual([true, true])
+    expect(sendable('a'.repeat(LIMIT - 1) + '\u{1F44D}\u{1F44D}', 'approve')).toEqual([false, false])
+  })
+
+  it('says the limit and by how much only once the text is over, next to the box', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk' })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const note = screen.getByRole('textbox', { name: /^Comment/ })
+    await user.click(note)
+    await user.paste('a'.repeat(LIMIT))
+    expect(screen.queryByText(/is over by/)).toBeNull()
+    expect(note).not.toHaveAttribute('aria-invalid', 'true')
+    await user.paste('\u{1F44D}')
+    const line = screen.getByText('A comment is at most 4,000 characters. It is over by 1.')
+    expect(line).toHaveAttribute('role', 'status')
+    expect(note).toHaveAttribute('aria-describedby', line.id)
+    expect(note).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: 'Send a comment' })).toBeDisabled()
+    await user.paste('a'.repeat(1203))
+    expect(screen.getByText('A comment is at most 4,000 characters. It is over by 1,204.')).toBeInTheDocument()
+  })
+})
+
 describe('the open request', () => {
   it('is its title, then the box to decide, then the posts', async () => {
     renderApp({ path: '/desk' })
