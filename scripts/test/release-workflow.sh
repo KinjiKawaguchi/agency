@@ -118,7 +118,17 @@ broken "the release flow does not call the snapshot workflow" release-please.yml
 broken "the snapshot call has no contents: write" release-please.yml '/^  snapshot:/,/^  # The Android build/ s|contents: write|contents: read|' "does not give contents: write to the workflow it calls"
 broken "the snapshot call has no pull-requests: write" release-please.yml '/^  snapshot:/,/^  # The Android build/ s|pull-requests: write|pull-requests: read|' "does not give pull-requests: write to the workflow it calls"
 broken "the snapshot call has no actions: write" release-please.yml '/^  snapshot:/,/^  # The Android build/ s|actions: write|actions: read|' "does not give actions: write to the workflow it calls"
-broken "the snapshot job has no actions: write" release-snapshot.yml 's|      actions: write|      actions: read|' "has no actions: write, which running ci.yml"
+broken "the checks job has no actions: write" release-snapshot.yml 's|      actions: write|      actions: read|' "'checks' job of release-snapshot.yml has no actions: write"
+broken "the snapshot job has an actions scope" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: write\n      actions: write|' "'snapshot' job of release-snapshot.yml has an actions scope"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the snapshot job starts a workflow" release-snapshot.yml 's|run: scripts/release/open-snapshot-pr.sh "$TAG"|run: gh workflow run ci.yml --ref main|' "starts a workflow (gh workflow run)"
+broken "the checks job has a contents scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      contents: write|' "'checks' job of release-snapshot.yml has a contents scope"
+broken "the checks job has a pull-requests scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      pull-requests: write|' "has a pull-requests scope"
+broken "the checks job checks out the repository" release-snapshot.yml '/^  checks:/,$ s|    steps:|    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1|' "checks out the repository"
+broken "the checks job does not wait for the snapshot" release-snapshot.yml '/^  checks:/,$ s|    needs: snapshot|    needs: resolve|' "'checks' job of release-snapshot.yml does not wait for the 'snapshot' job"
+broken "the checks job does not run ci.yml" release-snapshot.yml 's|gh workflow run ci.yml --ref|gh workflow list --ref|' "does not run ci.yml on the branch"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the snapshot job does not pass the branch on" release-snapshot.yml 's|      branch: ${{ steps.pull-request.outputs.branch }}|      branch: ""|' "does not pass the branch on"
 broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
 broken "the snapshot workflow does not resolve the commit" release-snapshot.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of release-snapshot.yml does not call resolve-ref.yml"
 broken "the snapshot is not made" release-snapshot.yml 's|scripts/release/snapshot-data.sh|true|' "does not keep the data of the release"
@@ -130,8 +140,11 @@ broken "the snapshot checkout keeps the token" release-snapshot.yml 's|persist-c
 broken "the snapshot workflow listens to merge_group" release-snapshot.yml 's|^  workflow_dispatch:|  merge_group:\n  workflow_dispatch:|' "release-snapshot.yml listens to merge_group"
 fresh_root; sed -i 's|^# This workflow writes a branch, so it must not listen to merge_group\.|# This workflow writes a branch, so it must not listen to merge_group (a comment).|' "$work/root/.github/workflows/release-snapshot.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that names merge_group fails the check: $output"
-fresh_root; sed -i 's|gh workflow run ci.yml --ref|gh workflow list --ref|' "$work/root/scripts/release/open-snapshot-pr.sh"; run
-case "$output" in *"does not run ci.yml on the branch"*) ;; *) fail "a script that does not run ci.yml passes the check: $output" ;; esac
+{
+# shellcheck disable=SC2016  # the text of the workflow
+fresh_root; sed -i 's|echo "branch=$branch" >> "$GITHUB_OUTPUT"|true|' "$work/root/scripts/release/open-snapshot-pr.sh"; run
+}
+case "$output" in *"does not say the branch to the next job"*) ;; *) fail "a script that does not say the branch passes the check: $output" ;; esac
 fresh_root; sed -i 's|--label fix-main|--label other|' "$work/root/scripts/release/open-snapshot-pr.sh"; run
 [ "$status" -eq 1 ] || fail "a pull request without fix-main passes the check: $status $output"
 case "$output" in *"does not open the pull request with the label fix-main"*) ;; *) fail "the output does not name the missing label: $output" ;; esac

@@ -9,8 +9,8 @@ name: release-snapshot
 # exists nowhere else, and nothing of a real node.
 #
 # This workflow writes a branch, so it must not listen to merge_group. A pull request opened with the workflow's own token
-# starts no checks, so it runs ci.yml on the branch (workflow_dispatch, which a run of this token does start); if that fails, a
-# person closes the pull request and reopens it, as for the release pull request.
+# starts no checks, so a job of its own runs ci.yml on the branch (workflow_dispatch, which a run of this token does start); if that
+# fails, a person closes the pull request and reopens it, as for the release pull request.
 on:
   workflow_dispatch:
     inputs:
@@ -47,8 +47,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      # Runs ci.yml on the branch (workflow_dispatch): the pull request opened by this token starts no checks of its own.
-      actions: write
+    outputs:
+      branch: ${{ steps.pull-request.outputs.branch }}
     env:
       TAG: ${{ inputs.tag }}
     steps:
@@ -67,7 +67,35 @@ jobs:
         run: scripts/release/snapshot-data.sh "$TAG"
       # The token goes to the one push inside the script, as a header, and to gh; the checkout above left it out of .git/config.
       - name: Open the pull request
+        id: pull-request
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: scripts/release/open-snapshot-pr.sh "$TAG"
+
+  # The pull request that the job above opens with the workflow's own token starts no checks; a run of ci.yml that this token dispatches does,
+  # and its checks report on the branch's head, which is the pull request's head. A job of its own with that one scope: the job that writes
+  # code to the repository never starts workflows, and this one has no checkout and no other scope.
+  checks:
+    needs: snapshot
+    if: needs.snapshot.outputs.branch != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ needs.snapshot.outputs.branch }}
+    steps:
+      - name: Run ci.yml on the snapshot branch
+        run: |
+          printf '%s' "$BRANCH" | grep -qE '^test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "$BRANCH is not the branch of a snapshot" >&2; exit 1; }
+          if [ "$(gh run list --workflow ci.yml --branch "$BRANCH" --limit 1 --json databaseId --jq length)" != 0 ]; then
+            echo "ci.yml has run on $BRANCH already"
+            exit 0
+          fi
+          gh workflow run ci.yml --ref "$BRANCH" || {
+            echo "::error::ci.yml could not be run on $BRANCH: the pull request has no checks. Close it and reopen it to start them." >&2
+            exit 1
+          }

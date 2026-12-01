@@ -68,6 +68,7 @@ release_resolve="$(job_block "$release" resolve)"
 android_resolve="$(job_block "$android_workflow" resolve)"
 snapshot_resolve="$(job_block "$snapshot_workflow" resolve)"
 snapshot_job="$(job_block "$snapshot_workflow" snapshot)"
+checks_job="$(job_block "$snapshot_workflow" checks)"
 snapshot_call="$(job_block "$caller" snapshot)"
 
 require "the 'linux' job of release.yml does not build in an Ubuntu 22.04 container, which keeps the binary to the glibc that docs/install.md promises." "$linux" "image: ubuntu:22.04@sha256:"
@@ -139,7 +140,21 @@ require "the 'snapshot' job of release-please.yml does not call release-snapshot
 require "the 'snapshot' job of release-please.yml does not give contents: write to the workflow it calls; the call would be refused at the first release." "$snapshot_call" "contents: write"
 require "the 'snapshot' job of release-please.yml does not give pull-requests: write to the workflow it calls; the call would be refused at the first release." "$snapshot_call" "pull-requests: write"
 require "the 'snapshot' job of release-please.yml does not give actions: write to the workflow it calls; the call would be refused at the first release." "$snapshot_call" "actions: write"
-require "the 'snapshot' job of release-snapshot.yml has no actions: write, which running ci.yml on the branch needs: the pull request would get no checks." "$snapshot_job" "actions: write"
+require "the 'checks' job of release-snapshot.yml has no actions: write, which running ci.yml on the branch needs: the pull request would get no checks." "$checks_job" "actions: write"
+require "the 'checks' job of release-snapshot.yml does not wait for the 'snapshot' job (needs), so it would run before the branch exists." "$checks_job" "needs: snapshot"
+require "the 'checks' job of release-snapshot.yml does not run ci.yml on the branch (gh workflow run ci.yml --ref): the pull request, opened with a token that starts no checks, would get none." "$checks_job" "gh workflow run ci.yml --ref"
+# A job that writes code to the repository never starts workflows, and the job that starts them has no other scope and no checkout.
+refuse() { # <description> <job block> <fixed text>
+  if printf '%s\n' "$2" | grep -v '^[[:space:]]*#' | grep -qF -- "$3"; then
+    echo "$1" >&2
+    failures=$((failures + 1))
+  fi
+}
+refuse "the 'snapshot' job of release-snapshot.yml has an actions scope: the job that writes code to the repository must not also start workflows." "$snapshot_job" "actions:"
+refuse "the 'snapshot' job of release-snapshot.yml starts a workflow (gh workflow run): that belongs to the 'checks' job, which has only that scope." "$snapshot_job" "gh workflow run"
+refuse "the 'checks' job of release-snapshot.yml has a contents scope: its one scope is actions: write." "$checks_job" "contents:"
+refuse "the 'checks' job of release-snapshot.yml has a pull-requests scope: its one scope is actions: write." "$checks_job" "pull-requests:"
+refuse "the 'checks' job of release-snapshot.yml checks out the repository: it needs no code, and a job with actions: write must not run any." "$checks_job" "actions/checkout"
 require "ci.yml does not listen to workflow_dispatch, so the snapshot pull request, opened with a token that starts no checks, would get none." "$(cat "$root/.github/workflows/ci.yml")" "workflow_dispatch:"
 require "the 'resolve' job of release-snapshot.yml does not call resolve-ref.yml." "$snapshot_resolve" "uses: ./.github/workflows/resolve-ref.yml"
 require "the 'snapshot' job of release-snapshot.yml does not keep the data of the release (scripts/release/snapshot-data.sh)." "$snapshot_job" "scripts/release/snapshot-data.sh"
@@ -149,7 +164,9 @@ require "the 'snapshot' job of release-snapshot.yml does not wait for the 'resol
 require "the 'snapshot' job of release-snapshot.yml does not run only on main: a hand run from another branch would push that branch's commits as the snapshot's." "$snapshot_job" "if: github.ref == 'refs/heads/main'"
 forbid "release-snapshot.yml listens to merge_group: a workflow that writes must not run for a group that has not merged yet." "$snapshot_workflow" "merge_group"
 require "scripts/release/open-snapshot-pr.sh does not open the pull request with the label fix-main: while main is red for want of the snapshot, the merge daemon takes only fix-main pull requests." "$(cat "$snapshot_script")" "--label fix-main"
-require "scripts/release/open-snapshot-pr.sh does not run ci.yml on the branch (gh workflow run ci.yml): the pull request, opened with a token that starts no checks, would get none." "$(cat "$snapshot_script")" "gh workflow run ci.yml --ref"
+# shellcheck disable=SC2016  # the text of the workflow
+require "scripts/release/open-snapshot-pr.sh does not say the branch to the next job (the step output 'branch'), which runs ci.yml on it." "$(cat "$snapshot_script")" 'echo "branch=$branch" >> "$GITHUB_OUTPUT"'
+require "the 'snapshot' job of release-snapshot.yml does not pass the branch on (the output 'branch'): the 'checks' job would never run." "$(sed -n '/^  snapshot:/,/^  checks:/p' "$snapshot_workflow")" "branch: \${{ steps.pull-request.outputs.branch }}"
 
 if [ "$failures" -gt 0 ]; then
   echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), build Linux releases for the glibc that docs/install.md names, start the Android release before it signs it, and keep the job token out of .git/config." >&2

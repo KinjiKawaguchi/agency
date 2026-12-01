@@ -1,9 +1,7 @@
 #!/bin/bash
 # A stand-in for gh, which keeps what it was given in FAKE_STATE:
 #   pr create  notes the call and counts a pull request (fails once when FAKE_PR_FAILS_ONCE is set and none was made yet);
-#   pr list    says how many pull requests there are (the answer a `--jq length` gives);
-#   run list   says how many runs of ci.yml there are, which only `workflow run` adds;
-#   workflow run  notes the call and adds a run (fails when FAKE_NO_DISPATCH is set).
+#   pr list    says how many pull requests there are (the answer a `--jq length` gives).
 state="${FAKE_STATE:?}"
 count() { cat "$state/$1" 2>/dev/null | wc -l | tr -d ' '; }
 case "$1 $2" in
@@ -12,10 +10,5 @@ case "$1 $2" in
     if [ -n "${FAKE_PR_FAILS_ONCE:-}" ] && [ ! -e "$state/failed-once" ]; then : > "$state/failed-once"; exit 1; fi
     printf '%s\n' "$*" >> "$state/created"; echo pr >> "$state/prs" ;;
   "pr list") count prs ;;
-  "run list") count runs ;;
-  "workflow run")
-    shift 2
-    [ -z "${FAKE_NO_DISPATCH:-}" ] || exit 1
-    printf '%s\n' "$*" >> "$state/dispatched"; echo run >> "$state/runs" ;;
   *) echo "gh stand-in: unexpected $*" >&2; exit 64 ;;
 esac

@@ -3,13 +3,14 @@
 # testdata/releases/<tag>/ in the working tree (docs/releasing.md, "Keeping what the release wrote"): it commits
 # that directory to test/keep-data-<tag> and opens "test: keep the data of <tag>" with the label fix-main, so that the
 # merge daemon takes it while main is red for want of it, and runs ci.yml on the branch, since a pull request opened with the
-# workflow's own token starts no checks. Nothing new in the directory (it is kept already) opens nothing. A branch that exists
-# is not pushed again, and the pull request and the run of ci.yml are made if either is missing, so that a rerun finishes what a
-# run that stopped half way began. The run fails when ci.yml cannot be run on the branch. usage:
+# workflow's own token starts no checks (the workflow runs ci.yml on the branch in a job of its own: this script says the branch
+# in the step output `branch`). Nothing new in the directory (it is kept already) opens nothing and says no branch. A branch that
+# exists is not pushed again, and the pull request is made if it is missing, so that a rerun finishes what a run that stopped
+# half way began. usage:
 #
 #   scripts/release/open-snapshot-pr.sh <tag>
 #
-# Environment: GH_TOKEN (the token that pushes the branch, opens the pull request and runs ci.yml on the branch; it is
+# Environment: GH_TOKEN (the token that pushes the branch and opens the pull request; it is
 # given to the one push and kept in no git configuration) and GH_REPO, as gh reads them.
 set -euo pipefail
 
@@ -47,7 +48,7 @@ if [ "$must_push" = true ]; then
   echo "::add-mask::$encoded"
   git -c "http.extraheader=AUTHORIZATION: basic $encoded" push --quiet origin "$branch"
 else
-  echo "the branch $branch exists already: the push is not made again; the pull request and the run of ci.yml on it are made if they are missing"
+  echo "the branch $branch exists already: the push is not made again; the pull request is made if it is missing"
 fi
 
 # A run that stopped after the push leaves a branch with no pull request, and main red: each step below is made when it is missing, so that
@@ -60,21 +61,15 @@ Upgrades are forward-only, so every later build must read what $tag wrote and an
 ## What
 \`scripts/release/snapshot-data.sh $tag\`, run by the release flow: the tag's client answers, and the data directories of two throwaway nodes of that build (test keys made by the run; nothing of a real node).
 
-This pull request was opened by the workflow's own token, which starts no checks, so the flow ran \`ci.yml\` on its branch (\`workflow_dispatch\`): those checks report on this head. If none appears, close the pull request and reopen it (\`gh pr close\` and \`gh pr reopen\`), as for the release pull request. Merge it after a reviewer's go.
+This pull request was opened by the workflow's own token, which starts no checks, so the release flow runs \`ci.yml\` on its branch (\`workflow_dispatch\`): those checks report on this head. If none appears, close the pull request and reopen it (\`gh pr close\` and \`gh pr reopen\`), as for the release pull request. Merge it after a reviewer's go.
 BODY
   gh pr create --base main --head "$branch" --title "test: keep the data of $tag" --label fix-main --body "$body"
 else
   echo "a pull request from $branch exists already"
 fi
 
-# A pull request opened with the workflow's own token starts no checks. A run of ci.yml that this token dispatches does start, and
-# its checks report on the head of the branch, which is the pull request's head: the ten required checks are all jobs of ci.yml.
-# Without a run on the branch the pull request waits for checks that never come, so that is a failure of this run and not a warning.
-if [ "$(gh run list --workflow ci.yml --branch "$branch" --limit 1 --json databaseId --jq length)" = 0 ]; then
-  gh workflow run ci.yml --ref "$branch" || {
-    echo "::error::ci.yml could not be run on $branch: the pull request has no checks. Close it and reopen it to start them." >&2
-    exit 1
-  }
-else
-  echo "ci.yml has run on $branch already"
+# The branch is told to the next job, which runs ci.yml on it: a pull request opened with the workflow's own token starts no checks, and the job
+# that holds this token's write scopes must not also start workflows.
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "branch=$branch" >> "$GITHUB_OUTPUT"
 fi
