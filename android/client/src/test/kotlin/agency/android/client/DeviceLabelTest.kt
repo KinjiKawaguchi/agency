@@ -44,6 +44,26 @@ class DeviceLabelTest {
         }
     }
 
+    @Test fun tagCharactersAreRejectedButInTheThreeFlagsOfTheSharedFile() {
+        val shared = wireJson.parseToJsonElement(fixture("../label-hidden-chars")).jsonObject
+        val flags = shared.getValue("keptSequences").jsonArray.map { flag ->
+            flag.jsonArray.joinToString("") { String(Character.toChars(it.jsonPrimitive.content.toInt(16))) }
+        }
+        assertEquals(3, flags.size)
+        val tag = String(Character.toChars(0xE0041))
+        for (flag in flags) {
+            assertEquals(flag, deviceLabel(flag))
+            assertEquals("a${flag}b", deviceLabel("a${flag}b"))
+            expectFailure(Failure.INVALID_DEVICE_LABEL) { deviceLabel(flag + tag) }
+            expectFailure(Failure.INVALID_DEVICE_LABEL) { deviceLabel(tag + flag) }
+            val points = flag.codePoints().toArray()
+            for (drop in 1 until points.size) {
+                val dropped = points.filterIndexed { at, _ -> at != drop }.joinToString("") { String(Character.toChars(it)) }
+                expectFailure(Failure.INVALID_DEVICE_LABEL) { deviceLabel(dropped) }
+            }
+        }
+    }
+
     @Test fun enrollmentSendsTheTrimmedLabelAndRejectsInvalidInputBeforeAnyRead() {
         val request = decode<DeviceList>(fixture("device-list-p256")).requests.single().copy(custody = "hardware")
         val identity = PairingIdentity(request.publicKey, request.deviceId, request.pairingCode)

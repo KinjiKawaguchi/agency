@@ -90,9 +90,7 @@ public struct MessageBody: Codable, Equatable, Sendable {
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .empty }
         let trimmed = trimmed(text)
         if trimmed.unicodeScalars.count > maxTextLength { return .textTooLong }
-        for scalar in trimmed.unicodeScalars where scalar.value != 0x09 && scalar.value != 0x0A && NodeLabel.isHidden(scalar) {
-            return .hiddenCharacter
-        }
+        if NodeLabel.hidden(in: trimmed).contains(where: { $0.value != 0x09 && $0.value != 0x0A }) { return .hiddenCharacter }
         return nil
     }
 

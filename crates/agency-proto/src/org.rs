@@ -18,5 +18,6 @@ pub use teams::{Allocation, TeamPlace, TeamPlan, MAX_WEEKLY_BUDGET_USD};
 pub(crate) use text::unique;
 use text::unique_keys;
 pub use text::{
-    is_hidden_char, is_node_origin, label_ok, label_ok_to_write, printable, printable_text,
+    has_hidden, hidden_in, is_hidden_char, is_node_origin, label_ok, label_ok_to_write, printable,
+    printable_text,
 };

@@ -231,7 +231,7 @@ impl Describe {
         self.version.as_deref().filter(|text| {
             !text.is_empty()
                 && text.chars().count() <= MOST_RELEASE_CHARS
-                && !text.chars().any(crate::org::is_hidden_char)
+                && !crate::org::has_hidden(text)
         })
     }
 
