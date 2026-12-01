@@ -96,7 +96,7 @@ public final class CostsStore {
             refs = me.orgs.flatMap { org in org.teams.map { (TeamReader.key(org: org.id, team: $0.id), org.id, $0.id) } }
             var read = lastRead.filter { key, _ in refs.contains { $0.key == key } }
             var endedMidway = false
-            await TeamReader.read(me.orgs, from: source, retry: retry) { key, result in
+            await TeamReader.read(me.orgs, readBy: me.account.id, from: source, retry: retry) { key, result in
                 switch result {
                 case .success(let snapshot): read[key] = Team(snapshot: snapshot)
                 case .failure(let error): endedMidway = endedMidway || TeamFailure(error: error).signInEnded

@@ -18,25 +18,29 @@ enum Teams {
         return try JSONSerialization.jsonObject(with: data) as! [String: Any]
     }
 
-    /// A local team whose viewer goes by `viewer`. By default `mine` is what the node would list: the
+    /// The account that reads the teams of these tests (`Me.account.id`); a message of a thread is its own when its `by` is this.
+    static let reader = "alice"
+
+    /// A local team whose viewer goes by `viewer`, read by the account `reader`. By default `mine` is what the node would list: the
     /// requests addressed to the viewer or to no one, and `waitingOnViewer` the people who wait on them.
     static func team(
-        viewer: String? = "owner", mine: [String]? = nil, waitingOnViewer: [String]? = nil,
+        viewer: String? = "owner", reader: String? = Teams.reader, mine: [String]? = nil, waitingOnViewer: [String]? = nil,
         source: [String: Any] = ["kind": "local"], addRequests: [[String: Any]] = [], relayedFor: [String: String]? = nil
     ) -> Team {
-        Team(snapshot: snapshot(viewer: viewer, mine: mine, waitingOnViewer: waitingOnViewer, source: source, addRequests: addRequests, relayedFor: relayedFor))
+        Team(snapshot: snapshot(viewer: viewer, reader: reader, mine: mine, waitingOnViewer: waitingOnViewer, source: source, addRequests: addRequests, relayedFor: relayedFor))
     }
 
     /// The same, as the node's answer.
     static func snapshot(
-        viewer: String? = "owner", mine: [String]? = nil, waitingOnViewer: [String]? = nil,
+        viewer: String? = "owner", reader: String? = Teams.reader, mine: [String]? = nil, waitingOnViewer: [String]? = nil,
         source: [String: Any] = ["kind": "local"], addRequests: [[String: Any]] = [], addWork: [[String: Any]] = [],
         relayedFor: [String: String]? = nil
     ) -> TeamSnapshot {
-        try! build(
+        let read = try! build(
             viewer: viewer, mine: mine, waitingOnViewer: waitingOnViewer, source: source, addRequests: addRequests, addWork: addWork,
             relayedFor: relayedFor
         )
+        return reader.map { read.read(by: $0) } ?? read
     }
 
     private static func build(

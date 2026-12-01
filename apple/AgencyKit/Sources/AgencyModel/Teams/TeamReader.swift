@@ -50,7 +50,7 @@ enum TeamReader {
     /// keeps failing is handed over as a failure.
     @MainActor
     static func read(
-        _ orgs: [OrgRef], from source: some TeamSnapshotSource, retry: RetryPolicy,
+        _ orgs: [OrgRef], readBy account: String, from source: some TeamSnapshotSource, retry: RetryPolicy,
         each: @MainActor (String, Result<TeamSnapshot, Error>) -> Void
     ) async {
         await withTaskGroup(of: (String, Result<TeamSnapshot, Error>).self) { group in
@@ -60,7 +60,7 @@ enum TeamReader {
                     group.addTask {
                         do {
                             let snapshot = try await retry.run { try await source.teamSnapshot(org: org.id, team: team.id) }
-                            return (key, .success(snapshot.labeled(name(of: team, reported: snapshot.view.label))))
+                            return (key, .success(snapshot.labeled(name(of: team, reported: snapshot.view.label)).read(by: account)))
                         } catch { return (key, .failure(error)) }
                     }
                 }

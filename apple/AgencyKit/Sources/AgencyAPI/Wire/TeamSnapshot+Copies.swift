@@ -10,7 +10,12 @@ extension TeamView {
 
 extension TeamSnapshot {
     /// The same snapshot, its view named `label`.
-    public func labeled(_ label: String) -> TeamSnapshot {
-        TeamSnapshot(view: view.labeled(label), viewer: viewer, mine: mine, waitingOnViewer: waitingOnViewer, relayedFor: relayedFor, source: source)
+    public func labeled(_ label: String) -> TeamSnapshot { copy(view: view.labeled(label), reader: reader) }
+
+    /// The same snapshot, read by the account `account` (`Me.account.id`).
+    public func read(by account: String) -> TeamSnapshot { copy(view: view, reader: account) }
+
+    private func copy(view: TeamView, reader: String?) -> TeamSnapshot {
+        TeamSnapshot(view: view, viewer: viewer, mine: mine, waitingOnViewer: waitingOnViewer, relayedFor: relayedFor, source: source, reader: reader)
     }
 }

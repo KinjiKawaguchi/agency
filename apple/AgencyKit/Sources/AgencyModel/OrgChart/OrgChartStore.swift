@@ -138,7 +138,7 @@ public final class OrgChartStore {
             teamsLoading = keys.subtracting(teams.keys)
             async let definitionsRead: Void = readDefinitions(of: me.orgs)
             async let chartRead: Void = readDrawnChart()
-            await readTeams(of: me.orgs)
+            await readTeams(of: me.orgs, readBy: me.account.id)
             await definitionsRead
             await chartRead
             hasAnswered = true
@@ -154,8 +154,8 @@ public final class OrgChartStore {
         }
     }
 
-    private func readTeams(of orgs: [OrgRef]) async {
-        await TeamReader.read(orgs, from: source, retry: retry) { key, result in
+    private func readTeams(of orgs: [OrgRef], readBy account: String) async {
+        await TeamReader.read(orgs, readBy: account, from: source, retry: retry) { key, result in
             teamsLoading.remove(key)
             switch result {
             case .success(let snapshot):
