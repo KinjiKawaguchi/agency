@@ -6,7 +6,7 @@ mod funding;
 mod push;
 mod teams;
 
-pub use access::AccessConfig;
+pub use access::{AccessConfig, AndroidApp};
 pub use delivery::{is_host_name, DeliveryConfig, DeliverySite};
 pub use funding::{FundingConfig, Tool, UsageCollector};
 pub use push::{PushConfig, WebPushConfig};

@@ -16,7 +16,6 @@ use agency_adapters::client_api::{self, Assets, ClientApi};
 use agency_adapters::files::DataDir;
 use agency_adapters::funding::UsageFiles;
 use agency_adapters::github::{CachedDelivery, GhCli, GithubDelivery};
-use agency_adapters::handoff;
 #[cfg(target_os = "macos")]
 use agency_adapters::keychain_root_keys::KeychainRootKeys;
 use agency_adapters::launch::Launch;
@@ -34,6 +33,7 @@ use agency_adapters::server;
 use agency_adapters::system::{OsRandom, SystemClock, TokioWriteLock};
 use agency_adapters::usage_collector;
 use agency_adapters::web_push::{WebPush, WithWebPush};
+use agency_adapters::{app_links, handoff};
 use agency_core::config::{AccessConfig, NodeConfig, RootKeyStore};
 use agency_core::delivery::Period;
 use agency_core::logging_config::LogLevel;
@@ -420,8 +420,11 @@ impl Opened {
             self.logger.warn("access", "the access setting is malformed (publicHost, teamDomain, audience, ownerEmail); requests through Cloudflare are refused");
             return None;
         }
-        if config.app_id.is_some() && handoff::app_id(&config).is_none() {
-            self.logger.warn("access", "the access appId is malformed (<team id>.<bundle id>); the app sign-in handoff and the app association file are off");
+        if config.app_id.is_some() && app_links::app_id(&config).is_none() {
+            self.logger.warn("access", "the access appId is malformed (<team id>.<bundle id>); the Apple app's sign-in and the app association file are off");
+        }
+        if config.android_app.is_some() && app_links::android_app(&config).is_none() {
+            self.logger.warn("access", "the access androidApp is malformed (an application id and 1 to 8 SHA-256 certificate fingerprints as AB:CD:...); the Android app's sign-in and assetlinks.json are off");
         }
         Some(Provider::access(config))
     }

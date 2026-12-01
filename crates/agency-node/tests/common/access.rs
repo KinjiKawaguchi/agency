@@ -67,26 +67,31 @@ pub async fn behind_access_with_runtime(
     Running,
     Arc<std::sync::Mutex<agency_adapters::memory::MemoryRuntimeState>>,
 ) {
-    behind_access_configured(app_id, false, Arc::new(TestCerts)).await
+    let app_id = app_id.map(str::to_owned);
+    behind_access_configured(|access| access.with_app_id(app_id), Arc::new(TestCerts)).await
 }
 
 /// `behind_access` for a node that lets the app sign in through its custom scheme (`allowSchemeSignIn`).
 #[allow(dead_code)]
 pub async fn behind_access_allowing_scheme(app_id: Option<&str>) -> Running {
-    behind_access_configured(app_id, true, Arc::new(TestCerts))
-        .await
-        .0
+    let app_id = app_id.map(str::to_owned);
+    behind_access_with(|access| access.with_app_id(app_id).with_scheme_sign_in(true)).await
+}
+
+/// alice's node behind Access as `behind_access`, with the setting `edit` makes of the one with no app.
+#[allow(dead_code)]
+pub async fn behind_access_with(edit: impl FnOnce(AccessConfig) -> AccessConfig) -> Running {
+    behind_access_configured(edit, Arc::new(TestCerts)).await.0
 }
 
 /// `behind_access`, with the keys Access publishes coming from `certs`.
 #[allow(dead_code)]
 pub async fn behind_access_with_certs(certs: Arc<dyn CertSource>) -> Running {
-    behind_access_configured(None, false, certs).await.0
+    behind_access_configured(|access| access, certs).await.0
 }
 
 async fn behind_access_configured(
-    app_id: Option<&str>,
-    allow_scheme_sign_in: bool,
+    edit: impl FnOnce(AccessConfig) -> AccessConfig,
     certs: Arc<dyn CertSource>,
 ) -> (
     Running,
@@ -100,14 +105,12 @@ async fn behind_access_configured(
         .push(("r-1".into(), "Ship it?".into()));
     let mut running = node_with("alice", runtime, Some(certs)).await;
     agency_core::orgs::create(&running.node, id("acme"), "Acme".into()).unwrap();
-    let access = AccessConfig {
-        public_host: PUBLIC_HOST.into(),
-        team_domain: TEAM_DOMAIN.into(),
-        audience: AUDIENCE.into(),
-        owner_email: "alice@example.com".into(),
-        app_id: app_id.map(str::to_owned),
-        allow_scheme_sign_in,
-    };
+    let access = edit(AccessConfig::new(
+        PUBLIC_HOST,
+        TEAM_DOMAIN,
+        AUDIENCE,
+        "alice@example.com",
+    ));
     running
         .node
         .update_config(|config| config.access = Some(access))

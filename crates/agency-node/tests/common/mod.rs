@@ -4,6 +4,7 @@
 pub mod access;
 pub mod evaluation;
 pub mod guests;
+pub mod handoff;
 pub mod oidc_issuer;
 pub mod talk;
 

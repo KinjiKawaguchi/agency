@@ -9,7 +9,8 @@
 //! send that header without a preflight, which this node never allows (CSRF). Through Access, writes
 //! also need the owner's email, because writes act for the node's account.
 use crate::access::{Identity, SignInVerifier};
-use crate::handoff::{self, ASSOCIATION_PATH, CALLBACK_PATH, HANDOFF_PATH, REDEEM_PATH};
+use crate::app_links::{self, ASSET_LINKS_PATH, ASSOCIATION_PATH};
+use crate::handoff::{self, CALLBACK_PATH, HANDOFF_PATH, REDEEM_PATH};
 use crate::launch::Launch;
 use crate::server::status_of;
 use agency_core::guests::Guest;
@@ -240,8 +241,10 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .fallback(pages::page)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(middleware::from_fn_with_state(api.clone(), guard))
-        // Added after the guard, so it answers without an Access sign-in: Apple's servers fetch it.
-        .route(ASSOCIATION_PATH, get(handoff::association))
+        // Added after the guard, so they answer without an Access sign-in: Apple's and Google's verifiers fetch
+        // the two files, and the app redeems before it has a session.
+        .route(ASSOCIATION_PATH, get(app_links::association))
+        .route(ASSET_LINKS_PATH, get(app_links::asset_links))
         .route(REDEEM_PATH, post(handoff::redeem))
         .with_state(api)
 }
