@@ -154,6 +154,11 @@ other_fault_note() { # <start>
   printf '; another process crashed first: %s' "$(head -n 1 "$output/logs/other-faults-$1.log")"
 }
 
+# The pids the app's main process was started under in a start's log, one per line. The log is cleared right before the start, so these are all of that start.
+app_main_pids() { # <log>
+  sed -n -e "s/.*am_proc_start.*\[[0-9]*,\([0-9][0-9]*\),[0-9]*,${app_id},.*/\1/p" -e "s/.*Start proc \([0-9][0-9]*\):${app_id}\/.*/\1/p" "$1" | sort -un
+}
+
 # Sorts the faults of a log into the app's own (any process named like the app) and the emulator's other processes (the launcher, system services).
 # What it cannot attribute counts as the app's. A fault of another process still fails the gate through the checks of the app's own state: its process, its activity in front, its text.
 # A native fault is another process's only when it is positively one: its pid is listed under another name before or after the start or started in this log under another name, or it is the system server. A pid it cannot map is the app's.
@@ -221,6 +226,11 @@ check_start() { # <start> <the pid of the start before, or empty>
   check_faults "$label" "$n"
   [[ -n "$pid" ]] || fail "$label: the app's process is gone after $settle_seconds seconds$(other_fault_note "$n")"
   [[ "$pid" != "$before" ]] || fail "$label: the app has the same process ($pid) as the start before, so it was not started again"
+  local started
+  mapfile -t started < <(app_main_pids "$output/logs/logcat-$n.log")
+  [[ "${#started[@]}" -gt 0 ]] || fail "$label: the log does not show the app's process being started (see logs/logcat-$n.log)"
+  [[ "${#started[@]}" -eq 1 ]] || fail "$label: the app's process was started ${#started[@]} times in this start (pids ${started[*]}), so something restarted it (see logs/logcat-$n.log)"
+  [[ "${started[0]}" == "$pid" ]] || fail "$label: the app runs as pid $pid but the log shows it started as pid ${started[0]} (see logs/logcat-$n.log)"
   [[ "$rc_dumpsys" == 0 ]] || fail "$label: the activity list could not be read (see logs/activities-$n.log)"
   grep -i 'ResumedActivity' "$output/logs/activities-$n.log" | grep -qF "$app_id" || fail "$label: the app's activity is not in front"
   [[ "$rc_rm" == 0 ]] || fail "$label: the last screen dump could not be removed"
