@@ -7,14 +7,14 @@ extension Ja {
         /// What Face ID says it is for.
         public static func faceIDReason(agent: String) -> String { "\(agent)へのメッセージに署名します。" }
 
-        public static let title = "話しかけられる AI エージェント"
+        public static let title = "話しかけられるエージェント"
         public static let menu = "会話"
         public static let talkTo = "話しかける"
-        public static let gone = "この AI エージェントとの会話は、いまは開けません。"
+        public static let gone = "このエージェントとの会話は、いまは開けません。"
         public static func talkToAgent(_ label: String) -> String { "\(label)に話しかける" }
-        public static let unavailable = "このノードは AI エージェントとの会話に対応していません。"
-        public static let empty = "メッセージを受け取る AI エージェントはまだありません。チームの設定で、メッセージを受け取れるようにしてください。"
-        public static let teamsMissing = "次のチームは読み取れなかったため、その AI エージェントは一覧にありません:"
+        public static let unavailable = "このノードはエージェントとの会話に対応していません。"
+        public static let empty = "メッセージを受け取るエージェントはまだありません。チームの設定で、メッセージを受け取れるようにしてください。"
+        public static let teamsMissing = "次のチームは読み取れなかったため、そのエージェントは一覧にありません:"
         public static let awaitingReply = "返信待ち"
         public static let noConversation = "まだ何も書かれていません"
         public static func team(_ label: String) -> String { "チーム \(label)" }
