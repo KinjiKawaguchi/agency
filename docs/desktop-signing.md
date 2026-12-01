@@ -12,7 +12,7 @@ Evaluate the Windows TPM provider first; evaluate a TPM 2.0 provider on Linux se
 Neither candidate is qualified by this note.
 
 This favors a consistent custody guarantee over signing on every machine.
-An unsupported machine can read the inbox, but cannot pair a signing key or decide through an unqualified adapter; explain the limitation and use an already paired client for deciding.
+An unsupported machine can read the inbox, but cannot pair a signing key, decide or talk to agents through an unqualified adapter; explain the limitation and use an already paired client for those actions.
 Do not silently fall back to a software key, store a private scalar in an OS secret store, or label either choice `hardware`.
 A software-key option would need its own custody and presence decision before implementation.
 
@@ -29,8 +29,20 @@ The [custody contract](protocol.md#key-custody-devicecustody) has three values:
 Custody is an approver's signed claim, not remote attestation.
 The node's existing custody ordering and required root presence for adding or removing devices still apply; pairing must not bypass them.
 The app does not change a listed key's custody.
+A `hardware` key can add and remove other keys held apart from files without root presence, including the owner's phone.
+Mislabeling a software key would therefore give it the phone's authority, not merely overstate its storage protection.
+The desktop's own `DeviceRequest` asks for `hardware` only for a key from a qualified provider.
+When approving another device, it signs at most the custody that request asked for; it never raises that claim (the home node refuses a higher claim with 400).
 Its per-operation presence requirement is a separate local policy: hardware custody alone does not establish that somebody approved this signature.
 An app confirmation, an unlocked desktop session, a cached PIN, or a standalone authentication dialog is not proof that the key provider requires fresh presence to sign.
+
+The device's signed operations have different admission rules:
+
+| Operation | Required authority |
+|---|---|
+| Decision envelope (`answer`, `judge`, `prioritize`) | Any listed device of the member may sign, subject to the node's membership, request and envelope checks. Hardware custody is this app's key policy, not a new envelope requirement. |
+| Device change (approve or remove) | The existing custody ranking controls whether root presence is needed. Approving another request never raises its requested custody. |
+| Message to an agent (kind `message`) | Offer Talk only when this device's custody is in `TalkableAgent.takesCustody`. The team's node and runtime enforce `talk.custody`, which defaults to `["hardware"]`. |
 
 ## Platform candidates and remaining evidence
 
@@ -86,6 +98,9 @@ Never store a private scalar or an authorization PIN with that reference, and ne
 Keep authentication secrets and their access controls separate from this public metadata.
 A missing or invalidated key leads to explicit pairing and revocation of the lost device; no replacement silently inherits its identity or custody.
 Deleting local metadata does not revoke the device on the node, and a key reference must never resolve to another key unnoticed.
+Decisions signed before key loss and kept by the app or queued at the node stay valid while the device remains listed; removing it causes those pending decisions to be refused.
+Before offering removal, send what the app still holds, or count and identify what will be refused so the person can resolve it.
+Do not offer removal of this device while it holds its own decisions the node has not taken; those held decisions must be resolved first.
 
 Before requesting presence, apply the decision rules to the current request: a comment remains a comment, and a replaced explanation must be shown before signing.
 Retain the reviewed request and decision through preparation; if the app learns they changed, require review again rather than signing a substituted body.
