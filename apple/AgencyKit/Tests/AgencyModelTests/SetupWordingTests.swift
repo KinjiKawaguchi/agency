@@ -13,7 +13,7 @@ struct SetupWordingTests {
 
     @Test("each reason an address is not taken is said in words for the person who typed it, and the validation gives each of them")
     func problems() {
-        #expect(Ja.Setup.problem(.empty) == "ホームノードのアドレスを入力してください。")
+        #expect(Ja.Setup.problem(.empty) == "ホームノードのアドレスを書いてください。")
         #expect(Ja.Setup.problem(.invalid) == "このアドレスは正しくありません。")
         #expect(Ja.Setup.problem(.unsupportedScheme) == "https のアドレスを入力してください。")
         #expect(Ja.Setup.problem(.hasCredentials) == "アドレスに、名前やパスワードを含めないでください。")
@@ -32,7 +32,7 @@ struct SetupWordingTests {
 
     @Test("the screen's own words are Japanese, and the example address is an address and not a sentence")
     func screen() {
-        #expect(Ja.Setup.prompt == "ホームノードのアドレスを入力してください。次の画面でサインインします。")
+        #expect(Ja.Setup.prompt == "ホームノードのアドレスを書いてください。次の画面でサインインします。")
         #expect(Ja.Setup.connect == "接続する")
         #expect(!hasJapanese(Ja.Setup.example) && !Ja.Setup.example.contains(" "))
     }
