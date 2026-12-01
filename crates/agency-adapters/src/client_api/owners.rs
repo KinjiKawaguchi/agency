@@ -122,6 +122,10 @@ mod tests {
                     "only the node's owner may read the nodes' funding"
                 ),
                 (
+                    "GET /api/funding/forecast".to_owned(),
+                    "only the node's owner may read the nodes' funding"
+                ),
+                (
                     "GET /api/metrics".to_owned(),
                     "only the node's owner may read its measurements"
                 ),

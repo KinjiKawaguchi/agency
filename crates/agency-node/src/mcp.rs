@@ -32,6 +32,8 @@ pub struct Agent {
 pub struct Server<N> {
     agent: Agent,
     node: N,
+    /// Whether the agent also has the tools that read the org's numbers (`funding_forecast`).
+    reads_numbers: bool,
 }
 
 /// A JSON-RPC error code: the method is not one this server has.
@@ -51,7 +53,19 @@ fn result(id: Value, result: Value) -> Value {
 
 impl<N: NodeCalls> Server<N> {
     pub fn new(agent: Agent, node: N) -> Self {
-        Self { agent, node }
+        Self {
+            agent,
+            node,
+            reads_numbers: false,
+        }
+    }
+
+    /// The same server, with the tools that read the org's numbers: for the agent that reviews how the org is doing.
+    pub fn reading_numbers(self) -> Self {
+        Self {
+            reads_numbers: true,
+            ..self
+        }
     }
 
     /// The answer to one message, or `None` for a notification (a message with no `id`), which is never answered.
@@ -69,8 +83,11 @@ impl<N: NodeCalls> Server<N> {
         Some(match method {
             "initialize" => result(id, initialized(&params)),
             "ping" => result(id, json!({})),
-            "tools/list" => result(id, json!({ "tools": tools::list() })),
-            "tools/call" => result(id, tools::call(&self.agent, &self.node, &params).await),
+            "tools/list" => result(id, json!({ "tools": tools::list(self.reads_numbers) })),
+            "tools/call" => result(
+                id,
+                tools::call(&self.agent, &self.node, &params, self.reads_numbers).await,
+            ),
             _ => error(id, METHOD_NOT_FOUND, "no such method"),
         })
     }

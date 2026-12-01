@@ -901,6 +901,7 @@ An agent of a team on this node can ask you things, read your answers, and answe
   - `close_request`: closes its own request once it has acted on your answer, with a note of what it did.
   - `directory`: whom to ask about what.
   - `talk_reply`: an answer to your message.
+  - `funding_forecast`: only for the agent whose `args` end with `"--reads-numbers"`, which is the one that reviews how the org is doing: where each funding source of this node is going and how many sessions fit until its reset (the same as `agency funding forecast`). It tells what you pay, so no other agent has it.
 
   A request it files is in your inbox on the web and on the phone like any other.
 - **The harness.** The node makes the writes through the team's runtime, which must list `ask`, `reply` and `talkReply` in `describe`. Until it does, the tools say the harness does not take them yet.

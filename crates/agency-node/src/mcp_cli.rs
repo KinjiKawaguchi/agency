@@ -22,6 +22,10 @@ pub struct Mcp {
     /// The agent's name in the team: its name in the team's view (its runtime name)
     #[arg(long = "as")]
     name: String,
+    /// Also give this agent the tools that read the org's numbers (funding_forecast): what the owner pays and how
+    /// the work goes. Only for the agent that reviews the org, in its own MCP config
+    #[arg(long)]
+    reads_numbers: bool,
 }
 
 /// Where a client of this machine reaches a node that listens on `listen`: its loopback address for a node that
@@ -67,7 +71,13 @@ pub async fn run(data: &DataDir, args: Mcp) -> Result<()> {
         name: args.name,
     };
     let input = tokio::io::BufReader::new(tokio::io::stdin());
-    Server::new(agent, node)
+    let server = Server::new(agent, node);
+    let server = if args.reads_numbers {
+        server.reading_numbers()
+    } else {
+        server
+    };
+    server
         .serve(input, tokio::io::stdout())
         .await
         .context("stdio closed with an error")
