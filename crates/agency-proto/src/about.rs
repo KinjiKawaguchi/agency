@@ -48,8 +48,9 @@ pub struct About {
     /// The names of the optional features and signed fields this node understands. A reader ignores a name
     /// it does not know.
     pub capabilities: Vec<String>,
-    /// For each platform (`ios`, `macos`), the oldest app version the node serves. Absent when the node
-    /// sets no floor, which is always the case until a breaking Client API change needs one.
+    /// For each platform (`ios`, `macos`, `android`, `windows`, `linux`), the oldest app version the node
+    /// serves. Absent when the node sets no floor, which is always the case until a breaking Client API change
+    /// needs one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oldest_app: Option<BTreeMap<String, String>>,
     /// The commit the node was built from. Only the Client API's answer carries it, and only when the build knew it;

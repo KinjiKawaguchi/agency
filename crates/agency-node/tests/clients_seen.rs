@@ -43,6 +43,18 @@ async fn an_admitted_request_notes_the_platform_the_version_the_build_and_when()
 }
 
 #[tokio::test]
+async fn the_desktop_app_is_noted_under_its_own_platform() {
+    let (alice, _) = alice().await;
+    for header in ["windows/0.1.0 (12)", "linux/0.1.0"] {
+        assert_eq!(call(&alice, Some(header)).await, StatusCode::OK, "{header}");
+    }
+    let all = seen(&alice.node);
+    assert_eq!(all["windows"]["0.1.0"].last_build, Some(12));
+    assert_eq!(all["linux"]["0.1.0"].last_build, None);
+    assert_eq!(all.len(), 2, "one entry for each platform: {all:?}");
+}
+
+#[tokio::test]
 async fn a_header_that_is_missing_or_does_not_read_is_served_as_before_and_notes_nothing() {
     let (alice, _) = alice().await;
     for header in [
@@ -50,7 +62,7 @@ async fn a_header_that_is_missing_or_does_not_read_is_served_as_before_and_notes
         Some("garbage"),
         Some("ios/0.3"),
         Some("ios/0.3.0 (abc)"),
-        Some("windows/1.0.0"),
+        Some("desktop/1.0.0"),
     ] {
         assert_eq!(call(&alice, header).await, StatusCode::OK, "{header:?}");
     }
