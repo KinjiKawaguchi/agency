@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.3.1...apple-v0.3.2) (2026-12-01)
+
+
+### Bug fixes
+
+* **apple:** do not pass a method on unapplied, and test the optimized build ([#1333](https://github.com/KinjiKawaguchi/agency/issues/1333)) ([e84ba8e](https://github.com/KinjiKawaguchi/agency/commit/e84ba8e6f929519ffc71ef20ec49da3a89583b6d))
+
 ## [0.3.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.3.0...apple-v0.3.1) (2026-12-01)
 
 
