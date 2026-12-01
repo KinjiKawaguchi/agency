@@ -17,6 +17,7 @@
   },
   "capabilities": [
     "activity",
+    "agentMessageCopies",
     "agentMessages",
     "agentTools",
     "androidAppLinks",

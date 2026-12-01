@@ -9,11 +9,15 @@ use agency_proto::message::REPLAY_WINDOW_SECONDS;
 use agency_proto::{EnvelopeId, Id};
 use serde::{Deserialize, Serialize};
 
+mod copies;
 mod retell;
 mod send;
 mod serve;
 mod take;
 
+pub use copies::{
+    copies_of, read_copies, CopiedMessage, COPIES_PER_ORG, COPIES_PER_READ, COPY_DAYS,
+};
 pub use retell::{retell_due, Retold};
 pub use send::{send, Outgoing, Sent};
 pub use serve::read_back;
@@ -55,7 +59,8 @@ pub enum SentState {
     Expired,
 }
 
-/// An agent message this node took for an agent of one of its teams. Its text is not kept here: the runtime has it.
+/// An agent message this node took for an agent of one of its teams. Its text is not kept here: the runtime has it, and
+/// the copy for the root (`copies`) keeps it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TakenRecord {
