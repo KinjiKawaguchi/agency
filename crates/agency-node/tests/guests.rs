@@ -93,8 +93,13 @@ async fn every_route_outside_the_guest_table_answers_a_guest_403_and_the_owner_s
         // A route that is not there answers "no such route" (or 405 for a method it lacks); a real one may
         // answer 404 for a reason of its own (no Web Push set up), but never that.
         let is_missing = status == 405 || (status == 404 && answer["error"] == "no such route");
+        // The desktop app's sign-in confirmation takes only its page's form, never the write token and JSON that
+        // `call` sends: its own refusal says the route is there.
+        let is_page_only = status == 403
+            && answer["error"]
+                == "the desktop app's sign-in is confirmed only on the node's own page";
         assert!(
-            status != 403 && !is_missing,
+            (status != 403 || is_page_only) && !is_missing,
             "the owner reaches {method} {path}, so the route is real: {status} {answer}"
         );
     }

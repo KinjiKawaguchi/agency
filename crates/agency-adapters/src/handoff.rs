@@ -1,11 +1,12 @@
 //! Signing in a native app to Access in a system browser session (docs/protocol.md, "App sign-in"). The app
-//! opens `/app/handoff?state=<s>&challenge=<c>&via=<link|scheme>`, where passkeys work; Access signs the owner
-//! in and the node answers with a redirect to one of two fixed callbacks, with a single-use `code` and the
-//! app's `state` in the fragment: no token. The app then redeems the code with the verifier whose SHA-256 is
-//! `challenge` (`POST /app/redeem`), and only then gets the Access JWT. A callback that someone else read is
-//! useless without the verifier, which never left the app.
+//! opens `/app/handoff?state=<s>&challenge=<c>&via=<link|scheme>`, or `…&via=loopback&port=<p>` for the desktop
+//! app, where passkeys work; Access signs the owner in and the node answers with a redirect to one of three
+//! fixed callbacks, with a single-use `code` and the app's `state`: no token. The loopback callback comes only
+//! after the owner confirms it on a page of the node (`loopback`). The app then redeems the code with the
+//! verifier whose SHA-256 is `challenge` (`POST /app/redeem`), and only then gets the Access JWT. A callback
+//! that someone else read is useless without the verifier, which never left the app.
 //!
-//! Nothing here is logged: the request URL holds only `state`, `challenge` and `via`, the callback holds a
+//! Nothing here is logged: the request holds only `state`, `challenge`, `via` and a port, the callback holds a
 //! code that is worth nothing alone, and the token appears only in the answer to the redeem.
 use crate::app_links::{android_app, app_id};
 use crate::attempts::Attempts;
@@ -45,22 +46,34 @@ const MOST_PENDING: usize = 64;
 const REDEEMS_PER_MINUTE: usize = 20;
 /// Why `via=scheme` is refused: the answer a browser session shows the person who sees it.
 const SCHEME_REFUSED: &str = "this node signs the app in only through the universal link of its own host; the custom scheme is off (access.allowSchemeSignIn)";
+/// Why `via=loopback` is refused, said so that the desktop app can tell a node that has it off from a release
+/// that does not know it (whose answer is the `BAD_QUERY` of its release).
+pub(crate) const LOOPBACK_REFUSED: &str =
+    "this node does not sign the desktop app in; the loopback callback is off (access.allowLoopbackSignIn)";
+/// Why `via=link` is refused on a node that names no app the link on its host could open.
+const LINK_REFUSED: &str =
+    "this node names no app for the link on its host (access.appId, access.androidApp)";
 /// Why `via=scheme` is refused on a node that names no Apple app: the scheme is that app's way in, whatever
 /// `allowSchemeSignIn` says.
 const SCHEME_NEEDS_APPLE_APP: &str =
     "the custom scheme is the Apple app's way in, and this node names no Apple app (access.appId)";
 /// Why the state-only form is refused on a node that names no Apple app, the only one that sent it.
 const LEGACY_REFUSED: &str = "this node names no Apple app (access.appId)";
-const BAD_QUERY: &str =
-    "the query must be state, challenge (43 base64url characters each) and via (link or scheme)";
+pub(crate) const BAD_QUERY: &str = "the query must be state, challenge (43 base64url characters each) and via (link, scheme, or loopback and a port from 1024 to 65535)";
+/// The loopback callback's host: the IPv4 loopback address, never a name such as `localhost` (RFC 8252, 8.3).
+const LOOPBACK_HOST: &str = "127.0.0.1";
+/// The lowest port a loopback callback may name, and the digits a port has between it and 65535.
+const LOWEST_LOOPBACK_PORT: u16 = 1024;
+const PORT_DIGITS: std::ops::RangeInclusive<usize> = 4..=5;
 const CALLBACK_PAGE: &str =
     "<!doctype html><meta charset=\"utf-8\"><title>Agency</title><p>Return to the Agency app.</p>";
 
-/// The access setting, when it names an app to hand the session to: an Apple app or an Android app. Without
-/// one there is no handoff and no redeem.
-fn enabled(api: &ClientApi) -> Option<&AccessConfig> {
+/// The access setting, when it names at least one way in: an Apple app, an Android app, or the desktop app's
+/// loopback callback. Without one there is no handoff and no redeem.
+pub(crate) fn enabled(api: &ClientApi) -> Option<&AccessConfig> {
     let config = api.access.as_ref()?.provider().access_config()?;
-    let is_on = app_id(config).is_some() || android_app(config).is_some();
+    let is_on =
+        app_id(config).is_some() || android_app(config).is_some() || config.allow_loopback_sign_in;
     is_on.then_some(config)
 }
 
@@ -71,43 +84,61 @@ fn is_secret(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// Where the callback goes: the App Link or universal link on the node's own host, or the Apple app's custom
-/// scheme.
+/// Where the callback goes: the App Link or universal link on the node's own host, the Apple app's custom
+/// scheme, or the desktop app's listener on a loopback port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Via {
+pub(crate) enum Via {
     Link,
     Scheme,
+    Loopback(u16),
 }
 
-/// The query must be exactly `state=<43>&challenge=<43>&via=link|scheme`, in that order; the alphabet leaves no
-/// room for another parameter or an escape, and nothing of it chooses where the answer goes but the two fixed
-/// callbacks.
-fn query_of(uri: &Uri) -> Option<(&str, &str, Via)> {
-    let mut parts = uri.query()?.split('&');
+/// A loopback port as the request writes it: 4 or 5 ASCII digits, the first not `0`, from 1024 to 65535. Every
+/// byte is checked before the number is read, since reading a `u16` also takes a leading `+`.
+fn port_of(text: &str) -> Option<u16> {
+    let is_digits = PORT_DIGITS.contains(&text.len())
+        && !text.starts_with('0')
+        && text.bytes().all(|b| b.is_ascii_digit());
+    let port = is_digits.then(|| text.parse::<u16>().ok()).flatten()?;
+    (port >= LOWEST_LOOPBACK_PORT).then_some(port)
+}
+
+/// A handoff as the query, or the confirmation page's form, writes it: exactly
+/// `state=<43>&challenge=<43>&via=link|scheme`, or `…&via=loopback&port=<p>`, in that order. The alphabet leaves
+/// no room for another parameter or an escape, and nothing of it chooses where the answer goes but the three
+/// fixed callbacks and, for the loopback one, its port.
+pub(crate) fn handoff_of(text: &str) -> Option<(&str, &str, Via)> {
+    let mut parts = text.split('&');
     let state = parts.next()?.strip_prefix("state=")?;
     let challenge = parts.next()?.strip_prefix("challenge=")?;
     let via = match parts.next()?.strip_prefix("via=")? {
         "link" => Via::Link,
         "scheme" => Via::Scheme,
+        "loopback" => Via::Loopback(port_of(parts.next()?.strip_prefix("port=")?)?),
         _ => return None,
     };
     let is_exact = parts.next().is_none() && is_secret(state) && is_secret(challenge);
     is_exact.then_some((state, challenge, via))
 }
 
-/// Why the node does not take this way in, when it does not. The link is on wherever the handoff is (an app
-/// is named for it); the scheme is the Apple app's, and needs `allowSchemeSignIn` as well.
-fn refusal_of(config: &AccessConfig, via: Via) -> Option<&'static str> {
-    if via != Via::Scheme {
-        return None;
+/// Why the node does not take this way in, when it does not: the link needs an app it can open, the scheme is
+/// the Apple app's and needs `allowSchemeSignIn` as well, and the loopback callback needs
+/// `allowLoopbackSignIn`.
+pub(crate) fn refusal_of(config: &AccessConfig, via: Via) -> Option<&'static str> {
+    match via {
+        Via::Link => {
+            let has_app = app_id(config).is_some() || android_app(config).is_some();
+            (!has_app).then_some(LINK_REFUSED)
+        }
+        Via::Scheme if app_id(config).is_none() => Some(SCHEME_NEEDS_APPLE_APP),
+        Via::Scheme => (!config.allow_scheme_sign_in).then_some(SCHEME_REFUSED),
+        Via::Loopback(_) => (!config.allow_loopback_sign_in).then_some(LOOPBACK_REFUSED),
     }
-    if app_id(config).is_none() {
-        return Some(SCHEME_NEEDS_APPLE_APP);
-    }
-    (!config.allow_scheme_sign_in).then_some(SCHEME_REFUSED)
 }
 
-/// Where the callback with `code` goes. It is built only from the configured public host or the fixed scheme.
+/// Where the callback with `code` goes. It is built only from the configured public host, the fixed scheme, or
+/// the loopback address and the port as a number. The code is in the fragment, except for the loopback
+/// listener, to which a browser never sends a fragment (RFC 8252, 7.3).
 fn callback_of(config: &AccessConfig, via: Via, code: &str, state: &str) -> String {
     match via {
         Via::Link => format!(
@@ -115,7 +146,44 @@ fn callback_of(config: &AccessConfig, via: Via, code: &str, state: &str) -> Stri
             config.public_host
         ),
         Via::Scheme => format!("{CALLBACK_SCHEME}://callback#code={code}&state={state}"),
+        Via::Loopback(port) => {
+            format!("http://{LOOPBACK_HOST}:{port}/callback?code={code}&state={state}")
+        }
     }
+}
+
+/// Makes a code for the owner's Access token and answers with the redirect to the callback of `via`.
+pub(crate) fn hand_over(
+    api: &ClientApi,
+    config: &AccessConfig,
+    token: &str,
+    (state, challenge, via): (&str, &str, Via),
+) -> Response {
+    let Some(code) = api.handoff.mint(api.node.now(), token, challenge) else {
+        return refuse(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "too many sign-ins are waiting",
+        );
+    };
+    redirect(&callback_of(config, via, &code, state))
+}
+
+fn redirect(location: &str) -> Response {
+    let Ok(location) = HeaderValue::from_str(location) else {
+        return refuse(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "cannot hand the session over",
+        );
+    };
+    let mut response = StatusCode::SEE_OTHER.into_response();
+    let headers = response.headers_mut();
+    headers.insert(header::LOCATION, location);
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    response
 }
 
 /// The form of the handoff before the code exchange: the query is exactly `state=<43>`. It is answered as
@@ -200,8 +268,9 @@ impl Codes {
     }
 }
 
-/// Redirects the owner's verified Access session to one of the apps' two fixed callbacks with a single-use
-/// code. The request contributes nothing to the target but `state`, the code's challenge, and which of the two.
+/// Redirects the owner's verified Access session to the link or the scheme callback with a single-use code, or,
+/// for the loopback callback, shows the page on which the owner confirms it (and makes no code). The request
+/// contributes nothing to the target but `state`, the code's challenge, which callback, and the loopback port.
 pub(crate) async fn handoff(
     State(api): Shared,
     Extension(admitted): Extension<Admitted>,
@@ -220,7 +289,7 @@ pub(crate) async fn handoff(
     if !is_owner(&api, &identity) {
         return refuse(StatusCode::FORBIDDEN, "only the node's owner may sign in");
     }
-    let exchange = query_of(&uri);
+    let exchange = uri.query().and_then(handoff_of);
     // The two forms exclude each other: the old one is exactly `state=<43>`, which has no `&`.
     let legacy = legacy_state_of(&uri);
     if exchange.is_none() && legacy.is_none() {
@@ -229,18 +298,15 @@ pub(crate) async fn handoff(
     let Some(token) = header_text(&headers, ACCESS_HEADER) else {
         return refuse(StatusCode::FORBIDDEN, "no Access token");
     };
-    let location = match (exchange, legacy) {
+    match (exchange, legacy) {
         (Some((state, challenge, via)), _) => {
             if let Some(refusal) = refusal_of(config, via) {
                 return refuse(StatusCode::BAD_REQUEST, refusal);
             }
-            let Some(code) = api.handoff.mint(api.node.now(), token, challenge) else {
-                return refuse(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "too many sign-ins are waiting",
-                );
-            };
-            callback_of(config, via, &code, state)
+            match via {
+                Via::Loopback(port) => crate::loopback::page(state, challenge, port),
+                Via::Link | Via::Scheme => hand_over(&api, config, token, (state, challenge, via)),
+            }
         }
         (None, Some(state)) => {
             if app_id(config).is_none() {
@@ -252,28 +318,13 @@ pub(crate) async fn handoff(
             (api.log)(
                 "the app handoff was used in its deprecated form (state only, no code exchange)",
             );
-            format!(
+            redirect(&format!(
                 "https://{}{CALLBACK_PATH}#token={token}&state={state}",
                 config.public_host
-            )
+            ))
         }
-        (None, None) => return refuse(StatusCode::BAD_REQUEST, "no handoff"),
-    };
-    let Ok(location) = HeaderValue::from_str(&location) else {
-        return refuse(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "cannot hand the session over",
-        );
-    };
-    let mut response = StatusCode::SEE_OTHER.into_response();
-    let headers = response.headers_mut();
-    headers.insert(header::LOCATION, location);
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    headers.insert(
-        header::REFERRER_POLICY,
-        HeaderValue::from_static("no-referrer"),
-    );
-    response
+        (None, None) => refuse(StatusCode::BAD_REQUEST, "no handoff"),
+    }
 }
 
 #[derive(Deserialize)]
@@ -340,6 +391,31 @@ pub(crate) async fn callback() -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_loopback_port_is_read_only_from_four_or_five_plain_digits() {
+        for (text, port) in [("1024", 1024), ("8080", 8080), ("65535", 65535)] {
+            assert_eq!(port_of(text), Some(port), "{text}");
+        }
+        for text in [
+            "",
+            "+8080",
+            "08080",
+            "0",
+            "1023",
+            "65536",
+            "99999",
+            "123",
+            "123456",
+            "-1",
+            " 8080",
+            "8080 ",
+            "8_080",
+            "\u{0668}080",
+        ] {
+            assert_eq!(port_of(text), None, "{text:?}");
+        }
+    }
 
     #[test]
     fn each_code_is_made_from_fresh_random_bytes() {
