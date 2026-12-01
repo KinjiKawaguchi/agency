@@ -55,8 +55,8 @@ describe('the open request', () => {
   it('lists the posts newest first, with the first explanation last, and names a decision and the viewer’s own post', async () => {
     const view = withThread(PROPOSAL, [
       { from: 'lead', text: 'Older', at: '2026-11-24T12:00:00Z' },
-      { from: 'owner', by: 'alice', text: 'Mine', at: '2026-11-24T12:10:00Z' },
-      { from: 'owner', by: 'alice', text: '', choice: 'approve', at: '2026-11-24T12:20:00Z' },
+      { from: 'owner', by: 'owner', text: 'Mine', at: '2026-11-24T12:10:00Z' },
+      { from: 'owner', by: 'owner', text: '', choice: 'approve', at: '2026-11-24T12:20:00Z' },
     ])
     renderApp({ path: '/desk', node: createTestNode({ view }) })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
