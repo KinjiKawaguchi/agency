@@ -14,6 +14,9 @@ public struct OrgChartRow: Equatable, Sendable, Identifiable {
         case person(PersonNode)
         /// An agent of the focused team.
         case agent(AgentNode)
+        /// Where the chart of people and agents of an org written in units is drawn, under the org's row, in the chart of every org: that org is not drawn from the
+        /// definition's departments and teams, which nest a team that holds teams as its sibling.
+        case chart(orgID: String)
     }
 
     /// How deep the row sits under the top; the phone indents by it.
@@ -27,10 +30,14 @@ public struct OrgChartRow: Equatable, Sendable, Identifiable {
     public static let facesShown = 6
 
     /// The rows of the chart of every org, under the account.
-    public static func allOrgs(account: String, orgs: [OrgNode]) -> [OrgChartRow] {
+    /// - Parameter charted: the orgs that are drawn from the node's chart of people and agents (they are written in units, or the chart is not known yet): each is its
+    ///   row and the place of its chart, and nothing of its definition. The others are drawn from their definitions, as before.
+    public static func allOrgs(account: String, orgs: [OrgNode], charted: Set<String> = []) -> [OrgChartRow] {
         let top = OrgChartRow(depth: 0, content: .top(kind: Ja.OrgChart.account, name: account, sub: nil), id: "top", target: nil)
-        return [top] + orgs.flatMap { node in
-            [OrgChartRow(depth: 1, content: .org(node), id: "org:\(node.id)", target: ChartTarget(org: node.id))] + rows(of: node.children, depth: 2, in: node.id)
+        return [top] + orgs.flatMap { node -> [OrgChartRow] in
+            let row = OrgChartRow(depth: 1, content: .org(node), id: "org:\(node.id)", target: ChartTarget(org: node.id))
+            guard charted.contains(node.id) else { return [row] + rows(of: node.children, depth: 2, in: node.id) }
+            return [row, OrgChartRow(depth: 2, content: .chart(orgID: node.id), id: "chart:\(node.id)", target: nil)]
         }
     }
 

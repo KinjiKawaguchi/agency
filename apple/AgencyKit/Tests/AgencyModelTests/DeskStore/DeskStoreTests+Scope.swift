@@ -51,7 +51,7 @@ extension DeskStoreTests {
     func ownTeam() async throws {
         let store = try await readTwoOrgs()
         let scope = TeamScope(org: "acme", team: "web")
-        #expect(store.scope(scope) == .team(label: "Team web of acme"))
+        #expect(store.scope(scope) == .team(label: "web"))
         let shown = store.scopedItems(scope)
         #expect(shown.count == 2 && shown.allSatisfy { $0.org == "acme" && $0.team == "web" })
         #expect(store.scopedItems(TeamScope(org: "lab", team: "app")).allSatisfy { $0.org == "lab" && $0.team == "app" }, "the same team id in another org is another team")
@@ -109,11 +109,11 @@ extension DeskStoreTests {
         #expect(store.hasAnswer && !store.hasAnswered, "the pile is drawn when a team has answered, and the read is not over")
         #expect(store.scope(web) == .reading && store.scopedItems(web).isEmpty, "web is being read: no request of app is drawn in its place")
         #expect(store.scopedSituation(web).mine == 0)
-        #expect(store.scope(app) == .team(label: "Team app of acme") && store.scopedItems(app).allSatisfy { $0.team == "app" } && !store.scopedItems(app).isEmpty, "app answered: it is shown at once")
+        #expect(store.scope(app) == .team(label: "app") && store.scopedItems(app).allSatisfy { $0.team == "app" } && !store.scopedItems(app).isEmpty, "app answered: it is shown at once")
         #expect(store.scope(TeamScope(org: "acme", team: "nobody")) == .reading, "a team that is not listed is not said to be missing until every team has answered")
         source.releaseTeam()
         await reading.value
-        #expect(store.scope(web) == .team(label: "Team web of acme") && store.scopedItems(web).allSatisfy { $0.team == "web" } && !store.scopedItems(web).isEmpty)
+        #expect(store.scope(web) == .team(label: "web") && store.scopedItems(web).allSatisfy { $0.team == "web" } && !store.scopedItems(web).isEmpty)
         #expect(store.scope(TeamScope(org: "acme", team: "nobody")) == .missing(id: "nobody"))
     }
 }
