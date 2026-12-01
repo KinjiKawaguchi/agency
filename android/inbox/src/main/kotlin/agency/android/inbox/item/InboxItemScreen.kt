@@ -1,6 +1,7 @@
 package agency.android.inbox.item
 
 import agency.android.inbox.InboxWords
+import agency.android.client.inbox.explanation.readExplanation
 import agency.android.inbox.layout.InboxLayout
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -26,12 +27,15 @@ fun InboxItemScreen(item: RequestItem, draft: ItemDraft, canSend: Boolean, onDra
 @Composable
 internal fun ItemContent(item: RequestItem, draft: ItemDraft, canSend: Boolean, onDraftChange: (ItemDraft) -> Unit,
     onRespond: (ItemResponse) -> Unit, onBack: (() -> Unit)?, onTeam: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState(), hasInlineDecision: Boolean = true) {
+    listState: LazyListState = rememberLazyListState(), hasInlineDecision: Boolean = true, wide: Boolean = false) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var documentOpen by rememberSaveable { mutableStateOf(false) }
     val feed = remember(item, expanded, words) { PostFeed(item, expanded, words) }
+    val explanation = remember(item.request.explanation, item.request.context) {
+        readExplanation(item.request.explanation, item.request.context)
+    }
     val scope = rememberCoroutineScope()
     val firstIndex = 1 + (if (hasInlineDecision) 1 else 0) + feed.shown.size + (if (feed.hasOlder) 2 else 0)
     LazyColumn(modifier.fillMaxSize().testTag("item-scroll"), state = listState,
@@ -48,6 +52,8 @@ internal fun ItemContent(item: RequestItem, draft: ItemDraft, canSend: Boolean, 
                 Text(if (expanded) words.text("thread.foldOlder") else words.text("thread.showOlder", "count" to feed.hidden))
             }
         }
-        item(key = "first") { ItemPost(feed.first, words, item.request.document, documentOpen, { documentOpen = !documentOpen }) }
+        item(key = "first") {
+            ItemPost(feed.first, words, item.request.document, documentOpen, { documentOpen = !documentOpen }, explanation, wide)
+        }
     }
 }

@@ -10,6 +10,7 @@ on:
       - 'android/gradlew*'
       - 'android/client/**'
       - 'testdata/client/**'
+      - 'testdata/request-explanation.sample.json'
       - 'testdata/label-hidden-chars.json'
   push:
     branches: [main]
@@ -21,6 +22,7 @@ on:
       - 'android/gradlew*'
       - 'android/client/**'
       - 'testdata/client/**'
+      - 'testdata/request-explanation.sample.json'
       - 'testdata/label-hidden-chars.json'
   workflow_dispatch:
 

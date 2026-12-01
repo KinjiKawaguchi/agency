@@ -1,0 +1,105 @@
+package agency.android.client.inbox.explanation
+
+import agency.android.client.text.isHidden
+import kotlinx.serialization.json.*
+
+/** A malformed optional explanation must not make a request, or its team's inbox, unreadable. */
+fun readExplanation(raw: JsonElement?, context: String): Explanation? = try {
+    if (raw == null || raw is JsonNull) null else {
+        val encoded = raw.toString()
+        require(encoded.codePointCount(0, encoded.length) <= 30_000)
+        val root = raw.jsonObject
+        val summary = root.text("summary", 300)
+        require(context.trimStart().startsWith(summary.trimStart()))
+        Explanation(summary, readBackground(root.getValue("background").jsonObject),
+            root.array("parts", 20).mapNotNull { readPart(it.jsonObject) }).takeIf { it.hasContent }
+    }
+} catch (_: IllegalArgumentException) { null }
+catch (_: NoSuchElementException) { null }
+
+private fun readBackground(raw: JsonObject): Background = Background(
+    raw.text("about", 1000, true), raw.text("whyNow", 1000, true), raw.text("ifNobodyDecides", 1000, true),
+    raw.optional("terms")?.let { raw.array("terms", 20).map { entry ->
+        val term = entry.jsonObject
+        Term(term.text("term", 80), term.text("meaning", 300))
+    }.filter { it.term.isNotBlank() && it.meaning.isNotBlank() } }.orEmpty(),
+)
+
+private fun readPart(raw: JsonObject): Part? {
+    val type = raw.text("type", 30_000)
+    if (type in setOf("text", "delta", "table", "bars", "checklist")) raw.title()
+    return when (type) {
+        "text" -> raw.text("text", 2000, true).takeIf(String::isNotBlank)?.let { Part.Text(raw.title(), it) }
+        "delta" -> readDelta(raw)
+        "table" -> readTable(raw)
+        "bars" -> readBars(raw)
+        "checklist" -> readChecklist(raw)
+        "caution" -> raw.text("text", 1000, true).takeIf(String::isNotBlank)?.let { Part.Caution(it) }
+        "source" -> raw.text("text", 300).takeIf(String::isNotBlank)?.let { Part.Source(it) }
+        else -> null
+    }
+}
+
+private fun readDelta(raw: JsonObject): Part? {
+    val rows = raw.array("rows", 12).map { element ->
+        val row = element.jsonObject
+        DeltaRow(row.text("label", 100), row.text("from", 60), row.text("to", 60),
+            row.optionalText("effect", 30_000)?.takeIf { it in setOf("better", "worse") })
+    }
+    val visible = rows.filter { listOf(it.label, it.from, it.to).any(String::isNotBlank) }
+    return visible.takeIf(List<DeltaRow>::isNotEmpty)?.let { Part.Delta(raw.title(), it) }
+}
+
+private fun readTable(raw: JsonObject): Part? {
+    val columns = raw.array("columns", 6).map { it.checkedText(120) }
+    require(columns.isNotEmpty())
+    val rows = raw.array("rows", 30).map { element ->
+        element.jsonArray.also { require(it.size == columns.size) }.map { it.checkedText(120) }
+    }
+    val recommended = raw.optional("recommended")?.count()?.also { require(it > 0uL && it < columns.size.toULong()) }?.toInt()
+    return rows.filter { it.any(String::isNotBlank) }.takeIf(List<List<String>>::isNotEmpty)?.let { Part.Table(raw.title(), columns, it, recommended) }
+}
+
+private fun readBars(raw: JsonObject): Part? {
+    val items = raw.array("items", 20).map { element ->
+        val item = element.jsonObject
+        BarItem(item.text("label", 60), item.getValue("value").count())
+    }
+    val decimals = raw.optional("decimals")?.count()?.also { require(it <= 3uL) }?.toInt() ?: 0
+    val max = raw.optional("max")?.count()?.also { require(it > 0uL) }
+    val unit = raw.optionalText("unit", 12)
+    return items.takeIf(List<BarItem>::isNotEmpty)?.let { Part.Bars(raw.title(), it, decimals, max, unit) }
+}
+
+private fun readChecklist(raw: JsonObject): Part? {
+    val items = raw.array("items", 30).map { element ->
+        val item = element.jsonObject
+        val done = item.getValue("done").jsonPrimitive
+        require(!done.isString)
+        CheckItem(item.text("text", 200), requireNotNull(done.booleanOrNull))
+    }
+    return items.filter { it.text.isNotBlank() }.takeIf(List<CheckItem>::isNotEmpty)?.let { Part.Checklist(raw.title(), it) }
+}
+
+private fun JsonObject.array(name: String, maximum: Int): JsonArray =
+    getValue(name).jsonArray.also { require(it.size <= maximum) }
+
+private fun JsonObject.optional(name: String): JsonElement? = get(name)?.takeUnless { it is JsonNull }
+private fun JsonObject.title(): String? = optionalText("title", 100)?.takeIf(String::isNotBlank)
+private fun JsonObject.optionalText(name: String, maximum: Int): String? = optional(name)?.checkedText(maximum)
+private fun JsonObject.text(name: String, maximum: Int, lines: Boolean = false): String = getValue(name).checkedText(maximum, lines)
+
+private fun JsonElement.checkedText(maximum: Int, lines: Boolean = false): String {
+    val value = jsonPrimitive
+    require(value.isString)
+    return value.content.also { text ->
+        require(text.codePointCount(0, text.length) <= maximum)
+        require(text.codePoints().allMatch { code -> (lines && code == 10) || (!isHidden(code) && code !in 0xD800..0xDFFF) })
+    }
+}
+
+private fun JsonElement.count(): ULong {
+    val value = jsonPrimitive
+    require(!value.isString && value.content.matches(Regex("[0-9]+")))
+    return requireNotNull(value.content.toULongOrNull())
+}

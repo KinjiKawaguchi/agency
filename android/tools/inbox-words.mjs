@@ -11,8 +11,12 @@ const keys = [
   'detail.back', 'detail.onlyThisTeam', 'detail.nothingOpen', 'card.othersLineUnnamed', 'box.options', 'box.recommended',
   'box.replyLabel', 'box.decide', 'box.reply', 'box.comment', 'box.needOption',
   'thread.label', 'thread.you', 'thread.jumpToFirst', 'thread.foldOlder',
+  'explanation.background', 'explanation.about', 'explanation.whyNow', 'explanation.ifNobodyDecides',
+  'explanation.terms', 'explanation.source', 'explanation.recommended', 'explanation.effectBetter',
+  'explanation.effectWorse', 'explanation.deltaTo', 'explanation.done', 'explanation.todo',
 ]
 const templates = {
+  'explanation.caution': ['{author}'],
   summary: ['{requests}', '{waiting}'], 'filters.orgAll': ['{org}'], 'applied.query': ['{words}'],
   'applied.drop': ['{what}'], 'applied.results': ['{shown}', '{all}'], 'card.from': ['{name}'], 'card.hit': ['{who}'],
   'detail.from': ['{name}', '{when}'], 'box.commentLabel': ['{from}'],

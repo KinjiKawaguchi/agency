@@ -73,7 +73,16 @@ separately; this module does not sign or send decisions.
 box and posts, newest first. Long feeds show six replies and a fold control, with a
 jump to the initial explanation at the bottom. A proposal's document opens within
 that first post. Posts use plain native text, including the context fallback;
-structured explanation parts follow separately.
+a node advertising `richRequests` also supplies the typed explanation catalog.
+Summary, background and all seven part types stay within the author's first post.
+Unknown parts/effects are ignored; malformed or oversized optional explanations
+fall back to context without dropping the request. Empty content has no heading.
+Source text never becomes a link, and recommendations/effects remain the author's
+claims. Bar values keep unsigned integer precision; only their drawn lengths are
+clamped. Adjacent small parts share a row in split layouts. Explanation-only text
+also participates in search and first-post excerpts through one shared extraction.
+The explanation-change hold and confirmation/recent-decision flow follow in #1371;
+this rendering slice keeps the existing callback and host readiness boundary.
 
 The host retains an `ItemDraft` for each request and supplies `canSend` after its
 device and explanation checks. Choosing and writing update that draft; pressing an action emits an
@@ -126,7 +135,8 @@ folded groups, applied conditions, failed replica refreshes and a hit in a long
 thread. Item previews cover the decision box, questions, a 40-post feed, the initial
 explanation, a wide content column and a request addressed to another reader.
 Layout previews cover all three widths in both themes, the 720 dp boundary, long
-posts with ready and unready drafts, and the modal's content.
+posts with ready and unready drafts, and the modal's content. Rich explanation
+previews use the shared request sample at all three widths in both themes.
 No emulator is needed. The preview plugin
 is pinned to the standalone release compatible with the current AGP toolchain;
 migrating to AGP test suites is separate from this screen slice. Preview fixtures
