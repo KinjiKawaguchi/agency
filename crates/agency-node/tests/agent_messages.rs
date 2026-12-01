@@ -18,6 +18,7 @@ use common::talk::{agent, place_web_at, ready, Memory};
 use common::{id, joined, memory_runtime, node, Running};
 use reqwest::StatusCode;
 use serde_json::Value;
+use std::sync::{Arc, Mutex};
 
 /// Alice's node runs `app`, whose runtime offers `author`; bob's runs `web`, whose runtime offers `reviewer`.
 async fn two_nodes() -> (Running, Memory, Running, Memory) {
@@ -432,4 +433,219 @@ async fn a_notice_told_again_after_the_message_was_taken_is_a_duplicate() {
         "{said}"
     );
     assert_eq!(app.lock().unwrap().agent_messages.len(), 1);
+}
+
+/// A node at the address the definition gives `web` that answers every read with what `serves` holds, whatever it is
+/// asked.
+async fn serving() -> (String, Arc<Mutex<String>>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let serves = Arc::new(Mutex::new(String::new()));
+    let held = serves.clone();
+    let app = axum::Router::new().fallback(move || {
+        let body = held.lock().unwrap().clone();
+        async move { ([("content-type", "application/json")], body) }
+    });
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (url, serves)
+}
+
+#[tokio::test]
+async fn a_message_read_back_that_differs_from_the_notice_in_one_field_is_refused() {
+    let named = EnvelopeId::from_bytes([21; 16]);
+    let (alice, app, _) = ready().await;
+    app.lock().unwrap().people = vec![agent("author")];
+    let (url, serves) = serving().await;
+    place_web_at(&alice, &url);
+    let exact = MessageFromAgent {
+        id: named.clone(),
+        org: id("acme"),
+        team: id("app"),
+        to: "author".into(),
+        from_team: id("web"),
+        from: "reviewer".into(),
+        text: "Line 40 drops the error.".into(),
+        in_reply_to: None,
+        at: alice.node.now_text(),
+    };
+    let differing = [
+        (
+            "id",
+            MessageFromAgent {
+                id: EnvelopeId::from_bytes([22; 16]),
+                ..exact.clone()
+            },
+        ),
+        (
+            "org",
+            MessageFromAgent {
+                org: id("other"),
+                ..exact.clone()
+            },
+        ),
+        (
+            "team",
+            MessageFromAgent {
+                team: id("ops"),
+                ..exact.clone()
+            },
+        ),
+        (
+            "fromTeam",
+            MessageFromAgent {
+                from_team: id("ops"),
+                ..exact.clone()
+            },
+        ),
+    ];
+    for (field, served) in differing {
+        *serves.lock().unwrap() = serde_json::to_string(&served).unwrap();
+        tick(&[&alice]);
+        let (status, said) = notice(&alice, &alice, "web", &named).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{field}: {said}");
+        assert!(app.lock().unwrap().agent_messages.is_empty(), "{field}");
+        assert!(!alice.node.store().is_message_taken(&named), "{field}");
+    }
+    // The same node serving the message the notice names is taken: the refusals above are the one field's.
+    *serves.lock().unwrap() = serde_json::to_string(&exact).unwrap();
+    tick(&[&alice]);
+    let (status, said) = notice(&alice, &alice, "web", &named).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert_eq!(app.lock().unwrap().agent_messages.len(), 1);
+}
+
+#[tokio::test]
+async fn a_runtime_that_cannot_take_it_now_lets_the_id_go_so_a_new_notice_is_taken() {
+    let (alice, app, bob, _) = two_nodes().await;
+    app.lock().unwrap().refuses_agent_op = Some(agency_proto::runtime::RuntimeError {
+        status: 503,
+        message: "busy".into(),
+    });
+    let Sent::Queued(message) = send(&bob.node, &id("acme"), review("hi")).await.unwrap() else {
+        panic!("queued while the runtime cannot take it")
+    };
+    assert!(
+        !alice.node.store().is_message_taken(&message),
+        "the id is let go"
+    );
+    assert_eq!(sent_state(&bob, &message), SentState::Queued);
+    app.lock().unwrap().refuses_agent_op = None;
+    tick(&[&alice, &bob]);
+    let (status, said) = notice(&bob, &alice, "web", &message).await;
+    assert_eq!(
+        (status, said["taken"].as_bool()),
+        (StatusCode::OK, Some(true)),
+        "{said}"
+    );
+    let handed = app.lock().unwrap().agent_messages.clone();
+    assert_eq!(
+        handed.iter().map(|one| &one.message.id).collect::<Vec<_>>(),
+        [&message]
+    );
+}
+
+/// `n` agent messages alice's node took for `to` at `taken_at`, from distinct senders of web.
+fn taken_for(to: &str, taken_at: &str, n: usize) -> Vec<TakenRecord> {
+    (0..n)
+        .map(|k| TakenRecord {
+            id: EnvelopeId::from_bytes([u8::try_from(k).unwrap() + 100; 16]),
+            taken_at: taken_at.into(),
+            from_team: id("web"),
+            from: format!("agent-{k}"),
+            to: to.into(),
+            is_refused: false,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn the_addressees_rate_counts_its_own_messages_of_the_last_hour_only() {
+    let (alice, app, bob, _) = two_nodes().await;
+    let now = alice.node.now();
+    let an_hour_and_two_minutes_ago =
+        agency_proto::clock::format(now - agency_proto::clock::Duration::minutes(62));
+    let kept = [
+        taken_for("lead", &alice.node.now_text(), TAKEN_PER_HOUR),
+        taken_for("author", &an_hour_and_two_minutes_ago, TAKEN_PER_HOUR),
+    ]
+    .concat();
+    alice
+        .node
+        .store()
+        .save_agent_messages_taken(&id("acme"), &id("app"), &kept)
+        .unwrap();
+    let sent = send(&bob.node, &id("acme"), review("hi")).await;
+    assert!(matches!(sent, Ok(Sent::Taken(_))), "{sent:?}");
+    assert_eq!(app.lock().unwrap().agent_messages.len(), 1);
+}
+
+#[tokio::test]
+async fn the_senders_rate_is_its_own_teams_and_a_team_elsewhere_sends_nothing() {
+    // Alice's node is kept running: `_` would drop it before bob's node tells it.
+    let (_alice, app, bob, _) = two_nodes().await;
+    let now = bob.node.now_text();
+    let of_another_team: Vec<SentRecord> = (0..SENT_PER_TEN_MINUTES)
+        .map(|k| SentRecord {
+            message: MessageFromAgent {
+                id: EnvelopeId::from_bytes([u8::try_from(k).unwrap() + 150; 16]),
+                org: id("acme"),
+                team: id("app"),
+                to: "author".into(),
+                from_team: id("ops"),
+                from: "reviewer".into(),
+                text: "hi".into(),
+                in_reply_to: None,
+                at: now.clone(),
+            },
+            state: SentState::Taken,
+            reason: None,
+        })
+        .collect();
+    bob.node
+        .store()
+        .save_agent_messages_sent(&id("acme"), &of_another_team)
+        .unwrap();
+    let sent = send(&bob.node, &id("acme"), review("hi")).await;
+    assert!(
+        matches!(sent, Ok(Sent::Taken(_))),
+        "the reviewer of ops is another: {sent:?}"
+    );
+
+    // As a team bob's node does not run, to alice's author: refused before anything is kept or told.
+    let elsewhere = Outgoing {
+        from_team: id("ops"),
+        ..review("hi")
+    };
+    let refused = send(&bob.node, &id("acme"), elsewhere).await.unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        (ErrorKind::NotFound, "team ops does not run on this node")
+    );
+    let kept = bob.node.store().agent_messages_sent(&id("acme"));
+    assert_eq!(kept.len(), SENT_PER_TEN_MINUTES + 1, "nothing kept for ops");
+    assert_eq!(app.lock().unwrap().agent_messages.len(), 1);
+}
+
+#[tokio::test]
+async fn the_sender_gives_back_only_what_a_team_it_runs_wrote() {
+    let (alice, _, bob, _) = two_nodes().await;
+    // A message of ops, a team bob's node does not run (it left, say), still in the log.
+    let mut of_ops = kept_on(&bob, "app", &bob.node.now_text(), 30);
+    of_ops.from_team = id("ops");
+    let record = SentRecord {
+        message: of_ops.clone(),
+        state: SentState::Queued,
+        reason: None,
+    };
+    bob.node
+        .store()
+        .save_agent_messages_sent(&id("acme"), &[record])
+        .unwrap();
+    for (team, what) in [("ops", "a team not run here"), ("web", "asked as web's")] {
+        let path = routes::agent_message(&id("acme"), &id(team), &of_ops.id);
+        tick(&[&alice, &bob]);
+        let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path);
+        let read = read_back(&bob.node, &id("acme"), &id(team), &of_ops.id, &auth);
+        assert_eq!(read.unwrap_err().kind, ErrorKind::NotFound, "{what}");
+    }
 }
