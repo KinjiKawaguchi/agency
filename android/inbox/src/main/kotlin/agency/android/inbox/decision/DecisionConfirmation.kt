@@ -14,6 +14,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -43,7 +44,7 @@ internal fun ConfirmationContent(value: DecisionConfirmation, words: InboxWords,
         .onPreviewKeyEvent { if (it.key == Key.Escape && it.type == KeyEventType.KeyUp) { onCancel(); true } else false }
         .verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(words.text("confirm.title"), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.small) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(shownLabel(value.item.request.title), style = MaterialTheme.typography.titleSmall)
                 Text("${shownLabel(value.item.orgLabel)} / ${shownLabel(value.item.teamLabel)}", style = MaterialTheme.typography.bodySmall)
@@ -52,7 +53,7 @@ internal fun ConfirmationContent(value: DecisionConfirmation, words: InboxWords,
                 if (value.response.text.isNotBlank()) Text(words.text("confirm.note", "text" to shownText(value.response.text)), style = MaterialTheme.typography.bodySmall)
             }
         }
-        Text(words.text("confirm.hint"), style = MaterialTheme.typography.bodySmall)
+        Text(words.text("confirm.hint"), style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Heading))
         Row { Checkbox(skip, { skip = it }, Modifier.testTag("skip-confirmation")); Text(words.text("confirm.skip")) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { onSend(skip) }, modifier = Modifier.focusRequester(focus).testTag("confirm-send")) { Text(words.text("confirm.send")) }

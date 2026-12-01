@@ -64,7 +64,7 @@ private fun DecisionItem(session: DecisionSession, item: RequestItem, ready: Boo
     InboxItemScreen(item, state.draft(item), ready && !state.held(item),
         { session.change(session.state.edit(item, it)) }, { session.apply(session.state.request(item, it, ready)) },
         { session.change(session.state.copy(selected = null, confirmation = null)) }, onTeam, onRetry, layout = layout,
-        beforeExplanation = { if (state.held(item)) ExplanationChanged(words) { session.change(session.state.acknowledge(item)) } })
+        afterHeader = { if (state.held(item)) ExplanationChanged(words) { session.change(session.state.acknowledge(item)) } })
     state.confirmation?.takeIf { it.item.sameDecisionBasis(item) && !state.held(item) && ready && item.canAnswer }?.let { confirmation ->
         ConfirmDecision(confirmation, words, layout, { session.apply(session.state.confirm(item, ready, it)) },
             { session.change(session.state.copy(confirmation = null)) })

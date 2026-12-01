@@ -18,16 +18,16 @@ import kotlinx.coroutines.launch
 @Composable
 fun InboxItemScreen(item: RequestItem, draft: ItemDraft, canSend: Boolean, onDraftChange: (ItemDraft) -> Unit,
     onRespond: (ItemResponse) -> Unit, onBack: () -> Unit, onTeam: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier,
-    layout: InboxLayout = InboxLayout.PHONE, beforeExplanation: @Composable () -> Unit = {}) {
+    layout: InboxLayout = InboxLayout.PHONE, afterHeader: @Composable () -> Unit = {}) {
     key(item.key) {
-        ItemPresentation(item, draft.forItem(item), canSend, onDraftChange, onRespond, onBack, onTeam, onRetry, layout, modifier, beforeExplanation = beforeExplanation)
+        ItemPresentation(item, draft.forItem(item), canSend, onDraftChange, onRespond, onBack, onTeam, onRetry, layout, modifier, afterHeader = afterHeader)
     }
 }
 
 @Composable
 internal fun ItemContent(item: RequestItem, draft: ItemDraft, canSend: Boolean, onDraftChange: (ItemDraft) -> Unit,
     onRespond: (ItemResponse) -> Unit, onBack: (() -> Unit)?, onTeam: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState(), hasInlineDecision: Boolean = true, wide: Boolean = false, beforeExplanation: @Composable () -> Unit = {}) {
+    listState: LazyListState = rememberLazyListState(), hasInlineDecision: Boolean = true, wide: Boolean = false, afterHeader: @Composable () -> Unit = {}) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -40,7 +40,12 @@ internal fun ItemContent(item: RequestItem, draft: ItemDraft, canSend: Boolean, 
     val firstIndex = 1 + (if (hasInlineDecision) 1 else 0) + feed.shown.size + (if (feed.hasOlder) 2 else 0)
     LazyColumn(modifier.fillMaxSize().testTag("item-scroll"), state = listState,
         contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item(key = "title") { ItemHeader(item, words, onBack, onTeam, onRetry) }
+        item(key = "title") {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                ItemHeader(item, words, onBack, onTeam, onRetry)
+                afterHeader()
+            }
+        }
         if (hasInlineDecision) item(key = "decide") { ItemDecideBox(item, draft, canSend, words, onDraftChange, onRespond) }
         if (feed.hasOlder) item(key = "jump") {
             TextButton(onClick = { scope.launch { listState.animateScrollToItem(firstIndex) } },
@@ -53,7 +58,6 @@ internal fun ItemContent(item: RequestItem, draft: ItemDraft, canSend: Boolean, 
             }
         }
         item(key = "first") {
-            beforeExplanation()
             ItemPost(feed.first, words, item.request.document, documentOpen, { documentOpen = !documentOpen }, explanation, wide)
         }
     }

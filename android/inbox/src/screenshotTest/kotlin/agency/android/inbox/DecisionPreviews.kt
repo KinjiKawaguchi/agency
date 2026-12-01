@@ -42,7 +42,7 @@ private fun ShowHeldExplanation() {
         InboxLayoutScreen(true, list = { InboxScreen(InboxRead.Ready(snapshot), InboxListState(), {}, {}, {}) }, item = { layout ->
             ItemPresentation(item, decisionExample().draft(item), false, {}, {}, {}, {}, {}, layout,
                 listState = rememberLazyListState(if (layout.hasDecisionColumn) 1 else 2),
-                beforeExplanation = { ExplanationChanged(words, {}) })
+                afterHeader = { ExplanationChanged(words, {}) })
         })
     }
 }
