@@ -12,7 +12,9 @@ It pins the official crates.io [`gpui` 0.2.2](https://docs.rs/crate/gpui/0.2.2) 
 The latter declares `gpui ^0.2.2`; the lockfile and CI guard require exactly one official GPUI package and reject Git dependencies and substitute backends.
 This is an isolated evaluation of the older official baseline described in the survey, not adoption of the upcoming extracted API.
 The Linux dependency constraint on `libc 0.2.182` retains the `ENOATTR` alias used by GPUI's archive dependency (`zed-async-tar` through `xattr 0.2.3`); resolving current `libc` fails before the app builds. The lockfile also selects compatible transitive packages. No dependency source is patched.
-Production work and the reusable library's public API still wait for the official release and a reviewed compatibility decision.
+The production app may use the official Zed repository at an exact Git revision, under the [current dependency policy](../docs/desktop-components.md#build-on-the-existing-controls).
+That migration is a separate change: this prototype retains the published baseline above.
+The [device-key design](../docs/desktop-signing.md) needs protocol review before signing code; it does not block read-only UI work.
 
 The component library supplies retained text input, focus handling, list items, buttons and themes.
 The app composes a read region, filter bar and grouped list in private modules; it does not create the proposed public library or promise to keep these APIs.
