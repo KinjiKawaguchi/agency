@@ -69,7 +69,7 @@ fn response_limit_is_inclusive_and_an_excess_byte_is_refused() {
             .unwrap()
             .get(&ReadRoute::About, &identity);
         if size == MAX_RESPONSE_BYTES {
-            let response = result.ok().expect("the exact limit is accepted");
+            let response = result.expect("the exact limit is accepted");
             assert_eq!(response.body.len(), MAX_RESPONSE_BYTES);
         } else {
             assert!(matches!(result, Err(Error::ResponseTooLarge)));
