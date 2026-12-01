@@ -1,0 +1,195 @@
+name: desktop-release
+
+# The release build of the desktop app for Linux: a Debian package and an AppImage, each started after a real install in
+# a clean system, and SHA256SUMS signed with Sigstore. Nothing here is attached to a GitHub Release: the files are
+# workflow artifacts, and a public release is the owner's decision (docs/releasing.md). It is called by
+# release-please.yml with the tag of a desktop release (a tag made with the workflow's own token starts no workflow);
+# run it by hand from the Actions tab for a build of the current commit; a pull request that changes this file or the
+# scripts it runs runs it too, up to the signing, which needs a tag. The Windows installer joins this workflow in its own
+# change.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of a desktop release to build again (desktop-vX.Y.Z); empty builds the commit it is run on, without signing.
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the desktop release to build (desktop-vX.Y.Z).
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/desktop-release.yml
+      - desktop/release/**
+      - desktop/packaging/**
+      - scripts/release/checksums.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ inputs.tag == '' }}
+
+jobs:
+  # The commit of the tag, named once (resolve-ref.yml): the jobs below build, start and sign that commit, never a branch
+  # that has the name of the tag.
+  resolve:
+    uses: ./.github/workflows/resolve-ref.yml
+    with:
+      tag: ${{ inputs.tag }}
+
+  # Whether the app exists yet: until the crate of the app is in the workspace there is nothing to build, and a run that is
+  # not of a release says so and ends green. A release never ends green without it: at a tag the missing crate fails.
+  crate:
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      present: ${{ steps.crate.outputs.present }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - name: Look for the app crate
+        id: crate
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -f desktop/crates/agency-desktop/Cargo.toml ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "$TAG" ]; then
+            echo "the release $TAG has no desktop/crates/agency-desktop: a release of an app that does not exist cannot be built" >&2
+            exit 1
+          fi
+          echo "present=false" >> "$GITHUB_OUTPUT"
+          echo "No desktop/crates/agency-desktop yet: nothing was built or started. The packaging scripts are tested by the linux-scripts job of ci.yml." >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: [resolve, crate]
+    if: needs.crate.outputs.present == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      # The files are named with the version, and with the short commit when the build is not of a release.
+      - name: Name the build
+        id: version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          version="$(sed -n '/^\[workspace\.package\]/,/^\[/{s/^version = "\(.*\)"$/\1/p;}' desktop/Cargo.toml | head -n 1)"
+          [ -n "$version" ] || { echo "desktop/Cargo.toml has no [workspace.package] version" >&2; exit 1; }
+          if [ -n "$TAG" ] && [ "$TAG" != "desktop-v$version" ]; then
+            echo "the tag $TAG does not match desktop/Cargo.toml, which says $version" >&2
+            exit 1
+          fi
+          name="agency-desktop-$version"
+          [ -n "$TAG" ] || name="$name-${GITHUB_SHA::7}"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - name: Install the build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler
+      # No cache of dependencies or of Cargo: what a release is made of is what the lock file names.
+      - name: Build the release binary
+        working-directory: desktop
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/desktop-release-cargo
+          CARGO_INCREMENTAL: '0'
+        run: cargo build --release --locked -p agency-desktop
+      - name: Fetch the AppImage tools
+        run: desktop/release/fetch-appimage-tools.sh "$RUNNER_TEMP/appimage-tools"
+      - name: Pack the Debian package and the AppImage
+        env:
+          RELEASE_FLAG: ${{ inputs.tag != '' && '--release' || '' }}
+          APPIMAGETOOL: ${{ runner.temp }}/appimage-tools/appimagetool
+          APPIMAGE_RUNTIME: ${{ runner.temp }}/appimage-tools/runtime-x86_64
+        run: |
+          args=()
+          [ -z "$RELEASE_FLAG" ] || args+=(--release)
+          binary="$RUNNER_TEMP/desktop-release-cargo/release/agency-desktop"
+          desktop/release/package-deb.sh "$binary" dist "${args[@]}"
+          desktop/release/package-appimage.sh "$binary" dist "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unverified-${{ steps.version.outputs.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # The packages are started as a person would get them, in a system that has nothing but what the package brings: the
+  # Debian package is installed with apt, which pulls its Depends (a library missing from the list shows here as an app that
+  # does not start); the AppImage is started after the same libraries were put in place by installing and removing that
+  # package. The app is started with --smoke under a virtual display with a software renderer: it opens its window, draws
+  # the first frame, and exits 0, or says why not. A clean ubuntu:24.04 container, not the runner, which has the build's
+  # development libraries.
+  smoke:
+    needs: [resolve, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unverified-${{ needs.build.outputs.name }}
+          path: dist
+      - name: Start the Debian package after an install
+        run: |
+          deb="$(ls dist/*.deb)"
+          docker run --rm --volume "$PWD/desktop/release:/release:ro" --volume "$PWD/dist:/dist:ro" \
+            ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b \
+            /release/smoke-linux.sh deb "/dist/$(basename "$deb")"
+      - name: Start the AppImage
+        run: |
+          deb="$(ls dist/*.deb)"
+          image="$(ls dist/*.AppImage)"
+          docker run --rm --volume "$PWD/desktop/release:/release:ro" --volume "$PWD/dist:/dist:ro" \
+            ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b \
+            /release/smoke-linux.sh appimage "/dist/$(basename "$image")" "/dist/$(basename "$deb")"
+
+  sign:
+    needs: [resolve, build, smoke]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unverified-${{ needs.build.outputs.name }}
+          path: dist
+      - if: inputs.tag != ''
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the checksums
+        if: inputs.tag != ''
+        run: |
+          scripts/release/checksums.sh dist
+          cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ needs.build.outputs.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30

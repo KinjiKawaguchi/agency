@@ -18,7 +18,7 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 fresh_root() {
   rm -rf "$work/root"
   mkdir -p "$work/root/.github/workflows"
-  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/resolve-ref.yml "$work/root/.github/workflows/"
+  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/resolve-ref.yml .github/workflows/desktop-release.yml "$work/root/.github/workflows/"
 }
 run() { status=0; output="$("$check_script" "$work/root" 2>&1)" || status=$?; }
 
@@ -109,6 +109,42 @@ broken "the Android gate does not wait for resolve" android-release.yml 's|needs
 fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.tag \|\| github.sha }} would take a branch first\n      - name: Trust the checkout|' "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that holds the old ref fails the check: $output"
 }
+
+# The desktop release.
+broken "the desktop workflow does not resolve the commit" desktop-release.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of desktop-release.yml does not call resolve-ref.yml"
+for job in crate build smoke sign; do
+  # shellcheck disable=SC2016  # ${{ }} is the text of the workflow
+  broken "the desktop $job job checks out another commit" desktop-release.yml "/^  $job:/,/^  [a-z]*:\$/ s|ref: \${{ needs.resolve.outputs.sha }}|ref: \${{ github.sha }}|" "'$job' job of desktop-release.yml does not check out the commit that resolve-ref.yml named"
+  broken "the desktop $job checkout keeps the token" desktop-release.yml "/^  $job:/,/^  [a-z]*:\$/ s|persist-credentials: false|persist-credentials: true|" "'desktop $job' job does not set persist-credentials: false"
+done
+# shellcheck disable=SC2016  # ${{ }} is the text of the workflow
+broken "the desktop build checks out the tag by a bare name" desktop-release.yml '/^  build:/,/^  smoke:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag \|\| github.sha }}|' "desktop-release.yml checks out a ref made from inputs.tag"
+# shellcheck disable=SC2016  # $TAG is the text of the workflow
+broken "a release without the app crate passes" desktop-release.yml 's|if \[ -n "\$TAG" \]; then|if false; then|' "does not fail a release that has no app crate"
+broken "the desktop build does not wait for the crate check" desktop-release.yml 's|needs: \[resolve, crate\]|needs: resolve|' "does not build only when the app crate is there"
+broken "the desktop app is not built locked" desktop-release.yml 's|cargo build --release --locked -p agency-desktop|cargo build --release -p agency-desktop|' "does not build the app with cargo build --release --locked"
+broken "the AppImage tools are not pinned" desktop-release.yml 's|desktop/release/fetch-appimage-tools.sh|true|' "does not fetch the pinned AppImage tools"
+broken "the Debian package is not packed" desktop-release.yml 's|desktop/release/package-deb.sh|true|' "does not pack the Debian package"
+broken "the AppImage is not packed" desktop-release.yml 's|desktop/release/package-appimage.sh|true|' "does not pack the AppImage"
+broken "a release is not packed as a release" desktop-release.yml "s|inputs.tag != '' \&\& '--release'|''|" "does not pass --release"
+broken "the smoke job does not wait for the build" desktop-release.yml 's|needs: \[resolve, build\]|needs: resolve|' "'smoke' job of desktop-release.yml does not wait for the 'build' job"
+broken "the packages are started on the runner" desktop-release.yml 's|docker run|true|' "does not start the packages in a container"
+broken "the container is not pinned" desktop-release.yml 's|ubuntu:24.04@sha256:[0-9a-f]*|ubuntu:24.04|' "does not pin its container image by digest"
+broken "the Debian package is not started" desktop-release.yml 's|/release/smoke-linux.sh deb|/release/true deb|' "does not start the installed Debian package"
+broken "the AppImage is not started" desktop-release.yml 's|/release/smoke-linux.sh appimage|/release/true appimage|' "does not start the AppImage"
+broken "signing does not wait for the smoke test" desktop-release.yml 's|needs: \[resolve, build, smoke\]|needs: [resolve, build]|' "does not wait for the 'smoke' job"
+broken "the desktop checksums are not written" desktop-release.yml 's|scripts/release/checksums.sh|true|' "'sign' job of desktop-release.yml does not write the checksums"
+broken "the desktop checksums are not signed" desktop-release.yml 's|cosign sign-blob|true|' "'sign' job of desktop-release.yml does not sign SHA256SUMS"
+broken "the desktop bundle has another name" desktop-release.yml 's|SHA256SUMS.sigstore.json|SHA256SUMS.sig|' "does not name the signature bundle"
+broken "the desktop sign job has no id-token" desktop-release.yml '/^  sign:/,$ s|id-token: write|id-token: none|' "'sign' job of desktop-release.yml has no id-token: write"
+broken "the desktop call is not made" release-please.yml 's|uses: ./.github/workflows/desktop-release.yml|uses: ./.github/workflows/other.yml|' "does not call desktop-release.yml"
+broken "the desktop call has no id-token" release-please.yml '/^  desktop-builds:/,$ s|id-token: write|id-token: none|' "'desktop-builds' job of release-please.yml does not give id-token: write"
+broken "a desktop file is attached to a release" desktop-release.yml 's|^      - name: Sign the checksums|      - run: gh release upload desktop-v0.1.0 dist/x.deb\n      - name: Sign the checksums|' "attaches a file to a GitHub Release"
+broken "a desktop file is published by an action" desktop-release.yml 's|^      - name: Sign the checksums|      - uses: softprops/action-gh-release@v1\n      - name: Sign the checksums|' "uses an action that publishes a GitHub Release"
+broken "signing follows a failed smoke test" desktop-release.yml 's|^    needs: \[resolve, build, smoke\]|    if: always()\n    needs: [resolve, build, smoke]|' "runs a job whatever happened before it"
+broken "a failed step does not fail the smoke job" desktop-release.yml 's|^      - name: Start the AppImage|      - continue-on-error: true\n        name: Start the AppImage|' "lets a step fail without failing the job"
+fresh_root; sed -i 's|^      - name: Sign the checksums|      # gh release upload would attach it\n      - name: Sign the checksums|' "$work/root/.github/workflows/desktop-release.yml"; run
+[ "$status" -eq 0 ] || fail "a comment that names gh release in the desktop workflow fails the check: $output"
 
 fresh_root; rm "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 2 ] || fail "a repository with no release workflow gave $status, not 2"
