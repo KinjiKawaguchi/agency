@@ -2,11 +2,12 @@
 mod cache;
 mod gh;
 mod pulls;
+mod repo;
 mod runs;
 
 use agency_core::config::{is_host_name, DeliverySite};
 use agency_core::delivery::DeliveryFacts;
-use agency_core::ports::{DeliveryError, DeliverySource};
+use agency_core::ports::{Behind, DeliveryError, DeliverySource, RepoFacts};
 use agency_proto::clock::OffsetDateTime;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -113,7 +114,57 @@ impl DeliverySource for GithubDelivery {
         }
         Ok(facts)
     }
+
+    async fn repo_facts(
+        &self,
+        site: &DeliverySite,
+        since: OffsetDateTime,
+        request_label: &str,
+    ) -> Result<RepoFacts, DeliveryError> {
+        let (host, owner, name) = single_repo(site)?;
+        let repo = Repo { host, owner, name };
+        repo::repo_facts(self.gh.as_ref(), &repo, since, request_label)
+            .await
+            .map_err(|error| fail(host, error))
+    }
+
+    async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {
+        let (host, owner, name) = single_repo(site)?;
+        let repo = Repo { host, owner, name };
+        repo::behind(self.gh.as_ref(), &repo, tag)
+            .await
+            .map_err(|error| fail(host, error))
+    }
+}
+
+/// The host, owner and name of the one repository `site` names, which must be written so and on a host name.
+fn single_repo(site: &DeliverySite) -> Result<(Option<&str>, &str, &str), DeliveryError> {
+    let host = site.host.as_deref();
+    if host.is_some_and(|host| !is_host_name(host)) {
+        return Err(DeliveryError(
+            "the GitHub host the team names is not a host name".into(),
+        ));
+    }
+    let [one] = site.repos.as_slice() else {
+        return Err(DeliveryError("one repository is read at a time".into()));
+    };
+    let (owner, name) = split_repo(one)
+        .ok_or_else(|| DeliveryError("a repository is not written owner/name".into()))?;
+    Ok((host, owner, name))
+}
+
+fn fail(host: Option<&str>, error: GhError) -> DeliveryError {
+    DeliveryError(
+        match host {
+            Some(_) => error.own_host_reason(),
+            None => error.reason(),
+        }
+        .into(),
+    )
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod repo_tests;

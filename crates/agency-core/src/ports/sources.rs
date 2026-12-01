@@ -28,6 +28,24 @@ pub trait DeliverySource: Send + Sync {
     /// from that, as old as it is (`DeliveryFacts::read_at`), and goes on reading in the background; when nothing
     /// is kept it fails with [`STILL_BEING_READ`] after `wait`, and the read goes on for the next question. A
     /// source that keeps nothing waits for the read, as `facts` does.
+    /// What GitHub says of the one repository of `site` (and its host), with the issues closed since `since`
+    /// and the label that marks a request of the owner.
+    async fn repo_facts(
+        &self,
+        site: &DeliverySite,
+        since: OffsetDateTime,
+        request_label: &str,
+    ) -> Result<RepoFacts, DeliveryError> {
+        let _ = (site, since, request_label);
+        Err(DeliveryError(NOT_READ_HERE.into()))
+    }
+
+    /// How far the default branch of the one repository of `site` is ahead of `tag`.
+    async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {
+        let _ = (site, tag);
+        Err(DeliveryError(NOT_READ_HERE.into()))
+    }
+
     async fn facts_within(
         &self,
         site: &DeliverySite,
@@ -38,6 +56,50 @@ pub trait DeliverySource: Send + Sync {
         self.facts(site, since).await
     }
 }
+
+/// An issue (not a pull request) that closed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClosedIssue {
+    pub closed_at: OffsetDateTime,
+    /// It carries the label of requests from the owner.
+    pub is_request: bool,
+}
+
+/// An issue that carries the label of requests from the owner and is still open.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpenRequest {
+    pub number: u64,
+    pub opened_at: OffsetDateTime,
+}
+
+/// A release that was published.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReleaseCut {
+    pub tag: String,
+    pub published_at: OffsetDateTime,
+}
+
+/// What GitHub says of one repository besides its pull requests, for a review of progress.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RepoFacts {
+    /// The issues closed since the period began, with the label that marks a request of the owner.
+    pub closed_issues: Vec<ClosedIssue>,
+    /// Every request of the owner that is open now.
+    pub open_requests: Vec<OpenRequest>,
+    /// The releases published since the period began.
+    pub releases: Vec<ReleaseCut>,
+}
+
+/// How far the default branch of a repository is ahead of a tag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Behind {
+    pub commits: u32,
+    /// Of those commits, the ones whose message begins with `feat`; not known when GitHub did not list them all.
+    pub feat_commits: Option<u32>,
+}
+
+/// Why a source cannot read what a review of progress asks of it: it reads no GitHub (a test node).
+pub const NOT_READ_HERE: &str = "this node does not read GitHub for progress";
 
 /// Why a read of GitHub that is still under way failed: nothing is wrong, the numbers are not there yet.
 pub const STILL_BEING_READ: &str =

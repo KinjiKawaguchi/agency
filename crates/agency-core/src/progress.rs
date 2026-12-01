@@ -1,10 +1,12 @@
 //! How the org is doing in one read (docs/protocol.md, "Progress"): what `Evaluation` says of every team on every
 //! node, added up, with the members' time, the ratios between them, and the funding of every node. It adds nothing
 //! of its own to what those say: a number here is the sum or the quotient of numbers a screen can also read.
+use crate::delivery::Period;
 use crate::error::Result;
 use crate::evaluation::org_evaluation;
 use crate::funding_overview::funding_overview;
 use crate::node::Node;
+use crate::progress_github::github_progress;
 use agency_proto::evaluation::{Evaluation, MergedCounts};
 use agency_proto::funding_overview::FundingOverview;
 use agency_proto::progress::{
@@ -32,7 +34,10 @@ pub async fn org_progress(node: &Node, org: &Id, days: Option<u32>) -> Result<Or
                 .unwrap_or(crate::funding_pick::DEFAULT_THRESHOLD),
         })
         .collect();
-    Ok(progress_of(&evaluation, funding, thresholds))
+    let mut progress = progress_of(&evaluation, funding, thresholds);
+    let period = Period::new(node.now(), node.utc_offset(), progress.days);
+    progress.github = github_progress(node, org, &period).await;
+    Ok(progress)
 }
 
 /// Cents, as a cost is told everywhere else.
@@ -129,6 +134,7 @@ pub fn progress_of(
         funding,
         thresholds,
         unavailable: evaluation.unavailable.clone(),
+        github: None,
     }
 }
 
