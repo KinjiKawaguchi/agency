@@ -24,6 +24,7 @@ extension RouteTemplates {
         "GET /api/orgs/{org}/outcomes",
         "GET /api/orgs/{org}/outcomes/observations",
         "GET /api/orgs/{org}/outcomes/readings",
+        "GET /api/orgs/{org}/progress",
         "GET /api/orgs/{org}/teams/{team}/activity",
         "GET /api/orgs/{org}/teams/{team}/budget",
         "GET /api/orgs/{org}/teams/{team}/conversations/{target}",

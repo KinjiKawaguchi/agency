@@ -550,6 +550,14 @@ prints, for each source with a collector, as JSON: `used` (the 7-day window's pe
 
 `state` is `ok` when there is a rate, `notEnoughReadings` when the readings do not span an hour yet (the node keeps none from before it first ran this version, and a source whose usage file another tool keeps has none), and `unknown` when the usage cannot be read now, as for `list`. The rate is the use at the last reading less the use at the first, over the time between, and the use is a whole percent, so a rate over a few hours is rough: widen `--hours` to smooth it. A source with a use that is not rising has `percentPerHour` 0 and no `reachesThresholdAt`. Like `pick`, the command needs no running node and prints no secret.
 
+### Reviewing the org's progress
+
+```sh
+agency progress --org acme --days 7
+```
+
+asks the running node (over loopback, as its owner) how the org is doing over the last days (default 7, at most 90) and prints a short table: the pull requests merged by type and by day, the members' busy, waiting and idle time and their cost, the cost, the utilization (busy over busy and idle time of the members) and the cost per merged feature and per merged pull request, and where each funding source of every node stands, with its threshold for this node's. `--json` prints what `GET /api/orgs/<org>/progress` answers instead (see "Progress" in [protocol.md](protocol.md)), for a program. The numbers are those of the evaluation and of the funding view, from every node the org's teams run on; a team whose node cannot be reached is named at the end, and the others are still counted. The node must be running, and it must be the owner's.
+
 ### Letting another node read the usage
 
 When some of your teams run on another node, your home node can read that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. Your home node gives them to you at `GET /api/funding` of its Client API (see "The owner's view: `GET /api/funding`" in [protocol.md](protocol.md)); the web client and the apps do not show them in this release. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:
