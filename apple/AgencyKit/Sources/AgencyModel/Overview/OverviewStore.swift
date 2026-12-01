@@ -106,7 +106,7 @@ public final class OverviewStore {
             let keys = Set(me.orgs.flatMap { org in org.teams.map { TeamReader.key(org: org.id, team: $0.id) } })
             states = states.filter { keys.contains($0.key) }
             weekCosts = weekCosts.filter { keys.contains($0.key) }
-            await readTeams(of: me.orgs)
+            await readTeams(of: me.orgs, readBy: me.account.id)
             hasAnswered = true
             loading = .loaded
         } catch NodeError.sessionExpired {
@@ -123,8 +123,8 @@ public final class OverviewStore {
         }
     }
 
-    private func readTeams(of orgs: [OrgRef]) async {
-        await TeamReader.read(orgs, from: source, retry: retry) { key, result in apply(result, to: key) }
+    private func readTeams(of orgs: [OrgRef], readBy account: String) async {
+        await TeamReader.read(orgs, readBy: account, from: source, retry: retry) { key, result in apply(result, to: key) }
         await readCosts()
     }
 
