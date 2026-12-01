@@ -47,6 +47,8 @@ fn kept_on(bob: &Running, team: &str, at: &str, n: u8) -> MessageFromAgent {
         message: message.clone(),
         state: SentState::Queued,
         reason: None,
+        told_at: None,
+        tries: 0,
     };
     let kept = bob.node.store().agent_messages_sent(&id("acme"));
     bob.node
@@ -565,6 +567,7 @@ fn taken_for(from_team: &str, to: &str, taken_at: &str, n: usize) -> Vec<TakenRe
             from: format!("agent-{k}"),
             to: to.into(),
             is_refused: false,
+            is_handed: true,
         })
         .collect()
 }
@@ -626,6 +629,8 @@ async fn the_senders_rate_is_its_own_teams_and_a_team_elsewhere_sends_nothing() 
             },
             state: SentState::Taken,
             reason: None,
+            told_at: None,
+            tries: 0,
         })
         .collect();
     bob.node
@@ -663,6 +668,8 @@ async fn the_sender_gives_back_only_what_a_team_it_runs_wrote() {
         message: of_ops.clone(),
         state: SentState::Queued,
         reason: None,
+        told_at: None,
+        tries: 0,
     };
     bob.node
         .store()
@@ -675,4 +682,56 @@ async fn the_sender_gives_back_only_what_a_team_it_runs_wrote() {
         let read = read_back(&bob.node, &id("acme"), &id(team), &of_ops.id, &auth);
         assert_eq!(read.unwrap_err().kind, ErrorKind::NotFound, "{what}");
     }
+}
+
+#[tokio::test]
+async fn a_copy_of_a_notice_while_its_message_is_being_handed_is_told_to_come_again() {
+    let (alice, app, bob, _) = two_teams().await;
+    let kept = kept_on(&bob, "app", &bob.node.now_text(), 31);
+    // Alice's node took the id and is handing the message to its runtime (say it waits for it): the sender's own
+    // notice timed out, and its pass tells it again.
+    alice
+        .node
+        .store()
+        .record_message_taken(&kept.id, &alice.node.now_text())
+        .unwrap();
+    let in_hand = TakenRecord {
+        id: kept.id.clone(),
+        taken_at: alice.node.now_text(),
+        from_team: id("web"),
+        from: "reviewer".into(),
+        to: "author".into(),
+        is_refused: false,
+        is_handed: false,
+    };
+    let records = |is_handed| {
+        alice
+            .node
+            .store()
+            .save_agent_messages_taken(
+                &id("acme"),
+                &id("app"),
+                &[TakenRecord {
+                    is_handed,
+                    ..in_hand.clone()
+                }],
+            )
+            .unwrap();
+    };
+    records(false);
+    let (status, said) = notice(&bob, &alice, "web", &kept.id).await;
+    assert_eq!(
+        status,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "not a duplicate: the runtime may yet fail and the id be let go: {said}"
+    );
+    records(true);
+    tick(&[&alice, &bob]);
+    let (status, said) = notice(&bob, &alice, "web", &kept.id).await;
+    assert_eq!(
+        (status, said["duplicate"].as_bool()),
+        (StatusCode::OK, Some(true)),
+        "{said}"
+    );
+    assert!(app.lock().unwrap().agent_messages.is_empty());
 }

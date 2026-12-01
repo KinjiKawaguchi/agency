@@ -112,13 +112,26 @@ async fn a_queued_message_is_told_again_until_it_is_taken() {
     assert!(said.contains("is queued"), "{said}");
     assert_eq!(log(&reviewer).await["sent"][0]["state"], "queued");
 
+    let young = retell_due(&bob.node).await.unwrap();
+    assert_eq!(
+        (young.told, young.waiting),
+        (0, 1),
+        "not told again within 30 seconds of its notice"
+    );
     half_a_minute();
     let still = retell_due(&bob.node).await.unwrap();
-    assert_eq!((still.queued, still.taken), (1, 0));
+    assert_eq!((still.told, still.queued, still.taken), (1, 1, 0));
     app.lock().unwrap().refuses_agent_op = None;
     half_a_minute();
+    let waits = retell_due(&bob.node).await.unwrap();
+    assert_eq!(
+        (waits.told, waits.waiting),
+        (0, 1),
+        "the wait doubled to a minute"
+    );
+    half_a_minute();
     let retold = retell_due(&bob.node).await.unwrap();
-    assert_eq!((retold.queued, retold.taken), (0, 1));
+    assert_eq!((retold.told, retold.queued, retold.taken), (1, 0, 1));
     assert_eq!(log(&reviewer).await["sent"][0]["state"], "taken");
     assert_eq!(app.lock().unwrap().agent_messages.len(), 1);
     let again = retell_due(&bob.node).await.unwrap();
@@ -194,6 +207,7 @@ async fn an_addressee_on_the_same_node_past_its_share_leaves_the_message_queued(
             from: "planner".into(),
             to: "author".into(),
             is_refused: false,
+            is_handed: true,
         })
         .collect();
     alice
@@ -215,4 +229,141 @@ async fn an_addressee_on_the_same_node_past_its_share_leaves_the_message_queued(
         "{sent:?}"
     );
     assert!(app.lock().unwrap().agent_messages.is_empty());
+}
+
+#[tokio::test]
+async fn a_pass_tells_a_pair_whose_addressee_is_full_once() {
+    let (alice, app, bob, web) = two_teams().await;
+    web.lock().unwrap().people = vec![agent("reviewer"), agent("lead")];
+    app.lock().unwrap().refuses_agent_op = Some(agency_proto::runtime::RuntimeError {
+        status: 503,
+        message: "busy".into(),
+    });
+    for name in ["reviewer", "reviewer", "lead"] {
+        let (said, _) = tool(&as_agent(&bob, "web", name), "message_agent", finding()).await;
+        assert!(said.contains("is queued"), "{said}");
+    }
+    app.lock().unwrap().refuses_agent_op = None;
+    // Author took web's share of the hour meanwhile.
+    let full: Vec<agency_core::agent_messages::TakenRecord> = (0
+        ..agency_core::agent_messages::TAKEN_PER_TEAM_PER_HOUR)
+        .map(|k| agency_core::agent_messages::TakenRecord {
+            id: agency_proto::EnvelopeId::from_bytes([u8::try_from(k).unwrap() + 40; 16]),
+            taken_at: alice.node.now_text(),
+            from_team: id("web"),
+            from: "planner".into(),
+            to: "author".into(),
+            is_refused: false,
+            is_handed: true,
+        })
+        .collect();
+    alice
+        .node
+        .store()
+        .save_agent_messages_taken(&id("acme"), &id("app"), &full)
+        .unwrap();
+    for running in [&alice, &bob] {
+        running
+            .clock
+            .advance(agency_proto::clock::Duration::seconds(30));
+    }
+    let pass = retell_due(&bob.node).await.unwrap();
+    assert_eq!(
+        (pass.told, pass.queued, pass.waiting),
+        (1, 1, 2),
+        "one notice for web to author, the other two wait: {pass:?}"
+    );
+    let kept = bob.node.store().agent_messages_sent(&id("acme"));
+    assert!(kept.iter().all(|record| record.state == SentState::Queued));
+}
+
+#[tokio::test]
+async fn my_messages_lists_only_what_the_caller_wrote() {
+    let (_alice, _, bob, web) = two_teams().await;
+    web.lock().unwrap().people = vec![agent("reviewer"), agent("lead")];
+    let lead = as_agent(&bob, "web", "lead");
+    tool(&lead, "message_agent", finding()).await;
+    let reviewer = as_agent(&bob, "web", "reviewer");
+    assert_eq!(
+        log(&reviewer).await["sent"],
+        json!([]),
+        "the lead's is not the reviewer's"
+    );
+    assert_eq!(log(&lead).await["sent"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_running_node_tells_a_queued_message_again_by_itself() {
+    let (alice, app, bob, _) = two_teams().await;
+    app.lock().unwrap().refuses_agent_op = Some(agency_proto::runtime::RuntimeError {
+        status: 503,
+        message: "busy".into(),
+    });
+    tool(
+        &as_agent(&bob, "web", "reviewer"),
+        "message_agent",
+        finding(),
+    )
+    .await;
+    app.lock().unwrap().refuses_agent_op = None;
+    for running in [&alice, &bob] {
+        running
+            .clock
+            .advance(agency_proto::clock::Duration::seconds(30));
+    }
+    agency_node::background::start(
+        bob.node.clone(),
+        bob.logger(),
+        agency_node::background::Schedule {
+            agent_messages: std::time::Duration::from_millis(50),
+            ..Default::default()
+        },
+    );
+    for _ in 0..100 {
+        if !app.lock().unwrap().agent_messages.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(
+        app.lock().unwrap().agent_messages.len(),
+        1,
+        "told again by the node's own pass"
+    );
+}
+
+#[tokio::test]
+async fn my_messages_lists_only_what_the_caller_took() {
+    let (alice, _, _bob, _) = two_teams().await;
+    let taken = |n: u8, to: &str, is_refused: bool| agency_core::agent_messages::TakenRecord {
+        id: agency_proto::EnvelopeId::from_bytes([n; 16]),
+        taken_at: alice.node.now_text(),
+        from_team: id("web"),
+        from: "reviewer".into(),
+        to: to.into(),
+        is_refused,
+        is_handed: !is_refused,
+    };
+    let records = [
+        taken(61, "author", false),
+        taken(62, "editor", false),
+        taken(63, "author", true),
+    ];
+    alice
+        .node
+        .store()
+        .save_agent_messages_taken(&id("acme"), &id("app"), &records)
+        .unwrap();
+    let author = log(&as_agent(&alice, "app", "author")).await;
+    let ids: Vec<&str> = author["taken"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        [records[0].id.as_str()],
+        "the editor's and the refused one are not the author's: {author}"
+    );
 }

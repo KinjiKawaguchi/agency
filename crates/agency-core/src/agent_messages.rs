@@ -31,9 +31,15 @@ pub const TAKEN_PER_TEAM_PER_HOUR: usize = 30;
 pub struct SentRecord {
     pub message: MessageFromAgent,
     pub state: SentState,
-    /// Why it was refused, in the addressee's node's words.
+    /// Why it was refused, in this node's words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// When this node last told the addressee's node of it, and how often it has: a queued message is told again
+    /// only after a wait that doubles with each try (`retell`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub told_at: Option<String>,
+    #[serde(default)]
+    pub tries: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,6 +66,15 @@ pub struct TakenRecord {
     pub from: String,
     pub to: String,
     pub is_refused: bool,
+    /// Whether the runtime took it. Until it has, a copy of the notice is answered "tell it again later", never
+    /// `duplicate`: the runtime may yet fail and the id be let go, and a sender told `duplicate` would never tell it again.
+    #[serde(default = "handed")]
+    pub is_handed: bool,
+}
+
+/// A record kept before `is_handed` was: its runtime took it, or it was refused.
+fn handed() -> bool {
+    true
 }
 
 /// Whether a record made at `at` is still kept at `now`: as long as a copy of its message could still come, which is

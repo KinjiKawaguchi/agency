@@ -1,23 +1,47 @@
 //! The pass that tells the addressee's team's node again of what is still queued: the node could not be reached, or
 //! its runtime could not take it now, or the addressee had taken its share of the hour from this team. A message is
 //! told until it is taken, refused or an hour old; then it is `expired`, and never told again.
+//!
+//! Each telling costs the addressee's node a signature check, a read-back and a look at its runtime, so the pass is
+//! paced: a message waits 30 seconds after it was last told, doubling with each try up to 10 minutes; and once a
+//! notice ends in 429 for a pair of sender team and addressee, the rest of that pair waits for the next pass.
 use super::send::{deliver, set_state, settle};
-use super::{Sent, SentState};
-use crate::error::{Error, Result};
+use super::{Sent, SentRecord, SentState};
+use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
+use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::Id;
 use std::collections::BTreeSet;
 
-/// What one pass did: how many were taken, still queued, refused and expired.
+/// The wait before the first telling again, which doubles with each try.
+pub const FIRST_WAIT_SECONDS: i64 = 30;
+/// The longest wait between two tellings.
+pub const LONGEST_WAIT_SECONDS: i64 = 10 * 60;
+
+/// What one pass did: how many it told (and of those, how many were taken, are still queued, or were refused), how many
+/// expired, and how many it left for a later pass (their wait is not over, or their pair had a 429 in this pass).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Retold {
+    pub told: usize,
     pub taken: usize,
     pub queued: usize,
     pub refused: usize,
     pub expired: usize,
+    pub waiting: usize,
 }
 
-/// Tells again every queued agent message of every org this node runs a team of, oldest first.
+/// Whether a message told `tries` times, last at `told_at`, is due to be told again at `now`.
+fn is_due(record: &SentRecord, now: OffsetDateTime) -> bool {
+    let doubled = 1_i64 << record.tries.saturating_sub(1).min(16);
+    let wait = Duration::seconds((FIRST_WAIT_SECONDS * doubled).min(LONGEST_WAIT_SECONDS));
+    record
+        .told_at
+        .as_deref()
+        .and_then(clock::parse)
+        .is_none_or(|told| now - told >= wait)
+}
+
+/// Tells again every queued agent message of every org this node runs a team of that is due, oldest first.
 pub async fn retell_due(node: &Node) -> Result<Retold> {
     let orgs: BTreeSet<Id> = node
         .config()
@@ -27,36 +51,79 @@ pub async fn retell_due(node: &Node) -> Result<Retold> {
         .collect();
     let mut retold = Retold::default();
     for org in orgs {
-        let queued: Vec<_> = node
-            .store()
-            .agent_messages_sent(&org)
-            .into_iter()
-            .filter(|record| record.state == SentState::Queued)
-            .map(|record| record.message)
-            .collect();
-        for message in queued {
-            if message.is_expired(node.now()) {
-                set_state(node, &message, SentState::Expired, None).await?;
-                retold.expired += 1;
-                continue;
-            }
-            let place = node
-                .store()
-                .load_org(&org)
-                .and_then(|doc| doc.body.team(&message.team));
-            let answer = match place {
-                Some(place) => deliver(node, &place.node, &message).await,
-                None => Err(Error::not_found(format!(
-                    "{org} has no team {}",
-                    message.team
-                ))),
-            };
-            match settle(node, &message, answer).await {
-                Ok(Sent::Taken(_)) => retold.taken += 1,
-                Ok(Sent::Queued(_)) => retold.queued += 1,
-                Err(_) => retold.refused += 1,
-            }
-        }
+        retell_org(node, &org, &mut retold).await?;
     }
     Ok(retold)
+}
+
+async fn retell_org(node: &Node, org: &Id, retold: &mut Retold) -> Result<()> {
+    let queued: Vec<SentRecord> = node
+        .store()
+        .agent_messages_sent(org)
+        .into_iter()
+        .filter(|record| record.state == SentState::Queued)
+        .collect();
+    // The pairs of sender team and addressee whose addressee answered 429 in this pass.
+    let mut full: BTreeSet<(Id, Id, String)> = BTreeSet::new();
+    for record in queued {
+        let message = record.message.clone();
+        if message.is_expired(node.now()) {
+            set_state(node, &message, SentState::Expired, None).await?;
+            retold.expired += 1;
+            continue;
+        }
+        let pair = (
+            message.from_team.clone(),
+            message.team.clone(),
+            message.to.clone(),
+        );
+        if full.contains(&pair) || !is_due(&record, node.now()) {
+            retold.waiting += 1;
+            continue;
+        }
+        mark_told(node, &record).await?;
+        retold.told += 1;
+        let place = node
+            .store()
+            .load_org(org)
+            .and_then(|doc| doc.body.team(&message.team));
+        let answer = match place {
+            Some(place) => deliver(node, &place.node, &message).await,
+            None => Err(Error::not_found(format!(
+                "{org} has no team {}",
+                message.team
+            ))),
+        };
+        if matches!(&answer, Err(error) if error.kind == ErrorKind::TooMany) {
+            full.insert(pair);
+        }
+        match settle(node, &message, answer).await {
+            Ok(Sent::Taken(_)) => retold.taken += 1,
+            Ok(Sent::Queued(_)) => retold.queued += 1,
+            Err(_) => retold.refused += 1,
+        }
+    }
+    Ok(())
+}
+
+/// Notes that the message is told now, once more.
+async fn mark_told(node: &Node, told: &SentRecord) -> Result<()> {
+    let _guard = node.write_lock().lock().await;
+    let records: Vec<SentRecord> = node
+        .store()
+        .agent_messages_sent(&told.message.org)
+        .into_iter()
+        .map(|record| {
+            if record.message.id != told.message.id {
+                return record;
+            }
+            SentRecord {
+                told_at: Some(node.now_text()),
+                tries: record.tries.saturating_add(1),
+                ..record
+            }
+        })
+        .collect();
+    node.store()
+        .save_agent_messages_sent(&told.message.org, &records)
 }

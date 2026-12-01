@@ -413,7 +413,7 @@ An addressee on the sender's own node (another team of it) is handed the message
 
 - The notice's signature, by a member or a node account of the org, within 5 minutes of its clock, once; and that `team` runs on this node. Each failure is the 404 of every federation route.
 - `fromTeam` is a team of the org's definition and not `team` (400).
-- Its id was not taken before: a copy is answered `duplicate` and handed to nothing. The id is in the one set of taken ids with messages and envelopes.
+- Its id was not taken before: a copy is answered `duplicate` and handed to nothing, once the runtime has taken the message or it was refused. While the message is still being handed to the runtime, a copy is answered 503, since the runtime may yet fail and the id be let go: the sender keeps it queued and tells it again. The id is in the one set of taken ids with messages and envelopes.
 - The read-back: the node the definition places `fromTeam` on gives back a message of that id. A 404 there is a 404 to the notice; any other failure is 503, and the notice can be sent again. The message's `id`, `org`, `team` and `fromTeam` are the notice's (400 otherwise), its shape is valid (400), and it is fresh (400).
 - The team's runtime offers `to` in its view, as for a member's message (404).
 - `to` took fewer than 30 agent messages from `fromTeam` in the last hour, by this node's clock (429): each team has a share of its own, so no team can use up what another may write.
@@ -425,7 +425,7 @@ An addressee on the sender's own node (another team of it) is handed the message
 
 **What the agent is told.** `taken`; or `queued` when the addressee's node cannot be reached, cannot take it now (503) or answers 429; or a refusal in the sender's node's own words by the status, never the addressee's node's text: 400 "the node of team `<team>` refused the agent message as malformed", 403 and 409 "the node of team `<team>` refused the agent message", 404 "team `<team>` has no agent `<to>` that takes agent messages". The sent log keeps the same words as the reason.
 
-**Told again.** Every 30 seconds the sender's node tells each queued message again (an addressee on the node itself is handed it again), until it is taken or refused. One that is an hour old is `expired` and never told again. A message is `queued`, `taken`, `refused` or `expired`.
+**Told again.** The sender's node looks at its queued messages every 30 seconds and tells each one again once its wait is over (an addressee on the node itself is handed it again): 30 seconds after it was last told, doubling with each try up to 10 minutes. Once a notice in a pass ends in 429, the other messages of that sender team to that addressee wait for the next pass. A message is told until it is taken or refused; one that is an hour old is `expired` and never told again. A message is `queued`, `taken`, `refused` or `expired`.
 
 **What this does not protect.** On the sender's machine an agent's name is a name, not a credential (see "Agents' tools"): a process there can write as any agent of that node's teams. The read-back proves the node, not the session.
 

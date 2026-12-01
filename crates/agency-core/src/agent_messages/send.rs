@@ -103,6 +103,8 @@ async fn keep(node: &Node, message: &MessageFromAgent) -> Result<()> {
         message: message.clone(),
         state: SentState::Queued,
         reason: None,
+        told_at: Some(node.now_text()),
+        tries: 1,
     };
     node.store()
         .save_agent_messages_sent(&message.org, &[kept, vec![record]].concat())
@@ -127,8 +129,8 @@ pub(super) async fn notify(
 }
 
 /// What the agent and the sent log are told of the addressee's node's answer: this node's own words by the status,
-/// never that node's text. A 429 (the addressee took its share of the hour) and any status that is not a refusal
-/// leave the message queued, and it is told again.
+/// never that node's text. A 429 (the addressee took its share of the hour from this team) and any status that is not
+/// a refusal leave the message queued, and it is told again.
 fn refusal_of(status: u16, message: &MessageFromAgent) -> Error {
     let team = &message.team;
     match status {
@@ -143,6 +145,13 @@ fn refusal_of(status: u16, message: &MessageFromAgent) -> Error {
             "team {team} has no agent {} that takes agent messages",
             message.to
         )),
+        429 => Error::new(
+            ErrorKind::TooMany,
+            format!(
+                "{} took its share of agent messages from team {} this hour",
+                message.to, message.from_team
+            ),
+        ),
         _ => Error::new(
             ErrorKind::Unavailable,
             format!("the node of team {team} cannot take the agent message now"),
@@ -200,4 +209,81 @@ pub(super) async fn set_state(
 /// addressee took its share of the hour from this team.
 pub(super) fn is_retold(error: &Error) -> bool {
     matches!(error.kind, ErrorKind::Unavailable | ErrorKind::TooMany)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn written() -> MessageFromAgent {
+        MessageFromAgent {
+            id: EnvelopeId::from_bytes([1; 16]),
+            org: Id::parse("acme").unwrap(),
+            team: Id::parse("app").unwrap(),
+            to: "author".into(),
+            from_team: Id::parse("web").unwrap(),
+            from: "reviewer".into(),
+            text: "hi".into(),
+            in_reply_to: None,
+            at: "2026-12-01T12:00:00Z".into(),
+        }
+    }
+
+    #[test]
+    fn each_status_of_the_addressees_node_has_its_own_words_and_kind() {
+        let told = |status| {
+            let error = refusal_of(status, &written());
+            (
+                error.kind,
+                error.message,
+                is_retold(&refusal_of(status, &written())),
+            )
+        };
+        assert_eq!(
+            told(400),
+            (
+                ErrorKind::BadRequest,
+                "the node of team app refused the agent message as malformed".into(),
+                false
+            )
+        );
+        for status in [403, 409] {
+            assert_eq!(
+                told(status),
+                (
+                    ErrorKind::Forbidden,
+                    "the node of team app refused the agent message".into(),
+                    false
+                ),
+                "{status}"
+            );
+        }
+        assert_eq!(
+            told(404),
+            (
+                ErrorKind::NotFound,
+                "team app has no agent author that takes agent messages".into(),
+                false
+            )
+        );
+        assert_eq!(
+            told(429),
+            (
+                ErrorKind::TooMany,
+                "author took its share of agent messages from team web this hour".into(),
+                true
+            )
+        );
+        for status in [500, 502, 503] {
+            assert_eq!(
+                told(status),
+                (
+                    ErrorKind::Unavailable,
+                    "the node of team app cannot take the agent message now".into(),
+                    true
+                ),
+                "{status}"
+            );
+        }
+    }
 }

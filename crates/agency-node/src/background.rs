@@ -21,6 +21,9 @@ pub struct Schedule {
     pub replicas: Duration,
     pub push: Duration,
     pub outbox: Duration,
+    /// How often the agent messages still queued are looked at, to be told again when their wait is over
+    /// (agency#1373): each lives an hour.
+    pub agent_messages: Duration,
 }
 
 impl Default for Schedule {
@@ -29,12 +32,10 @@ impl Default for Schedule {
             replicas: Duration::from_secs(30),
             push: Duration::from_secs(30),
             outbox: Duration::from_secs(2),
+            agent_messages: Duration::from_secs(30),
         }
     }
 }
-
-/// How often the agent messages still queued are told again (agency#1373): each lives an hour.
-const RETELL_EVERY: Duration = Duration::from_secs(30);
 
 /// How often the decision record is pruned, after the pass at the start.
 const AUDIT_PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
@@ -48,7 +49,12 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     every(schedule.replicas, node.clone(), logger.clone(), replicas);
     every(schedule.push, node.clone(), logger.clone(), push);
     every(AUDIT_PRUNE_EVERY, node.clone(), logger.clone(), prune_audit);
-    every(RETELL_EVERY, node.clone(), logger.clone(), retell);
+    every(
+        schedule.agent_messages,
+        node.clone(),
+        logger.clone(),
+        retell,
+    );
     crate::conversation_reads::start(node.clone(), logger.clone());
     tokio::spawn(async move {
         loop {
