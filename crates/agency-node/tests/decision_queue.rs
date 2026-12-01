@@ -155,6 +155,22 @@ fn answer_in(
     json!({ "envelope": signed })
 }
 
+/// A decision of `kind` on `target`, with a fixed envelope id, signed by `key`.
+fn decision_with_id(
+    alice: &Running,
+    key: &AccountKey,
+    kind: agency_proto::EnvelopeKind,
+    id_byte: u8,
+    target: &str,
+) -> Value {
+    let mut input = answer_with_id(alice, key, id_byte, target, "go");
+    let mut envelope: Envelope = serde_json::from_value(input["envelope"]["body"].clone()).unwrap();
+    envelope.kind = kind;
+    let signed = Signed::sign(Kind::Envelope, envelope, key.public().device_id(), key).unwrap();
+    input["envelope"] = serde_json::to_value(signed).unwrap();
+    input
+}
+
 async fn send(alice: &Running, input: &Value) -> (u16, Value) {
     send_to(alice, ENVELOPES, input).await
 }
@@ -493,4 +509,56 @@ async fn a_team_runtime_that_is_down_holds_back_no_other_team_on_the_node() {
         "web's decision went in the same pass"
     );
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
+}
+
+/// The second decision on a request the first one answered is refused by the team's node, which keeps no record of decided requests: the
+/// request no longer waits for its decider once the runtime has taken the first answer, and `check_addressee` finds nothing waiting. The
+/// runtime itself would take a second answer, so this check is the only guard (a client may decide again after an unexpected result).
+async fn second_decision_is_refused(kind: agency_proto::EnvelopeKind, target: &str) {
+    let (alice, runtime, memory, key) = with_runtime().await;
+    memory
+        .lock()
+        .unwrap()
+        .pending
+        .push(("app#7".into(), "Merge it?".into()));
+    let first = decision_with_id(&alice, &key, kind, 0x51, target);
+    assert_eq!(send(&alice, &first).await.0, 202);
+    deliver_due(&alice.node).await.unwrap();
+    assert_eq!(state(&alice, 0x51).await, json!({ "kind": "applied" }));
+    assert_eq!(runtime.decides(), 1);
+
+    // Another envelope: its own id, the same request.
+    let second = decision_with_id(&alice, &key, kind, 0x52, target);
+    assert_eq!(send(&alice, &second).await.0, 202, "checked when applied");
+    deliver_due(&alice.node).await.unwrap();
+    let refused = state(&alice, 0x52).await;
+    assert_eq!(refused["kind"], "refused", "{refused}");
+    assert!(
+        refused["message"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("no request {target} waits")),
+        "{refused}"
+    );
+    assert_eq!(runtime.decides(), 1, "the runtime was not asked again");
+    assert_eq!(memory.lock().unwrap().applied.len(), 1);
+    assert_eq!(log_len(&alice).await, 2);
+
+    // The same envelope again is a resend of the first: still applied, not refused.
+    assert_eq!(
+        send(&alice, &first).await,
+        (200, json!({ "outcome": "applied" }))
+    );
+    assert_eq!(runtime.decides(), 1);
+    assert_eq!(log_len(&alice).await, 2);
+}
+
+#[tokio::test]
+async fn a_second_answer_to_an_answered_request_is_refused_and_asked_once() {
+    second_decision_is_refused(agency_proto::EnvelopeKind::Answer, "r-1").await;
+}
+
+#[tokio::test]
+async fn a_second_judgement_of_a_judged_item_is_refused_and_asked_once() {
+    second_decision_is_refused(agency_proto::EnvelopeKind::Judge, "app#7").await;
 }

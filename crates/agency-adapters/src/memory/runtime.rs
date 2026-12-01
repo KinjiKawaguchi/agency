@@ -500,8 +500,8 @@ impl TeamRuntime for MemoryRuntime {
             return Ok(());
         }
         let waiting = match decision.kind {
-            EnvelopeKind::Answer => &state.requests,
-            EnvelopeKind::Judge => &state.pending,
+            EnvelopeKind::Answer => &mut state.requests,
+            EnvelopeKind::Judge => &mut state.pending,
             EnvelopeKind::Prioritize => {
                 return Err(RuntimeError {
                     status: 400,
@@ -509,12 +509,15 @@ impl TeamRuntime for MemoryRuntime {
                 })
             }
         };
-        if !waiting.iter().any(|(id, _)| id == &decision.target) {
+        let Some(position) = waiting.iter().position(|(id, _)| id == &decision.target) else {
             return Err(RuntimeError {
                 status: 404,
                 message: format!("no such request: {}", decision.target),
             });
-        }
+        };
+        // An answered request no longer waits for its decider: the turn is the team's, as the reference runtime moves it, so a
+        // second decision on it finds nothing waiting (the node's addressee check is the guard, this runtime takes a second answer).
+        waiting.remove(position);
         state.applied.push(decision);
         Ok(())
     }
