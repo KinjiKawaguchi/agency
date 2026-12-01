@@ -24,7 +24,7 @@ annotation class ThreeColumnPreviews
 private fun ShowLayout(start: Int = 0, picked: String? = null, selected: Boolean = true) {
     val item = sampleItem(40)
     val snapshot = sample().let { source -> source.copy(teams = source.teams.map { team ->
-        team.copy(view = team.view.copy(requests = listOf(item.request)))
+        team.copy(view = team.view.copy(requests = listOf(item.request)), mine = listOf(item.request.id))
     }) }
     var isSelected by remember { mutableStateOf(selected) }
     var ui by remember { mutableStateOf(InboxListState(selected = if (selected) "request:acme:app:r-1" else null)) }
