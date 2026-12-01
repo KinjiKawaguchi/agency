@@ -79,3 +79,53 @@ pub fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 pub async fn status(builder: RequestBuilder) -> StatusCode {
     builder.send().await.unwrap().status()
 }
+
+/// The node's public origin, which a browser says on a post from its pages.
+pub const ORIGIN: &str = "https://agency.example.com";
+
+/// The desktop app's handoff query (and its confirmation's body) for `verifier` and `port`.
+pub fn loopback(verifier: &str, port: &str) -> String {
+    format!("{}&port={port}", query(verifier, "loopback"))
+}
+
+/// What a browser says of a post: its `Origin`, its `Sec-Fetch-Site` and the body's type; `None` leaves one out.
+pub struct Said<'a> {
+    pub origin: Option<&'a str>,
+    pub site: Option<&'a str>,
+    pub kind: Option<&'a str>,
+}
+
+/// What a browser says when the page's form is posted from the node's own page.
+pub const FROM_THE_PAGE: Said = Said {
+    origin: Some(ORIGIN),
+    site: Some("same-origin"),
+    kind: Some("application/x-www-form-urlencoded"),
+};
+
+/// A post to the handoff through Cloudflare, signed in as `email`, with what `said` says.
+pub fn post(running: &Running, body: &str, email: &str, said: &Said) -> RequestBuilder {
+    let mut builder = Client::builder()
+        .redirect(redirect::Policy::none())
+        .build()
+        .unwrap()
+        .post(format!("{}/app/handoff", running.url()))
+        .header("host", PUBLIC_HOST)
+        .header("cf-ray", "1")
+        .header("cf-access-jwt-assertion", access_token(email, |_| {}))
+        .body(body.to_owned());
+    for (name, value) in [
+        ("origin", said.origin),
+        ("sec-fetch-site", said.site),
+        ("content-type", said.kind),
+    ] {
+        if let Some(value) = value {
+            builder = builder.header(name, value);
+        }
+    }
+    builder
+}
+
+/// The page's form posted back, as a browser posts it from the node's own page.
+pub fn confirm(running: &Running, body: &str, email: &str) -> RequestBuilder {
+    post(running, body, email, &FROM_THE_PAGE)
+}

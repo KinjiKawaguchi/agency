@@ -34,6 +34,14 @@ impl FundingConfig {
             (None, None) => None,
         }
     }
+
+    /// The file the node's collector keeps this source's readings in (`usage/<id>.readings`), for the rate
+    /// of its use. A source without a collector has none: another tool keeps its usage, and its history.
+    pub fn readings_path(&self, data_dir: &Path) -> Option<PathBuf> {
+        self.collector
+            .as_ref()
+            .map(|_| data_dir.join("usage").join(format!("{}.readings", self.id)))
+    }
 }
 
 /// The program an agent session runs on a funding source.

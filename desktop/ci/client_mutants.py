@@ -1,0 +1,72 @@
+"""Prove the desktop read boundary's deciding lines in hosted native CI."""
+import os
+import pathlib
+import subprocess
+
+assert os.environ.get("CI") == "true", "Desktop tests run in GitHub CI only"
+root = pathlib.Path(__file__).resolve().parents[1]
+source = root / "crates" / "desktop-client" / "src"
+output = root / "artifacts"
+output.mkdir(exist_ok=True)
+cases = [
+    ("startup", "lib.rs", "about.check(&self.identity).require_compatible()?;", "let _ = about;",
+     "below_the_app_floor_stops_before_me_and_team_reads"),
+    ("app-api", "about.rs", "if CLIENT_API < oldest {", "if false && CLIENT_API < oldest {",
+     "an_api_floor_alone_requires_the_app_update"),
+    ("node-api", "about.rs", "if CLIENT_API > current {", "if false && CLIENT_API > current {",
+     "api_range_is_checked_before_platform_floor_and_stops_inbox_reads"),
+    ("platform-floor", "about.rs", "self.oldest_app.get(platform.name())", 'self.oldest_app.get("ios")',
+     "both_desktop_floors_are_numeric_and_only_the_matching_platform_counts"),
+    ("identity-header", "transport.rs", '.header("x-agency-client", identity.header())', "",
+     "development_http_reads_shared_fixtures_with_both_headers_on_every_request"),
+    ("api-header", "transport.rs", '.header("x-agency-client-api", CLIENT_API.to_string())', "",
+     "development_http_reads_shared_fixtures_with_both_headers_on_every_request"),
+    ("redirect", "transport.rs", ".redirect(Policy::none())", ".redirect(Policy::limited(10))",
+     "redirects_never_reach_a_second_origin"),
+    ("deadline", "transport.rs", ".timeout(self.timeout)", "",
+     "a_trickling_body_cannot_extend_the_whole_response_deadline"),
+    ("http-bound", "transport.rs", "if body.len() > MAX_RESPONSE_BYTES {", "if false {",
+     "response_limit_is_inclusive_and_an_excess_byte_is_refused"),
+    ("transport-bound", "lib.rs", "if response.body.len() > MAX_RESPONSE_BYTES {", "if false {",
+     "oversized_transport_answers_are_refused_before_json_decoding"),
+    ("development-port", "transport.rs", "(4700..=4799).contains(&port)", "port > 0",
+     "development_addresses_are_literal_loopback_and_only_the_test_ports"),
+    ("team-identity", "lib.rs", "team.check(&route)?;", "let _ = &route;",
+     "swapped_team_answers_are_refused_even_when_the_combined_membership_matches"),
+    ("mine", "inbox/mod.rs", "team.mine.contains(&request.id) && ", "",
+     "requests_rely_on_mine_and_waiting_without_guessing_unknown_permissions"),
+    ("waiting", "inbox/mod.rs", " && request.waits_for_owner()", "",
+     "requests_rely_on_mine_and_waiting_without_guessing_unknown_permissions"),
+    ("guest", "inbox/mod.rs", 'object.contains_key("guest")', "false",
+     "every_guest_field_shape_removes_owner_only_changes_before_decoding"),
+    ("required-mine", "inbox/mod.rs", "    pub mine: Vec<String>,", "    #[serde(default)]\n    pub mine: Vec<String>,",
+     "missing_arrays_missing_source_and_bad_replicas_are_not_empty_success"),
+    ("replica-error", "inbox/wire.rs", "    pub error: Option<String>,", "    #[serde(skip)]\n    pub error: Option<String>,",
+     "replica_error_keeps_its_view_kind_and_both_timestamps"),
+    ("replica-time", "inbox/mod.rs", "self.source.tried_at.is_none()", "false",
+     "missing_arrays_missing_source_and_bad_replicas_are_not_empty_success"),
+    ("unknown-source", "inbox/wire.rs", "_ => SourceKind::Unknown,", "_ => SourceKind::Local,",
+     "replica_error_keeps_its_view_kind_and_both_timestamps"),
+]
+
+
+def run_case(case):
+    name, file, deciding, replacement, test = case
+    path = source / file
+    original = path.read_text()
+    assert original.count(deciding) == 1, (name, "deciding line changed")
+    try:
+        path.write_text(original.replace(deciding, replacement))
+        result = subprocess.run(
+            ["cargo", "test", "--locked", "-p", "desktop-client", test], cwd=root,
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+        (output / f"client-mutant-{name}.txt").write_text(result.stdout)
+        assert result.returncode != 0 and f"{test} ... FAILED" in result.stdout, (name, result.stdout)
+        print(f"KILLED client {name}: {test}", flush=True)
+    finally:
+        path.write_text(original)
+
+
+for case in cases:
+    run_case(case)

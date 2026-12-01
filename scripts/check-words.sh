@@ -4,7 +4,7 @@
 # meant (人 for a participant, 稟議書 for a document) are left to review. The glossary's "Do not use" table
 # is the source of the list.
 #
-# Checked: the screens' text (web/src/i18n, and the iPhone app's wording files and localized strings) and any Japanese document (docs/*.ja.md). Comment lines are not.
+# Checked: screen text in the web, Apple and Android catalogs and any Japanese document (docs/*.ja.md). Comment lines are not.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 shopt -s nullglob
@@ -40,14 +40,14 @@ check() {
 OWNER_SCREENS='コスト|相談|プラン|セッション|ポジション|回復|あなたの番'
 OWNER_DOCS='コスト|相談|ポジション|回復|あなたの番'
 
-for file in web/src/i18n/ja/*.ts docs/*.ja.md apple/AgencyKit/Sources/AgencyModel/Wording/*.swift apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift apple/Shared/ja.lproj/*.strings; do
+for file in web/src/i18n/ja/*.ts docs/*.ja.md apple/AgencyKit/Sources/AgencyModel/Wording/*.swift apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift apple/Shared/ja.lproj/*.strings android/*/src/main/res/values-ja*/strings.xml android/*/src/main/resources/agency/*/ja.json; do
   [ -f "$file" ] && check "$file" "$JAPANESE" "a word the glossary does not allow"
   case "$file" in
     docs/*) [ -f "$file" ] && check "$file" "$OWNER_DOCS" "a word the owner dropped" ;;
     *) [ -f "$file" ] && check "$file" "$OWNER_SCREENS" "a word the owner dropped" ;;
   esac
 done
-for file in web/src/i18n/en/*.ts; do
+for file in web/src/i18n/en/*.ts android/*/src/main/res/values/strings.xml android/*/src/main/res/values-en*/strings.xml android/*/src/main/resources/agency/*/en.json; do
   [ -f "$file" ] && check "$file" "$ENGLISH" "a word the glossary does not allow"
 done
 

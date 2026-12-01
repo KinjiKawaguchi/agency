@@ -28,6 +28,7 @@
     "fundingReads",
     "history",
     "hostedMembers",
+    "loopbackSignIn",
     "members",
     "orgAims",
     "orgChart",

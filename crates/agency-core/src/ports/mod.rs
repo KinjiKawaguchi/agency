@@ -15,7 +15,7 @@ pub use keys::{RootKeys, RootSigner, SequencerKeys, UnitMark};
 pub use notices::{Journal, Notifier};
 pub use peers::{DefinitionAccess, PeerError, Peers, ViewRead};
 pub use runtime::{not_offered, TeamRuntime};
-pub use sources::{DeliveryError, DeliverySource, FundingSource, STILL_BEING_READ};
+pub use sources::{DeliveryError, DeliverySource, FundingSource, UsageReading, STILL_BEING_READ};
 pub use store::{
     AboutStore, AppliedLog, AuditStore, BoundReaderStore, ClaimStore, ClientsSeenStore,
     ConversationStore, DecisionLogStore, DeviceRequestStore, GuestStore, InviteStore, OrgStore,
