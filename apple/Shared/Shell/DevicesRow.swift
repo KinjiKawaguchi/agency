@@ -1,0 +1,45 @@
+import AgencyKit
+import AgencyModel
+import AgencyUI
+import SwiftUI
+
+/// The devices row of the settings, 署名に使うブラウザとアプリ: its title and sentence, this phone and the others with the app's own state (that this device's key was
+/// replaced after its own removal, or why there is no key), and the way to make this device's key again.
+struct DevicesRow: View {
+    let model: ShellModel
+    let session: NativeSession
+    @State private var confirmsReset = false
+
+    var body: some View {
+        DevicesPane(
+            store: session.devices, pairing: session.pairing, notice: notice,
+            noticeIsFailure: !(model.hasRenewedKeyAfterRemoval && session.keyProblem == nil), pushDelivery: session.pushDelivery,
+            keyUnusable: session.keyUnusable.map { KeyUnusableSupport(problem: $0, onTryAgain: model.retryKey, onMakeNew: model.resetKey) },
+            header: { SettingsHead(.devices) },
+            footer: { resetKey }
+        )
+        .confirmationDialog(Ja.Device.reset, isPresented: $confirmsReset, titleVisibility: .visible) {
+            Button(Ja.Device.resetConfirm, role: .destructive, action: model.resetKey)
+        } message: {
+            Text(Ja.Key.resetExplain(.platform))
+        }
+    }
+
+    /// The key of this device can be made again from here.
+    private var resetKey: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button(Ja.Device.reset, role: .destructive) { confirmsReset = true }
+            Text(Ja.Key.resetExplain(.platform)).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Something to say above the devices: that this device's key was replaced after its own removal and is not added yet, or why there is
+    /// no key (which, after a removal, is that the new key could not be made).
+    private var notice: String? {
+        if model.hasRenewedKeyAfterRemoval {
+            return session.keyProblem.map { _ in Ja.Devices.Remove.keyNotMade(Ja.Key.noKey(.platform)) } ?? Ja.Devices.Remove.thisDeviceRemoved
+        }
+        // A stored key that cannot be used is said by its own card, above.
+        return session.keyProblem.map { _ in Ja.Key.noKey(.platform) }
+    }
+}

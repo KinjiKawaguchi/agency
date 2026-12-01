@@ -18,7 +18,11 @@ public final class ShellRouter {
         }
     }
 
-    /// What the node says the viewer is: a member it hosts has the desk and the devices only.
+    /// The settings, when they are open: the row that is open in them. The devices are the row 署名に使うブラウザとアプリ, which a banner or a tapped notification
+    /// opens.
+    public var settings: SettingsOpen?
+
+    /// What the node says the viewer is: a member it hosts has the desk only.
     public var standing: Standing {
         didSet { settleStanding() }
     }
@@ -43,10 +47,22 @@ public final class ShellRouter {
         self.standing = standing
     }
 
-    /// The kinds of news the open screen shows by itself, so they make no banner: the devices screen lists a
+    /// The kinds of news the open screen shows by itself, so they make no banner: the devices row of the settings lists a
     /// device that asks to be added.
     public var suppressedNewsKinds: Set<EventKind> {
-        tab == .devices ? [.device] : []
+        settings?.row == .devices ? [.device] : []
+    }
+
+    /// The settings are open on the list. Going to them ends a tapped reply that waits for the standing, as going to a screen does.
+    public func openSettings() {
+        endWaitingTap()
+        settings = settings ?? SettingsOpen()
+    }
+
+    /// The settings are open on one row (a banner or a tapped notification leads there).
+    public func openSettings(row: SettingsRow) {
+        endWaitingTap()
+        settings = SettingsOpen(row: row)
     }
 
     /// The desk, on one team (a link on the heading of a team of the chart).
@@ -81,7 +97,7 @@ public final class ShellRouter {
             organizationPage = .people
             tab = .organization
         case .devices:
-            tab = .devices
+            openSettings(row: .devices)
         }
     }
 
@@ -92,7 +108,7 @@ public final class ShellRouter {
             tab = .desk
             openItemID = DeskItem.key(org: request.org, team: request.team, request: request.request)
         case .devices:
-            tab = .devices
+            openSettings(row: .devices)
         case .decision, .recovery, .root, .teamNode:
             tab = .desk
         case .reply(let org, let team, let talkWith):

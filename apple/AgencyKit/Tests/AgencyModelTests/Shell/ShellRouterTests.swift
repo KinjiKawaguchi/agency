@@ -71,7 +71,6 @@ struct ShellRouterTests {
     @Test("a viewer who does not have the organization screen is taken to the desk by a reply, and nothing is kept to open later")
     func replyForAGuest() throws {
         let router = ShellRouter(standing: .guest(GuestRef(member: nil, org: nil)))
-        router.tab = .devices
         router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
         #expect(router.tab == .desk && router.openConversation == nil)
         router.standing = .member
@@ -100,23 +99,13 @@ struct ShellRouterTests {
         #expect(router.tab == .desk && router.openConversation == nil)
     }
 
-    @Test("a reply tapped before the node has answered takes a viewer who turns out to be a guest to the desk, from any screen they are on")
-    func replyBeforeStandingForAGuestOnDevices() throws {
-        let router = ShellRouter(standing: .loading)
-        router.tab = .devices
-        router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
-        #expect(router.tab == .devices, "the tap waits: the screen the viewer is on stays until the node answers")
-        router.standing = .guest(GuestRef(member: "erin", org: "acme"))
-        #expect(router.tab == .desk && router.openConversation == nil)
-    }
-
     @Test("a tab chosen while a reply waits for the node ends the wait: a late answer neither moves the app nor opens the conversation")
     func tabChosenWhileWaiting() throws {
         let router = ShellRouter(standing: .loading)
         router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
-        router.tab = .devices
+        router.tab = .desk
         router.standing = .member
-        #expect(router.tab == .devices, "the viewer's own choice is not taken back")
+        #expect(router.tab == .desk, "the viewer's own choice is not taken back")
         #expect(router.openConversation == nil, "a conversation is not kept for a screen that will not be opened")
     }
 
@@ -136,7 +125,7 @@ struct ShellRouterTests {
         router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
         router.open(banner(.device, .devices))
         router.standing = .member
-        #expect(router.tab == .devices && router.openConversation == nil)
+        #expect(router.tab == .desk && router.settings?.row == .devices && router.openConversation == nil)
     }
 
     @Test("a screen the viewer turns out not to have is left for the desk when the node says what the viewer is")
@@ -168,7 +157,7 @@ struct ShellRouterTests {
     func decisionBanner() {
         let router = ShellRouter(standing: .member)
         router.openItemID = "acme:app:r-1"
-        router.tab = .devices
+        router.tab = .results
         router.open(banner(.decision, .desk(itemID: nil)))
         #expect(router.tab == .desk)
         #expect(router.openItemID == nil)
@@ -183,11 +172,12 @@ struct ShellRouterTests {
         #expect(router.organizationPage == .people)
     }
 
-    @Test("a banner for a device opens the devices screen")
+    @Test("a banner for a device opens the devices row of the settings, over whatever screen is open")
     func deviceBanner() {
         let router = ShellRouter(standing: .member)
+        router.tab = .results
         router.open(banner(.device, .devices))
-        #expect(router.tab == .devices)
+        #expect(router.tab == .results && router.settings == SettingsOpen(row: .devices))
     }
 
     @Test("a tapped notification for a request opens it; for a device, the devices screen; for a decision, the desk")
@@ -197,18 +187,27 @@ struct ShellRouterTests {
         #expect(router.tab == .desk)
         #expect(router.openItemID == "acme:app:r-7")
         router.open(try link(["type": "device"]))
-        #expect(router.tab == .devices)
+        #expect(router.settings == SettingsOpen(row: .devices), "the devices are a row of the settings")
         router.tab = .results
         router.open(try link(["type": "decision", "org": "acme", "team": "app", "id": "dc-1"]))
         #expect(router.tab == .desk)
     }
 
-    @Test("only the devices screen shows a device that asks by itself, so only there it makes no banner")
+    @Test("only the devices row of the settings shows a device that asks by itself, so only there it makes no banner")
     func suppressed() {
         let router = ShellRouter(standing: .member)
+        #expect(router.suppressedNewsKinds.isEmpty)
+        router.openSettings()
+        #expect(router.suppressedNewsKinds.isEmpty, "the list of the settings does not show it")
+        router.openSettings(row: .confirm)
+        #expect(router.suppressedNewsKinds.isEmpty)
+        router.openSettings(row: .devices)
+        #expect(router.suppressedNewsKinds == [.device])
+        router.settings = nil
+        #expect(router.suppressedNewsKinds.isEmpty)
         for tab in AppTab.allCases {
             router.tab = tab
-            #expect(router.suppressedNewsKinds == (tab == .devices ? [.device] : []), "\(tab)")
+            #expect(router.suppressedNewsKinds.isEmpty, "\(tab)")
         }
     }
 
@@ -257,7 +256,6 @@ struct ShellRouterTests {
     @Test("a viewer who does not have the results is taken to the desk by a link to them, and no org is kept for the day they have them")
     func resultsForAGuest() {
         let router = ShellRouter(standing: .guest(GuestRef(member: "erin", org: "acme")))
-        router.tab = .devices
         router.openResults(of: "acme")
         #expect(router.tab == .desk && router.resultsOrg == nil)
         router.standing = .member

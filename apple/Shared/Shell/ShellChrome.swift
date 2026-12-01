@@ -84,15 +84,10 @@ extension ShellChrome {
                 onSwitchHomeNode: model.switchHomeNode(to:),
                 onStopPush: model.stopPush(at:),
                 onChangeHomeNode: model.leave,
-                onResetKey: model.resetKey,
-                onOpenDevices: openDevices
+                devicesRow: AnyView(DevicesRow(model: model, session: session)),
+                open: Binding(get: { model.router.settings ?? SettingsOpen() }, set: { model.router.settings = $0 })
             )
         }
-    }
-
-    private func openDevices() {
-        model.showsSettings = false
-        model.router.tab = .devices
     }
 }
 
