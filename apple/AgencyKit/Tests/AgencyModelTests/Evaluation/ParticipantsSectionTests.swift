@@ -77,9 +77,9 @@ struct ParticipantsSectionTests {
     @Test("the words are the web's")
     func words() {
         #expect(Ja.Evaluation.Participants.title == "メンバー")
-        #expect(Ja.Evaluation.Participants.timeNote.contains("重なったセッションは 1 回として数えます"))
+        #expect(Ja.Evaluation.Participants.timeNote.contains("重なった時間は 1 回として数えます"))
         #expect(Ja.Evaluation.Participants.timeNote.contains("下限"))
-        #expect(Ja.Evaluation.Participants.noSession == "この期間に生きていたセッションはありません。")
+        #expect(Ja.Evaluation.Participants.noSession == "この期間に動いていたエージェントはありません。")
         #expect(Ja.Evaluation.Participants.perPullRequest == "マージしたプルリクエスト 1 件あたりの費用")
     }
 }
