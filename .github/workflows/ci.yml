@@ -175,6 +175,10 @@ jobs:
           shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/sbom-fakes/*
           scripts/test/sbom-and-checksums.sh
           scripts/test/release-workflow.sh
+      - name: Test the start-up gate and the alignment check of the Android release, against stand-ins for adb and the ELF tools
+        run: |
+          shellcheck -x android/release/*.sh android/release/test/run.sh android/release/test/fakes/*
+          android/release/test/run.sh
       - name: Test the deploy script, against stand-ins for launchctl and curl
         run: scripts/test/deploy-macos.sh
       - name: Test the macOS release script and the packaging, against stand-ins for gh, cargo, and npm

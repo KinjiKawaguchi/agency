@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Tests android/release/emulator-gate.sh and check-alignment.sh against stand-ins for adb, the emulator and the ELF tools.
+# Each way a release can fail to start has a case that must fail the gate, so removing the line that looks for it fails here.
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+gate="$PWD/android/release/emulator-gate.sh"
+alignment="$PWD/android/release/check-alignment.sh"
+fakes="$PWD/android/release/test/fakes"
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+failures=0
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+expect() { [ "$2" = "$3" ] || fail "$1: got '$2', wanted '$3'"; }
+mentions() { case "$3" in *"$2"*) ;; *) fail "$1: the output does not say '$2': $3" ;; esac; }
+
+# A stand-in SDK with the paths the gate uses.
+sdk="$work/sdk"
+mkdir -p "$sdk/platform-tools" "$sdk/emulator" "$sdk/cmdline-tools/latest/bin"
+cp "$fakes/adb" "$sdk/platform-tools/adb"
+cp "$fakes/emulator" "$sdk/emulator/emulator"
+cp "$fakes/avdmanager" "$sdk/cmdline-tools/latest/bin/avdmanager"
+apk="$work/app-release.apk"
+: > "$apk"
+
+# gate <mode> [KEY=value...]: sets status and output, and leaves the gate's output directory in $work/out.
+gate_run() {
+  local mode="$1"
+  shift
+  rm -rf "$work/out" "$work/state"
+  mkdir -p "$work/state"
+  set +e
+  output="$(env ANDROID_HOME="$sdk" FAKE_MODE="$mode" FAKE_STATE="$work/state" GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted \
+    RUNNER_OS=Linux GATE_KVM_DEVICE=/dev/null GATE_SETTLE_SECONDS=0 GATE_POLL_SECONDS=0 GATE_BOOT_TRIES=3 "$@" \
+    "$gate" "$apk" io.github.kinjikawaguchi.agency "$work/out" 2>&1)"
+  status=$?
+  set -e
+}
+
+gate_run ok
+expect "a healthy release passes" "$status" 0
+expect "and starts the app twice" "$(cat "$work/state/starts")" 2
+mentions "it says both starts were fine" "start 2 of 2: ok" "$(cat "$work/out/result.txt")"
+[ -f "$work/out/screens/start-2.png" ] || fail "it keeps a screenshot of each start"
+
+fails() { # fails <mode> <what the output must say>
+  gate_run "$1"
+  expect "mode $1 fails the gate" "$status" 1
+  mentions "mode $1" "$2" "$output"
+}
+fails installfail "did not install"
+fails nolauncher "no launcher activity"
+fails notok "did not report as started"
+fails notok-second "start 2 of 2: the activity did not report as started"
+fails warm "was not a cold start"
+fails crash "crash, an ANR or a native fault"
+fails crash-second "start 2 of 2: the log has a crash"
+fails anr "crash, an ANR or a native fault"
+fails native "crash, an ANR or a native fault"
+fails dead "process is gone"
+fails dead-second "start 2 of 2: the app's process is gone"
+fails notfront "not in front"
+fails notext "shows no text"
+fails othertext "shows no text"
+fails page4k "expected 16384-byte pages"
+fails noboot "did not boot"
+
+gate_run ok GATE_KVM_DEVICE=/nonexistent
+expect "no KVM fails the gate" "$status" 1
+mentions "no KVM" "KVM is required" "$output"
+gate_run ok RUNNER_ENVIRONMENT=self-hosted
+expect "a runner that is not hosted fails the gate" "$status" 1
+gate_run ok RUNNER_OS=macOS
+expect "a runner that is not Linux fails the gate" "$status" 1
+set +e
+bad="$(ANDROID_HOME="$sdk" "$gate" "$apk" 'x;rm' "$work/out" 2>&1)"
+bad_status=$?
+set -e
+expect "an application id with a ; is refused" "$bad_status" 2
+mentions "bad application id" "not an application id" "$bad"
+expect "the gate names its emulator image" "$("$gate" --system-image)" 'system-images;android-35;google_apis_ps16k;x86_64'
+
+# The alignment check, on an APK with one library.
+python3 -I - "$work/lib.apk" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], 'w') as z:
+    z.writestr('lib/arm64-v8a/libx.so', b'\x7fELF')
+    z.writestr('classes.dex', b'dex')
+PY
+python3 -I - "$work/nolib.apk" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], 'w') as z:
+    z.writestr('classes.dex', b'dex')
+PY
+python3 -I - "$work/notso.apk" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], 'w') as z:
+    z.writestr('lib/arm64-v8a/README.txt', b'no library')
+PY
+align_run() { # align_run <apk> [KEY=value...]
+  local file="$1"
+  shift
+  set +e
+  output="$(env ANDROID_HOME="$sdk" ZIPALIGN="$fakes/zipalign" READELF="$fakes/readelf" "$@" "$alignment" "$file" 2>&1)"
+  status=$?
+  set -e
+}
+align_run "$work/lib.apk"
+expect "libraries aligned to 16 KB pass" "$status" 0
+align_run "$work/lib.apk" FAKE_ALIGN=0x1000
+expect "a segment aligned to 4 KB fails" "$status" 1
+mentions "4 KB segment" "less than 16384" "$output"
+align_run "$work/lib.apk" FAKE_ALIGN=0x10000
+expect "a segment aligned to 64 KB passes" "$status" 0
+align_run "$work/lib.apk" FAKE_ZIPALIGN=bad
+expect "a ZIP that does not store the libraries at 16 KB offsets fails" "$status" 1
+mentions "zipalign" "zipalign" "$output"
+align_run "$work/lib.apk" FAKE_ALIGN=none
+expect "a library with no LOAD segment fails" "$status" 1
+align_run "$work/nolib.apk"
+expect "an APK with no native library fails" "$status" 1
+align_run "$work/notso.apk"
+expect "an APK with a lib folder and no .so file fails" "$status" 1
+
+[ "$failures" -eq 0 ] || { echo "$failures failed" >&2; exit 1; }
+echo "android release scripts: ok"

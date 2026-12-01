@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Stands in for adb in android/release/test/run.sh. FAKE_MODE says how the app behaves; FAKE_STATE is a directory.
+# The start counter lets a mode break the second start only.
+set -u
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -P | -s) shift 2 ;;
+    *) break ;;
+  esac
+done
+app="${FAKE_APP_ID:-io.github.kinjikawaguchi.agency}"
+mode="${FAKE_MODE:-ok}"
+starts() { cat "$FAKE_STATE/starts" 2> /dev/null || echo 0; }
+echo "$*" >> "$FAKE_STATE/calls"
+case "$1" in
+  start-server | connect | kill-server) exit 0 ;;
+  install) [ "$mode" = installfail ] && { echo "INSTALL_FAILED"; exit 1; }; exit 0 ;;
+  logcat)
+    [ "$2" = -c ] && exit 0
+    case "$mode:$(starts)" in
+      crash:* | crash-second:2) echo "E/AndroidRuntime( 100): FATAL EXCEPTION: main" ;;
+      anr:*) echo "E/ActivityManager(  90): ANR in $app" ;;
+      native:*) echo "F/libc    ( 100): Fatal signal 11 (SIGSEGV)" ;;
+    esac
+    exit 0 ;;
+  exec-out) printf 'PNG'; exit 0 ;;
+  shell)
+    shift
+    case "$1 $2" in
+      "getprop sys.boot_completed") [ "$mode" = noboot ] && echo 0 || echo 1 ;;
+      "getconf PAGE_SIZE") [ "$mode" = page4k ] && echo 4096 || echo 16384 ;;
+      "cmd package") if [ "$mode" = nolauncher ]; then echo "No activity found"; else printf 'priority=0 preferredOrder=0\n%s/.MainActivity\n' "$app"; fi ;;
+      "am force-stop") rm -f "$FAKE_STATE/running" ;;
+      "am start") n=$(( $(starts) + 1 )); echo "$n" > "$FAKE_STATE/starts"
+        case "$mode:$n" in
+          notok:* | notok-second:2) printf 'Error type 3\nError: Activity class does not exist.\n' ;;
+          *) state=COLD; { [ -e "$FAKE_STATE/running" ] || [ "$mode" = warm ]; } && state=WARM
+             touch "$FAKE_STATE/running"
+             printf 'Starting: Intent\nStatus: ok\nLaunchState: %s\nActivity: %s/.MainActivity\n' "$state" "$app" ;;
+        esac ;;
+      "pidof $app") case "$mode:$(starts)" in dead:* | dead-second:2) ;; *) echo 1234 ;; esac ;;
+      "dumpsys activity") if [ "$mode" = notfront ]; then echo "  topResumedActivity=ActivityRecord{1 u0 com.android.launcher3/.Launcher t1}"
+        else echo "  topResumedActivity=ActivityRecord{1 u0 $app/.MainActivity t5}"; fi ;;
+      "uiautomator dump") ;;
+      "cat /sdcard/ui.xml")
+        case "$mode" in
+          notext) printf '<node text="" resource-id="" package="%s" />\n' "$app" ;;
+          othertext) printf '<node text="Home" resource-id="" package="com.android.launcher3" />\n' ;;
+          *) printf '<node text="Node address" resource-id="" class="android.widget.EditText" package="%s" />\n' "$app" ;;
+        esac ;;
+    esac
+    exit 0 ;;
+esac
+exit 0
