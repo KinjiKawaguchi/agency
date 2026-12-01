@@ -8,10 +8,16 @@ const keys = [
   'applied.label', 'applied.clear', 'applied.none', 'card.hitFirst', 'card.hitDocument', 'card.hitOption',
   'card.signOnRoot', 'loading', 'empty.title', 'empty.text', 'noMatch.title', 'noMatch.text', 'noMatch.clear',
   'failed.title', 'failed.retry', 'bar.close',
+  'detail.back', 'detail.onlyThisTeam', 'card.othersLineUnnamed', 'box.options', 'box.recommended',
+  'box.replyLabel', 'box.decide', 'box.reply', 'box.comment', 'box.needOption',
+  'thread.label', 'thread.you', 'thread.jumpToFirst', 'thread.foldOlder',
 ]
 const templates = {
   summary: ['{requests}', '{waiting}'], 'filters.orgAll': ['{org}'], 'applied.query': ['{words}'],
   'applied.drop': ['{what}'], 'applied.results': ['{shown}', '{all}'], 'card.from': ['{name}'], 'card.hit': ['{who}'],
+  'detail.from': ['{name}', '{when}'], 'box.commentLabel': ['{from}'],
+  'box.decideWith': ['{option}'], 'box.replyWith': ['{option}'],
+  'thread.showOlder': ['{count}'], 'thread.chose': ['{choice}'], 'thread.readDocument': ['{characters}'],
 }
 const lookup = (root, path) => path.split('.').reduce((object, key) => object[key], root)
 for (const locale of ['en', 'ja']) {
@@ -26,11 +32,13 @@ for (const locale of ['en', 'ja']) {
   })
   const entries = [
     ...rootWords,
+    ['paper.noteLabelOpen', desk.match(/noteLabelOpen: '([^']+)'/)?.[1]],
     ...keys.map(key => [key, lookup(inbox, key)]),
     ...Object.entries(templates).map(([key, args]) => [key, lookup(inbox, key)(...args)]),
     ...['posts', 'newReplies', 'waiting'].flatMap(key => [
       [`card.${key}.one`, inbox.card[key](1)], [`card.${key}.many`, inbox.card[key]('{count}')],
     ]),
+    ['detail.blocked.one', inbox.detail.blocked(1)], ['detail.blocked.many', inbox.detail.blocked('{count}')],
     ['replica.staleCopy', app.replica.staleCopy('{when}', '{reason}')],
     ['replica.neverRead', app.replica.neverRead('{reason}')],
   ]

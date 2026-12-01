@@ -1,8 +1,6 @@
 package agency.android.inbox
 
 import agency.android.client.inbox.*
-import agency.android.client.text.*
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -61,7 +59,7 @@ private fun InboxRows(
     val wide = LocalConfiguration.current.screenWidthDp >= 720
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         snapshot.teams.filter { it.source.error != null || it.source.knownKind == SnapshotSourceKind.UNKNOWN }.forEach { team ->
-            item(key = "source:${team.view.org}:${team.view.team}") { ReplicaNotice(team, words, onRetry) }
+            item(key = "source:${team.view.org}:${team.view.team}") { InboxSourceNotice(team.source, team.view.label, words, onRetry) }
         }
         if (groups.isEmpty()) item(key = "empty") {
             InboxEmpty(words, ui.conditions.narrowed) { onChange(ui.copy(conditions = InboxConditions())) }
@@ -85,21 +83,4 @@ internal val InboxGroup.wordKey: String get() = when (this) {
     InboxGroup.DECISIONS -> "kinds.decision"
     InboxGroup.QUESTIONS -> "kinds.question"
     InboxGroup.SIGNATURES -> "kinds.sign"
-}
-
-@Composable
-private fun ReplicaNotice(team: TeamSnapshot, words: InboxWords, onRetry: () -> Unit) {
-    val source = team.source
-    val error = source.error
-    val fetchedAt = source.fetchedAt
-    val message = if (error == null) words.text("failed.title") else if (fetchedAt == null)
-        words.text("replica.neverRead", "reason" to shownText(error)) else
-        words.text("replica.staleCopy", "when" to shownLabel(fetchedAt), "reason" to shownText(error))
-    OutlinedCard(border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)) {
-        Column(Modifier.padding(12.dp)) {
-            Text(shownLabel(team.view.label), style = MaterialTheme.typography.labelLarge)
-            Text(message, style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onRetry) { Text(words.text("failed.retry")) }
-        }
-    }
 }

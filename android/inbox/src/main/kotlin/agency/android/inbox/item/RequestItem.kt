@@ -1,0 +1,63 @@
+package agency.android.inbox.item
+
+import agency.android.client.inbox.*
+import agency.android.client.text.*
+import agency.android.inbox.InboxWords
+
+/** The node's request and addressing data, before any display substitutions. */
+data class RequestItem(
+    val key: RequestKey, val request: Request, val orgLabel: String, val teamLabel: String,
+    val people: List<Person>, val viewer: String?, val isMine: Boolean, val source: SnapshotSource,
+) {
+    val author: String get() = name(request.from)
+    val waiting: Int get() = people.count { it.id in request.blocks }
+    val canAnswer: Boolean get() = isMine && request.isOwnerTurn && request.isKnownKind &&
+        request.answerWith.kind in setOf("answer", "judge") && request.answerWith.target.isNotBlank()
+    fun name(id: String): String = shownLabel(people.firstOrNull { it.id == id }?.label ?: id)
+}
+
+fun InboxSnapshot.requestItem(key: RequestKey): RequestItem? {
+    val team = teams.firstOrNull { it.view.org == key.org && it.view.team == key.team } ?: return null
+    val request = team.view.requests.firstOrNull { it.id == key.request } ?: return null
+    val org = me.orgs.firstOrNull { it.id == key.org } ?: return null
+    return RequestItem(key, request, org.label, team.view.label, team.view.people, team.viewer, request.id in team.mine, team.source)
+}
+
+/** Drafts are keyed so moving to another request cannot carry a choice or comment with it. */
+data class ItemDraft(val key: RequestKey, val choice: String? = null, val text: String = "") {
+    fun forItem(item: RequestItem): ItemDraft = if (key == item.key) this else ItemDraft(item.key)
+}
+
+/** An action for the host to confirm; this screen neither signs nor sends it. */
+data class ItemResponse(val key: RequestKey, val answerWith: AnswerWith, val choice: String?, val text: String)
+
+fun RequestItem.response(draft: ItemDraft, commentOnly: Boolean = false): ItemResponse? {
+    if (!canAnswer || draft.key != key) return null
+    val choice = request.options.firstOrNull { it.key == draft.choice }
+    val hasText = draft.text.isNotBlank()
+    val ready = when {
+        commentOnly -> request.kind != "question" && request.options.isNotEmpty() && hasText
+        request.kind == "question" -> choice != null || hasText
+        request.options.isNotEmpty() -> choice != null
+        else -> hasText
+    }
+    if (!ready) return null
+    return ItemResponse(key, request.answerWith, if (commentOnly) null else choice?.key, draft.text)
+}
+
+internal data class FeedPost(val id: Int, val author: String, val at: String, val text: String, val choice: String? = null)
+
+internal class PostFeed(item: RequestItem, expanded: Boolean, words: InboxWords) {
+    val first = FeedPost(0, item.author, item.request.createdAt, shownText(item.request.context))
+    private val replies = item.request.thread.orEmpty().mapIndexed { index, post ->
+        val own = post.by != null && post.from == item.viewer
+        val author = if (own) words.text("thread.you") else item.name(post.from)
+        val choice = post.choice?.let { key -> item.request.options.firstOrNull { it.key == key }?.text ?: key }
+        FeedPost(index + 1, author, post.at, shownText(post.text), choice?.let(::shownLabel))
+    }.asReversed()
+    val shown = if (expanded) replies else replies.take(6)
+    val hidden = replies.size - shown.size
+    val hasOlder = replies.size > 6
+    // Header and decide box, then the jump and fold controls around a long feed.
+    val firstIndex = 2 + shown.size + if (hasOlder) 2 else 0
+}

@@ -12,7 +12,7 @@ import kotlinx.serialization.json.*
 @Preview(name = "phone-dark", widthDp = 390, heightDp = 844, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_YES)
 annotation class PhonePreviews
 
-private fun sample(replica: Boolean = false): InboxSnapshot {
+internal fun sample(replica: Boolean = false): InboxSnapshot {
     val json = Json { ignoreUnknownKeys = true }
     val me = json.parseToJsonElement(EmbeddedInboxFixtures.me).jsonObject
     val changes = json.parseToJsonElement(EmbeddedInboxFixtures.me_root_changes).jsonObject
