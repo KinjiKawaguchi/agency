@@ -67,6 +67,7 @@ export const inbox = {
     replyWith: (option: string) => `Reply with “${option}”`,
     comment: 'Send a comment',
     needOption: 'To decide, choose an option.',
+    overLimit: (most: string, over: string) => `A comment is at most ${most} characters. It is over by ${over}.`,
     keys: 'Choose an option with a number key, and send with ⌘ + Enter.',
   },
   bar: {
