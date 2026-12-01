@@ -26,6 +26,7 @@ case "$app_id" in
 esac
 
 settle_seconds="${GATE_SETTLE_SECONDS:-20}"
+boot_settle_seconds="${GATE_BOOT_SETTLE_SECONDS:-60}"
 boot_tries="${GATE_BOOT_TRIES:-90}"
 poll_seconds="${GATE_POLL_SECONDS:-2}"
 kvm_device="${GATE_KVM_DEVICE:-/dev/kvm}"
@@ -96,6 +97,8 @@ boot() {
     sleep "$poll_seconds"
   done
   [[ "$booted" == true ]] || fail "the emulator did not boot within the deadline"
+  # sys.boot_completed comes before the system has stopped its own start-up work (package scans, Settings indexing), which can crash the system or leave a start unmeasured.
+  sleep "$boot_settle_seconds"
 }
 
 boot
@@ -107,13 +110,16 @@ device install -r "$apk" > "$output/logs/install.log" 2>&1 || fail "the release 
 component="$(device shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$app_id" | tr -d '\r' | tail -n 1)"
 [[ "$component" == "$app_id"/* ]] || fail "the app has no launcher activity (resolved: '$component')"
 
+previous_pid=""
 for start in $(seq 1 "$starts"); do
   label="start $start of $starts"
   device shell am force-stop "$app_id" > /dev/null
+  [[ -z "$(device shell pidof "$app_id" | tr -d '\r')" ]] || fail "$label: the app is still running after force-stop, so the start would not be a cold start"
   device logcat -b all -c || fail "$label: the log could not be cleared"
   device shell am start -W -n "$component" > "$output/logs/am-start-$start.log" 2>&1 || fail "$label: am start failed (see logs/am-start-$start.log)"
   grep -q '^Status: ok' "$output/logs/am-start-$start.log" || fail "$label: the activity did not report as started (see logs/am-start-$start.log)"
-  grep -q '^LaunchState: COLD' "$output/logs/am-start-$start.log" || fail "$label: the start was not a cold start (see logs/am-start-$start.log)"
+  # The process was absent before the start (checked above) and is present after it (checked below). am can report UNKNOWN when it could not time the launch, but never COLD for a launch of a live process.
+  grep -Eq '^LaunchState: (COLD|UNKNOWN)' "$output/logs/am-start-$start.log" || fail "$label: the start was not a cold start (see logs/am-start-$start.log)"
   sleep "$settle_seconds"
   # The fault check below reads this log, so a log that was not collected is a failed gate, not a clean one.
   device logcat -d -b all -v brief > "$output/logs/logcat-$start.log" 2>&1 || fail "$label: the log could not be collected (see logs/logcat-$start.log)"
@@ -126,7 +132,10 @@ for start in $(seq 1 "$starts"); do
     fi
     fail "$label: the log has a crash, an ANR or a native fault: $first_fault"
   fi
-  [[ -n "$(device shell pidof "$app_id" | tr -d '\r')" ]] || fail "$label: the app's process is gone after $settle_seconds seconds"
+  pid="$(device shell pidof "$app_id" | tr -d '\r')"
+  [[ -n "$pid" ]] || fail "$label: the app's process is gone after $settle_seconds seconds"
+  [[ "$pid" != "$previous_pid" ]] || fail "$label: the app has the same process ($pid) as the start before, so it was not started again"
+  previous_pid="$pid"
   device shell dumpsys activity activities > "$output/logs/activities-$start.log" 2>&1 || fail "$label: the activity list could not be read (see logs/activities-$start.log)"
   grep -i 'ResumedActivity' "$output/logs/activities-$start.log" | grep -qF "$app_id" || fail "$label: the app's activity is not in front"
   # The dump is written to a file on the device; remove the last start's file so a failed dump cannot be read as this start's.

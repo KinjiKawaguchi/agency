@@ -31,7 +31,7 @@ gate_run() {
   mkdir -p "$work/state"
   set +e
   output="$(env ANDROID_HOME="$sdk" FAKE_MODE="$mode" FAKE_STATE="$work/state" GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted \
-    RUNNER_OS=Linux GATE_KVM_DEVICE=/dev/null GATE_SETTLE_SECONDS=0 GATE_POLL_SECONDS=0 GATE_BOOT_TRIES=3 "$@" \
+    RUNNER_OS=Linux GATE_KVM_DEVICE=/dev/null GATE_SETTLE_SECONDS=0 GATE_BOOT_SETTLE_SECONDS=0 GATE_POLL_SECONDS=0 GATE_BOOT_TRIES=3 "$@" \
     "$gate" "$apk" io.github.kinjikawaguchi.agency "$work/out" 2>&1)"
   status=$?
   set -e
@@ -40,6 +40,9 @@ gate_run() {
 gate_run ok
 expect "a healthy release passes" "$status" 0
 expect "and starts the app twice" "$(cat "$work/state/starts")" 2
+gate_run unknownlaunch
+expect "a launch am could not time still passes when the process was absent before and present after" "$status" 0
+gate_run ok
 [ ! -e "$work/state/partial-clear" ] || fail "each start clears every log buffer, not only the default ones"
 mentions "it says both starts were fine" "start 2 of 2: ok" "$(cat "$work/out/result.txt")"
 [ -f "$work/out/screens/start-2.png" ] || fail "it keeps a screenshot of each start"
@@ -54,6 +57,8 @@ fails nolauncher "no launcher activity"
 fails notok "did not report as started"
 fails notok-second "start 2 of 2: the activity did not report as started"
 fails warm "was not a cold start"
+fails stuck "still running after force-stop"
+fails samepid "start 2 of 2: the app has the same process"
 fails crash "crash, an ANR or a native fault"
 fails crash-second "start 2 of 2: the log has a crash"
 fails anr "crash, an ANR or a native fault"
