@@ -24,8 +24,8 @@ That crate's source metadata also records a dirty publishing tree, so the publis
 The lockfile records the official source's transitive Git dependencies as well as registry dependencies.
 The Linux constraint `libc =0.2.182` retains the `ENOATTR` alias used by the archive dependency (`zed-async-tar` through `xattr 0.2.3`).
 
-Production may proceed on this official Git baseline. The app's Client API reads, startup compatibility notice and production inbox are separate changes; this executable remains the disposable UI harness.
-Creating signing adapters requires protocol review of the device-key design.
+Production may proceed on this official Git baseline under the [current dependency policy](../docs/desktop-components.md#build-on-the-existing-controls). The app's Client API reads, startup compatibility notice and production inbox are separate changes; this executable remains the disposable UI harness.
+Signing adapters follow the reviewed [device-key design](../docs/desktop-signing.md) and still need provider qualification; read-only UI work can proceed.
 
 ### Upgrading the pins
 

@@ -74,11 +74,12 @@ The repository makes more than one artifact. The node is its main one, and its t
 |---|---|---|---|
 | The node, with the protocol and the web client | `vX.Y.Z` | `Cargo.toml`, the web client's `package.json` and `package-lock.json` | `CHANGELOG.md` |
 | The Apple apps: iPhone and Mac, one version | `apple-vX.Y.Z` | `MARKETING_VERSION` in `apple/project.yml` | `apple/CHANGELOG.md` |
-| An Android app (later) | `android-vX.Y.Z` | | |
+| The Android app | `android-vX.Y.Z` | `android/version.txt` | `android/CHANGELOG.md` |
+| The desktop app for Windows and Linux | `desktop-vX.Y.Z` | `[workspace.package] version` in `desktop/Cargo.toml` (and the workspace crates' entries in `desktop/Cargo.lock`) | `desktop/CHANGELOG.md` |
 
 The `scrum-harness` repository has one artifact, so its tags are plain `vX.Y.Z`.
 
-Each artifact is versioned from the commits that touch its own files. A commit that touches the node and the Apple apps (a change to a type that both use, for example) is in both changelogs. The `apple/` folder is left out of the node's releases, so a change to the apps alone does not call for a node release.
+Each artifact is versioned from the commits that touch its own files. A commit that touches the node and the Apple apps (a change to a type that both use, for example) is in both changelogs. The `apple/`, `android/` and `desktop/` folders are left out of the node's releases, so a change to the apps alone does not call for a node release.
 
 ## The Apple apps
 
@@ -95,6 +96,12 @@ apple/scripts/testflight.sh
 ```
 
 Each build says which source it was made from, in its `Info.plist`: `AgencyBuildCommit` (the commit) and `AgencyBuildDescribe` (`git describe` against the `apple-v` tags, such as `apple-v0.2.0-0-g1a2b3c4d5e6f` for the tag itself, or `apple-v0.2.0-3-g…` for a build three commits after it; `-dirty` when the working tree had uncommitted changes). The script also appends a line to `apple/uploads.log` (not committed) for every upload that succeeded: the time, the build number, the platform (`ios` or `macos`: the two apps have the same version, so this tells their builds apart), the version, the commit, and the describe. A build run from Xcode says `unknown`.
+
+## The Android and desktop apps
+
+The Android app and the desktop app have a release pull request each, **chore: release android X.Y.Z** and **chore: release desktop X.Y.Z**, kept open as the Apple one is: the numbers move from the titles of the commits that touch `android/` or `desktop/`, and the pull request raises the version (`android/version.txt`, a file that holds only the version, and `desktop/Cargo.toml`) and adds the section of the app's `CHANGELOG.md`. The `cargo-lock` job of `release-please.yml` also brings the workspace crates' versions in `desktop/Cargo.lock` up to date on the desktop pull request, so that a build with `--locked` works at the tag. The pull requests need closing and reopening for their checks, as the node's does (step 3 of "How a release is made").
+
+Merging one of them tags `android-vX.Y.Z` or `desktop-vX.Y.Z` and makes the GitHub Release as a **draft**: the tag exists (`force-tag-creation`), and the release page, with the changelog as its notes, is seen only by people who can write to the repository. The tag and the section of `CHANGELOG.md` are public as soon as the release pull request is merged; only the release page, and any file on it, waits until the owner publishes the draft on the Releases page. Neither app has a build workflow yet; until it has, a release of either is a tag and a changelog.
 
 ## What a release holds
 

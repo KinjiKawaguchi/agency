@@ -2,7 +2,7 @@
 
 Design proposal for the Windows and Linux GPUI client, dated 2026-12-01.
 The [GPUI survey](https://github.com/KinjiKawaguchi/agency/blob/b68d29d5accd596bab29dcd918c88b74cbf4edfd/docs/desktop-gpui-survey.md) records the release evidence and screen requirements behind this proposal.
-This note chooses a boundary and an adoption policy; it does not select an unpublished API or introduce a dependency.
+This note chooses a boundary and an adoption policy; exact dependency pins belong to the production workspace change.
 
 ## Name, purpose and licence
 
@@ -20,20 +20,22 @@ The initial library needs no bundled font or icon set of its own.
 
 ## Build on the existing controls
 
-The recommended foundation is a published **`gpui-component` release compatible with official GPUI**.
+Production uses **GPUI from the official `zed-industries/zed` Git repository**, pinned by a full `rev`; it does not wait for another crates.io release.
+Use a `gpui-component` commit compatible with that exact Zed revision where available, or build directly on GPUI for the initial slice.
 Use its input, textarea, table, list, button, overlay, skeleton and theme facilities where they fit the approved design.
 The library adds compositions and presentation constraints that the application needs, rather than a parallel set of basic controls.
 
 This is conditional: the surveyed 0.12.0 release uses `gpui-pre =0.3.15`, so it is not an eligible dependency today.
 The [tagged upstream manifest](https://github.com/longbridge/gpui-kit/blob/7fa360ad951364126c9d76b4842e2765b054c19f/Cargo.toml) is the evidence, not the Rust import name `gpui`.
-Wait for the upcoming official GPUI release and a compatible component release before implementing this design.
-If the component release lags, report the missing compatibility and assess an upstream update before reconsidering the boundary; do not silently substitute a fork or a Git revision.
+Record both exact pins, their compatibility evidence and the upgrade procedure in the desktop README.
+Do not substitute a fork or snapshot package such as `gpui-ce`, `gpui-pre`, `xgpui` or `gpui-box`.
+If no component commit resolves to the same official Zed commit, omit it and record the additional control work; do not patch an incompatible component release into apparent compatibility.
 
 | Approach | Benefit | Cost and decision |
 |---|---|---|
-| Compose `gpui-component` | Reuses standard interactions, themes and testing facilities | Preferred, subject to the official-release condition. Some presentation must fit its extension points. |
-| Compose `gpui-base` directly | Reuses behavior while owning more of the visual structure | Consider only for a specific measured mismatch with the approved layout. It has the same snapshot-release problem today and adds presentation maintenance. |
-| Build directly on GPUI | Full control of primitives | Requires Agency to maintain text editing, focus, accessibility and other control behavior. Not justified by the inbox requirements. |
+| Compose `gpui-component` | Reuses standard interactions, themes and testing facilities | Preferred when it resolves to the same official Zed commit. Some presentation must fit its extension points. |
+| Compose `gpui-base` directly | Reuses behavior while owning more of the visual structure | Consider only for a measured layout mismatch and the same official dependency graph. It adds presentation maintenance. |
+| Build directly on GPUI | Can proceed without a compatible community commit | Requires Agency to maintain text editing, focus, accessibility and other control behavior. Keep that work in small reviewed app slices. |
 
 An extension point that already exists upstream is cheaper to maintain than a copied control.
 If one is missing, first demonstrate the mismatch with a focused example and propose that extension upstream.
@@ -117,7 +119,7 @@ Use small typed presentation inputs, built through constructors or builders, wit
 They are not serialized wire types and carry no Agency identifiers or signing fields.
 Do not duplicate Agency's JSON schema or its limits in a second protocol implementation.
 The API boundary validates the actual wire data against the existing contract; generic constructors independently reject malformed presentation input such as a ragged table, an out-of-range column or an invalid scale.
-Exact GPUI-facing Rust signatures wait for the selected official release.
+Exact GPUI-facing Rust signatures follow the selected and reviewed official Zed revision.
 
 The [rich-request contract](protocol.md#rich-requests) remains the authority for the Agency adapter:
 
@@ -154,7 +156,7 @@ An OS notice must never be the only place an actionable failure survives.
 
 The prototype uses fictional data, and GPUI builds and tests run in Linux and Windows CI.
 It does not reach a live node or read local credentials.
-Select and lock published dependencies only after checking the official-release condition, then use the same lockfile on both runners.
+For production, verify the exact official Zed and compatible component pins, then use the same lockfile on both runners.
 Keep CI setup separate from assumptions about development-machine privileges or installed system libraries.
 
 | Behavior to establish | Evidence | Mutation that must fail |
@@ -178,5 +180,6 @@ With approval, publish the library only after its standalone example and tests p
 Give it its own semver when published; a public API change follows that version independently of the node's release.
 Do not publish a placeholder crate to reserve the name.
 
-The next implementation step is the approved inbox-list prototype and its first three compositions.
-The official dependency release and compatibility evidence remain prerequisites; this design does not waive them.
+The production sequence starts with the [device-key design](desktop-signing.md), followed by the inbox list and its first three compositions.
+Signing code requires protocol review of that design; read-only UI work can proceed while providers are qualified.
+All desktop packages keep `publish = false`; Linux and Windows CI supply build and test evidence.
