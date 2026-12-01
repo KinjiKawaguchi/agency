@@ -46,12 +46,22 @@ case "$1" in
       "pidof $app") case "$mode:$(starts)" in dead:* | dead-second:2) ;; *) echo 1234 ;; esac ;;
       "dumpsys activity") if [ "$mode" = notfront ]; then echo "  topResumedActivity=ActivityRecord{1 u0 com.android.launcher3/.Launcher t1}"
         else echo "  topResumedActivity=ActivityRecord{1 u0 $app/.MainActivity t5}"; fi ;;
-      "uiautomator dump") ;;
-      "cat /sdcard/ui.xml")
+      "rm -f") rm -f "$FAKE_STATE/ui.xml" ;;
+      "uiautomator dump")
+        case "$mode:$(starts)" in uidump:* | uidump-second:2) echo "ERROR: could not get idle state."; exit 1 ;; esac
+        case "$mode:$(starts)" in uidump-silent-second:2) exit 0 ;; esac
         case "$mode" in
-          notext) printf '<node text="" resource-id="" package="%s" />\n' "$app" ;;
-          othertext) printf '<node text="Home" resource-id="" package="com.android.launcher3" />\n' ;;
-          *) printf '<node text="Node address" resource-id="" class="android.widget.EditText" package="%s" />\n' "$app" ;;
+          notext) node="<node text=\"\" resource-id=\"\" package=\"$app\" />" ;;
+          othertext) node='<node text="Home" resource-id="" package="com.android.launcher3" />' ;;
+          *) node="<node text=\"Node address\" resource-id=\"\" class=\"android.widget.EditText\" package=\"$app\" />" ;;
+        esac
+        printf '<?xml version="1.0"?>\n<hierarchy rotation="0">\n%s\n</hierarchy>\n' "$node" > "$FAKE_STATE/ui.xml"
+        echo "UI hierarchy dumped to: /sdcard/ui.xml" ;;
+      "cat /sdcard/ui.xml")
+        [ -e "$FAKE_STATE/ui.xml" ] || { echo "cat: /sdcard/ui.xml: No such file or directory"; exit 1; }
+        case "$mode" in
+          nohierarchy) echo "ERROR: null root node returned by UiTestAutomationBridge." ;;
+          *) cat "$FAKE_STATE/ui.xml" ;;
         esac ;;
     esac
     exit 0 ;;

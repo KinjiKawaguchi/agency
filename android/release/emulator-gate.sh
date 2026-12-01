@@ -122,12 +122,15 @@ for start in $(seq 1 "$starts"); do
     fail "$label: the log has a crash, an ANR or a native fault: $(head -n 1 "$output/logs/faults-$start.log")"
   fi
   [[ -n "$(device shell pidof "$app_id" | tr -d '\r')" ]] || fail "$label: the app's process is gone after $settle_seconds seconds"
-  device shell dumpsys activity activities > "$output/logs/activities-$start.log" 2>&1 || true
+  device shell dumpsys activity activities > "$output/logs/activities-$start.log" 2>&1 || fail "$label: the activity list could not be read (see logs/activities-$start.log)"
   grep -i 'ResumedActivity' "$output/logs/activities-$start.log" | grep -qF "$app_id" || fail "$label: the app's activity is not in front"
-  device shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
-  device shell cat /sdcard/ui.xml > "$output/logs/ui-$start.xml" 2>&1 || true
+  # The dump is written to a file on the device; remove the last start's file so a failed dump cannot be read as this start's.
+  device shell rm -f /sdcard/ui.xml > /dev/null 2>&1 || fail "$label: the last screen dump could not be removed"
+  device shell uiautomator dump /sdcard/ui.xml > "$output/logs/ui-dump-$start.log" 2>&1 || fail "$label: the screen could not be dumped (see logs/ui-dump-$start.log)"
+  device shell cat /sdcard/ui.xml > "$output/logs/ui-$start.xml" 2>&1 || fail "$label: the screen dump could not be read (see logs/ui-$start.xml)"
+  grep -q '<hierarchy' "$output/logs/ui-$start.xml" || fail "$label: the screen dump is not a screen dump (see logs/ui-$start.xml)"
   grep -Eq "text=\"[^\"]+\"[^>]*package=\"$app_id\"" "$output/logs/ui-$start.xml" || fail "$label: the app shows no text (see logs/ui-$start.xml)"
-  device exec-out screencap -p > "$output/screens/start-$start.png" || true
+  device exec-out screencap -p > "$output/screens/start-$start.png" || fail "$label: the screenshot could not be taken"
   printf '%s: ok\n' "$label" >> "$output/result.txt"
 done
 cat "$output/result.txt"
