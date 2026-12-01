@@ -4,12 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import agency.android.client.text.shownLabel
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -22,9 +16,7 @@ import androidx.compose.ui.unit.dp
 internal fun InboxCard(entry: InboxEntry, ui: InboxListState, words: InboxWords, wide: Boolean, manyOrgs: Boolean, onOpen: (InboxEntry) -> Unit) {
     val unread = ui.seen.unread(entry)
     val query = ui.conditions.query
-    val locale = LocalConfiguration.current.locales[0]
-    val whenRead = runCatching { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale)
-        .withZone(ZoneId.systemDefault()).format(Instant.parse(entry.lastAt)) }.getOrElse { shownLabel(entry.lastAt) }
+    val whenRead = inboxTime(entry.lastAt)
     val border = if (ui.selected == entry.key) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant
     OutlinedCard(onClick = { onOpen(entry) }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, border),
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {

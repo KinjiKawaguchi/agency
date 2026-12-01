@@ -27,6 +27,7 @@ data class TeamSnapshot(
     val mine: List<String>,
     val waitingOnViewer: List<String>,
     val source: SnapshotSource,
+    val viewer: String? = null,
 )
 
 @Serializable
@@ -55,4 +56,4 @@ data class Request(
 
 @Serializable data class RequestOption(val key: String, val text: String, val isRecommended: Boolean, val detail: String? = null)
 @Serializable data class AnswerWith(val kind: String, val target: String)
-@Serializable data class Post(val from: String, val text: String, val at: String, val by: String? = null)
+@Serializable data class Post(val from: String, val text: String, val at: String, val by: String? = null, val choice: String? = null)
