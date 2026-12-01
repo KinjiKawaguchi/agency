@@ -688,44 +688,48 @@ async fn the_sender_gives_back_only_what_a_team_it_runs_wrote() {
 async fn a_copy_of_a_notice_while_its_message_is_being_handed_is_told_to_come_again() {
     let (alice, app, bob, _) = two_teams().await;
     let kept = kept_on(&bob, "app", &bob.node.now_text(), 31);
-    // Alice's node took the id and is handing the message to its runtime (say it waits for it): the sender's own
-    // notice timed out, and its pass tells it again.
-    alice
-        .node
-        .store()
-        .record_message_taken(&kept.id, &alice.node.now_text())
-        .unwrap();
-    let in_hand = TakenRecord {
-        id: kept.id.clone(),
-        taken_at: alice.node.now_text(),
-        from_team: id("web"),
-        from: "reviewer".into(),
-        to: "author".into(),
-        is_refused: false,
-        is_handed: false,
+    // A slow harness: the first notice waits in the runtime, and a copy comes meanwhile (the sender stopped waiting
+    // and told it again).
+    app.lock().unwrap().agent_message_delay = Some(std::time::Duration::from_millis(400));
+    let first = notice(&bob, &alice, "web", &kept.id);
+    let copy = async {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        tick(&[&alice, &bob]);
+        notice(&bob, &alice, "web", &kept.id).await
     };
-    let records = |is_handed| {
-        alice
-            .node
-            .store()
-            .save_agent_messages_taken(
-                &id("acme"),
-                &id("app"),
-                &[TakenRecord {
-                    is_handed,
-                    ..in_hand.clone()
-                }],
-            )
-            .unwrap();
-    };
-    records(false);
+    let ((status, said), (copy_status, copy_said)) = tokio::join!(first, copy);
+    assert_eq!(
+        (status, said["taken"].as_bool()),
+        (StatusCode::OK, Some(true)),
+        "{said}"
+    );
+    assert_eq!(
+        copy_status,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "not a duplicate: the runtime may yet fail and the id be let go: {copy_said}"
+    );
+    tick(&[&alice, &bob]);
     let (status, said) = notice(&bob, &alice, "web", &kept.id).await;
     assert_eq!(
-        status,
-        StatusCode::SERVICE_UNAVAILABLE,
-        "not a duplicate: the runtime may yet fail and the id be let go: {said}"
+        (status, said["duplicate"].as_bool()),
+        (StatusCode::OK, Some(true)),
+        "{said}"
     );
-    records(true);
+    assert_eq!(app.lock().unwrap().agent_messages.len(), 1, "taken once");
+}
+
+#[tokio::test]
+async fn a_copy_of_a_refused_message_is_a_duplicate_and_not_told_again() {
+    let (alice, app, bob, _) = two_teams().await;
+    let kept = kept_on(&bob, "app", &bob.node.now_text(), 32);
+    app.lock().unwrap().takes_no_agent_ops = true;
+    let (status, _) = notice(&bob, &alice, "web", &kept.id).await;
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "the harness takes no agent messages"
+    );
+    app.lock().unwrap().takes_no_agent_ops = false;
     tick(&[&alice, &bob]);
     let (status, said) = notice(&bob, &alice, "web", &kept.id).await;
     assert_eq!(

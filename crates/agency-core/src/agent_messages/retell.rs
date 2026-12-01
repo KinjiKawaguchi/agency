@@ -127,3 +127,61 @@ async fn mark_told(node: &Node, told: &SentRecord) -> Result<()> {
     node.store()
         .save_agent_messages_sent(&told.message.org, &records)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::agent_message::MessageFromAgent;
+    use agency_proto::EnvelopeId;
+
+    fn told(tries: u32) -> SentRecord {
+        SentRecord {
+            message: MessageFromAgent {
+                id: EnvelopeId::from_bytes([1; 16]),
+                org: Id::parse("acme").unwrap(),
+                team: Id::parse("app").unwrap(),
+                to: "author".into(),
+                from_team: Id::parse("web").unwrap(),
+                from: "reviewer".into(),
+                text: "hi".into(),
+                in_reply_to: None,
+                at: "2026-12-01T12:00:00Z".into(),
+            },
+            state: SentState::Queued,
+            reason: None,
+            told_at: Some("2026-12-01T12:00:00Z".into()),
+            tries,
+        }
+    }
+
+    /// The first moment it is due: exactly that many seconds after it was told.
+    fn due_after(tries: u32) -> i64 {
+        let at = clock::parse("2026-12-01T12:00:00Z").unwrap();
+        let record = told(tries);
+        let seconds = (0..=LONGEST_WAIT_SECONDS + 1)
+            .find(|seconds| is_due(&record, at + Duration::seconds(*seconds)))
+            .unwrap();
+        assert!(!is_due(&record, at + Duration::seconds(seconds - 1)));
+        seconds
+    }
+
+    #[test]
+    fn the_wait_doubles_from_thirty_seconds_and_stops_at_ten_minutes() {
+        assert_eq!(
+            [1, 2, 3, 4, 5, 6, 7, 12, 40].map(due_after),
+            [30, 60, 120, 240, 480, 600, 600, 600, 600]
+        );
+    }
+
+    #[test]
+    fn a_message_never_told_is_due_at_once() {
+        let record = SentRecord {
+            told_at: None,
+            ..told(0)
+        };
+        assert!(is_due(
+            &record,
+            clock::parse("2026-12-01T12:00:00Z").unwrap()
+        ));
+    }
+}

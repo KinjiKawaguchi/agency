@@ -235,6 +235,7 @@ async fn an_addressee_on_the_same_node_past_its_share_leaves_the_message_queued(
 async fn a_pass_tells_a_pair_whose_addressee_is_full_once() {
     let (alice, app, bob, web) = two_teams().await;
     web.lock().unwrap().people = vec![agent("reviewer"), agent("lead")];
+    app.lock().unwrap().people = vec![agent("author"), agent("editor")];
     app.lock().unwrap().refuses_agent_op = Some(agency_proto::runtime::RuntimeError {
         status: 503,
         message: "busy".into(),
@@ -243,6 +244,15 @@ async fn a_pass_tells_a_pair_whose_addressee_is_full_once() {
         let (said, _) = tool(&as_agent(&bob, "web", name), "message_agent", finding()).await;
         assert!(said.contains("is queued"), "{said}");
     }
+    // One for editor too, a pair of its own that is not full.
+    let to_editor = json!({ "team": "app", "to": "editor", "text": "And the docs?" });
+    let (said, _) = tool(
+        &as_agent(&bob, "web", "reviewer"),
+        "message_agent",
+        to_editor,
+    )
+    .await;
+    assert!(said.contains("is queued"), "{said}");
     app.lock().unwrap().refuses_agent_op = None;
     // Author took web's share of the hour meanwhile.
     let full: Vec<agency_core::agent_messages::TakenRecord> = (0
@@ -269,12 +279,16 @@ async fn a_pass_tells_a_pair_whose_addressee_is_full_once() {
     }
     let pass = retell_due(&bob.node).await.unwrap();
     assert_eq!(
-        (pass.told, pass.queued, pass.waiting),
-        (1, 1, 2),
-        "one notice for web to author, the other two wait: {pass:?}"
+        (pass.told, pass.queued, pass.taken, pass.waiting),
+        (2, 1, 1, 2),
+        "one notice for web to author, whose other two wait, and one for web to editor: {pass:?}"
     );
     let kept = bob.node.store().agent_messages_sent(&id("acme"));
-    assert!(kept.iter().all(|record| record.state == SentState::Queued));
+    let to_author = kept.iter().filter(|record| record.message.to == "author");
+    assert!(to_author
+        .into_iter()
+        .all(|record| record.state == SentState::Queued));
+    assert_eq!(app.lock().unwrap().agent_messages.len(), 1, "editor's");
 }
 
 #[tokio::test]
