@@ -8,6 +8,7 @@ use agency_core::seats;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
 use common::access::{access_token, behind_access_with_runtime, PUBLIC_HOST};
+use common::handoff::{confirm, loopback, VERIFIER};
 use common::{id, Running, TOKEN};
 use reqwest::Method;
 use serde_json::{json, Value};
@@ -348,4 +349,40 @@ async fn a_client_address_gets_twenty_tries_a_minute_even_with_the_right_code() 
         .unwrap();
     assert_eq!(response.status(), 429, "the 21st try, with the right code");
     assert!(response.headers().get("retry-after").is_some());
+}
+
+/// Turns the desktop app's loopback sign-in on for `running`, as its owner would.
+async fn with_loopback_sign_in(running: &mut Running) {
+    running
+        .node
+        .update_config(|config| {
+            if let Some(access) = config.access.as_mut() {
+                access.allow_loopback_sign_in = true;
+            }
+        })
+        .unwrap();
+    running.restart().await;
+}
+
+#[tokio::test]
+async fn a_claimant_cannot_confirm_the_desktop_apps_sign_in_even_from_its_page() {
+    let (mut alice, _) = with_a_link().await;
+    with_loopback_sign_in(&mut alice).await;
+    let body = loopback(VERIFIER, "49152");
+    let refused = confirm(&alice, &body, CAROL).send().await.unwrap();
+    assert_eq!(
+        refused.status(),
+        403,
+        "a claimant, from the node's own page"
+    );
+    assert!(refused.headers().get("location").is_none());
+    let owner = confirm(&alice, &body, "alice@example.com")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        owner.status(),
+        303,
+        "the same post as the owner's is taken: the refusal is the a claimant's"
+    );
 }

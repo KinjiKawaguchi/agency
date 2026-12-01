@@ -5,61 +5,14 @@ mod common;
 use common::access::{access_token, behind_access_with, PUBLIC_HOST};
 use common::handoff::*;
 use common::Running;
-use reqwest::{redirect, Client, RequestBuilder, StatusCode};
+use reqwest::{Client, StatusCode};
 use serde_json::{json, Value};
 
 const PORT: u16 = 49152;
-const ORIGIN: &str = "https://agency.example.com";
 
 /// alice's node behind Access with the loopback callback on, and nothing else.
 async fn loopback_only() -> Running {
     behind_access_with(|access| access.with_loopback_sign_in(true)).await
-}
-
-fn loopback(verifier: &str, port: &str) -> String {
-    format!("{}&port={port}", query(verifier, "loopback"))
-}
-
-/// What a browser says of a post: its `Origin`, its `Sec-Fetch-Site` and the body's type; `None` leaves one out.
-struct Said<'a> {
-    origin: Option<&'a str>,
-    site: Option<&'a str>,
-    kind: Option<&'a str>,
-}
-
-/// What a browser says when the page's form is posted from the node's own page.
-const FROM_THE_PAGE: Said = Said {
-    origin: Some(ORIGIN),
-    site: Some("same-origin"),
-    kind: Some("application/x-www-form-urlencoded"),
-};
-
-/// A post to the handoff through Cloudflare, signed in as `email`, with what `said` says.
-fn post(running: &Running, body: &str, email: &str, said: &Said) -> RequestBuilder {
-    let mut builder = Client::builder()
-        .redirect(redirect::Policy::none())
-        .build()
-        .unwrap()
-        .post(format!("{}/app/handoff", running.url()))
-        .header("host", PUBLIC_HOST)
-        .header("cf-ray", "1")
-        .header("cf-access-jwt-assertion", access_token(email, |_| {}))
-        .body(body.to_owned());
-    for (name, value) in [
-        ("origin", said.origin),
-        ("sec-fetch-site", said.site),
-        ("content-type", said.kind),
-    ] {
-        if let Some(value) = value {
-            builder = builder.header(name, value);
-        }
-    }
-    builder
-}
-
-/// The page's form posted back, as a browser posts it from the node's own page.
-fn confirm(running: &Running, body: &str, email: &str) -> RequestBuilder {
-    post(running, body, email, &FROM_THE_PAGE)
 }
 
 #[tokio::test]
@@ -81,7 +34,11 @@ async fn the_handoff_shows_a_page_that_names_the_port_and_makes_no_code() {
         Some("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' http://127.0.0.1:*")
     );
     assert_eq!(header(&headers, "cache-control"), Some("no-store"));
-    assert_eq!(header(&headers, "referrer-policy"), Some("no-referrer"));
+    assert_eq!(
+        header(&headers, "referrer-policy"),
+        Some("same-origin"),
+        "a post from a no-referrer page carries Origin: null"
+    );
     let page = response.text().await.unwrap();
     assert!(page.contains("port <strong>49152</strong>"), "{page}");
     assert!(page.contains("<form method=\"post\" action=\"/app/handoff\">"));

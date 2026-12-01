@@ -8,6 +8,7 @@ use agency_proto::org::TeamPlace;
 use agency_proto::{AccountKey, Timestamp};
 use common::access::{access_token, PUBLIC_HOST};
 use common::guests::{call, with_guest, CAROL};
+use common::handoff::{confirm, loopback, VERIFIER};
 use common::id;
 use reqwest::Method;
 use serde_json::{json, Value};
@@ -426,4 +427,36 @@ async fn a_sign_in_without_an_email_or_with_another_one_is_refused_everywhere() 
             assert_eq!(response.status().as_u16(), 403, "{path}");
         }
     }
+}
+
+/// Turns the desktop app's loopback sign-in on for `running`, as its owner would.
+async fn with_loopback_sign_in(running: &mut common::Running) {
+    running
+        .node
+        .update_config(|config| {
+            if let Some(access) = config.access.as_mut() {
+                access.allow_loopback_sign_in = true;
+            }
+        })
+        .unwrap();
+    running.restart().await;
+}
+
+#[tokio::test]
+async fn a_guest_cannot_confirm_the_desktop_apps_sign_in_even_from_its_page() {
+    let (mut alice, _) = with_guest().await;
+    with_loopback_sign_in(&mut alice).await;
+    let body = loopback(VERIFIER, "49152");
+    let refused = confirm(&alice, &body, CAROL).send().await.unwrap();
+    assert_eq!(refused.status(), 403, "a guest, from the node's own page");
+    assert!(refused.headers().get("location").is_none());
+    let owner = confirm(&alice, &body, "alice@example.com")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        owner.status(),
+        303,
+        "the same post as the owner's is taken: the refusal is the a guest's"
+    );
 }

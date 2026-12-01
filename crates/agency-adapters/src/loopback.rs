@@ -15,8 +15,13 @@ use axum::response::{IntoResponse, Response};
 use axum::Extension;
 
 /// The page's own policy: nothing to load, no frame, and a form that may post only to the node, whose answer
-/// may then go only to a loopback port (a browser applies `form-action` to the redirect that follows a post).
+/// may then go only to a loopback port (Chromium applies `form-action` to the redirect that follows a post;
+/// `web/e2e-browsers` shows it).
 const PAGE_POLICY: &str = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' http://127.0.0.1:*";
+/// The page's referrer policy. A browser serializes the `Origin` of a post from a page with `no-referrer` as `null`
+/// (Fetch, "serializing a request origin"), which the guard would refuse; `same-origin` keeps the origin for the
+/// post to the node and sends no referrer across origins, so nothing of the page reaches the loopback listener.
+const PAGE_REFERRER_POLICY: &str = "same-origin";
 /// The only body type the page's form sends.
 const FORM_TYPE: &str = "application/x-www-form-urlencoded";
 /// Why a confirmation that is not a loopback handoff is refused: the other ways in need no page.
@@ -45,7 +50,7 @@ pub(crate) fn page(state: &str, challenge: &str, port: u16) -> Response {
         (header::CONTENT_TYPE, "text/html; charset=utf-8"),
         (header::CONTENT_SECURITY_POLICY, PAGE_POLICY),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-        (header::REFERRER_POLICY, "no-referrer"),
+        (header::REFERRER_POLICY, PAGE_REFERRER_POLICY),
         (header::CACHE_CONTROL, "no-store"),
     ] {
         headers.insert(name, HeaderValue::from_static(value));
@@ -100,4 +105,73 @@ pub(crate) async fn confirm(
         return refuse(StatusCode::FORBIDDEN, "no Access token");
     };
     hand_over(&api, config, token, handoff)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handoff::{callback_of, redirect};
+    use serde_json::{json, Map, Value};
+
+    const STATE: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    const CHALLENGE: &str = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+    const CODE: &str = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC";
+    const PORT: u16 = 54321;
+
+    /// A response as the browser test needs it, with the values above turned into `{state}`, `{challenge}`,
+    /// `{code}` and `{port}`.
+    async fn described(response: Response) -> Value {
+        let template = |text: &str| {
+            text.replace(STATE, "{state}")
+                .replace(CHALLENGE, "{challenge}")
+                .replace(CODE, "{code}")
+                .replace(&PORT.to_string(), "{port}")
+        };
+        let headers: Map<String, Value> = response
+            .headers()
+            .iter()
+            .map(|(name, value)| (name.to_string(), json!(template(value.to_str().unwrap()))))
+            .collect();
+        let status = response.status().as_u16();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        json!({ "status": status, "headers": headers, "body": template(std::str::from_utf8(&body).unwrap()) })
+    }
+
+    /// The page, the post its form makes and the node's answer to it, for the browser test in
+    /// `web/e2e-browsers`, which serves them as the node does. `AGENCY_WRITE_FIXTURES=1` writes the file.
+    #[tokio::test]
+    async fn the_browser_test_serves_what_the_node_answers() {
+        let config = AccessConfig::new(
+            "agency.example.com",
+            "acme.cloudflareaccess.com",
+            "a",
+            "alice@example.com",
+        );
+        let form = format!("state={STATE}&challenge={CHALLENGE}&via=loopback&port={PORT}");
+        assert_eq!(
+            handoff_of(&form),
+            Some((STATE, CHALLENGE, Via::Loopback(PORT)))
+        );
+        let location = callback_of(&config, Via::Loopback(PORT), CODE, STATE);
+        let fixture = json!({
+            "page": described(page(STATE, CHALLENGE, PORT)).await,
+            "form": "state={state}&challenge={challenge}&via=loopback&port={port}",
+            "redirect": described(redirect(&location)).await,
+        });
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../testdata/loopback-sign-in.json"
+        );
+        let written = format!("{}\n", serde_json::to_string_pretty(&fixture).unwrap());
+        if std::env::var("AGENCY_WRITE_FIXTURES").is_ok_and(|value| value == "1") {
+            std::fs::write(path, &written).unwrap();
+            return;
+        }
+        assert!(
+            std::fs::read_to_string(path).is_ok_and(|kept| kept == written),
+            "testdata/loopback-sign-in.json is out of date; run AGENCY_WRITE_FIXTURES=1 cargo test -p agency-adapters --lib loopback and commit the file"
+        );
+    }
 }

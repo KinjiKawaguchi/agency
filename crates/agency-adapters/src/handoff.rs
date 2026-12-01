@@ -139,7 +139,7 @@ pub(crate) fn refusal_of(config: &AccessConfig, via: Via) -> Option<&'static str
 /// Where the callback with `code` goes. It is built only from the configured public host, the fixed scheme, or
 /// the loopback address and the port as a number. The code is in the fragment, except for the loopback
 /// listener, to which a browser never sends a fragment (RFC 8252, 7.3).
-fn callback_of(config: &AccessConfig, via: Via, code: &str, state: &str) -> String {
+pub(crate) fn callback_of(config: &AccessConfig, via: Via, code: &str, state: &str) -> String {
     match via {
         Via::Link => format!(
             "https://{}{CALLBACK_PATH}#code={code}&state={state}",
@@ -168,7 +168,7 @@ pub(crate) fn hand_over(
     redirect(&callback_of(config, via, &code, state))
 }
 
-fn redirect(location: &str) -> Response {
+pub(crate) fn redirect(location: &str) -> Response {
     let Ok(location) = HeaderValue::from_str(location) else {
         return refuse(
             StatusCode::INTERNAL_SERVER_ERROR,
