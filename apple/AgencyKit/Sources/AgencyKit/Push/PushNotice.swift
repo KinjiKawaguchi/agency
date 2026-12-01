@@ -38,7 +38,7 @@ public enum PushNotice {
     // MARK: The words
 
     private static func recoveryJa(_ org: String?, started: String?, finishes: String?) -> String {
-        let head = org.map { "\($0) の組織の鍵の回復が始まりました" } ?? "組織の鍵の回復が始まりました"
+        let head = org.map { "\($0) の組織の鍵の復旧が始まりました" } ?? "組織の鍵の復旧が始まりました"
         return head + (started.map { "（\($0)）" } ?? "") + "。" + (finishes.map { "\($0) に有効になります。" } ?? "") + "インボックスで確認してください。"
     }
 

@@ -4,7 +4,7 @@ import type { Messages } from '../en'
 export const outcomes: Messages['outcomes'] = {
   title: 'KPI',
   lead: '組織の仕事が何を生んでいるかを示す数値と、それぞれの仕事が完了した日の前後で数値がどう動いたかです。このページが見えるのはあなただけで、数値はこのノードの外に出ません。',
-  note: '数値は、指標の変化を読むためのものです。会計用ではありません。',
+  note: '指標の変化を読むための数値です。会計用ではありません。',
   org: '組織',
   period: '期間',
   days: (count) => `${count} 日`,
@@ -32,12 +32,12 @@ export const outcomes: Messages['outcomes'] = {
     same: (base, date) => `${date} の ${base} から変わっていません。`,
   },
   cost: {
-    title: '同じ日のコスト',
-    series: 'コスト',
+    title: '同じ日の費用',
+    series: '費用',
     day: (date, cost) => `${date}: ${cost}`,
-    unavailable: 'この期間のコストを読み込めませんでした。',
-    none: 'この期間のコストは報告されていません。',
-    noCost: 'コストの報告なし',
+    unavailable: 'この期間の費用を読み込めませんでした。',
+    none: 'この期間の費用は報告されていません。',
+    noCost: '費用の報告なし',
     partial: (count) => `報告できなかった ${count} チームを除きます。`,
   },
   enter: {
@@ -79,8 +79,8 @@ export const outcomes: Messages['outcomes'] = {
   },
   readings: {
     title: '読み取り',
-    lead: 'チームのプランにある狙いごとに、仕事の完了の前と後で指標がどうだったかです。あなたの数値の計算で、相関であって、原因ではありません。',
-    none: 'この組織のどのチームにも、まだ狙いがないため、読み取るものがありません。',
+    lead: 'チームの方針にある狙いごとに、仕事の完了の前と後で指標がどうだったかです。あなたの数値の計算で、相関であって、原因ではありません。',
+    none: 'この組織のどのチームにも、まだ狙いがないため、読み取る対象がありません。',
     team: (label) => `${label} チーム`,
     shipped: (date) => `${date} 完了`,
     aimedAt: (kpi) => `狙い: ${kpi}`,
@@ -88,7 +88,7 @@ export const outcomes: Messages['outcomes'] = {
     correlation: '完了のあとで数値が動きました。この仕事が動かしたとは言えません。',
     overlap: (epics) => `同じ期間に完了した次の仕事とは区別できません: ${epics}`,
     states: {
-      notShipped: 'まだ完了していないため、比べるものがありません。',
+      notShipped: 'まだ完了していないため、比べる対象がありません。',
       shipDateUnknown: '完了した日が分からないため、比べられません。',
       noBaseline: (date) => `完了の前の 90 日に数値がありません。${date} 以前の日付の数値を入れてください。`,
       tooEarly: (date) => `まだ早すぎます。変化が出るまで 14 日かかります。${date} から読めます。`,

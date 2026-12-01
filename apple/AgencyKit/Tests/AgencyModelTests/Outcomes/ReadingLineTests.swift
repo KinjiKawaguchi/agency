@@ -45,7 +45,7 @@ struct ReadingLineTests {
             #expect(line.movement == nil && line.note == nil && line.overlap == nil, Comment(rawValue: line.headline))
             #expect(!line.headline.contains(where: \.isNumber) || line.headline.contains("日") || line.headline.contains("/"), Comment(rawValue: line.headline))
         }
-        #expect(sentences[0].headline == "まだ完了していないため、比べるものがありません。")
+        #expect(sentences[0].headline == "まだ完了していないため、比べる対象がありません。")
         #expect(sentences[1].headline == "完了した日が分からないため、比べられません。")
         #expect(sentences[2].headline.hasPrefix("完了の前の 90 日に数値がありません。") && sentences[2].headline.hasSuffix("以前の日付の数値があれば読めます。"))
         #expect(sentences[3].headline == "完了のあとの 90 日に数値がなく、比べられません。あとから数値が入っても読めません。")

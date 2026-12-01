@@ -60,7 +60,7 @@ struct BudgetReportTests {
         #expect(report(team, org: BudgetPart(capUsd: 500, spentUsd: 600, state: .over, isPartial: true)).orgNote
             == "組織は週次予算を超えています: $500 のうち $600。 読めなかった使用量があるため、少なくともこれだけです。")
         #expect(report(team, org: BudgetPart(capUsd: 500, spentUsd: 311, state: .ok, isPartial: true)).orgNote
-            == "組織の使用量に読めなかったものがあります: 今週は $500 のうち、少なくとも $311。")
+            == "組織の使用量に読めなかった分があります: 今週は $500 のうち、少なくとも $311。")
         #expect(report(team, org: BudgetPart(capUsd: 500, spentUsd: 311, state: .ok)).orgNote == nil)
         #expect(report(team, org: BudgetPart(capUsd: nil, spentUsd: 311, state: .over)).orgNote == nil, "an org with no cap says no budget")
     }
@@ -68,7 +68,7 @@ struct BudgetReportTests {
     @Test("a floor of nothing says nothing: when no usage of the org was read, it is said that some could not be, with no amount")
     func orgNoneRead() {
         let team = BudgetPart(capUsd: 200, spentUsd: 10, state: .ok)
-        let none = "組織の使用量に読めなかったものがあるため、今週の使用額は分かりません。"
+        let none = "組織の使用量に読めなかった分があるため、今週の使用額は分かりません。"
         #expect(report(team, org: BudgetPart(capUsd: 500, spentUsd: 0, state: .ok, isPartial: true)).orgNote == none)
         #expect(report(team, org: BudgetPart(capUsd: 500, spentUsd: 0, state: .warning, isPartial: true)).orgNote?.hasSuffix(none) == true)
         #expect(!(report(team, org: BudgetPart(capUsd: 500, spentUsd: 0, state: .ok, isPartial: true)).orgNote ?? "").contains("$"))

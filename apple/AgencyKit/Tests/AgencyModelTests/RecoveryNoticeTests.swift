@@ -28,7 +28,7 @@ struct RecoveryNoticeTests {
     func started() throws {
         let notices = RecoveryNotice.all(in: try orgs(org("acme", label: "アクミ", recovery: #"{"takesEffectAt":"2026-11-29T09:30:00Z"}"#)))
         let notice = try #require(notices.first)
-        #expect(notice.lines(in: tokyo) == ["アクミ の組織の鍵の回復が始まりました。", "11月29日 18:30 に有効になります。"])
+        #expect(notice.lines(in: tokyo) == ["アクミ の組織の鍵の復旧が始まりました。", "11月29日 18:30 に有効になります。"])
         #expect(notice.cancelCommand == "agency root-cancel-recovery --org acme")
         #expect(Ja.Recovery.notYours == "心当たりがないときは、組織の鍵のノードで取り消してください:")
     }
@@ -38,13 +38,13 @@ struct RecoveryNoticeTests {
         let recovery = #"{"takesEffectAt":"2026-11-29T09:30:00Z","newRootKey":"ab12cd34","replacesRecoveryKey":true}"#
         let root = try #require(RecoveryNotice.all(in: try orgs(org("acme", isRoot: true, recovery: recovery))).first)
         #expect(root.isRoot && root.cancelCommand == "agency root-cancel-recovery --org acme")
-        #expect(root.lines(in: tokyo).first == "Acme の組織の鍵の回復が始まりました。")
+        #expect(root.lines(in: tokyo).first == "Acme の組織の鍵の復旧が始まりました。")
         #expect(!root.lines(in: tokyo).contains(Ja.Recovery.ownerCanCancel))
 
         let member = try #require(RecoveryNotice.all(in: try orgs(org("acme", isRoot: false, recovery: recovery))).first)
         #expect(!member.isRoot && member.cancelCommand == nil, "a member cannot cancel it, so no command")
         #expect(member.lines(in: tokyo) == [
-            "Acme の組織の鍵の回復が進んでいます。", "11月29日 18:30 に有効になります。", "新しい組織の鍵: ab12cd34", "リカバリーキーも取り替えます。",
+            "Acme の組織の鍵の復旧が進んでいます。", "11月29日 18:30 に有効になります。", "新しい組織の鍵: ab12cd34", "リカバリーキーも取り替えます。",
             "取り消せるのは、その組織の鍵のノードの管理者です。",
         ])
     }
@@ -58,7 +58,7 @@ struct RecoveryNoticeTests {
             let notice = RecoveryNotice(org: org, recovery: try #require(org.recovery))
             #expect(notice.cancelCommand == nil, Comment(rawValue: odd))
             #expect(notice.cancelInWords == Ja.Recovery.cancelInWords)
-            #expect(notice.lines(in: tokyo).first == "Acme の組織の鍵の回復が始まりました。", "the notice itself is still shown")
+            #expect(notice.lines(in: tokyo).first == "Acme の組織の鍵の復旧が始まりました。", "the notice itself is still shown")
         }
         for plain in ["acme", "a", "0", "acme-lab-1", "a-", String(repeating: "a", count: 40)] {
             let notice = try #require(RecoveryNotice.all(in: try orgs(org(plain, recovery: "{}"))).first)
@@ -76,21 +76,21 @@ struct RecoveryNoticeTests {
     @Test("a member's notice without a time leaves the time out and still says who can cancel it")
     func memberNoTime() throws {
         let member = try #require(RecoveryNotice.all(in: try orgs(org("acme", isRoot: false, recovery: "{}"))).first)
-        #expect(member.lines(in: tokyo) == ["Acme の組織の鍵の回復が進んでいます。", "取り消せるのは、その組織の鍵のノードの管理者です。"])
+        #expect(member.lines(in: tokyo) == ["Acme の組織の鍵の復旧が進んでいます。", "取り消せるのは、その組織の鍵のノードの管理者です。"])
     }
 
     @Test("without a time the sentence about it is left out, and so is a time that cannot be read")
     func noTime() throws {
         for recovery in ["{}", #"{"takesEffectAt":"soon"}"#] {
             let notice = try #require(RecoveryNotice.all(in: try orgs(org("acme", recovery: recovery))).first)
-            #expect(notice.lines(in: tokyo) == ["Acme の組織の鍵の回復が始まりました。"], Comment(rawValue: recovery))
+            #expect(notice.lines(in: tokyo) == ["Acme の組織の鍵の復旧が始まりました。"], Comment(rawValue: recovery))
         }
     }
 
     @Test("the new root key and the replaced recovery key are said when the node says them, and only then")
     func keys() throws {
         let both = try #require(RecoveryNotice.all(in: try orgs(org("acme", recovery: #"{"newRootKey":"ab12cd34","replacesRecoveryKey":true}"#))).first)
-        #expect(both.lines(in: tokyo) == ["Acme の組織の鍵の回復が始まりました。", "新しい組織の鍵: ab12cd34", "リカバリーキーも取り替えます。"])
+        #expect(both.lines(in: tokyo) == ["Acme の組織の鍵の復旧が始まりました。", "新しい組織の鍵: ab12cd34", "リカバリーキーも取り替えます。"])
         let rootOnly = try #require(RecoveryNotice.all(in: try orgs(org("acme", recovery: #"{"newRootKey":"ab12cd34"}"#))).first)
         #expect(!rootOnly.replacesRecoveryKey && !rootOnly.lines(in: tokyo).contains("リカバリーキーも取り替えます。"))
         let keyOnly = try #require(RecoveryNotice.all(in: try orgs(org("acme", recovery: #"{"replacesRecoveryKey":true}"#))).first)

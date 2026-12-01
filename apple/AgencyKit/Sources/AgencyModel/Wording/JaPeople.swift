@@ -44,7 +44,7 @@ extension Ja {
         /// `nil` for a participant who is idle: nothing is said of them.
         public static func stateTag(_ presence: Presence) -> String? {
             switch presence {
-            case .needsYou: "あなたの番"
+            case .needsYou: "あなたの返信待ち"
             case .working: "作業中"
             case .waiting: "待ち"
             case .away: "離席"

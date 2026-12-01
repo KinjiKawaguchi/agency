@@ -25,7 +25,7 @@ struct NewsSnapshotTests {
             banner(.device, "ブラウザやアプリ「Tablet」が追加を待っています"),
             banner(.decision, "「Drop support for the old export format?」の決定は断られました"),
         ]
-        let long = [banner(.blocked, "app: 「" + String(repeating: "とても長い題名の仕事", count: 12) + "feature-branch-with-a-very-long-name-and-no-spaces-0123456789-abcdefghijklmnopqrstuvwxyz」が止まりました (相談待ち)")]
+        let long = [banner(.blocked, "app: 「" + String(repeating: "とても長い題名の仕事", count: 12) + "feature-branch-with-a-very-long-name-and-no-spaces-0123456789-abcdefghijklmnopqrstuvwxyz」が止まりました (返信待ち)")]
         for scheme in [ColorScheme.light, .dark] {
             expectFits(Snapshot.capture("news-one", NewsBannerStack(banners: one, onOpen: { _ in }, onClose: {}), scheme: scheme), "one (\(scheme))")
             expectFits(Snapshot.capture("news-three", NewsBannerStack(banners: three, onOpen: { _ in }, onClose: {}), scheme: scheme), "three (\(scheme))")

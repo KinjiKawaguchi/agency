@@ -37,7 +37,7 @@
       decision: (title) => (title === undefined ? '決定が断られました' : '\u300c' + title + '\u300d\u306e決定は断られました'),
       reply: (label) => (label === undefined ? 'エージェントが返信しました' : 'エージェント\u300c' + label + '\u300dが返信しました'),
       recovery: (org, at) =>
-        (org === undefined ? '組織の鍵の回復が始まりました' : org + ' の組織の鍵の回復が始まりました') + (at.started ? '（' + at.started + '）' : '') + '。' + (at.finishes ? at.finishes + ' に有効になります。' : '') + 'インボックスで確認してください。',
+        (org === undefined ? '組織の鍵の復旧が始まりました' : org + ' の組織の鍵の復旧が始まりました') + (at.started ? '（' + at.started + '）' : '') + '。' + (at.finishes ? at.finishes + ' に有効になります。' : '') + 'インボックスで確認してください。',
       teamNode: (name, teams, isBack) => 'チーム ' + name + ' のノード' + (teams > 1 ? '（計 ' + teams + ' チーム）' : '') + (isBack ? 'がまた応答しています' : 'が 24 時間応答していません'),
       root: (org, n) => (org === undefined ? '' : org + ' の') + '変更' + (n > 1 ? ' ' + n + ' 件が' : 'が') + '、組織の鍵の署名を待っています。インボックスで確認してください。',
     },

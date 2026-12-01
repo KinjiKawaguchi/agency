@@ -9,7 +9,7 @@ export const app: Messages['app'] = {
     neverRead: (reason) => `このチームのノードはまだ読めていません: ${reason}`,
   },
   unreachable: (reason) => `ノードに接続できません: ${reason}`,
-  signInExpired: { message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できるものがありません。' },
+  signInExpired: { message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できる内容がありません。' },
   pageLoad: {
     failed: 'このページを読み込めませんでした。',
     tryAgain: 'もう一度試す',
@@ -20,14 +20,14 @@ export const app: Messages['app'] = {
 
 export const nav: Messages['nav'] = {
   label: 'メインメニュー',
-  desk: 'あなた宛てのリクエスト',
+  desk: 'インボックス',
   overview: 'チームの状況',
   people: 'メンバーの作業状況',
   org: '組織図',
   organization: '組織',
   results: '成果',
   section: (group) => `${group}のページ`,
-  costs: 'コスト',
+  costs: '費用',
   evaluation: '評価',
   live: 'ライブ',
   outcomes: 'KPI',

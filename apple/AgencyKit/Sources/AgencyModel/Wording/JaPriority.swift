@@ -5,7 +5,7 @@ extension Ja.Tickets {
     /// Setting a ticket's priority, in the web client's words (`tickets.set` in `web/src/i18n/ja/tickets.ts`, `desk.tray.priorityRefusals` and
     /// `desk.recent.priority*` in `ja/desk.ts`).
     public static let setPriority = "優先度を決める"
-    public static let clearPriority = "外す(エピックのものに従う)"
+    public static let clearPriority = "外す（エピックに従う）"
     public static func pickFor(_ title: String) -> String { "\(title) の優先度" }
     public static func notSent(_ reason: String) -> String { "優先度を送れませんでした: \(reason)" }
     public static let alreadyKept = "このチケットの優先度は、まだ送っている途中です。"

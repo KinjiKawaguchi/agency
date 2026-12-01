@@ -8,7 +8,7 @@ extension Ja {
         /// The page's name; the tab it sits in is `Ja.Tabs.results`.
         public static let title = "KPI"
         /// Said once on the page: what the numbers are for.
-        public static let note = "数値は、指標の変化を読むためのものです。会計用ではありません。"
+        public static let note = "指標の変化を読むための数値です。会計用ではありません。"
         public static let readingsHeading = "読み取り"
         public static let noAims = "この組織のチームには、まだ狙いがありません。"
         public static let noKpis = "この組織には、まだ指標がありません。"
@@ -17,12 +17,12 @@ extension Ja {
 
         /// The cost of the same days under a KPI's numbers, in the web's words.
         public enum Cost {
-            public static let title = "同じ日のコスト"
-            public static let series = "コスト"
+            public static let title = "同じ日の費用"
+            public static let series = "費用"
             public static func day(_ date: String, _ cost: String) -> String { "\(date): \(cost)" }
-            public static let unavailable = "この期間のコストを読み込めませんでした。"
-            public static let none = "この期間のコストは報告されていません。"
-            public static let noCost = "コストの報告なし"
+            public static let unavailable = "この期間の費用を読み込めませんでした。"
+            public static let none = "この期間の費用は報告されていません。"
+            public static let noCost = "費用の報告なし"
             public static func partial(_ count: Int) -> String { "報告できなかった \(count) チームを除きます。" }
         }
 
@@ -48,7 +48,7 @@ extension Ja {
 
         /// What a ready reading says besides its numbers: that the number moved after the work, not that the work moved it.
         public static let correlation = "完了のあとで数値が動きました。この仕事が動かしたとは言えません。"
-        public static let notShipped = "まだ完了していないため、比べるものがありません。"
+        public static let notShipped = "まだ完了していないため、比べる対象がありません。"
         public static let shipDateUnknown = "完了した日が分からないため、比べられません。"
         public static func noBaseline(day: String, windowDays: Int) -> String {
             "完了の前の \(windowDays) 日に数値がありません。\(day) 以前の日付の数値があれば読めます。"
