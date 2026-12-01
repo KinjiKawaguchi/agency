@@ -17,6 +17,7 @@ caller="$root/.github/workflows/release-please.yml"
 sbom_workflow="$root/.github/workflows/sbom.yml"
 android_workflow="$root/.github/workflows/android-release.yml"
 resolve_workflow="$root/.github/workflows/resolve-ref.yml"
+ci_workflow="$root/.github/workflows/ci.yml"
 failures=0
 
 # job_block <file> <job>: the lines of a job.
@@ -39,6 +40,14 @@ forbid() {
   fi
 }
 
+# lacks <description> <job block> <fixed text>: counts a failure when a line of the job that is not a comment holds the text.
+lacks() {
+  if printf '%s\n' "$2" | grep -v '^[[:space:]]*#' | grep -qF -- "$3"; then
+    echo "$1" >&2
+    failures=$((failures + 1))
+  fi
+}
+
 # require_no_kept_token <job> <job block>: every checkout of the job leaves the job's token out of .git/config. Both
 # are counted as whole lines, so a comment that carries the text is not taken for a step or for the setting.
 require_no_kept_token() {
@@ -51,7 +60,7 @@ require_no_kept_token() {
   fi
 }
 
-[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] && [ -f "$resolve_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
+[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] && [ -f "$resolve_workflow" ] && [ -f "$ci_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
 sbom_call="$(job_block "$release" sbom)"
 sbom="$(job_block "$sbom_workflow" sbom)"
 attach="$(job_block "$release" attach)"
@@ -61,6 +70,7 @@ android_build="$(job_block "$android_workflow" build)"
 android_gate="$(job_block "$android_workflow" gate)"
 android_sign="$(job_block "$android_workflow" sign)"
 android_call="$(job_block "$caller" android-builds)"
+checks_job="$(job_block "$caller" checks)"
 resolve_job="$(job_block "$resolve_workflow" resolve)"
 release_resolve="$(job_block "$release" resolve)"
 android_resolve="$(job_block "$android_workflow" resolve)"
@@ -125,6 +135,17 @@ require "the 'sbom' job of release.yml does not pass the commit that resolve-ref
 require "the 'sbom' job of sbom.yml does not check out the commit it was given." "$sbom" 'ref: ${{ inputs.sha || github.sha }}'
 require "the 'build' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_build" "needs: resolve"
 require "the 'gate' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_gate" "needs: [resolve, build]"
+
+# The release pull requests are opened by the workflow's own token, whose pull_request runs are held for approval, so ci.yml (all of the
+# required checks) is run on each release branch by workflow_dispatch, after the lock file is committed, by a job that can only run workflows.
+require "ci.yml does not listen to workflow_dispatch, so the release pull requests, opened with a token whose runs are held for approval, would show no checks." "$(cat "$ci_workflow")" "workflow_dispatch:"
+require "the 'checks' job of release-please.yml does not run ci.yml on the release branches (gh workflow run ci.yml --ref): a release pull request would show no checks." "$checks_job" "gh workflow run ci.yml --ref"
+require "the 'checks' job of release-please.yml does not wait for 'cargo-lock': the checks would run on a head that the lock file's commit then replaces." "$checks_job" "needs: [release-please, cargo-lock]"
+require "the 'checks' job of release-please.yml has no actions: write, which starting a workflow needs." "$checks_job" "actions: write"
+lacks "the 'checks' job of release-please.yml holds more than actions: write (contents, pull-requests or id-token): it only starts a workflow." "$checks_job" "contents:"
+lacks "the 'checks' job of release-please.yml holds more than actions: write (contents, pull-requests or id-token): it only starts a workflow." "$checks_job" "pull-requests:"
+lacks "the 'checks' job of release-please.yml holds more than actions: write (contents, pull-requests or id-token): it only starts a workflow." "$checks_job" "id-token:"
+lacks "the 'checks' job of release-please.yml checks out the repository: it has no need of it, and holds a write token." "$checks_job" "actions/checkout"
 
 if [ "$failures" -gt 0 ]; then
   echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), build Linux releases for the glibc that docs/install.md names, start the Android release before it signs it, and keep the job token out of .git/config." >&2

@@ -14,11 +14,11 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
-# fresh_root: a copy of the five workflow files, in $work/root.
+# fresh_root: a copy of the workflow files, in $work/root.
 fresh_root() {
   rm -rf "$work/root"
   mkdir -p "$work/root/.github/workflows"
-  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/resolve-ref.yml "$work/root/.github/workflows/"
+  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/resolve-ref.yml .github/workflows/ci.yml "$work/root/.github/workflows/"
 }
 run() { status=0; output="$("$check_script" "$work/root" 2>&1)" || status=$?; }
 
@@ -109,6 +109,18 @@ broken "the Android gate does not wait for resolve" android-release.yml 's|needs
 fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.tag \|\| github.sha }} would take a branch first\n      - name: Trust the checkout|' "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that holds the old ref fails the check: $output"
 }
+
+# The release pull requests get their checks from a run of ci.yml on their branches.
+broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
+broken "ci.yml is not run on the release branches" release-please.yml 's|gh workflow run ci.yml --ref|gh workflow list --ref|' "does not run ci.yml on the release branches"
+broken "the checks do not wait for the lock file" release-please.yml 's|needs: \[release-please, cargo-lock\]|needs: release-please|' "does not wait for 'cargo-lock'"
+broken "the checks job cannot start a workflow" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: read|' "has no actions: write"
+broken "the checks job can write contents" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      contents: write|' "holds more than actions: write"
+broken "the checks job can write pull requests" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      pull-requests: write|' "holds more than actions: write"
+broken "the checks job can ask for a token" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      id-token: write|' "holds more than actions: write"
+broken "the checks job checks out the repository" release-please.yml '/^  checks:/,/^  builds:/ s|^    steps:|    steps:\n      - uses: actions/checkout@v7|' "checks out the repository"
+fresh_root; sed -i 's|^  checks:|  # actions/checkout would be wrong here (a comment)\n  checks:|' "$work/root/.github/workflows/release-please.yml"; run
+[ "$status" -eq 0 ] || fail "a comment that names a checkout fails the check: $output"
 
 fresh_root; rm "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 2 ] || fail "a repository with no release workflow gave $status, not 2"

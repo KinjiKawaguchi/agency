@@ -82,6 +82,32 @@ jobs:
           git commit -m "chore: update $LOCK for the release" -- "$LOCK"
           git push
 
+  # A release pull request is opened and updated with the workflow's own token, and the runs that its pushes start (the pull_request event, by
+  # github-actions[bot]) are held for approval (conclusion action_required, no jobs), so it shows no checks; a person's close and reopen starts
+  # them for one head only, which the next push to main replaces. The required checks are all jobs of ci.yml, so ci.yml is run on the branch of each
+  # release pull request, once its lock file is up to date: a workflow_dispatch from the workflow's own token does start a run, and its checks report
+  # on the branch's head, which is the pull request's. A newer dispatch on the same branch cancels the older run (the concurrency group of ci.yml).
+  checks:
+    needs: [release-please, cargo-lock]
+    if: needs.release-please.outputs.prs != ''
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: write
+    steps:
+      - name: Run ci.yml on the branch of each release pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PULL_REQUESTS: ${{ needs.release-please.outputs.prs }}
+        run: |
+          branches="$(printf '%s' "$PULL_REQUESTS" | jq -r '.[].headBranchName')"
+          [ -n "$branches" ] || { echo "no release pull request in $PULL_REQUESTS" >&2; exit 1; }
+          for branch in $branches; do
+            printf '%s' "$branch" | grep -qE '^release-please--branches--main(--components--[a-z]+)?$' || { echo "$branch is not the branch of a release pull request" >&2; exit 1; }
+            gh workflow run ci.yml --ref "$branch"
+            echo "ci.yml is running on $branch"
+          done
+
   # A tag made with the workflow's own token starts no other workflow, so the builds are called from here.
   builds:
     needs: release-please
