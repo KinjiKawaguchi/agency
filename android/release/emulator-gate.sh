@@ -12,7 +12,7 @@
 # result are written to the output directory.
 #
 # Run it only on a disposable hosted Linux runner with KVM: the emulator owns internal ports and the disk it is given.
-set -euo pipefail
+set -Eeuo pipefail
 
 SYSTEM_IMAGE='system-images;android-35;google_apis_ps16k;x86_64'
 if [ "${1:-}" = --system-image ]; then echo "$SYSTEM_IMAGE"; exit 0; fi
@@ -76,6 +76,20 @@ fail() {
   exit 1
 }
 
+# Any command that fails without a check of its own still leaves a line in result.txt, naming the command.
+trap 'status=$?; [[ -s "$output/result.txt" ]] && [[ "$(head -c 7 "$output/result.txt")" == FAILED: ]] || printf "FAILED: unexpected exit %s at line %s: %s\n" "$status" "$LINENO" "$BASH_COMMAND" | tee "$output/result.txt" >&2 || true' ERR
+
+# The id of the app's process, or nothing. pidof exits 1 with no output when there is none; any other failure is an adb or device failure.
+process_id() {
+  local found status=0
+  found="$(device shell pidof "$app_id")" || status=$?
+  found="$(printf '%s' "$found" | tr -d '\r')"
+  if [[ "$status" != 0 && ( "$status" != 1 || -n "$found" ) ]]; then
+    fail "pidof failed with status $status: $found"
+  fi
+  process_found="$found"
+}
+
 boot() {
   printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd \
     --name release16k --package "$SYSTEM_IMAGE" --device pixel_2 --path "$ANDROID_AVD_HOME/device" \
@@ -116,12 +130,14 @@ collect_start() { # <start>
   local n="$1"
   rc_clear=0 rc_am=0 rc_logcat=0 rc_dumpsys=0 rc_rm=0 rc_dump=0 rc_cat=0 rc_shot=0
   device shell am force-stop "$app_id" > /dev/null
-  pid_before="$(device shell pidof "$app_id" | tr -d '\r')"
+  process_id
+  pid_before="$process_found"
   device logcat -b all -c || rc_clear=$?
   device shell am start -W -n "$component" > "$output/logs/am-start-$n.log" 2>&1 || rc_am=$?
   sleep "$settle_seconds"
   device logcat -d -b all -v brief > "$output/logs/logcat-$n.log" 2>&1 || rc_logcat=$?
-  pid="$(device shell pidof "$app_id" | tr -d '\r')"
+  process_id
+  pid="$process_found"
   device shell dumpsys activity activities > "$output/logs/activities-$n.log" 2>&1 || rc_dumpsys=$?
   # The dump is written to a file on the device; remove the last start's file so a failed dump cannot be read as this start's.
   device shell rm -f /sdcard/ui.xml > /dev/null 2>&1 || rc_rm=$?

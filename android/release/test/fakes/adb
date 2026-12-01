@@ -36,7 +36,7 @@ case "$1" in
       "getprop sys.boot_completed") [ "$mode" = noboot ] && echo 0 || echo 1 ;;
       "getconf PAGE_SIZE") [ "$mode" = page4k ] && echo 4096 || echo 16384 ;;
       "cmd package") if [ "$mode" = nolauncher ]; then echo "No activity found"; else printf 'priority=0 preferredOrder=0\n%s/.MainActivity\n' "$app"; fi ;;
-      "am force-stop") [ "$mode" = stuck ] || rm -f "$FAKE_STATE/running" ;;
+      "am force-stop") [ "$mode" = forcestopfail ] && exit 1; [ "$mode" = stuck ] || rm -f "$FAKE_STATE/running" ;;
       "am start") n=$(( $(starts) + 1 )); echo "$n" > "$FAKE_STATE/starts"
         case "$mode:$n" in
           notok:* | notok-second:2) printf 'Error type 3\nError: Activity class does not exist.\n' ;;
@@ -46,9 +46,10 @@ case "$1" in
              printf 'Starting: Intent\nStatus: ok\nLaunchState: %s\nActivity: %s/.MainActivity\n' "$state" "$app" ;;
         esac ;;
       "pidof $app") case "$mode:$(starts)" in
-          dead:* | dead-second:2) ;;
-          samepid:*) [ -e "$FAKE_STATE/running" ] && echo 1234 ;;
-          *) [ -e "$FAKE_STATE/running" ] && echo $((1000 + $(starts))) ;;
+          dead:* | dead-second:2) exit 1 ;;
+          pidoferr:*) echo "error: device offline"; exit 255 ;;
+          samepid:*) [ -e "$FAKE_STATE/running" ] && { echo 1234; exit 0; }; exit 1 ;;
+          *) [ -e "$FAKE_STATE/running" ] && { echo $((1000 + $(starts))); exit 0; }; exit 1 ;;
         esac ;;
       "dumpsys activity") case "$mode:$(starts)" in dumpsysfail:* | dumpsysfail-second:2) echo "  topResumedActivity=ActivityRecord{1 u0 $app/.MainActivity t5}"; exit 1 ;; esac
         if [ "$mode" = notfront ]; then echo "  topResumedActivity=ActivityRecord{1 u0 com.android.launcher3/.Launcher t1}"
