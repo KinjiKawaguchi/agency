@@ -22,6 +22,7 @@ apple/
   scripts/make-icon.swift  Draws the app icon.
   scripts/register-bundle-id.sh  Registers the bundle ID and enables Push Notifications.
   scripts/testflight.sh  Archives and uploads one build to TestFlight.
+  testflight/what-to-test.ja.txt  The "What to Test" text of a build for the owner, in Japanese, at most 10 lines (set in App Store Connect with the build).
   scripts/test/run.sh   Offline tests of the two scripts.
 ```
 
