@@ -1,0 +1,73 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val releaseVersion = rootProject.file("version.txt").readText().trim()
+require(releaseVersion.matches(Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)"))) {
+    "android/version.txt must contain major.minor.patch"
+}
+val versionParts = releaseVersion.split('.').map { it.toLong() }
+require(versionParts[0] <= 2100 && versionParts[1] < 1000 && versionParts[2] < 1000)
+val releaseCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
+require(releaseCode in 1..2_100_000_000) { "Android versionCode must be positive and fit the upload limit" }
+
+val robolectricSdk by configurations.creating { isTransitive = false; isCanBeConsumed = false }
+android {
+    namespace = "agency.android.app"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
+    ndkVersion = "28.2.13676358"
+    defaultConfig {
+        applicationId = "io.github.kinjikawaguchi.agency"
+        minSdk = 31
+        targetSdk = 36
+        versionName = releaseVersion
+        versionCode = releaseCode.toInt()
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+    buildFeatures { compose = true; buildConfig = true }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    packaging { jniLibs.useLegacyPackaging = false }
+    testOptions.unitTests.isIncludeAndroidResources = true
+    testOptions.unitTests.all { test ->
+        test.systemProperty("agency.fixtures", rootProject.file("../testdata").absolutePath)
+        test.systemProperty("agency.captures", layout.buildDirectory.dir("captures").get().asFile.absolutePath)
+        test.systemProperty("jna.library.path", rootProject.layout.buildDirectory.dir("../protocol-native/host-libs").get().asFile.absolutePath)
+        test.systemProperty("robolectric.offline", "true")
+        test.inputs.files(robolectricSdk)
+        test.doFirst { test.systemProperty("robolectric.dependency.dir", robolectricSdk.singleFile.parent) }
+        test.testLogging { events("passed", "failed") }
+    }
+}
+kotlin { jvmToolchain(17) }
+dependencies {
+    implementation(project(":inbox"))
+    implementation(project(":protocol"))
+    implementation(platform("androidx.compose:compose-bom:2026.03.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.12.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    // The Android AAR contains only Android dispatch libraries; JVM tests need the host JNA runtime.
+    testRuntimeOnly("net.java.dev.jna:jna:5.19.1@jar")
+    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}

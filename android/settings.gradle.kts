@@ -6,6 +6,4 @@ dependencyResolutionManagement {
     repositories { mavenCentral(); google() }
 }
 rootProject.name = "agency-android"
-include(":client")
-// API-only checks do not need the Android SDK or the preview renderer.
-if (providers.gradleProperty("compose").orNull == "true") include(":inbox")
+include(":client", ":inbox", ":protocol", ":app")

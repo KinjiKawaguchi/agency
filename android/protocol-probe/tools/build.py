@@ -6,14 +6,15 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 
 from fixtures import generate_fixtures
 
 PROJECT = Path(__file__).resolve().parents[1]
 REPOSITORY = PROJECT.parents[1]
-NDK = "28.2.13676358"
-LIBRARY = "libagency_client_protocol.so"
+sys.path.insert(0, str(REPOSITORY / "android/tools"))
+from native_protocol import build_native
 
 
 def run(command: list[str], env: dict[str, str], log: Path) -> float:
@@ -38,35 +39,6 @@ def environment(output: Path) -> dict[str, str]:
     env["ANDROID_USER_HOME"] = str(output / "android-state")
     env["ANDROID_HOME"] = str(Path(env.get("ANDROID_HOME") or env["ANDROID_SDK_ROOT"]).resolve())
     return env
-
-
-def build_native(output: Path, env: dict[str, str]) -> dict:
-    target = Path(env["CARGO_TARGET_DIR"])
-    manifest = str(REPOSITORY / "crates/agency-client-protocol/Cargo.toml")
-    cargo = ["cargo", "build", "--locked", "--manifest-path", manifest, "--release"]
-    host_time = run(cargo + ["--lib", "--features", "bindgen", "--bin", "uniffi-bindgen"],
-                    env, output / "logs/rust-host.log")
-    host = output / "host-libs"
-    host.mkdir(exist_ok=True)
-    shutil.copy2(target / "release" / LIBRARY, host / LIBRARY)
-    run([str(target / "release/uniffi-bindgen"), "generate", "--no-format", "--library",
-         str(host / LIBRARY), "--language", "kotlin", "--out-dir", str(output / "generated")],
-        env, output / "logs/bindgen.log")
-    metrics = {"host_and_generator_seconds": host_time}
-    tools = Path(env["ANDROID_HOME"]) / f"ndk/{NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-    for triple, abi in [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86_64")]:
-        linker = str(tools / f"{triple}26-clang")
-        cross = dict(env, CARGO_PROFILE_RELEASE_STRIP="symbols")
-        cross[f"CARGO_TARGET_{triple.upper().replace('-', '_')}_LINKER"] = linker
-        cross[f"CC_{triple.replace('-', '_')}"] = linker
-        cross[f"AR_{triple.replace('-', '_')}"] = str(tools / "llvm-ar")
-        seconds = run(cargo + ["--lib", "--target", triple], cross, output / f"logs/rust-{abi}.log")
-        source = target / triple / "release" / LIBRARY
-        destination = output / "jniLibs" / abi
-        destination.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination / LIBRARY)
-        metrics[abi] = {"seconds": seconds, "bytes": source.stat().st_size}
-    return metrics
 
 
 def gradle(arguments: list[str], output: Path, env: dict[str, str], label: str) -> float:

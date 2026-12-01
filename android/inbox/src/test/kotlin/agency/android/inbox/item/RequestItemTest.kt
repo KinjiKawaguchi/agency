@@ -25,6 +25,20 @@ internal fun fixtureReplicaItem(): RequestItem {
 class RequestItemTest {
     private val words = InboxWords.forLanguage("en")
 
+    @Test fun targetGuardAppliesToReadinessAndEveryResponse() {
+        val base = fixtureItem()
+        val draft = ItemDraft(base.key, choice = "go", text = "Comment")
+        for (target in listOf("", "a".repeat(121), "A B", "a/b", "é", " a", "a\n")) {
+            val item = base.copy(request = base.request.copy(answerWith = AnswerWith("answer", target)))
+            assertFalse(item.canAnswer)
+            assertNull(item.response(draft))
+            assertNull(item.response(draft, commentOnly = true))
+        }
+        val exact = "A9._#-".repeat(20)
+        val valid = base.copy(request = base.request.copy(answerWith = AnswerWith("judge", exact)))
+        assertEquals(exact, valid.response(draft)!!.answerWith.target)
+    }
+
     @Test fun snapshotKeepsViewerAndUsesNodeAddressing() {
         val snapshot = fixtureInbox()
         val key = RequestKey("acme", "app", "r-1")

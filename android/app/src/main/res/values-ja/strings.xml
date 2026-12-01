@@ -1,0 +1,26 @@
+<resources>
+    <string name="setup_prompt">自分のホームノードのアドレスを入力してください。</string>
+    <string name="home_address">ホームノードのアドレス</string>
+    <string name="connect">接続</string>
+    <string name="connecting">接続中…</string>
+    <string name="change_node">ホームノードを変更</string>
+    <string name="read_again">読み直す</string>
+    <string name="back_to_inbox">受信箱に戻る</string>
+    <string name="root_sign_here">まとめて署名するには、組織の鍵のノードで次を実行してください:</string>
+    <string name="device_label">Android アプリ</string>
+    <string name="pairing_checking">この端末を確認中…</string>
+    <string name="pairing_prompt">判断に署名するには、この端末を追加してください。</string>
+    <string name="add_device">この端末を追加</string>
+    <string name="pairing_waiting">端末の承認を待っています</string>
+    <string name="pairing_compare">ホームノードの端末追加申請と、このコードを照合してください。登録済みの端末から承認するか、最初の端末をノードで追加してください。</string>
+    <string name="pairing_ready">この端末は、この組織で承認済みです。</string>
+    <string name="problem_address">パス、クエリ、認証情報を含まないホームノードのアドレスを入力してください。</string>
+    <string name="problem_sign_in">このノードへのサインインには、まだ対応していません。</string>
+    <string name="problem_connection">ホームノードを読み込めませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="problem_update_app">このノードに接続するには、アプリを更新してください。</string>
+    <string name="problem_update_node">続けるには、ホームノードを更新してください。</string>
+    <string name="problem_hardware">使用ごとの認証に対応したハードウェア鍵を利用できません。受信箱の閲覧はできます。</string>
+    <string name="problem_enrollment">端末追加申請が、この端末と一致しません。承認しないでください。</string>
+    <string name="problem_account">アカウントまたは組織が変わりました。接続し直してください。</string>
+    <string name="problem_label">端末名は、不可視文字を含まない1〜80文字にしてください。</string>
+</resources>
