@@ -10,7 +10,7 @@ publish = false
 
 [workspace.dependencies]
 gpui = "=0.2.2"
-gpui-component = "=0.5.1"
+gpui-component = "=0.11.0"
 
 [profile.dev]
 debug = 0
