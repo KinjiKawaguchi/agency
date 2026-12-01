@@ -1,0 +1,25 @@
+# Desktop Client API reads
+
+This unpublished crate prepares the production inbox's read boundary. It has no GPUI dependency, sign-in flow, device key, signing code or write route. The disposable inbox executable does not use it yet; app wiring and translated update notices are the next part of the first inbox slice.
+
+`ReadClient::inbox` reads `/api/about`, checks the Client API range and the matching Windows or Linux `oldestApp` floor, and then reads `/api/me` and each listed team's view. An understood incompatibility returns `UpdateApp` or `UpdateNode` before any inbox read. The app maps these outcomes to the update notice from the glossary, before showing the inbox. Diagnostic error text is not a translation catalog.
+
+`ClientIdentity::current` takes the calling app's package version and optional numeric build. The platform comes from the compilation target. Each HTTP read carries both `x-agency-client` and `x-agency-client-api`. Version comparison follows the Apple app: numeric components, missing components as zero, and no inferred update requirement for absent or unrecognized discovery fields. A missing `/api/about` (404) is tolerated; admission failures, malformed JSON and other HTTP errors remain failures.
+
+## Admission boundary
+
+`ReadTransport` is the replaceable admission/HTTP boundary. `DevelopmentTransport` is only for disposable test nodes: literal `127.0.0.1` or `[::1]`, HTTP, explicit ports 4700–4799, no credentials, no proxy and no redirects. Responses are bounded to 4 MiB, with ten-second connection and whole-response deadlines. The app runs these blocking reads off the UI thread.
+
+Remote admission awaits the desktop loopback sign-in contract. Its adapter will use the reviewed code/verifier exchange and preserve these HTTP limits and identity headers. It must bind admission to the selected node and never forward credentials on a redirect. This crate neither implements the Apple callback flow nor reads a live node or credential store by default.
+
+## Inbox boundary
+
+Reads decode the shared public Client API fixtures. The node's `mine` and `waitingOnViewer` lists determine the inbox and its waiting count. Request identity includes org, team and request; labels are not keys. Unknown request kinds and source kinds are retained without granting deciding permission or asserting freshness. Replica kind, fetch/attempt timestamps and error stay alongside its kept view.
+
+Any presence of `guest`, including null or an unknown shape, removes owner-only root changes before decoding. Required arrays and views never default to a successful empty result. Duplicate identities, mismatched org/team answers and incomplete reads fail. The app keeps its last successful snapshot separately when refresh fails; these results do not overwrite it with empty data.
+
+## Verification
+
+Build and test this desktop workspace only in hosted Linux and Windows CI. Tests read `testdata/client` and `testdata/about.sample.json`, exercise every header and startup gate, and use owned loopback fixture servers in the test port range. Servers stop when their tests finish; no data directory or credentials are needed.
+
+`ci/client_mutants.py` removes or changes the startup gate, API/floor checks, identity headers, redirect/deadline/size/port limits, team identity, viewer filtering, guest suppression, required arrays and replica metadata. CI requires the corresponding named test assertion to fail and retains each log. These checks establish the read boundary, not a completed inbox screen or native IME/accessibility qualification.
