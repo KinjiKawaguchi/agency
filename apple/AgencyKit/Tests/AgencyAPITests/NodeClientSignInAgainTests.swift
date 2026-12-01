@@ -13,18 +13,44 @@ struct NodeClientSignInAgainTests {
     /// A token that changes when the sign-in has run, and the number of times it ran.
     private final class Account: @unchecked Sendable {
         private let lock = NSLock()
-        private var _token = "old-jwt"
+        private var _token: String? = "old-jwt"
         private var _runs = 0
-        var token: String { lock.withLock { _token } }
+        private var _refused: [String] = []
+        var token: String? { lock.withLock { _token } }
         var runs: Int { lock.withLock { _runs } }
+        /// The tokens the node refused after a sign-in had made them.
+        var refused: [String] { lock.withLock { _refused } }
         func signIn(makesToken: Bool) -> Bool {
             lock.withLock { _runs += 1; if makesToken { _token = "new-jwt" }; return makesToken }
         }
+        /// What the app does: the token the node refused twice is forgotten.
+        func refuse(_ token: String) { lock.withLock { _refused.append(token); if _token == token { _token = nil } } }
+        func replace(with token: String) { lock.withLock { _token = token } }
     }
 
-    private func client(_ transport: ScriptedTransport, _ account: Account, makesToken: Bool = true) -> NodeClient {
+    private func again(_ account: Account, makesToken: Bool = true) -> SignInAgain {
+        SignInAgain(renew: { account.signIn(makesToken: makesToken) }, renewedTokenRefused: { account.refuse($0) })
+    }
+
+    private func client(_ transport: any HTTPTransport, _ account: Account, makesToken: Bool = true) -> NodeClient {
         let phone = phone
-        return NodeClient(transport: transport, accessToken: { account.token }, signInAgain: { account.signIn(makesToken: makesToken) }, clock: { phone })
+        return NodeClient(transport: transport, accessToken: { account.token }, signInAgain: again(account, makesToken: makesToken), clock: { phone })
+    }
+
+    /// A transport whose first answer comes after something else made a new token.
+    private final class SlowTransport: HTTPTransport, @unchecked Sendable {
+        private let lock = NSLock()
+        private var sent: [HTTPRequest] = []
+        private let account: Account
+        private let first: HTTPResponse
+        private let then: HTTPResponse
+        init(account: Account, first: HTTPResponse, then: HTTPResponse) { (self.account, self.first, self.then) = (account, first, then) }
+        var requests: [HTTPRequest] { lock.withLock { sent } }
+        func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+            let isFirst = lock.withLock { sent.append(request); return sent.count == 1 }
+            if isFirst { account.replace(with: "newer-jwt") }
+            return isFirst ? first : then
+        }
     }
 
     @Test("the sign-in runs again and the request goes once more with the new token")
@@ -48,6 +74,28 @@ struct NodeClientSignInAgainTests {
         let second = Account()
         await #expect(throws: NodeError.sessionExpired) { try await client(twice, second).me() }
         #expect(second.runs == 1 && twice.requests.count == 2, "the sign-in runs once for a request, and the request is sent twice at most")
+    }
+
+    @Test("a token the node refuses after a sign-in made it is forgotten, and no sign-in runs for the requests after it")
+    func refusedAgain() async throws {
+        let transport = ScriptedTransport([("GET /api/me", again), ("GET /api/me", again)])
+        let account = Account()
+        let node = client(transport, account)
+        await #expect(throws: NodeError.sessionExpired) { try await node.me() }
+        #expect(account.runs == 1 && account.refused == ["new-jwt"] && account.token == nil, "the app is told which token, and forgets it")
+        // The polls and refreshes after it are told there is no sign-in, and nothing is asked of the node, and nothing runs.
+        await #expect(throws: NodeError.notSignedIn) { try await node.me() }
+        await #expect(throws: NodeError.notSignedIn) { try await node.me() }
+        #expect(account.runs == 1 && transport.requests.count == 2)
+    }
+
+    @Test("a refusal that arrives after another request made a new token goes again with that token, with no sign-in of its own")
+    func slowRefusal() async throws {
+        let account = Account()
+        let transport = SlowTransport(account: account, first: again, then: fixture("me"))
+        let me = try await client(transport, account).me()
+        #expect(me.account.id == "alice")
+        #expect(account.runs == 0 && transport.requests.map { $0.headers["cf-access-token"] } == ["old-jwt", "newer-jwt"])
     }
 
     @Test("a client with no one to run the sign-in reads the sentence as a sign-in that ended")
@@ -76,6 +124,30 @@ struct NodeClientSignInAgainTests {
         let untouched = Account()
         await #expect(throws: NodeError.http(status: 401, message: "device is not the account's")) { try await client(other, untouched).me() }
         #expect(untouched.runs == 0)
+    }
+
+    @Test("a signed decision told to sign in again is sent once more with the new token, and with no one to sign in it is a sign-in that ended, which a kept decision waits out")
+    func decisionIsNotDropped() async throws {
+        let envelope = DecisionEnvelope(
+            id: "00112233445566778899aabbccddeeff", kind: .answer, org: "acme", team: "app", target: "r-1", text: "後で", choice: nil, account: "alice", at: "2026-11-24T12:00:00Z"
+        )
+        let decision = SignedDecision(envelope: envelope, signer: "d-1", signature: "c2ln", title: "Make a key?", choiceLabel: nil)
+        let session = json(#"{"writeToken":"w-1","now":"2026-11-24T12:00:00Z"}"#)
+        let account = Account()
+        let sent = ScriptedTransport([("GET /api/session", session), ("POST /api/orgs/acme/teams/app/envelopes", again), ("POST /api/orgs/acme/teams/app/envelopes", json(#"{"state":"applied"}"#))])
+        _ = try? await client(sent, account).submit(decision, org: "acme", team: "app")
+        let posts = sent.requests.filter { $0.method == "POST" }
+        #expect(account.runs == 1 && posts.count == 2 && posts[0].body == posts[1].body, "the same envelope goes again, once")
+
+        let phone = phone
+        let nobody = ScriptedTransport([("GET /api/session", session), ("POST /api/orgs/acme/teams/app/envelopes", again)])
+        let bare = NodeClient(transport: nobody, accessToken: { "old-jwt" }, clock: { phone })
+        do {
+            _ = try await bare.submit(decision, org: "acme", team: "app")
+            Issue.record("the node's sentence must not be an answer")
+        } catch {
+            #expect(error as? NodeError == .sessionExpired)
+        }
     }
 
     @Test("a 503 of the node that could not read its provider's keys is a refusal to try again, not a sign-in that ended")

@@ -84,7 +84,7 @@ final class NativeSession {
         let client = NodeClient(
             transport: ClientTelemetry.reports(from: Self.platform)
                 ? TimedTransport(transport) { sample in Task { @MainActor in tap.telemetry?.record(sample) } } : transport,
-            accessToken: { tokens.current()?.value }, signInAgain: { await renewal.run() }, clientIdentity: ClientIdentity.current()
+            accessToken: { tokens.current()?.value }, signInAgain: SignInAgain(renew: { await renewal.run() }, renewedTokenRefused: { token in await renewal.renewedTokenRefused(token) }), clientIdentity: ClientIdentity.current()
         )
         self.client = client
         let signer: (any DeviceSigner)?

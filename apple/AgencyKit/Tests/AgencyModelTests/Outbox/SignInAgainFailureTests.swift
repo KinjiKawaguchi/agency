@@ -11,6 +11,7 @@ struct SignInAgainFailureTests {
     @Test("the sign-in that ended keeps a decision and drops nothing, and another 401 of an envelope is still a refusal")
     func decisions() {
         #expect(SendFailure.of(NodeError.sessionExpired) == .signInEnded, "what `NodeClient` makes of the node's sentence")
+        #expect(SendFailure.of(NodeError.http(status: 401, message: NodeClient.signInAgainMessage)) == .signInEnded, "the node's sentence, if it reaches a kept decision as it came")
         #expect(SendFailure.of(NodeError.http(status: 401, message: "device is not the account's")) == .final(reason: "device is not the account's"))
     }
 

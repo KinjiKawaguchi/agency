@@ -52,6 +52,20 @@ public struct SignedDecision: Sendable {
 
 /// The client of the home node's Client API.
 ///
+/// What the app does when the node says to sign in again (`NodeClient.signInAgainMessage`).
+public struct SignInAgain: Sendable {
+    /// Runs the Access sign-in again, once for every request that waits for it, and says whether it made a new token.
+    public let renew: @Sendable () async -> Bool
+    /// The node refused the token a sign-in has just made as well (a provider that changed its key, which the node has not fetched yet): the app forgets the token and asks
+    /// the owner for the next sign-in, and opens none by itself.
+    public let renewedTokenRefused: @Sendable (_ token: String) async -> Void
+
+    public init(renew: @escaping @Sendable () async -> Bool, renewedTokenRefused: @escaping @Sendable (_ token: String) async -> Void) {
+        self.renew = renew
+        self.renewedTokenRefused = renewedTokenRefused
+    }
+}
+
 /// Every request carries the Access token as `cf-access-token`. A write also carries the write token
 /// from `GET /api/session`, fetched on first use and once more when the node says it is stale
 /// (it changes when the node restarts). The client keeps the difference between the node's clock and
@@ -73,9 +87,9 @@ public actor NodeClient {
 
     private let transport: any HTTPTransport
     private let accessToken: @Sendable () async -> String?
-    /// Runs the sign-in again when the node says to (`signInAgainMessage`), and says whether it made a new token; `nil` for a client with no one to ask (a background one):
-    /// it then reads the answer as a sign-in that ended.
-    private let signInAgain: (@Sendable () async -> Bool)?
+    /// Who runs the sign-in again when the node says to (`signInAgainMessage`); `nil` for a client with no one to ask (a background one): it then reads the answer as a
+    /// sign-in that ended.
+    private let signInAgain: SignInAgain?
     private let clock: @Sendable () -> Date
     /// The `x-agency-client` header's value, sent on every call; `nil` sends none.
     private let clientIdentity: String?
@@ -84,13 +98,13 @@ public actor NodeClient {
 
     /// - Parameters:
     ///   - accessToken: the current Access token's value, or `nil` when the owner is not signed in or it has expired.
-    ///   - signInAgain: runs the sign-in again when the node says so, and says whether a new token was made; the request is then sent once more with it.
+    ///   - signInAgain: runs the sign-in again when the node says so; the request is then sent once more with the new token.
     ///   - clock: this phone's clock, a parameter so tests can fix it.
     ///   - clientIdentity: what the app says of itself on every call (`ClientIdentity.current()`): its platform, version and build.
     public init(
         transport: any HTTPTransport,
         accessToken: @escaping @Sendable () async -> String?,
-        signInAgain: (@Sendable () async -> Bool)? = nil,
+        signInAgain: SignInAgain? = nil,
         clock: @escaping @Sendable () -> Date = Date.init,
         clientIdentity: String? = nil
     ) {
@@ -367,9 +381,17 @@ public actor NodeClient {
         case 200..<300:
             return response
         case 401 where Self.refusalText(response) == Self.signInAgainMessage:
-            // The token cannot be checked by the node any more. The sign-in runs again, and the request goes once more with the new token; when it does not make one,
-            // or the node says it again, the sign-in has ended, as when Access redirects.
-            guard !hasSignedInAgain, let signInAgain, await signInAgain() else { throw NodeError.sessionExpired }
+            // The token cannot be checked by the node any more. The sign-in runs again, and the request goes once more with the new token. The sign-in has ended, as when
+            // Access redirects, when there is no one to run it, when it makes no token, and when the node refuses the new token too (the app is then told, so that nothing
+            // opens the sign-in again by itself until the owner asks).
+            guard let signInAgain else { throw NodeError.sessionExpired }
+            if hasSignedInAgain {
+                await signInAgain.renewedTokenRefused(token)
+                throw NodeError.sessionExpired
+            }
+            // A token made since this request left is not the one refused: it goes again with that, with no sign-in of its own.
+            if let current = await accessToken(), current != token { return try await send(original, hasSignedInAgain: true) }
+            guard await signInAgain.renew() else { throw NodeError.sessionExpired }
             return try await send(original, hasSignedInAgain: true)
         default:
             throw Self.failure(response, isWrite: request.method != "GET")

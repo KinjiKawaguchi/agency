@@ -16,6 +16,12 @@ final class SignInRenewal {
         self.tokens = tokens
     }
 
+    /// The node refused the token a sign-in made: it is forgotten, so that the requests after it are told there is no sign-in (the card with the button) and none opens
+    /// the sign-in by itself.
+    func renewedTokenRefused(_ token: String) {
+        if tokens.current()?.value == token { tokens.clear() }
+    }
+
     func run() async -> Bool {
         if let running { return await running.value }
         let task = Task { @MainActor in
