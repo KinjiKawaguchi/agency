@@ -329,6 +329,93 @@ struct PeopleChartStoreTests {
         #expect(facesOfTeams(store).contains { $0 > 0 }, "a team of the definition shows its agents")
     }
 
+    /// The owner's two orgs: one written in units, where a team holds other teams, and one written in departments.
+    private let twoShapes = try! JSONDecoder().decode(Me.self, from: Data(#"""
+    {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[
+      {"id":"personal","label":"Personal","isRoot":true,"teams":[{"id":"agency-dev","label":"Agency 開発部","location":"local","viewer":"owner"},{"id":"seal","label":"リクエスト画面開発チーム","location":"local","viewer":"owner"}]},
+      {"id":"acme","label":"Acme","isRoot":true,"teams":[{"id":"app","label":"App","location":"local","viewer":"owner"}]}]}
+    """#.utf8))
+
+    private func personalChart() -> OrgChartAnswer {
+        let holds = ChartHolds(people: 1, agents: 1)
+        let team = ChartTeam(node: "https://node.example")
+        let units = [
+            ChartUnit(id: "agency-dev", label: "Agency 開発部", head: "lead", team: team, holds: holds),
+            ChartUnit(id: "seal", label: "リクエスト画面開発チーム", parent: "agency-dev", team: team, holds: holds),
+            ChartUnit(id: "design", label: "デザイン", parent: "agency-dev", holds: holds),
+        ]
+        let members = [ChartMember(id: "lead", label: "Lead", kind: .agent, unit: "agency-dev")]
+        return OrgChartAnswer(org: "personal", label: "Personal", version: 32, units: units, members: members, shape: 2)
+    }
+
+    @Test("every org is drawn in its own shape: the one in units from the node's chart, with a team inside the team that holds it, and the other from its definition")
+    func eachOrgInItsOwnShape() async {
+        let source = FakeChart(me: .success(twoShapes))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(personalChart()), for: "personal")
+        source.set(chart: .success(answer(shape: 1)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.isAll)
+        #expect(store.chartState(of: "personal") == .ready(personalChart()) && store.chartState(of: "acme") == .unavailable)
+        // The org in units: its row and the place of its chart, and nothing of its definition's departments and teams.
+        let drawing = store.drawing(of: "personal")
+        let parent = drawing?.areas.first { $0.id == "agency-dev" }
+        #expect(drawing?.areas.map(\.id) == ["agency-dev"], "the teams under it are not beside it")
+        #expect(parent?.children.map(\.id) == ["seal", "design"])
+        #expect(parent?.children.map(\.unit.label) == ["リクエスト画面開発チーム", "デザイン"])
+        let kinds = store.rows.map { row -> String in
+            switch row.content {
+            case .top: "top"
+            case .org(let node): "org:\(node.id)"
+            case .chart(let org): "chart:\(org)"
+            case .department(let node): "department:\(node.id)"
+            case .team(let node): "team:\(node.id)"
+            case .person(let node): "person:\(node.id)"
+            case .focusedTeam, .agent: "other"
+            }
+        }
+        #expect(kinds.first == "top" && kinds.contains("org:personal") && kinds.contains("chart:personal"))
+        #expect(kinds.filter { $0 == "team:agency-dev" || $0 == "team:seal" }.isEmpty, "the org in units has no team of the definition's chart")
+        #expect(kinds.contains("org:acme") && !kinds.contains("chart:acme"), "the org in departments has no chart of its own")
+        #expect(kinds.contains { $0.hasPrefix("team:") || $0.hasPrefix("department:") || $0.hasPrefix("person:") }, "the org in departments is drawn from its definition as before")
+    }
+
+    @Test("the chart of every org asks for the chart of each org, and an org not known to be in units is not drawn from its definition for a frame")
+    func chartsAreAskedForInEveryMode() async {
+        let source = FakeChart(me: .success(twoShapes))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(personalChart()), for: "personal")
+        source.set(chart: .success(answer(shape: 1)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(source.chartCalls == 2, "one read of each org's chart")
+        #expect(store.chartedOrgs == ["personal"])
+        // Folding in the chart of every org is of that org.
+        store.toggleFold("agency-dev", in: "personal")
+        #expect(store.drawing(of: "personal")?.folded == ["agency-dev"])
+        store.foldAll(false, in: "personal")
+        #expect(store.drawing(of: "personal")?.folded.isEmpty == true)
+    }
+
+    @Test("choosing every org reads the chart of each org, not only the first: the last org's chart is read and is not left loading")
+    func choosingAllReadsEveryChart() async {
+        let source = FakeChart(me: .success(twoShapes))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(personalChart()), for: "personal")
+        source.set(chart: .success(answer(shape: 1)), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        store.choose("personal")
+        await store.chartSettled()
+        let before = source.chartCalls
+        store.choose(OrgChartStore.all)
+        await store.chartSettled()
+        #expect(store.isAll)
+        #expect(source.chartCalls - before == 2, "one read for each org that is drawn")
+        #expect(store.chartState(of: "personal") == .ready(personalChart()) && store.chartState(of: "acme") == .unavailable, "the last org is read to its answer")
+    }
+
     @Test("a node that does not say the shape of the org, as an older node does not, is drawn from the definition")
     func shapeMissing() async {
         let source = FakeChart(me: .success(withTeams))
@@ -360,11 +447,36 @@ struct PeopleChartStoreTests {
         source.set(chart: .success(chart), for: "acme")
         let store = OrgChartStore(source: source, retry: .never)
         await store.refresh()
+        // Every org's chart was asked for when every org was drawn, so choosing one draws what was read, at once.
         #expect(store.isAll && store.chartState == nil)
+        #expect(store.chartState(of: "acme") == .ready(chart) && store.chartState(of: "beta") == .unavailable)
         store.choose("acme")
-        #expect(store.chartState == .loading && store.usesChart && store.rows.isEmpty)
-        await store.chartSettled()
-        #expect(store.chartState == .ready(chart))
+        #expect(store.chartState == .ready(chart) && store.usesChart && store.rows.isEmpty)
+    }
+
+    @Test("while the chart of every org is being read, no org is drawn from its definition in its place")
+    func loadingWhileAllAreDrawn() async {
+        let twoOrgs = try! JSONDecoder().decode(Me.self, from: Data(#"""
+        {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[
+        {"id":"acme","label":"Acme","isRoot":true,"teams":[]},{"id":"beta","label":"Beta","isRoot":true,"teams":[]}]}
+        """#.utf8))
+        let source = FakeChart(me: .success(twoOrgs))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        source.set(chart: .success(chart), for: "acme")
+        source.holdNextChart()
+        let store = OrgChartStore(source: source, retry: .never)
+        let reading = Task { await store.refresh() }
+        await waitUntil { source.chartCalls == 1 }
+        #expect(store.isAll && store.chartedOrgs == ["acme", "beta"], "not known to be in departments yet: no org is drawn from its definition")
+        #expect(store.rows.allSatisfy { row in
+            switch row.content {
+            case .department, .team, .person: false
+            default: true
+            }
+        })
+        source.releaseChart()
+        await reading.value
+        #expect(store.chartedOrgs == ["acme"], "beta has no chart (404): it is drawn from its definition now")
     }
 
     @Test("a node without the capability is drawn from the definition, and is never asked for the chart")

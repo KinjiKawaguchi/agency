@@ -90,7 +90,7 @@ public final class OrgChartStore {
         guard let account, !usesChart else { return [] }
         if isAll {
             let drawn = OrgTreeBuilder.allOrgs(inputs, teams: Array(teams.values), viewerAccount: account.id, loading: teamsLoading)
-            return OrgChartRow.allOrgs(account: account.label, orgs: drawn)
+            return OrgChartRow.allOrgs(account: account.label, orgs: drawn, charted: chartedOrgs)
         }
         guard let org, let tree else { return [] }
         return OrgChartRow.oneOrg(label: org.label, orgID: org.id, tree: tree)

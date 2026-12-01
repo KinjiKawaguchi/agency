@@ -12,7 +12,7 @@ extension Ja {
         public static let readingsHeading = "読み取り"
         public static let noAims = "この組織のチームには、まだ狙いがありません。"
         public static let noKpis = "この組織には、まだ指標がありません。"
-        public static let noNumber = "この期間に数値がありません。"
+        public static let noNumber = "この期間の数値はありません。"
         public static let gap = "—"
 
         /// The cost of the same days under a KPI's numbers, in the web's words.
