@@ -77,7 +77,7 @@ fn env_of(collector: &UsageCollector) -> BTreeMap<String, String> {
 /// The sources that have a collector, in order, for `tool` or for every tool, with their entries. A
 /// threshold outside 1 to 100 is an error: a source that is never under, or never over, is not what
 /// anybody meant.
-fn entries(
+pub(crate) fn entries(
     sources: &[FundingConfig],
     tool: Option<Tool>,
 ) -> Result<Vec<(&FundingConfig, Listed)>, String> {
@@ -150,6 +150,23 @@ enum Standing {
     /// A limit is reached; the 7-day window is at this percent.
     AtLimit(u32),
     Unknown,
+}
+
+/// The 7-day window as far as it can be told now: its use and when it ends, from a usage read in the last 30
+/// minutes and a window that has not reset since. Nothing otherwise: the usage cannot be read.
+pub(crate) fn seven_day_now(
+    windows: &[UsageWindow],
+    read_at: Option<&Timestamp>,
+    now: OffsetDateTime,
+) -> Option<(u32, OffsetDateTime)> {
+    let fresh = read_at
+        .and_then(|read_at| clock::parse(read_at.as_str()))
+        .is_some_and(|read_at| now - read_at <= FRESH_FOR);
+    let used = window(windows, UsageWindowName::SevenDay, now).filter(|_| fresh)?;
+    let found = windows
+        .iter()
+        .find(|window| window.name == UsageWindowName::SevenDay)?;
+    Some((used, clock::parse(found.resets_at.as_str())?))
 }
 
 fn window(windows: &[UsageWindow], name: UsageWindowName, now: OffsetDateTime) -> Option<u32> {

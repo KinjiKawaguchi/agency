@@ -8,13 +8,16 @@ mod claude;
 mod claude_account;
 mod claude_login;
 mod codex;
+pub mod readings;
 mod renew;
 mod schedule;
 mod usage_file;
 
 use agency_core::config::{FundingConfig, UsageCollector};
-use agency_core::ports::Clock;
+use agency_core::ports::{Clock, UsageReading};
 use agency_core::Node;
+use agency_proto::client::UsageWindowName;
+use agency_proto::{clock, Timestamp};
 use async_trait::async_trait;
 use claude::{ClaudeUsage, USAGE_URL};
 use claude_login::ClaudeConfigDir;
@@ -60,15 +63,17 @@ struct Tracked {
 /// The collector's state: when each source is due and how often it failed in a row.
 pub struct Collector {
     data_dir: PathBuf,
+    clock: Arc<dyn Clock>,
     connect: Connect,
     log: Log,
     tracked: HashMap<String, Tracked>,
 }
 
 impl Collector {
-    pub fn new(data_dir: PathBuf, connect: Connect, log: Log) -> Self {
+    pub fn new(data_dir: PathBuf, clock: Arc<dyn Clock>, connect: Connect, log: Log) -> Self {
         Self {
             data_dir,
+            clock,
             connect,
             log,
             tracked: HashMap::new(),
@@ -89,7 +94,9 @@ impl Collector {
             if !self.track(source, spec, &path, now) {
                 continue;
             }
-            self.read_one(source.id.as_str(), &path, now).await;
+            let readings = source.readings_path(&self.data_dir);
+            self.read_one(source.id.as_str(), &path, readings.as_deref(), now)
+                .await;
         }
     }
 
@@ -131,12 +138,14 @@ impl Collector {
         self.tracked[id].due <= now
     }
 
-    async fn read_one(&mut self, id: &str, path: &Path, now: Instant) {
+    async fn read_one(&mut self, id: &str, path: &Path, readings: Option<&Path>, now: Instant) {
         let source = self.tracked[id].source.clone();
         let outcome = source.read().await.and_then(|usage| {
             usage_file::write(path, &usage).map_err(|error| {
                 Failure::Unavailable(format!("cannot write the usage file: {}", error.kind()))
-            })
+            })?;
+            self.keep_reading(id, readings, &usage);
+            Ok(())
         });
         let tracked = self.tracked.get_mut(id).expect("tracked above");
         match outcome {
@@ -156,6 +165,37 @@ impl Collector {
                     wait.as_secs().div_ceil(60)
                 ));
             }
+        }
+    }
+}
+
+impl Collector {
+    /// Adds the 7-day window of a usage just written to the source's readings. A failure to keep one costs only the
+    /// rate, so it is said and nothing more.
+    fn keep_reading(&self, id: &str, readings: Option<&Path>, usage: &Value) {
+        let Some(path) = readings else {
+            return;
+        };
+        let Some(window) = crate::funding::windows_of(&usage.to_string())
+            .into_iter()
+            .find(|window| window.name == UsageWindowName::SevenDay)
+        else {
+            return;
+        };
+        let now = self.clock.now();
+        let Ok(at) = Timestamp::parse(&clock::format(now)) else {
+            return;
+        };
+        let reading = UsageReading {
+            at,
+            seven_day: window.utilization,
+            resets_at: window.resets_at,
+        };
+        if let Err(error) = readings::append(path, reading, now) {
+            (self.log)(format!(
+                "readings of \"{id}\" cannot be kept: {}",
+                error.kind()
+            ));
         }
     }
 }
@@ -232,8 +272,8 @@ fn connect(
 pub async fn run(node: Arc<Node>, data_dir: PathBuf, clock: Arc<dyn Clock>, log: Log) {
     let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
     let user = std::env::var("USER").unwrap_or_default();
-    let connected = connect(clock, home, user, data_dir.clone(), log.clone());
-    let mut collector = Collector::new(data_dir, connected, log);
+    let connected = connect(clock.clone(), home, user, data_dir.clone(), log.clone());
+    let mut collector = Collector::new(data_dir, clock, connected, log);
     loop {
         collector
             .read_due(&node.config().funding, Instant::now())

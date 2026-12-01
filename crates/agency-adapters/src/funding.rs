@@ -3,7 +3,7 @@
 //! `{"five_hour": {"utilization": 23.0, "resets_at": "..."}, "seven_day": {...}}`).
 //! This reads no token. A missing or malformed file means the usage is unknown.
 use agency_core::config::FundingConfig;
-use agency_core::ports::FundingSource;
+use agency_core::ports::{FundingSource, UsageReading};
 use agency_proto::client::{UsageWindow, UsageWindowName};
 use agency_proto::funding::is_subscription_hash;
 use agency_proto::{clock, Timestamp};
@@ -78,6 +78,14 @@ impl FundingSource for UsageFiles {
             return (vec![], None);
         };
         (windows_of(&text), timestamp(written))
+    }
+
+    fn readings(&self, source: &FundingConfig) -> Vec<UsageReading> {
+        source
+            .readings_path(&self.data_dir)
+            .map_or_else(Vec::new, |path| {
+                crate::usage_collector::readings::read(&path)
+            })
     }
 
     /// Only a source the node's own collector reads has an account: a file another tool keeps could name any hash.

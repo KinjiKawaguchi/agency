@@ -6,9 +6,10 @@ use agency_adapters::files::DataDir;
 use agency_adapters::funding::UsageFiles;
 use agency_core::config::Tool;
 use agency_core::federation_config::FundingReader;
+use agency_core::funding_forecast::{forecast, Ask};
 use agency_core::funding_pick::{list, pick, PickState};
 use agency_core::ports::{ConfigStore, OrgStore};
-use agency_proto::clock::OffsetDateTime;
+use agency_proto::clock::{Duration, OffsetDateTime};
 use agency_proto::org::{printable, OrgDefinition, Person, Role};
 use agency_proto::Id;
 use anyhow::{Context, Result};
@@ -43,6 +44,19 @@ pub enum FundingCommand {
         #[arg(long, value_enum)]
         tool: ToolArg,
     },
+    /// Forecasts each source with a collector as JSON: its use now, its rate over the last hours, when it
+    /// resets, when it would reach its threshold at that rate (before or after the reset), and, for a source
+    /// with `--running`, how many sessions it can carry until the reset
+    Forecast {
+        #[arg(long, value_enum)]
+        tool: Option<ToolArg>,
+        /// How many hours back the rate looks (1 to 168)
+        #[arg(long, default_value_t = 6, value_parser = clap::value_parser!(u32).range(1..=168))]
+        hours: u32,
+        /// How many sessions run on a source now, as `<source>=<n>`; repeat it for each source
+        #[arg(long, value_name = "SOURCE=N", value_parser = running_of)]
+        running: Vec<(String, u32)>,
+    },
     /// Lets a member of an org read this node's funding (its sources' usage, never how it reaches them), signing
     /// with the account key the org's definition gives them now; a later change of key needs `allow` again
     Allow {
@@ -62,6 +76,17 @@ pub enum FundingCommand {
     Readers,
 }
 
+/// `<source>=<n>` of `--running`: a source id and how many sessions run on it.
+fn running_of(text: &str) -> Result<(String, u32), String> {
+    let (source, count) = text
+        .split_once('=')
+        .ok_or_else(|| format!("{text:?} is not <source>=<n>"))?;
+    let count = count
+        .parse()
+        .map_err(|_| format!("{count:?} is not a number of sessions"))?;
+    Ok((source.to_owned(), count))
+}
+
 /// Prints the answer. Whether the answer is `none`, for the exit status.
 pub fn run(data: &DataDir, command: &FundingCommand) -> Result<bool> {
     match command {
@@ -70,7 +95,9 @@ pub fn run(data: &DataDir, command: &FundingCommand) -> Result<bool> {
             return disallow(data, org, member).map(|()| false)
         }
         FundingCommand::Readers => return readers(data).map(|()| false),
-        FundingCommand::List { .. } | FundingCommand::Pick { .. } => {}
+        FundingCommand::List { .. }
+        | FundingCommand::Pick { .. }
+        | FundingCommand::Forecast { .. } => {}
     }
     let config = data.load_config().context("cannot read config.json")?;
     match command {
@@ -89,6 +116,23 @@ pub fn run(data: &DataDir, command: &FundingCommand) -> Result<bool> {
                 pick(&config.funding, &usage, (*tool).into(), now).map_err(anyhow::Error::msg)?;
             println!("{}", serde_json::to_string_pretty(&picked)?);
             Ok(picked.state == PickState::None)
+        }
+        FundingCommand::Forecast {
+            tool,
+            hours,
+            running,
+        } => {
+            let usage = UsageFiles::new(data.root().to_owned());
+            let ask = Ask {
+                tool: tool.map(Tool::from),
+                lookback: Duration::hours(i64::from(*hours)),
+                running: running.iter().cloned().collect(),
+            };
+            let now = OffsetDateTime::now_utc();
+            let forecasted =
+                forecast(&config.funding, &usage, &ask, now).map_err(anyhow::Error::msg)?;
+            println!("{}", serde_json::to_string_pretty(&forecasted)?);
+            Ok(false)
         }
         FundingCommand::Allow { .. }
         | FundingCommand::Disallow { .. }

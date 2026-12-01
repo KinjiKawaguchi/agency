@@ -205,7 +205,8 @@ fn collector(dir: &Path, source: Arc<dyn UsageSource>) -> (Collector, Arc<Mutex<
     let sink = lines.clone();
     let connect: Connect = Box::new(move |_| Ok(source.clone()));
     let log: Log = Arc::new(move |line| sink.lock().unwrap().push(line));
-    (Collector::new(dir.to_owned(), connect, log), lines)
+    let clock = Arc::new(ManualClock::at(NOW));
+    (Collector::new(dir.to_owned(), clock, connect, log), lines)
 }
 
 fn answer(percent: u32) -> Result<Value, Failure> {
@@ -474,4 +475,74 @@ async fn a_login_that_is_fresh_or_missing_is_never_renewed() {
         Failure::NoLogin(_)
     ));
     assert_eq!(missing.runs(), 0);
+}
+
+fn weekly(percent: u32) -> Result<Value, Failure> {
+    Ok(json!({"seven_day": {"utilization": percent, "resets_at": "2026-11-27T00:00:00Z"}}))
+}
+
+#[tokio::test]
+async fn keeps_each_reading_of_the_7_day_window_with_the_time_it_was_taken() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = Arc::new(Scripted {
+        answers: Mutex::new(vec![
+            weekly(10),
+            answer(5),
+            Err(Failure::Rejected),
+            weekly(30),
+        ]),
+        reads: Mutex::new(0),
+    });
+    let (mut collector, lines) = collector(dir.path(), source);
+    let sources = [funding("a", Some(spec()))];
+    let start = Instant::now();
+    let minutes = |n: u64| start + Duration::from_secs(60 * n);
+    let path = sources[0].readings_path(dir.path()).unwrap();
+    assert_eq!(path, dir.path().join("usage").join("a.readings"));
+
+    collector.read_due(&sources, minutes(0)).await;
+    collector.read_due(&sources, minutes(5)).await;
+    collector.read_due(&sources, minutes(10)).await;
+    let kept = readings::read(&path);
+    assert_eq!(
+        kept.iter().map(|one| one.seven_day).collect::<Vec<_>>(),
+        [10],
+        "an answer with no 7-day window and a failed read keep nothing"
+    );
+    assert_eq!(kept[0].at.as_str(), NOW, "the time the clock gave");
+    assert_eq!(kept[0].resets_at.as_str(), "2026-11-27T00:00:00Z");
+    collector.read_due(&sources, minutes(20)).await;
+    let kept = readings::read(&path);
+    assert_eq!(kept.len(), 2);
+    assert_eq!(kept[1].seven_day, 30);
+    assert!(
+        lines
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|line| !line.contains("readings")),
+        "{:?}",
+        lines.lock().unwrap()
+    );
+}
+
+#[tokio::test]
+async fn a_readings_file_that_cannot_be_written_is_said_and_costs_nothing_else() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = Arc::new(Scripted {
+        answers: Mutex::new(vec![weekly(10)]),
+        reads: Mutex::new(0),
+    });
+    let (mut collector, lines) = collector(dir.path(), source);
+    let sources = [funding("a", Some(spec()))];
+    // A directory where the file goes: the usage file is written, the readings are not.
+    std::fs::create_dir_all(dir.path().join("usage").join("a.readings")).unwrap();
+    collector.read_due(&sources, Instant::now()).await;
+    assert!(dir.path().join("usage").join("a.json").exists());
+    let said = lines.lock().unwrap().clone();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with("readings of \"a\" cannot be kept"),
+        "{said:?}"
+    );
 }

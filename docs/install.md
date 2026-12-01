@@ -535,6 +535,20 @@ A session that is running keeps the source it started on; only new sessions move
 
 Each source is one person's own subscription, and a node serves one account, so switching stays within one person's subscriptions. Never share a login with another person or pool logins across people: Claude's consumer terms forbid sharing an account. Switching is also not a way around a limit: a source at its limit is not picked until its window resets.
 
+### Forecasting a source to its reset
+
+`agency funding pick` and `list` say where each source stands now. To decide how many sessions to run, ask where each is going:
+
+```sh
+agency funding forecast --running personal-1=5 --running personal-2=2
+```
+
+prints, for each source with a collector, as JSON: `used` (the 7-day window's percent now), `resetsAt` and `hoursToReset`, `percentPerHour` (the rate over the last `--hours` hours, 6 by default, from the readings the node's collector keeps in `usage/<id>.readings`), `reachesThresholdAt` and `reachesThresholdBeforeReset` (when the window reaches the source's threshold at that rate, and whether that is before the reset), `usedAtReset` (the use at the reset at that rate; it can pass 100), and `summary`, one sentence that says the same. `--tool` limits it to one tool.
+
+`--running <source>=<n>` says how many sessions run on a source now. One session is then taken to use the rate over `n`, and `sessions` says `canCarry`, how many such sessions fit between now and the reset without passing the threshold (those running included), and `more`, how many more can start (below 0, how many too many run). Without `--running` there is no `sessions`.
+
+`state` is `ok` when there is a rate, `notEnoughReadings` when the readings do not span an hour yet (the node keeps none from before it first ran this version, and a source whose usage file another tool keeps has none), and `unknown` when the usage cannot be read now, as for `list`. The rate is the use at the last reading less the use at the first, over the time between, and the use is a whole percent, so a rate over a few hours is rough: widen `--hours` to smooth it. A source with a use that is not rising has `percentPerHour` 0 and no `reachesThresholdAt`. Like `pick`, the command needs no running node and prints no secret.
+
 ### Letting another node read the usage
 
 When some of your teams run on another node, your home node can read that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. Your home node gives them to you at `GET /api/funding` of its Client API (see "The owner's view: `GET /api/funding`" in [protocol.md](protocol.md)); the web client and the apps do not show them in this release. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:
