@@ -76,7 +76,7 @@ describe('what the viewer is told', () => {
     expect(at('blocked', 'blocked:acme/app/x', 2)).toEqual(['2 件の仕事が止まりました'])
     expect(at('device', 'device:k1')).toEqual(['ブラウザやアプリ「Phone」が追加を待っています'])
     expect(at('device', 'device:k', 2)).toEqual(['2 つのブラウザやアプリが追加を待っています'])
-    expect(at('decision', 'decision:d2:queued')).toEqual(['「Rename the export endpoint」の決定は保存済みですが、まだ届いていません'])
+    expect(at('decision', 'decision:d2:queued')).toEqual(['「Rename the export endpoint」の決定は、ノードが預かっていて、まだチームに渡っていません'])
     expect(at('decision', 'decision:z:applied')).toEqual(['決定が反映されました'])
     expect(at('decision', 'decision:z:delivered')).toEqual(['決定が届きました'])
   })

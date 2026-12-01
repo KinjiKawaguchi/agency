@@ -12,7 +12,7 @@ export const notices: Messages['notices'] = {
     if (count > 1) return `${count} 件の決定に変化がありました`
     const named = title === '' ? '決定' : `「${title}」の決定`
     if (state === 'refused') return `${named}は断られました${reason === undefined ? '' : `: ${reason}`}`
-    if (state === 'queued') return `${named}は保存済みですが、まだ届いていません`
+    if (state === 'queued') return `${named}は、ノードが預かっていて、まだチームに渡っていません`
     return `${named}が${state === 'applied' ? '反映されました' : '届きました'}`
   },
   // AI エージェントの返信。プッシュ通知(PUSH_AGENT_REPLIED)と同じ言葉で言う。返信の本文は決して書かない。
@@ -61,12 +61,12 @@ export const notices: Messages['notices'] = {
     isUnsupported: 'このブラウザは、ページからの通知を出せません。',
     push: {
       title: 'アプリを閉じているとき',
-      lead: '新しいことを、ノードがこのブラウザのプッシュサービスを通して知らせます。ページを開いていなくても届きます。文言はノードのものです。タイトルを隠すノードは、タイトルを送りません。',
+      lead: '新しいことを、ノードがこのブラウザのプッシュサービスを通して知らせます。ページを開いていなくても届きます。文言はノードが決めます。タイトルを隠すノードは、タイトルを送りません。',
       turnOn: '閉じているときも通知する',
       turnOff: '閉じているときの通知をやめる',
       isOn: '有効です。ページを閉じていても、新しいことがあるとノードがこのブラウザに知らせます。',
       isFailing: (when, reason) => `このブラウザのプッシュサービスは、最後の通知を受け付けませんでした（${when}）: ${reason}。ノードは最大 1 日のあいだ再送します。失敗が続くときは、いったんやめて、もう一度有効にしてください。`,
-      lastTaken: (when) => `最後に受け付けた通知は ${when} のものです。`,
+      lastTaken: (when) => `最後に受け付けた通知は ${when} です。`,
       neverTaken: 'まだ 1 件も受け付けていません。',
       isStale: 'このブラウザは、ノードがもう持っていない鍵で登録されているため、通知が届きません。登録し直してください。',
       subscribeAgain: '登録し直す',

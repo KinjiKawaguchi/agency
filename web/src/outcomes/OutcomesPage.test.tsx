@@ -229,6 +229,6 @@ describe('the cost on the same days', () => {
   it('reads in Japanese', async () => {
     renderApp({ path: '/outcomes', node: costNode(), enrolled: true, locale: 'ja' })
     const revenue = await card('Monthly revenue')
-    expect(await revenue.findByText('同じ日のコスト')).toBeInTheDocument()
+    expect(await revenue.findByText('同じ日の費用')).toBeInTheDocument()
   })
 })

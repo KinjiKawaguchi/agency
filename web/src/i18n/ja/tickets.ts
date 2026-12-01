@@ -31,7 +31,7 @@ export const tickets: Messages['tickets'] = {
   set: {
     label: (title) => `${title} の優先度`,
     placeholder: '優先度を決める…',
-    clear: '外す(エピックのものに従う)',
+    clear: '外す（エピックに従う）',
     notSent: (reason) => `優先度を送れませんでした: ${reason}`,
   },
 }

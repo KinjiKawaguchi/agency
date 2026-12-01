@@ -239,7 +239,7 @@ describe('the node’s own response time, on the evaluation page', () => {
     open({ metrics: 'usual' }, { locale: 'ja' })
     const found = within((await screen.findByRole('heading', { level: 2, name: 'このノードの応答時間' })).closest('section') as HTMLElement)
     expect(await found.findByText(/上限の内です: p95 は 50 ミリ秒 以下。/)).toBeInTheDocument()
-    expect(found.getByRole('rowheader', { name: 'デスク' })).toBeInTheDocument()
+    expect(found.getByRole('rowheader', { name: 'インボックス' })).toBeInTheDocument()
     expect(found.getAllByText('ルートの区分')).toHaveLength(2)
   })
 

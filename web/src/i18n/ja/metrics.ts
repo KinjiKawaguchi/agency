@@ -34,7 +34,7 @@ export const metrics: Messages['metrics'] = {
     errors: 'エラー',
     routes: (group: string) => `${group}のルート`,
     inNodeRead: 'ノード内の読み取り',
-    names: { desk: 'デスク', teams: 'チーム', usage: '使用量', evaluation: '評価', outcomes: 'KPI', devices: '署名に使うブラウザとアプリ', push: 'プッシュ通知', federation: '連合', metrics: '計測', unmatched: 'このノードのルートではないもの', other: 'その他', runtime: 'チームのランタイム', peer: '別のノード', github: 'GitHub' } as Record<string, string>,
+    names: { desk: 'インボックス', teams: 'チーム', usage: '使用量', evaluation: '評価', outcomes: 'KPI', devices: '署名に使うブラウザとアプリ', push: 'プッシュ通知', federation: '連合', metrics: '計測', unmatched: 'このノードのルートにない呼び出し', other: 'その他', runtime: 'チームのランタイム', peer: '別のノード', github: 'GitHub' } as Record<string, string>,
   },
   trend: {
     title: '時間ごとの推移',

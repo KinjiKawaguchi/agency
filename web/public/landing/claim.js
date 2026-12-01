@@ -14,8 +14,8 @@
       none: 'This page needs the link you were sent. Open that link again.',
     },
     ja: {
-      title: 'ポジションを受け取る',
-      lead: 'ポジションを受け取るよう招かれています。',
+      title: '招待を受ける',
+      lead: '招待を受けています。',
       go: 'サインインして続ける',
       none: 'このページには、送られたリンクが必要です。そのリンクを開き直してください。',
     },

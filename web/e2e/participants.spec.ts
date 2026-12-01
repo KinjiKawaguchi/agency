@@ -48,7 +48,7 @@ test.describe('in Japanese', () => {
       const card = page.locator('.ev-participants').first()
       await expect(card.getByText('メンバー', { exact: true })).toBeVisible()
       await expect(card.getByText('マージなし').first()).toBeVisible()
-      await expect(card.getByText('相談待ち（下限）').first()).toBeVisible()
+      await expect(card.getByText('返信待ち（下限）').first()).toBeVisible()
       await card.scrollIntoViewIfNeeded()
       await card.screenshot({ path: `${DIRECTORY}/participants-ja-${theme}-375.png`, animations: 'disabled' })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)

@@ -266,7 +266,7 @@ describe('a recovery of an org that was started', () => {
   })
 
   it('says it in Japanese', async () => {
-    expect((await pushed(payload(recovery), [], 'ja-JP')).shown[0]).toMatchObject({ title: 'Agency', options: { body: 'acme の組織の鍵の回復が始まりました。インボックスで確認してください。', tag: 'recovery/acme' } })
+    expect((await pushed(payload(recovery), [], 'ja-JP')).shown[0]).toMatchObject({ title: 'Agency', options: { body: 'acme の組織の鍵の復旧が始まりました。インボックスで確認してください。', tag: 'recovery/acme' } })
   })
 
   it('carries the times, in the viewer’s locale, when the node gives them', async () => {
@@ -274,7 +274,7 @@ describe('a recovery of an org that was started', () => {
     const offset = { agency: { ...recovery.agency, finishesAt: '2026-12-04T18:30:00.5+09:00' }, badge: 0 }
     expect((await pushed(payload(offset), [], 'en-US')).shown[0]?.options.body).toBe(`A recovery of acme was started. It takes effect at ${shownAt(FINISH, 'en-US')}. Open the desk to see it.`)
     expect((await pushed(payload(timed), [], 'en-US')).shown[0]?.options.body).toBe(`A recovery of acme was started at ${shownAt(START, 'en-US')}. It takes effect at ${shownAt(FINISH, 'en-US')}. Open the desk to see it.`)
-    expect((await pushed(payload(timed), [], 'ja-JP')).shown[0]?.options.body).toBe(`acme の組織の鍵の回復が始まりました（${shownAt(START, 'ja-JP')}）。${shownAt(FINISH, 'ja-JP')} に有効になります。インボックスで確認してください。`)
+    expect((await pushed(payload(timed), [], 'ja-JP')).shown[0]?.options.body).toBe(`acme の組織の鍵の復旧が始まりました（${shownAt(START, 'ja-JP')}）。${shownAt(FINISH, 'ja-JP')} に有効になります。インボックスで確認してください。`)
   })
 
   it('leaves out a time that is not one, and says the one that is', async () => {
