@@ -1,6 +1,7 @@
 package agency.android.inbox.item
 
 import agency.android.inbox.InboxWords
+import agency.android.inbox.layout.InboxLayout
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -15,28 +16,30 @@ import kotlinx.coroutines.launch
 /** The host owns drafts and confirmation/sending. canSend includes its device and explanation checks. */
 @Composable
 fun InboxItemScreen(item: RequestItem, draft: ItemDraft, canSend: Boolean, onDraftChange: (ItemDraft) -> Unit,
-    onRespond: (ItemResponse) -> Unit, onBack: () -> Unit, onTeam: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    onRespond: (ItemResponse) -> Unit, onBack: () -> Unit, onTeam: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier,
+    layout: InboxLayout = InboxLayout.PHONE) {
     key(item.key) {
-        ItemContent(item, draft.forItem(item), canSend, onDraftChange, onRespond, onBack, onTeam, onRetry, modifier)
+        ItemPresentation(item, draft.forItem(item), canSend, onDraftChange, onRespond, onBack, onTeam, onRetry, layout, modifier)
     }
 }
 
 @Composable
 internal fun ItemContent(item: RequestItem, draft: ItemDraft, canSend: Boolean, onDraftChange: (ItemDraft) -> Unit,
-    onRespond: (ItemResponse) -> Unit, onBack: () -> Unit, onTeam: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState()) {
+    onRespond: (ItemResponse) -> Unit, onBack: (() -> Unit)?, onTeam: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(), hasInlineDecision: Boolean = true) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var documentOpen by rememberSaveable { mutableStateOf(false) }
     val feed = remember(item, expanded, words) { PostFeed(item, expanded, words) }
     val scope = rememberCoroutineScope()
+    val firstIndex = 1 + (if (hasInlineDecision) 1 else 0) + feed.shown.size + (if (feed.hasOlder) 2 else 0)
     LazyColumn(modifier.fillMaxSize().testTag("item-scroll"), state = listState,
         contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item(key = "title") { ItemHeader(item, words, onBack, onTeam, onRetry) }
-        item(key = "decide") { ItemDecideBox(item, draft, canSend, words, onDraftChange, onRespond) }
+        if (hasInlineDecision) item(key = "decide") { ItemDecideBox(item, draft, canSend, words, onDraftChange, onRespond) }
         if (feed.hasOlder) item(key = "jump") {
-            TextButton(onClick = { scope.launch { listState.animateScrollToItem(feed.firstIndex) } },
+            TextButton(onClick = { scope.launch { listState.animateScrollToItem(firstIndex) } },
                 modifier = Modifier.testTag("jump-to-first")) { Text(words.text("thread.jumpToFirst")) }
         }
         items(feed.shown, key = { "post:${it.id}" }) { post -> ItemPost(post, words) }

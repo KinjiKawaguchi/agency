@@ -26,6 +26,7 @@ data class InboxListState(
 fun InboxScreen(
     read: InboxRead, ui: InboxListState, onChange: (InboxListState) -> Unit,
     onRetry: () -> Unit, onOpen: (InboxEntry) -> Unit, modifier: Modifier = Modifier,
+    showExcerpt: Boolean = LocalConfiguration.current.screenWidthDp >= 720,
 ) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
@@ -42,7 +43,7 @@ fun InboxScreen(
             InboxRead.Loading -> InboxSkeleton(words)
             is InboxRead.Failed -> InboxFailure(words, onRetry)
             is InboxRead.Ready -> key(ui.conditions) {
-                InboxRows(read.snapshot, checkNotNull(entries), ui, words, onChange, onRetry) { entry ->
+                InboxRows(read.snapshot, checkNotNull(entries), ui, words, showExcerpt, onChange, onRetry) { entry ->
                     onChange(ui.open(entry)); onOpen(entry)
                 }
             }
@@ -52,12 +53,11 @@ fun InboxScreen(
 
 @Composable
 private fun InboxRows(
-    snapshot: InboxSnapshot, entries: List<InboxEntry>, ui: InboxListState, words: InboxWords,
+    snapshot: InboxSnapshot, entries: List<InboxEntry>, ui: InboxListState, words: InboxWords, showExcerpt: Boolean,
     onChange: (InboxListState) -> Unit, onRetry: () -> Unit, onOpen: (InboxEntry) -> Unit,
 ) {
     val groups = sections(entries, ui.conditions, ui.folded)
-    val wide = LocalConfiguration.current.screenWidthDp >= 720
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.testTag("inbox-list-scroll"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         snapshot.teams.filter { it.source.error != null || it.source.knownKind == SnapshotSourceKind.UNKNOWN }.forEach { team ->
             item(key = "source:${team.view.org}:${team.view.team}") { InboxSourceNotice(team.source, team.view.label, words, onRetry) }
         }
@@ -73,7 +73,7 @@ private fun InboxRows(
                 }
             }
             items(group.rows, key = { it.key }) { entry ->
-                InboxCard(entry, ui, words, wide, snapshot.me.orgs.size > 1, onOpen)
+                InboxCard(entry, ui, words, showExcerpt, snapshot.me.orgs.size > 1, onOpen)
             }
         }
     }
