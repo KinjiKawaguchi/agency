@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 
@@ -22,7 +23,11 @@ private fun ShowConfirmation() {
     val item = sampleItem()
     val state = decisionExample()
     val confirmation = DecisionConfirmation(item, item.response(state.draft(item))!!, state.draft(item))
-    InboxTheme { Surface(Modifier.widthIn(max = 460.dp)) { ConfirmationContent(confirmation, InboxWords.forLanguage("ja"), {}, {}) } }
+    InboxTheme { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Surface(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
+            ConfirmationContent(confirmation, InboxWords.forLanguage("ja"), {}, {})
+        }
+    } }
 }
 
 @Composable
@@ -53,7 +58,7 @@ private fun ShowRecentDecisions() {
         phase = DecisionPhase.FAILED, item = item.copy(key = failedKey,
             request = item.request.copy(id = "r-2", title = "次の確認を始めますか？")))
     val entries = listOf(failed, accepted)
-    val snapshot = sample().let { source -> source.copy(teams = source.teams.map { team ->
+    val snapshot = sample().let { source -> source.copy(me = source.me.copy(rootChanges = emptyList()), teams = source.teams.map { team ->
         team.copy(view = team.view.copy(requests = listOf(item.request)), mine = listOf(item.request.id))
     }) }
     InboxTheme {
