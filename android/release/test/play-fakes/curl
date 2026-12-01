@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Stands in for curl in android/release/test/play.sh. FAKE_MODE names the step that Play refuses; FAKE_STATE is a directory.
+# The calls are logged with their method, URL and body, never with a header.
+set -u
+method=GET
+out=
+data=
+binary=no
+header_file=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) method="$2"; shift 2 ;;
+    -o) out="$2"; shift 2 ;;
+    -H) case "$2" in @*) header_file="${2#@}" ;; esac; shift 2 ;;
+    --data) data="$2"; shift 2 ;;
+    --data-binary) binary=yes; shift 2 ;;
+    -sS | --fail-with-body) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+[ -n "$header_file" ] && [ -s "$header_file" ] && cp "$header_file" "$FAKE_STATE/last-headers"
+case "$data" in @*) data="$(cat "${data#@}")" ;; esac
+[ "$binary" = yes ] && data="<binary>"
+echo "$method ${url#*://*/} $data" | sed 's/ *$//' >> "$FAKE_STATE/calls"
+mode="${FAKE_MODE:-ok}"
+refuse() { printf '{"error":{"code":403,"message":"%s"}}' "$1" > "$out"; echo "curl: (22) The requested URL returned error: 403" >&2; exit 22; }
+case "$method ${url##*/}" in
+  "POST edits") [ "$mode" = insertfail ] && refuse "The caller does not have permission"
+    if [ "$mode" = noedit ]; then echo '{}' > "$out"; else echo '{"id":"edit42","expiryTimeSeconds":"1"}' > "$out"; fi ;;
+  "POST bundles?uploadType=media") [ "$mode" = uploadfail ] && refuse "Package not found: io.example"
+    if [ "$mode" = nocode ]; then echo '{}' > "$out"; else echo '{"versionCode":7,"sha256":"x"}' > "$out"; fi ;;
+  "PUT internal") [ "$mode" = trackfail ] && refuse "Only releases with status draft may be created on draft app."
+    echo '{"track":"internal"}' > "$out" ;;
+  "POST edit42:validate") [ "$mode" = validatefail ] && refuse "Version code 7 has already been used."
+    echo '{"id":"edit42"}' > "$out" ;;
+  "POST edit42:commit") [ "$mode" = commitfail ] && refuse "Changes cannot be sent for review"
+    if [ "$mode" = commitother ]; then echo '{"id":"other"}' > "$out"; else echo '{"id":"edit42"}' > "$out"; fi ;;
+  "DELETE edit42") echo '{}' > "$out" ;;
+  *) echo "{}" > "$out" ;;
+esac
+exit 0

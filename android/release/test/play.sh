@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Tests android/release/play-publish.sh against a fake curl: what it asks Play for, in which order, what it does when
+# Play refuses a step, and that the token is never on a command line or in the log.
+#
+#   android/release/test/play.sh
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+script="$here/../play-publish.sh"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+fail() { echo "FAIL: $*" >&2; exit 1; }
+expect() { [ "$2" = "$3" ] || fail "$1: got '$2', wanted '$3'"; }
+mentions() { case "$3" in *"$2"*) ;; *) fail "$1: the output does not say '$2': $3" ;; esac; }
+lacks() { case "$3" in *"$2"*) fail "$1: the output holds '$2': $3" ;; esac; }
+
+printf 'AAB' > "$work/app.aab"
+token='ya29.TOKEN-NOT-FOR-LOGS'
+mkdir -p "$work/bin"
+cp "$here/play-fakes/curl" "$work/bin/curl"
+
+run() { # run <mode> [arguments after the AAB]
+  local mode="$1"
+  shift
+  [ $# -gt 0 ] || set -- io.example.app 1.2.3 completed
+  rm -rf "$work/state"
+  mkdir -p "$work/state"
+  set +e
+  output="$(env PATH="$work/bin:$PATH" FAKE_MODE="$mode" FAKE_STATE="$work/state" PLAY_ACCESS_TOKEN="$token" \
+    PLAY_API=https://play.example "$script" "$work/app.aab" "$@" 2>&1)"
+  status=$?
+  set -e
+  calls="$(cat "$work/state/calls" 2> /dev/null || true)"
+}
+
+run ok
+expect "a healthy publish passes" "$status" 0
+mentions "it says what was published" "Release 1.2.3 (version code 7) is on the internal track as completed" "$output"
+expect "it makes exactly these calls, in this order" "$calls" "POST androidpublisher/v3/applications/io.example.app/edits {}
+POST upload/androidpublisher/v3/applications/io.example.app/edits/edit42/bundles?uploadType=media <binary>
+PUT androidpublisher/v3/applications/io.example.app/edits/edit42/tracks/internal {\"track\":\"internal\",\"releases\":[{\"name\":\"1.2.3\",\"versionCodes\":[\"7\"],\"status\":\"completed\"}]}
+POST androidpublisher/v3/applications/io.example.app/edits/edit42:validate {}
+POST androidpublisher/v3/applications/io.example.app/edits/edit42:commit {}"
+expect "the token goes in the header file" "$(cat "$work/state/last-headers" 2> /dev/null)" "Authorization: Bearer $token"
+lacks "the token is not in the log of calls" "$token" "$calls"
+lacks "the token is not in the output" "$token" "$output"
+
+run ok io.example.app 1.2.3 draft
+mentions "a draft says so" "as draft" "$output"
+mentions "a draft is asked for as a draft" '"status":"draft"' "$calls"
+
+refused() { # refused <mode> <what the output says> <the last call that must be made> <calls that must not be made>
+  run "$1"
+  expect "mode $1 fails the publish" "$status" 1
+  mentions "mode $1 says what Play said" "$2" "$output"
+  lacks "mode $1 does not print the token" "$token" "$output"
+  case "$calls" in *"$3") ;; *) fail "mode $1: the last call is not '$3': $calls" ;; esac
+  [ -z "$4" ] || lacks "mode $1 makes no call after the refusal" "$4" "$calls"
+}
+refused insertfail "opening an edit: The caller does not have permission" "edits {}" "bundles"
+refused uploadfail "uploading the bundle: Package not found" "edit42" "tracks"
+refused trackfail "setting the internal track: Only releases with status draft" "edit42" "validate"
+refused validatefail "validating the edit: Version code 7 has already been used" "edit42" ":commit"
+refused commitfail "committing the edit: Changes cannot be sent for review" "edit42" ""
+refused noedit "Play answered with no edit id" "edits {}" "bundles"
+refused nocode "Play answered with no version code" "edit42" "tracks"
+refused commitother "Play answered with edit 'other', not 'edit42'" "edit42" ""
+for mode in uploadfail trackfail validatefail commitfail nocode; do
+  run "$mode"
+  case "$calls" in *"DELETE androidpublisher/v3/applications/io.example.app/edits/edit42"*) ;; *) fail "mode $mode deletes the edit it opened: $calls" ;; esac
+done
+run insertfail
+lacks "a failed insert has no edit to delete" DELETE "$calls"
+run ok
+lacks "a committed edit is not deleted" DELETE "$calls"
+
+for bad in "io.example.app;x 1.2.3 completed" "io.example.app 1.2.3 production" "io.example.app 1/2 completed" "io.example.app 1.2.3"; do
+  # shellcheck disable=SC2086
+  run ok $bad
+  expect "arguments '$bad' are refused" "$status" 2
+  [ ! -s "$work/state/calls" ] || fail "arguments '$bad' call nothing"
+done
+set +e
+env PATH="$work/bin:$PATH" FAKE_STATE="$work" PLAY_API=https://play.example "$script" "$work/app.aab" io.example.app 1.2.3 completed > /dev/null 2>&1
+status=$?
+set -e
+expect "no token is refused" "$status" 1
+echo "play publish script: ok"
