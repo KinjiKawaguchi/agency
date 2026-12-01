@@ -48,7 +48,7 @@ extension Ja {
 
         /// What a ready reading says besides its numbers: that the number moved after the work, not that the work moved it.
         public static let correlation = "完了のあとで数値が動きました。この仕事が動かしたとは言えません。"
-        public static let notShipped = "まだ完了していないため、比べるものがありません。"
+        public static let notShipped = "まだ完了していないため、比べる対象がありません。"
         public static let shipDateUnknown = "完了した日が分からないため、比べられません。"
         public static func noBaseline(day: String, windowDays: Int) -> String {
             "完了の前の \(windowDays) 日に数値がありません。\(day) 以前の日付の数値があれば読めます。"

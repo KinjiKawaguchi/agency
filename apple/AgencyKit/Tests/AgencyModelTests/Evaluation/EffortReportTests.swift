@@ -86,7 +86,7 @@ struct EffortReportTests {
     func noPlan() throws {
         let sample = try Self.sample()
         let none = TeamEffortReport(effort: sample.teams[0], label: "App", days: 14, plan: .none)
-        #expect(none.planNote == "このチームには組織の方針がまだ示されていないので、比べるものがありません。")
+        #expect(none.planNote == "このチームには組織の方針がまだ示されていないので、比べる相手がありません。")
         #expect(none.rows.allSatisfy { $0.intendedText == nil })
         #expect(none.plannedBudget == nil)
         let unreadable = TeamEffortReport(effort: sample.teams[0], label: "App", days: 14, plan: .unreadable)

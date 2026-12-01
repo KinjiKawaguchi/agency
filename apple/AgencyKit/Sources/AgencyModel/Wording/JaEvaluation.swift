@@ -88,7 +88,7 @@ extension Ja {
         public static let title = "労力の行き先"
         public static let lead = "各チームが使った費用を、仕事の種類別に、組織の意図と並べて見ます。費用は API 価格での概算です。"
         public static let unavailable = "このノードはまだ作業種別ごとの労力を返しません。"
-        public static let noPlan = "このチームには組織の方針がまだ示されていないので、比べるものがありません。"
+        public static let noPlan = "このチームには組織の方針がまだ示されていないので、比べる相手がありません。"
         public static let planUnreadable = "このチームの組織の方針を読み取れなかったので、比べていません。"
         public static let allocationTitle = "作業種別ごとの費用の割合"
         public static let allocationHint = "印は組織が意図する割合"
@@ -133,8 +133,8 @@ extension Ja {
             "組織は週次予算\(isOver ? "を超えています" : "に近づいています"): \(cap) のうち \(spent)。"
         }
         public static let budgetOrgLowerBound = "読めなかった使用量があるため、少なくともこれだけです。"
-        public static let budgetOrgNoneRead = "組織の使用量に読めなかったものがあるため、今週の使用額は分かりません。"
-        public static func budgetOrgPartialOK(spent: String, of cap: String) -> String { "組織の使用量に読めなかったものがあります: 今週は \(cap) のうち、少なくとも \(spent)。" }
+        public static let budgetOrgNoneRead = "組織の使用量に読めなかった分があるため、今週の使用額は分かりません。"
+        public static func budgetOrgPartialOK(spent: String, of cap: String) -> String { "組織の使用量に読めなかった分があります: 今週は \(cap) のうち、少なくとも \(spent)。" }
         public static func budgetPlain(_ cap: String) -> String { "週次予算は \(cap) です。このノードは、今週の使用額をまだ返しません。" }
         public static func budgetFailed(_ reason: String) -> String { "予算状況を読み込めませんでした: \(reason)" }
     }

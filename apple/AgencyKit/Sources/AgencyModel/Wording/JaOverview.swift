@@ -14,7 +14,7 @@ extension Ja {
         public static let funding = "利用上限"
         public static let thisTeam = "このチーム"
         public static let failedTag = "読み込めません"
-        public static let signInNothingToShow = "サインインし直すまで、表示できるものがありません。"
+        public static let signInNothingToShow = "サインインし直すまで、表示できる内容がありません。"
 
         public static func lead(requests: Int, teams: Int) -> String {
             requests == 0 ? "あなたを待っているリクエストは、どのチームにもありません。" : "\(teams) チームで、\(requests) 件のリクエストがあなたを待っています。"
