@@ -48,6 +48,7 @@
     "pushDevice",
     "readAudience",
     "richRequests",
+    "targetChanges",
     "teamNodeNotices",
     "tickets",
     "unitBudgets",
