@@ -74,7 +74,7 @@ fn holds_nothing_hidden(what: &str, payload: &Value) {
     let all = strings(payload);
     for text in &all {
         assert!(
-            !text.chars().any(agency_proto::org::is_hidden_char),
+            !agency_proto::org::has_hidden(text),
             "{what}: {text:?} in {payload}"
         );
     }

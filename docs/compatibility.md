@@ -11,7 +11,9 @@ Two kinds of things are versioned, separately.
 | Artifact | Version and tag | What it includes |
 |---|---|---|
 | The node | `vX.Y.Z` in this repository | The node, the web client it embeds (also installed as an app on Windows and Linux, which therefore has no version of its own), and the CLI. They always ship together, so they always match. |
-| The Apple apps | `apple-vX.Y.Z` in this repository: one marketing version for the iPhone and Mac apps, with a build number per platform | The native apps. An Android app would be `android-vX.Y.Z`. |
+| The Apple apps | `apple-vX.Y.Z` in this repository: one marketing version for the iPhone and Mac apps, with a build number per platform | The native apps for iPhone and Mac. |
+| The Android app | `android-vX.Y.Z` in this repository | The native Android app. |
+| The desktop app | `desktop-vX.Y.Z` in this repository | The native app for Windows and Linux. The web client installed as an app, above, has no version of its own. |
 | scrum-harness | `vX.Y.Z` in its own repository | The harness and its runtime command. |
 
 The crates (`agency-proto`, `agency-core`, …) have no versions of their own. They get one only if they are ever published for others to use.
@@ -127,7 +129,7 @@ Rollout:
 What is built before the first break (agency#1092):
 
 - Step 2: the floor, which the owner sets in `config.json` and discovery gives the apps.
-- Step 3: the Apple apps compare at start (agency#576).
+- Step 3: the Apple apps compare at start (agency#576), and so do the Android app (`Compatibility.kt` in `android/client`) and the desktop client (`about.rs` in `desktop/crates/desktop-client`).
 - Step 1: the guard reads `x-agency-client-api`, and a route whose answer changes with N answers N-1 to an app that says nothing (see "`x-agency-client-api`" in protocol.md). No route of this release answers in two versions; the node's tests serve one that does.
 - Step 4 is the release that drops N-1.
 
@@ -170,6 +172,7 @@ Names start at what came after the first release: every node has what the first 
 | Name | Kind | What it is |
 |---|---|---|
 | `activity` | feature | A team's activity feed. |
+| `agentMessageCopies` | feature | The copy of the agent messages for the org's root (agency#1373): `GET /fed/v1/teams/<org>/<team>/agent-message-copies`, the agent messages the agents of a team on this node wrote and took in the last 7 days, with their text, to a signed read by the org's root account only (see "The copy for the root" in protocol.md). The root's node reads only the nodes that list it. |
 | `agentMessages` | feature | Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations` and one conversation), and the push kind `reply` (see "Messages to agents" and "Push notifications" in protocol.md). A client offers "Talk to" and registers `reply` only toward a node that lists it; an older node refuses `reply` in `events` (400). |
 | `agentTools` | feature | An agent's tools on the node's own machine, which `agency mcp` calls over loopback: `POST /api/orgs/<org>/teams/<team>/agents/<name>/ask`, `reply` and `talk-reply`, and `GET .../requests` and `.../directory` (see "Agents' tools" in protocol.md). `agency mcp` refuses to start toward a node that does not list it. |
 | `androidAppLinks` | feature | The Android app's sign-in: `GET /.well-known/assetlinks.json` from `access.androidApp`, and the handoff's `via=link` for it (see "App sign-in" in protocol.md). It says the release knows them, not that the owner set `access.androidApp`: until then the file answers 404 and the link opens in the browser. |
@@ -190,6 +193,7 @@ Names start at what came after the first release: every node has what the first 
 | `orgExternals` | signed field | `externals`: people the org works with who never take a seat. |
 | `orgKpis` | signed field | `kpis`: what the org measures. |
 | `orgPlan` | signed field | `teams[].plan` in the org definition: what the org intends for a team. |
+| `orgProgress` | feature | How the org is doing in one read, for the node's owner: `GET /api/orgs/<org>/progress` (see "Progress" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it. |
 | `orgRecovery` | signed field | `root.recovery` and `root.pending`: the org's recovery key, and a recovery that was started and waits. |
 | `orgSeats` | signed field | `seats`: places in the org that no one has taken yet (see Seat in the glossary), and the seats a member took: `people[].formerly` and `people[].askAbout`. |
 | `outcomes` | feature | The owner's numbers and the readings of them. |

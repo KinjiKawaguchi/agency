@@ -6,6 +6,7 @@ Delete the entire `desktop` directory and its dedicated CI workflow to discard i
 Workspace packages have publication disabled. Creating a public repository, reserving a crate name or publishing requires the project owner's explicit approval.
 
 The separate [`desktop-client` crate](crates/desktop-client/README.md) prepares the production Client API read boundary and startup compatibility check. The fictional executable does not use it yet.
+The [`desktop-words` crate](crates/desktop-words/README.md) holds the inbox's English and Japanese words, generated from and checked against the web's. The fictional executable uses them; set `PROTOTYPE_LOCALE` to `en` (the default) or `ja`.
 
 ## Dependency boundary
 
@@ -53,7 +54,7 @@ Original code uses MIT OR Apache-2.0; dependencies keep their own licences. No u
 The data includes 60 requests, a long title, Unicode text and a 36-reply request.
 Detail is only a reading preview with the newest six replies and the first post; signing, decisions, comment entry, older-post expansion, recent decisions, persistence and network integration are outside this list prototype.
 It neither reads credentials nor connects to a node.
-The fixture's Reload and Read again actions restore the fictional data; they are not evidence of a working transport.
+The fixture's Read again actions (in the header and in the failure region) restore the fictional data; they are not evidence of a working transport.
 
 ## Verification and review
 
@@ -67,5 +68,5 @@ CI compilation, simulated input and screenshots do not establish native screen-r
 Those platform observations remain required before production; this prototype does not claim them.
 There are no locally recorded GPUI build/test results.
 
-For a CI display run, `PROTOTYPE_WIDTH` accepts 360–2,400, `PROTOTYPE_THEME=dark` selects dark mode, and `PROTOTYPE_STATE` selects `ready`, `loading`, `empty` or `failed`.
+For a CI display run, `PROTOTYPE_WIDTH` accepts 360–2,400, `PROTOTYPE_THEME=dark` selects dark mode, `PROTOTYPE_STATE` selects `ready`, `loading`, `empty` or `failed`, and `PROTOTYPE_LOCALE` selects `en` or `ja`.
 The defaults are 1,000 pixels, light mode and ready data.

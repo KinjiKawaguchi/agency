@@ -5,7 +5,9 @@
 mod peer_words;
 mod same_as;
 
-pub use peer_words::{PeerFunding, PeerSource, MAX_LABEL_CHARS, MAX_RELEASE_CHARS, MAX_SOURCES};
+pub use peer_words::{
+    shown_release, PeerFunding, PeerSource, MAX_LABEL_CHARS, MAX_RELEASE_CHARS, MAX_SOURCES,
+};
 
 use crate::client::home_nodes;
 use crate::funding_read::funding_for;
@@ -22,7 +24,7 @@ use agency_proto::funding_overview::{
     FundingNode, FundingOverview, NodeFundingEntry, NodeFundingState,
 };
 use agency_proto::Id;
-use peer_words::{shown_of_home, shown_of_peer, shown_release, Shown};
+use peer_words::{shown_of_home, shown_of_peer, Shown};
 use std::collections::BTreeMap;
 
 /// The most reads one refresh makes of other nodes, counting each org a node is tried in.

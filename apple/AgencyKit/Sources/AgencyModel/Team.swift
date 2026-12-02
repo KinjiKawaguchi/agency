@@ -7,6 +7,8 @@ public struct Team: Equatable, Sendable {
     /// The team runtime's name for the person the viewer answers for; `nil` when the team does not address the viewer.
     public let viewer: String?
     public let source: TeamSnapshot.Source
+    /// The account that read it (`Me.account.id`): a message of a thread is the reader's own exactly when its `by` is this. `nil` for a team that was not read by an account.
+    public let reader: String?
     /// The ids of the requests that are the viewer's to decide: the node's rule, never worked out here.
     public let mine: Set<String>
     /// The ids of the team's people who wait on the viewer: the node's rule, never worked out here.
@@ -18,6 +20,7 @@ public struct Team: Equatable, Sendable {
         view = snapshot.view
         viewer = snapshot.viewer
         source = snapshot.source
+        reader = snapshot.reader
         mine = Set(snapshot.mine)
         waitingOnViewer = Set(snapshot.waitingOnViewer)
         relayedFor = snapshot.relayedFor ?? [:]

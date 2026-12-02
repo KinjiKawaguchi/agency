@@ -19,6 +19,7 @@ sbom_workflow="$root/.github/workflows/sbom.yml"
 android_workflow="$root/.github/workflows/android-release.yml"
 play_workflow="$root/.github/workflows/android-play-internal.yml"
 resolve_workflow="$root/.github/workflows/resolve-ref.yml"
+desktop_workflow="$root/.github/workflows/desktop-release.yml"
 failures=0
 
 # job_block <file> <job>: the lines of a job.
@@ -61,7 +62,7 @@ require_no_kept_token() {
   fi
 }
 
-[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] && [ -f "$play_workflow" ] && [ -f "$resolve_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
+[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] && [ -f "$play_workflow" ] && [ -f "$resolve_workflow" ] && [ -f "$desktop_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
 sbom_call="$(job_block "$release" sbom)"
 sbom="$(job_block "$sbom_workflow" sbom)"
 attach="$(job_block "$release" attach)"
@@ -76,6 +77,12 @@ play_publish="$(job_block "$play_workflow" publish)"
 resolve_job="$(job_block "$resolve_workflow" resolve)"
 release_resolve="$(job_block "$release" resolve)"
 android_resolve="$(job_block "$android_workflow" resolve)"
+desktop_resolve="$(job_block "$desktop_workflow" resolve)"
+desktop_crate="$(job_block "$desktop_workflow" crate)"
+desktop_build="$(job_block "$desktop_workflow" build)"
+desktop_smoke="$(job_block "$desktop_workflow" smoke)"
+desktop_sign="$(job_block "$desktop_workflow" sign)"
+desktop_call="$(job_block "$caller" desktop-builds)"
 
 require "the 'linux' job of release.yml does not build in an Ubuntu 22.04 container, which keeps the binary to the glibc that docs/install.md promises." "$linux" "image: ubuntu:22.04@sha256:"
 require "the 'linux' job of release.yml does not name bash as its shell: the steps of a job in a container run under sh, which does not read the arrays of its scripts." "$linux" "shell: bash"
@@ -148,7 +155,7 @@ require "resolve-ref.yml does not run scripts/release/resolve-ref.sh, which requ
 require "the 'resolve' job of release.yml does not call resolve-ref.yml." "$release_resolve" "uses: ./.github/workflows/resolve-ref.yml"
 require "the 'resolve' job of android-release.yml does not call resolve-ref.yml." "$android_resolve" "uses: ./.github/workflows/resolve-ref.yml"
 # shellcheck disable=SC2016  # the text of the workflow
-for file in "$release" "$android_workflow" "$sbom_workflow"; do
+for file in "$release" "$android_workflow" "$sbom_workflow" "$desktop_workflow"; do
   forbid "$(basename "$file") checks out a ref made from inputs.tag: a name that is not written in full takes a branch before a tag. Check out needs.resolve.outputs.sha (resolve-ref.yml) instead." "$file" 'ref: ${{ inputs.tag'
 done
 # shellcheck disable=SC2016  # the text of the workflow
@@ -165,6 +172,51 @@ require "the 'sbom' job of release.yml does not pass the commit that resolve-ref
 require "the 'sbom' job of sbom.yml does not check out the commit it was given." "$sbom" 'ref: ${{ inputs.sha || github.sha }}'
 require "the 'build' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_build" "needs: resolve"
 require "the 'gate' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_gate" "needs: [resolve, build]"
+
+# The desktop release: the packages are started after a real install before the checksums are signed, from the commit that
+# resolve-ref.yml named, and nothing goes to a GitHub Release.
+require_no_kept_token "desktop crate" "$desktop_crate"
+require_no_kept_token "desktop build" "$desktop_build"
+require_no_kept_token "desktop smoke" "$desktop_smoke"
+require_no_kept_token "desktop sign" "$desktop_sign"
+require "the 'resolve' job of desktop-release.yml does not call resolve-ref.yml." "$desktop_resolve" "uses: ./.github/workflows/resolve-ref.yml"
+# shellcheck disable=SC2016  # the text of the workflow
+for job in crate build smoke sign; do
+  require "the '$job' job of desktop-release.yml does not check out the commit that resolve-ref.yml named." "$(job_block "$desktop_workflow" "$job")" 'ref: ${{ needs.resolve.outputs.sha }}'
+done
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'crate' job of desktop-release.yml does not fail a release that has no app crate." "$desktop_crate" 'if [ -n "$TAG" ]; then'
+require "the 'build' job of desktop-release.yml does not build only when the app crate is there, and it must wait for the 'crate' job." "$desktop_build" "needs: [resolve, crate]"
+require "the 'build' job of desktop-release.yml does not build the app with cargo build --release --locked -p agency-desktop." "$desktop_build" "cargo build --release --locked -p agency-desktop"
+require "the 'build' job of desktop-release.yml does not fetch the pinned AppImage tools (desktop/release/fetch-appimage-tools.sh)." "$desktop_build" "desktop/release/fetch-appimage-tools.sh"
+require "the 'build' job of desktop-release.yml does not pack the Debian package (desktop/release/package-deb.sh)." "$desktop_build" "desktop/release/package-deb.sh"
+require "the 'build' job of desktop-release.yml does not pack the AppImage (desktop/release/package-appimage.sh)." "$desktop_build" "desktop/release/package-appimage.sh"
+require "the 'build' job of desktop-release.yml does not pass --release to the packaging of a release, which is what ties a package to its tag." "$desktop_build" "inputs.tag != '' && '--release'"
+require "the 'smoke' job of desktop-release.yml does not wait for the 'build' job (needs)." "$desktop_smoke" "needs: [resolve, build]"
+require "the 'smoke' job of desktop-release.yml does not start the packages in a container (docker run) that holds nothing but the system: the runner has the build's libraries, and would hide a library that the package does not name." "$desktop_smoke" "docker run"
+# Every container the smoke job starts is pinned, not only one of them.
+runs="$(printf '%s\n' "$desktop_smoke" | grep -c 'docker run' || true)"
+pinned="$(printf '%s\n' "$desktop_smoke" | grep -c 'ubuntu:24.04@sha256:[0-9a-f]\{64\}' || true)"
+if [ "$runs" -lt 2 ] || [ "$runs" -ne "$pinned" ]; then
+  echo "the 'smoke' job of desktop-release.yml starts $runs containers (docker run) and pins $pinned of them by digest: it must start two (the package and the AppImage), each pinned by digest." >&2
+  failures=$((failures + 1))
+fi
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'build' job of desktop-release.yml does not fetch the tags with its checkout (fetch-tags: true): the packaging of a release finds the tag of the commit, which a checkout of one commit does not fetch." "$desktop_build" "fetch-tags: true"
+require "the 'sign' job of desktop-release.yml has no timeout-minutes." "$desktop_sign" "timeout-minutes:"
+require "the 'smoke' job of desktop-release.yml does not start the installed Debian package (smoke-linux.sh deb)." "$desktop_smoke" "/release/smoke-linux.sh deb"
+require "the 'smoke' job of desktop-release.yml does not start the AppImage (smoke-linux.sh appimage)." "$desktop_smoke" "/release/smoke-linux.sh appimage"
+require "the 'sign' job of desktop-release.yml does not wait for the 'smoke' job (needs), so the release could be signed before its packages have been started." "$desktop_sign" "needs: [resolve, build, smoke]"
+require "the 'sign' job of desktop-release.yml does not write the checksums (scripts/release/checksums.sh)." "$desktop_sign" "scripts/release/checksums.sh"
+require "the 'sign' job of desktop-release.yml does not sign SHA256SUMS (cosign sign-blob)." "$desktop_sign" "cosign sign-blob"
+require "the 'sign' job of desktop-release.yml does not name the signature bundle SHA256SUMS.sigstore.json." "$desktop_sign" "--bundle dist/SHA256SUMS.sigstore.json"
+require "the 'sign' job of desktop-release.yml has no id-token: write, which keyless signing needs." "$desktop_sign" "id-token: write"
+require "the 'desktop-builds' job of release-please.yml does not call desktop-release.yml." "$desktop_call" "uses: ./.github/workflows/desktop-release.yml"
+require "the 'desktop-builds' job of release-please.yml does not give id-token: write to the workflow it calls; the call would be refused at the first release." "$desktop_call" "id-token: write"
+forbid "desktop-release.yml attaches a file to a GitHub Release (gh release): the desktop files stay workflow artifacts until the owner decides to publish." "$desktop_workflow" "gh release"
+forbid "desktop-release.yml uses an action that publishes a GitHub Release: the desktop files stay workflow artifacts until the owner decides to publish." "$desktop_workflow" "action-gh-release"
+forbid "desktop-release.yml runs a job whatever happened before it (always()): the signing could follow a build that did not start." "$desktop_workflow" "always()"
+forbid "desktop-release.yml lets a step fail without failing the job (continue-on-error): a package that did not start could be signed." "$desktop_workflow" "continue-on-error"
 
 if [ "$failures" -gt 0 ]; then
   echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), build Linux releases for the glibc that docs/install.md names, start the Android release before it signs it, and keep the job token out of .git/config." >&2

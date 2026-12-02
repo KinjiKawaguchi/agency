@@ -1,4 +1,5 @@
 use super::InboxView;
+use desktop_words::Words;
 use gpui::{AnyElement, Div, FontWeight, div, prelude::*, px, rgba};
 use gpui_component::{ActiveTheme, button::*};
 use inbox_model::{Kind, ReadState, requests};
@@ -11,10 +12,11 @@ pub(super) fn bar(width: f32) -> Div {
         .bg(rgba(0x8899aa44))
 }
 
-fn loading() -> Div {
+fn loading(words: Words) -> Div {
     div()
         .debug_selector(|| "loading".into())
         .p_4()
+        .child(words.loading())
         .children(Kind::ALL.map(|kind| {
             div()
                 .flex()
@@ -26,7 +28,7 @@ fn loading() -> Div {
                         .flex()
                         .gap_2()
                         .items_center()
-                        .child(kind.label())
+                        .child(super::kind_label(words, kind))
                         .child(bar(30.)),
                 )
                 .children((0..2).map(|_| {
@@ -45,7 +47,7 @@ fn loading() -> Div {
 impl InboxView {
     pub(super) fn read_region(&self, cx: &mut Context<Self>) -> AnyElement {
         match &self.state.read {
-            ReadState::Loading => loading().into_any_element(),
+            ReadState::Loading => loading(self.words).into_any_element(),
             ReadState::Failed(reason) => self.failure(reason, cx).into_any_element(),
             ReadState::Ready(_) if self.state.visible().is_empty() => {
                 self.empty(cx).into_any_element()
@@ -64,12 +66,12 @@ impl InboxView {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Could not read requests"),
+                    .child(self.words.failed_title()),
             )
-            .child(reason.to_owned())
+            .when(!reason.is_empty(), |el| el.child(reason.to_owned()))
             .child(
                 Button::new("retry")
-                    .label("Read again")
+                    .label(self.words.retry())
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.state = this.state.with_read(ReadState::Ready(requests()));
                         cx.notify();
@@ -92,19 +94,19 @@ impl InboxView {
                     .child("○"),
             )
             .child(div().font_weight(FontWeight::SEMIBOLD).child(if filtered {
-                "No matching requests"
+                self.words.no_match_title()
             } else {
-                "No requests"
+                self.words.empty_title()
             }))
             .child(if filtered {
-                "No requests match these conditions."
+                self.words.no_match_text()
             } else {
-                "There is nothing to decide right now."
+                self.words.empty_text()
             })
             .when(filtered, |el| {
                 el.child(
                     Button::new("clear-empty")
-                        .label("Clear all conditions")
+                        .label(self.words.no_match_clear())
                         .on_click(
                             cx.listener(|this, _, window, cx| this.clear_filters(window, cx)),
                         ),

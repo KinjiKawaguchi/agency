@@ -48,7 +48,7 @@ public final class PeopleStore {
             let order = me.orgs.flatMap { org in org.teams.map { TeamReader.key(org: org.id, team: $0.id) } }
             var read = lastRead.filter { order.contains($0.key) }
             var failed: [String: TeamFailure] = [:]
-            await TeamReader.read(me.orgs, from: source, retry: retry) { key, result in
+            await TeamReader.read(me.orgs, readBy: me.account.id, from: source, retry: retry) { key, result in
                 switch result {
                 case .success(let snapshot): read[key] = Team(snapshot: snapshot)
                 case .failure(let error):

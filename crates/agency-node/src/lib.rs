@@ -8,6 +8,8 @@ pub mod conversation_reads;
 pub mod export;
 pub mod mcp;
 pub mod passphrase_prompt;
+pub mod plan_suggest;
+pub mod progress_table;
 use agency_adapters::access::{
     check_config, is_valid_config, CertSource, HttpCerts, Provider, SignInVerifier,
 };

@@ -416,3 +416,4 @@ button.inbox-card:hover {
 .inbox .recent {
   margin-top: 4px;
 }
+.inbox-box .hint.is-over { color: var(--hold); }

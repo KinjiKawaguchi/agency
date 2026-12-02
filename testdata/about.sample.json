@@ -17,6 +17,7 @@
   },
   "capabilities": [
     "activity",
+    "agentMessageCopies",
     "agentMessages",
     "agentTools",
     "androidAppLinks",
@@ -37,6 +38,7 @@
     "orgExternals",
     "orgKpis",
     "orgPlan",
+    "orgProgress",
     "orgRecovery",
     "orgSeats",
     "outcomes",

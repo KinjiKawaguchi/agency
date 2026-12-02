@@ -1,5 +1,6 @@
 mod ui;
 
+use desktop_words::Words;
 use gpui::{
     Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
 };
@@ -10,7 +11,8 @@ fn sample_state() -> ReadState {
     match std::env::var("PROTOTYPE_STATE").as_deref() {
         Ok("loading") => ReadState::Loading,
         Ok("empty") => ReadState::Ready(Vec::new()),
-        Ok("failed") => ReadState::Failed("Read again to retry.".into()),
+        // The node gives no reason in this sample; the region still says the read failed.
+        Ok("failed") => ReadState::Failed(String::new()),
         Ok("ready") | Err(_) => ReadState::Ready(requests()),
         _ => panic!("PROTOTYPE_STATE must be ready, loading, empty or failed"),
     }
@@ -29,6 +31,11 @@ fn main() {
         "PROTOTYPE_WIDTH must be between 360 and 2400"
     );
     let dark = std::env::var("PROTOTYPE_THEME").as_deref() == Ok("dark");
+    let words = match std::env::var("PROTOTYPE_LOCALE").as_deref() {
+        Ok("ja") => Words::Japanese,
+        Ok("en") | Err(_) => Words::English,
+        _ => panic!("PROTOTYPE_LOCALE must be en or ja"),
+    };
     let state = sample_state();
     Application::new().run(move |cx| {
         gpui_component::init(cx);
@@ -58,7 +65,7 @@ fn main() {
                 ..Default::default()
             },
             |window, cx| {
-                let view = cx.new(|cx| ui::InboxView::new(state, dark, window, cx));
+                let view = cx.new(|cx| ui::InboxView::new(state, dark, words, window, cx));
                 cx.new(|cx| Root::new(view, window, cx))
             },
         )

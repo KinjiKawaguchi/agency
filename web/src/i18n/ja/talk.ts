@@ -76,5 +76,6 @@ export const talk: Messages['talk'] = {
     retrying: (retry: string | null) => `まだ送れていません。${retry === null ? 'まもなく再送します。' : `次の再送は ${retry} です。`}`,
     failed: (reason: string) => `送れませんでした: ${reason}`,
   },
+  notFound: 'このエージェントとの会話はありません。チームがもう受け付けていない可能性があります。',
   readFailed: '会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。',
 }

@@ -3,7 +3,9 @@
 //! compared with what is on disk, field by field, so that a reader that returns something else of the same size
 //! fails. What a snapshot cannot hold (a retry, a runtime release that says its version) is written by hand as
 //! the release's types write it.
-use super::{damaged_in, file_name, id, json_files, parse_file, rewrite, sorted_entries, stem};
+use super::{
+    damaged, damaged_in, file_name, id, json_files, parse_file, rewrite, sorted_entries, stem,
+};
 use agency_adapters::files::DataDir;
 use agency_core::ports::{AboutStore, AuditStore, OwnOriginStore, PushStore};
 use agency_core::push_retries::Destination;
@@ -197,7 +199,7 @@ fn check_peer_abouts(store: &dyn AboutStore, data: &Path) -> Result<(), String> 
 
 #[test]
 fn a_layout_newer_than_the_node_fails() {
-    let error = damaged_in("v0.4.0", "alice", |data| {
+    let error = damaged("alice", |data| {
         std::fs::write(data.join("format"), "99\n").unwrap();
     })
     .unwrap_err();
@@ -209,7 +211,7 @@ fn a_layout_newer_than_the_node_fails() {
 
 #[test]
 fn own_origins_the_node_cannot_read_fail() {
-    let error = damaged_in("v0.4.0", "alice", |data| {
+    let error = damaged("alice", |data| {
         std::fs::write(data.join("own-origins.json"), "{\"not\": \"a list\"}").unwrap();
     })
     .unwrap_err();
@@ -218,7 +220,7 @@ fn own_origins_the_node_cannot_read_fail() {
 
 #[test]
 fn push_retries_the_node_cannot_read_fail() {
-    let error = damaged_in("v0.4.0", "alice", |data| {
+    let error = damaged("alice", |data| {
         std::fs::write(data.join("push-retries.json"), "[{\"key\": 1}]").unwrap();
     })
     .unwrap_err();
@@ -227,7 +229,7 @@ fn push_retries_the_node_cannot_read_fail() {
 
 #[test]
 fn a_runtime_release_the_node_cannot_read_fails() {
-    let error = damaged_in("v0.4.0", "alice", |data| {
+    let error = damaged("alice", |data| {
         rewrite(&data.join("runtime-releases.json"), |kept| {
             kept["acme/app"]["readAt"] = Value::from(5);
         });
@@ -238,7 +240,7 @@ fn a_runtime_release_the_node_cannot_read_fails() {
 
 #[test]
 fn what_a_node_said_about_itself_that_cannot_be_read_fails() {
-    let error = damaged_in("v0.4.0", "bob", |data| {
+    let error = damaged("bob", |data| {
         rewrite(&data.join("about/acme.json"), |abouts| {
             let origin = abouts.as_object().unwrap().keys().next().unwrap().clone();
             abouts[origin.as_str()] = Value::String("not an about".into());
@@ -258,7 +260,7 @@ const V0_4_0_RETRY: &str = r#"[{
 
 #[test]
 fn a_retry_v0_4_0_wrote_is_read() {
-    let result = damaged_in("v0.4.0", "alice", |data| {
+    let result = damaged("alice", |data| {
         std::fs::write(data.join("push-retries.json"), V0_4_0_RETRY).unwrap();
         let retries = DataDir::new(data.to_owned()).push_retries();
         assert_eq!(retries.len(), 1);
@@ -274,7 +276,7 @@ fn a_retry_v0_4_0_wrote_is_read() {
 
 #[test]
 fn a_retry_with_a_field_the_node_does_not_know_is_not_read() {
-    let error = damaged_in("v0.4.0", "alice", |data| {
+    let error = damaged("alice", |data| {
         let hand_written = V0_4_0_RETRY.replace("\"since\"", "\"first\"");
         std::fs::write(data.join("push-retries.json"), hand_written).unwrap();
     })
@@ -286,7 +288,7 @@ fn a_retry_with_a_field_the_node_does_not_know_is_not_read() {
 /// writes it (`Reported` of `runtime_releases.rs` at that tag).
 #[test]
 fn a_runtime_release_v0_4_0_wrote_with_its_version_is_read() {
-    let result = damaged_in("v0.4.0", "alice", |data| {
+    let result = damaged("alice", |data| {
         rewrite(&data.join("runtime-releases.json"), |kept| {
             kept["acme/app"]["version"] = Value::String("2.1.0".into());
         });

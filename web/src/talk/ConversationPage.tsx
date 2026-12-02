@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { lazy, Suspense } from 'react'
 import { useApi } from '../api/context'
+import { ApiError } from '../api/errors'
 import { failureText } from '../api/failure'
 import type { ConversationAnswer, ShownItem } from '../api/conversationAnswers'
 import { conversationQuery } from '../api/queries'
@@ -49,13 +50,16 @@ function Conversation({ org, team, talkWith }: PageProps) {
     return (
       <>
         <Link className="talk-back" to="/talk">{t.talk.back}</Link>
-        {read.error === null ? <Loading><Skeleton kind="title" /><Skeleton /></Loading> : <p className="empty" role="alert">{failureText(t, read.error)}</p>}
+        {read.error === null ? <Loading><Skeleton kind="title" /><Skeleton /></Loading> : <p className="empty" role="alert">{readFailure(t, read.error)}</p>}
       </>
     )
   }
   const conversation = read.data
   return <ConversationOf conversation={conversation} isStale={read.error !== null} org={org} team={team} talkWith={talkWith} />
 }
+
+/** A conversation the node says it has none of (404) is a missing conversation, whatever else is wrong with a read is the node being out of reach. */
+const readFailure = (t: Messages, error: Error): string => (error instanceof ApiError && error.status === 404 ? t.talk.notFound : failureText(t, error))
 
 /** The conversation as it was read, with the messages kept on this device that the node has not taken yet after it, and the composer. */
 function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProps & { conversation: ConversationAnswer; isStale: boolean }) {
