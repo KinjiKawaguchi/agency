@@ -5,7 +5,7 @@ import type { Messages } from './en'
 import type { Locale } from './locale'
 
 /** The areas of the catalog that are loaded with the code that reads them; the others (`core`) are loaded with the page's frame. */
-export const LAZY_AREAS = ['overview', 'people', 'org', 'chart', 'costs', 'members', 'history', 'outcomes', 'metrics', 'evaluation', 'deviceCustody', 'live', 'tickets', 'talk', 'devicesPage', 'settingsScreen', 'orgUnits'] as const
+export const LAZY_AREAS = ['overview', 'people', 'org', 'chart', 'costs', 'members', 'history', 'outcomes', 'metrics', 'evaluation', 'deviceCustody', 'live', 'tickets', 'talk', 'devicesPage', 'settingsScreen', 'orgUnits', 'unitTasks'] as const
 export type LazyArea = (typeof LAZY_AREAS)[number]
 
 const loaded: Record<Locale, Map<string, unknown>> = { en: new Map(), ja: new Map() }

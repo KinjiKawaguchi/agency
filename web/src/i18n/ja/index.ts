@@ -11,6 +11,7 @@ import { devices } from './devices'
 import { devicesPage } from './devicesPage'
 import { settingsScreen } from './settingsScreen'
 import { orgUnits } from './orgUnits'
+import { unitTasks } from './unitTasks'
 import { desk } from './desk'
 import { members } from './members'
 import { history } from './history'
@@ -40,6 +41,7 @@ export const ja: Messages = {
   devicesPage,
   settingsScreen,
   orgUnits,
+  unitTasks,
   desk,
   members,
   history,
