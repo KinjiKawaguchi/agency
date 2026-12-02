@@ -49,6 +49,7 @@ function memberOf(raw: unknown): ChartMember {
   if (!Array.isArray(given.heads)) throw new MalformedAnswer('member heads')
   const unit = optionalText(given.unit, 'member unit')
   const reportsTo = optionalText(given.reportsTo, 'reports to')
+  const team = optionalText(given.team, 'member team')
   return {
     id: text(given.id, 'member id'),
     label: printable(text(given.label, 'member label')),
@@ -56,6 +57,7 @@ function memberOf(raw: unknown): ChartMember {
     ...(unit === undefined ? {} : { unit }),
     ...(reportsTo === undefined ? {} : { reportsTo }),
     heads: given.heads.map((head) => text(head, 'member head')),
+    ...(team === undefined ? {} : { team }),
   }
 }
 
@@ -99,6 +101,8 @@ export function readOrgChart(raw: unknown): OrgChart {
     if (member.unit !== undefined && !unitIds.has(member.unit)) throw new MalformedAnswer('member unit')
     if (member.reportsTo !== undefined && (!memberIds.has(member.reportsTo) || member.reportsTo === member.id)) throw new MalformedAnswer('reports to')
     if (member.heads.some((unit) => !unitIds.has(unit))) throw new MalformedAnswer('member heads')
+    // The team whose view says what they are doing is a unit that has a team; which one is the node's word, never worked out here.
+    if (member.team !== undefined && units.find((unit) => unit.id === member.team)?.team === undefined) throw new MalformedAnswer('member team')
   }
   if (head !== undefined && !memberIds.has(head)) throw new MalformedAnswer('org head')
   return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(shape === undefined ? {} : { shape }), ...(head === undefined ? {} : { head }), units, members }

@@ -10,6 +10,8 @@ describe('reading the org chart the node answers', () => {
     expect(chart).toEqual(sample)
     expect(chart.units.find((unit) => unit.id === 'web')?.runtimeLead).toEqual({ name: 'lead', party: 'carol' })
     expect(chart.units.find((unit) => unit.id === 'studio')?.waiting).toBeUndefined()
+    expect(chart.members.find((member) => member.id === 'carol')?.team, 'the team whose view says what they are doing').toBe('web')
+    expect(chart.members.find((member) => member.id === 'alice')?.team).toBeUndefined()
   })
 
   it('refuses an answer it cannot draw, whole: a half-drawn chart would say what the org does not', () => {
@@ -30,6 +32,8 @@ describe('reading the org chart the node answers', () => {
     refuse((chart) => (chart.members[1]!.reportsTo = 'nobody'), 'a member who reports to no one there is')
     refuse((chart) => (chart.members[1]!.reportsTo = chart.members[1]!.id), 'a member who reports to themselves')
     refuse((chart) => (chart.members[1]!.unit = 'nowhere'), 'a member in no unit there is')
+    refuse((chart) => (chart.members[1]!.team = 'nowhere'), 'a member in a team there is none of')
+    refuse((chart) => (chart.members[1]!.team = 'dev'), 'a member in a unit that has no team')
     refuse((chart) => (chart.members[1]!.heads = ['nowhere']), 'a member who heads no unit there is')
     refuse((chart) => delete chart.members[1]!.heads, 'a member with no list of the units they head')
     refuse((chart) => (chart.members[1]!.kind = 'robot'), 'a kind that is not a person or an agent')
