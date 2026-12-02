@@ -35,5 +35,7 @@ struct SettingsFlatGuardTests {
         #expect(code.contains(".card(selected: isSelected)"), "a row is a flat row that can be the open one")
         #expect(!code.contains("Text(Ja.Settings.title)"), "the list starts with its first group")
         #expect(!code.contains(".navigationTitle(Ja.Settings.title)"), "and the bar over it has no title")
+        #expect(code.contains(".toolbar(onClose == nil ? .hidden : .automatic, for: .navigationBar)"), "the bar stays only for the button that closes the settings, and goes without one")
+        #expect(code.contains("ToolbarItem(placement: .cancellationAction) { Button(Ja.Desk.close, action: onClose) }"), "the button is there when the settings are in a sheet")
     }
 }
