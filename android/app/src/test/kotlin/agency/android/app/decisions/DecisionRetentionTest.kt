@@ -47,6 +47,38 @@ class DecisionRetentionTest {
         Dispatchers.resetMain()
     }
 
+    @Test fun deliberateChangeRequiresConsentAndCancelKeepsTheFileAndConnection() = runTest(dispatcher) {
+        model.connect(fixture.scope.origin); advanceUntilIdle()
+        model.departure.request(); advanceUntilIdle()
+        assertEquals(1, (model.departure.state.value as DisconnectPrompt.Confirm).snapshot.count)
+        assertTrue(file.exists()); assertEquals(fixture.scope.origin, model.state.value.address)
+        model.departure.cancel(); advanceUntilIdle()
+        assertTrue(file.exists()); assertEquals(fixture.scope.origin, model.state.value.address)
+        model.departure.request(); advanceUntilIdle()
+        model.departure.confirm(); advanceUntilIdle()
+        assertFalse(file.exists()); assertNull(model.state.value.address)
+    }
+
+    @Test fun directConnectAlsoAsksBeforeDeletingTheCurrentScopesDecisions() = runTest(dispatcher) {
+        model.connect(fixture.scope.origin); advanceUntilIdle()
+        model.connect("http://127.0.0.1:4701"); advanceUntilIdle()
+        assertEquals(fixture.scope.origin, model.state.value.address)
+        assertTrue(file.exists())
+        model.departure.confirm(); advanceUntilIdle()
+        assertFalse(file.exists())
+        assertEquals("http://127.0.0.1:4701", model.state.value.address)
+    }
+
+    @Test fun unreadableStoreWarnsAndExplicitConfirmationCanRemoveItsFile() = runTest(dispatcher) {
+        file.writeText("invalid")
+        model.connect(fixture.scope.origin); advanceUntilIdle()
+        model.departure.request(); advanceUntilIdle()
+        assertNull((model.departure.state.value as DisconnectPrompt.Confirm).snapshot.count)
+        assertTrue(file.exists())
+        model.departure.confirm(); advanceUntilIdle()
+        assertFalse(file.exists()); assertNull(model.state.value.address)
+    }
+
     @Test fun explicitDisconnectDeletesTheScopeFileAndReconnectCannotRestoreIt() = runTest(dispatcher) {
         model.connect(fixture.scope.origin); advanceUntilIdle()
         assertEquals(1, model.state.value.decisions!!.session.state.recent.size)
