@@ -3,6 +3,7 @@ export const unitBudget = {
   since: (date: string) => `Since ${date}`,
   noBudget: 'This unit’s weekly budget has not been set yet.',
   noSpend: 'The amount spent is not known yet.',
+  differentWeeks: (names: string) => `${names} answered for a different week, so their amounts are not added to the total.`,
   partial: 'Only the amounts that could be read are shown.',
   unread: (names: string) => `The amount spent by ${names} could not be read here.`,
   otherNodes: 'The spend and subscriptions of teams on another node can be read here only when that node’s owner allows it.',

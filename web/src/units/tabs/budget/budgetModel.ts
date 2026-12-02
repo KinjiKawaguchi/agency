@@ -5,7 +5,7 @@ import { MalformedAnswer } from '../../../api/evaluationAnswers'
 import { treeOf } from '../../unitModel'
 
 export interface TeamBudget { unit: ChartUnit; answer?: BudgetStatus; error?: Error }
-export interface Spend { amount?: number; weekStart?: string; unread: readonly ChartUnit[] }
+export interface Spend { amount?: number; weekStart?: string; unread: readonly ChartUnit[]; differentWeeks?: readonly ChartUnit[] }
 export interface Breakdown { unit: ChartUnit; self: boolean; spend: Spend }
 
 /** A unit's budget reads include its own team and every descendant team, never its siblings. */
@@ -24,8 +24,8 @@ export function teamsOf(chart: OrgChart, unit: string): ChartUnit[] {
 export function spendOf(readings: readonly TeamBudget[]): Spend {
   const known = readings.filter((one): one is TeamBudget & { answer: BudgetStatus } => one.answer !== undefined && one.answer.team.partial !== true)
   const weeks = new Set(known.map(one => one.answer.weekStart))
-  if (weeks.size > 1) return { unread: readings.map(one => one.unit) }
   const unread = readings.filter(one => one.answer === undefined || one.answer.team.partial === true).map(one => one.unit)
+  if (weeks.size > 1) return { unread, differentWeeks: known.map(one => one.unit) }
   if (known.length === 0) return { unread }
   const amount = known.reduce((sum, one) => sum + one.answer.team.spentUsd, 0)
   if (!Number.isFinite(amount)) throw new MalformedAnswer('unit spend')

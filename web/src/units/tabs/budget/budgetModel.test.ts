@@ -28,7 +28,8 @@ describe('a unit’s budget data', () => {
   })
   it('does not add different weeks or overflowed totals', () => {
     const units = teamsOf(chart, 'design')
-    expect(spendOf([{ unit: units[0]!, answer: teamBudget(10) }, { unit: units[1]!, answer: teamBudget(20, false, '2026-12-07') }]).amount).toBeUndefined()
+    const mixed = spendOf([{ unit: units[0]!, answer: teamBudget(10) }, { unit: units[1]!, answer: teamBudget(20, false, '2026-12-07') }, { unit: units[2]! }])
+    expect(mixed).toEqual({ differentWeeks: [units[0], units[1]], unread: [units[2]] })
     expect(() => spendOf(units.map(unit => ({ unit, answer: teamBudget(Number.MAX_VALUE) })))).toThrow('unit spend')
   })
   it('never applies a home threshold to a source with the same id on another node', () => {

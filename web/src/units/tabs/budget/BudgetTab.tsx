@@ -1,71 +1,68 @@
-import { queryOptions, useSuspenseQuery } from '@tanstack/react-query'
+import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import type { ApiClient } from '../../../api/client'
 import type { OrgChart } from '../../../api/clientApi'
 import { useApi } from '../../../api/context'
-import { aboutQuery, POLL_MS } from '../../../api/queries'
+import { aboutQuery } from '../../../api/queries'
 import { useI18n } from '../../../i18n'
 import { Gauge } from '../../../shared/Gauge'
 import { Region } from '../../../shared/Region'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { breakdownOf, spendOf, teamsOf, type TeamBudget } from './budgetModel'
+import { useFundingAccess } from './useFundingAccess'
+import { spendQuery } from './spend'
 import { Subscriptions } from './Subscriptions'
 import '../../../i18n/areas/unitBudget'
 import './budget.css'
 
 interface TabProps { org: string; chart: OrgChart; unit: string }
 
-const spendQuery = (api: ApiClient, org: string, chart: OrgChart, unit: string) => queryOptions({
-  queryKey: ['unit-budget', org, chart.version, unit],
-  queryFn: async (): Promise<TeamBudget[]> => {
-    const readings = await Promise.all(teamsOf(chart, unit).map(async one => {
-      try { return { unit: one, answer: await api.budget(org, one.id) } }
-      catch (error) { return { unit: one, error: error instanceof Error ? error : new Error(String(error)) } }
-    }))
-    if (readings.length > 0 && readings.every(one => one.answer === undefined)) throw readings[0]!.error
-    return readings
-  },
-  staleTime: POLL_MS, refetchInterval: POLL_MS,
-})
-
 export default function BudgetTab(props: TabProps) {
   const { t } = useI18n()
-  return <div className="unit-budget"><section className="budget-section">
-    <h3>{t.unitBudget.weekly}</h3>
+  return <div className="unit-budget">
     <Region key={`${props.org}/${props.unit}`} what={t.unitBudget.weekly} skeleton={<BudgetLoading />}>
       <BudgetAccess {...props} />
     </Region>
-  </section></div>
+  </div>
 }
 
 function BudgetLoading() {
   const { t } = useI18n()
-  return <Loading><Skeleton kind="short" /><Skeleton kind="title" /><p>{t.unitBudget.noBudget}</p></Loading>
+  return <section className="budget-section"><h3>{t.unitBudget.weekly}</h3><Loading><Skeleton kind="short" /><Skeleton kind="title" /><p>{t.unitBudget.noBudget}</p></Loading></section>
 }
 
 function BudgetAccess(props: TabProps) {
   const api = useApi()
   const { t } = useI18n()
   const { data: about } = useSuspenseQuery(aboutQuery(api))
-  return about.capabilities.includes('budget') ? <BudgetRead {...props} /> : <p>{t.unitBudget.unsupported}</p>
+  return about.capabilities.includes('budget') ? <OwnerBudget {...props} /> : <p>{t.unitBudget.unsupported}</p>
+}
+
+function OwnerBudget(props: TabProps) {
+  const access = useFundingAccess()
+  if (access === 'none') return null
+  return access === 'loading' ? <BudgetLoading /> : <BudgetRead {...props} />
 }
 
 function BudgetRead({ org, chart, unit }: TabProps) {
   const api = useApi()
-  const { t, fmt } = useI18n()
-  const { data, refetch } = useSuspenseQuery(spendQuery(api, org, chart, unit))
+  const { t, fmt, locale } = useI18n()
+  const { data: access, refetch } = useSuspenseQuery(spendQuery(api, org, chart, unit))
+  if (access.status === 'none') return null
+  const data = access.readings
   const total = spendOf(data)
   const money = (amount: number) => `$${fmt.integer(Math.round(amount))}`
-  return <>
+  const names = (teams: readonly { label: string }[]) => new Intl.ListFormat(locale === 'en' ? 'en-GB' : 'ja').format(teams.map(one => one.label))
+  return <section className="budget-section"><h3>{t.unitBudget.weekly}</h3>
     {total.weekStart === undefined ? null : <p className="muted">{t.unitBudget.since(fmt.shortDate(total.weekStart))}</p>}
-    {total.amount === undefined ? <p>{t.unitBudget.noSpend}</p> : <p className="budget-number">{money(total.amount)}</p>}
+    {total.amount === undefined ? (total.differentWeeks === undefined ? <p>{t.unitBudget.noSpend}</p> : null) : <p className="budget-number">{money(total.amount)}</p>}
     <p className="muted">{t.unitBudget.noBudget}</p>
-    {total.unread.length === 0 ? null : <div className="budget-notice"><p>{t.unitBudget.unread(total.unread.map(one => one.label).join('、'))}</p>
+    {total.differentWeeks === undefined ? null : <p className="budget-notice">{t.unitBudget.differentWeeks(names(total.differentWeeks))}</p>}
+    {total.unread.length === 0 ? null : <div className="budget-notice"><p>{t.unitBudget.unread(names(total.unread))}</p>
       {total.amount === undefined ? null : <p>{t.unitBudget.partial}</p>}
       <button className="btn small" onClick={() => void refetch()}>{t.loading.tryAgain}</button></div>}
     <Breakdown org={org} chart={chart} unit={unit} readings={data} />
     {total.amount !== undefined && total.amount > 0 ? <Subscriptions org={org} teams={teamsOf(chart, unit)} /> : null}
-  </>
+  </section>
 }
 
 function Breakdown({ org, chart, unit, readings }: TabProps & { readings: readonly TeamBudget[] }) {
@@ -73,7 +70,7 @@ function Breakdown({ org, chart, unit, readings }: TabProps & { readings: readon
   const rows = breakdownOf(chart, unit, readings)
   const total = spendOf(readings)
   const money = (amount: number) => `$${fmt.integer(Math.round(amount))}`
-  if (rows.length === 0) return null
+  if (rows.length === 0 || total.differentWeeks !== undefined) return null
   return <section className="budget-section"><h3>{t.unitBudget.breakdown}</h3><p className="muted">{t.unitBudget.breakdownHint}</p>
     {rows.map(row => <div className="budget-row" key={row.unit.id}>
       {row.self ? <span>{t.unitBudget.self}</span> : <Link to="/units" search={{ org, unit: row.unit.id }}>{row.unit.label}</Link>}
