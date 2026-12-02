@@ -2,6 +2,7 @@ package agency.android.client
 
 import agency.android.client.node.*
 import agency.android.client.pairing.*
+import agency.android.client.signin.*
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
@@ -12,6 +13,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HttpTransportTest {
+    @Test fun signInRedemptionNeverFollowsRedirectsOrSendsAdmissionHeaders() {
+        withNode { server, _ ->
+            val redirected = AtomicInteger()
+            val posts = AtomicInteger()
+            server.createContext("/app/redeem") { call ->
+                assertEquals("POST", call.requestMethod)
+                assertNull(call.requestHeaders.getFirst("cf-access-token"))
+                assertNull(call.requestHeaders.getFirst("x-agency-token"))
+                assertEquals("""{"code":"fixture-code","verifier":"fixture-verifier"}""",
+                    call.requestBody.use { it.reader().readText() })
+                posts.incrementAndGet()
+                call.responseHeaders.add("Location", "/redirected")
+                call.reply(307, "fixture private body")
+            }
+            server.createContext("/redirected") { call -> redirected.incrementAndGet(); call.reply(200, "") }
+            server.start()
+            val transport = HttpNodeTransport(NodeAddress.parse("http://127.0.0.1:${server.address.port}"))
+            val failure = assertThrows(SignInFailure::class.java) { redeem(transport, "fixture-code", "fixture-verifier", release) }
+            assertEquals(SignInProblem.REJECTED, failure.problem)
+            assertEquals(1, posts.get())
+            assertEquals(0, redirected.get())
+        }
+    }
+
     @Test fun decisionRedirectsPreserveSignInWithoutFollowingTheLocation() {
         for (redirectSession in listOf(false, true)) withNode { server, client ->
             val redirected = AtomicInteger()
