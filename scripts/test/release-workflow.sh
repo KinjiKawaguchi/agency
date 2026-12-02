@@ -305,6 +305,17 @@ broken "the guard counts every run of ci.yml, held ones included" release-snapsh
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the dispatch names a bare branch" release-snapshot.yml 's|--ref "refs/heads/$BRANCH"|--ref "$BRANCH"|' "by its full ref"
 
+# A forbidden line near the top of a long file is still found: a check that reads the file through a pipe into
+# `grep -q` is cut off by SIGPIPE when grep stops at the first match, and under pipefail that reads as "not found".
+for attempt in 1 2 3 4 5 6 7 8; do
+  fresh_root
+  sed -i '1i x-pad: gh release upload t x' "$work/root/.github/workflows/desktop-release.yml"
+  seq 1 120000 | sed 's/^/  pad-&: x/' >> "$work/root/.github/workflows/desktop-release.yml"
+  run
+  [ "$status" -eq 1 ] || fail "a forbidden line at the top of a long file passed (attempt $attempt): $output"
+  case "$output" in *"attaches a file to a GitHub Release"*) ;; *) fail "a forbidden line at the top of a long file is not named (attempt $attempt): $output" ;; esac
+done
+
 fresh_root; rm "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 2 ] || fail "a repository with no release workflow gave $status, not 2"
 
