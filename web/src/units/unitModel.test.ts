@@ -3,7 +3,10 @@ import { firstVisible, PAGE, rowsOf, shiftOf, stackOf, treeOf } from './unitMode
 
 type ChartUnit = OrgChart['units'][number]
 const unit = (id: string, parent?: string): ChartUnit => ({ id, label: id.toUpperCase(), ...(parent === undefined ? {} : { parent }), holds: { people: 0, agents: 0 } })
-const chartOf = (...units: ChartUnit[]) => ({ units })
+type Member = OrgChart['members'][number]
+const chartOf = (...units: ChartUnit[]): OrgChart => ({ org: 'acme', label: 'Acme', version: 1, shape: 2, units, members: [] })
+const withMembers = (chart: OrgChart, ...members: Member[]): OrgChart => ({ ...chart, members })
+const member = (id: string, unit?: string, head = false): Member => ({ id, label: id, kind: 'person', ...(unit === undefined ? {} : { unit }), heads: head && unit !== undefined ? [unit] : [] }) as Member
 
 describe('the units of an org as a tree', () => {
   const tree = treeOf(chartOf(unit('a'), unit('b', 'a'), unit('c', 'a'), unit('d', 'b'), unit('e')))
@@ -26,7 +29,7 @@ describe('the units of an org as a tree', () => {
 
 describe('the rows of the tree', () => {
   const tree = treeOf(chartOf(unit('a'), unit('b', 'a'), unit('c', 'a'), unit('d', 'b'), unit('e')))
-  const ids = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => (row.kind === 'unit' ? `${row.id}@${row.depth}` : `+${row.parent}@${row.depth}`))
+  const ids = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => (row.kind === 'unit' ? `${row.id}@${row.depth}` : row.kind === 'person' ? `~${row.card.member.id}@${row.depth}` : `+${row.parent}@${row.depth}`))
 
   it('shows the whole tree, a level to the right of its parent, until a unit is folded', () => {
     expect(ids(rowsOf(tree, new Set(), {}))).toEqual(['a@0', 'b@1', 'd@2', 'c@1', 'e@0'])
@@ -87,5 +90,20 @@ describe('where the tree slides and what stays on top', () => {
     const asked: number[] = []
     firstVisible(1000, (index) => (asked.push(index), index * 30 + 30), () => 15000)
     expect(asked.length).toBeLessThan(1000)
+  })
+})
+
+describe('the people and agents under a unit', () => {
+  const chart = withMembers(chartOf(unit('a'), unit('b', 'a')), member('m1', 'a'), member('m2', 'a', true), member('m3', 'b'), member('m0'))
+  const tree = treeOf({ ...chart, units: chart.units.map((one) => (one.id === 'a' ? { ...one, head: 'm2' } : one)) })
+  const ids = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => (row.kind === 'unit' ? `${row.id}@${row.depth}` : row.kind === 'person' ? `~${row.card.member.id}@${row.depth}` : `+${row.parent}@${row.depth}`))
+
+  it('puts the head first, then the others, a level inside their unit, and those in no unit at the top', () => {
+    expect(ids(rowsOf(tree, new Set(), {}))).toEqual(['~m0@0', 'a@0', '~m2@1', '~m1@1', 'b@1', '~m3@2'])
+  })
+
+  it('hides them with a folded unit, and counts a unit with only people as one that opens', () => {
+    expect(ids(rowsOf(tree, new Set(['a']), {}))).toEqual(['~m0@0', 'a@0'])
+    expect(rowsOf(tree, new Set(), {}).find((row) => row.kind === 'unit' && row.id === 'b')).toMatchObject({ hasChildren: true })
   })
 })
