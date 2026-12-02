@@ -1,6 +1,6 @@
 package agency.android.app
 
-import agency.android.app.admission.DevelopmentAdmission
+import agency.android.app.admission.buildAdmission
 import agency.android.app.desk.HostModel
 import agency.android.app.desk.HostScreen
 import agency.android.app.enrollment.Enrollment
@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val factory = viewModelFactory {
             initializer {
-                HostModel(DevelopmentAdmission(AppRelease(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString())),
+                HostModel(buildAdmission(AppRelease(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString())),
                     Enrollment(androidDeviceKeys(applicationContext)))
             }
         }

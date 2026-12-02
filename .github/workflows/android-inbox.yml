@@ -98,6 +98,8 @@ jobs:
         run: node android/tools/inbox-words.mjs
       - name: Build and test the Compose inbox and app
         run: android/gradlew -p android -Pcompose=true :inbox:assembleDebug :inbox:testDebugUnitTest :app:testDebugUnitTest --console=plain
+      - name: Check release admission and merged network security settings
+        run: android/gradlew -p android -Pcompose=true :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
       - name: Update preview references for review
         if: github.event_name == 'workflow_dispatch' && inputs.update_references
         run: android/gradlew -p android -Pcompose=true :inbox:updateDebugScreenshotTest --console=plain
