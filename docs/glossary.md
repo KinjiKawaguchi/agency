@@ -100,8 +100,8 @@ Wire and type names (`people`, `Person`, `PersonStatus`, `answerWith`, ...) are 
 
 ## Tickets and their order
 
-- **Ticket** (チケット). One piece of work on a team's board, open or closed, as the team's runtime reports it in `tickets` (an issue, for a board on GitHub). It is named by its item reference. A *work item* (`WorkItem`) is a ticket as a team's view has it: an open one only.
-- **Epic** (エピック). A ticket that holds others, its *children* (子チケット *(proposed)*): the sub-issues of an issue, for a board on GitHub. An epic is answered for by the team whose board Team it has, with every child whatever the child's own Team. A ticket can be in at most one epic; one in none is listed by itself.
+- **Ticket** (タスク). One piece of work on a team's board, open or closed, as the team's runtime reports it in `tickets` (an issue, for a board on GitHub). It is named by its item reference. A *work item* (`WorkItem`) is a ticket as a team's view has it: an open one only.
+- **Epic** (プロジェクト). A ticket that holds others, its *children* (子タスク): the sub-issues of an issue, for a board on GitHub. An epic is answered for by the team whose board Team it has, with every child whatever the child's own Team. A ticket can be in at most one epic; one in none is listed by itself.
 - **Priority** (優先度). The order in which work is handed out, set on an epic or a ticket: highest (最優先), high (高), medium (中), low (低), or deferred (後回し *(proposed)*). The leads hand out work in this order, and a harness that orders its work reads the same value; work with no effective priority, or deferred, is not handed out. On the wire `priority` is a ticket's own value.
 - **Effective priority** (実効優先度 *(proposed)*). What a ticket's work is ordered by: its own priority, else its epic's (`effectivePriority`). The team's runtime works it out, since its dispatch orders work by the same rule; the node and the screens show it and never work it out.
 
@@ -181,6 +181,7 @@ The English names stay as they are. The Japanese ones say what a screen is for: 
 | server, for a node; サーバー, サーバ | node (ノード) | A node is a peer. There is no central service. |
 | user; ユーザー, ユーザ | account (アカウント) for the identity; human (人) for the real person; member (組織のメンバー) for the seat in an org | It does not say which of the three. |
 | デバイス; 端末 for a device | 署名に使うブラウザとアプリ (one of them: the browser, the iPhone app, the CLI) | The owner's word for what holds a key that signs. 端末 is not used for it. |
+| チケット, 子チケット, エピック, in Japanese | タスク, 子タスク, プロジェクト | The owner's words (2026-12-02): Agency runs organizations beyond software, so a Japanese screen or document avoids development words. Only the Japanese changes: the English names (Ticket and Epic) are not decided yet, and the protocol and the code keep `tickets`, `epic` and `WorkItem`. プロジェクト is the epic and not GitHub's Projects (a product, written 「GitHub のプロジェクト」). |
 | 端末 for a terminal | ターミナル | 端末 says nothing of which is meant; a terminal is called by its own name. |
 | 判断のお願い; 判断待ち; 相談 (相談待ち for waiting on one) | 判断が必要 (the inbox's group); 返信待ち for waiting on one | The kind `pendingDecision` is listed with the proposals. A sentence about whose answer is awaited says 「…さんの返信待ち」. |
 | person, for a member | member (組織のメンバー) | "Person" stays for the human. |
