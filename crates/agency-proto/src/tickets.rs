@@ -29,6 +29,11 @@ pub struct Tickets {
     pub org: Id,
     pub team: Id,
     pub generated_at: Timestamp,
+    /// The target a `createTicket` names to make a ticket in no epic, under an envelope target's rule. Given
+    /// only when the runtime can make a ticket there; a client offers to create one only then and never derives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub create_with: Option<String>,
     /// The epics whose board Team is this team, each with every child, whatever the child's own Team.
     pub epics: Vec<Epic>,
     /// The team's tickets that belong to no epic.
@@ -53,6 +58,11 @@ pub struct OrgTickets {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<TeamUnavailable>>", optional)]
     pub prioritize_unavailable: Vec<TeamUnavailable>,
+    /// The teams of `teams` whose tickets carry no `createWith`, because the team's node was read lately and does
+    /// not list the capability `createTicket`, each with the reason, as `prioritize_unavailable` has it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<TeamUnavailable>>", optional)]
+    pub create_unavailable: Vec<TeamUnavailable>,
 }
 
 /// An epic: a ticket of its own, and its children, open and closed.
@@ -64,6 +74,10 @@ pub struct Epic {
     #[ts(flatten)]
     pub ticket: Ticket,
     pub children: Vec<Ticket>,
+    /// The target a `createTicket` names to make a ticket that becomes a child of this epic (as `Tickets::create_with`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub create_with: Option<String>,
 }
 
 /// One ticket, as the board has it.
@@ -138,6 +152,11 @@ impl Tickets {
         if self.epics.len() > MAX_EPICS {
             return Err(format!("reported more than {MAX_EPICS} epics"));
         }
+        let places = std::iter::once(&self.create_with)
+            .chain(self.epics.iter().map(|epic| &epic.create_with));
+        if places.flatten().any(|target| !is_target(target)) {
+            return Err("named a place for a new ticket that is malformed".into());
+        }
         let all = self.all();
         if all.len() > MAX_TICKETS {
             return Err(format!("reported more than {MAX_TICKETS} tickets"));
@@ -163,6 +182,7 @@ impl Tickets {
                 .map(|epic| Epic {
                     ticket: epic.ticket.printable(),
                     children: epic.children.into_iter().map(Ticket::printable).collect(),
+                    ..epic
                 })
                 .collect(),
             without_epic: self
@@ -187,9 +207,26 @@ impl Tickets {
                 .map(|epic| Epic {
                     ticket: clear(epic.ticket),
                     children: epic.children.into_iter().map(clear).collect(),
+                    ..epic
                 })
                 .collect(),
             without_epic: self.without_epic.into_iter().map(clear).collect(),
+            ..self
+        }
+    }
+
+    /// The answer without any `create_with`: no ticket can be made on its board.
+    pub fn without_create_targets(self) -> Self {
+        Self {
+            create_with: None,
+            epics: self
+                .epics
+                .into_iter()
+                .map(|epic| Epic {
+                    create_with: None,
+                    ..epic
+                })
+                .collect(),
             ..self
         }
     }

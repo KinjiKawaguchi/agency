@@ -14,6 +14,7 @@ pub mod client_version;
 pub mod clock;
 pub mod conversation;
 pub mod conversation_answers;
+pub mod create_ticket;
 pub mod device;
 pub mod digest;
 pub mod directory;

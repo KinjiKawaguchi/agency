@@ -46,6 +46,14 @@ fn vectors_match_testdata() {
         &device_key,
     )
     .unwrap();
+    let create_ticket = create_ticket_envelope();
+    let signed_create_ticket = Signed::sign(
+        Kind::Envelope,
+        create_ticket.clone(),
+        id("laptop"),
+        &device_key,
+    )
+    .unwrap();
     let message = message();
     let signed_message =
         Signed::sign(Kind::Message, message.clone(), id("laptop"), &device_key).unwrap();
@@ -66,6 +74,7 @@ fn vectors_match_testdata() {
         "org": { "canonical": canonical_of(&org.body).unwrap(), "signature": org.signature, "digest": org.digest() },
         "commentEnvelope": { "canonical": canonical_of(&comment).unwrap(), "signer": "laptop", "signature": signed_comment.signature },
         "prioritizeEnvelope": { "canonical": canonical_of(&prioritize).unwrap(), "signer": "laptop", "signature": signed_prioritize.signature },
+        "createTicketEnvelope": { "canonical": canonical_of(&create_ticket).unwrap(), "signer": "laptop", "signature": signed_create_ticket.signature },
         "canonical": canonical_cases(),
         "p256Device": p256_device(&canonical_of(&comment).unwrap()),
         "orgWithPlan": org_with_plan(&key, &org),

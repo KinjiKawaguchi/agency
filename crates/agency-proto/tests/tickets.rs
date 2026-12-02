@@ -179,6 +179,41 @@ fn a_priority_target_follows_an_envelope_targets_rule() {
 }
 
 #[test]
+fn a_place_for_a_new_ticket_follows_an_envelope_targets_rule() {
+    for bad in ["", "acme/app#10", "app 10", &"a".repeat(121)] {
+        let on_the_team = changed(|tickets| tickets.create_with = Some(bad.into()));
+        assert!(check(&on_the_team).is_err(), "{bad:?}");
+        let on_an_epic = changed(|tickets| tickets.epics[0].create_with = Some(bad.into()));
+        assert!(check(&on_an_epic).is_err(), "{bad:?}");
+    }
+    let longest = changed(|tickets| {
+        tickets.create_with = Some("a".repeat(120));
+        tickets.epics[0].create_with = Some("b".repeat(120));
+    });
+    assert_eq!(check(&longest), Ok(()));
+}
+
+#[test]
+fn the_places_are_left_out_of_an_answer_by_without_create_targets_and_nothing_else_is() {
+    let given = changed(|tickets| {
+        tickets.create_with = Some("app".into());
+        tickets.epics[0].create_with = Some("app#10".into());
+    });
+    let without = given.clone().without_create_targets();
+    assert_eq!(without.create_with, None);
+    assert!(without.epics.iter().all(|epic| epic.create_with.is_none()));
+    assert_eq!(
+        Tickets {
+            create_with: given.create_with.clone(),
+            epics: given.epics.clone(),
+            ..without
+        },
+        given,
+        "the tickets themselves are untouched"
+    );
+}
+
+#[test]
 fn pull_requests_are_owner_name_and_a_number_each_listed_once() {
     let pull_request = |repo: &str, number| OpenPullRequest {
         repo: repo.into(),

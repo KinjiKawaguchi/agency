@@ -76,6 +76,11 @@
     "signature": "90igHPNmdu5a6clmp010a1D5Yq7mpfInwUQTkN1VL7RrIsq5OA1VOCLsu9y/DZe+yTD+IZNzXyLHxWaKEyOIBg==",
     "signer": "laptop"
   },
+  "createTicketEnvelope": {
+    "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"id\":\"1a2b3c4d5e6f708192a3b4c5d6e7f801\",\"kind\":\"createTicket\",\"org\":\"acme\",\"payload\":{\"choice\":\"high\",\"text\":\"Fix the sign-in link\"},\"target\":\"app#10\",\"team\":\"app\"}",
+    "signature": "E1uV59Ur0/WzavlsGYDFcfn0C+zHRhHSkEbvx+zXyHJPo5KTm1NCf+elF/kZ3GTxRU418eSIDIQT5L+rYlV3CA==",
+    "signer": "laptop"
+  },
   "device": {
     "pairingCode": "dbc2-9825-1c51",
     "publicKey": "/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg=",
