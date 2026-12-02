@@ -19,6 +19,17 @@ public struct Explanation: Decodable, Equatable, Sendable {
 
         /// What is left to draw: what is empty is left out with its heading.
         public var isEmpty: Bool { about.isEmpty && whyNow.isEmpty && ifNobodyDecides.isEmpty && terms.isEmpty }
+
+        private enum Keys: String, CodingKey { case about, whyNow, ifNobodyDecides, terms }
+
+        /// The three texts are required and may be empty; the terms are an optional member (`terms?` in `docs/protocol.md`), and none is an empty list.
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: Keys.self)
+            _about = try container.decode(ShownText.self, forKey: .about)
+            _whyNow = try container.decode(ShownText.self, forKey: .whyNow)
+            _ifNobodyDecides = try container.decode(ShownText.self, forKey: .ifNobodyDecides)
+            terms = try container.decodeIfPresent([Term].self, forKey: .terms) ?? []
+        }
     }
 
     public struct Term: Decodable, Equatable, Sendable {
@@ -68,16 +79,35 @@ public struct Explanation: Decodable, Equatable, Sendable {
         case checklist(title: String?, items: [CheckItem])
         case caution(text: String)
         case source(text: String)
+        /// A design's page the author made, and what it shows in words. `html` is a whole static page, drawn only in the sandbox of "Mocks" (`docs/protocol.md`); `fallback` is
+        /// what stands in its place wherever the page is not drawn, and what a screen reader says of it.
+        case mock(title: String, html: String, fallback: String)
     }
 
+    /// How many mocks an explanation may carry, and the most characters a page may have (`docs/protocol.md`, "Rich requests"). The node keeps to both; a mock beyond them that
+    /// reaches the app is drawn as its fallback, never as a page.
+    public static let maxMocks = 2
+    public static let maxMockPage = 60_000
+
     private enum Keys: String, CodingKey { case summary, background, parts }
+
+    /// A mock that may not be drawn as a page (a third, or a page that is empty or too long) stands as its fallback in a text part of the same title.
+    static func limited(_ parts: [Part]) -> [Part] {
+        var mocks = 0
+        return parts.map { part in
+            guard case .mock(let title, let html, let fallback) = part else { return part }
+            mocks += 1
+            let isDrawable = mocks <= maxMocks && !html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && html.count <= maxMockPage
+            return isDrawable ? part : .text(title: title, text: fallback)
+        }
+    }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
         _summary = try container.decode(Shown.self, forKey: .summary)
         background = try container.decode(Background.self, forKey: .background)
         // A part of a type that is not known is left out; a part of a known type that does not parse makes the whole explanation not parse.
-        parts = try container.decode([PartSlot].self, forKey: .parts).compactMap(\.part)
+        parts = Self.limited(try container.decode([PartSlot].self, forKey: .parts).compactMap(\.part))
     }
 }
 
@@ -85,7 +115,7 @@ public struct Explanation: Decodable, Equatable, Sendable {
 private struct PartSlot: Decodable {
     let part: Explanation.Part?
 
-    private enum Keys: String, CodingKey { case type, title, text, rows, columns, recommended, items, decimals, max, unit }
+    private enum Keys: String, CodingKey { case type, title, text, rows, columns, recommended, items, decimals, max, unit, html, fallback }
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
@@ -106,6 +136,12 @@ private struct PartSlot: Decodable {
         case "checklist": part = .checklist(title: title, items: try container.decode([Explanation.CheckItem].self, forKey: .items))
         case "caution": part = .caution(text: try container.decode(ShownText.self, forKey: .text).wrappedValue)
         case "source": part = .source(text: try container.decode(Shown.self, forKey: .text).wrappedValue)
+        case "mock":
+            // The page is the author's as it is written: its newlines and tabs are the page's, and nothing here changes a character of it. The title is one line and the fallback may have lines.
+            part = .mock(
+                title: try container.decode(Shown.self, forKey: .title).wrappedValue, html: try container.decode(String.self, forKey: .html),
+                fallback: try container.decode(ShownText.self, forKey: .fallback).wrappedValue
+            )
         default: part = nil
         }
     }
