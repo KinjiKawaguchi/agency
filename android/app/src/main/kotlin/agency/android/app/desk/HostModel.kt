@@ -26,7 +26,26 @@ internal class HostModel(
     private var cleanup: Job? = null
     private var retiredScopes: Set<KeyScope> = emptySet()
 
+    val departure by lazy {
+        DisconnectGuard(viewModelScope, ::inspectDeparture) { next ->
+            disconnect()
+            if (next != null) connect(next)
+        }
+    }
+
+    private suspend fun inspectDeparture(complete: (DisconnectSnapshot) -> Unit) {
+        val active = session ?: return complete(DisconnectSnapshot(emptySet()))
+        val host = current.value.decisions
+        val report: (Set<String>?) -> Unit = { ids ->
+            if (session !== active) throw CancellationException()
+            complete(DisconnectSnapshot(ids))
+        }
+        if (host != null) host.inspectDisconnect(report)
+        else report(decisions?.inspectDisconnect(active.scope) ?: if (decisions == null) emptySet() else null)
+    }
+
     fun connect(input: String) {
+        if (session != null) { departure.request(input); return }
         disconnect()
         current.value = HostState(busy = true)
         operation = viewModelScope.launch {
@@ -49,6 +68,7 @@ internal class HostModel(
     }
 
     fun disconnect() {
+        departure.cancel()
         val oldOperation = operation
         val oldDecisions = decisionJobs
         val oldScope = session?.scope
@@ -83,7 +103,7 @@ internal class HostModel(
 
     fun refresh() {
         val active = session ?: return
-        if (current.value.busy) return
+        if (current.value.busy || departure.state.value != null) return
         current.update { it.copy(busy = true, problem = null, read = InboxRead.Loading, enrollment = EnrollmentRead.Checking) }
         operation = viewModelScope.launch {
             try {
@@ -106,7 +126,7 @@ internal class HostModel(
 
     fun selectOrg(org: String) {
         val snapshot = (current.value.read as? InboxRead.Ready)?.snapshot ?: return
-        if (current.value.busy || snapshot.me.orgs.none { it.id == org }) return
+        if (current.value.busy || departure.state.value != null || snapshot.me.orgs.none { it.id == org }) return
         current.update { it.copy(org = org) }
         operation = viewModelScope.launch { readEnrollment() }
     }
@@ -114,7 +134,7 @@ internal class HostModel(
     fun requestDevice(label: String) {
         val active = session ?: return
         val org = current.value.org ?: return
-        if (current.value.busy) return
+        if (current.value.busy || departure.state.value != null) return
         current.update { it.copy(busy = true, enrollment = EnrollmentRead.Checking) }
         operation = viewModelScope.launch {
             try {
