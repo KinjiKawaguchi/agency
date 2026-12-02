@@ -553,6 +553,13 @@ describe('what the node has not said yet', () => {
     }
   })
 
+  it('says it at once where the board gave the task no place for a priority, though the node has not said what it takes', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { prioritize: true }, { aboutIs: 'never' })
+    await user.click(rowsOf(section('Tasks that are backlog'))[0] as HTMLElement)
+    expect(await screen.findByText('(This board cannot change it from here.)')).toBeInTheDocument()
+  })
+
   it('says it where the board gave the task no place for a priority, whatever the node says', async () => {
     const user = userEvent.setup()
     show(oneTeam, 'top', answer, 'en', [], { prioritize: true })
@@ -622,6 +629,17 @@ describe('the priority of a project in its detail', () => {
   it('is a choice where the board gave the project a target and the node takes priorities', async () => {
     const properties = await openProject({ prioritize: true })
     expect(await properties.findByRole('combobox', { name: 'Priority' })).toHaveValue('high')
+  })
+
+  it('sends the pick for the project’s own target, in the org and the team that report it', async () => {
+    const user = userEvent.setup()
+    const { node } = show(oneTeam, 'top', answer, 'en', [], { prioritize: true })
+    await user.click(screen.getByRole('button', { name: 'Projects 1' }))
+    await user.click(screen.getByRole('button', { name: /Sign in with a passkey/ }))
+    const properties = within(await screen.findByRole('complementary', { name: 'Properties' }))
+    await user.selectOptions(await properties.findByRole('combobox', { name: 'Priority' }), 'low')
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]).toMatchObject({ org: 'acme', team: 'app', answerWith: { kind: 'prioritize', target: 'app#10' }, choice: 'low' })
   })
 
   it('is the icon, the word and the sentence that it cannot be changed from here, once the node has said it does not take priorities', async () => {
