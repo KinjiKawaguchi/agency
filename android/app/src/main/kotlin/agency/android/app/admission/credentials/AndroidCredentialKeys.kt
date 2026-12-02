@@ -37,4 +37,5 @@ internal fun credentialKeySpec(alias: String) = KeyGenParameterSpec.Builder(alia
     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
     .setRandomizedEncryptionRequired(true)
+    .setUnlockedDeviceRequired(true)
     .build()
