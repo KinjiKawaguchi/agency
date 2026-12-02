@@ -25,4 +25,11 @@
     <string name="problem_label">このアプリの名前は、不可視文字を含まない1〜80文字にしてください。</string>
     <string name="problem_saved_decisions">このアプリに残した決定を読み書きできませんでした。もう一度お試しください。</string>
     <string name="problem_decision_not_kept">このアプリに決定を残せなかったため、送っていません。もう一度お試しください。</string>
+    <string name="disconnect_title">ホームノードを変更しますか？</string>
+    <string name="disconnect_confirm">決定を破棄してホームノードを変更</string>
+    <string name="disconnect_cancel">やめる</string>
+    <string name="disconnect_unreadable">このアプリに残した決定の数を確認できませんでした。接続を解除すると、残した決定を破棄し、これ以上送りません。ホームノードがすでに受け取った決定は、取り消せません。</string>
+    <plurals name="disconnect_decisions">
+        <item quantity="other">ホームノードが受け取ったことを確認できていない決定が %1$d 件あります。接続を解除すると、このアプリに残した決定を破棄し、これ以上送りません。ホームノードがすでに受け取った決定は、取り消せません。</item>
+    </plurals>
 </resources>

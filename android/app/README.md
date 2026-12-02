@@ -117,6 +117,17 @@ rechecks the account, org and exact approved signer. An unreachable node keeps
 the decision for explicit retry; final refusal shows the node's reader text and
 has no retry. There is no background sender.
 
+Changing the home node first counts unconfirmed decisions in that home/account:
+waiting to send, waiting for sign-in, or with an unexpected answer. Refused and
+expired records do not count. Zero proceeds directly; a failed read shows an
+explicit unknown-count warning. Cancel preserves the connection and records.
+Confirmation warns that this app discards the kept decisions and will not send
+them again; decisions already taken by the node cannot be recalled. Before
+leaving, the host checks the identities again under the delivery lock. A changed
+set requires another confirmation, even at the same count. In-flight submission
+finishes before that check; the old session is invalidated before releasing the
+lock. Automatic account-change cleanup still invalidates the old session at once.
+
 The biometric prompt receives the frozen request title, option and complete
 trimmed comment from the same response that is signed, including when optional
 inbox confirmation is disabled. Cancelling that prompt sends nothing and restores
@@ -151,3 +162,9 @@ Decision host captures use the reusable screens: [phone confirmation](screenshot
 [phone refusal](screenshots/decision-refused-phone-light.png), and
 [wide refusal](screenshots/decision-refused-wide-light.png), with matching dark captures.
 Confirmation captures show the dialog content; the others show the host window.
+
+Disconnect warning captures show native dialog content: [phone](screenshots/disconnect-phone-light.png),
+[phone dark](screenshots/disconnect-phone-dark.png), [wide](screenshots/disconnect-wide-light.png),
+[wide dark](screenshots/disconnect-wide-dark.png),
+[unreadable count](screenshots/disconnect-unreadable-phone-light.png), and
+[English plural](screenshots/disconnect-phone-en.png).
