@@ -1,0 +1,76 @@
+"""Require assertion failures for the production inbox's state boundaries."""
+import os
+import pathlib
+import subprocess
+
+assert os.environ.get("CI") == "true", "Desktop tests run in GitHub CI only"
+root = pathlib.Path(__file__).resolve().parents[1]
+source = root / "crates" / "desktop-inbox" / "src"
+output = root / "artifacts"
+output.mkdir(exist_ok=True)
+cases = [
+    ("refresh-fence", "state.rs", "Arc::ptr_eq(&pending.0, &refresh.0)", "true",
+     "only_the_current_refresh_may_complete_once"),
+    ("refresh-once", "state.rs", "status: ReadStatus::Ready,\n                pending: None,",
+     "status: ReadStatus::Ready,\n                pending: Some(refresh.clone()),",
+     "only_the_current_refresh_may_complete_once"),
+    ("failure-retention", "state.rs", "Err(error) => Self {", "Err(error) => Self { data: None,",
+     "failed_refresh_keeps_the_last_answer_and_selection"),
+    ("account-switch", "state.rs", "Self::new(account)", "Self { account, ..self.clone() }",
+     "switching_away_and_back_clears_state_and_rejects_old_completions"),
+    ("account-answer", "adapter.rs", "snapshot.me().account.id != account.id()", "false",
+     "another_accounts_answer_is_a_failure_not_a_replacement"),
+    ("root-identity", "adapter.rs", "!= rows.len()", "> rows.len()",
+     "root_changes_validate_org_and_unique_identity_before_replacing_data"),
+    ("reply-revision", "state.rs", "self.acknowledged.get(key) != Some(&replies)",
+     "!self.acknowledged.contains_key(key)",
+     "later_or_replaced_replies_need_a_new_acknowledgement"),
+    ("reply-content", "adapter.rs", "text: post.text.clone(),", "text: String::new(),",
+     "later_or_replaced_replies_need_a_new_acknowledgement"),
+    ("own-post", "adapter.rs", "post.by.as_deref() != Some(self.key.org().account.id())", "true",
+     "own_posts_use_by_not_the_viewers_runtime_name"),
+    ("acknowledgement", "state.rs", "!replies.is_empty() && self.acknowledged.get(key) != Some(&replies)",
+     "!replies.is_empty()", "opening_acknowledges_only_the_scoped_request"),
+    ("scope", "filters.rs", "scope_matches\n            && author_matches", "true\n            && author_matches",
+     "filters_use_scoped_keys_with_or_within_and_between_sets"),
+    ("author", "filters.rs", "scope_matches\n            && author_matches", "scope_matches\n            && true",
+     "filters_use_scoped_keys_with_or_within_and_between_sets"),
+    ("query", "filters.rs", "pattern.is_match(text)))", "true))",
+     "filters_use_scoped_keys_with_or_within_and_between_sets"),
+    ("group", "filters.rs", "self.group.is_none_or(|group| group == row.group)", "true",
+     "search_expands_without_overwriting_collapsed_groups_or_counts"),
+    ("expansion", "state.rs", "!self.filters.query().trim().is_empty() ||", "false ||",
+     "search_expands_without_overwriting_collapsed_groups_or_counts"),
+    ("literal-query", "filters.rs", "&regex::escape(query.trim())", "query.trim()",
+     "search_reads_all_plain_content_and_returns_unicode_post_matches"),
+    ("unicode-case", "filters.rs", ".case_insensitive(true)", ".case_insensitive(false)",
+     "search_reads_all_plain_content_and_returns_unicode_post_matches"),
+    ("newest-post", "filters.rs", ".enumerate()\n            .rev()", ".enumerate()",
+     "search_reads_all_plain_content_and_returns_unicode_post_matches"),
+    ("query-bound", "filters.rs", "query.chars().take(160).collect(),", "query.to_owned(),",
+     "conditions_toggle_individually_and_bound_the_query_by_characters"),
+    ("unknown-group", "adapter.rs", "_ => Group::Decision,", "_ => Group::Question,",
+     "unknown_kinds_are_read_as_decisions_without_changing_the_request"),
+]
+
+
+def run_case(case):
+    name, file, deciding, replacement, test = case
+    path = source / file
+    original = path.read_text()
+    assert original.count(deciding) == 1, (name, "deciding line changed")
+    try:
+        path.write_text(original.replace(deciding, replacement))
+        result = subprocess.run(
+            ["cargo", "test", "--locked", "-p", "desktop-inbox", test], cwd=root,
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+        (output / f"inbox-mutant-{name}.txt").write_text(result.stdout)
+        assert result.returncode != 0 and f"{test} ... FAILED" in result.stdout, (name, result.stdout)
+        print(f"KILLED inbox {name}: {test}", flush=True)
+    finally:
+        path.write_text(original)
+
+
+for case in cases:
+    run_case(case)
