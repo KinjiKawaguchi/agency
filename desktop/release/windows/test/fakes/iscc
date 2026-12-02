@@ -1,0 +1,23 @@
+#!/bin/bash
+# A stand-in for Inno Setup's compiler: checks what package-installer.sh gives it and writes the "installer" (a copy of the
+# stand-in installer next to this file) where the compiler would.
+set -euo pipefail
+dir="$(dirname "$0")"
+declare -A define
+script=""
+for arg in "$@"; do
+  case "$arg" in
+    /Qp) ;;
+    /D*=*) name="${arg#/D}"; define["${name%%=*}"]="${name#*=}" ;;
+    /D* | /Q*) echo "iscc: unknown switch $arg" >&2; exit 1 ;;
+    *) script="$arg" ;;
+  esac
+done
+for name in AppVersion NumericVersion SourceExe IconFile OutputDir OutputName; do
+  [ -n "${define[$name]:-}" ] || { echo "iscc: $name is not defined" >&2; exit 1; }
+done
+[ -f "${define[SourceExe]}" ] || { echo "iscc: ${define[SourceExe]} is not a file" >&2; exit 1; }
+[ -f "${define[IconFile]}" ] || { echo "iscc: ${define[IconFile]} is not a file" >&2; exit 1; }
+[ -f "$script" ] || { echo "iscc: $script is not a file" >&2; exit 1; }
+printf '%s\n' "${define[AppVersion]}|${define[NumericVersion]}|${define[OutputName]}|$(basename "$script")" >> "${ISCC_LOG:?}"
+cp "$dir/setup" "${define[OutputDir]}/${define[OutputName]}.exe"
