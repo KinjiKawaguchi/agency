@@ -1,0 +1,12 @@
+package agency.android.app.admission
+
+import agency.android.client.node.*
+import agency.android.client.pairing.PairingIdentity
+
+internal class ClientHomeNode(private val client: NodeClient) : HomeNode {
+    override fun inbox() = client.inbox()
+    override fun decisionTime() = client.decisionTime()
+    override fun sendDecision(submission: SignedDecisionSubmission) = client.sendDecision(submission)
+    override fun devices() = client.devices()
+    override fun requestDevice(label: String, identity: PairingIdentity) = client.requestHardwareDevice(label, identity)
+}

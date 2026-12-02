@@ -23,8 +23,7 @@ internal fun androidAppLinkPolicy(context: Context, host: String) = AppLinkPolic
     runCatching {
         val state = context.getSystemService(DomainVerificationManager::class.java)
             ?.getDomainVerificationUserState(context.packageName)
-        state?.isLinkHandlingAllowed == true &&
-            state.hostToStateMap[expected] == DomainVerificationUserState.DOMAIN_STATE_VERIFIED
+        verifiedHost(state, expected)
     }.getOrDefault(false)
 }
 
@@ -33,3 +32,7 @@ internal fun browserHandoff(url: String): Intent = Intent(Intent.ACTION_VIEW, an
     selector = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
+
+internal fun verifiedHost(state: DomainVerificationUserState?, host: String): Boolean =
+    state?.isLinkHandlingAllowed == true &&
+        state.hostToStateMap[host] == DomainVerificationUserState.DOMAIN_STATE_VERIFIED

@@ -21,6 +21,7 @@ internal fun hostProblem(error: Exception): HostProblem = when (error) {
     is DecisionNotKept -> HostProblem.DECISION_NOT_KEPT
     is OutboxUnavailable -> HostProblem.SAVED_DECISIONS
     is AdmissionUnavailable -> HostProblem.SIGN_IN
+    is agency.android.app.admission.credentials.CredentialUnavailable -> HostProblem.SIGN_IN
     is DecisionSigningUnavailable -> HostProblem.HARDWARE
     is KeyUnavailable -> HostProblem.HARDWARE
     is AccountChanged -> HostProblem.ACCOUNT_CHANGED
