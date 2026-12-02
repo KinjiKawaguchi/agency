@@ -29,6 +29,12 @@ case "$1" in
     esac
     case "$mode" in
       restart | restart-second) [ "$mode" = restart ] || [ "$(starts)" = 2 ] && echo "I/am_proc_start(  90): [0,$((5000 + $(starts))),10207,$app,restart,{$app/.MainActivity}]" ;;
+      lmkd) echo "I/lowmemorykiller(  141): Kill '$app' ($(logged_pid)), uid 10207, oom_score_adj 905 to free 97236kB rss, 15692kB swap; reason: min watermark is breached"
+            echo "I/am_proc_start(  90): [0,$((5000 + $(starts))),10207,$app,top-activity,{$app/.MainActivity}]" ;;
+      lmkd-stale) echo "I/lowmemorykiller(  141): Kill '$app' (999), uid 10207, oom_score_adj 905 to free 97236kB rss, 15692kB swap; reason: min watermark is breached"
+                  echo "I/am_proc_start(  90): [0,$((5000 + $(starts))),10207,$app,restart,{$app/.MainActivity}]" ;;
+      lmkd-other) echo "I/lowmemorykiller(  141): Kill 'com.google.android.googlequicksearchbox:search' (2466), uid 10144, oom_score_adj 905 to free 393488kB rss, 15104kB swap; reason: low watermark is breached"
+                  echo "I/am_proc_start(  90): [0,$((5000 + $(starts))),10207,$app,restart,{$app/.MainActivity}]" ;;
       secondprocess) echo "I/am_proc_start(  90): [0,$((6000 + $(starts))),10207,$app:sync,service,{$app/.SyncService}]" ;;
     esac
     case "$mode:$(starts)" in
@@ -71,7 +77,7 @@ case "$1" in
           pidoferr:*) echo "error: device offline"; exit 255 ;;
           pidoferr1:*) echo "adb: error: closed"; exit 1 ;;
           samepid:*) [ -e "$FAKE_STATE/running" ] && { echo 1234; exit 0; }; exit 1 ;;
-          restart:* | restart-second:2) [ -e "$FAKE_STATE/running" ] && { echo $((5000 + $(starts))); exit 0; }; exit 1 ;;
+          restart:* | restart-second:2 | lmkd:* | lmkd-other:* | lmkd-stale:*) [ -e "$FAKE_STATE/running" ] && { echo $((5000 + $(starts))); exit 0; }; exit 1 ;;
           otherpid:*) [ -e "$FAKE_STATE/running" ] && { echo $((7000 + $(starts))); exit 0; }; exit 1 ;;
           *) [ -e "$FAKE_STATE/running" ] && { echo $((1000 + $(starts))); exit 0; }; exit 1 ;;
         esac ;;
