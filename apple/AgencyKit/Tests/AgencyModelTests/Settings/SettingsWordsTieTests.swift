@@ -20,10 +20,11 @@ struct SettingsWordsTieTests {
     }
 
     /// What the web says in its settings that this app does not: the colour and language (the app follows the system), the page's own loading, back and failure
-    /// words (the app's are the system's and the desk's), the node's address, version and state, and the value the app does not show.
+    /// words (the app's are the system's and the desk's), the node's address, version and state, the values the app does not show, and the organization section
+    /// (the web's members and change history, which the app does not have in its settings).
     private static let notInTheAppYet: Set<String> = [
         "loading", "back", "failed.title", "failed.retry", "rows.look", "about.look",
-        "node.address", "node.version", "node.state", "values.connected",
+        "node.address", "node.version", "node.state", "values.connected", "groups.org", "values.people",
     ]
 
     @Test("each word of the settings is the web's")
