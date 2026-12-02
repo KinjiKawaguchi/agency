@@ -35,7 +35,8 @@ use tokio::task::JoinHandle;
 /// The write token every test node embeds in its page.
 pub const TOKEN: &str = "test-token-0123456789abcdef";
 
-/// Web client files for tests: an index page and one script.
+/// Web client files for tests: an index page, one script, and a stand-in for the mock's relay page
+/// (it holds the token placeholder, which the node fills in `index.html` only) and its script.
 pub struct TestWeb;
 
 impl Assets for TestWeb {
@@ -46,6 +47,11 @@ impl Assets for TestWeb {
                 b"<html><head><meta name=\"agency-token\" content=\"__AGENCY_TOKEN__\" /><title>Agency</title></head><body></body></html>" as &[u8],
             ),
             ("assets/app.js", b"console.log(1)"),
+            (
+                "frame/mock.html",
+                b"<!doctype html><meta name=\"agency-token\" content=\"__AGENCY_TOKEN__\"><script src=\"mock.js\"></script>" as &[u8],
+            ),
+            ("frame/mock.js", b"console.log(2)"),
         ]);
         files.get(path).map(|bytes| Cow::Borrowed(*bytes))
     }

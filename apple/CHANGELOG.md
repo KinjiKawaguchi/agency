@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.4.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.3.2...apple-v0.4.0) (2026-12-02)
+
+
+### Features
+
+* **apple:** bars that show their whole ([#1609](https://github.com/KinjiKawaguchi/agency/issues/1609)) ([5e297b3](https://github.com/KinjiKawaguchi/agency/commit/5e297b31e3687eb1a374dc05af308d080eaae0c8))
+* **apple:** flat sections, tags, notices, selected rows and tabs ([#1593](https://github.com/KinjiKawaguchi/agency/issues/1593)) ([89a60a8](https://github.com/KinjiKawaguchi/agency/commit/89a60a81c68bf079fa1e46d81e62419f290bac82))
+* **apple:** forgetting a node says what happens to the messages kept for agents ([#1592](https://github.com/KinjiKawaguchi/agency/issues/1592)) ([73bdabc](https://github.com/KinjiKawaguchi/agency/commit/73bdabc67f5bd095ae10590c653b186891ce5341))
+* **apple:** four entries: inbox, talk, organization, settings ([#1623](https://github.com/KinjiKawaguchi/agency/issues/1623)) ([2c6b160](https://github.com/KinjiKawaguchi/agency/commit/2c6b160bea26ed72d2f02535c4c17927babfb9de))
+* **apple:** read a conversation as a chat, in the web's words ([#1595](https://github.com/KinjiKawaguchi/agency/issues/1595)) ([778bc98](https://github.com/KinjiKawaguchi/agency/commit/778bc9880bd9af7462f0126cdb3442604f69c404))
+* **apple:** say what forgetting a home node does to kept decisions ([#1555](https://github.com/KinjiKawaguchi/agency/issues/1555)) ([5b0a90b](https://github.com/KinjiKawaguchi/agency/commit/5b0a90b90760da4b2e728f0f39e53ce7f5369792))
+* **apple:** say why a comment over the limit cannot be sent ([#1418](https://github.com/KinjiKawaguchi/agency/issues/1418)) ([536641b](https://github.com/KinjiKawaguchi/agency/commit/536641be422978a9c3d43c9a77ace7378bc478b7))
+* **apple:** send every P-256 signature with a low s ([#1490](https://github.com/KinjiKawaguchi/agency/issues/1490)) ([172411b](https://github.com/KinjiKawaguchi/agency/commit/172411b651667a706f7089109919fc5ba55b6bb8))
+* **apple:** the model of the org screen's unit tree and its people ([#1599](https://github.com/KinjiKawaguchi/agency/issues/1599)) ([0047538](https://github.com/KinjiKawaguchi/agency/commit/00475386dfe8545c5f5a8cccece12a606175e09f))
+* **node:** a weekly budget for each unit: signed, route, command ([#1529](https://github.com/KinjiKawaguchi/agency/issues/1529)) ([6b65c6f](https://github.com/KinjiKawaguchi/agency/commit/6b65c6fa071d6583086d3f0b97115513d7fafdb8))
+* **node:** read the funding forecast over the API and as a tool ([#1389](https://github.com/KinjiKawaguchi/agency/issues/1389)) ([cb5aae5](https://github.com/KinjiKawaguchi/agency/commit/cb5aae549bf46e598963e9d6727765d46a02309c))
+* **node:** read the org's progress in one call ([#1380](https://github.com/KinjiKawaguchi/agency/issues/1380)) ([025cbd6](https://github.com/KinjiKawaguchi/agency/commit/025cbd6dfdee568024c27e6397d1a47b7e1160a9))
+* say タスク, 子タスク and プロジェクト in the Japanese UI ([#1503](https://github.com/KinjiKawaguchi/agency/issues/1503)) ([5ba3951](https://github.com/KinjiKawaguchi/agency/commit/5ba39512357aacdb967412928464e3da067d32e5))
+* **web:** read a conversation as a chat, with the box at the foot ([#1562](https://github.com/KinjiKawaguchi/agency/issues/1562)) ([1f23d20](https://github.com/KinjiKawaguchi/agency/commit/1f23d20015f826059702ca5c8a750d4471dbf898))
+* **web:** say when a decision that is being retried is tried next ([#1462](https://github.com/KinjiKawaguchi/agency/issues/1462)) ([673dec5](https://github.com/KinjiKawaguchi/agency/commit/673dec54ba23da45c38de6b316adfaf7e2fe401e))
+* **web:** say why a comment over the limit cannot be sent ([#1412](https://github.com/KinjiKawaguchi/agency/issues/1412)) ([58a2929](https://github.com/KinjiKawaguchi/agency/commit/58a2929f890a512c767a658153e62a4e93efa400))
+* **web:** the inbox in the redesign's flat look ([#1588](https://github.com/KinjiKawaguchi/agency/issues/1588)) ([f75d18c](https://github.com/KinjiKawaguchi/agency/commit/f75d18cbb723c541366d016aca3e3a51db73e026))
+
+
+### Bug fixes
+
+* **apple:** a message is the reader's own when its by is the account id ([#1411](https://github.com/KinjiKawaguchi/agency/issues/1411)) ([3dcdd76](https://github.com/KinjiKawaguchi/agency/commit/3dcdd761da670e4d0ba65336ba44bf5c1103c5ab))
+* **apple:** offer only discard on a decision the node refused ([#1441](https://github.com/KinjiKawaguchi/agency/issues/1441)) ([41122fa](https://github.com/KinjiKawaguchi/agency/commit/41122fae65d2327441640d04c5c1e8a19bbfe488))
+* **apple:** scroll the tabs sideways when their words do not fit ([#1633](https://github.com/KinjiKawaguchi/agency/issues/1633)) ([c72550e](https://github.com/KinjiKawaguchi/agency/commit/c72550e6711da291dba03c54e637182b40ef6711))
+* **proto:** refuse the Unicode tag characters outside three subdivision flags ([#1423](https://github.com/KinjiKawaguchi/agency/issues/1423)) ([ff6ac36](https://github.com/KinjiKawaguchi/agency/commit/ff6ac36906e8212e1835338b5b49fdec76a3c7c3))
+* say 応答時間の目標 for the node's Objective ([#1528](https://github.com/KinjiKawaguchi/agency/issues/1528)) ([d21a7d3](https://github.com/KinjiKawaguchi/agency/commit/d21a7d32148b171c727760ad763f28e66a7a65db))
+* **web:** a refused decision is only discarded, and says so ([#1443](https://github.com/KinjiKawaguchi/agency/issues/1443)) ([00f15d3](https://github.com/KinjiKawaguchi/agency/commit/00f15d30a898ecc7120af44112c98b052732e74b))
+* **web:** say a stopped agent's notice in the owner's words ([#1621](https://github.com/KinjiKawaguchi/agency/issues/1621)) ([e3d92df](https://github.com/KinjiKawaguchi/agency/commit/e3d92df6e27e4c6163e8ccf0e41e29040edca2d6))
+* **web:** tell where the list is on the empty detail pane ([#1612](https://github.com/KinjiKawaguchi/agency/issues/1612)) ([93ca888](https://github.com/KinjiKawaguchi/agency/commit/93ca888a1201d3b7960fcba57f819bb56199dabd))
+
+
+### Refactoring
+
+* **apple:** make every P-256 signature in one function ([#1550](https://github.com/KinjiKawaguchi/agency/issues/1550)) ([d9e10a5](https://github.com/KinjiKawaguchi/agency/commit/d9e10a5f41cbfca2adf1ae9190c31b74b5bc9318))
+
+
+### Documentation
+
+* **apple:** the TestFlight What to Test text for 0.4.0 ([#1491](https://github.com/KinjiKawaguchi/agency/issues/1491)) ([fe8d419](https://github.com/KinjiKawaguchi/agency/commit/fe8d41980d3ff901f164f07faa15084794c2c02e))
+
 ## [0.3.2](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.3.1...apple-v0.3.2) (2026-12-01)
 
 

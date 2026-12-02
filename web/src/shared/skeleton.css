@@ -23,7 +23,7 @@
 
 .skeleton.box {
   height: 56px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
 }
 
 @keyframes skeleton-shimmer {
