@@ -174,9 +174,18 @@ describe('the projects', () => {
 })
 
 describe('a unit with nothing to show', () => {
-  it('says it has no tasks, for a unit that no team runs and for a team with no ticket', () => {
-    show(chartOf(unit('top'), unit('lone')), 'lone')
+  const empty = (): OrgTicketsAnswer => ({ ...answer, teams: [{ ...(answer.teams[0] as OrgTicketsAnswer['teams'][number]), epics: [], withoutEpic: [] }] })
+
+  it('says it has no tasks when its team answered with none', () => {
+    show(oneTeam, 'top', empty())
     expect(screen.getByText('This unit has no tasks')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
+  })
+
+  it('says that no team runs a unit that none runs, and does not call it an empty board', () => {
+    show(chartOf(unit('top'), unit('lone')), 'lone')
+    expect(screen.getByText('No team runs this unit')).toBeInTheDocument()
+    expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
   })
 
@@ -186,6 +195,15 @@ describe('a unit with nothing to show', () => {
     expect(screen.getByText('These teams’ tasks are not here:')).toBeInTheDocument()
     expect(screen.getByText('Unit app: the team’s node did not answer')).toBeInTheDocument()
     expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
+  })
+
+  it('names a team that the answer names neither way as missing, with a sentence of its own, and never as an empty unit', () => {
+    show(oneTeam, 'top', { ...answer, teams: [], unavailable: [] })
+    expect(screen.getByText('These teams’ tasks are not here:')).toBeInTheDocument()
+    expect(screen.getByText('Unit app: the node did not say whether it has tasks')).toBeInTheDocument()
+    expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
+    expect(screen.queryByText('No team runs this unit')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
   })
 
   it('names the team that did not answer above the tasks of the one that did', () => {
@@ -208,8 +226,15 @@ describe('in Japanese', () => {
   })
 
   it('says that a unit has no tasks in the owner’s sentence', () => {
-    show(chartOf(unit('lone')), 'lone', answer, 'ja')
+    show(oneTeam, 'top', { ...answer, teams: [{ ...(answer.teams[0] as OrgTicketsAnswer['teams'][number]), epics: [], withoutEpic: [] }] }, 'ja')
     expect(screen.getByText('この単位には、タスクがありません')).toBeInTheDocument()
     expect(screen.getByText('チームのボードにタスクができると、ここに並びます。')).toBeInTheDocument()
+  })
+
+  it('says that a team is missing, and that no team runs a unit', () => {
+    show(oneTeam, 'top', { ...answer, teams: [], unavailable: [] }, 'ja')
+    expect(screen.getByText('Unit app: タスクがあるかどうかを、ノードが答えていません')).toBeInTheDocument()
+    show(chartOf(unit('lone')), 'lone', answer, 'ja')
+    expect(screen.getByText('この単位を動かすチームがありません')).toBeInTheDocument()
   })
 })

@@ -43,17 +43,30 @@ describe('the tasks of a unit', () => {
     const none = tasksOfUnit(answer, ['elsewhere'])
     expect(none.teams).toEqual([])
     expect(none.hasTeam).toBe(true)
+    expect(none.unavailable).toEqual([{ team: 'elsewhere', reason: undefined }])
     const own = tasksOfUnit(answer, ['app'])
     expect(own.teams.map((team) => team.team)).toEqual(['app'])
     expect(epicsOf(answerOfUnit(answer, own))).toEqual(epicsOf(answer))
     expect(looseOf(answerOfUnit(answer, own))).toEqual(looseOf(answer))
   })
 
-  it('name a team of the unit that did not answer, with the reason the node gave, and leave out what it did not name', () => {
+  it('name a team of the unit that did not answer, with the reason the node gave', () => {
     const withMissing = { ...answer, unavailable: [{ team: 'web', reason: 'the team’s node did not answer' }] }
-    const tasks = tasksOfUnit(withMissing, ['app', 'web', 'unnamed'])
+    const tasks = tasksOfUnit(withMissing, ['app', 'web'])
     expect(tasks.teams.map((team) => team.team)).toEqual(['app'])
     expect(tasks.unavailable).toEqual([{ team: 'web', reason: 'the team’s node did not answer' }])
+  })
+
+  it('name a team of the unit that neither list has, with no reason, and never leave it out: its tasks are not known, and not none', () => {
+    const tasks = tasksOfUnit(answer, ['app', 'unnamed', 'web'])
+    expect(tasks.teams.map((team) => team.team)).toEqual(['app'])
+    expect(tasks.unavailable).toEqual([
+      { team: 'unnamed', reason: undefined },
+      { team: 'web', reason: undefined },
+    ])
+    const none = tasksOfUnit({ ...answer, teams: [], unavailable: [] }, ['app'])
+    expect(none.teams).toEqual([])
+    expect(none.unavailable).toEqual([{ team: 'app', reason: undefined }])
   })
 
   it('say that a unit has no team at all, which is not an empty board', () => {

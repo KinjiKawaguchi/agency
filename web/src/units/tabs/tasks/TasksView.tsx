@@ -49,12 +49,17 @@ export function TasksView({ chart, unit, answer }: ViewProps) {
           <p>{t.unitTasks.teamsMissing}</p>
           <ul>
             {missing.map((one) => (
-              <li key={one.team}>{t.unitTasks.missing(label(one.team), one.reason)}</li>
+              <li key={one.team}>{t.unitTasks.missing(label(one.team), one.reason ?? t.unitTasks.notNamed)}</li>
             ))}
           </ul>
         </div>
       )}
-      {isEmpty ? (
+      {!unitTasks.hasTeam ? (
+        <div className="empty">
+          <strong>{t.unitTasks.noTeam.title}</strong>
+          <p className="muted">{t.unitTasks.noTeam.text}</p>
+        </div>
+      ) : isEmpty ? (
         missing.length > 0 ? null : (
           <div className="empty">
             <strong>{t.unitTasks.empty.title}</strong>
