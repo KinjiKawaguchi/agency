@@ -19,7 +19,7 @@ export const talk: Messages['talk'] = {
     agents: (_count: number, shown: string) => `${shown} 体`,
     waiting: (_count: number, shown: string) => `返信を待っている会話 ${shown} 件`,
     noMatch: 'あてはまるエージェントはいません。',
-query: (words: string) => `「${words}」`,
+    query: (words: string) => `「${words}」`,
     removeQuery: (words: string) => `検索「${words}」を外す`,
     removeTeam: (label: string) => `チームの絞り込み「${label}」を外す`,
   },

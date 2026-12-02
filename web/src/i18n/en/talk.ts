@@ -18,7 +18,7 @@ export const talk = {
     agents: (count: number, shown: string) => `${shown} ${count === 1 ? 'agent' : 'agents'}`,
     waiting: (count: number, shown: string) => `${shown} ${count === 1 ? 'conversation is' : 'conversations are'} waiting for a reply`,
     noMatch: 'No agent matches.',
-query: (words: string) => `“${words}”`,
+    query: (words: string) => `“${words}”`,
     removeQuery: (words: string) => `Remove the search ${words}`,
     removeTeam: (label: string) => `Remove the team filter ${label}`,
   },
