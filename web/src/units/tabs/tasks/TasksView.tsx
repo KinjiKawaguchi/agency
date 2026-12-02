@@ -1,20 +1,18 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { OrgChart } from '../../../api/clientApi'
 import type { OrgTicketsAnswer } from '../../../api/ticketsAnswers'
 import { useI18n } from '../../../i18n'
 import { treeOf } from '../../unitModel'
 import { answerOfUnit, tasksOfUnit, teamsOfUnit } from '../../unitTasks'
+import { ProjectDetail } from './ProjectDetail'
 import { ProjectList } from './ProjectList'
+import { TaskBoard } from './TaskBoard'
+import { TaskDetail } from './TaskDetail'
 import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
 import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectsMatching, tasksMatching, type Filters } from './taskModel'
 import '../../../theme/flat.css'
 import './tasks.css'
-
-// The board and the details are loaded when they are first asked for: the list is what the tab opens with, and what a detail needs (signing a priority, the activity) comes with it, not with the tab.
-const TaskBoard = lazy(() => import('./TaskBoard').then((module) => ({ default: module.TaskBoard })))
-const TaskDetail = lazy(() => import('./TaskDetail').then((module) => ({ default: module.TaskDetail })))
-const ProjectDetail = lazy(() => import('./ProjectDetail').then((module) => ({ default: module.ProjectDetail })))
 import '../../../i18n/areas/unitTasks'
 
 /** A detail that is open: a task or a project, by the key the tab knows it by. */
@@ -148,9 +146,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
               </div>
             ) : view === 'tasks' ? (
               layout === 'board' ? (
-                <Suspense fallback={null}>
-                  <TaskBoard tasks={shownTasks} showDone={showDone} teamName={teamName} selected={selected} onOpen={(key) => open({ kind: 'task', key }, 'list')} />
-                </Suspense>
+                <TaskBoard tasks={shownTasks} showDone={showDone} teamName={teamName} selected={selected} onOpen={(key) => open({ kind: 'task', key }, 'list')} />
               ) : (
                 <TaskList tasks={shownTasks} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'task', key }, 'list')} />
               )
@@ -160,7 +156,6 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
           </>
         )}
       </div>
-      <Suspense fallback={null}>
       {taskOpened === undefined ? null : (
         <TaskDetail
           org={answer.org}
@@ -184,7 +179,6 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
           onClose={back}
         />
       )}
-      </Suspense>
     </div>
   )
 }
