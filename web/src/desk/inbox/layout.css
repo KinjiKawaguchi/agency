@@ -79,7 +79,7 @@
   padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   background: var(--panel);
 }
 
@@ -142,7 +142,7 @@
   .inbox-sheet {
     width: 460px;
     padding-bottom: 20px;
-    border-radius: var(--radius);
+    border-radius: var(--radius-sheet);
   }
 }
 
