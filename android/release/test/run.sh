@@ -46,6 +46,7 @@ gate_run unknownlaunch
 expect "a launch am could not time still passes when the process was absent before and present after" "$status" 0
 gate_run ok
 [ ! -e "$work/state/partial-clear" ] || fail "each start clears every log buffer, not only the default ones"
+case "$(cat "$work/state/emulator-args" 2>/dev/null)" in *"-memory 4096"*) ;; *) fail "the emulator is not started with 4 GB (the low-memory killer took the app with 3 GB): $(cat "$work/state/emulator-args" 2>/dev/null)" ;; esac
 mentions "it says both starts were fine" "start 2 of 2: ok" "$(cat "$work/out/result.txt")"
 [ -f "$work/out/screens/start-2.png" ] || fail "it keeps a screenshot of each start"
 
@@ -71,6 +72,14 @@ fails psempty "the process list is empty"
 fails native-reused "crash, an ANR or a native fault of the app"
 fails restart "started 2 times in this start (pids 1001 5001)"
 fails restart-second "start 2 of 2: the app's process was started 2 times"
+fails lmkd "the emulator's low-memory killer took it (pid 1001: min watermark is breached)"
+fails lmkd "the app did not restart itself"
+gate_run lmkd-other
+mentions "a kill of another process is not the app's" "something restarted it" "$output"
+case "$output" in *"low-memory killer took it"*) fail "a low-memory kill of another process is taken for the app's" ;; esac
+gate_run lmkd-stale
+mentions "a kill of a pid that is not one of this start's is not why it restarted" "something restarted it" "$output"
+case "$output" in *"low-memory killer took it"*) fail "a low-memory kill of a pid of no start here is taken for the reason" ;; esac
 fails unlogged "the log does not show the app's process being started"
 fails otherpid "the app runs as pid 7001 but the log shows it started as pid 1001"
 fails native-unmapped "crash, an ANR or a native fault of the app"
