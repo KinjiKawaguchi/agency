@@ -7,6 +7,7 @@ mod answered;
 mod client_reads;
 mod feed;
 mod keep;
+mod last_line;
 mod reads;
 pub mod refusal;
 mod replies;

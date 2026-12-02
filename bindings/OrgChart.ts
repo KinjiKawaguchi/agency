@@ -2,6 +2,7 @@
 import type { ChartMember } from "./ChartMember.js";
 import type { ChartUnit } from "./ChartUnit.js";
 import type { Id } from "./Id.js";
+import type { Kpi } from "./Kpi.js";
 
 /**
  * `GET /api/orgs/<org>/chart`.
@@ -29,6 +30,11 @@ head?: Id,
  * account that only hosts teams is not drawn), and for a reader the node cannot place.
  */
 viewer?: Id, 
+/**
+ * The KPIs that a unit's target names, in the definition's order, so that a screen says a target in its KPI's
+ * words and unit; left out when no unit has a target. The KPIs' numbers are not here: they are the owner's.
+ */
+kpis?: Array<Kpi>, 
 /**
  * Every unit, a parent before the units in it.
  */

@@ -34,7 +34,7 @@ public enum ExplanationFigures {
     public static func isSmall(_ part: Explanation.Part) -> Bool {
         switch part {
         case .delta, .bars, .checklist: true
-        case .text, .table, .caution, .source: false
+        case .text, .table, .caution, .source, .mock: false
         }
     }
 

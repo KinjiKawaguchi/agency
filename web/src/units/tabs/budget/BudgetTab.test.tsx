@@ -66,13 +66,12 @@ describe('the budget tab', () => {
   it('keeps fixed words while loading values and does not show subscriptions for real zero', async () => {
     let release!: () => void
     const wait = new Promise<void>(resolve => { release = resolve })
-    const { calls } = show({ wait, zero: true })
+    show({ wait, zero: true })
     expect(await screen.findByRole('heading', { name: '週次予算と使った金額' })).toBeInTheDocument()
     expect(screen.queryByText('$0')).toBeNull()
     release()
     await waitFor(() => expect(document.querySelector('.budget-number')).toHaveTextContent('$0'))
     expect(screen.queryByRole('heading', { name: '契約' })).toBeNull()
-    expect(calls.some(path => path.endsWith('/progress'))).toBe(false)
   })
   it('keeps spend and offers retry when funding is temporarily unavailable', async () => {
     show({ fundingStatus: 503 })
@@ -131,7 +130,7 @@ describe('the budget tab', () => {
       expect(screen.queryByRole('alert')).toBeNull()
       await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 3) })
       expect(calls.filter(path => path.endsWith('/budget'))).toHaveLength(3)
-      expect(calls.some(path => path.endsWith('/progress'))).toBe(false)
+      expect(await screen.findByRole('heading', { name: '制作チームの契約' })).toBeInTheDocument()
       expect(screen.queryByText('$0')).toBeNull()
       client.clear()
     } finally { vi.useRealTimers() }
@@ -142,16 +141,19 @@ describe('the budget tab', () => {
     expect(await screen.findByText('$100')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: '制作チームの契約' })).toBeInTheDocument()
   })
-  it.each([403, 404])('hides the owner-only tab after funding access %i without polling or reading teams', async accessStatus => {
+  it.each([403, 404])('shows org-reader spend and breakdown after funding access %i without a complaint or funding polls', async accessStatus => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       const { calls, client } = show({ accessStatus })
       await waitFor(() => expect(client.getQueryData(['unit-budget-access'])).toBe('none'))
-      await waitFor(() => expect(screen.queryByRole('heading', { name: '週次予算と使った金額' })).toBeNull())
+      expect(await screen.findByText('$100')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: '使った金額の内訳' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: '契約' })).toBeNull()
       await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 3) })
       expect(screen.queryByRole('alert')).toBeNull()
       expect(calls.filter(path => path === '/api/funding')).toHaveLength(1)
-      expect(calls.some(path => path.endsWith('/budget') || path.endsWith('/progress'))).toBe(false)
+      expect(calls.some(path => path.endsWith('/budget'))).toBe(true)
+      expect(calls.some(path => path.endsWith('/progress'))).toBe(false)
       client.clear()
     } finally { vi.useRealTimers() }
   })
@@ -169,6 +171,34 @@ describe('the budget tab', () => {
       expect(calls.filter(path => path.endsWith('/progress'))).toHaveLength(2)
       client.clear()
     } finally { vi.useRealTimers() }
+  })
+
+  it.each([403, 404])('shows nothing to an answerer when both parts return %i', async status => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { calls, client } = show({ budgetStatus: status, accessStatus: status })
+      await waitFor(() => expect(client.getQueryData(['unit-budget', 'acme', budgetChart.version, 'design'])).toEqual({ status: 'none' }))
+      await waitFor(() => expect(document.querySelector('.unit-budget')).toBeEmptyDOMElement())
+      await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 3) })
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(calls.filter(path => path.endsWith('/budget'))).toHaveLength(3)
+      expect(calls.filter(path => path === '/api/funding')).toHaveLength(1)
+      expect(calls.some(path => path.endsWith('/progress'))).toBe(false)
+      client.clear()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('keeps readable subscriptions when spend fails, and retries just the failed read', async () => {
+    let fail = true
+    const user = userEvent.setup()
+    const { calls } = show({ fail: () => fail })
+    expect(await screen.findByRole('alert')).toHaveTextContent('fixture unavailable')
+    expect(await screen.findByRole('heading', { name: '制作チームの契約' })).toBeInTheDocument()
+    expect(document.querySelector('.budget-number')).toBeNull()
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'もう一度試す' }))
+    expect(await screen.findByText('$100')).toBeInTheDocument()
+    expect(calls.filter(path => path.endsWith('/progress'))).toHaveLength(1)
   })
 
 })

@@ -5,7 +5,7 @@ This Cargo workspace holds the Agency desktop app and the parts it is built from
 | Crate | What it is |
 |---|---|
 | [`agency-desktop`](#the-app) | The app the release builds package. It opens its window; the inbox and sign-in come next. |
-| [`desktop-client`](crates/desktop-client/README.md) | The Client API read boundary and the startup compatibility check. The app does not use it yet. |
+| [`desktop-client`](crates/desktop-client/README.md) | The Client API read boundary and startup compatibility check. The app uses discovery in its explicit development mode. |
 | [`desktop-components`](crates/desktop-components/README.md) | Reusable filter bars, read messages and skeleton bars. The caller owns policy, words and actions; the prototype is their rendering harness. |
 | [`desktop-inbox`](crates/desktop-inbox/README.md) | The production inbox adapter and state: scoped identity, filters, reply acknowledgement and refresh completion. Independent of GPUI; shell wiring follows. |
 | [`desktop-words`](crates/desktop-words/README.md) | The inbox's English and Japanese words, generated from and checked against the web's. The prototype uses them (`PROTOTYPE_LOCALE=en` or `ja`). |
@@ -14,6 +14,10 @@ This Cargo workspace holds the Agency desktop app and the parts it is built from
 ## The app
 
 `agency-desktop` with no argument opens the app's window. `agency-desktop --smoke` is the release builds' start test: it opens the window, waits until a frame has been drawn and shown, and exits 0. It exits 1 when the window cannot open or no frame is shown within 30 seconds, and 2 for unknown arguments. It reads no node, account or network and writes no data. On Windows the app has no console window, so its messages reach only a redirected standard error.
+
+For a disposable local node, `agency-desktop --development-node http://127.0.0.1:4711 --language ja` checks discovery with the actual executable's version and build platform. The language is `en` by default; `ja` selects Japanese. This mode uses the bounded development transport: only literal loopback addresses on ports 4700–4799, without credentials, redirects or proxy settings. It reads only `/api/about`, off the UI executor. No account or team read follows it, and compatible versions do not establish admission. Sign-in will supply its own transport in a separate slice.
+
+The window distinguishes checking, compatible versions, unreported compatibility (discovery 404), an app update, a node update and a failed read. A read can be retried after it finishes. The node update notice does not assume the viewer owns the node. Native startup tests cover these outcomes and the binary identity; `ci/startup_captures.py` captures the real window in English and Japanese against an isolated HTTP server in Linux CI. It also checks that the server receives only discovery with the expected headers. The normal and smoke modes never construct a transport.
 
 On Windows the app links the C runtime statically (`.cargo/config.toml`, read when Cargo runs in `desktop/`, as CI and the release build do), so it needs no Visual C++ redistributable. GPUI draws with Direct3D 11 on Windows and Vulkan on Linux; on a machine without a GPU, Windows' software adapter and Mesa's software Vulkan draw it.
 

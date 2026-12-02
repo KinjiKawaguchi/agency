@@ -8,7 +8,7 @@ import { Gauge } from '../../../shared/Gauge'
 import { Region } from '../../../shared/Region'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { breakdownOf, spendOf, teamsOf, type TeamBudget } from './budgetModel'
-import { useFundingAccess } from './useFundingAccess'
+import { useBudgetParts } from './useBudgetAccess'
 import { spendQuery } from './spend'
 import { Subscriptions } from './Subscriptions'
 import '../../../i18n/areas/unitBudget'
@@ -18,7 +18,7 @@ export default function BudgetTab(props: TabProps) {
   const { t } = useI18n()
   return <div className="unit-budget">
     <Region key={`${props.org}/${props.unit}`} what={t.unitBudget.weekly} skeleton={<BudgetLoading />}>
-      <BudgetAccess {...props} />
+      <BudgetParts {...props} />
     </Region>
   </div>
 }
@@ -28,17 +28,15 @@ function BudgetLoading() {
   return <section className="budget-section"><h3>{t.unitBudget.weekly}</h3><Loading><Skeleton kind="short" /><Skeleton kind="title" /><p>{t.unitBudget.noBudget}</p></Loading></section>
 }
 
-function BudgetAccess(props: TabProps) {
-  const api = useApi()
+function BudgetParts(props: TabProps) {
+  useSuspenseQuery(aboutQuery(useApi()))
   const { t } = useI18n()
-  const { data: about } = useSuspenseQuery(aboutQuery(api))
-  return about.capabilities.includes('budget') ? <OwnerBudget {...props} /> : <p>{t.unitBudget.unsupported}</p>
-}
-
-function OwnerBudget(props: TabProps) {
-  const access = useFundingAccess()
-  if (access === 'none') return null
-  return access === 'loading' ? <BudgetLoading /> : <BudgetRead {...props} />
+  const { spend, funding, amount, supported } = useBudgetParts(props)
+  if (supported === false) return <p>{t.unitBudget.unsupported}</p>
+  return <>
+    {spend === 'none' ? null : <Region what={t.unitBudget.weekly} skeleton={<BudgetLoading />}><BudgetRead {...props} /></Region>}
+    {funding === 'none' || amount === 0 ? null : <Subscriptions org={props.org} teams={teamsOf(props.chart, props.unit)} />}
+  </>
 }
 
 function BudgetRead({ org, chart, unit }: TabProps) {
@@ -59,7 +57,6 @@ function BudgetRead({ org, chart, unit }: TabProps) {
       {total.amount === undefined ? null : <p>{t.unitBudget.partial}</p>}
       <button className="btn small" onClick={() => void refetch()}>{t.loading.tryAgain}</button></div>}
     <Breakdown org={org} chart={chart} unit={unit} readings={data} />
-    {total.amount !== undefined && total.amount > 0 ? <Subscriptions org={org} teams={teamsOf(chart, unit)} /> : null}
   </section>
 }
 
