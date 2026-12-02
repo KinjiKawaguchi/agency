@@ -161,14 +161,14 @@ describe('before the node has said who the viewer is', () => {
     release()
     expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
     expect(history.location.pathname).toBe('/overview')
-    expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Overview', 'Organization', 'Results'])
+    expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Talk', 'Organization', 'Settings'])
   })
 
   it('treats a first read that failed as no guest, and keeps the owner’s menu, so the pages show their own failures', async () => {
     const node = createMockNode()
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 500, headers: { 'content-type': 'application/json' } })) : node.handle(request)))
     const { history } = renderApp({ node, client, path: '/overview', enrolled: true })
-    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Overview', 'Organization', 'Results']))
+    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Talk', 'Organization', 'Settings']))
     expect(history.location.pathname).toBe('/overview')
   })
 
@@ -176,7 +176,7 @@ describe('before the node has said who the viewer is', () => {
     const node = guestNode()
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 500, headers: { 'content-type': 'application/json' } })) : node.handle(request)))
     const { history } = renderApp({ node, client, path: '/overview', enrolled: true })
-    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Overview', 'Organization', 'Results']))
+    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Talk', 'Organization', 'Settings']))
     expect(history.location.pathname).toBe('/overview')
     expect(screen.queryByText(BOBS)).not.toBeInTheDocument()
     expect(screen.queryByText(PROPOSAL)).not.toBeInTheDocument()
@@ -201,7 +201,7 @@ describe('before the node has said who the viewer is', () => {
     await waitFor(() => expect(currentQueryClient().isFetching({ queryKey: ['me'] })).toBe(1))
     expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
     release()
-    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Overview', 'Organization', 'Results']))
+    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Talk', 'Organization', 'Settings']))
   })
 
   it('stays a guest when a later read of the answer fails: the answer held stands', async () => {

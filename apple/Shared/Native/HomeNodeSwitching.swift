@@ -11,8 +11,12 @@ protocol HomeNodeSwitching: AnyObject {
     func switchTo(_ node: HomeNodeURL)
     /// An address the owner entered, to be on the list; going to it is a switch.
     func add(_ node: HomeNodeURL, label: String)
-    /// Take a node off this device, with its sign-in, its key and its choices.
-    func forget(_ node: HomeNodeURL)
+    /// What forgetting `node` would discard of the decisions kept for its host, read now.
+    func keptDecisions(forgetting node: HomeNodeURL) -> KeptForForget
+    /// Take a node off this device, with its sign-in, its key, its choices and the decisions kept for it, when what is kept for it now is what the owner was
+    /// told (`confirmed`). Otherwise nothing is deleted and this returns false: a decision made or sent since the owner was told changes what is lost.
+    @discardableResult
+    func forget(_ node: HomeNodeURL, confirmed: KeptForForget) -> Bool
     /// Leave the current node: the setup comes back.
     func leave()
     /// What the current node says about the owner's other nodes.

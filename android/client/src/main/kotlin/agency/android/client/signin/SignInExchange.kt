@@ -64,6 +64,17 @@ class SignInExchange internal constructor(
 
     fun cancel() = synchronized(lock) { current = null }
 
+    /** Preflight for an exported callback activity. Complete still checks again under the same lock. */
+    fun matchesCallback(callback: String): Boolean = synchronized(lock) {
+        val pending = current ?: return@synchronized false
+        if (pending.redeeming) return@synchronized false
+        try {
+            checkLifetime(pending)
+            callbackCode(callback, pending.address, pending.state)
+            true
+        } catch (_: SignInFailure) { false }
+    }
+
     /** Invalid callbacks leave the current attempt intact; one valid callback consumes it even on refusal. */
     fun complete(callback: String): SignInCredential {
         val (attempt, code) = synchronized(lock) {

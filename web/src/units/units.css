@@ -116,5 +116,15 @@ span.unit-fold { cursor: default; }
 
 @media (prefers-reduced-motion: reduce) { .unit-canvas { transition: none; } }
 
+/* A person or an agent under a unit: a face, the name, and what they are here. The head comes first; no job titles. */
+.unit-person { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; }
+.unit-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; }
+.unit-dot.is-working { background: var(--ok); }
+.unit-dot.is-idle { border: 2px solid var(--ink-3); }
+.unit-dot.is-away { background: var(--idle); }
+.unit-dot.is-loading { background: var(--hover); }
+.unit-tag { flex: none; padding: 0 6px; border-radius: 3px; font-size: 11px; line-height: 1.7; background: var(--hover); color: var(--ink-2); }
+.unit-talk { flex: none; margin-right: 4px; font-size: 12px; color: var(--accent); }
+
 /* Wide, the list is beside the page, so the page needs no way back to it. */
 @media (min-width: 720px) { .unit-back { display: none; } }

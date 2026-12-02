@@ -10,6 +10,14 @@ import kotlinx.serialization.json.*
 class NodeClient internal constructor(private val transport: NodeTransport, private val release: AppRelease) {
     constructor(address: NodeAddress, release: AppRelease) : this(HttpNodeTransport(address), release)
 
+    companion object {
+        /** The platform supplies a protected credential for this exact HTTPS home node. */
+        fun admitted(address: NodeAddress, release: AppRelease, token: String): NodeClient {
+            requireNode(address.origin.startsWith("https://"), Failure.INVALID_ADDRESS)
+            return NodeClient(AdmittedTransport(HttpNodeTransport(address), token), release)
+        }
+    }
+
     private val headers = mapOf("x-agency-client" to release.header, "x-agency-client-api" to "1")
 
     fun about(): About = decode<About>(get("/api/about")).also { it.check(release) }
