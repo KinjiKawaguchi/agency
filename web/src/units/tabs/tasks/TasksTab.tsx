@@ -14,6 +14,8 @@ export interface TasksTabProps {
   org: string
   chart: OrgChart
   unit: string
+  assignee?: string | undefined
+  onAssignee?: ((assignee: string | undefined) => void) | undefined
 }
 
 /**
@@ -36,10 +38,10 @@ function TasksSkeleton() {
   )
 }
 
-function TasksOfOrg({ org, chart, unit }: TasksTabProps) {
+function TasksOfOrg({ org, chart, unit, assignee, onAssignee }: TasksTabProps) {
   const api = useApi()
   const { data } = useSuspenseQuery(ticketsQuery(api, org))
-  return <TasksView chart={chart} unit={unit} answer={data} />
+  return <TasksView chart={chart} unit={unit} answer={data} assignee={assignee} onAssignee={onAssignee} />
 }
 
 /**
@@ -47,7 +49,7 @@ function TasksOfOrg({ org, chart, unit }: TasksTabProps) {
  * the tasks screen is (`useTicketsAccess`): a guest, a node that does not list the capability `tickets`, and a viewer the node answers 403 or 404 get nothing
  * drawn and nothing said, and the node is not asked again. A read that fails for any other reason (a node that is down) is the region's failure, with its retry.
  */
-export default function TasksTab({ org, chart, unit }: TasksTabProps) {
+export default function TasksTab({ org, chart, unit, assignee, onAssignee }: TasksTabProps) {
   const { t } = useI18n()
   const api = useApi()
   const access = useTicketsAccess()
@@ -65,7 +67,7 @@ export default function TasksTab({ org, chart, unit }: TasksTabProps) {
   }
   return (
     <Region what={t.unitTasks.what} skeleton={<TasksSkeleton />}>
-      <TasksOfOrg org={org} chart={chart} unit={unit} />
+      <TasksOfOrg org={org} chart={chart} unit={unit} assignee={assignee} onAssignee={onAssignee} />
     </Region>
   )
 }

@@ -24,6 +24,8 @@ interface Props {
   unit: string | undefined
   /** The tab the address names, if any. */
   tab: unknown
+  /** The assignee the address narrows the tasks to (`?assignee=`), if any. */
+  assignee?: unknown
   /** The member whose page is open, if the address names one. */
   person?: unknown
 }
@@ -46,7 +48,7 @@ function UnitsSkeleton() {
   )
 }
 
-function UnitsOfOrg({ org, unit, tab, person }: { org: string; unit: string | undefined; tab: UnitTab; person: string | undefined }) {
+function UnitsOfOrg({ org, unit, tab, person, assignee }: { org: string; unit: string | undefined; tab: UnitTab; person: string | undefined; assignee: string | undefined }) {
   const { t } = useI18n()
   const api = useApi()
   const navigate = useNavigate()
@@ -68,14 +70,14 @@ function UnitsOfOrg({ org, unit, tab, person }: { org: string; unit: string | un
         <UnitTree org={org} chart={chart} agentStates={agentStates} selected={unit} openedPerson={person} onSelect={(next) => void navigate({ to: '/units/{-$unit}', params: { unit: next }, search: { org, tab } })} onOpenPerson={(member, from) => void navigate({ to: '/units/{-$unit}', params: { unit: from }, search: { org, tab, person: member } })} />
       </div>
       <div className="units-detail">
-        {person !== undefined ? <PersonPage org={org} chart={chart} unit={unit} member={person} /> : unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} />}
+        {person !== undefined ? <PersonPage org={org} chart={chart} unit={unit} member={person} /> : unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} assignee={assignee} />}
       </div>
     </div>
   )
 }
 
 /** The tree of units of an org, the left side of the org screen (the unit page is the right side, agency#1514). */
-export function UnitsPage({ org: named, unit, tab: namedTab, person: namedPerson }: Props) {
+export function UnitsPage({ org: named, unit, tab: namedTab, person: namedPerson, assignee: namedAssignee }: Props) {
   const org = textOf(named)
   const tab = tabOf(namedTab)
   const { t } = useI18n()
@@ -92,7 +94,7 @@ export function UnitsPage({ org: named, unit, tab: namedTab, person: namedPerson
             <p className="muted">{t.orgUnits.empty.text}</p>
           </div>
         ) : (
-          <UnitsOfOrg org={chosen} unit={unit} tab={tab} person={textOf(namedPerson)} />
+          <UnitsOfOrg org={chosen} unit={unit} tab={tab} person={textOf(namedPerson)} assignee={textOf(namedAssignee)} />
         )}
       </Region>
     </section>

@@ -23,6 +23,9 @@ interface ViewProps {
   unit: string
   /** The owner's tickets of the org, as the node answered (`GET /api/orgs/<org>/tickets`). */
   answer: OrgTicketsAnswer
+  /** The assignee the address narrows the tasks to (`?assignee=`: a runtime name, or `none` for a task nobody holds); nothing for all. Kept in the address when `onAssignee` is given. */
+  assignee?: string | undefined
+  onAssignee?: ((assignee: string | undefined) => void) | undefined
 }
 
 /**
@@ -30,10 +33,16 @@ interface ViewProps {
  * each is. The tab reads nothing of its own beyond the answer it is given, draws no number that answer did not hold, and names a team that did not
  * answer instead of counting it as none.
  */
-export function TasksView({ chart, unit, answer }: ViewProps) {
+export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewProps) {
   const { t, fmt } = useI18n()
   const [view, setView] = useState<'tasks' | 'projects'>('tasks')
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  // The priority and the project are the screen's own; the assignee is the address's where it is given, so that a link can open the tab narrowed to one person.
+  const [chosen, setChosen] = useState<Filters>(NO_FILTERS)
+  const filters = useMemo((): Filters => (onAssignee === undefined ? chosen : { ...chosen, assignee: assignee ?? 'all' }), [chosen, assignee, onAssignee])
+  const setFilters = (next: Filters): void => {
+    setChosen(next)
+    if (onAssignee !== undefined && next.assignee !== filters.assignee) onAssignee(next.assignee === 'all' ? undefined : next.assignee)
+  }
   const [layout, setLayout] = useState<'list' | 'board'>('list')
   const [showDone, setShowDone] = useState(false)
   const [selected, setSelected] = useState<string | undefined>(undefined)
@@ -51,6 +60,11 @@ export function TasksView({ chart, unit, answer }: ViewProps) {
   const shownTasks = useMemo(() => tasksMatching(tasks, filters), [tasks, filters])
   const shownProjects = useMemo(() => projectsMatching(projects, filters), [projects, filters])
   const missing = unitTasks.unavailable
+  // The assignee a link names is a choice even when none of the tasks has them (a person who holds nothing here): the list then says nothing matches, and the way out.
+  const assigneeChoices = useMemo(() => {
+    const names = assigneesOf(view === 'tasks' ? tasks.map(({ ticket }) => ticket) : projects.map(({ epic }) => epic))
+    return filters.assignee === 'all' || filters.assignee === 'none' || names.includes(filters.assignee) ? names : [...names, filters.assignee]
+  }, [view, tasks, projects, filters.assignee])
   const opened = trail.at(-1)
   const open = (item: Opened, from: 'list' | 'detail'): void => {
     setSelected(item.key)
@@ -104,7 +118,7 @@ export function TasksView({ chart, unit, answer }: ViewProps) {
               <TaskFilters
                 filters={filters}
                 onChange={setFilters}
-                assignees={assigneesOf(view === 'tasks' ? tasks.map(({ ticket }) => ticket) : projects.map(({ epic }) => epic))}
+                assignees={assigneeChoices}
                 projects={projects.map(({ key, epic }) => ({ key, title: epic.title }))}
                 view={view}
               />
