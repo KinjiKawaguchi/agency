@@ -7,8 +7,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use ts_rs::TS;
 
-/// At most this many targets in one unit (one per KPI, and an org has at most 100 KPIs).
-pub const MAX_TARGETS_PER_UNIT: usize = 100;
 /// At most this many targets in an org.
 pub const MAX_TARGETS: usize = 1000;
 /// The most digits before the point, and after it.
@@ -88,17 +86,12 @@ impl From<TargetValue> for String {
 }
 
 /// The targets of a definition written in units: each names a KPI the definition lists, once in its unit, and the
-/// limits hold.
+/// org's limit holds. A unit has no limit of its own: one target per KPI, and an org states at most
+/// `outcome::MAX_KPIS` KPIs.
 pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), String> {
     let kpis: HashSet<&Id> = definition.kpis.iter().map(|kpi| &kpi.id).collect();
     let mut count = 0;
     for unit in &definition.units {
-        if unit.targets.len() > MAX_TARGETS_PER_UNIT {
-            return Err(format!(
-                "unit {} has more than {MAX_TARGETS_PER_UNIT} targets",
-                unit.id
-            ));
-        }
         let mut seen = HashSet::new();
         for target in &unit.targets {
             if !kpis.contains(&target.kpi) {
