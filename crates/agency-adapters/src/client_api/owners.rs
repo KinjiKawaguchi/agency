@@ -130,6 +130,10 @@ mod tests {
                     "only the node's owner may read its measurements"
                 ),
                 (
+                    "GET /api/orgs/{org}/agent-messages".to_owned(),
+                    "only the node's owner may read the org's agent messages"
+                ),
+                (
                     "GET /api/orgs/{org}/history".to_owned(),
                     "only the node's owner may read the org's history"
                 ),

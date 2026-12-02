@@ -241,6 +241,7 @@ pub fn list(reads_numbers: bool) -> Vec<Value> {
     if reads_numbers {
         tools.push(funding_forecast());
         tools.push(org_progress());
+        tools.push(super::org_messages::tool());
     }
     tools
 }
@@ -255,7 +256,10 @@ fn shown(value: &Value) -> String {
 }
 
 /// The node's answer as the agent reads it: the body when it is a success, the status and the reason when not.
-fn answered(answer: Result<Answer, String>, done: impl FnOnce(&Value) -> String) -> Value {
+pub(super) fn answered(
+    answer: Result<Answer, String>,
+    done: impl FnOnce(&Value) -> String,
+) -> Value {
     match answer {
         Ok(answer) if (200..300).contains(&answer.status) => said(done(&answer.body), false),
         Ok(answer) => {
@@ -271,7 +275,10 @@ fn answered(answer: Result<Answer, String>, done: impl FnOnce(&Value) -> String)
 }
 
 /// The arguments as `T`, or a tool error that says what is wrong with them.
-fn arguments<T: serde::de::DeserializeOwned>(arguments: Value, what: &str) -> Result<T, Value> {
+pub(super) fn arguments<T: serde::de::DeserializeOwned>(
+    arguments: Value,
+    what: &str,
+) -> Result<T, Value> {
     serde_json::from_value(arguments)
         .map_err(|error| said(format!("The arguments are not {what}: {error}"), true))
 }
@@ -311,6 +318,9 @@ pub async fn call<N: NodeCalls>(
         )),
         FUNDING_FORECAST if reads_numbers => forecast(node, given).await,
         ORG_PROGRESS if reads_numbers => progress(node, &agent.org, given).await,
+        super::org_messages::ORG_AGENT_MESSAGES if reads_numbers => {
+            super::org_messages::read(agent, node, given).await
+        }
         _ => Err(said(format!("There is no tool {name}."), true)),
     };
     result.unwrap_or_else(|refused| refused)

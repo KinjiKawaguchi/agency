@@ -4,14 +4,16 @@
 mod common;
 
 use agency_core::agent_messages::{
-    send, CopiedMessage, Outgoing, Sent, TakenRecord, COPIES_PER_READ, TAKEN_PER_TEAM_PER_HOUR,
+    org_copies, send, CopiedMessage, Outgoing, Sent, TakenRecord, TeamCopies, COPIES_PER_READ,
+    COPIES_PER_TEAM, ORG_COPIES_DEFAULT, ORG_COPIES_MOST, TAKEN_PER_TEAM_PER_HOUR,
 };
+use agency_core::error::ErrorKind;
 use agency_core::read_auth::sign_request_for_peer;
 use agency_core::routes;
 use agency_proto::agent_message::MessageFromAgent;
 use agency_proto::clock::Duration;
 use agency_proto::EnvelopeId;
-use common::talk::two_teams;
+use common::talk::{place_team_at, two_teams};
 use common::{id, Running};
 use reqwest::StatusCode;
 use serde_json::Value;
@@ -42,7 +44,7 @@ async fn read(reader: &Running, host: &Running, team: &str) -> (StatusCode, Valu
 }
 
 fn copies(said: Value) -> Vec<CopiedMessage> {
-    serde_json::from_value(said).unwrap()
+    serde_json::from_value::<TeamCopies>(said).unwrap().copies
 }
 
 async fn taken(sender: &Running, outgoing: Outgoing) -> EnvelopeId {
@@ -224,4 +226,104 @@ async fn a_copy_is_kept_seven_days_and_a_read_gives_the_newest() {
     );
     assert_eq!(kept[0], older[1]);
     assert_eq!(kept[COPIES_PER_READ].message.id, message);
+}
+
+#[tokio::test]
+async fn a_teams_copy_says_how_many_its_cap_dropped_before_their_week() {
+    let (alice, _, bob, _) = two_teams().await;
+    let at = agency_proto::clock::format(bob.node.now() - Duration::hours(1));
+    let full: Vec<CopiedMessage> = (0..COPIES_PER_TEAM).map(|n| copied(n, &at)).collect();
+    bob.node
+        .store()
+        .save_agent_message_copies(&id("acme"), &full)
+        .unwrap();
+    let (_, said) = read(&alice, &bob, "web").await;
+    assert_eq!(said["droppedEarly"], 0);
+
+    taken(&bob, written("web", "reviewer", "One past the cap.")).await;
+    let (status, said) = read(&alice, &bob, "web").await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert_eq!(said["droppedEarly"], 1, "{}", said["droppedEarly"]);
+    let kept = bob.node.store().agent_message_copies(&id("acme"));
+    assert_eq!(kept.len(), COPIES_PER_TEAM);
+    assert_eq!(kept[0], full[1], "web's oldest went");
+}
+
+#[tokio::test]
+async fn the_roots_node_gathers_each_teams_copy_as_one_list() {
+    let (alice, _, bob, _) = two_teams().await;
+    let message = taken(&bob, written("web", "reviewer", "Line 40 drops the error.")).await;
+
+    let gathered = org_copies(&alice.node, &id("acme"), ORG_COPIES_DEFAULT)
+        .await
+        .unwrap();
+    assert_eq!(gathered.messages.len(), 1, "both nodes' copies are one");
+    assert_eq!(gathered.messages[0].message.id, message);
+    assert!(
+        gathered.messages[0].taken_at.is_some(),
+        "app's node took it"
+    );
+    let read_of: Vec<(&str, Option<u64>, Option<&str>)> = gathered
+        .teams
+        .iter()
+        .map(|one| (one.team.as_str(), one.dropped_early, one.unread.as_deref()))
+        .collect();
+    assert_eq!(read_of, [("app", Some(0), None), ("web", Some(0), None)]);
+
+    let (status, said) = common::body(
+        common::get(&alice, "/api/orgs/acme/agent-messages?limit=1")
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert_eq!(
+        said["messages"][0]["message"]["text"],
+        "Line 40 drops the error."
+    );
+}
+
+#[tokio::test]
+async fn only_the_roots_node_gathers_and_within_its_limit() {
+    let (alice, _, bob, _) = two_teams().await;
+    let refused = org_copies(&bob.node, &id("acme"), ORG_COPIES_DEFAULT).await;
+    assert_eq!(refused.unwrap_err().kind, ErrorKind::Forbidden);
+    for limit in [0, ORG_COPIES_MOST + 1] {
+        let refused = org_copies(&alice.node, &id("acme"), limit).await;
+        assert_eq!(refused.unwrap_err().kind, ErrorKind::BadRequest, "{limit}");
+    }
+    let most = org_copies(&alice.node, &id("acme"), ORG_COPIES_MOST).await;
+    assert!(most.is_ok(), "{most:?}");
+}
+
+#[tokio::test]
+async fn a_team_whose_node_does_not_answer_is_named_and_the_rest_are_read() {
+    let (alice, _, bob, _) = two_teams().await;
+    taken(&bob, written("web", "reviewer", "Line 40 drops the error.")).await;
+    place_team_at(&alice, "ops", "http://127.0.0.1:4949");
+    place_team_at(&alice, "docs", &bob.url());
+
+    let gathered = org_copies(&alice.node, &id("acme"), ORG_COPIES_DEFAULT)
+        .await
+        .unwrap();
+    assert_eq!(gathered.messages.len(), 1);
+    let unread = |team: &str| {
+        gathered
+            .teams
+            .iter()
+            .find(|one| one.team.as_str() == team)
+            .and_then(|one| one.unread.clone())
+    };
+    assert_eq!(
+        unread("ops").as_deref(),
+        Some("the node of team ops could not be reached")
+    );
+    assert_eq!(
+        unread("docs").as_deref(),
+        Some(
+            "the node of team docs has no copy to give (it runs an older release, or not the team)"
+        )
+    );
+    assert_eq!(unread("web"), None);
 }
