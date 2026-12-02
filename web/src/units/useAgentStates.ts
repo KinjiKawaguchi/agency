@@ -8,6 +8,8 @@ export interface AgentReading {
   since: string | undefined
   /** The one line the team's runtime gives (for example "no next item"); empty when it gives none. */
   note: string
+  /** The team runtimes' names for the agent (a view's person `id`), one for each team that has it as a participant: what events and messages call it. */
+  names: readonly string[]
 }
 
 export interface AgentStates {
@@ -30,7 +32,7 @@ export function useAgentStates(org: string): AgentStates & { readings: ReadonlyM
       const agent = team.agentParties.get(person.id)
       if (agent === undefined) continue
       states.set(agent, person.state)
-      readings.set(agent, { state: person.state, since: person.since, note: person.status })
+      readings.set(agent, { state: person.state, since: person.since, note: person.status, names: [...(readings.get(agent)?.names ?? []), person.id] })
     }
   }
   return { states, readings, isLoading }

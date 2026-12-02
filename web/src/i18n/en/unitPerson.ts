@@ -1,0 +1,14 @@
+// The page of a person or an agent. Its Japanese follows the owner's mock v30 and docs/glossary.md.
+export const unitPerson = {
+  back: (unit: string) => `‹ ${unit}`,
+  notFound: { title: 'No such member', text: 'This member is not in the org.' },
+  kinds: { agent: 'Agent', person: 'Person' },
+  now: {
+    title: 'What they are doing now',
+    live: 'Live',
+    unreadable: 'Its state cannot be read',
+    human: 'A person’s state is shown only when the team’s runtime gives it.',
+  },
+  recent: { title: 'Recent activity', empty: 'Nothing has happened in the last 6 hours.' },
+  where: { title: 'Where they are', main: 'Main', also: 'Also', head: 'Head' },
+} as const
