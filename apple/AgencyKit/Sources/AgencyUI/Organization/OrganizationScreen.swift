@@ -64,14 +64,11 @@ public struct OrganizationScreen: View {
     public var body: some View {
         NavigationStack(path: $conversations) {
             VStack(spacing: 0) {
-                Picker(Ja.Tabs.organization, selection: Binding(get: { shownPage }, set: { page = $0 })) {
-                    ForEach(OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true), id: \.self) {
-                        Text($0.title).tag($0)
-                    }
-                }
-                .pickerStyle(.segmented)
+                UnderlineTabs(
+                    items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true), title: \.title,
+                    selection: Binding(get: { shownPage }, set: { page = $0 })
+                )
                 .padding(.horizontal, Theme.gutter)
-                .padding(.vertical, 8)
                 switch shownPage {
                 case .orgChart:
                     OrgChartPage(store: orgChart, talk: talkEntry, screenLinks: screenLinks, onSignInAgain: onSignInAgain)

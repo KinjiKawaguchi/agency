@@ -1,0 +1,112 @@
+import Foundation
+import Testing
+
+/// The shared style carries the owner's flat rules (agency#1538): one small radius, no shadow, no pill, a section without a frame or a fill, a notice as a rule. The views are
+/// not drawn on Linux, so the source is read here, as `SignatureSheetGuardTests` does; `FlatStyleSnapshotTests` reads the pixels on a Mac. This guard holds the shared style
+/// and the views that already say their notice as a rule; a screen of its own is made flat by its own issue, which adds its lines here.
+@Suite("The shared style is flat")
+struct FlatThemeGuardTests {
+    private static func root(from file: String = #filePath) -> URL {
+        var url = URL(fileURLWithPath: file)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        return url
+    }
+
+    private static func source(_ path: String) -> String {
+        let text = (try? String(contentsOf: root().appendingPathComponent(path), encoding: .utf8)) ?? ""
+        return TicketsScreenGuardTests.code(text)
+    }
+
+    private static let theme = "AgencyKit/Sources/AgencyUI/Theme.swift"
+
+    /// What the style has to say, each with why.
+    static let required: [(code: String, why: String)] = [
+        ("static let corner: CGFloat = 4", "one small radius for controls and light fills"),
+        ("static let tagCorner: CGFloat = 3", "a tag has small corners"),
+        ("static let ruleWidth: CGFloat = 3", "a notice and the selected row have a thin rule"),
+        ("static let underline: CGFloat = 2", "the tab that is shown has a 2 point underline"),
+        ("func card() -> some View {", "a section"),
+        ("func card(selected: Bool) -> some View {", "a row that can be the open one"),
+        ("func notice(_ color: Color) -> some View {", "a notice is a rule"),
+        ("in: RoundedRectangle(cornerRadius: Theme.tagCorner)", "a tag is not a pill"),
+        ("overlay(alignment: .top) { Theme.hairline.frame(height: 1) }", "a section is told by a hairline above it"),
+        ("overlay(alignment: .leading) { color.frame(width: Theme.ruleWidth) }", "a notice has its rule at the left"),
+        ("overlay(alignment: .leading) { if selected { Color.accentColor.frame(width: Theme.ruleWidth) } }", "the selected row has a rule at its left"),
+    ]
+
+    /// What the shared style never says: a pill, a shadow, a frame or a fill around a section.
+    static let forbidden: [(code: String, why: String)] = [
+        ("Capsule(", "no pill"),
+        (".shadow(", "no shadow"),
+        (".stroke(", "no frame"),
+        ("Theme.card,", "a section has no fill"),
+        ("cornerRadius: 12", "one small radius"),
+        ("cornerRadius: 10", "one small radius"),
+    ]
+
+    /// The views that say a notice, each of which says it as a rule and draws no box of its own.
+    static let notices = [
+        "AgencyKit/Sources/AgencyUI/FailedRegion.swift",
+        "AgencyKit/Sources/AgencyUI/Desk/RecoveryBanner.swift",
+        "AgencyKit/Sources/AgencyUI/Inbox/ExplanationChangedNotice.swift",
+    ]
+
+    /// The screens and pages that switch between views, each through `UnderlineTabs`, never a segmented picker or a pill.
+    static let switches = [
+        "AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift",
+        "AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift",
+        "AgencyKit/Sources/AgencyUI/Costs/CostsContent.swift",
+        "AgencyKit/Sources/AgencyUI/Outcomes/OutcomesContent.swift",
+        "AgencyKit/Sources/AgencyUI/Evaluation/EvaluationContent.swift",
+        "AgencyKit/Sources/AgencyUI/Evaluation/NodeSpeedView.swift",
+    ]
+
+    static func missing(_ code: String, of required: [(code: String, why: String)]) -> [String] {
+        required.filter { !code.contains($0.code) }.map(\.why)
+    }
+
+    static func present(_ code: String, of forbidden: [(code: String, why: String)]) -> [String] {
+        forbidden.filter { code.contains($0.code) }.map(\.why)
+    }
+
+    @Test("the shared style says the flat rules")
+    func themeSaysThem() {
+        let code = Self.source(Self.theme)
+        #expect(Self.missing(code, of: Self.required).isEmpty, "\(Self.missing(code, of: Self.required))")
+    }
+
+    @Test("the shared style has no pill, shadow, frame or fill")
+    func themeHasNone() {
+        let code = Self.source(Self.theme)
+        #expect(Self.present(code, of: Self.forbidden).isEmpty, "\(Self.present(code, of: Self.forbidden))")
+    }
+
+    @Test("each notice is a rule, with no box of its own")
+    func noticesAreRules() {
+        for path in Self.notices {
+            let code = Self.source(path)
+            #expect(code.contains(".notice("), "\(path) says its notice as a rule")
+            #expect(!code.contains("RoundedRectangle") && !code.contains(".stroke(") && !code.contains(".card()"), "\(path) draws no box")
+        }
+    }
+
+    @Test("the screens switch between their views by underlined tabs, not by a segmented picker or a pill")
+    func switchesAreUnderlined() {
+        for path in Self.switches {
+            let code = Self.source(path)
+            #expect(code.contains("UnderlineTabs("), "\(path) switches by underlined tabs")
+            #expect(!code.contains(".pickerStyle(.segmented)") && !code.contains("PeriodStyle") && !code.contains("Capsule("), "\(path) has no segmented picker and no pill")
+        }
+        let tabs = Self.source("AgencyKit/Sources/AgencyUI/UnderlineTabs.swift")
+        #expect(tabs.contains("Color.primary.frame(height: Theme.underline)") && tabs.contains("Theme.hairline.frame(height: 1)"), "the underline, and the hairline under all")
+        #expect(!tabs.contains("Capsule(") && !tabs.contains("RoundedRectangle") && !tabs.contains(".background("), "no pill, tray or fill behind a tab")
+    }
+
+    @Test("the guard names what is missing and what is present, and nothing else")
+    func guardWorks() {
+        #expect(Self.missing("static let corner: CGFloat = 4", of: [Self.required[0], Self.required[1]]) == ["a tag has small corners"])
+        #expect(Self.missing("", of: []).isEmpty)
+        #expect(Self.present("x.background(color, in: Capsule())", of: Self.forbidden) == ["no pill"])
+        #expect(Self.present("x.padding(8)", of: Self.forbidden).isEmpty)
+    }
+}

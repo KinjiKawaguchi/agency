@@ -55,12 +55,8 @@ public struct ResultsScreen: View {
     public var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker(Ja.Tabs.results, selection: Binding(get: { shownPage }, set: { page = $0 })) {
-                    ForEach(pages, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, Theme.gutter)
-                .padding(.vertical, 8)
+                UnderlineTabs(items: pages, title: \.title, selection: Binding(get: { shownPage }, set: { page = $0 }))
+                    .padding(.horizontal, Theme.gutter)
                 switch shownPage {
                 case .costs: CostsPage(store: costs, onSignInAgain: onSignInAgain)
                 case .evaluation: EvaluationPage(store: evaluation, onSignInAgain: onSignInAgain)

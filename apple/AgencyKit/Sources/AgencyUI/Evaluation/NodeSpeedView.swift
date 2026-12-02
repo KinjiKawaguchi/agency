@@ -46,12 +46,7 @@ struct NodeSpeedContent: View {
             Text(Ja.NodeSpeed.title).font(.title3.weight(.semibold)).wrapping()
             Text(Ja.NodeSpeed.lead).font(.subheadline).foregroundStyle(.secondary).wrapping()
             Text(Ja.NodeSpeed.period).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                ForEach(NodeSpeedStore.periods, id: \.self) { period in
-                    Button(Ja.NodeSpeed.days(period)) { onChooseDays?(period) }
-                        .buttonStyle(ChoiceStyle(isSelected: period == days))
-                }
-            }
+            UnderlineTabs(items: NodeSpeedStore.periods, title: Ja.NodeSpeed.days, selection: Binding(get: { days }, set: { onChooseDays?($0) }))
             result
         }
         .padding(.top, 20)
