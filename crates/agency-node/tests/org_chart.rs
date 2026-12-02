@@ -280,3 +280,53 @@ async fn an_account_that_only_hosts_teams_is_no_one_on_the_chart() {
     assert_eq!(names, ["alice"], "the node account is not drawn");
     assert_eq!(chart.units[0].holds.people, 1, "and is not counted");
 }
+
+#[tokio::test]
+async fn the_viewer_is_the_member_the_account_is_never_the_head_nor_a_label_that_matches() {
+    let (alice, _) = alice().await;
+    let _bob = joined_bob(&alice).await;
+    let owner_label = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .body
+        .people[0]
+        .label
+        .clone();
+    orgs::amend(&alice.node, &id("acme"), |definition| {
+        // Someone else carries the owner's label, and someone else heads the org.
+        let at = definition
+            .people
+            .iter()
+            .position(|one| one.id == id("bob"))
+            .unwrap();
+        definition.people[at].label = owner_label.clone();
+        Ok(())
+    })
+    .unwrap();
+    put_org_in_units(
+        &alice,
+        json!([
+            { "id": "product", "label": "Product", "head": "alice" },
+            { "id": "studio", "label": "Studio" },
+        ]),
+        json!([]),
+        &[("alice", "product"), ("bob", "studio")],
+        "studio",
+    );
+    orgs::amend(&alice.node, &id("acme"), |definition| {
+        *definition = definition.clone().with_head(Some(id("bob")));
+        Ok(())
+    })
+    .unwrap();
+    let chart = read_chart(&alice).await;
+    assert_eq!(chart.head, Some(id("bob")), "bob heads the org");
+    assert_eq!(chart.viewer, Some(id("alice")), "the reader is the account");
+    let same_label = chart
+        .members
+        .iter()
+        .filter(|one| one.label == owner_label)
+        .count();
+    assert_eq!(same_label, 2, "two members answer to the owner's label");
+}
