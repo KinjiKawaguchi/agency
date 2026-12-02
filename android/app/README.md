@@ -74,6 +74,32 @@ android/gradlew -p android -Pcompose=true :app:testReleaseUnitTest \
   --tests agency.android.app.admission.ReleaseAdmissionTest
 ```
 
+## Retained decision boundary
+
+`DecisionOutbox` supplies the persistence and submission boundary for host
+integration. It has injected signing, authorization and transport callbacks; the
+launcher does not invoke it yet. A controller belongs to one admitted home node,
+account and connection session. It saves a verified signed document before the
+first POST, and retries that exact document with its original time and log notes.
+The current write token is obtained separately for each attempt.
+
+`FileDecisionStore` uses the app's private, backup-excluded directory. It writes
+one bounded file per canonical home/account through a temporary file, file sync,
+atomic replacement and directory sync. A read error is not an empty queue. Records
+retain the original request, choice, comment and draft for the recent-decisions
+screen after a restart. Rust verifies each retained signature and its exact
+canonical document before restoration; account, route, command and response must
+also match. Private keys and admission credentials never enter these records.
+
+The node taking a decision removes its record. Final refusals, unexpected answers
+and expired decisions remain available for explicit discard. No envelope more
+than seven days old is sent, and restoration never renews its time. Both the
+provider-key 401 sign-in response and an Access redirect retain the signed
+decision until the host verifies a fresh sign-in for the same home/account.
+Redirects are never followed. Submission and discard are serialized; discard
+completes only after the durable record is removed and late callbacks can no
+longer sign or send it. A persistence failure stops that controller from sending.
+
 ## Verification
 
 Run `:client:test :inbox:testDebugUnitTest :app:testDebugUnitTest` and the release
