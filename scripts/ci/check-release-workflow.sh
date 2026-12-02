@@ -149,8 +149,9 @@ require "ci.yml does not listen to workflow_dispatch, so the release pull reques
 require "the 'checks' job of release-please.yml does not run ci.yml on the release branches (gh workflow run ci.yml --ref): a release pull request would show no checks." "$checks_job" "gh workflow run ci.yml --ref"
 require "the 'checks' job of release-please.yml does not wait for 'cargo-lock': the checks would run on a head that the lock file's commit then replaces." "$checks_job" "needs: [release-please, cargo-lock]"
 require "the 'checks' job of release-please.yml has no actions: write, which starting a workflow needs." "$checks_job" "actions: write"
-# The job's permissions are exactly actions: write (the lines of its permissions block, comments and blank lines aside), not a list of what is refused.
-checks_permissions="$(printf '%s\n' "$checks_job" | awk '/^    permissions:/ { inside = 1; next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d')"
+# The job's permissions are exactly actions: write (the lines of its permissions block; blank and comment-only lines inside a block mapping are
+# skipped, as YAML skips them, so they cannot hide a scope after them), not a list of what is refused.
+checks_permissions="$(printf '%s\n' "$checks_job" | awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d')"
 if [ "$checks_permissions" != "actions: write" ]; then
   echo "the 'checks' job of release-please.yml has permissions other than exactly 'actions: write' (found: $(printf '%s' "$checks_permissions" | tr '\n' ';')): it only starts a workflow." >&2
   failures=$((failures + 1))
