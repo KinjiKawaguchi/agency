@@ -3,11 +3,10 @@
 //! `agency root-sign` when its root key asks for presence and signs it at once when it does not. The request is the
 //! owner's: the route that calls this has admitted only the owner, so this never reads a signature of a device.
 use crate::error::{Error, ErrorKind, Result};
-use crate::kpis::{drop_aim, put_aim};
 use crate::node::Node;
-use crate::pending_root::{hold, must_hold, waiting, RootChange};
+use crate::owner_changes::{self, OwnerChange};
 use agency_proto::envelope::is_target;
-use agency_proto::root_change::{waiting_message, PendingRootAnswer, RootAnswer};
+use agency_proto::root_change::RootAnswer;
 use agency_proto::{Id, OrgDefinition};
 
 /// The longest item reference an aim names, as the definition's own check has it.
@@ -35,46 +34,26 @@ impl AimChange {
         }
     }
 
-    fn held(&self, by: Id) -> RootChange {
-        match self.clone() {
-            Self::Set {
-                team,
-                epic,
-                kpi,
-                replaces,
-            } => RootChange::SetAim {
-                by,
-                team,
-                epic,
-                kpi,
-                replaces,
-            },
-            Self::Clear { team, epic, kpi } => RootChange::ClearAim {
-                by,
-                team,
-                epic,
-                kpi,
-            },
-        }
-    }
-
-    /// Makes the change in a definition: the checks the commands make.
-    fn apply(&self, body: &mut OrgDefinition) -> Result<()> {
+    fn held(self, by: Id) -> OwnerChange {
         match self {
             Self::Set {
                 team,
                 epic,
                 kpi,
                 replaces,
-            } => put_aim(body, team, epic, kpi, replaces.as_ref()),
-            Self::Clear { team, epic, kpi } => drop_aim(body, team, epic, kpi).map_err(|error| {
-                // An aim that is not there is a state the change cannot take, as for a repeat.
-                if error.kind == ErrorKind::NotFound && body.team(team).is_some() {
-                    Error::new(ErrorKind::Conflict, error.message)
-                } else {
-                    error
-                }
-            }),
+            } => OwnerChange::SetAim {
+                by,
+                team,
+                epic,
+                kpi,
+                replaces,
+            },
+            Self::Clear { team, epic, kpi } => OwnerChange::ClearAim {
+                by,
+                team,
+                epic,
+                kpi,
+            },
         }
     }
 }
@@ -83,40 +62,19 @@ impl AimChange {
 /// `agency root-sign` (`RootAnswer::Pending`) or, when the root key signs without asking, signs the version at once.
 /// The same request again while one waits answers the same handle.
 pub fn request(node: &Node, org: &Id, change: AimChange) -> Result<RootAnswer> {
-    let current = crate::orgs::load(node, org).map_err(|_| Error::not_found("not found"))?;
-    if !crate::orgs::is_root(node, &current) {
-        return Err(Error::new(
-            ErrorKind::Conflict,
-            format!("this node does not hold the root key of {org}"),
-        ));
-    }
-    check_shape(&change)?;
-    for kpi in change.kpis() {
-        if !current.body.kpis.iter().any(|one| &one.id == kpi) {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                format!("the org lists no KPI {kpi}"),
-            ));
+    let checks = |current: &OrgDefinition| {
+        check_shape(&change)?;
+        for kpi in change.kpis() {
+            if !current.kpis.iter().any(|one| &one.id == kpi) {
+                return Err(Error::new(
+                    ErrorKind::Conflict,
+                    format!("the org lists no KPI {kpi}"),
+                ));
+            }
         }
-    }
-    let mut trial = OrgDefinition::successor_of(&current, node.now_text());
-    change.apply(&mut trial)?;
-    crate::capabilities::check_before_signing(node, &current.body, &trial)?;
-    if !must_hold(node, &current) {
-        let doc = crate::orgs::amend(node, org, |body| change.apply(body))?;
-        return Ok(RootAnswer::Signed(Box::new(doc)));
-    }
-    let held = change.held(node.account());
-    let same = waiting(node)?
-        .into_iter()
-        .find(|one| &one.org == org && one.change == held);
-    match same {
-        Some(one) => Ok(RootAnswer::Pending(PendingRootAnswer {
-            pending: one.id,
-            message: waiting_message(),
-        })),
-        None => hold(node, org, held),
-    }
+        Ok(())
+    };
+    owner_changes::request(node, org, change.clone().held(node.account()), checks)
 }
 
 /// The shape of the project's name: a stated aim takes only an item reference under an envelope target's rule (what a

@@ -1,0 +1,293 @@
+//! The account's read marks of its conversations (`unread` in the list, and `POST …/conversations/<target>/read`): the
+//! node counts the replies after the mark, the mark moves only forward, it is the account's and not a device's, and a
+//! conversation never marked counts only what the node took after it began keeping marks.
+mod common;
+
+use agency_core::conversations::{
+    store, with_state, ConversationRecord, MessageState, RecordEntry,
+};
+use agency_proto::EnvelopeId;
+use common::talk::ready;
+use common::{body, get, id, post, Running, TOKEN};
+use reqwest::StatusCode;
+use serde_json::{json, Value};
+
+const READ: &str = "/api/orgs/acme/teams/app/conversations/lead/read";
+
+fn record(taken_at: &str, entry: RecordEntry) -> ConversationRecord {
+    ConversationRecord {
+        member: id("alice"),
+        participant: "lead".into(),
+        at: taken_at.into(),
+        taken_at: taken_at.into(),
+        entry,
+        seq: 0,
+    }
+}
+
+fn reply(name: &str) -> RecordEntry {
+    RecordEntry::Reply {
+        id: name.into(),
+        text: format!("{name} says hello"),
+        in_reply_to: vec![],
+    }
+}
+
+fn held(name: &str) -> RecordEntry {
+    RecordEntry::Held {
+        id: name.into(),
+        in_reply_to: vec![],
+    }
+}
+
+fn message() -> RecordEntry {
+    RecordEntry::Message {
+        id: EnvelopeId::from_bytes([9; 16]),
+        text: "Where are we?".into(),
+        state: MessageState::Delivered,
+        reason: None,
+    }
+}
+
+/// Keeps `entries` as the conversation, each taken a second after the one before it, the first after the node began
+/// keeping marks (the test node's clock is at 12:00:00).
+fn keep(alice: &Running, entries: Vec<RecordEntry>) {
+    let records = entries
+        .into_iter()
+        .enumerate()
+        .map(|(index, entry)| record(&format!("2026-11-24T12:00:{:02}Z", index + 1), entry))
+        .collect();
+    store(&alice.node, &id("acme"), &id("app"), records).unwrap();
+}
+
+async fn unread(alice: &Running) -> Value {
+    let (status, list) = body(
+        get(alice, "/api/conversations")
+            .header("x-agency-token", TOKEN)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    list["agents"][0]["unread"].clone()
+}
+
+async fn mark(alice: &Running, through: &str) -> (StatusCode, Value) {
+    body(
+        post(alice, READ, &json!({ "through": through }))
+            .header("x-agency-token", TOKEN)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_conversation_never_marked_counts_the_replies_and_held_replies_after_the_node_began() {
+    let (alice, _, _) = ready().await;
+    keep(
+        &alice,
+        vec![reply("r-1"), message(), held("r-2"), reply("r-3")],
+    );
+    assert_eq!(
+        unread(&alice).await,
+        3,
+        "the account's own message is not one"
+    );
+}
+
+#[tokio::test]
+async fn replies_taken_before_the_node_began_keeping_marks_are_read() {
+    let (alice, _, _) = ready().await;
+    let before = record("2026-11-24T11:59:59Z", reply("r-0"));
+    let after = record("2026-11-24T12:00:01Z", reply("r-1"));
+    store(&alice.node, &id("acme"), &id("app"), vec![before, after]).unwrap();
+    assert_eq!(unread(&alice).await, 1);
+}
+
+#[tokio::test]
+async fn a_mark_counts_only_the_replies_after_its_entry_and_answers_the_new_count() {
+    let (alice, _, _) = ready().await;
+    keep(
+        &alice,
+        vec![
+            reply("r-1"),
+            reply("r-2"),
+            message(),
+            reply("r-3"),
+            reply("r-4"),
+        ],
+    );
+    let (status, answer) = mark(&alice, "r-2").await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer, json!({ "unread": 2 }));
+    assert_eq!(unread(&alice).await, 2);
+    let (_, answer) = mark(&alice, "r-4").await;
+    assert_eq!(answer, json!({ "unread": 0 }));
+    assert_eq!(unread(&alice).await, 0);
+}
+
+#[tokio::test]
+async fn a_mark_only_moves_forward() {
+    let (alice, _, _) = ready().await;
+    keep(&alice, vec![reply("r-1"), reply("r-2"), reply("r-3")]);
+    assert_eq!(mark(&alice, "r-3").await.1, json!({ "unread": 0 }));
+    let (status, answer) = mark(&alice, "r-1").await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(
+        answer,
+        json!({ "unread": 0 }),
+        "an older mark changes nothing"
+    );
+    assert_eq!(unread(&alice).await, 0);
+}
+
+#[tokio::test]
+async fn a_message_can_be_the_entry_a_mark_goes_through() {
+    let (alice, _, _) = ready().await;
+    keep(&alice, vec![reply("r-1"), message(), reply("r-2")]);
+    let id = EnvelopeId::from_bytes([9; 16]);
+    assert_eq!(mark(&alice, id.as_str()).await.1, json!({ "unread": 1 }));
+}
+
+#[tokio::test]
+async fn replies_after_a_mark_whose_entry_was_since_pruned_are_still_counted() {
+    let (alice, _, _) = ready().await;
+    keep(&alice, vec![reply("r-1"), reply("r-2")]);
+    assert_eq!(mark(&alice, "r-2").await.1, json!({ "unread": 0 }));
+    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    let without_the_marked: Vec<ConversationRecord> = kept
+        .into_iter()
+        .filter(|one| !matches!(&one.entry, RecordEntry::Reply { id, .. } if id == "r-2"))
+        .collect();
+    let later = record("2026-11-24T12:01:00Z", reply("r-3"));
+    store(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        [without_the_marked, vec![later]].concat(),
+    )
+    .unwrap();
+    assert_eq!(unread(&alice).await, 1);
+}
+
+#[tokio::test]
+async fn an_entry_the_conversation_does_not_hold_is_not_found_and_a_body_must_be_the_one_field() {
+    let (alice, _, _) = ready().await;
+    keep(&alice, vec![reply("r-1")]);
+    assert_eq!(mark(&alice, "r-9").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        mark(&alice, "r-").await.0,
+        StatusCode::NOT_FOUND,
+        "an entry is named by its whole id, never by the start of it"
+    );
+    assert_eq!(mark(&alice, "").await.0, StatusCode::BAD_REQUEST);
+    for extra in [json!({ "through": "r-1", "device": "phone" }), json!({})] {
+        let (status, answer) = body(
+            post(&alice, READ, &extra)
+                .header("x-agency-token", TOKEN)
+                .send()
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{extra}: {answer}");
+    }
+    assert_eq!(unread(&alice).await, 1, "nothing moved");
+    let other = "/api/orgs/acme/teams/app/conversations/nobody/read";
+    let (status, _) = body(
+        post(&alice, other, &json!({ "through": "r-1" }))
+            .header("x-agency-token", TOKEN)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_guest_moves_no_mark_and_a_write_needs_the_token() {
+    use common::guests::{call, with_guest, CAROL};
+    let (alice, _) = with_guest().await;
+    let (status, _) = call(
+        &alice,
+        reqwest::Method::POST,
+        READ,
+        CAROL,
+        Some(json!({ "through": "r-1" })),
+    )
+    .await;
+    assert_eq!(status, 403);
+    let (status, _) = body(
+        post(&alice, READ, &json!({ "through": "r-1" }))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert!(
+        status == StatusCode::FORBIDDEN || status == StatusCode::UNAUTHORIZED,
+        "no write token: {status}"
+    );
+}
+
+#[tokio::test]
+async fn a_message_whose_state_changes_is_numbered_anew_and_a_mark_through_it_leaves_the_replies_after_it_unread(
+) {
+    let (alice, _, _) = ready().await;
+    let queued = RecordEntry::Message {
+        id: EnvelopeId::from_bytes([9; 16]),
+        text: "Where are we?".into(),
+        state: MessageState::Queued,
+        reason: None,
+    };
+    keep(&alice, vec![queued, reply("r-2")]);
+    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    let expired = with_state(
+        kept,
+        &EnvelopeId::from_bytes([9; 16]),
+        MessageState::Expired,
+        None,
+    );
+    store(&alice.node, &id("acme"), &id("app"), expired).unwrap();
+    let records = alice.node.store().conversation(&id("acme"), &id("app"));
+    let seq_of = |wanted: &str| {
+        records
+            .iter()
+            .find(|one| match &one.entry {
+                RecordEntry::Message { .. } => wanted == "message",
+                RecordEntry::Reply { .. } => wanted == "reply",
+                RecordEntry::Held { .. } => false,
+            })
+            .unwrap()
+            .seq
+    };
+    assert!(
+        seq_of("message") > seq_of("reply"),
+        "the state change numbered the message past the reply kept after it"
+    );
+    let message = EnvelopeId::from_bytes([9; 16]);
+    assert_eq!(
+        mark(&alice, message.as_str()).await.1,
+        json!({ "unread": 1 })
+    );
+    assert_eq!(
+        mark(&alice, "r-2").await.1,
+        json!({ "unread": 0 }),
+        "a later mark through the reply still moves"
+    );
+}
+
+#[tokio::test]
+async fn a_mark_through_a_message_reads_the_replies_held_back_before_it_too() {
+    let (alice, _, _) = ready().await;
+    keep(&alice, vec![held("h-1"), message(), reply("r-2")]);
+    let message = EnvelopeId::from_bytes([9; 16]);
+    assert_eq!(
+        mark(&alice, message.as_str()).await.1,
+        json!({ "unread": 1 })
+    );
+}

@@ -9,6 +9,7 @@ import { Gauge } from '../../../shared/Gauge'
 import { Region } from '../../../shared/Region'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { fundingQuery } from './funding'
+import { useFundingAccess } from './useFundingAccess'
 import { thresholdOf } from './budgetModel'
 import '../../../i18n/areas/unitBudget'
 
@@ -23,6 +24,8 @@ function FundingAccess(props: { org: string; teams: readonly ChartUnit[] }) {
   const api = useApi()
   const { t } = useI18n()
   const { data: about } = useSuspenseQuery(aboutQuery(api))
+  const access = useFundingAccess(about.capabilities.includes('orgProgress'))
+  if (access === 'none' || access === 'loading') return null
   return about.capabilities.includes('orgProgress') ? <FundingRead {...props} /> : <p>{t.unitBudget.unsupported}</p>
 }
 

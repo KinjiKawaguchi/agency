@@ -1,7 +1,7 @@
 //! The Client API's answers for conversations with agents, as the clients read them: the shared samples parse into the
 //! types and write back the same JSON, and a value the node does not know is left out, never written as a stand-in.
 use agency_proto::conversation_answers::{
-    Conversation, ConversationItem, ConversationList, MessageState,
+    Conversation, ConversationItem, ConversationList, LastEntry, MessageState, ReadThrough,
 };
 use serde_json::Value;
 
@@ -36,6 +36,28 @@ fn an_agent_whose_state_or_last_entry_is_not_known_has_none() {
             "{field} is left out, never null"
         );
     }
+}
+
+#[test]
+fn the_last_line_is_in_the_sample_and_is_left_out_never_null_when_the_node_gives_none() {
+    let list: ConversationList =
+        serde_json::from_value(read("conversation-list.sample.json")).unwrap();
+    let lead = list.agents[0].last.as_ref().unwrap();
+    assert_eq!(
+        lead.text.as_deref(),
+        Some("Done: the fix is in the next build.")
+    );
+    let held = LastEntry {
+        text: None,
+        ..lead.clone()
+    };
+    let written = serde_json::to_value(&held).unwrap();
+    assert!(written.get("text").is_none(), "{written}");
+    let older: LastEntry = serde_json::from_value(
+        serde_json::json!({ "at": "2026-11-29T12:01:30Z", "kind": "reply" }),
+    )
+    .unwrap();
+    assert!(older.text.is_none(), "a node from before this gives none");
 }
 
 #[test]
@@ -188,4 +210,31 @@ fn a_view_answer_names_at_most_two_hundred_person_parties_with_names_within_the_
         read.check_person_parties().is_err(),
         "a name beyond the limit"
     );
+}
+
+#[test]
+fn a_read_mark_body_is_one_entry_id_and_nothing_else() {
+    let one: ReadThrough = serde_json::from_value(serde_json::json!({ "through": "r-1" })).unwrap();
+    assert_eq!(one.problem(), None);
+    for body in [
+        serde_json::json!({}),
+        serde_json::json!({ "through": "r-1", "device": "phone" }),
+        serde_json::json!({ "through": 5 }),
+    ] {
+        assert!(
+            serde_json::from_value::<ReadThrough>(body.clone()).is_err(),
+            "{body}"
+        );
+    }
+    for through in [
+        "".to_owned(),
+        "a".repeat(ReadThrough::MOST_ID_CHARACTERS + 1),
+        "r\n1".to_owned(),
+    ] {
+        assert!(ReadThrough { through }.problem().is_some());
+    }
+    let longest = ReadThrough {
+        through: "a".repeat(ReadThrough::MOST_ID_CHARACTERS),
+    };
+    assert_eq!(longest.problem(), None);
 }

@@ -2,6 +2,8 @@
 //! talk to, and one conversation. The home node works them out from what it keeps, and a screen draws them. A team's
 //! words come from its runtime and its node, so every label passes through `printable` (RED-67); a message's words are
 //! this node's own records of what its member signed, never the team node's (RED-73).
+use super::last_line::last_line;
+use super::reads::{unread_of, ConversationReads};
 use super::{ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
@@ -74,6 +76,7 @@ async fn team_read(
 /// The agents the account may talk to in every team it owns, newest conversation first, and the teams it could not read.
 pub async fn conversation_list(node: &Node) -> Result<ConversationList> {
     let account = node.account();
+    let reads = node.store().conversation_reads();
     let (mut agents, mut unavailable) = (vec![], vec![]);
     for doc in node.store().orgs() {
         let Some(me) = doc.body.member(&account).map(|person| person.id.clone()) else {
@@ -89,7 +92,14 @@ pub async fn conversation_list(node: &Node) -> Result<ConversationList> {
                 }),
                 TeamRead::Read(team) => {
                     let records = node.store().conversation(&org, &place.id);
-                    agents.extend(agents_of(&org, &place, &me, &team, &records));
+                    agents.extend(agents_of(
+                        &org,
+                        &place,
+                        &me,
+                        &team,
+                        &records,
+                        reads.as_ref(),
+                    ));
                 }
             }
         }
@@ -115,6 +125,7 @@ fn agents_of(
     me: &Id,
     team: &TeamAgents,
     records: &[ConversationRecord],
+    reads: Option<&ConversationReads>,
 ) -> Vec<TalkableAgent> {
     team.people
         .iter()
@@ -134,6 +145,7 @@ fn agents_of(
                     .map(|party| party.id.clone()),
                 last: last_entry(&theirs),
                 is_awaiting_reply: is_awaiting_reply(&theirs),
+                unread: reads.map(|reads| unread_of(reads, org, &place.id, &talk_with, &theirs)),
                 takes_custody: team.takes.clone(),
                 talk_with,
             })
@@ -175,7 +187,7 @@ fn without_shared_org_agents(agents: Vec<TalkableAgent>) -> Vec<TalkableAgent> {
 }
 
 /// The records of one conversation, in the order they were kept (the order they were written and came).
-fn of_conversation<'a>(
+pub(super) fn of_conversation<'a>(
     records: &'a [ConversationRecord],
     me: &Id,
     talk_with: &str,
@@ -192,9 +204,14 @@ fn last_entry(records: &[&ConversationRecord]) -> Option<LastEntry> {
         RecordEntry::Message { .. } => LastEntryKind::Message,
         RecordEntry::Reply { .. } | RecordEntry::Held { .. } => LastEntryKind::Reply,
     };
+    let text = match &last.entry {
+        RecordEntry::Message { text, .. } | RecordEntry::Reply { text, .. } => last_line(text),
+        RecordEntry::Held { .. } => None,
+    };
     Some(LastEntry {
         at: Timestamp::parse(&last.at).ok()?,
         kind,
+        text,
     })
 }
 
@@ -345,6 +362,7 @@ mod tests {
             org_agent: Some(Id::parse(org_agent).unwrap()),
             last: None,
             is_awaiting_reply: false,
+            unread: None,
             takes_custody: vec![],
         }
     }
