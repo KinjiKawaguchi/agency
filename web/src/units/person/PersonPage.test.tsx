@@ -110,9 +110,27 @@ describe('the page of a person or an agent', () => {
     expect(screen.queryByText('Live')).not.toBeInTheDocument()
   })
 
-  it('says no team reports activity for an agent that sits in a unit with no team under it', async () => {
-    open('/units/product?person=dev-lead')
-    await screen.findByText('Recent activity')
+  it('says no team reports activity for an agent whose unit has no team under it, and not that nothing has happened', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
+    const client = createApiClient(async (request) => {
+      const answer = await node.handle(request)
+      if (new URL(request.url, 'http://mock.local').pathname !== '/api/orgs/acme/chart') return answer
+      const chart = (await answer.json()) as { members: Array<{ id: string; kind: string; unit?: string }> }
+      const members = chart.members.map((one) => (one.id === 'carol' ? { ...one, kind: 'agent', unit: 'studio' } : one))
+      return new Response(JSON.stringify({ ...chart, members }), { status: answer.status, headers: answer.headers })
+    })
+    renderApp({ path: '/units/studio?person=carol', node, client, enrolled: true })
+    expect(await screen.findByText('No team under their unit reports activity.')).toBeInTheDocument()
     expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
+  })
+
+  it('names the unit a member sits in as their main one and the others they head as also', async () => {
+    open('/units/dev?person=dev-lead')
+    const section = (await screen.findByText('Where they are')).closest('section') as HTMLElement
+    const placeOf = (name: string): string => within(section).getByRole('link', { name }).closest('.person-place')?.textContent ?? ''
+    expect(placeOf('Development')).toContain('Main')
+    expect(placeOf('Development')).not.toContain('Also')
+    expect(placeOf('Web')).toContain('Also')
+    expect(placeOf('Web')).not.toContain('Main')
   })
 })
