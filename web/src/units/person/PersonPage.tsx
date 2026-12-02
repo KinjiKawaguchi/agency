@@ -99,10 +99,12 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
 
 function PersonNow({ org, isViewer }: { org: string; isViewer: boolean }) {
   const { t } = useI18n()
+  // The viewer's own page talks to them about what waits for them, so it does not carry the third-person heading of the others'.
+  const title = isViewer ? t.unitPerson.now.waiting.title : t.unitPerson.now.title
   return (
-    <section className="person-now" aria-label={t.unitPerson.now.title}>
+    <section className="person-now" aria-label={title}>
       <div className="us-head">
-        <h3>{t.unitPerson.now.title}</h3>
+        <h3>{title}</h3>
       </div>
       {isViewer ? <WaitingOnYou org={org} /> : <p className="muted">{t.unitPerson.now.human}</p>}
     </section>
