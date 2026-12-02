@@ -116,16 +116,15 @@ struct RequestDetail: View {
         }
     }
 
-    /// A message after the first explanation: the same shape for the owner's and for the one who drafted it; the owner's is tinted.
+    /// A message after the first explanation: the same shape for the owner's and for the one who drafted it, a post told from the next by a hairline; the owner's has a rule in the margin at its left.
     private func post(_ post: Post) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             who(post.who, at: post.at)
             if let choice = post.choice { Text(Ja.InboxItem.chose(choice)).font(.body).wrapping() }
             if !post.text.isEmpty { Text(post.text).font(.body).wrapping() }
         }
-        .padding(Theme.spacing)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(post.isFromViewer ? Color.accentColor.opacity(0.12) : Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
+        .card()
+        .ownRule(post.isFromViewer)
         .accessibilityElement(children: .combine)
     }
 

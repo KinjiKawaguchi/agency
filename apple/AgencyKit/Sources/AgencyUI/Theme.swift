@@ -58,6 +58,13 @@ extension View {
             .overlay(alignment: .top) { Theme.hairline.frame(height: 1) }
     }
 
+    /// A post of the reader's own: a rule at its left, in the margin, so that it moves nothing and its words stand where the others' do.
+    func ownRule(_ isOwn: Bool) -> some View {
+        overlay(alignment: .leading) {
+            if isOwn { Color.accentColor.frame(width: Theme.ruleWidth).offset(x: -(Theme.ruleWidth + 5)) }
+        }
+    }
+
     /// A notice (a warning, a failure, something to know): a thin rule at its left in its color, and its words beside it, with no box and no tint.
     func notice(_ color: Color) -> some View {
         padding(.vertical, 2)

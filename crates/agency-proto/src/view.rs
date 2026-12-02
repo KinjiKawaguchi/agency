@@ -643,7 +643,36 @@ impl TeamView {
                 });
             }
         }
+        let mocks_left_out =
+            self.keep_mocks_within(crate::explanation::limits::MOCKS_IN_VIEW_BYTES);
+        left_out.extend(mocks_left_out);
         (self, left_out)
+    }
+
+    /// Keeps the mocks of the requests, in their order, while their pages take at most `room` bytes together; a request
+    /// whose mocks would pass it keeps the rest of its explanation, and the fallbacks of its mocks stay in `context`.
+    fn keep_mocks_within(&mut self, room: usize) -> Vec<LeftOut> {
+        let mut used = 0usize;
+        let mut left_out = Vec::new();
+        for request in &mut self.requests {
+            let Some(explanation) = request.explanation.take() else {
+                continue;
+            };
+            let bytes = explanation.mock_bytes();
+            if used.saturating_add(bytes) <= room {
+                used += bytes;
+                request.explanation = Some(explanation);
+                continue;
+            }
+            request.explanation = Some(explanation.without_mocks());
+            left_out.push(LeftOut {
+                request: request.id.clone(),
+                why: format!(
+                    "only its mock parts, since the mocks of the view would pass {room} bytes"
+                ),
+            });
+        }
+        left_out
     }
 
     /// Checks the view against `limits`, and says what is over.

@@ -45,9 +45,7 @@ private struct BackgroundBlock: View {
                 }
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.hairline))
+        .card()
     }
 
     @ViewBuilder
@@ -90,10 +88,7 @@ private struct PartBlock: View {
             if let title, !title.isEmpty { Text(verbatim: title).font(.footnote.weight(.bold)).foregroundStyle(.secondary).wrapping() }
             content()
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.hairline))
+        .card()
     }
 }
 
@@ -163,7 +158,7 @@ private struct TableGrid: View {
             GridRow {
                 ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
                     Text(verbatim: column).font(.footnote.weight(index == recommended ? .bold : .regular)).foregroundStyle(index == recommended ? Color.primary : .secondary)
-                        .padding(.horizontal, 4).background(index == recommended ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 4))
+                        .padding(.horizontal, 4).background(index == recommended ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: Theme.tagCorner))
                 }
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -186,6 +181,7 @@ private struct BarRows: View {
     let max: Int?
     let unit: String?
 
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
@@ -193,8 +189,8 @@ private struct BarRows: View {
                     Text(verbatim: item.label).font(.footnote).foregroundStyle(.secondary).frame(width: labelWidth, alignment: .leading)
                     GeometryReader { track in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Theme.hairline.opacity(0.6))
-                            Capsule().fill(Color.accentColor).frame(width: track.size.width * ExplanationFigures.fill(value: item.value, max: max, items: items))
+                            RoundedRectangle(cornerRadius: 2).fill(Theme.hairline.opacity(0.6))
+                            RoundedRectangle(cornerRadius: 2).fill(Color.accentColor).frame(width: track.size.width * ExplanationFigures.fill(value: item.value, max: max, items: items))
                         }
                     }
                     .frame(height: 10)
