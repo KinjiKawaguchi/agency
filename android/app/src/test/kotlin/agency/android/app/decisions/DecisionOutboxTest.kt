@@ -213,6 +213,27 @@ class DecisionOutboxTest {
         assertEquals(1, sent.size)
     }
 
+    @Test fun disconnectInspectionWaitsForDeliveryAndInvalidatesBeforeAnotherAttemptCanStart() = runTest(dispatcher) {
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val outbox = controller(send = { started.complete(Unit); finish.await(); DecisionReply(202, null) })
+        val sending = async { outbox.submit(fixture.recent) }
+        started.await()
+        var inspected = false
+        val inspection = launch {
+            outbox.inspectDisconnect { ids ->
+                assertEquals(emptySet<String>(), ids)
+                inspected = true
+                active = false
+            }
+        }
+        runCurrent(); assertFalse(inspected)
+        finish.complete(Unit); sending.await(); inspection.join()
+        assertTrue(inspected)
+        fails { outbox.submit(fixture.recent.copy(tries = 2)) }
+        assertEquals(1, signs)
+    }
+
     private fun controller(session: String = fixture.session, storage: DecisionStore = store,
         authorized: suspend (CheckedDecision) -> Boolean = { true },
         sign: suspend (RecentDecision) -> SignedDecisionMaterial = { signs++; SignedDecisionMaterial(fixture.document, fixture.publicKey) },

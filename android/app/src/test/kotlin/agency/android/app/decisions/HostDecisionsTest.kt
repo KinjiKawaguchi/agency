@@ -2,6 +2,7 @@ package agency.android.app.decisions
 
 import agency.android.app.*
 import agency.android.app.enrollment.*
+import agency.android.app.desk.*
 import agency.android.app.signing.*
 import agency.android.client.inbox.*
 import agency.android.client.node.*
@@ -41,6 +42,34 @@ class HostDecisionsTest {
             host.session.change(host.session.state.open(item).edit(item, draft))
             host.session.apply(host.session.state.request(item, checkNotNull(item.response(draft)), true))
         }
+    }
+
+    @Test fun aDecisionAwaitingSubmissionRequiresConsentBeforeLeaving() = runTest {
+        val f = Fixture()
+        // Keep submission queued while the UI scope inspects the pending row.
+        val submissions = TestCoroutineScheduler()
+        val jobs = CoroutineScope(SupervisorJob() + StandardTestDispatcher(submissions))
+        try {
+            val host = f.host(jobs, StandardTestDispatcher(testScheduler))
+            host.restore(); host.refresh(f.node.snapshot)
+            f.decide(host)
+            val row = host.session.state.recent.single()
+            assertNull(row.result)
+            assertTrue(f.store.entries.isEmpty()); assertTrue(f.prompts.isEmpty())
+            var leaves = 0
+            val guard = DisconnectGuard(backgroundScope, { report ->
+                host.inspectDisconnect { ids -> report(DisconnectSnapshot(ids)) }
+            }, { f.current = false; jobs.cancel(); leaves++ })
+            guard.request(); runCurrent()
+            assertEquals(0, leaves); assertTrue(f.current)
+            val shown = (guard.state.value as DisconnectPrompt.Confirm).snapshot
+            assertEquals(1, shown.count)
+            assertEquals(setOf(row.command.id), shown.ids)
+            guard.confirm(); runCurrent()
+            assertEquals(1, leaves); assertFalse(f.current)
+            submissions.runCurrent()
+            assertTrue(f.store.entries.isEmpty()); assertTrue(f.prompts.isEmpty()); assertTrue(f.node.sent.isEmpty())
+        } finally { jobs.cancel() }
     }
 
     @Test fun signsOncePersistsBeforePostAndRetriesExactDocumentAfterRestart() = runTest {

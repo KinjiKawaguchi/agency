@@ -25,6 +25,15 @@ internal class DecisionOutbox(
     private var finished: Map<String, Pair<Int, DecisionResult>> = emptyMap()
     private var broken = false
 
+    suspend fun inspectDisconnect(complete: (Set<String>?) -> Unit) = gate.withLock {
+        currentCoroutineContext().ensureActive()
+        if (!current()) throw CancellationException()
+        val ids = inspectKeptDecisions(store, scope, clock, io)
+        currentCoroutineContext().ensureActive()
+        if (!current()) throw CancellationException()
+        complete(ids)
+    }
+
     suspend fun restore(): List<RecentDecision> = gate.withLock {
         requireCurrent()
         val entries = read().map { it.checked(scope, session, clock.instant()).recent }
