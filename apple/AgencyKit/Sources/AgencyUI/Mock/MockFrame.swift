@@ -51,21 +51,20 @@ struct MockFrame: View {
     }
 }
 
-/// The frame of the author's page: a height the screen sets that nothing in it changes, a visible border (dark enough to be seen in the dark scheme), the corners of a panel (20
-/// points, the owner's rule of agency#1655, which becomes `Theme.panelCorner` with it), and the fallback as its label in place of the page for VoiceOver.
+/// The frame of the author's page: a height the screen sets that nothing in it changes, a visible border (dark enough to be seen in the dark scheme), the corners of a panel (`Theme.panelCorner`, the
+/// owner's rule of agency#1655), and the fallback as its label in place of the page for VoiceOver.
 struct MockFrameBox<Content: View>: View {
     let fallback: String
     @ViewBuilder let content: () -> Content
 
-    static var corner: CGFloat { 20 }
     static var height: CGFloat { MockFrame.height }
     static var border: Color { Color.primary.opacity(0.4) }
 
     var body: some View {
         ZStack { content() }
             .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height)
-            .clipShape(RoundedRectangle(cornerRadius: Self.corner))
-            .overlay(RoundedRectangle(cornerRadius: Self.corner).stroke(Self.border, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+            .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Self.border, lineWidth: 1))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(fallback)
     }
