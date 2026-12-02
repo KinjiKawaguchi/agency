@@ -102,6 +102,9 @@ pub async fn team_snapshot(
         relayed_for: relayed_for(&doc.body, &hosted, &view, &mine),
         mine,
         waiting_on_viewer: waiting_on_viewer(&view, viewer.as_deref()),
+        // A guest's view is cut to what it answers (`answerer_view`): which participants are the org's agents is not
+        // part of it.
+        agent_parties: vec![],
         view,
         viewer,
         source: SnapshotSource::Local,
