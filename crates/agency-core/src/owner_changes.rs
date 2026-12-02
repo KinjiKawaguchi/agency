@@ -42,6 +42,16 @@ pub enum OwnerChange {
     },
     /// The target of `unit` for `kpi` is taken out.
     ClearTarget { by: Id, unit: Id, kpi: Id },
+    /// `unit` gets a weekly budget of `weekly_budget_usd` whole US dollars (docs/protocol.md, "A unit's budget, from the
+    /// owner's client").
+    #[serde(rename_all = "camelCase")]
+    SetUnitBudget {
+        by: Id,
+        unit: Id,
+        weekly_budget_usd: u32,
+    },
+    /// The weekly budget of `unit` is taken away.
+    ClearUnitBudget { by: Id, unit: Id },
 }
 
 /// What the owner's desk shows of a held owner change beside its words (`RootChangeRef`).
@@ -54,6 +64,7 @@ pub(crate) struct DeskFields {
     pub unit: Option<Id>,
     pub value: Option<agency_proto::target::TargetValue>,
     pub by: Option<agency_proto::timestamp::Date>,
+    pub weekly_budget_usd: Option<u32>,
 }
 
 impl OwnerChange {
@@ -63,7 +74,9 @@ impl OwnerChange {
             Self::SetAim { by, .. }
             | Self::ClearAim { by, .. }
             | Self::SetTarget { by, .. }
-            | Self::ClearTarget { by, .. } => by,
+            | Self::ClearTarget { by, .. }
+            | Self::SetUnitBudget { by, .. }
+            | Self::ClearUnitBudget { by, .. } => by,
         }
     }
 
@@ -73,6 +86,8 @@ impl OwnerChange {
             Self::ClearAim { .. } => RootChangeKind::ClearAim,
             Self::SetTarget { .. } => RootChangeKind::SetTarget,
             Self::ClearTarget { .. } => RootChangeKind::ClearTarget,
+            Self::SetUnitBudget { .. } => RootChangeKind::SetUnitBudget,
+            Self::ClearUnitBudget { .. } => RootChangeKind::ClearUnitBudget,
         }
     }
 
@@ -100,6 +115,14 @@ impl OwnerChange {
                 crate::targets::put_target(body, unit, target.clone())
             }
             Self::ClearTarget { unit, kpi, .. } => crate::targets::drop_target(body, unit, kpi),
+            Self::SetUnitBudget {
+                unit,
+                weekly_budget_usd,
+                ..
+            } => crate::unit_budget_changes::apply(body, unit, Some(*weekly_budget_usd)),
+            Self::ClearUnitBudget { unit, .. } => {
+                crate::unit_budget_changes::apply(body, unit, None)
+            }
         }
     }
 
@@ -107,8 +130,10 @@ impl OwnerChange {
     /// needs a field a node may not read.
     pub(crate) fn may_need_a_capability(&self) -> bool {
         match self {
-            Self::SetAim { .. } | Self::SetTarget { .. } => true,
-            Self::ClearAim { .. } | Self::ClearTarget { .. } => false,
+            Self::SetAim { .. } | Self::SetTarget { .. } | Self::SetUnitBudget { .. } => true,
+            Self::ClearAim { .. } | Self::ClearTarget { .. } | Self::ClearUnitBudget { .. } => {
+                false
+            }
         }
     }
 
@@ -156,6 +181,14 @@ impl OwnerChange {
                 crate::targets::words(unit, &target.kpi, Some(target), current)
             }
             Self::ClearTarget { unit, kpi, .. } => crate::targets::words(unit, kpi, None, current),
+            Self::SetUnitBudget {
+                unit,
+                weekly_budget_usd,
+                ..
+            } => crate::unit_budget_changes::words(unit, Some(*weekly_budget_usd), current),
+            Self::ClearUnitBudget { unit, .. } => {
+                crate::unit_budget_changes::words(unit, None, current)
+            }
         }
     }
 
@@ -191,6 +224,19 @@ impl OwnerChange {
             },
             Self::ClearTarget { unit, kpi, .. } => DeskFields {
                 kpi: Some(kpi.clone()),
+                unit: Some(unit.clone()),
+                ..DeskFields::default()
+            },
+            Self::SetUnitBudget {
+                unit,
+                weekly_budget_usd,
+                ..
+            } => DeskFields {
+                unit: Some(unit.clone()),
+                weekly_budget_usd: Some(*weekly_budget_usd),
+                ..DeskFields::default()
+            },
+            Self::ClearUnitBudget { unit, .. } => DeskFields {
                 unit: Some(unit.clone()),
                 ..DeskFields::default()
             },

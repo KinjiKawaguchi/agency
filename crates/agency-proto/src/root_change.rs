@@ -69,6 +69,9 @@ pub struct RootChangeRef {
     /// The date by which a `setTarget` says the value is reached.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<Date>,
+    /// The weekly budget a `setUnitBudget` gives the unit, in whole US dollars.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weekly_budget_usd: Option<u32>,
     /// What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
     pub what: String,
     pub received_at: String,
@@ -94,6 +97,11 @@ pub enum RootChangeKind {
     SetTarget,
     /// The owner's app takes a unit's target out: `unit` and `kpi` say which.
     ClearTarget,
+    /// The owner's app sets or changes a unit's weekly budget (docs/protocol.md, "A unit's budget, from the owner's
+    /// client"): `member` is the owner, and `unit` and `weeklyBudgetUsd` say what.
+    SetUnitBudget,
+    /// The owner's app takes a unit's weekly budget away: `unit` says which.
+    ClearUnitBudget,
 }
 
 /// The body of `POST /api/orgs/<org>/teams/<team>/aims` and `…/aims/clear`: a project's aim, as the team's plan
@@ -144,6 +152,39 @@ pub struct TargetInput {
 #[ts(export)]
 pub struct TargetClearInput {
     pub kpi: Id,
+}
+
+/// The body of `POST /api/orgs/<org>/units/<unit>/budget`: the unit's weekly budget, in whole US dollars.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct UnitBudgetInput {
+    pub weekly_budget_usd: u32,
+}
+
+/// The answer to a unit's budget change the root's key signed at once: the version that carries it, and the units
+/// (the one changed, the one above it) whose units directly below are now given more than they have. Told, never
+/// refused.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UnitBudgetChanged {
+    pub org: Id,
+    pub unit: Id,
+    #[ts(type = "number")]
+    pub version: u64,
+    pub exceeded: Vec<Id>,
+}
+
+/// The answer to a unit's budget change held for the root key's presence: the handle, what the owner is told, and the
+/// units the change leaves given more than they have once it is signed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UnitBudgetHeld {
+    pub pending: String,
+    pub message: String,
+    pub exceeded: Vec<Id>,
 }
 
 /// The answer to a target change the root's key signed at once: the version that carries it.

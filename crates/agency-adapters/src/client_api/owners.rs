@@ -212,6 +212,14 @@ mod tests {
                     talks
                 ),
                 (
+                    "POST /api/orgs/{org}/units/{unit}/budget".to_owned(),
+                    "only the node's owner changes a unit's budget"
+                ),
+                (
+                    "POST /api/orgs/{org}/units/{unit}/budget/clear".to_owned(),
+                    "only the node's owner changes a unit's budget"
+                ),
+                (
                     "POST /api/orgs/{org}/units/{unit}/targets".to_owned(),
                     "only the node's owner changes a unit's target"
                 ),
