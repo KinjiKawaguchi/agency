@@ -66,6 +66,8 @@ pub struct Node {
     progress_github: Mutex<Option<crate::progress_github::KeptGithub>>,
     /// What was said in the log of explanations left out of the views of teams on other nodes (see `views::refresh`).
     left_out_said: crate::views::LeftOutSaid,
+    /// The held answers to messages that the node has not read back yet (see `agent_tools::talk_reply`).
+    held_answers: crate::agent_tools::HeldAnswers,
 }
 
 /// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
@@ -120,6 +122,7 @@ impl Node {
             funding_overview: Mutex::default(),
             progress_github: Mutex::default(),
             left_out_said: crate::views::LeftOutSaid::default(),
+            held_answers: crate::agent_tools::HeldAnswers::default(),
         };
         node.remember_own_origin()?;
         Ok(node)
@@ -334,6 +337,10 @@ impl Node {
 
     pub(crate) fn left_out_said(&self) -> &crate::views::LeftOutSaid {
         &self.left_out_said
+    }
+
+    pub(crate) fn held_answers(&self) -> &crate::agent_tools::HeldAnswers {
+        &self.held_answers
     }
 
     pub(crate) fn journal(&self) -> &dyn Journal {
