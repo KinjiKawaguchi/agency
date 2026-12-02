@@ -123,6 +123,9 @@ span.unit-fold { cursor: default; }
 .unit-dot.is-idle { border: 2px solid var(--ink-3); }
 .unit-dot.is-away { background: var(--idle); }
 .unit-dot.is-loading { background: var(--hover); }
+.unit-person-name { padding: 0; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.unit-person-name:hover { text-decoration: underline; }
+.unit-person-name[aria-current='true'] { font-weight: 700; }
 .unit-tag { flex: none; padding: 0 6px; border-radius: var(--radius-control); font-size: 11px; line-height: 1.7; background: var(--hover); color: var(--ink-2); }
 .unit-talk { flex: none; margin-right: 4px; font-size: 12px; color: var(--accent); }
 

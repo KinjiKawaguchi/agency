@@ -107,6 +107,7 @@ fn vectors_match_testdata() {
         "unitKeys": unit_keys_vectors(&key, &org),
         "weakKeys": weak_keys_vectors(),
         "fundingAccount": funding_account_vector(),
+        "orgWithTargets": org_with_targets(&key, &org_in_units(&key, &org_moved_to_units(&key, &org))),
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {

@@ -16,6 +16,6 @@ extension TeamSnapshot {
     public func read(by account: String) -> TeamSnapshot { copy(view: view, reader: account) }
 
     private func copy(view: TeamView, reader: String?) -> TeamSnapshot {
-        TeamSnapshot(view: view, viewer: viewer, mine: mine, waitingOnViewer: waitingOnViewer, relayedFor: relayedFor, agentParties: agentParties, source: source, reader: reader)
+        TeamSnapshot(view: view, viewer: viewer, mine: mine, waitingOnViewer: waitingOnViewer, relayedFor: relayedFor, agentParties: agentParties, personParties: personParties, source: source, reader: reader)
     }
 }

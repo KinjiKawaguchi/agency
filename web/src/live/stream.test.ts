@@ -120,6 +120,21 @@ describe('an activity stream', () => {
     }
   })
 
+  it('asks a team whose node refuses the viewer its activity (403) once, and says it cannot be read, not that it is late', async () => {
+    let calls = 0
+    const stream = new ActivityStream({ read: () => (++calls, Promise.reject(new ApiError('Not for answerers.', 403))), teams: [{ org: 'acme', team: 'app' }], now: () => T0 })
+    for (let round = 0; round < 8; round += 1) await stream.poll()
+    expect(calls).toBe(1)
+    expect(stream.current).toMatchObject({ failing: ['acme/app'], unreported: [], neverRead: ['acme/app'], pending: [] })
+  })
+
+  it('still asks a team that failed in another way, in every round', async () => {
+    let calls = 0
+    const stream = new ActivityStream({ read: () => (++calls, Promise.reject(new ApiError('The node is restarting.', 503))), teams: [{ org: 'acme', team: 'app' }], now: () => T0 })
+    for (let round = 0; round < 3; round += 1) await stream.poll()
+    expect(calls).toBe(3)
+  })
+
   it('says a team whose node does not report activity is not late, and asks it again only now and then', async () => {
     let calls = 0
     const stream = new ActivityStream({ read: () => (++calls, Promise.reject(new ApiError('The activity is not available.', 404))), teams: [{ org: 'acme', team: 'app' }], now: () => T0 })
