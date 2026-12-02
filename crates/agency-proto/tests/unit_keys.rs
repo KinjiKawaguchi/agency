@@ -492,3 +492,98 @@ fn no_change_a_units_key_may_make_uses_a_capability_the_version_before_did_not()
         assert_eq!(Capability::used_by(&next.body), before, "{name}");
     }
 }
+
+/// `base()` with a KPI, a unit `web` under `dev` that is no team and has a target, and a target on the team `app`:
+/// signed by the root key, which alone sets targets.
+fn with_targets() -> SignedOrg {
+    use agency_proto::outcome::KpiUnit;
+    use agency_proto::target::{Target, TargetValue};
+    use agency_proto::timestamp::Date;
+    let target = |value: &str| {
+        Target::new(
+            id("activation"),
+            TargetValue::parse(value).unwrap(),
+            Date::parse("2027-03-31").unwrap(),
+        )
+    };
+    let mut body = OrgDefinition::successor_of(&base(), AT.into());
+    body.kpis = vec![common::org_vectors::kpi(
+        "activation",
+        "Activation",
+        KpiUnit::Percent,
+    )];
+    body.units_mut().push(
+        OrgUnit::new(id("web"), "Web")
+            .with_parent(Some(id("dev")))
+            .with_targets(vec![target("40")]),
+    );
+    let app = body
+        .units_mut()
+        .iter()
+        .position(|one| one.id == id("app"))
+        .unwrap();
+    body.units_mut()[app].targets = vec![target("41.5")];
+    let signed = Signed::sign(Kind::Org, body, id("alice"), &root()).unwrap();
+    assert_eq!(verify_successor(&base(), &signed), Ok(Succession::Root));
+    signed
+}
+
+#[test]
+fn a_units_key_changes_no_target_and_removes_no_unit_that_has_one() {
+    let before = with_targets();
+    let at =
+        |body: &OrgDefinition, unit: &str| body.units().position(|one| one.id == id(unit)).unwrap();
+    let changes: [(&str, Edit); 4] = [
+        (
+            "a target's value on a unit that is no team",
+            Box::new(move |body| {
+                let web = at(body, "web");
+                body.units_mut()[web].targets[0].value =
+                    agency_proto::target::TargetValue::parse("45").unwrap();
+            }),
+        ),
+        (
+            "a unit that has a target removed",
+            Box::new(move |body| body.units_mut().retain(|one| one.id != id("web"))),
+        ),
+        (
+            "a target added to a unit below",
+            Box::new(move |body| {
+                let web = at(body, "web");
+                let targets = body.units_mut()[web].targets.clone();
+                body.units_mut().push(
+                    OrgUnit::new(id("ops"), "Ops")
+                        .with_parent(Some(id("dev")))
+                        .with_targets(targets),
+                );
+            }),
+        ),
+        (
+            "a team's target taken out",
+            Box::new(move |body| {
+                let app = at(body, "app");
+                body.units_mut()[app].targets.clear();
+            }),
+        ),
+    ];
+    // A team unit below is kept whole by the residual already; the others are the targets' own rule.
+    for (what, change) in changes {
+        let next = unit_signed(&before, |body| change(body));
+        let refusal = verify_successor(&before, &next).unwrap_err();
+        let expected = if what.starts_with("a team's") {
+            "changes only what is below"
+        } else {
+            "changes no target"
+        };
+        assert!(refusal.contains(expected), "{what}: {refusal}");
+    }
+    let relabeled = unit_signed(&before, |body| {
+        let web = at(body, "web");
+        body.units_mut()[web].label = "Web front".into();
+    });
+    assert_eq!(
+        verify_successor(&before, &relabeled),
+        Ok(Succession::Unit { unit: id("dev") }),
+        "a unit that has targets is still relabeled by the key, its targets as they were"
+    );
+}

@@ -275,6 +275,21 @@ fn residual(definition: &OrgDefinition, unit: &Id) -> OrgDefinition {
     kept
 }
 
+/// The targets of the units below `unit`, by unit: the root key alone sets them, so a unit's key keeps them as they
+/// were, and removes no unit that has one (the residual leaves the units below that are not teams free).
+fn targets_below(
+    definition: &OrgDefinition,
+    unit: &Id,
+) -> std::collections::BTreeMap<Id, Vec<crate::target::Target>> {
+    let inside = subtree(definition, unit);
+    definition
+        .units
+        .iter()
+        .filter(|one| &one.id != unit && inside.contains(&one.id) && !one.targets.is_empty())
+        .map(|one| (one.id.clone(), one.targets.clone()))
+        .collect()
+}
+
 /// The allowlist of a unit's key (agency#684): everything but the allowed parts below `unit` is as it was, the new
 /// heads below are of the subtree, and the subtree keeps within the delegation's quotas.
 fn check_subtree_change(
@@ -286,6 +301,11 @@ fn check_subtree_change(
     if residual(now, unit) != residual(next, unit) {
         return Err(format!(
             "a version signed by the key of unit {unit} changes only what is below that unit"
+        ));
+    }
+    if targets_below(now, unit) != targets_below(next, unit) {
+        return Err(format!(
+            "a version signed by the key of unit {unit} changes no target, and removes no unit that has one"
         ));
     }
     let inside = subtree(next, unit);

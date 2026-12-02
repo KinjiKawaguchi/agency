@@ -253,6 +253,7 @@ capabilities! {
     Tickets "tickets" Feature r#"A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it."#;
     UnitKeys "unitKeys" SignedField r#"A unit's own key: `root.delegations` (a unit, the account of the person who holds its key, the key, and quotas of units and agents) and `root.sequencer`, the key the root's node marks a unit-signed version with; the version a unit's key signs for the changes below its unit (`unit` and `sequence` beside its signature), see "A unit's own key" in protocol.md. The root's node sets a delegation or the sequencer key only when every node of the org lists it."#;
     UnitShape "unitShape" SignedField r#"The org definition written in units: `shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind` and `seats[].unit`, and the version that moves an org to it (see "Org definition" in protocol.md)."#;
+    UnitTargets "unitTargets" SignedField r#"`units[].targets`: a value that a KPI should reach by a date, set for a unit by the root key (see "A unit's targets" in protocol.md)."#;
     ViewUnchanged "viewUnchanged" Feature r#"A team's view read with a tag: the answer's `ETag`, and `304` with no body for a read whose `If-None-Match` is the tag of the answer (see "TeamView" in protocol.md). A reader sends the tag only to a node that lists it."#;
     WebPush "webPush" Feature r#"A browser's Web Push subscriptions, and the notices sent to them."#;
 }
@@ -280,6 +281,9 @@ impl Capability {
         }
         if !definition.kpis.is_empty() {
             used.insert(Capability::OrgKpis);
+        }
+        if definition.units.iter().any(|unit| !unit.targets.is_empty()) {
+            used.insert(Capability::UnitTargets);
         }
         let root = &definition.root;
         if root.sequencer.is_some() || !root.delegations.is_empty() {
@@ -413,6 +417,10 @@ mod tests {
         ("units[].plan.allocation.maintenance", Capability::UnitShape),
         ("units[].plan.allocation.newFeature", Capability::UnitShape),
         ("units[].plan.weeklyBudgetUsd", Capability::UnitShape),
+        ("units[].targets", Capability::UnitTargets),
+        ("units[].targets[].kpi", Capability::UnitTargets),
+        ("units[].targets[].value", Capability::UnitTargets),
+        ("units[].targets[].by", Capability::UnitTargets),
         ("agents", Capability::UnitShape),
         ("agents[].id", Capability::UnitShape),
         ("agents[].label", Capability::UnitShape),
@@ -682,6 +690,11 @@ mod tests {
             BTreeSet::from([Capability::OrgSeats]),
             "a member who took a seat needs the capability although `seats` is empty"
         );
+        assert!(
+            used("orgWithTargets").contains(&Capability::UnitTargets),
+            "a definition with a target needs every node to read targets"
+        );
+        assert!(!used("orgInUnits").contains(&Capability::UnitTargets));
         assert_eq!(
             used("orgWithOutcomes"),
             BTreeSet::from([

@@ -378,6 +378,39 @@ pub fn org_in_units(root: &AccountKey, moved: &SignedOrg) -> SignedOrg {
     signed
 }
 
+/// The version after `org_in_units` with two KPIs and targets: `app` (a team) aims activation at 41.5 percent by the
+/// end of March 2027, and `dev` (no team) aims revenue at 1200000 yen by the end of 2027. A value is a decimal text,
+/// so the canonical JSON has one form of it.
+pub fn org_with_targets(root: &AccountKey, in_units: &SignedOrg) -> serde_json::Value {
+    use agency_proto::target::{Target, TargetValue};
+    use agency_proto::timestamp::Date;
+    let target = |kpi: &str, value: &str, by: &str| {
+        Target::new(
+            id(kpi),
+            TargetValue::parse(value).unwrap(),
+            Date::parse(by).unwrap(),
+        )
+    };
+    let mut body = OrgDefinition::successor_of(in_units, AT.into());
+    let yen = KpiUnit::Money {
+        currency: Currency::parse("JPY").unwrap(),
+    };
+    let mut activation = kpi("activation", "Activation", KpiUnit::Percent);
+    activation.kind = KpiKind::Product;
+    body.kpis = vec![kpi("revenue", "Revenue", yen), activation];
+    for unit in body.units_mut() {
+        if unit.id == id("app") {
+            unit.targets = vec![target("activation", "41.5", "2027-03-31")];
+        }
+        if unit.id == id("dev") {
+            unit.targets = vec![target("revenue", "1200000", "2027-12-31")];
+        }
+    }
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(in_units, &signed).is_ok());
+    serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
+}
+
 /// Both, as vectors.
 pub fn org_units_vectors(
     root: &AccountKey,

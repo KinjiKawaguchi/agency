@@ -84,6 +84,11 @@ pub struct ChartUnit {
     /// Left out unless the team's runtime names a lead who is not the unit's head (or the unit names none).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime_lead: Option<ChartRuntimeLead>,
+    /// The unit's own targets as the signed definition states them, in its order; left out when it has none. A screen
+    /// shows the targets of the units above as a reference, by `parent`, never as this unit's own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<crate::target::Target>>", optional)]
+    pub targets: Vec<crate::target::Target>,
 }
 
 /// A person or an agent on the chart.
@@ -127,6 +132,11 @@ pub struct OrgChart {
     /// when there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub head: Option<Id>,
+    /// The KPIs that a unit's target names, in the definition's order, so that a screen says a target in its KPI's
+    /// words and unit; left out when no unit has a target. The KPIs' numbers are not here: they are the owner's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<crate::outcome::Kpi>>", optional)]
+    pub kpis: Vec<crate::outcome::Kpi>,
     /// Every unit, a parent before the units in it.
     pub units: Vec<ChartUnit>,
     /// Every person and agent drawn: not a seat, an external party or a node account.
@@ -160,6 +170,7 @@ impl OrgChart {
                 ));
             }
         }
+        self.check_targets()?;
         let mut member_at = std::collections::HashMap::new();
         for member in &self.members {
             if member_at.insert(&member.id, member).is_some() {
@@ -305,6 +316,41 @@ impl OrgChart {
     }
 }
 
+impl OrgChart {
+    /// Each target names a KPI of `kpis` once in its unit, and `kpis` lists those and no other, each once.
+    fn check_targets(&self) -> Result<(), String> {
+        let mut named = std::collections::HashSet::new();
+        for unit in &self.units {
+            let mut in_unit = std::collections::HashSet::new();
+            for target in &unit.targets {
+                if !self.kpis.iter().any(|kpi| kpi.id == target.kpi) {
+                    return Err(format!(
+                        "unit {} has a target for {}, which the chart does not list",
+                        unit.id, target.kpi
+                    ));
+                }
+                if !in_unit.insert(&target.kpi) {
+                    return Err(format!(
+                        "unit {} has two targets for {}",
+                        unit.id, target.kpi
+                    ));
+                }
+                named.insert(&target.kpi);
+            }
+        }
+        let mut listed = std::collections::HashSet::new();
+        for kpi in &self.kpis {
+            if !listed.insert(&kpi.id) || !named.contains(&kpi.id) {
+                return Err(format!(
+                    "KPI {} is listed twice, or names no unit's target",
+                    kpi.id
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -317,6 +363,60 @@ mod tests {
 
     fn id(raw: &str) -> Id {
         Id::parse(raw).unwrap()
+    }
+
+    /// The sample with the KPI `activation`, and a target for it on the unit `app`.
+    fn with_a_target() -> OrgChart {
+        let mut chart = sample();
+        chart.kpis = vec![serde_json::from_value(serde_json::json!(
+            { "id": "activation", "label": "Activation", "kind": "product", "unit": "percent", "goodWhen": "higher" }
+        ))
+        .unwrap()];
+        let app = chart
+            .units
+            .iter()
+            .position(|one| one.id == id("app"))
+            .unwrap();
+        chart.units[app].targets = vec![serde_json::from_value(serde_json::json!(
+            { "kpi": "activation", "value": "41.5", "by": "2027-03-31" }
+        ))
+        .unwrap()];
+        chart
+    }
+
+    #[test]
+    fn a_chart_lists_the_kpis_its_targets_name_and_no_other() {
+        assert_eq!(with_a_target().check(), Ok(()));
+        let broke = |edit: &dyn Fn(&mut OrgChart)| {
+            let mut chart = with_a_target();
+            edit(&mut chart);
+            chart.check().unwrap_err()
+        };
+        assert!(broke(&|c| c.kpis.clear()).contains("which the chart does not list"));
+        assert!(
+            broke(&|c| {
+                let app = c.units.iter().position(|one| one.id == id("app")).unwrap();
+                c.units[app].targets.clear()
+            })
+            .contains("names no unit's target"),
+            "a KPI listed that no target names"
+        );
+        assert!(broke(&|c| {
+            let twice = c.kpis[0].clone();
+            c.kpis.push(twice)
+        })
+        .contains("listed twice"));
+        assert!(broke(&|c| {
+            let app = c.units.iter().position(|one| one.id == id("app")).unwrap();
+            let again = c.units[app].targets[0].clone();
+            c.units[app].targets.push(again)
+        })
+        .contains("two targets for activation"));
+        let served = serde_json::to_value(sample()).unwrap();
+        assert!(
+            served.get("kpis").is_none(),
+            "left out when no unit has a target"
+        );
     }
 
     #[test]

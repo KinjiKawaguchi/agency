@@ -33,6 +33,18 @@ pub async fn org_chart(node: &Node, org: &Id) -> Result<OrgChart> {
             .head()
             .filter(|head| members.iter().any(|one| &one.id == *head))
             .cloned(),
+        kpis: body
+            .kpis
+            .iter()
+            .filter(|kpi| {
+                units.iter().any(|unit| {
+                    body.targets_of(&unit.id)
+                        .iter()
+                        .any(|one| one.kpi == kpi.id)
+                })
+            })
+            .cloned()
+            .collect(),
         units: units_of(body, &units, &members, &views),
         members,
     };
@@ -230,6 +242,7 @@ fn units_of(
                 agents: holds[at].1,
             },
             waiting: waiting[at],
+            targets: body.targets_of(&unit.id).to_vec(),
             runtime_lead: unit
                 .team
                 .as_ref()

@@ -52,6 +52,7 @@
     "tickets",
     "unitKeys",
     "unitShape",
+    "unitTargets",
     "viewUnchanged",
     "webPush"
   ]

@@ -280,3 +280,48 @@ async fn an_account_that_only_hosts_teams_is_no_one_on_the_chart() {
     assert_eq!(names, ["alice"], "the node account is not drawn");
     assert_eq!(chart.units[0].holds.people, 1, "and is not counted");
 }
+
+#[tokio::test]
+async fn a_unit_s_targets_are_on_the_chart_with_the_kpis_they_name_and_no_other() {
+    let (alice, _) = alice().await;
+    orgs::amend(&alice.node, &id("acme"), |definition| {
+        definition.kpis = serde_json::from_value(json!([
+            { "id": "revenue", "label": "Revenue", "kind": "business", "unit": "money", "currency": "JPY", "goodWhen": "higher" },
+            { "id": "churn", "label": "Churn", "kind": "business", "unit": "percent", "goodWhen": "lower" },
+            { "id": "activation", "label": "Activation", "kind": "product", "unit": "percent", "goodWhen": "higher" },
+        ]))
+        .unwrap();
+        Ok(())
+    })
+    .unwrap();
+    put_org_in_units(
+        &alice,
+        json!([
+            { "id": "product", "label": "Product", "head": "alice",
+              "targets": [{ "kpi": "revenue", "value": "1200000", "by": "2027-12-31" }] },
+            { "id": "app", "label": "App", "parent": "product", "team": { "node": alice.url() },
+              "targets": [{ "kpi": "activation", "value": "41.5", "by": "2027-03-31" }] },
+        ]),
+        json!([]),
+        &[("alice", "product")],
+        "product",
+    );
+    let chart = read_chart(&alice).await;
+    let unit = |name: &str| chart.units.iter().find(|one| one.id == id(name)).unwrap();
+    let said = |name: &str| serde_json::to_value(&unit(name).targets).unwrap();
+    assert_eq!(
+        said("product"),
+        json!([{ "kpi": "revenue", "value": "1200000", "by": "2027-12-31" }])
+    );
+    assert_eq!(
+        said("app"),
+        json!([{ "kpi": "activation", "value": "41.5", "by": "2027-03-31" }]),
+        "a unit's own, never the one above it"
+    );
+    let kpis: Vec<_> = chart.kpis.iter().map(|kpi| kpi.id.as_str()).collect();
+    assert_eq!(
+        kpis,
+        ["revenue", "activation"],
+        "the KPIs targets name, in the definition's order, and not churn, which none names"
+    );
+}
