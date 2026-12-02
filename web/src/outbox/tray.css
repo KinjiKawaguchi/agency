@@ -9,7 +9,7 @@
   padding: 10px 12px;
   background: var(--panel);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
 }
 
 .tray-head {

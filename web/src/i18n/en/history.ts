@@ -1,8 +1,6 @@
 // The change history screen.
 
 export const history = {
-  title: 'History',
-  lead: 'Every version of the org the node keeps, oldest first: when the root signed it, what its signature showed, and what it changed. It is read-only, and the signature is the node’s verdict, not this page’s.',
   org: 'Organization',
   noOrgs: 'You are in no organization.',
   loading: 'Asking the node…',

@@ -89,7 +89,7 @@
   margin-left: 8px;
   padding: 1px 6px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   font-size: 0.72rem;
   font-family: var(--font);
 }
