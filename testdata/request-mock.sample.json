@@ -1,0 +1,54 @@
+{
+  "id": "r-20261202-140000-e5f6",
+  "kind": "proposal",
+  "title": "Pick the layout of the sign-in screen",
+  "context": "Decide which layout the sign-in screen of the web client uses.\nThe screen is being rebuilt for passkeys.",
+  "from": "design",
+  "to": "owner",
+  "createdAt": "2026-12-02T14:00:00Z",
+  "blocks": [],
+  "options": [
+    {
+      "key": "a",
+      "text": "Layout A: email first",
+      "isRecommended": false,
+      "detail": "The fields people know; a passkey is offered after the email"
+    },
+    {
+      "key": "b",
+      "text": "Layout B: passkey first",
+      "isRecommended": true,
+      "detail": "One tap for people with a passkey; the email is below it"
+    }
+  ],
+  "answerWith": {
+    "kind": "answer",
+    "target": "r-20261202-140000-e5f6"
+  },
+  "explanation": {
+    "summary": "Decide which layout the sign-in screen of the web client uses.",
+    "background": {
+      "about": "The screen is being rebuilt for passkeys.",
+      "whyNow": "The rebuild starts this week, and the layout decides the order of the work.",
+      "ifNobodyDecides": "Layout A is kept, since it is the one there is."
+    },
+    "parts": [
+      {
+        "type": "mock",
+        "title": "Layout A: email first",
+        "html": "<!doctype html>\n<html><head><meta charset=\"utf-8\"><style>\nbody { font: 14px system-ui, sans-serif; margin: 0; padding: 24px; background: #f6f7f9; }\n.card { max-width: 320px; margin: 0 auto; padding: 20px; background: #fff; border-radius: 12px; }\n.field { border: 1px solid #c9ced6; border-radius: 8px; padding: 10px; margin: 8px 0; color: #6b7280; }\nbutton { width: 100%; padding: 10px; border: 0; border-radius: 8px; background: #2f6fed; color: #fff; }\n.or { text-align: center; color: #6b7280; }\n</style></head><body>\n<div class=\"card\">\n  <img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\" alt=\"\" width=\"32\" height=\"32\">\n  <svg width=\"120\" height=\"16\"><rect width=\"120\" height=\"16\" rx=\"4\" fill=\"#d9dee7\"/></svg>\n  <div class=\"field\">Email</div>\n  <div class=\"field\">Password</div>\n  <button>Sign in</button>\n</div>\n</body></html>\n",
+        "fallback": "A card with the email field, the password field, then a blue Sign in button."
+      },
+      {
+        "type": "mock",
+        "title": "Layout B: passkey first",
+        "html": "<!doctype html>\n<html><head><meta charset=\"utf-8\"><style>\nbody { font: 14px system-ui, sans-serif; margin: 0; padding: 24px; background: #f6f7f9; }\n.card { max-width: 320px; margin: 0 auto; padding: 20px; background: #fff; border-radius: 12px; }\n.field { border: 1px solid #c9ced6; border-radius: 8px; padding: 10px; margin: 8px 0; color: #6b7280; }\nbutton { width: 100%; padding: 10px; border: 0; border-radius: 8px; background: #2f6fed; color: #fff; }\n.or { text-align: center; color: #6b7280; }\n</style></head><body>\n<div class=\"card\">\n  <img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\" alt=\"\" width=\"32\" height=\"32\">\n  <svg width=\"120\" height=\"16\"><rect width=\"120\" height=\"16\" rx=\"4\" fill=\"#d9dee7\"/></svg>\n  <button>Continue with a passkey</button>\n  <p class=\"or\">or</p>\n  <div class=\"field\">Email</div>\n</div>\n</body></html>\n",
+        "fallback": "A card with a blue Continue with a passkey button, the word or, then the email field."
+      },
+      {
+        "type": "caution",
+        "text": "The mocks show the layout only: the colors are not the app's."
+      }
+    ]
+  }
+}

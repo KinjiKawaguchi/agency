@@ -25,7 +25,7 @@
   margin: 0.9em 0;
   padding: 12px 14px;
   overflow-x: auto;
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
   background: var(--raised);
 }
 

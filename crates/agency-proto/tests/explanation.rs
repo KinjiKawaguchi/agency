@@ -1,5 +1,6 @@
 //! The typed explanation of a request (agency#1181): its shape, its limits, and what a reader does with a part it
-//! does not know. The shared sample (`testdata/teamview.sample.json`) carries a request with every part.
+//! does not know. The shared samples carry every part: `testdata/request-explanation.sample.json` all but `mock`, and
+//! `testdata/request-mock.sample.json` two mocks.
 use agency_proto::about::Capability;
 use agency_proto::explanation::{limits, Explanation, Part};
 use agency_proto::view::{Request, TeamView};
@@ -7,6 +8,8 @@ use serde_json::{json, Value};
 
 const SAMPLE: &str = include_str!("../../../testdata/request-explanation.sample.json");
 const VIEW: &str = include_str!("../../../testdata/teamview.sample.json");
+/// A request with two `mock` parts, apart from the shared sample so that a client learns the type when it draws it.
+const MOCK_SAMPLE: &str = include_str!("../../../testdata/request-mock.sample.json");
 
 fn sample_request() -> Request {
     serde_json::from_str(SAMPLE).unwrap()
@@ -40,12 +43,18 @@ fn refused(explanation: &Explanation) -> String {
 }
 
 #[test]
-fn the_sample_has_every_part_and_fits_the_limits() {
+fn the_samples_have_every_part_and_fit_the_limits() {
     let explanation = sample_explanation();
     assert_eq!(explanation.check_limits(), Ok(()));
+    let mocks: Request = serde_json::from_str(MOCK_SAMPLE).unwrap();
+    let mocks = mocks
+        .explanation
+        .expect("the mock sample has an explanation");
+    assert_eq!(mocks.check_limits(), Ok(()));
     let mut kinds: Vec<&str> = explanation
         .parts
         .iter()
+        .chain(&mocks.parts)
         .map(|part| match part {
             Part::Text { .. } => "text",
             Part::Delta { .. } => "delta",
@@ -54,21 +63,14 @@ fn the_sample_has_every_part_and_fits_the_limits() {
             Part::Checklist { .. } => "checklist",
             Part::Caution { .. } => "caution",
             Part::Source { .. } => "source",
+            Part::Mock { .. } => "mock",
         })
         .collect();
     kinds.sort_unstable();
-    assert_eq!(
-        kinds,
-        [
-            "bars",
-            "caution",
-            "checklist",
-            "delta",
-            "source",
-            "table",
-            "text"
-        ]
-    );
+    kinds.dedup();
+    let mut every = agency_proto::explanation::PART_TYPES.to_vec();
+    every.sort_unstable();
+    assert_eq!(kinds, every);
 }
 
 #[test]
