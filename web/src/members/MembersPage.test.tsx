@@ -18,9 +18,9 @@ describe('the owner’s members page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeInTheDocument()
     const members = await section('Members')
     expect(members.getByText('ALICE')).toBeInTheDocument()
-    // Alice's three devices, with the kind of key each holds (a browser's key is P-256).
-    expect(members.getAllByText(/^Laptop, phone or app key, added /).length).toBeGreaterThan(0)
-    expect(members.getByText(/^iPad, browser key, added /)).toBeInTheDocument()
+    // Alice's three devices, with the kind of key each holds (a browser's key is Ed25519, an app's P-256).
+    expect(members.getAllByText(/^Laptop, browser or CLI key, added /).length).toBeGreaterThan(0)
+    expect(members.getByText(/^iPad, phone or app key, added /)).toBeInTheDocument()
     expect(members.getAllByText('No device yet.')).toHaveLength(1)
     const seats = await section('Open seats')
     expect(seats.getByText('Ask about:', { exact: false })).toBeInTheDocument()
