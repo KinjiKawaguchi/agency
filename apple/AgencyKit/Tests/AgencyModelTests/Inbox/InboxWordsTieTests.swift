@@ -60,6 +60,7 @@ struct InboxWordsTieTests {
             ("decided.retryingAt", ["5 分後"], Ja.Talk.Kept.retrying(nextInSeconds: 300)), ("decided.retryingNow", [], Ja.Talk.Kept.retrying(nextInSeconds: 0)),
             ("explanation.background", [], I.explanationBackground), ("explanation.about", [], I.explanationAbout), ("explanation.whyNow", [], I.explanationWhyNow),
             ("explanation.ifNobodyDecides", [], I.explanationIfNobodyDecides), ("explanation.terms", [], I.explanationTerms), ("explanation.caution", ["Lead"], I.explanationCaution(author: "Lead")),
+            ("explanation.mock", ["Lead"], I.explanationMock(author: "Lead")),
             ("explanation.recommended", [], I.explanationRecommended), ("explanation.effectBetter", [], I.explanationEffectBetter), ("explanation.effectWorse", [], I.explanationEffectWorse),
             ("explanation.done", [], I.explanationDone), ("explanation.todo", [], I.explanationTodo), ("explanation.changed", [], I.explanationChanged), ("explanation.changedRead", [], I.explanationChangedRead),
             ("settings.title", [], I.confirmRow), ("settings.on", [], I.confirmShown), ("settings.off", [], I.confirmHidden), ("settings.label", [], Ja.Settings.confirmSwitch),
@@ -74,7 +75,7 @@ struct InboxWordsTieTests {
         "card.posts", "card.newReplies", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "applied.matching", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title",
         "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "decided.failedNote", "thread.writing", "thread.chose", "thread.readDocument",
         "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
-        "explanation.mock", "explanation.mockDrawing", "explanation.mockNotDrawn",
+        "explanation.mockDrawing", "explanation.mockNotDrawn",
     ]
 
     @Test("each word of the list is the web's, read from the web's file")
