@@ -101,6 +101,16 @@ struct UnitMembersTests {
         #expect(!list[1].isCopy && list[1].sitsIn == nil)
     }
 
+    @Test("a unit that is called org keeps its own members, and the members in no unit stay in the org's place")
+    func unitNamedOrg() {
+        let chart = orgChart(units: [unit("org", head: "lead-o")], members: [member("lead-o", "agent", unit: "org"), member("bee", "agent", unit: "org"), member("loose", "person", unit: nil)])
+        let inUnit = UnitMembers.members(of: chart.units[0], in: chart, states: [:], talkAgent: { _ in nil })
+        #expect(inUnit.map(\.member.id) == ["lead-o", "bee"], "the member of no unit is not in the unit called org")
+        let ofOrg = UnitMembers.members(ofOrgIn: chart, states: [:], talkAgent: { _ in nil })
+        #expect(ofOrg.map(\.member.id) == ["loose"], "and the unit's members are not in the org's place")
+        #expect(Set(inUnit.map(\.id)).isDisjoint(with: Set(ofOrg.map(\.id))))
+    }
+
     @Test("an agent's state is the one its team's view gives for the participant the node names as the agent")
     func agentStates() {
         let list = members([member("lead", "agent"), member("swe", "agent"), member("qa", "agent")], states: linkedStates)

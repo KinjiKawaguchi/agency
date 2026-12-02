@@ -25,8 +25,9 @@ public struct UnitMember: Equatable, Sendable, Identifiable {
 
 /// The people and agents under a unit, and under the org itself: the place's head first (sitting there or not), then whoever sits there in the order the chart gave.
 public enum UnitMembers {
-    /// The place that is the org's own, for the people the org put in no unit and the org's head.
-    public static let orgPlace = "org"
+    /// The place that is the org's own, for the people the org put in no unit and the org's head. It is no unit's id (the web's `ORG` is the same empty id), so a unit
+    /// called `org` is a unit like any other.
+    public static let orgPlace = ""
 
     /// The people and agents of one unit.
     /// - Parameters:
