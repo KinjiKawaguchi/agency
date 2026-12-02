@@ -184,3 +184,68 @@ async fn a_team_that_already_has_the_plan_is_left_and_named_and_all_of_them_is_a
     .unwrap_err();
     assert_eq!(again.kind, ErrorKind::Conflict);
 }
+
+/// The aims of a team's plan are changed with `kpis::aim`, not with a plan: a batch that sets a new plan for a team that
+/// has an aim keeps the aim, and the same plans again are not a change (no version is signed for them).
+#[tokio::test]
+async fn a_batch_keeps_the_aims_of_a_team_and_the_same_batch_again_is_a_conflict() {
+    use agency_core::kpis;
+    use agency_proto::outcome::{Currency, GoodWhen, Kpi, KpiKind, KpiUnit};
+    let alice = with_five_teams().await;
+    let org = id("acme");
+    kpis::add(
+        &alice.node,
+        &org,
+        Kpi {
+            id: id("revenue"),
+            label: "Revenue".into(),
+            kind: KpiKind::Business,
+            unit: KpiUnit::Money {
+                currency: Currency::parse("JPY").unwrap(),
+            },
+            good_when: GoodWhen::Higher,
+        },
+    )
+    .unwrap();
+    plan_team(&alice.node, &org, &id("app"), Some(plan(30, 50))).unwrap();
+    kpis::aim(
+        &alice.node,
+        &org,
+        &id("app"),
+        "app#1".into(),
+        &id("revenue"),
+    )
+    .unwrap();
+    let aims = plan_of(&alice, "app").unwrap().aims;
+    assert_eq!(aims.len(), 1, "the team has an aim");
+
+    let batch = || {
+        vec![
+            (id("app"), Some(plan(40, 70))),
+            (id("web"), Some(plan(20, 60))),
+        ]
+    };
+    let (_, set) = plan_teams(&alice.node, &org, batch()).unwrap();
+    assert_eq!(set.changed, vec![id("app"), id("web")]);
+    let app = plan_of(&alice, "app").unwrap();
+    assert_eq!(
+        (app.allocation.new_feature, app.weekly_budget_usd),
+        (40, 70),
+        "the new plan is set"
+    );
+    assert_eq!(app.aims, aims, "and the aim of the team is kept");
+
+    let before = alice.node.store().load_org(&org).unwrap().body.version;
+    let again = plan_teams(&alice.node, &org, batch()).unwrap_err();
+    assert_eq!(
+        again.kind,
+        ErrorKind::Conflict,
+        "the same plans are no change, aims or not"
+    );
+    assert_eq!(
+        alice.node.store().load_org(&org).unwrap().body.version,
+        before,
+        "and sign no version"
+    );
+    assert_eq!(plan_of(&alice, "app").unwrap().aims, aims);
+}
