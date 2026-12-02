@@ -476,14 +476,14 @@ async fn a_slow_github_does_not_hold_the_review_and_what_it_was_reading_is_there
     );
     configure(&alice);
     read_github(&alice);
-    // GitHub takes longer than the 8 seconds the review waits for what is not kept yet, and shorter than the 20 that the
-    // team's own numbers are waited for.
-    alice.delivery.0.lock().unwrap().delay = std::time::Duration::from_secs(10);
+    // The issues, the requests and the releases of the repository, and the distance of the release, take longer than
+    // the 8 seconds the review waits for what is not kept yet.
+    alice.delivery.0.lock().unwrap().repo_delay = std::time::Duration::from_secs(12);
 
     let began = std::time::Instant::now();
     let early = progress(&alice).await;
     assert!(
-        began.elapsed() < std::time::Duration::from_secs(14),
+        began.elapsed() < std::time::Duration::from_secs(11),
         "the review did not wait for every read of GitHub: {:?}",
         began.elapsed()
     );
@@ -496,8 +496,7 @@ async fn a_slow_github_does_not_hold_the_review_and_what_it_was_reading_is_there
     );
 
     // The reads went on: the next review has them at once.
-    tokio::time::sleep(std::time::Duration::from_secs(4)).await;
-    alice.delivery.0.lock().unwrap().delay = std::time::Duration::from_secs(0);
+    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
     let again = std::time::Instant::now();
     let later = progress(&alice).await;
     assert!(

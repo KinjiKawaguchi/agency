@@ -25,6 +25,8 @@ pub struct MemoryDeliveryState {
     pub behind: HashMap<String, Result<Behind, String>>,
     /// The label of the owner's requests each repository read was asked with.
     pub labels_asked: Vec<String>,
+    /// How long a read of a repository besides its pull requests, or of a distance from a tag, takes.
+    pub repo_delay: std::time::Duration,
     /// The tag of each read of a distance from the default branch.
     pub behind_asked: Vec<String>,
 }
@@ -77,7 +79,7 @@ impl DeliverySource for MemoryDelivery {
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             state.labels_asked.push(request_label.to_owned());
-            state.delay
+            state.repo_delay
         };
         if !delay.is_zero() {
             tokio::time::sleep(delay).await;
@@ -101,7 +103,7 @@ impl DeliverySource for MemoryDelivery {
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             state.behind_asked.push(tag.to_owned());
-            state.delay
+            state.repo_delay
         };
         if !delay.is_zero() {
             tokio::time::sleep(delay).await;

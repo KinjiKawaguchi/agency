@@ -650,7 +650,8 @@ mod tests {
     #[tokio::test]
     async fn a_question_that_finds_nothing_kept_waits_only_as_long_as_it_is_given_and_the_read_goes_on(
     ) {
-        let (delivery, memory) = cached(minute(), minute(), Duration::from_millis(200));
+        let (delivery, memory) = cached(minute(), minute(), Duration::ZERO);
+        memory.0.lock().unwrap().repo_delay = Duration::from_millis(200);
         with_repo(&memory, "acme/app");
         let repos = source(None, &["acme/app"]);
         let since = at("2026-11-10T00:00:00Z");
@@ -694,7 +695,7 @@ mod tests {
             .await
             .unwrap();
         tokio::time::sleep(Duration::from_millis(30)).await;
-        memory.0.lock().unwrap().delay = Duration::from_millis(200);
+        memory.0.lock().unwrap().repo_delay = Duration::from_millis(200);
         let started = Instant::now();
         let old = delivery
             .repo_facts_within(&repos, since, "owner-request", Duration::from_millis(20))
