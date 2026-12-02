@@ -188,6 +188,25 @@ keys that sign decisions. Each origin has its own key and atomic file under
 data. Neither the account nor token appears as plaintext in that file. Cloud
 backup and device transfer remain disabled.
 
+New credential keys require an unlocked device (`setUnlockedDeviceRequired(true)`)
+for encryption and decryption, without a separate biometric prompt on each use.
+Temporary key unavailability refuses reads and writes without deleting the file
+or replacing the key; the credential store can reuse them after unlock. Explicit
+disconnect still removes both. This protects Keystore operations, not credentials
+already decrypted in process memory or requests already in flight. Existing keys
+retain their creation policy; disconnect and sign in again to replace one.
+
+Android 12–14 have [platform caveats for this key policy](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec.Builder#setUnlockedDeviceRequired(boolean)):
+creation can fail without a secure screen lock, removing that lock can delete the
+key, and some biometric unlocks do not make it usable again. Use the screen-lock
+credential to unlock in that case. The app refuses unavailable or lost keys; it
+does not downgrade the policy or silently replace a key for an encrypted file.
+These platform bugs are fixed in Android 15. Device checks must cover locking,
+credential unlock, biometric unlock and screen-lock removal on supported versions.
+JVM tests check the builder policy and simulate unavailable keys through the key
+port while exercising the real encrypted store and admission lifecycle; they do
+not establish Android Keystore enforcement on hardware.
+
 A missing key, altered ciphertext, unsupported format or failed durable write
 refuses the credential. Reading never creates a key. Disconnect removes both the
 file and key, preserving other origins. A cancellation or replacement invalidates

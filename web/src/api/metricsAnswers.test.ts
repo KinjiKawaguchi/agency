@@ -1,5 +1,5 @@
 import sample from '../../../testdata/metrics.sample.json' with { type: 'json' }
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 import { readMetrics } from './metricsAnswers'
 
 const buckets = (at: Record<number, number>): number[] => Array.from({ length: 15 }, (_, index) => at[index] ?? 0)

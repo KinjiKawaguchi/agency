@@ -3,7 +3,7 @@
 // whole answer, so that a screen never draws a person it cannot name. The node never sends an address or a key; nothing here reads one.
 import { printable } from '../shared/printable'
 import type { KeyKind, MemberDevice, OrgMember, OrgMembers, OrgNodeAccount, OrgParty, RootChangeRef } from './clientApi'
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 
 type Raw = Record<string, unknown>
 

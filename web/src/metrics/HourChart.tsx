@@ -92,7 +92,7 @@ export function HourChart({ title, points, budgetMs, isExact }: HourChartProps) 
       {isExact || budgetMs === undefined ? null : <p className="mt-note muted">{text.budgetNote}</p>}
       <details className="ev-details">
         <summary>{text.show}</summary>
-        <div className="ev-table-wrap">
+        <div className="ev-table-wrap pane-scroll">
           <table>
             <caption className="sr-only">{text.caption(title)}</caption>
             <thead>

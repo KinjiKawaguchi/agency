@@ -17,4 +17,5 @@ export type TabViews = Partial<Record<UnitTab, LazyExoticComponent<ComponentType
  */
 export const TAB_VIEWS: TabViews = {
   tasks: lazy(() => import('./tasks/TasksTab')),
+  results: lazy(() => import('./results/ResultsTab')),
 }

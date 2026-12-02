@@ -1,5 +1,4 @@
 import type { Metrics } from '../metricsApi'
-import { readMetrics } from '../metricsAnswers'
 import { at } from '../routes'
 import { checked, type Transport } from './transport'
 
@@ -8,6 +7,10 @@ export interface MetricsCalls {
   metrics: (days: number, hourBuckets?: boolean) => Promise<Metrics>
 }
 
+// The readers of a screen that loads on demand are fetched with it, not with the script every page loads: nothing reads an answer before the screen is asked for.
 export const metricsCalls = ({ get }: Transport): MetricsCalls => ({
-  metrics: (days, hourBuckets = false) => get<unknown>(at('GET /api/metrics', {}, { days, hourBuckets: hourBuckets ? 1 : undefined })).then(checked(readMetrics)),
+  metrics: async (days, hourBuckets = false) => {
+    const raw = await get<unknown>(at('GET /api/metrics', {}, { days, hourBuckets: hourBuckets ? 1 : undefined }))
+    return checked((await import('../metricsAnswers')).readMetrics)(raw)
+  },
 })
