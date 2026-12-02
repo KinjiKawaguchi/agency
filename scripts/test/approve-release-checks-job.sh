@@ -51,7 +51,7 @@ run() {
   : > "$work/log"
   : > "$work/log.posts"
   status=0
-  output="$(env PATH="$work/bin:$PATH" FAKE_LOG="$work/log" FAKE_DIR="$work" GH_TOKEN=x GH_REPO=o/r RUN_ID=11 BRANCH="$1" SHA="$2" "${@:3}" bash -eo pipefail "$work/job.sh" 2>&1)" || status=$?
+  output="$(env PATH="$work/bin:$PATH" FAKE_LOG="$work/log" FAKE_DIR="$work" GH_TOKEN=x GH_REPO=o/r RUN_ID=11 BRANCH="$1" SHA="$2" EVENT_CONCLUSION=action_required EVENT_EVENT=pull_request EVENT_REPOSITORY=o/r "${@:3}" bash -eo pipefail "$work/job.sh" 2>&1)" || status=$?
 }
 approved() { wc -l < "$work/log.posts" | tr -d ' '; }
 # the_run <status> <conclusion|null> [name [event [commit [repository [path]]]]]: what the API answers for the run 11.
@@ -65,6 +65,10 @@ the_run() {
 the_run completed action_required
 run "$node" "sha-$node"
 { [ "$status" -eq 0 ] && [ "$(approved)" -eq 1 ] && grep -q "actions/runs/11/approve" "$work/log"; } || fail "the held run of the newest commit is approved: $status $output $(cat "$work/log")"
+# What the event says about the run is printed and decides nothing: the run is decided from the API's answer.
+grep -q "as the event says: conclusion 'action_required', event 'pull_request', repository 'o/r'" <<<"$output" || fail "the event's words are not printed: $output"
+run "$node" "sha-$node" EVENT_CONCLUSION=success EVENT_EVENT=push EVENT_REPOSITORY=fork/r
+{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 1 ]; } || fail "the event's own words stop the approval of a run the API says is held: $status $output"
 for branch in release-please--branches--main release-please--branches--main--components--desktop release-please--branches--main--components--apple; do
   the_run completed action_required ci pull_request "sha-$branch"
   run "$branch" "sha-$branch"
