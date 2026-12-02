@@ -1,6 +1,5 @@
 import type { BudgetPart, BudgetStatus } from '../api/clientApi'
 import { useI18n } from '../i18n'
-import '../i18n/areas/org'
 import '../i18n/areas/evaluation'
 
 /**

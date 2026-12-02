@@ -149,7 +149,7 @@ function Header({ conversation, org, team }: { conversation: ConversationAnswer;
           <span>{t.talk.team(conversation.teamLabel)}</span>
         </span>
       </div>
-      <Link className="btn quiet" to="/org" search={{ org, team }}>{t.talk.seeInOrg}</Link>
+      <Link className="btn quiet" to="/org/{-$org}/{-$unit}" params={{ org, unit: team }}>{t.talk.seeInOrg}</Link>
     </header>
   )
 }

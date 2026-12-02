@@ -128,3 +128,4 @@ span.unit-fold { cursor: default; }
 
 /* Wide, the list is beside the page, so the page needs no way back to it. */
 @media (min-width: 720px) { .unit-back { display: none; } }
+.units-org { margin: 0 0 12px; max-width: 100%; }

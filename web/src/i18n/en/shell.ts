@@ -22,7 +22,7 @@ export const nav = {
   desk: 'Decisions',
   overview: 'Overview',
   people: 'Participants and work',
-  org: 'Org chart',
+  org: 'Units',
   organization: 'Organization',
   section: (group: string) => `${group} pages`,
   costs: 'Costs',
@@ -64,5 +64,5 @@ export const loading = {
   retryIn: (seconds: number) => `Trying again in ${seconds} s.`,
   retrying: 'Trying again…',
   tryAgain: 'Try again',
-  what: { overview: 'the overview', orgChart: 'the org chart', people: 'participants and work' },
+  what: { overview: 'the overview', people: 'participants and work' },
 } as const

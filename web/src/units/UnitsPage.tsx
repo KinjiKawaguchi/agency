@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Navigate, useNavigate } from '@tanstack/react-router'
 import { useApi } from '../api/context'
-import { meQuery, orgChartQuery } from '../api/queries'
+import { aboutQuery, meQuery, orgChartQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Region } from '../shared/Region'
 import { Loading, Skeleton } from '../shared/Skeleton'
@@ -23,6 +23,8 @@ interface Props {
   unit: string | undefined
   /** The tab the address names, if any. */
   tab: unknown
+  /** The unit an old address named in its search (`?unit=` or `?team=`) without naming the org: it is opened in the account's first org. */
+  legacyUnit?: string | undefined
 }
 
 /** The shape of the tree while it is read: only the count is a value, so only it is a bar; the rows are bars of the real shape, a level apart. */
@@ -62,7 +64,7 @@ function UnitsOfOrg({ org, unit, tab }: { org: string; unit: string | undefined;
     <div className="units-split" data-open={unit === undefined ? undefined : ''}>
       <div className="units-list">
         <p className="units-count">{t.orgUnits.count(chart.units.length, chart.members.length)}</p>
-        <UnitTree org={org} chart={chart} agentStates={agentStates} selected={unit} onSelect={(next) => void navigate({ to: '/units/{-$unit}', params: { unit: next }, search: { org, tab } })} />
+        <UnitTree org={org} chart={chart} agentStates={agentStates} selected={unit} onSelect={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: next }, search: { tab } })} />
       </div>
       <div className="units-detail">
         {unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} />}
@@ -71,25 +73,56 @@ function UnitsOfOrg({ org, unit, tab }: { org: string; unit: string | undefined;
   )
 }
 
-/** The tree of units of an org, the left side of the org screen (the unit page is the right side, agency#1514). */
-export function UnitsPage({ org: named, unit, tab: namedTab }: Props) {
+/** What a node that does not list the capability `orgChart` says in place of the tree: it cannot give the org screen. */
+function OldNode() {
+  const { t } = useI18n()
+  return (
+    <div className="empty">
+      <strong>{t.orgUnits.oldNode.title}</strong>
+      <p className="muted">{t.orgUnits.oldNode.text}</p>
+    </div>
+  )
+}
+
+/** The org to draw is chosen here for as long as the tree has one root: with 2+ orgs, a select above the tree; the address names the org and the unit. */
+function OrgSelect({ orgs, value }: { orgs: ReadonlyArray<{ id: string; label: string }>; value: string }) {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  if (orgs.length < 2) return null
+  return (
+    <select className="units-org" aria-label={t.orgUnits.chooseOrg} value={value} onChange={(event) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org: event.target.value, unit: undefined } })}>
+      {orgs.map((one) => (
+        <option key={one.id} value={one.id}>{one.label}</option>
+      ))}
+    </select>
+  )
+}
+
+/** The org screen: the tree of units of an org, the left side, and the page of the unit that is open, the right side (agency#1514). */
+export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit }: Props) {
   const org = textOf(named)
   const tab = tabOf(namedTab)
   const { t } = useI18n()
   const api = useApi()
   const { data: me } = useSuspenseQuery(meQuery(api))
+  const { data: about } = useSuspenseQuery(aboutQuery(api))
   const chosen = org ?? me.orgs[0]?.id
+  // An old address that names a unit and no org is the first org's.
+  if (org === undefined && unit === undefined && legacyUnit !== undefined && chosen !== undefined) return <Navigate to="/org/{-$org}/{-$unit}" params={{ org: chosen, unit: legacyUnit }} search={{ tab }} replace />
   return (
     <section className="units-page" aria-label={t.orgUnits.title}>
       <h1 className="sr-only">{t.orgUnits.title}</h1>
+      {chosen === undefined ? null : <OrgSelect orgs={me.orgs} value={chosen} />}
       <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
         {chosen === undefined ? (
           <div className="empty">
             <strong>{t.orgUnits.empty.title}</strong>
             <p className="muted">{t.orgUnits.empty.text}</p>
           </div>
-        ) : (
+        ) : about.capabilities.includes('orgChart') ? (
           <UnitsOfOrg org={chosen} unit={unit} tab={tab} />
+        ) : (
+          <OldNode />
         )}
       </Region>
     </section>

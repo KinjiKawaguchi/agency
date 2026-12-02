@@ -16,9 +16,9 @@ describe('the menus', () => {
     expect(within(main).getByRole('link', { name: 'Organization' })).toHaveAttribute('aria-current', 'page')
     expect(within(main).getByRole('link', { name: 'Organization' }).getAttribute('href')).toBe('/org')
     const section = screen.getByRole('navigation', { name: 'Organization pages' })
-    expect(labels(section)).toEqual(['Org chart', 'Participants and work', 'Overview', 'Costs', 'Evaluation', 'Live'])
+    expect(labels(section)).toEqual(['Units', 'Participants and work', 'Overview', 'Costs', 'Evaluation', 'Live'])
     expect(within(section).getByRole('link', { name: 'Participants and work' })).toHaveAttribute('aria-current', 'page')
-    expect(within(section).getByRole('link', { name: 'Org chart' })).not.toHaveAttribute('aria-current')
+    expect(within(section).getByRole('link', { name: 'Units' })).not.toHaveAttribute('aria-current')
   })
 
   it('keeps the organization current on the pages that have no entry of their own', async () => {
@@ -39,6 +39,6 @@ describe('the menus', () => {
     renderApp({ path: '/org', locale: 'ja' })
     const main = await screen.findByRole('navigation', { name: 'メインメニュー' })
     expect(labels(main).map((text) => text?.replace(/\d+$/, ''))).toEqual(['インボックス', '会話', '組織', '設定'])
-    expect(labels(screen.getByRole('navigation', { name: '組織のページ' }))).toEqual(['組織図', 'メンバーの作業状況', 'チームの状況', '費用', '評価', 'ライブ'])
+    expect(labels(screen.getByRole('navigation', { name: '組織のページ' }))).toEqual(['単位', 'メンバーの作業状況', 'チームの状況', '費用', '評価', 'ライブ'])
   })
 })

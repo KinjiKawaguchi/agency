@@ -6,7 +6,6 @@ import { overview } from './overview'
 import { claim } from './claim'
 import { notices } from './notices'
 import { people } from './people'
-import { org } from './org'
 import { costs } from './costs'
 import { devices } from './devices'
 import { devicesPage } from './devicesPage'
@@ -17,7 +16,6 @@ import { members } from './members'
 import { history } from './history'
 import { tickets } from './tickets'
 import { talk } from './talk'
-import { chart } from './chart'
 import { outcomes } from './outcomes'
 import { metrics } from './metrics'
 import { evaluation } from './evaluation'
@@ -37,7 +35,6 @@ export const en = {
   claim,
   notices,
   people,
-  org,
   costs,
   devices,
   devicesPage,
@@ -48,7 +45,6 @@ export const en = {
   history,
   tickets,
   talk,
-  chart,
   outcomes,
   metrics,
   evaluation,

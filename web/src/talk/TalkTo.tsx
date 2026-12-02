@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { ShownAgent } from '../api/conversationAnswers'
 import { useI18n } from '../i18n'
-import { NOT_IN_IMAGE } from '../org/exportImage'
 import { orgAgentEntry, participantEntry, useTalkableAgents } from './talkTargets'
 import '../i18n/areas/talk'
 
@@ -10,7 +9,7 @@ function TalkLink({ agent, className }: { agent: ShownAgent; className: string }
   const { t } = useI18n()
   const params = { org: agent.org, team: agent.team, talkWith: agent.talkWith }
   return (
-    <Link className={className} to="/talk/$org/$team/$talkWith" params={params} aria-label={t.talk.talkToNamed(agent.label)} {...{ [NOT_IN_IMAGE]: '' }}>
+    <Link className={className} to="/talk/$org/$team/$talkWith" params={params} aria-label={t.talk.talkToNamed(agent.label)}>
       {t.talk.talkTo}
     </Link>
   )

@@ -172,6 +172,6 @@ describe('a conversation read as a chat', () => {
     const { node, client } = answering(() => ({ ...sample, entries: written(1) }))
     renderApp({ path: PATH, node, client, enrolled: true })
     const link = await screen.findByRole('link', { name: 'See in the org' })
-    expect(link).toHaveAttribute('href', expect.stringMatching(/^\/org\?.*org=acme.*team=app|^\/org\?.*team=app.*org=acme/))
+    expect(link).toHaveAttribute('href', '/org/acme/app')
   })
 })
