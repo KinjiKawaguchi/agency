@@ -6,13 +6,13 @@ import Testing
 struct IconSheetTests {
     private static func root(from file: String = #filePath) -> URL {
         var url = URL(fileURLWithPath: file)
-        for _ in 0..<5 { url.deleteLastPathComponent() }
+        for _ in 0..<6 { url.deleteLastPathComponent() }
         return url
     }
 
     @Test("the sheet in the source is the owner's sheet, byte for byte")
     func sourceIsTheFile() throws {
-        let file = try String(contentsOf: Self.root().appendingPathComponent("Icons/icons.svg"), encoding: .utf8)
+        let file = try String(contentsOf: Self.root().appendingPathComponent("design/icons/icons.svg"), encoding: .utf8)
         #expect(IconSheetSource.svg == file.trimmingCharacters(in: .newlines), "run apple/scripts/embed-icon-sheet.sh")
     }
 
@@ -54,11 +54,11 @@ struct IconSheetTests {
             let drawing = IconSheet.drawing(name)
             for part in drawing?.parts ?? [] {
                 if part.strokes { #expect(part.lineWidth == 1.5 && part.hasRoundEnds, "\(name): a line of 1.5 with round ends and joins") }
-                if let fill = part.fillOpacity { #expect(fill == 0.13 || fill == 1, "\(name): a fill that is neither soft nor solid") }
+                if let fill = part.fillOpacity { #expect(fill == IconSheet.softFill || fill == 1, "\(name): a fill that is neither soft nor solid") }
                 #expect(part.dash.isEmpty, "\(name)")
             }
             // The soft fill is on the main shape: on a group of shapes (the organization's three boxes) it is on each of them, and never on more than a few.
-            #expect((drawing?.parts.filter { $0.fillOpacity == 0.13 }.count ?? 0) <= 3, "\(name): the soft fill is on the main shape")
+            #expect((drawing?.parts.filter { $0.fillOpacity == IconSheet.softFill }.count ?? 0) <= 3, "\(name): the soft fill is on the main shape")
             #expect(drawing?.parts.contains { $0.strokes } == true || name == .more, "\(name): drawn with a line (the dots of 'more' are solid)")
         }
     }
