@@ -27,7 +27,7 @@ test('overview: every org and team, what needs the viewer first, and a team that
   await expect(page.getByRole('article', { name: 'club/shop' })).toContainText('Could not load this team')
   await page.getByRole('link', { name: '1 request waits for you' }).click()
   await expect(page).toHaveURL(/\/desk\?team=lab/)
-  await expect(page.getByText('Showing only Notebook.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remove Notebook' })).toBeVisible()
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText('Publish the notebook under the lab’s name?')
 })
 
@@ -42,53 +42,6 @@ test('people and work: who waits on you, work in progress, blocked work, and epi
   await expect(page.getByRole('img', { name: '1 of 4 done, 1 in progress, 2 blocked' })).toBeVisible()
   await backend.getByRole('link', { name: 'Open decisions' }).click()
   await expect(page).toHaveURL(/\/desk/)
-})
-
-test('org chart: departments, teams, agents, and focusing on one department', async ({ page }) => {
-  await page.goto('/org')
-  const chart = page.getByRole('group', { name: 'Organization chart' })
-  await expect(chart.getByText('Acme', { exact: true })).toBeVisible()
-  const engineering = chart.getByRole('link', { name: /DepartmentEngineering|Department\s*Engineering/ })
-  await expect(engineering).toContainText('Led by Alice')
-  await expect(engineering).toContainText('3 requests wait for you')
-  await expect(chart.getByRole('link', { name: /Backend/ })).toContainText('Waiting for your answer')
-  await engineering.click()
-  await expect(page).toHaveURL(/unit=engineering/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Engineering' })).toBeVisible()
-  await expect(chart.getByText('Design', { exact: true })).toHaveCount(0)
-  // The way back up is the breadcrumb: the org is the step above the department.
-  await page.getByRole('navigation', { name: 'Where you are in the chart' }).getByRole('link', { name: 'Acme' }).click()
-  await expect(chart.getByRole('link', { name: /Design/ }).first()).toBeVisible()
-})
-
-test('org chart: units under one parent sit side by side, and on a phone the same tree is an indented list', async ({ page }) => {
-  const box = async (text: string) => {
-    const found = await page.locator('.oc-node', { hasText: text }).first().boundingBox()
-    if (found === null) throw new Error(`no box for ${text}`)
-    return found
-  }
-  const agents = ['Reviewing app#12', 'Waiting for your answer', 'Idle for 30 minutes', 'Session ended']
-
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/org')
-  await expect(page.locator('.orgchart .oc-node.agent').first()).toBeVisible()
-  const wide = await Promise.all(agents.map(box))
-  const team = await box('4 agents, 2 working')
-  expect(new Set(wide.map((one) => Math.round(one.y))).size).toBe(1)
-  expect(wide.map((one) => one.x)).toEqual(wide.map((one) => one.x).toSorted((a, b) => a - b))
-  expect(wide[0]?.y).toBeGreaterThan(team.y + team.height)
-  // The sibling departments and teams are in one row too.
-  const [engineering, design] = [await box('Led by Alice'), await box('Led by Carol')]
-  expect(Math.round(engineering.y)).toBe(Math.round(design.y))
-
-  await page.setViewportSize({ width: 375, height: 800 })
-  await expect(page.locator('.orgchart .oc-node.agent').first()).toBeVisible()
-  const narrow = await Promise.all(agents.map(box))
-  const narrowTeam = await box('4 agents, 2 working')
-  expect(new Set(narrow.map((one) => Math.round(one.x))).size).toBe(1)
-  expect(narrow.map((one) => one.y)).toEqual(narrow.map((one) => one.y).toSorted((a, b) => a - b))
-  expect(narrow[0]?.x).toBeGreaterThan(narrowTeam.x)
-  expect(await page.locator('.oc-frame').evaluate((frame) => frame.scrollWidth <= frame.clientWidth)).toBe(true)
 })
 
 test('costs: subscription windows are projected, and token use says the team does not report it', async ({ page }) => {

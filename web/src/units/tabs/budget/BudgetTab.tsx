@@ -11,6 +11,8 @@ import { breakdownOf, spendOf, teamsOf, type TeamBudget } from './budgetModel'
 import { useBudgetParts } from './useBudgetAccess'
 import { spendQuery } from './spend'
 import { Subscriptions } from './Subscriptions'
+import { Allocation } from './Allocation'
+import { UnitWeekly } from './UnitWeekly'
 import '../../../i18n/areas/unitBudget'
 import './budget.css'
 
@@ -25,16 +27,18 @@ export default function BudgetTab(props: TabProps) {
 
 function BudgetLoading() {
   const { t } = useI18n()
-  return <section className="budget-section"><h3>{t.unitBudget.weekly}</h3><Loading><Skeleton kind="short" /><Skeleton kind="title" /><p>{t.unitBudget.noBudget}</p></Loading></section>
+  return <section className="budget-section"><h3>{t.unitBudget.weekly}</h3><Loading><Skeleton kind="short" /><Skeleton kind="title" /></Loading></section>
 }
 
 function BudgetParts(props: TabProps) {
-  useSuspenseQuery(aboutQuery(useApi()))
+  const { data: about } = useSuspenseQuery(aboutQuery(useApi()))
   const { t } = useI18n()
-  const { spend, funding, amount, supported } = useBudgetParts(props)
+  const { spend, funding, allocation, amount, supported } = useBudgetParts(props)
   if (supported === false) return <p>{t.unitBudget.unsupported}</p>
   return <>
-    {spend === 'none' ? null : <Region what={t.unitBudget.weekly} skeleton={<BudgetLoading />}><BudgetRead {...props} /></Region>}
+    {spend === 'none' ? null : <Region what={t.unitBudget.weekly} skeleton={<BudgetLoading />}>{about.capabilities.includes('unitBudgets') ? <UnitWeekly {...props} /> : <BudgetRead {...props} />}</Region>}
+    {allocation === 'none' ? null : <Allocation {...props} />}
+    {spend !== 'available' ? null : <Region what={t.unitBudget.breakdown} skeleton={<Loading><Skeleton kind="short" /></Loading>}><BreakdownRead {...props} /></Region>}
     {funding === 'none' || amount === 0 ? null : <Subscriptions org={props.org} teams={teamsOf(props.chart, props.unit)} />}
   </>
 }
@@ -50,14 +54,18 @@ function BudgetRead({ org, chart, unit }: TabProps) {
   const names = (teams: readonly { label: string }[]) => new Intl.ListFormat(locale === 'en' ? 'en-GB' : 'ja').format(teams.map(one => one.label))
   return <section className="budget-section"><h3>{t.unitBudget.weekly}</h3>
     {total.weekStart === undefined ? null : <p className="muted">{t.unitBudget.since(fmt.shortDate(total.weekStart))}</p>}
-    {total.amount === undefined ? (total.differentWeeks === undefined ? <p>{t.unitBudget.noSpend}</p> : null) : <p className="budget-number">{money(total.amount)}</p>}
     <p className="muted">{t.unitBudget.noBudget}</p>
+    {total.amount === undefined ? (total.differentWeeks === undefined ? <p>{t.unitBudget.noSpend}</p> : null) : <p className="budget-number">{money(total.amount)}</p>}
     {total.differentWeeks === undefined ? null : <p className="budget-notice">{t.unitBudget.differentWeeks(names(total.differentWeeks))}</p>}
     {total.unread.length === 0 ? null : <div className="budget-notice"><p>{t.unitBudget.unread(names(total.unread))}</p>
       {total.amount === undefined ? null : <p>{t.unitBudget.partial}</p>}
       <button className="btn small" onClick={() => void refetch()}>{t.loading.tryAgain}</button></div>}
-    <Breakdown org={org} chart={chart} unit={unit} readings={data} />
   </section>
+}
+
+function BreakdownRead(props: TabProps) {
+  const { data } = useSuspenseQuery(spendQuery(useApi(), props.org, props.chart, props.unit))
+  return data.status === 'none' ? null : <Breakdown {...props} readings={data.readings} />
 }
 
 function Breakdown({ org, chart, unit, readings }: TabProps & { readings: readonly TeamBudget[] }) {
@@ -68,7 +76,7 @@ function Breakdown({ org, chart, unit, readings }: TabProps & { readings: readon
   if (rows.length === 0 || total.differentWeeks !== undefined) return null
   return <section className="budget-section"><h3>{t.unitBudget.breakdown}</h3><p className="muted">{t.unitBudget.breakdownHint}</p>
     {rows.map(row => <div className="budget-row" key={row.unit.id}>
-      {row.self ? <span>{t.unitBudget.self}</span> : <Link to="/units/{-$unit}" params={{ unit: row.unit.id }} search={{ org, tab: 'budget' }}>{row.unit.label}</Link>}
+      {row.self ? <span>{t.unitBudget.self}</span> : <Link to="/org/{-$org}/{-$unit}" params={{ org, unit: row.unit.id }} search={{ tab: 'budget' }}>{row.unit.label}</Link>}
       {row.spend.amount === undefined || total.amount === undefined ? <span className="muted budget-unknown">{t.unitBudget.noSpend}</span> : <>
         <Gauge label={t.unitBudget.share(money(row.spend.amount), money(total.amount))} value={row.spend.amount} end={total.amount} startLabel="$0" endLabel={t.unitBudget.total(money(total.amount))} />
         <span>{money(row.spend.amount)}{row.spend.unread.length > 0 ? '*' : ''}</span>

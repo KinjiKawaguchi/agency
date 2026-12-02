@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import type { StepOptions } from '../app/steps'
 import { useMediaQuery } from '../shared/useMediaQuery'
@@ -64,6 +64,7 @@ interface DeskPageProps {
 
 export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: DeskPageProps) {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const { me, teams: everyTeam, isLoading, error, failing } = useTeams()
   const scope = onlyTeam === undefined ? undefined : everyTeam.find((team) => teamKey(team) === onlyTeam)
   const teams = useMemo(() => (scope === undefined ? everyTeam : [scope]), [everyTeam, scope])
@@ -190,11 +191,6 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       {teams.map((team) => (
         <ReplicaNotice key={`${team.view.org}/${team.view.team}`} source={team.source} />
       ))}
-      {scope === undefined ? null : (
-        <p className="desk-scope">
-          {t.desk.pile.scope.only(scope.view.label)} <Link to="/desk">{t.desk.pile.scope.all}</Link>
-        </p>
-      )}
       {unheldTeam === undefined ? null : (
         <p className="desk-scope" role="status">
           {t.desk.pile.scope.unheld(printable(unheldTeam))} <Link to="/desk">{t.desk.pile.scope.all}</Link>
@@ -202,7 +198,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       )}
       <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined}>
         <div className="desk-pile">
-          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={error} onRetry={retry} />}
+          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={error} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} />}
         </div>
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />

@@ -7,6 +7,8 @@ const DAY = 24 * HOUR
 export interface Formatters {
   /** "3 hours ago", "in 2 days". Falls back to `justNow` under a minute. */
   relative: (iso: string, justNow: string) => string
+  /** How long ago, in the fewest words: "20 min", "3 hr", "2 days" (ja "20 分"); `justNow` under a minute. For a row that has no room for a sentence. */
+  short: (iso: string, justNow: string) => string
   /** "Nov 25, 2:02 PM" */
   dateTime: (iso: string) => string
   /** "2:02 PM" */
@@ -28,6 +30,7 @@ export interface Formatters {
 }
 
 export function createFormatters(locale: Locale, now: () => number = Date.now): Formatters {
+  const shortFormat = (unit: 'minute' | 'hour' | 'day') => new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' })
   const relativeFormat = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
   const dateTimeFormat = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
   const clockFormat = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' })
@@ -44,6 +47,13 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
       if (size < HOUR) return relativeFormat.format(Math.round(delta / MINUTE), 'minute')
       if (size < 2 * DAY) return relativeFormat.format(Math.round(delta / HOUR), 'hour')
       return relativeFormat.format(Math.round(delta / DAY), 'day')
+    },
+    short: (iso, justNow) => {
+      const size = Math.abs(Date.parse(iso) - now())
+      if (size < MINUTE) return justNow
+      if (size < HOUR) return shortFormat('minute').format(Math.round(size / MINUTE))
+      if (size < 2 * DAY) return shortFormat('hour').format(Math.round(size / HOUR))
+      return shortFormat('day').format(Math.round(size / DAY))
     },
     dateTime: (iso) => dateTimeFormat.format(new Date(iso)),
     clock: (iso) => clockFormat.format(new Date(iso)),

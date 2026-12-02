@@ -53,22 +53,8 @@
   font: inherit;
 }
 
-.inbox-search .btn {
-  flex: none;
-  min-height: 44px;
-}
-
-.inbox-badge {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 12px;
+.inbox-search .icon-button {
+  align-self: center;
 }
 
 /* The kinds are tabs: the one shown is underlined in the ink, the others in nothing, and a hairline under all. */
@@ -179,6 +165,11 @@
   background: var(--accent-soft);
   color: var(--ink);
   font-size: 14px;
+}
+
+.inbox-achip .icon {
+  width: 14px;
+  height: 14px;
 }
 
 .inbox-achip span:first-child {

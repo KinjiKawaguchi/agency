@@ -60,7 +60,7 @@ struct Icon: View {
         ZStack {
             ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
                 if let fill = part.fillOpacity {
-                    IconShape(shape: part.shape).fill(.foreground.opacity(part.fillOpacity == 0.13 ? (softFill ?? fill) : fill))
+                    IconShape(shape: part.shape).fill(.foreground.opacity(part.fillOpacity == IconSheet.softFill ? (softFill ?? fill) : fill))
                 }
                 if part.strokes {
                     IconShape(shape: part.shape).stroke(

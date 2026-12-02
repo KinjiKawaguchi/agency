@@ -6,7 +6,7 @@ import { createTestNode } from '../../../test/testDevice'
 const NOW = new Date('2026-11-24T12:00:00Z')
 const open = (unit: string, options: Parameters<typeof createTestNode>[0] = {}, locale: 'en' | 'ja' = 'en') => {
   const node = createTestNode({ chart: 'goals', now: NOW, ...options })
-  return renderApp({ path: `/units/${unit}?tab=goal`, locale, node, client: createApiClient((request) => node.handle(request)), enrolled: true })
+  return renderApp({ path: `/org/acme/${unit}?tab=goal`, locale, node, client: createApiClient((request) => node.handle(request)), enrolled: true })
 }
 const card = async (name: string) => within(await screen.findByRole('article', { name }))
 

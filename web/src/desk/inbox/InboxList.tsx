@@ -33,6 +33,8 @@ interface InboxListProps {
   isLoading: boolean
   error: Error | null
   onRetry: () => void
+  /** The team the page was opened for (a link from the overview): shown as a chip of the band that takes it away. */
+  scope?: { label: string; onDrop: () => void } | undefined
 }
 
 type FoldKey = ListKind | 'recent' | 'others'
@@ -73,7 +75,7 @@ export function InboxUnread({ error, onRetry }: { error: Error | null; onRetry: 
   return error === null ? <InboxSkeleton /> : <InboxFailed error={error} onRetry={onRetry} />
 }
 
-export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, onRetry }: InboxListProps) {
+export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, onRetry, scope }: InboxListProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
   const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({})
@@ -125,7 +127,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
         <h1 id="inbox-title">{text.title}</h1>
         {(allCount === 0 && !isLoading) || error !== null ? null : <Summary requests={isLoading ? null : allCount} waiting={isLoading ? null : mine.reduce((sum, entry) => sum + entry.waiting, 0)} />}
       </header>
-      <InboxTop me={me} froms={froms} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null ? allCount : undefined} />
+      <InboxTop me={me} froms={froms} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null ? allCount : undefined} scope={scope} />
       {error === null ? null : <InboxFailed error={error} onRetry={onRetry} />}
       {LIST_KINDS.map(group)}
       {shownCount === 0 && !isLoading && error === null ? (
