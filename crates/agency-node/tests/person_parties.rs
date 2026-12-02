@@ -359,3 +359,20 @@ async fn a_team_names_at_most_two_hundred_people_the_first_by_name_so_its_answer
 fn alice_like(body: &Value) -> Value {
     body["people"][0].clone()
 }
+
+#[tokio::test]
+async fn a_participant_called_owner_that_the_map_gives_to_someone_else_is_not_also_the_team_s_owner(
+) {
+    let (alice, memory, _) = ready().await;
+    let _bob = joined_bob(&alice).await;
+    memory.lock().unwrap().people = vec![agent("lead"), agent("owner")];
+    staffed(&alice, &[("alice", "app"), ("bob", "app")]);
+    // Alice owns the team, and its map says the participant `owner` is bob.
+    with_people(&alice, "app", &[("owner", "bob")]);
+    let said = snapshot(&alice, "app").await;
+    assert_eq!(
+        said["personParties"],
+        json!([{ "name": "owner", "id": "bob" }]),
+        "one participant, one person: {said}"
+    );
+}
