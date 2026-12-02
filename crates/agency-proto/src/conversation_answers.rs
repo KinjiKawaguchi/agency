@@ -60,10 +60,14 @@ pub struct TalkableAgent {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[ts(export, optional_fields)]
 pub struct LastEntry {
     pub at: Timestamp,
     pub kind: LastEntryKind,
+    /// The entry's words as one short line, cut by the node (at most 160 characters, `…` last when it was cut). Left out
+    /// for a reply held back, whose words were never kept, and for an entry with nothing on any line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

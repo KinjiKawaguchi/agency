@@ -1,0 +1,84 @@
+/* The icon set (design/icons): 20 px drawn on a 24 grid; the colour is the text's, so a control draws it as it draws its word. */
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* A button that holds only an icon: its touch target is 44 px on a phone and 32 px where there is a pointer. */
+.icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.icon-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+@media (max-width: 719px) {
+  .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* A state mark is 9 px: a dot, a ring or a dashed ring in a 24 grid drawn at 18 px, with a ring of the panel's colour round it so that it reads over the icon. */
+.state-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.state-mark .state-ring {
+  fill: var(--panel);
+}
+
+.state-mark.is-working {
+  color: var(--ok);
+}
+
+.state-mark.is-idle,
+.state-mark.is-away {
+  color: var(--ink-3);
+}
+
+/* The mark at the bottom-right corner of the icon: its centre two pixels outside the corner. */
+.participant-mark {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.participant-mark .state-mark {
+  position: absolute;
+  top: 13px;
+  left: 13px;
+}
+
+.participant-mark.is-away > .icon {
+  opacity: 0.5;
+}
