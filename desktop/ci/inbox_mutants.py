@@ -68,7 +68,8 @@ def run_case(case):
             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )
         (output / f"inbox-mutant-{name}.txt").write_text(result.stdout)
-        assert result.returncode != 0 and f"{test} ... FAILED" in result.stdout, (name, result.stdout)
+        assert (result.returncode != 0 and f"{test} ... FAILED" in result.stdout
+                and "\nassertion" in result.stdout), (name, result.stdout)
         print(f"KILLED inbox {name}: {test}", flush=True)
     finally:
         path.write_text(original)

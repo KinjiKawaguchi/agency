@@ -39,6 +39,10 @@ fn failed_refresh_keeps_the_last_answer_and_selection() {
     ] {
         let failed = loading.finish_refresh(&token, Err(error));
         assert_eq!(failed.status(), ReadStatus::Failed(error));
+        assert!(
+            failed.data().is_some(),
+            "a failed refresh retains its last complete answer"
+        );
         assert_eq!(failed.visible().unwrap()[0].title(), "Kept title");
         assert_eq!(failed.data().unwrap().waiting_people(), 1);
         assert_eq!(&failed.selected().unwrap().key, &key);
@@ -60,6 +64,7 @@ fn only_the_current_refresh_may_complete_once() {
     let late = ready.finish_refresh(&old, Err(Error::Transport));
     let duplicate = late.finish_refresh(&current, Ok(snapshot(vec![])));
     assert_eq!(duplicate.status(), ReadStatus::Ready);
+    assert_eq!(duplicate.group_count(Group::Question), Some(1));
     assert_eq!(duplicate.visible().unwrap()[0].title(), "Current");
 }
 
