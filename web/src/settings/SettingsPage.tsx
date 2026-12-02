@@ -41,14 +41,14 @@ export function SettingsPage({ selected, onSelect }: SettingsPageProps) {
 
   return (
     <div className="settings" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined}>
-      <section className="settings-list" aria-labelledby="settings-title">
+      <section className="settings-list pane-scroll" aria-labelledby="settings-title">
         <h1 id="settings-title" className="page-title">
           {text.title}
         </h1>
         <RowList rows={rows} context={context} open={open?.id} isLoading={standing.status === 'loading'} onSelect={(row) => onSelect(row, { isStep: isPhone })} />
       </section>
       {open === undefined ? null : (
-        <article className="settings-detail" aria-labelledby="settings-detail-title">
+        <article className="settings-detail pane-scroll" aria-labelledby="settings-detail-title">
           {isPhone ? (
             <button type="button" className="settings-back" onClick={() => onSelect(undefined)}>
               <span aria-hidden="true">‹ </span>

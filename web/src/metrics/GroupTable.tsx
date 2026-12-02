@@ -38,7 +38,7 @@ export function GroupTable({ series, kind, title, client }: { series: readonly L
   return (
     <div className="card mt-card">
       <h3 className="sub-head">{title}</h3>
-      <div className="mt-scroll">
+      <div className="mt-scroll pane-scroll">
         <table className="mt-table" role="table">
           <thead role="rowgroup">
             <tr role="row">
