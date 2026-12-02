@@ -106,7 +106,7 @@ function EventList({ events, fmt }: { events: ReturnType<typeof eventsOf>; fmt: 
           {event.kind === 'itemAdded'
             ? text.event.itemAdded(event.assignee)
             : event.kind === 'statusChanged'
-              ? text.event.statusChanged(t.unitTasks.states[event.from], t.unitTasks.states[event.to])
+              ? text.event.statusChanged(t.unitTasks.states[event.from], t.unitTasks.states[event.to]) /* shown-ok(status): the states of a work item are words of the node, drawn through the table of states */
               : event.kind === 'prOpened'
                 ? text.event.prOpened(event.by)
                 : text.event.prMerged(event.by)}
