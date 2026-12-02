@@ -65,6 +65,29 @@ describe('the page of a person or an agent', () => {
     expect(await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
   })
 
+  it('says on the viewer’s own page how many requests wait for their answer, in which teams, with the way to the inbox, and not on another person’s page', async () => {
+    open('/units/studio?person=bob')
+    const now = (await screen.findByText('What they are doing now')).closest('section') as HTMLElement
+    await waitFor(() => expect(now.textContent).toMatch(/\d+ requests? (is|are) waiting for your answer \(.+ \d+\)\./))
+    expect(within(now).getByRole('link', { name: 'See them in the Inbox' })).toHaveAttribute('href', '/desk')
+    expect(now.textContent).not.toContain('A person’s state is shown only')
+  })
+
+  it('says it in Japanese on the viewer’s own page', async () => {
+    open('/units/studio?person=bob', 'ja')
+    const now = (await screen.findByText('いまやっていること')).closest('section') as HTMLElement
+    await waitFor(() => expect(now.textContent).toMatch(/あなたの返事を待っているリクエストが \d+ 件あります（.+ \d+ 件）。/))
+    expect(within(now).getByRole('link', { name: 'インボックスで見る' })).toBeInTheDocument()
+  })
+
+  it('says the requests waiting for the viewer cannot be read when a team’s view fails, and never that there are none', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
+    const client = createApiClient(async (request) => (isView(request) ? new Response(JSON.stringify({ error: 'down' }), { status: 500, headers: { 'content-type': 'application/json' } }) : node.handle(request)))
+    renderApp({ path: '/units/studio?person=bob', node, client, enrolled: true })
+    expect(await screen.findByText('The requests waiting for your answer cannot be read yet.', undefined, { timeout: 10000 })).toBeInTheDocument()
+    expect(screen.queryByText('No requests are waiting for your answer.')).not.toBeInTheDocument()
+  }, 15000)
+
   it('says there is no such member for a name the org does not have', async () => {
     open('/units/app?person=nobody')
     expect(await screen.findByText('No such member')).toBeInTheDocument()
