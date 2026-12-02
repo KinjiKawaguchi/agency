@@ -33,6 +33,8 @@ def needed(binary):
 
 
 def package_of(binary, soname):
+    if soname.startswith("ld-linux"):
+        return "libc6"  # the dynamic loader, which ldd lists without a path to resolve
     match = re.search(rf"^\s*{re.escape(soname)} => (\S+)", run("ldd", binary).stdout, re.M)
     assert match, f"{soname} is not found on this machine"
     path = pathlib.Path(match.group(1)).resolve()

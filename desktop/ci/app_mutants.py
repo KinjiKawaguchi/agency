@@ -39,13 +39,12 @@ def build():
     subprocess.run(["cargo", "build", "--locked", "-p", "agency-desktop"], cwd=root, check=True)
 
 
-def smoke_without_quit():
-    """With no quit after a shown frame, --smoke must end with status 1 at its deadline."""
-    shell = root / "crates" / "agency-desktop" / "src" / "shell.rs"
+def smoke_without(name, file, deciding, replacement):
+    """With the line changed, --smoke must end with status 1 at its deadline."""
     try:
-        with changed(shell, "            cx.quit();\n", "            let _ = cx;\n"):
+        with changed(root / "crates" / "agency-desktop" / "src" / file, deciding, replacement):
             build()
-            run("smoke-quit", [sys.executable, "ci/smoke.py", "mutant-quit"], "no frame was shown within 30 seconds")
+            run(name, [sys.executable, "ci/smoke.py", name], "no frame was shown within 30 seconds")
     finally:
         build()
 
@@ -86,7 +85,9 @@ def import_check_mutants():
             run(name, [sys.executable, "ci/test_windows_imports.py"], "AssertionError")
 
 
-smoke_without_quit()
+smoke_without("smoke-quit", "shell.rs", "            cx.quit();\n", "            let _ = cx;\n")
 if sys.platform == "linux":
+    # Without the activation no event wakes GPUI's X11 loop after the window is mapped, so no frame is requested.
+    smoke_without("smoke-activate", "main.rs", "window.activate_window()", "{ let _ = window; }")
     depends_without(linked_package())
     import_check_mutants()

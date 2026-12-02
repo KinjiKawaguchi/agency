@@ -11,7 +11,7 @@ mod shell;
 mod smoke;
 
 use gpui::{
-    Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
+    App, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
 };
 use gpui_component::{Root, Theme};
 use launch::Mode;
@@ -33,27 +33,7 @@ fn main() -> ExitCode {
     Application::new().run(move |cx| {
         gpui_component::init(cx);
         Theme::sync_system_appearance(None, cx);
-        let bounds = Bounds::centered(None, size(px(1000.), px(720.)), cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some("Agency".into()),
-                ..Default::default()
-            }),
-            app_id: Some(APP_ID.into()),
-            ..Default::default()
-        };
-        let opened = cx.open_window(options, |window, cx| {
-            let shell = cx.new(|_| shell::Shell::new(mode == Mode::Smoke));
-            cx.new(|cx| Root::new(shell, window, cx))
-        });
-        if let Err(error) = opened {
-            eprintln!("agency-desktop: the window could not open: {error:#}");
-            std::process::exit(1);
-        }
-        if mode == Mode::Smoke {
-            smoke::say("the window is open");
-        }
+        open_window(mode, cx);
         cx.on_window_closed(|cx| {
             if cx.windows().is_empty() {
                 cx.quit();
@@ -63,4 +43,38 @@ fn main() -> ExitCode {
         cx.activate(true);
     });
     ExitCode::SUCCESS
+}
+
+/// Opens the app's window, or ends the process with status 1 when it cannot.
+fn open_window(mode: Mode, cx: &mut App) {
+    let bounds = Bounds::centered(None, size(px(1000.), px(720.)), cx);
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        titlebar: Some(TitlebarOptions {
+            title: Some("Agency".into()),
+            ..Default::default()
+        }),
+        app_id: Some(APP_ID.into()),
+        ..Default::default()
+    };
+    let opened = cx.open_window(options, |window, cx| {
+        let shell = cx.new(|_| shell::Shell::new(mode == Mode::Smoke));
+        cx.new(|cx| Root::new(shell, window, cx))
+    });
+    let window = match opened {
+        Ok(window) => window,
+        Err(error) => {
+            eprintln!("agency-desktop: the window could not open: {error:#}");
+            std::process::exit(1);
+        }
+    };
+    if mode == Mode::Smoke {
+        smoke::say("the window is open");
+    }
+    // Raise and focus the new window. On X11 this also brings the first event after the window is mapped: GPUI
+    // reads the map notice while it waits for the map request's reply, and starts requesting frames only once a
+    // later event wakes its loop, which a system without a window manager never sends otherwise.
+    window
+        .update(cx, |_, window, _| window.activate_window())
+        .ok();
 }
