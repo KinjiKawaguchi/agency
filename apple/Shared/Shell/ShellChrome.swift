@@ -11,7 +11,7 @@ private struct NewsWatch: Hashable {
 }
 
 /// What every shell has around its screens: the banners over them, the news polled while the app is in
-/// front, the settings, and the lifecycle that starts the session and follows the push registration and a
+/// front, and the lifecycle that starts the session and follows the push registration and a
 /// tapped notification.
 private struct ShellChrome: ViewModifier {
     @Bindable var model: ShellModel
@@ -60,34 +60,8 @@ private struct ShellChrome: ViewModifier {
             // This phone is added to the node's devices: its registration then names it.
             .onChange(of: model.session?.devices?.thisDeviceID) { model.registerPush() }
             .onChange(of: model.push.pendingTap) { model.takeLink() }
-            .sheet(isPresented: $model.showsSettings) { settingsSheet }
             .linkNoticeAlert(model)
             .keyResetFailureAlert(model)
-    }
-}
-
-extension ShellChrome {
-    /// The settings, with what the session holds; nothing while there is no session.
-    @ViewBuilder
-    fileprivate var settingsSheet: some View {
-        if let session = model.session {
-            SettingsSheet(
-                homeNode: model.homeNode,
-                nodes: model.nodes,
-                notifications: session.notifications,
-                confirmation: session.desk.confirmation,
-                widgets: session.widgets.preferences,
-                devices: session.devices,
-                nodeSpeed: session.evaluation.nodeSpeed,
-                nodeSendsPushKinds: session.nodeSendsPushKinds,
-                pushKinds: session.offeredPushKinds,
-                onSwitchHomeNode: model.switchHomeNode(to:),
-                onStopPush: model.stopPush(at:),
-                onChangeHomeNode: model.leave,
-                devicesRow: AnyView(DevicesRow(model: model, session: session)),
-                open: Binding(get: { model.router.settings ?? SettingsOpen() }, set: { model.router.settings = $0 })
-            )
-        }
     }
 }
 
