@@ -147,6 +147,7 @@ fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.
 broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the held run is not approved" release-please.yml 's|actions/runs/\$run_id/approve|actions/runs/$run_id/other|' "does not approve the held ci.yml run"
+# shellcheck disable=SC2016  # the text of the workflow
 broken "ci.yml is dispatched again, which the ruleset does not count" release-please.yml '/^  checks:/,/^  builds:/ s|^          exit "\$failed"|          gh workflow run ci.yml\n          exit "$failed"|' "dispatches ci.yml"
 broken "a run of another event is approved" release-please.yml 's|event=pull_request|event=push|' "does not look for the run of the pull_request event"
 # shellcheck disable=SC2016  # the text of the workflow

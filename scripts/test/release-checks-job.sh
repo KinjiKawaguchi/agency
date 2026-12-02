@@ -59,7 +59,7 @@ printf '{"workflow_runs":[{"id":11,"status":"completed","conclusion":"action_req
 printf '{"workflow_runs":[{"id":22,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$desktop.json"
 run "$both"
 [ "$status" -eq 0 ] || fail "two held runs: wanted success, got $status: $output"
-grep -q "actions/runs/11/approve" "$work/log" && grep -q "actions/runs/22/approve" "$work/log" || fail "each held run is approved: $(cat "$work/log")"
+{ grep -q "actions/runs/11/approve" "$work/log" && grep -q "actions/runs/22/approve" "$work/log"; } || fail "each held run is approved: $(cat "$work/log")"
 grep -q "head_sha=sha-$node" "$work/log" || fail "the run is looked for by the branch's newest commit: $(cat "$work/log")"
 grep -q "event=pull_request" "$work/log" || fail "only a run of the pull_request event is looked for: $(cat "$work/log")"
 cp "$work/runs/$node.json" "$work/runs/release-please--branches--main.json"
