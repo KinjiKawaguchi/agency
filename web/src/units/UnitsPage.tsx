@@ -7,6 +7,7 @@ import { Region } from '../shared/Region'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { INDENT } from './unitModel'
 import { UnitTree } from './UnitTree'
+import { useAgentStates } from './useAgentStates'
 import './units.css'
 import '../i18n/areas/orgUnits'
 
@@ -40,6 +41,7 @@ function UnitsOfOrg({ org, unit }: { org: string; unit: string | undefined }) {
   const api = useApi()
   const navigate = useNavigate()
   const { data: chart } = useSuspenseQuery(orgChartQuery(api, org))
+  const agentStates = useAgentStates(org)
   if (chart.units.length === 0) {
     return (
       <div className="empty">
@@ -51,7 +53,7 @@ function UnitsOfOrg({ org, unit }: { org: string; unit: string | undefined }) {
   return (
     <>
       <p className="units-count">{t.orgUnits.count(chart.units.length, chart.members.length)}</p>
-      <UnitTree org={org} chart={chart} selected={unit} onSelect={(next) => void navigate({ to: '/units', search: { org, unit: next } })} />
+      <UnitTree org={org} chart={chart} agentStates={agentStates} selected={unit} onSelect={(next) => void navigate({ to: '/units', search: { org, unit: next } })} />
     </>
   )
 }
@@ -64,7 +66,7 @@ export function UnitsPage({ org, unit }: Props) {
   const chosen = org ?? me.orgs[0]?.id
   return (
     <section className="units-page" aria-label={t.orgUnits.title}>
-      <h1 className="page-title">{t.orgUnits.title}</h1>
+      <h1 className="sr-only">{t.orgUnits.title}</h1>
       <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
         {chosen === undefined ? (
           <div className="empty">
