@@ -1,3 +1,4 @@
+import { unitResults } from './unitResults'
 // The Japanese catalog: the same `Messages` as the English one, one module per area.
 import type { Messages } from '../en'
 import { app, nav, settings, person, time, loading } from './shell'
@@ -47,6 +48,7 @@ export const ja: Messages = {
   talk,
   chart,
   outcomes,
+  unitResults,
   metrics,
   evaluation,
   deviceCustody,

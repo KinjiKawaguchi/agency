@@ -1,3 +1,4 @@
+import { unitResults } from './unitResults'
 // Every user-visible string lives in this catalog, one module per area of the app. Other locales implement the same `Messages` type,
 // so a missing or mistyped key is a compile error.
 import type { Around } from './around'
@@ -50,6 +51,7 @@ export const en = {
   talk,
   chart,
   outcomes,
+  unitResults,
   metrics,
   evaluation,
   deviceCustody,
