@@ -303,6 +303,10 @@ verify FAKE_SUBJECT=$'O=SignPath Foundation\nnot an attribute' -- "$app" "${sp[@
 expect "a line that is not an attribute is refused even when the organization is right" "$status" 1
 verify FAKE_SUBJECT=$'O=SignPath Foundation\nO=Evil Corp' -- "$app" "${sp[@]}"
 expect "an organization among others passes: the subject names it on a line of its own" "$status" 0
+verify FAKE_SUBJECT=$'O=SignPath Foundation\n' FAKE_ISSUER=$'\nO=Test Authority\n\n' -- "$app" "${sp[@]}" --issuer "Test Authority"
+expect "blank lines in the names are left out" "$status" 0
+verify FAKE_SUBJECT=$'\nO=SignPath Foundation\n\nC=US' -- "$app" "${sp[@]}"
+expect "a blank line inside the subject is left out" "$status" 0
 # The issuer.
 verify -- "$app" "${sp[@]}" --issuer "Test Authority"
 expect "a certificate from the issuer passes" "$status" 0
@@ -316,6 +320,8 @@ verify FAKE_ISSUER=$'CN=Test Authority Fake\nO=Test Authority Fake' -- "$app" --
 expect "an issuer that only starts with the name fails" "$status" 1
 verify FAKE_ISSUER=$'O=Test Authority\nCN="a"' -- "$app" --issuer "Test Authority"
 expect "a quote in the issuer's name is refused" "$status" 1
+verify FAKE_SUBJECT=$'O=Test Authority' FAKE_ISSUER=$'O=Other CA' -- "$app" --issuer "Test Authority"
+expect "the issuer is not the organization the file is signed by" "$status" 1
 verify FAKE_SUBJECT=$'O=Someone Else' -- "$app" "${sp[@]}" --issuer "Test Authority"
 expect "the issuer being right does not make up for the signer" "$status" 1
 verify FAKE_ISSUER=$'O=Test Authority' FAKE_SUBJECT=$'O=SignPath Foundation' -- "$app" --issuer "Test Authority"

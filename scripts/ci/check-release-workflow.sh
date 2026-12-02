@@ -229,6 +229,14 @@ if [ "$signpath_only" -ne 2 ]; then
 fi
 require "the 'sign-windows' job of desktop-release.yml does not wait for the signing request as long as an approval can take (wait-for-completion-timeout-in-seconds: 18000)." "$desktop_sign_windows" "wait-for-completion-timeout-in-seconds: 18000"
 require "the 'sign-windows' job of desktop-release.yml does not run on a GitHub-hosted Linux runner: SignPath Foundation needs every job up to the signing request to run on GitHub-hosted runners." "$desktop_sign_windows" "runs-on: ubuntu-24.04"
+# The job that gets the SignPath token has exactly contents: read (the lines of its permissions block; blank and comment-only lines
+# inside a block mapping are skipped, as YAML skips them, so they cannot hide a scope after them). Nothing in it writes to the repository.
+sign_windows_permissions="$(printf '%s\n' "$desktop_sign_windows" | awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d')"
+if [ "$sign_windows_permissions" != "contents: read" ]; then
+  echo "the 'sign-windows' job of desktop-release.yml has permissions other than exactly 'contents: read' (found: $(printf '%s' "$sign_windows_permissions" | tr '\n' ';')): it holds the SignPath token, and signs nothing with the workflow's identity." >&2
+  failures=$((failures + 1))
+fi
+require "the 'sign-windows' job of desktop-release.yml does not take the signed file from SignPath's output when it signs (from=signed): it would pass on the unsigned one." "$desktop_sign_windows" 'if [ "$MODE" = signpath ]; then from=signed; else from=unsigned; fi'
 signpath_uses="$(grep -v '^[[:space:]]*#' "$desktop_workflow" | grep -c 'uses: signpath/' || true)"
 signpath_pinned="$(printf '%s\n' "$desktop_sign_windows" | grep -v '^[[:space:]]*#' | grep -c 'uses: signpath/github-action-submit-signing-request@[0-9a-f]\{40\}\( \|$\)' || true)"
 if [ "$signpath_uses" -ne 1 ] || [ "$signpath_pinned" -ne 1 ]; then
@@ -251,6 +259,9 @@ require "the 'smoke-windows' job of desktop-release.yml does not install and sta
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'smoke-windows' job of desktop-release.yml does not check a signed installer's signature before it starts it (desktop/release/windows/verify-signature.sh)." "$desktop_smoke_windows" "if: needs.sign-windows.outputs.mode == 'signpath'"
 require "the 'smoke-windows' job of desktop-release.yml does not require the signature to be SignPath Foundation's." "$desktop_smoke_windows" "--signer 'SignPath Foundation'"
+require "the 'smoke-windows' job of desktop-release.yml does not check the product name of the signed installer (--product-name Agency), which SignPath checks when it signs." "$desktop_smoke_windows" "--product-name Agency"
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'smoke-windows' job of desktop-release.yml does not check the product version of the signed installer against the one in its name (--product-version)." "$desktop_smoke_windows" '--product-version "$version"'
 require "the 'sign' job of desktop-release.yml does not take the installer that was started (candidate-windows) into the files it signs." "$desktop_sign" "name: candidate-windows"
 forbid "desktop-release.yml attaches a file to a GitHub Release (gh release): the desktop files stay workflow artifacts until the owner decides to publish." "$desktop_workflow" "gh release"
 forbid "desktop-release.yml uses an action that publishes a GitHub Release: the desktop files stay workflow artifacts until the owner decides to publish." "$desktop_workflow" "action-gh-release"
