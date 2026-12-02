@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 internal fun HostScreen(model: HostModel) {
     val state by model.state.collectAsState()
     val departure by model.departure.state.collectAsState()
+    BackHandler(enabled = state.address == null && state.busy) { model.disconnect() }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
         if (state.address == null) SetupScreen(state.busy, state.problem, model::connect)
         else ConnectedDesk(state, model, departure == null)

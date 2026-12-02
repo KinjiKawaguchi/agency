@@ -2,12 +2,31 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import type { OrgChart } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { useFolding } from '../orgchart/foldState'
+import type { PersonState } from '../api/teamview'
+import { Face } from '../people/Face'
+import { TalkToOrgAgent } from '../talk/TalkTo'
+import type { AgentStates } from './useAgentStates'
 import { INDENT, PAGE, firstVisible, rowsOf, shiftOf, stackOf, treeOf, type UnitTree as Tree } from './unitModel'
 import './units.css'
 import '../i18n/areas/orgUnits'
+import '../i18n/areas/talk'
 
 /** From this level on, a row says its level, since the steps no longer say it (the tree slides left as it is read). */
 const SAYS_LEVEL_FROM = 4
+
+/** A "show more" row stands in its parent and a person is under their unit, so the way of both includes that unit; a unit's own row stacks only what is above it. */
+const isOnItsUnitsWay = (row: HTMLElement): boolean => row.dataset.more !== undefined || row.dataset.person !== undefined
+
+/**
+ * What an agent is doing, as a dot: working is filled green, idle is a ring, not running is grey. A state the team did not give, or does not know, has no dot
+ * (it is never drawn as idle), and while the teams are being read the dot is a placeholder.
+ */
+function AgentDot({ state, isLoading }: { state: PersonState | undefined; isLoading: boolean }) {
+  const { t } = useI18n()
+  if (state === undefined) return isLoading ? <span className="unit-dot is-loading" aria-hidden="true" /> : null
+  if (state === 'unknown') return null
+  return <span className={`unit-dot is-${state}`} role="img" aria-label={t.talk.states[state]} />
+}
 
 /** A line of the stack: the 12px of units.css at its line height of 1.6, and the room under the last line. */
 const STACK_LINE = 19.2
@@ -26,6 +45,8 @@ interface Props {
   /** The unit that is open, if any. */
   selected: string | undefined
   onSelect: (unit: string) => void
+  /** What the teams say each agent is doing, as the node joined them to the agents of the org. */
+  agentStates: AgentStates
 }
 
 /**
@@ -33,7 +54,7 @@ interface Props {
  * tree slides left with it, so that the row being read stays near the left edge, and the units above it that slid out of sight stay on top, a few
  * of them, with a count of the levels they hide. Many children of one unit come a page at a time.
  */
-export function UnitTree({ org, chart, selected, onSelect }: Props) {
+export function UnitTree({ org, chart, selected, onSelect, agentStates }: Props) {
   const { t } = useI18n()
   const text = t.orgUnits
   const tree = useMemo(() => treeOf(chart), [chart])
@@ -54,7 +75,7 @@ export function UnitTree({ org, chart, selected, onSelect }: Props) {
     const top = view.getBoundingClientRect().top
     const nodes = Array.from(slider.querySelectorAll<HTMLElement>('[data-row]'))
     // stand-in-ok(routing): a row that names no unit (none does) stacks nothing; this reads the DOM of the tree, not a value of the node.
-    const stackHeightOf = (node: HTMLElement): number => stackHeight(tree, node.dataset.unit ?? '', node.dataset.more !== undefined)
+    const stackHeightOf = (node: HTMLElement): number => stackHeight(tree, node.dataset.unit ?? '', isOnItsUnitsWay(node))
     const index = firstVisible(
       nodes.length,
       (at) => (nodes[at] as HTMLElement).getBoundingClientRect().bottom - top,
@@ -67,7 +88,7 @@ export function UnitTree({ org, chart, selected, onSelect }: Props) {
     view.style.setProperty('--stack', `${stackBox.current?.offsetHeight ?? 0}px`)
     // stand-in-ok(routing): the unit a row is of, read back from the tree's own rows, each of which names one.
     const unit = first.dataset.unit ?? ''
-    const isParent = first.dataset.more !== undefined
+    const isParent = isOnItsUnitsWay(first)
     setReading((now) => (now?.unit === unit && now.isParent === isParent ? now : { unit, isParent }))
   }, [tree])
 
@@ -125,6 +146,24 @@ export function UnitTree({ org, chart, selected, onSelect }: Props) {
                 <button type="button" className="btn quiet" onClick={() => setLimits((now) => ({ ...now, [row.parent]: (now[row.parent] ?? PAGE) + PAGE }))}>
                   {text.showMore(Math.min(PAGE, row.rest), row.rest)}
                 </button>
+              </div>
+            )
+          }
+          if (row.kind === 'person') {
+            const { member } = row.card
+            // stand-in-ok(routing): the unit a row of the tree is under, for the layout to read back; a person the org put in no unit is under none.
+            const underUnit = row.unit ?? ''
+            return (
+              <div key={row.card.key} className="unit-row" style={style} data-row="" data-depth={row.depth} data-unit={underUnit} data-person={member.id}>
+                <span className="unit-fold" />
+                <span className="unit-person">
+                  <Face label={member.label} kind={member.kind === 'agent' ? 'agent' : 'human'} size="sm" />
+                  {member.kind === 'agent' ? <AgentDot state={agentStates.states.get(member.id)} isLoading={agentStates.isLoading} /> : null}
+                  <span className="unit-name">{member.label}</span>
+                  {row.card.role === undefined ? null : <span className="unit-tag">{text.head}</span>}
+                  {row.card.isCopy ? <span className="unit-tag">{text.also}</span> : null}
+                </span>
+                {member.kind === 'agent' ? <TalkToOrgAgent org={org} member={member.id} className="unit-talk" /> : null}
               </div>
             )
           }

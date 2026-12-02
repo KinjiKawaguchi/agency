@@ -11,6 +11,8 @@ export const orgUnits: Messages['orgUnits'] = {
   fold: (name) => `${name}をたたむ`,
   unfold: (name) => `${name}を開く`,
   level: (level) => `${level} 段目`,
+  head: '責任者',
+  also: '兼務',
   loading: '単位を読み込み中です。',
   empty: { title: 'まだ何もありません', text: '組織に単位ができると、ここに表示されます。' },
   what: '単位',

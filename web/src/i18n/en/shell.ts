@@ -24,7 +24,6 @@ export const nav = {
   people: 'Participants and work',
   org: 'Org chart',
   organization: 'Organization',
-  results: 'Results',
   section: (group: string) => `${group} pages`,
   costs: 'Costs',
   evaluation: 'Evaluation',
