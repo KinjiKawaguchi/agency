@@ -1,0 +1,93 @@
+/* The org screen's tree of units. Flat and square: rows are told apart by a hairline and the open one by a thin rule, never a box. */
+.units-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.units-count { margin: 0; color: var(--ink-2); font-size: 14px; }
+
+/* The tree scrolls inside its own frame, so that the units stacked on top stay on top. */
+.unit-tree {
+  --ind: 16px;
+  --cap: 112px;
+  position: relative;
+  min-width: 0;
+  max-height: min(78vh, 900px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--border);
+}
+
+.unit-stack {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 4px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.unit-stack:empty { display: none; }
+
+.unit-anc {
+  border: none;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.unit-anc.more { color: var(--ink-3); }
+
+/* The canvas slides left as deeper rows are read; a row steps right by its depth, but never farther than the slide plus a cap, so a deep row stays on screen. */
+.unit-canvas { --shift: 0px; transform: translateX(calc(-1 * var(--shift))); transition: transform 0.22s ease-out; }
+.unit-row {
+  --x: min(calc(var(--d) * var(--ind)), calc(var(--shift) + var(--cap)));
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: var(--x);
+  width: calc(100% - max(0px, var(--x) - var(--shift)));
+  border-left: 1px solid var(--border);
+  padding-left: 2px;
+  min-height: 44px;
+}
+
+.unit-fold {
+  flex: none;
+  width: 22px;
+  min-height: 32px;
+  border: none;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  padding: 0;
+}
+span.unit-fold { cursor: default; }
+
+.unit-node {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.unit-node:hover { background: var(--hover); }
+.unit-node[aria-current='true'] { background: var(--accent-soft); }
+.unit-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unit-level { flex: none; margin-left: auto; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) { .unit-canvas { transition: none; } }
