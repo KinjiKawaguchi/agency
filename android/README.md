@@ -172,7 +172,10 @@ A `mock` part carries a title, a static HTML document (at most 60,000 Unicode
 scalars) and a text fallback. At most two mocks fit in an explanation; their pages
 are excluded from its 30,000-character limit, while titles and fallbacks count.
 `MockView` draws it inside the author's post in a
-320 dp bordered frame with independent scrolling. The fallback labels the frame
+320 dp bordered frame with independent scrolling. An author heading precedes the
+part title and frame, using the glossary's mock word in each language. The dark
+frame uses the strong outline (#3a3e48); the light frame uses the hairline.
+The fallback labels the frame
 for assistive technology; previews, unavailable WebView providers and failed loads
 show it as native text. Search uses the title and fallback, never the markup.
 The page has no app origin (`loadDataWithBaseURL` with null base/history), no
