@@ -264,6 +264,7 @@ mod tests {
             unit: None,
             reports_to: None,
             heads: vec![],
+            team: None,
         }
     }
 
