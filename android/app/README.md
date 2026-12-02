@@ -44,17 +44,17 @@ strong biometric authentication for every use. Unsupported hardware leaves the
 inbox readable. The Rust facade validates the public point and derives its
 identity; the private key never leaves Keystore.
 
-The app stores only a creation reservation and the checked public key in private
+For enrollment the app stores a creation reservation and the checked public key in private
 preferences, with cloud backup and device transfer excluded. A missing, changed,
 untracked or interrupted key cannot silently be replaced. Recovery from an interrupted creation is not
 automatic. It needs an explicit device reset/re-enrollment flow before production
 sign-in ships. The existing key is reused when a request is retried.
 
 A sent request is still waiting. Only the selected org's device membership makes
-it approved, and the node's assigned device id is retained. The host currently
-keeps decision sending disabled. The exact `answerWith.target` readiness guard
-allows 1–120 ASCII letters, digits, dots, underscores, hashes or hyphens; a future
-signer must apply the same guard immediately before preparing a signature.
+it approved, and the node's assigned device id is retained. The host enables
+signing only for approved orgs. The exact `answerWith.target` readiness guard
+allows 1–120 ASCII letters, digits, dots, underscores, hashes or hyphens and is
+checked again against a fresh request before signing.
 
 ## App admission by build variant
 
@@ -76,9 +76,9 @@ android/gradlew -p android -Pcompose=true :app:testReleaseUnitTest \
 
 ## Retained decision boundary
 
-`DecisionOutbox` supplies the persistence and submission boundary for host
-integration. It has injected signing, authorization and transport callbacks; the
-launcher does not invoke it yet. A controller belongs to one admitted home node,
+`HostDecisions` connects the reusable inbox flow to the existing biometric signer
+and `DecisionOutbox`. It injects signing, authorization and transport callbacks.
+A controller belongs to one admitted home node,
 account and connection session. It saves a verified signed document before the
 first POST, and retries that exact document with its original time and log notes.
 The current write token is obtained separately for each attempt.
@@ -100,6 +100,21 @@ Redirects are never followed. Submission and discard are serialized; discard
 completes only after the durable record is removed and late callbacks can no
 longer sign or send it. A persistence failure stops that controller from sending.
 
+The host keeps its decision session across activity recreation and cancels its
+jobs when the home node or account changes. Reconnecting restores only that
+home/account's records; a fresh admitted read resumes sign-in holds. Every attempt
+rechecks the account, org and exact approved signer. An unreachable node keeps
+the decision for explicit retry; final refusal shows the node's reader text and
+has no retry. There is no background sender.
+
+The biometric prompt receives the frozen request title, option and complete
+trimmed comment from the same response that is signed, including when optional
+inbox confirmation is disabled. Cancelling that prompt sends nothing and restores
+the original draft. Its rendering and scrolling on actual hardware still need a
+device check. The injected host tests verify the full comment, including its end,
+reaches the platform builder. Durable discard finishes before the request returns
+to the list. Storage failures retain the row and stop that controller.
+
 ## Verification
 
 Run `:client:test :inbox:testDebugUnitTest :app:testDebugUnitTest` and the release
@@ -118,3 +133,9 @@ Review captures from the host interaction tests: [setup](screenshots/setup.png),
 [unpaired inbox](screenshots/inbox-unpaired.png) and
 [waiting for approval](screenshots/pairing-waiting.png). They use public fixtures;
 the generated captures are written to the disposable app output directory.
+
+Decision host captures use the reusable screens: [phone confirmation](screenshots/decision-confirm-phone-light.png),
+[phone sign-in hold](screenshots/decision-sign-in-phone-light.png),
+[phone refusal](screenshots/decision-refused-phone-light.png), and
+[wide refusal](screenshots/decision-refused-wide-light.png), with matching dark captures.
+Confirmation captures show the dialog content; the others show the host window.

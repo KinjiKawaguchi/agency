@@ -21,9 +21,9 @@ internal class AndroidDecisionAuthentication(
         suspendCancellableCoroutine { continuation ->
             val cancellation = CancellationSignal()
             val settled = AtomicBoolean(false)
-            fun refuse() {
+            fun refuse(cancelled: Boolean = false) {
                 if (settled.compareAndSet(false, true)) {
-                    continuation.resumeWithException(DecisionSigningUnavailable())
+                    continuation.resumeWithException(if (cancelled) DecisionSigningCancelled() else DecisionSigningUnavailable())
                     cancellation.cancel()
                 }
             }
@@ -31,14 +31,17 @@ internal class AndroidDecisionAuthentication(
             val prompt = BiometricPrompt.Builder(context)
                 .setTitle(words.text("confirm.title"))
                 .setSubtitle(confirmation.title)
-                .setDescription(confirmation.choice?.let { words.text("confirm.chose", "choice" to it) }
-                    ?: words.text("confirm.commentOnly"))
+                .setDescription(listOfNotNull(
+                    confirmation.choice?.let { words.text("confirm.chose", "choice" to it) } ?: words.text("confirm.commentOnly"),
+                    confirmation.comment.takeIf(String::isNotEmpty)?.let { words.text("confirm.note", "text" to it) },
+                ).joinToString("\n\n"))
                 .setAllowedAuthenticators(BIOMETRIC_STRONG)
                 .setConfirmationRequired(true)
-                .setNegativeButton(words.text("confirm.cancel"), context.mainExecutor) { _, _ -> refuse() }
+                .setNegativeButton(words.text("confirm.cancel"), context.mainExecutor) { _, _ -> refuse(cancelled = true) }
                 .build()
             val callback = object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationError(code: Int, message: CharSequence) = refuse()
+                override fun onAuthenticationError(code: Int, message: CharSequence) =
+                    refuse(cancelled = code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED)
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     if (result.authenticationType != BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC) {
                         refuse()

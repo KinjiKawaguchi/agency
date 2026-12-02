@@ -3,6 +3,9 @@ package agency.android.app.desk
 import agency.android.app.admission.AdmissionUnavailable
 import agency.android.app.enrollment.AccountChanged
 import agency.android.app.enrollment.KeyUnavailable
+import agency.android.app.signing.DecisionSigningUnavailable
+import agency.android.app.decisions.HostDecisions
+import agency.android.app.decisions.OutboxUnavailable
 import agency.android.client.inbox.RequestKey
 import agency.android.client.node.*
 import agency.android.client.pairing.PairingStatus
@@ -10,11 +13,13 @@ import agency.android.inbox.*
 import agency.android.inbox.item.ItemDraft
 
 internal enum class HostProblem {
-    ADDRESS, SIGN_IN, CONNECTION, UPDATE_APP, UPDATE_NODE, HARDWARE, ENROLLMENT, ACCOUNT_CHANGED, LABEL,
+    ADDRESS, SIGN_IN, CONNECTION, UPDATE_APP, UPDATE_NODE, HARDWARE, ENROLLMENT, ACCOUNT_CHANGED, LABEL, SAVED_DECISIONS,
 }
 
 internal fun hostProblem(error: Exception): HostProblem = when (error) {
+    is OutboxUnavailable -> HostProblem.SAVED_DECISIONS
     is AdmissionUnavailable -> HostProblem.SIGN_IN
+    is DecisionSigningUnavailable -> HostProblem.HARDWARE
     is KeyUnavailable -> HostProblem.HARDWARE
     is AccountChanged -> HostProblem.ACCOUNT_CHANGED
     is NodeFailure -> when (error.reason) {
@@ -42,4 +47,5 @@ internal data class HostState(
     val enrollment: EnrollmentRead = EnrollmentRead.Unavailable,
     val list: InboxListState = InboxListState(), val selected: String? = null,
     val drafts: Map<RequestKey, ItemDraft> = emptyMap(),
+    val decisions: HostDecisions? = null,
 )

@@ -23,4 +23,5 @@
     <string name="problem_enrollment">The device request did not match this device. Do not approve it.</string>
     <string name="problem_account">The account or org changed. Connect again.</string>
     <string name="problem_label">Use 1 to 80 characters for the device label, with no hidden characters.</string>
+    <string name="problem_saved_decisions">Saved decisions could not be read or updated. Reconnect to try again.</string>
 </resources>

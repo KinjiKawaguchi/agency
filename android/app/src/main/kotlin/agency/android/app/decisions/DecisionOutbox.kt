@@ -82,20 +82,23 @@ internal class DecisionOutbox(
 
     private suspend fun deliver(checked: CheckedDecision): DecisionResult {
         requireCurrent()
-        if (!authorized(checked)) return DecisionResult.Unexpected()
-        requireCurrent()
-        require(read().any { it.commandId == checked.kept.commandId && it.document == checked.kept.document })
-        if (checked.kept.checked(scope, session, clock.instant()).recent.result == DecisionResult.Expired)
-            return DecisionResult.Expired
         return try {
+            if (!authorized(checked)) return DecisionResult.Unexpected()
+            requireCurrent()
+            require(read().any { it.commandId == checked.kept.commandId && it.document == checked.kept.document })
+            if (checked.kept.checked(scope, session, clock.instant()).recent.result == DecisionResult.Expired)
+                return DecisionResult.Expired
             val response = send(checked)
             requireCurrent()
             if (response.status in 200..299) DecisionResult.Accepted
             else decisionHttpFailure(response.status, response.reason, checked.signedAt)
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (failure: NodeFailure) {
-            if (failure.reason == Failure.TRANSPORT) DecisionResult.Retryable(checked.signedAt)
-            else DecisionResult.Unexpected()
+            when (failure.reason) {
+                Failure.TRANSPORT -> DecisionResult.Retryable(checked.signedAt)
+                Failure.NOT_ADMITTED -> DecisionResult.Retryable(checked.signedAt, kind = RetryKind.SIGN_IN)
+                else -> DecisionResult.Unexpected()
+            }
         }
     }
 

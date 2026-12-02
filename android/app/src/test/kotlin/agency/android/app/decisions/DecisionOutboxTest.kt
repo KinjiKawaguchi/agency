@@ -186,6 +186,19 @@ class DecisionOutboxTest {
         assertTrue(sent.isEmpty())
     }
 
+    @Test fun admissionAndNetworkFailuresDuringAuthorizationKeepTheOriginalSignedDecision() = runTest(dispatcher) {
+        for (reason in listOf(Failure.NOT_ADMITTED, Failure.TRANSPORT)) {
+            store.entries = listOf(fixture.kept)
+            val result = controller(authorized = { throw NodeFailure(reason) }).submit(fixture.recent.copy(tries = 2))
+            assertTrue(result is DecisionResult.Retryable)
+            result as DecisionResult.Retryable
+            assertEquals(if (reason == Failure.NOT_ADMITTED) RetryKind.SIGN_IN else RetryKind.SEND_AGAIN, result.kind)
+            assertEquals(fixture.at, result.signedAt)
+            assertEquals(fixture.document, store.entries.single().document)
+            assertEquals(0, signs); assertTrue(sent.isEmpty())
+        }
+    }
+
     private fun controller(session: String = fixture.session, storage: DecisionStore = store,
         authorized: suspend (CheckedDecision) -> Boolean = { true },
         sign: suspend (RecentDecision) -> SignedDecisionMaterial = { signs++; SignedDecisionMaterial(fixture.document, fixture.publicKey) },

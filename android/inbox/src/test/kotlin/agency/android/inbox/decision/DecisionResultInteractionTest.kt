@@ -3,6 +3,8 @@ package agency.android.inbox.decision
 import agency.android.inbox.*
 import agency.android.inbox.item.*
 import androidx.compose.ui.test.*
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.time.Clock
 import java.time.Instant
@@ -32,7 +34,7 @@ class DecisionResultInteractionTest {
         override fun withZone(zone: ZoneId): Clock = this
     }
 
-    private fun show(onDiscard: (DecisionCommand) -> Unit = {}, submit: suspend (DecisionAttempt) -> DecisionResult) {
+    private fun show(onDiscard: suspend (DecisionCommand) -> Unit = {}, submit: suspend (DecisionAttempt) -> DecisionResult) {
         compose.setContent { InboxTheme {
             session = rememberDecisionSession(scope, false, {}, submit, clock, { signInRequests++ }, onDiscard)
             DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(item))), true, {}, {})
@@ -133,6 +135,48 @@ class DecisionResultInteractionTest {
         compose.onNodeWithText("private storage detail", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Discard: Release the update?").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(2, callbacks); assertTrue(session.state.recent.isEmpty()); assertEquals(draft, session.state.draft(item)) }
+    }
+
+    @Test fun asynchronousDiscardHoldsTheRowAndBlocksRetryUntilDurableRemovalCompletes() {
+        val released = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var callbacks = 0
+        var sends = 0
+        show(onDiscard = { callbacks++; released.await() }) { sends++; DecisionResult.Retryable(signedAt) }
+        val id = compose.runOnIdle { session.state.recent.single().command.id }
+        compose.runOnIdle { session.discard(id) }
+        compose.runOnIdle {
+            assertEquals(1, session.state.recent.size)
+            session.retry(id, true)
+            session.discard(id)
+        }
+        compose.runOnIdle { assertEquals(1, sends); assertEquals(1, callbacks); released.complete(Unit) }
+        compose.runOnIdle { assertTrue(session.state.recent.isEmpty()); assertEquals(draft, session.state.draft(item)) }
+    }
+
+    @Test fun aHostThatDidNotRetainOrSendTheDecisionRestoresTheDraft() {
+        show { throw DecisionNotSent() }
+        compose.runOnIdle {
+            assertTrue(session.state.recent.isEmpty())
+            assertEquals(item.key, session.state.selected)
+            assertEquals(draft, session.state.draft(item))
+        }
+        compose.onNodeWithText("The result of sending could not be confirmed.", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("answer-text").assertTextContains("My words")
+    }
+
+    @Test fun aHostRetainedSessionRefreshesExpiryWhenItsScreenReturns() {
+        val step = DecisionFlow(scope, confirmBefore = false).open(item).edit(item, draft)
+            .request(item, checkNotNull(item.response(draft)), true)
+        val queued = step.state.complete(checkNotNull(step.attempt), DecisionResult.Retryable(signedAt), signedAt)
+        now = signedAt.plusSeconds(DECISION_MAX_AGE_SECONDS + 1)
+        compose.setContent {
+            val jobs = rememberCoroutineScope()
+            session = remember { DecisionSession(queued, jobs, { error("Expired decision submitted") }, {}, clock) }
+            InboxTheme { DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(item))), true, {}, {}) }
+        }
+        compose.onNodeWithText("This decision was signed more than seven days ago. Discard it and decide again.").assertExists()
+        compose.onNodeWithContentDescription("Send again: Release the update?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(DecisionResult.Expired, session.state.recent.single().result) }
     }
 
     @Test fun unexpectedExceptionDoesNotLeakItsMessageOrOfferRetry() {
