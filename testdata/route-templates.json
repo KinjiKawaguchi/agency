@@ -36,6 +36,7 @@
     "POST /api/claim",
     "POST /api/claims/{id}/confirm",
     "POST /api/claims/{id}/reject",
+    "POST /api/conversations/search",
     "POST /api/devices/changes",
     "POST /api/devices/requests",
     "POST /api/orgs/{org}/outcomes/observations",
