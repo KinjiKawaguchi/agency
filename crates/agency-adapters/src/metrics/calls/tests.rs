@@ -143,6 +143,14 @@ impl Peers for FakePeers {
     ) -> Result<agency_proto::agent_message::MessageFromAgent, PeerError> {
         Err(PeerError::Unreachable("not in this test".into()))
     }
+    async fn get_agent_message_copies(
+        &self,
+        _: &str,
+        _: &str,
+        _: &ReadAuth,
+    ) -> Result<agency_core::agent_messages::TeamCopies, PeerError> {
+        Err(PeerError::Unreachable("not in this test".into()))
+    }
     async fn post_unit_version(
         &self,
         _: &str,

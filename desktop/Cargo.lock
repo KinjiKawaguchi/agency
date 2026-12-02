@@ -30,6 +30,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "agency-desktop"
+version = "0.0.0"
+dependencies = [
+ "gpui",
+ "gpui-component",
+ "log",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1395,6 +1404,10 @@ dependencies = [
  "const-oid",
  "crypto-common 0.2.2",
 ]
+
+[[package]]
+name = "desktop-words"
+version = "0.0.0"
 
 [[package]]
 name = "dirs"
@@ -2876,6 +2889,7 @@ dependencies = [
 name = "inbox-prototype"
 version = "0.0.0"
 dependencies = [
+ "desktop-words",
  "gpui",
  "gpui-component",
  "inbox-model",

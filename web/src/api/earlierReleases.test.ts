@@ -59,17 +59,7 @@ const TYPE_OF: Record<string, string> = {
  * an error, so that it is removed when the difference is, and every complaint about the file must hold the
  * message the entry expects, so that another break in the same file is not taken for the known one.
  */
-const KNOWN_DIFFERENCES: Record<string, { reason: string; expects: string }> = {
-  'v0.3.0/push-token': {
-    reason:
-      '`id` was added after v0.3.0 (#453); the web client only reads its own node, and the Apple apps do not decode `id`. A client that reads other releases\' push tokens is when the type changes (AgencyCore, #580)',
-    expects: "Property 'id' is missing",
-  },
-  'v0.3.0/push-token-list': {
-    reason: 'the same: each token of the list has no `id` in v0.3.0',
-    expects: "Property 'id' is missing",
-  },
-}
+const KNOWN_DIFFERENCES: Record<string, { reason: string; expects: string }> = {}
 /** An error answer is `{ "error": text }`, which the client reads by hand and has no generated type for. */
 const READ_BY_HAND = new Set(['error'])
 
@@ -185,7 +175,8 @@ describe('the answers of earlier nodes, read with this client', () => {
   const answers = keptAnswers()
 
   it('are kept, and each has a type it is read as', () => {
-    expect(answers.map(({ tag }) => tag)).toContain('v0.3.0')
+    expect(answers.length, 'no answer of an earlier release is kept').toBeGreaterThan(0)
+    expect(answers.filter(({ name }) => name === 'me').length, 'no kept release has the answer of `me`').toBeGreaterThan(0)
     const unknown = answers.filter(({ name }) => !(name in TYPE_OF) && !READ_BY_HAND.has(name)).map(({ tag, name }) => `${tag}/${name}`)
     expect(unknown, 'add the file to TYPE_OF with the type the client reads it as').toEqual([])
   })

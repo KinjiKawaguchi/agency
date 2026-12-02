@@ -34,7 +34,9 @@ async fn get_progress(
     };
     let result = async {
         let org = super::parse_id(&org)?;
-        org_progress(&api.node, &org, days).await
+        let mut progress = org_progress(&api.node, &org, days).await?;
+        crate::budget::plan_progress(&api.node, &org, &mut progress).await?;
+        Ok(progress)
     };
     respond(result.await)
 }

@@ -16,8 +16,8 @@ pub use notices::{Journal, Notifier};
 pub use peers::{DefinitionAccess, PeerError, Peers, ViewRead};
 pub use runtime::{not_offered, TeamRuntime};
 pub use sources::{
-    Behind, ClosedIssue, DeliveryError, DeliverySource, FundingSource, OpenRequest, ReleaseCut,
-    RepoFacts, UsageReading, NOT_READ_HERE, STILL_BEING_READ,
+    Behind, DeliveryError, DeliverySource, FundingSource, OpenRequest, ReleaseCut, RepoFacts,
+    UsageReading, NOT_READ_HERE, STILL_BEING_READ,
 };
 pub use store::{
     AboutStore, AppliedLog, AuditStore, BoundReaderStore, ClaimStore, ClientsSeenStore,

@@ -127,6 +127,20 @@ pub trait ConversationStore {
         team: &Id,
         records: &[crate::agent_messages::TakenRecord],
     ) -> Result<()>;
+    /// The copy of the agent messages this node's teams' agents wrote and took in `org`, oldest first.
+    fn agent_message_copies(&self, org: &Id) -> Vec<crate::agent_messages::CopiedMessage>;
+    fn save_agent_message_copies(
+        &self,
+        org: &Id,
+        copies: &[crate::agent_messages::CopiedMessage],
+    ) -> Result<()>;
+    /// How many copies of each team the cap dropped before their 7 days, by day.
+    fn agent_message_copies_dropped(&self, org: &Id) -> Vec<crate::agent_messages::DroppedCopies>;
+    fn save_agent_message_copies_dropped(
+        &self,
+        org: &Id,
+        tally: &[crate::agent_messages::DroppedCopies],
+    ) -> Result<()>;
 }
 
 /// The envelopes already applied, for replay protection.

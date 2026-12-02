@@ -50,6 +50,24 @@ fn both_agents_follow_the_talk_with_rule() {
 }
 
 #[test]
+fn no_agent_message_is_from_or_to_a_name_the_runtime_keeps() {
+    for name in ["owner", "board", "unverified"] {
+        let said = Err(format!(
+            "{name} is a name a team's runtime keeps for itself, not an agent's"
+        ));
+        let mut to = written("hi");
+        to.to = name.into();
+        assert_eq!(to.validate(), said, "to {name}");
+        let mut from = written("hi");
+        from.from = name.into();
+        assert_eq!(from.validate(), said, "from {name}");
+    }
+    let mut close = written("hi");
+    close.to = "owners".into();
+    assert_eq!(close.validate(), Ok(()));
+}
+
+#[test]
 fn an_agent_of_the_same_team_is_not_written_to_here() {
     let mut own = written("hi");
     own.from_team = own.team.clone();

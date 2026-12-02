@@ -3,7 +3,7 @@
 //! and no message's for a decision. The team's node checks it before the team's runtime is given its words.
 use crate::clock;
 use crate::ids::{EnvelopeId, Id};
-use crate::org::is_hidden_char;
+use crate::org::hidden_in;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -108,14 +108,12 @@ pub fn is_still_replayable(recorded_at: &str, now: time::OffsetDateTime) -> bool
 
 /// The text of a message or a reply: 1 to `max` characters, not only white space, with no control character but a
 /// line feed or a tab (it goes into a terminal session, where an escape sequence acts), and none that hides or
-/// reorders how a line reads (`is_hidden_char`). Such text is refused, never cleaned up.
+/// reorders how a line reads (`hidden_in`). Such text is refused, never cleaned up.
 pub fn is_conversation_text(text: &str, max: usize) -> bool {
     let count = text.chars().count();
     (1..=max).contains(&count)
         && !text.trim().is_empty()
-        && text
-            .chars()
-            .all(|c| matches!(c, '\n' | '\t') || !(c.is_control() || is_hidden_char(c)))
+        && hidden_in(text).iter().all(|c| matches!(c, '\n' | '\t'))
 }
 
 /// A participant's `talkWith`, the target a message names: 1 to 120 bytes, a letter or a digit first, then letters,

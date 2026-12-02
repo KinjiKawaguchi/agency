@@ -5,6 +5,7 @@ mod read_region;
 #[cfg(test)]
 mod tests;
 
+use desktop_words::Words;
 use gpui::{
     Div, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, Modifiers, Subscription, Window,
     div, prelude::*, px,
@@ -18,6 +19,7 @@ use inbox_model::{Filters, Inbox, ReadState, requests};
 
 pub struct InboxView {
     state: Inbox,
+    words: Words,
     search: Entity<InputState>,
     filters_open: bool,
     dark: bool,
@@ -26,10 +28,16 @@ pub struct InboxView {
 }
 
 impl InboxView {
-    pub fn new(read: ReadState, dark: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        read: ReadState,
+        dark: bool,
+        words: Words,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let search = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Search requests and replies")
+                .placeholder(words.search())
                 .validate(|text, _| text.chars().count() <= 160)
         });
         let subscription = cx.subscribe(&search, |this, input, event, cx| {
@@ -42,6 +50,7 @@ impl InboxView {
         });
         Self {
             state: Inbox::new(read),
+            words,
             search,
             filters_open: false,
             dark,
@@ -58,8 +67,11 @@ impl InboxView {
     }
 
     fn heading(&self, cx: &mut Context<Self>) -> Div {
+        // Longer translated actions move below the title instead of leaving the list column.
+        // GPUI's test platform does not measure text, so the Linux captures show this, not a test.
         div()
             .flex()
+            .flex_wrap()
             .items_center()
             .justify_between()
             .gap_2()
@@ -67,7 +79,7 @@ impl InboxView {
                 div()
                     .text_2xl()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Inbox"),
+                    .child(self.words.title()),
             )
             .child(
                 div()
@@ -76,7 +88,7 @@ impl InboxView {
                     .child(
                         Button::new("reload")
                             .ghost()
-                            .label("Reload")
+                            .label(self.words.retry())
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.state = this.state.with_read(ReadState::Ready(requests()));
                                 cx.notify();
@@ -85,7 +97,11 @@ impl InboxView {
                     .child(
                         Button::new("theme")
                             .ghost()
-                            .label(if self.dark { "Light" } else { "Dark" })
+                            .label(if self.dark {
+                                self.words.theme_light()
+                            } else {
+                                self.words.theme_dark()
+                            })
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.dark = !this.dark;
                                 Theme::change(
@@ -192,5 +208,13 @@ impl Render for InboxView {
                         .child(self.decision_placeholder()),
                 )
             })
+    }
+}
+
+fn kind_label(words: Words, kind: inbox_model::Kind) -> &'static str {
+    match kind {
+        inbox_model::Kind::Decision => words.decision(),
+        inbox_model::Kind::Question => words.question(),
+        inbox_model::Kind::Signature => words.signature(),
     }
 }

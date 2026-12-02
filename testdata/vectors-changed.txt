@@ -1,0 +1,1 @@
+# A correction of a test vector's own mistake, or the removal of a file under testdata/releases/ that is not the drop of a whole oldest release (docs/releasing.md): one line '<entry>: <reason>' for each, added by the pull request that changes it.

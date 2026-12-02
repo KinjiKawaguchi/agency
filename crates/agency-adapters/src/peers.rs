@@ -336,6 +336,15 @@ impl Peers for HttpPeers {
         self.get_signed(node, path, auth).await
     }
 
+    async fn get_agent_message_copies(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_core::agent_messages::TeamCopies, PeerError> {
+        self.get_signed(node, path, auth).await
+    }
+
     async fn post_definition(
         &self,
         node: &str,

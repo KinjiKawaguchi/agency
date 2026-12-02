@@ -1,6 +1,6 @@
 //! The sender's team's node keeps what its agent wrote and tells the addressee's team's node of it. An addressee on
 //! this node is handed it at once; one on another node reads it back from here (`serve`).
-use super::{is_kept, is_within, take, SentRecord, SentState, SENT_PER_TEN_MINUTES};
+use super::{copies, is_kept, is_within, take, SentRecord, SentState, SENT_PER_TEN_MINUTES};
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
@@ -75,7 +75,7 @@ pub(super) async fn deliver(
     notify(node, origin, message).await
 }
 
-/// Keeps it as `queued`, within the sender's rate.
+/// Keeps it as `queued`, within the sender's rate, and in the copy for the root.
 async fn keep(node: &Node, message: &MessageFromAgent) -> Result<()> {
     let _guard = node.write_lock().lock().await;
     let now = node.now();
@@ -107,7 +107,8 @@ async fn keep(node: &Node, message: &MessageFromAgent) -> Result<()> {
         tries: 1,
     };
     node.store()
-        .save_agent_messages_sent(&message.org, &[kept, vec![record]].concat())
+        .save_agent_messages_sent(&message.org, &[kept, vec![record]].concat())?;
+    copies::keep_copy(node, message, None)
 }
 
 /// Tells the addressee's team's node, at the address the org definition gives its team, with a POST signed as a read.

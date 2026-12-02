@@ -7,24 +7,31 @@ import Foundation
 /// replaced. That set is the control characters (Unicode category Cc), the line and paragraph separators (U+2028, U+2029), the bidirectional
 /// controls (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), and the format characters (Cf) that are invisible or change how a
 /// line is laid out: the soft hyphen (U+00AD), U+180E, U+2060 to U+206F, the zero-width space (U+200B), the byte order mark (U+FEFF),
-/// U+FFF9 to U+FFFB and the language tag (U+E0001). The zero-width joiner and non-joiner, the emoji tag characters and the format characters
-/// of a script's own text stay: they are part of how some scripts and emoji are written. `testdata/label-hidden-chars.json` is the set.
+/// U+FFF9 to U+FFFB, the language tag (U+E0001) and the tag characters (U+E0020 to U+E007F), which print as nothing. The zero-width joiner and
+/// non-joiner and the format characters of a script's own text stay: they are part of how some scripts are written. The tag characters stay
+/// only in the three subdivision flags that Unicode recommends (England, Scotland, Wales), each as its exact sequence (`keptSequences` of the
+/// shared file): a text is read with those passed over whole, so a tag character next to a flag, or in it, is shown as `?` too.
+/// `testdata/label-hidden-chars.json` is the set.
 public enum NodeLabel {
-    /// `text` as it is shown: each character of the set above is a `?`.
+    /// `text` as it is shown: each character of the set above is a `?`, but those of a kept flag.
     public static func shown(_ text: String) -> String {
-        guard text.unicodeScalars.contains(where: isHidden) else { return text }
-        var scalars = String.UnicodeScalarView()
-        for scalar in text.unicodeScalars { scalars.append(isHidden(scalar) ? "?" : scalar) }
-        return String(scalars)
+        marked(text, isKept: { _ in false })
     }
 
     /// `text` as a person reads a paragraph of it: the same set as `shown`, except that a line break, a carriage return and a tab stay, since a
     /// title's context, a message or a document is written in lines. A text from an agent can hold the same characters that reorder a label.
     public static func shownText(_ text: String) -> String {
-        guard text.unicodeScalars.contains(where: isHiddenInText) else { return text }
-        var scalars = String.UnicodeScalarView()
-        for scalar in text.unicodeScalars { scalars.append(isHiddenInText(scalar) ? "?" : scalar) }
-        return String(scalars)
+        marked(text, isKept: { !isHiddenInText($0) })
+    }
+
+    /// The characters of `text` that are shown as `?`, in order, not counting those of a kept flag.
+    public static func hidden(in text: String) -> [Unicode.Scalar] {
+        judged(text).filter(\.isHidden).map(\.scalar)
+    }
+
+    /// Whether `text` holds a character that is shown as `?`, outside the kept flags.
+    public static func hasHidden(_ text: String) -> Bool {
+        judged(text).contains { $0.isHidden }
     }
 
     /// Whether a character of a text is shown as `?`: a character of a label's set, but not a tab, a line feed or a carriage return.
@@ -32,12 +39,58 @@ public enum NodeLabel {
         scalar.value != 0x09 && scalar.value != 0x0A && scalar.value != 0x0D && isHidden(scalar)
     }
 
-    /// Whether a character of a label is shown as `?`.
+    /// Whether a character of a label is shown as `?`, on its own: a tag character is, whatever is next to it. A text is judged with
+    /// `hasHidden`, `hidden(in:)` and `shown`, which pass over the kept flags.
     public static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
-        case 0x00AD, 0x061C, 0x180E, 0x200B, 0x200E, 0x200F, 0xFEFF, 0xE0001, 0x2028...0x202E, 0x2060...0x206F, 0xFFF9...0xFFFB: true
+        case 0x00AD, 0x061C, 0x180E, 0x200B, 0x200E, 0x200F, 0xFEFF, 0xE0001, 0x2028...0x202E, 0x2060...0x206F, 0xFFF9...0xFFFB, 0xE0020...0xE007F: true
         default: scalar.properties.generalCategory == .control
         }
+    }
+
+    /// The three subdivision flags whose tag characters stay: a black flag (U+1F3F4), the tag letters of England (gbeng), Scotland (gbsct) or
+    /// Wales (gbwls), and the cancel tag (U+E007F). Any other tag character is hidden: a general rule for tag sequences would let a text
+    /// carry words after any base emoji.
+    private static let keptFlags: [[UInt32]] = [
+        [0x1F3F4, 0xE0067, 0xE0062, 0xE0065, 0xE006E, 0xE0067, 0xE007F],
+        [0x1F3F4, 0xE0067, 0xE0062, 0xE0073, 0xE0063, 0xE0074, 0xE007F],
+        [0x1F3F4, 0xE0067, 0xE0062, 0xE0077, 0xE006C, 0xE0073, 0xE007F],
+    ]
+
+    private struct Judged {
+        let scalar: Unicode.Scalar
+        let isHidden: Bool
+    }
+
+    /// Each character of `text` and whether it is hidden: `isHidden`, except in a kept flag, which is passed over whole.
+    private static func judged(_ text: String) -> [Judged] {
+        let scalars = Array(text.unicodeScalars)
+        var found: [Judged] = []
+        found.reserveCapacity(scalars.count)
+        var at = 0
+        while at < scalars.count {
+            if let flag = keptFlags.first(where: { startsWith($0, in: scalars, at: at) }) {
+                for scalar in scalars[at..<(at + flag.count)] { found.append(Judged(scalar: scalar, isHidden: false)) }
+                at += flag.count
+            } else {
+                found.append(Judged(scalar: scalars[at], isHidden: isHidden(scalars[at])))
+                at += 1
+            }
+        }
+        return found
+    }
+
+    private static func startsWith(_ flag: [UInt32], in scalars: [Unicode.Scalar], at: Int) -> Bool {
+        at + flag.count <= scalars.count && zip(flag, scalars[at...]).allSatisfy { $0 == $1.value }
+    }
+
+    /// `text` with each hidden character a `?`, except those `isKept` names (a tab and the line breaks of a text).
+    private static func marked(_ text: String, isKept: (Unicode.Scalar) -> Bool) -> String {
+        let all = judged(text)
+        guard all.contains(where: { $0.isHidden && !isKept($0.scalar) }) else { return text }
+        var scalars = String.UnicodeScalarView()
+        for one in all { scalars.append(one.isHidden && !isKept(one.scalar) ? "?" : one.scalar) }
+        return String(scalars)
     }
 }
 

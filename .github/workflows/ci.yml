@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The release pull requests are opened by the workflow's own token, whose runs of this workflow are held for approval: release-please.yml
+  # runs it on their branches instead (workflow_dispatch), so that the required checks report on their heads.
+  workflow_dispatch:
   # The merge queue tests a group of queued pull requests on top of main, and the nine required checks must
   # report for that group. Only this workflow listens to merge_group: the ones that write (release,
   # release-please) must not run for a group that has not merged yet.
@@ -172,14 +175,20 @@ jobs:
         run: scripts/ci/check-release-workflow.sh
       - name: Test the release scripts that write the SBOMs and the checksums, and the check of the workflow
         run: |
-          shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/resolve-ref.sh scripts/release/resolve-ref.sh scripts/test/sbom-fakes/*
+          shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/release-checks-job.sh scripts/test/resolve-ref.sh scripts/release/resolve-ref.sh scripts/test/sbom-fakes/*
           scripts/test/sbom-and-checksums.sh
           scripts/test/release-workflow.sh
+          scripts/test/release-checks-job.sh
           scripts/test/resolve-ref.sh
       - name: Test the start-up gate and the alignment check of the Android release, against stand-ins for adb and the ELF tools
         run: |
           shellcheck -x android/release/*.sh android/release/test/run.sh android/release/test/fakes/*
           android/release/test/run.sh
+      - name: Test the desktop packaging scripts, with a stand-in app and stand-ins for the AppImage tool, curl and apt
+        run: |
+          sudo apt-get install -y desktop-file-utils
+          shellcheck -x desktop/release/*.sh desktop/release/test/run.sh desktop/release/test/fakes/*
+          desktop/release/test/run.sh
       - name: Test the deploy script, against stand-ins for launchctl and curl
         run: scripts/test/deploy-macos.sh
       - name: Test the macOS release script and the packaging, against stand-ins for gh, cargo, and npm

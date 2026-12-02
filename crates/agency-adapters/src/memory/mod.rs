@@ -10,4 +10,4 @@ pub use clock::{CountingRandom, ManualClock};
 pub use delivery::{MemoryDelivery, MemoryDeliveryState};
 pub use keys::{MemoryRootKeys, MemorySequencerKeys};
 pub use notifier::{MemoryNotifier, MemoryNotifierState, NoJournal, NoNotifier};
-pub use runtime::{MemoryRuntime, MemoryRuntimeState};
+pub use runtime::{AgentMessageGate, MemoryRuntime, MemoryRuntimeState};

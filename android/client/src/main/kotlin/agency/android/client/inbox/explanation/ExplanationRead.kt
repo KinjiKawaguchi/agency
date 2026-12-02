@@ -1,6 +1,6 @@
 package agency.android.client.inbox.explanation
 
-import agency.android.client.text.isHidden
+import agency.android.client.text.hiddenIn
 import agency.android.client.text.isNodeWhitespace
 import kotlinx.serialization.json.*
 
@@ -95,7 +95,9 @@ private fun JsonElement.checkedText(maximum: Int, lines: Boolean = false): Strin
     require(value.isString)
     return value.content.also { text ->
         require(text.codePointCount(0, text.length) <= maximum)
-        require(text.codePoints().allMatch { code -> (lines && code == 10) || (!isHidden(code) && code !in 0xD800..0xDFFF) })
+        val codes = text.codePoints().toArray()
+        val hidden = hiddenIn(codes)
+        require(codes.indices.all { (lines && codes[it] == 10) || (!hidden[it] && codes[it] !in 0xD800..0xDFFF) })
     }
 }
 
