@@ -2,7 +2,7 @@ import Foundation
 
 extension Ja {
     /// The node's own response times on the evaluation screen, in the web's words (`metrics` in `ja/metrics.ts`) and the glossary's: 応答時間,
-    /// ルートの区分, ノード内の読み取り, 目標. A percentile is always 「以下」: it is the upper bound of its bucket.
+    /// ルートの区分, ノード内の読み取り, 応答時間の目標. A percentile is always 「以下」: it is the upper bound of its bucket.
     public enum NodeSpeed {
         public static let title = "このノードの応答時間"
         public static let lead = "このノードが答えるまでにかかった時間と、このノードが行う呼び出しにかかった時間を、ルートの区分ごとに示します。読めるのはノードの管理者だけで、数字はこのノードの外には出ません。p50、p95、p99 の時間は、リクエストが入った区間の上端なので「以下」です。それより細かい時間は分かりません。"
@@ -88,13 +88,13 @@ extension Ja {
         }
 
         public enum Objectives {
-            public static let title = "目標"
+            public static let title = "応答時間の目標"
             public static let lead = "運用者がノードの設定で、ルートの区分ごとに決めた応答時間です。この期間に守れたかどうかは、ノードが答えます。"
             public static func target(_ group: String, _ p95: String) -> String { "\(group): p95 \(p95)" }
             public static func measured(_ value: String) -> String { "計測値: \(value)。" }
             public static let met = "達成"
             public static let notMet = "未達"
-            public static let undetermined = "この目標に対して判断できません"
+            public static let undetermined = "この応答時間の目標に対して判断できません"
             public static let unknown = "まだ判断できません"
         }
     }
