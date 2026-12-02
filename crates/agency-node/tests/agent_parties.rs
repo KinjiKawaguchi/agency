@@ -231,3 +231,69 @@ async fn a_team_names_at_most_two_hundred_parties_the_first_by_name_so_its_answe
         ("a000", "a199")
     );
 }
+
+/// A team's snapshot as a member's client reads it (`GET /api/orgs/<org>/teams/<team>/view`).
+async fn snapshot(running: &Running, team: &str) -> Value {
+    let (status, snapshot) = body(
+        get(running, &format!("/api/orgs/acme/teams/{team}/view"))
+            .header("x-agency-token", TOKEN)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, reqwest::StatusCode::OK, "{snapshot}");
+    snapshot
+}
+
+#[tokio::test]
+async fn a_snapshot_of_a_team_here_says_which_participant_is_which_org_agent() {
+    let (alice, memory, _) = ready().await;
+    memory.lock().unwrap().people = vec![agent("lead"), agent("swe-1")];
+    in_units(&alice, None);
+    with_people(&alice, "app", &[("lead", "app-lead"), ("swe-1", "alice")]);
+    let snapshot = snapshot(&alice, "app").await;
+    assert_eq!(
+        snapshot["agentParties"],
+        json!([{ "name": "lead", "id": "app-lead" }]),
+        "the agent of the team's unit, and not alice, who is a person: {snapshot}"
+    );
+}
+
+#[tokio::test]
+async fn a_snapshot_of_a_team_elsewhere_names_only_the_agents_this_node_s_definition_lists() {
+    let (alice, bob, memory, _) = remote().await;
+    memory.lock().unwrap().people = vec![agent("lead"), agent("designer")];
+    in_units(&alice, Some(&bob.url()));
+    // Bob's node holds a version of the definition that also lists `ghost` as an agent; alice's does not.
+    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut listed = theirs.body.agents().to_vec();
+    listed.push(agency_proto::org_units::Agent::new(
+        id("ghost"),
+        "Ghost",
+        Some(id("web")),
+    ));
+    theirs.body = theirs.body.with_agents(listed);
+    bob.replace_kept_version(&theirs);
+    with_people(&bob, "web", &[("lead", "web-lead"), ("designer", "ghost")]);
+    refresh(&alice.node).await.unwrap();
+    let snapshot = snapshot(&alice, "web").await;
+    assert_eq!(
+        snapshot["agentParties"],
+        json!([{ "name": "lead", "id": "web-lead" }]),
+        "never on the team node's word: {snapshot}"
+    );
+}
+
+#[tokio::test]
+async fn a_snapshot_of_a_team_with_no_agent_of_the_org_leaves_agent_parties_out() {
+    let (alice, memory, _) = ready().await;
+    memory.lock().unwrap().people = vec![agent("swe-1")];
+    in_units(&alice, None);
+    with_people(&alice, "app", &[("swe-1", "alice")]);
+    let snapshot = snapshot(&alice, "app").await;
+    assert!(
+        snapshot.get("agentParties").is_none(),
+        "left out, not an empty list: {snapshot}"
+    );
+}
