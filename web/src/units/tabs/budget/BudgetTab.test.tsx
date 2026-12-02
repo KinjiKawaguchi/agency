@@ -30,7 +30,7 @@ function show(options: { partial?: boolean; zero?: boolean; fundingStatus?: numb
     throw new Error(`Unexpected fixture call: ${path}`)
   })
   const root = createRootRoute()
-  const route = createRoute({ getParentRoute: () => root, path: '/units', component: () => <BudgetTab org="acme" chart={budgetChart} unit="design" /> })
+  const route = createRoute({ getParentRoute: () => root, path: '/units/{-$unit}', component: () => <BudgetTab org="acme" chart={budgetChart} unit="design" /> })
   const history = createMemoryHistory({ initialEntries: ['/units'] })
   const router = createRouter({ routeTree: root.addChildren([route]), history })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -42,10 +42,10 @@ describe('the budget tab', () => {
   it('draws the node’s week, subtree totals, exact mock words and only the home threshold', async () => {
     const { calls } = show()
     expect(await screen.findByText('$100')).toBeInTheDocument()
-    expect(screen.getByText('この単位の週ごとの予算は、まだ決まっていません。')).toBeInTheDocument()
+    expect(screen.getByText('この単位の週次予算は、まだ決まっていません。')).toBeInTheDocument()
     expect(screen.getByText(/11月30日 から/)).toBeInTheDocument()
     expect(screen.getByText('使った金額の内訳')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '調査' })).toHaveAttribute('href', '/units?org=acme&unit=research')
+    expect(screen.getByRole('link', { name: '調査' })).toHaveAttribute('href', '/units/research?org=acme&tab=budget')
     const home = (await screen.findByRole('heading', { name: '制作チームの契約' })).closest('article')!
     const remote = screen.getByRole('heading', { name: '調査チームの契約' }).closest('article')!
     expect(within(home).getByRole('meter', { name: '枠の 86% を使用、しきい値は 80%' })).toBeInTheDocument()
@@ -59,7 +59,7 @@ describe('the budget tab', () => {
   it('shows an unread team and a partial amount, never its reported placeholder zero', async () => {
     show({ partial: true })
     expect(await screen.findByText('$40')).toBeInTheDocument()
-    expect(screen.getByText('海外の調査チームの使った金額は、ここでは読めません。')).toBeInTheDocument()
+    expect(screen.getByText('海外の調査の使った金額は、ここでは読めません。')).toBeInTheDocument()
     expect(screen.getByText('読めた金額だけを表示しています。')).toBeInTheDocument()
     expect(screen.getByText('使った金額は、まだ分かりません。')).toBeInTheDocument()
   })
@@ -67,7 +67,7 @@ describe('the budget tab', () => {
     let release!: () => void
     const wait = new Promise<void>(resolve => { release = resolve })
     const { calls } = show({ wait, zero: true })
-    expect(await screen.findByRole('heading', { name: '今週の予算と使った金額' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '週次予算と使った金額' })).toBeInTheDocument()
     expect(screen.queryByText('$0')).toBeNull()
     release()
     await waitFor(() => expect(document.querySelector('.budget-number')).toHaveTextContent('$0'))
@@ -110,8 +110,8 @@ describe('the budget tab', () => {
     } finally { vi.useRealTimers() }
   })
   it.each([
-    ['ja', 'デザイン、プロダクトの設計と改善、海外の調査チームは、ほかと別の週の金額を返したため、合計には足していません。'],
-    ['en', 'デザイン, プロダクトの設計と改善 and 海外の調査チーム answered for a different week, so their amounts are not added to the total.'],
+    ['ja', 'デザイン、プロダクトの設計と改善、海外の調査は、ほかと別の週の金額を返したため、合計には足していません。'],
+    ['en', 'デザイン, プロダクトの設計と改善 and 海外の調査 answered for a different week, so their amounts are not added to the total.'],
   ] as const)('names a different week without claiming that its answer was not read (%s)', async (locale, notice) => {
     show({ differentWeek: true, locale })
     expect(await screen.findByText(notice)).toBeInTheDocument()
@@ -127,7 +127,7 @@ describe('the budget tab', () => {
       const { calls, client } = show({ budgetStatus, deniedChild: true })
       await waitFor(() => expect(client.getQueryData(['unit-budget', 'acme', budgetChart.version, 'design'])).toEqual({ status: 'none' }))
       await act(async () => { await vi.advanceTimersByTimeAsync(500) })
-      await waitFor(() => expect(screen.queryByRole('heading', { name: '今週の予算と使った金額' })).toBeNull())
+      await waitFor(() => expect(screen.queryByRole('heading', { name: '週次予算と使った金額' })).toBeNull())
       expect(screen.queryByRole('alert')).toBeNull()
       await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 3) })
       expect(calls.filter(path => path.endsWith('/budget'))).toHaveLength(3)
@@ -147,7 +147,7 @@ describe('the budget tab', () => {
     try {
       const { calls, client } = show({ accessStatus })
       await waitFor(() => expect(client.getQueryData(['unit-budget-access'])).toBe('none'))
-      await waitFor(() => expect(screen.queryByRole('heading', { name: '今週の予算と使った金額' })).toBeNull())
+      await waitFor(() => expect(screen.queryByRole('heading', { name: '週次予算と使った金額' })).toBeNull())
       await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 3) })
       expect(screen.queryByRole('alert')).toBeNull()
       expect(calls.filter(path => path === '/api/funding')).toHaveLength(1)

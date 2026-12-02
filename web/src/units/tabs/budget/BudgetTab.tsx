@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import type { OrgChart } from '../../../api/clientApi'
+import type { TabProps } from '..'
 import { useApi } from '../../../api/context'
 import { aboutQuery } from '../../../api/queries'
 import { useI18n } from '../../../i18n'
@@ -13,8 +13,6 @@ import { spendQuery } from './spend'
 import { Subscriptions } from './Subscriptions'
 import '../../../i18n/areas/unitBudget'
 import './budget.css'
-
-interface TabProps { org: string; chart: OrgChart; unit: string }
 
 export default function BudgetTab(props: TabProps) {
   const { t } = useI18n()
@@ -73,7 +71,7 @@ function Breakdown({ org, chart, unit, readings }: TabProps & { readings: readon
   if (rows.length === 0 || total.differentWeeks !== undefined) return null
   return <section className="budget-section"><h3>{t.unitBudget.breakdown}</h3><p className="muted">{t.unitBudget.breakdownHint}</p>
     {rows.map(row => <div className="budget-row" key={row.unit.id}>
-      {row.self ? <span>{t.unitBudget.self}</span> : <Link to="/units" search={{ org, unit: row.unit.id }}>{row.unit.label}</Link>}
+      {row.self ? <span>{t.unitBudget.self}</span> : <Link to="/units/{-$unit}" params={{ unit: row.unit.id }} search={{ org, tab: 'budget' }}>{row.unit.label}</Link>}
       {row.spend.amount === undefined || total.amount === undefined ? <span className="muted budget-unknown">{t.unitBudget.noSpend}</span> : <>
         <Gauge label={t.unitBudget.share(money(row.spend.amount), money(total.amount))} value={row.spend.amount} end={total.amount} startLabel="$0" endLabel={t.unitBudget.total(money(total.amount))} />
         <span>{money(row.spend.amount)}{row.spend.unread.length > 0 ? '*' : ''}</span>

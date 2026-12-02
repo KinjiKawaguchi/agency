@@ -19,4 +19,3 @@ export const spendQuery = (api: ApiClient, org: string, chart: OrgChart, unit: s
   staleTime: query => query.state.data?.status === 'none' ? Infinity : POLL_MS,
   refetchInterval: query => query.state.data?.status === 'none' ? false : POLL_MS,
 })
-

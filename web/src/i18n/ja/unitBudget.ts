@@ -1,13 +1,13 @@
 import type { Messages } from '../en'
 export const unitBudget: Messages['unitBudget'] = {
-  weekly: '今週の予算と使った金額',
+  weekly: '週次予算と使った金額',
   since: date => `${date} から`,
-  noBudget: 'この単位の週ごとの予算は、まだ決まっていません。',
+  noBudget: 'この単位の週次予算は、まだ決まっていません。',
   noSpend: '使った金額は、まだ分かりません。',
   differentWeeks: names => `${names}は、ほかと別の週の金額を返したため、合計には足していません。`,
   partial: '読めた金額だけを表示しています。',
   unread: names => `${names}の使った金額は、ここでは読めません。`,
-  otherNodes: '別のノードで動くチームの、使った金額と契約は、そのノードの持ち主が許したときだけ、ここで読めます。',
+  otherNodes: '別のノードで動くチームの、使った金額と契約は、そのノードの管理者が許したときだけ、ここで読めます。',
   breakdown: '使った金額の内訳',
   breakdownHint: '棒の右端は、この単位で使った合計です。',
   self: 'この単位自身',

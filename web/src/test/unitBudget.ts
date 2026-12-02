@@ -7,7 +7,7 @@ const unit = (id: string, label: string, parent?: string, node?: string): ChartU
 export const budgetChart: OrgChart = {
   org: 'acme', label: 'Sample org', version: 1, shape: 2, members: [],
   units: [unit('design', 'デザイン', undefined, 'https://home.example.test'), unit('product', 'プロダクトの設計と改善', 'design', 'https://home.example.test'),
-    unit('research', '調査', 'design'), unit('lab', '海外の調査チーム', 'research', 'https://lab.example.test'), unit('elsewhere', '別の部署', undefined, 'https://home.example.test')],
+    unit('research', '調査', 'design'), unit('lab', '海外の調査', 'research', 'https://lab.example.test'), unit('elsewhere', '別の部署', undefined, 'https://home.example.test')],
 }
 export const teamBudget = (spentUsd: number, partial = false, weekStart = '2026-11-30'): BudgetStatus => ({
   weekStart, team: { spentUsd, capUsd: 100, state: 'ok', ...(partial ? { partial: true } : {}) }, org: { spentUsd: 999, capUsd: 1000, state: 'warning' },

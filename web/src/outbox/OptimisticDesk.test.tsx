@@ -320,7 +320,11 @@ describe('deciding without waiting for the node', () => {
     const node = createTestNode()
     const { client } = clientWith(node, () => new Promise<Response>(() => undefined))
     renderApp({ node, client, enrolled: true })
-    await user.click(await screen.findByRole('link', { name: /Overview/ }))
+    const openOverview = async (): Promise<void> => {
+      await user.click(await screen.findByRole('link', { name: 'Organization' }))
+      await user.click(await screen.findByRole('link', { name: 'Overview' }))
+    }
+    await openOverview()
     const waiting = async (): Promise<number> => {
       const line = await screen.findByText(/^\d+ requests? waits? for you, in /)
       return Number(/^(\d+) request/.exec(line.textContent ?? '')?.[1])
@@ -330,7 +334,7 @@ describe('deciding without waiting for the node', () => {
     await user.click(screen.getByRole('link', { name: /Decisions/ }))
     await approve(user)
     await waitFor(() => expect(loadOutbox()).toHaveLength(1))
-    await user.click(screen.getByRole('link', { name: /Overview/ }))
+    await openOverview()
     await waitFor(async () => expect(await waiting()).toBe(before - 1))
   })
 

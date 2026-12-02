@@ -4,9 +4,11 @@
 page. `useFundingAccess` probes the owner-only `/api/funding` route without polling;
 403 and 404 hide the tab. It can be passed to the unit shell's access slot. An
 outage leaves the tab reachable.
-The tab is owner-only until #1594 introduces access per part. Its teams are the unit itself and every descendant
-with a team, using the
-chart unit id as the team id. The tab registration follows the unit-page shell.
+The tab is owner-only until #1594 introduces access per part. Its teams are the
+unit itself and every descendant with a team, using the chart unit id as the team
+id. The lazy `TAB_VIEWS` entry opens it at `/units/<unit>?org=<org>&tab=budget`;
+child breakdown links retain the budget tab. The component keeps its access gate
+until the unit shell provides an access slot.
 
 Each team's budget answer supplies the week and spend. Partial readings are
 unknown, not zero. Known amounts may be added only within the same week; unread
@@ -29,8 +31,9 @@ script. `api.calls` binds them to the existing authenticated transport; they do
 not register in the shared client's feature list.
 
 The component tests cover loading, unknown spend, zero, capability gates, partial
-reads, refusal and retry. These captures use fictional data in a standalone host;
-they do not claim to show the unit-page shell:
+reads, refusal and retry. An app routing test opens the registered tab and follows
+a child breakdown while keeping the selected tab. These captures show the app and
+unit-page shell with fictional data, at 1600, 1000 and 390 pixels:
 
 - [Very wide, light](../../../../review/unit-budget/very-wide-light.png) / [dark](../../../../review/unit-budget/very-wide-dark.png)
 - [Wide, light](../../../../review/unit-budget/wide-light.png) / [dark](../../../../review/unit-budget/wide-dark.png)
