@@ -5,7 +5,8 @@ on:
   push:
     branches: [main]
   # The release pull requests are opened by the workflow's own token, whose runs of this workflow are held for approval: release-please.yml
-  # runs it on their branches instead (workflow_dispatch), so that the required checks report on their heads.
+  # runs it on their branches instead (workflow_dispatch), so that the required checks report on their heads; so does release-snapshot.yml
+  # for the snapshot pull request of a release.
   workflow_dispatch:
   # The merge queue tests a group of queued pull requests on top of main, and the nine required checks must
   # report for that group. Only this workflow listens to merge_group: the ones that write (release,
@@ -183,6 +184,11 @@ jobs:
           scripts/test/release-workflow.sh
           scripts/test/release-checks-job.sh
           scripts/test/resolve-ref.sh
+      - name: Test the script that opens the pull request that keeps a release's data, and the job that runs ci.yml on it, against stand-ins for gh and a remote
+        run: |
+          shellcheck -x scripts/test/open-snapshot-pr.sh scripts/test/snapshot-pr-fakes/* scripts/test/snapshot-checks-job.sh
+          scripts/test/open-snapshot-pr.sh
+          scripts/test/snapshot-checks-job.sh
       - name: Test the start-up gate, the alignment check and the Play publish scripts of the Android release, against stand-ins for adb, the ELF tools, curl and jarsigner
         run: |
           shellcheck -x android/release/*.sh android/release/test/*.sh android/release/test/fakes/* android/release/test/play-fakes/* android/release/test/sign-fakes/*
