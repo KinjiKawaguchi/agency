@@ -2,7 +2,7 @@
 // that is not a finite number, a list that is not a list, or a day that is not a day refuses the whole answer (the
 // client turns it into a 503, "could not answer"); a value this client does not know (a unit, a `goodWhen`, a state)
 // does not: it is kept as unknown. Nothing is ever filled in: a missing number stays missing.
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 import { READING_STATES, type KpiInfo, type KpiSeries, type KpiUnit, type NumberEntry, type NumberOnDay, type Outcomes, type Reading, type ReadingStateName, type Readings } from './outcomesApi'
 
 type Raw = Record<string, unknown>

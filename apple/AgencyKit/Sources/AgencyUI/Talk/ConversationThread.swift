@@ -9,13 +9,16 @@ struct ConversationThread: View {
     let store: ConversationStore
     var onSendAgain: ((String) -> Void)?
     var onDiscard: ((String) -> Void)?
+    /// Unfolds the earlier entries and takes the reader to the first of them.
+    var onToFirst: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             header
             notices
             let thread = store.thread
-            ForEach(thread) { entry in
+            if store.hiddenCount > 0 { fold }
+            ForEach(store.shownThread) { entry in
                 MessageRow(entry: entry, line: store.stateLine(of: entry), isBusy: store.isSigning, onSendAgain: onSendAgain, onDiscard: onDiscard)
                     .id(entry.id)
             }
@@ -23,6 +26,16 @@ struct ConversationThread: View {
                 Text(Ja.Talk.nothingWritten).font(.subheadline).foregroundStyle(.secondary).wrapping()
             }
         }
+    }
+
+    /// The earlier entries are folded at the top: the newest show, and the rest are one tap away, or the first of them.
+    private var fold: some View {
+        HStack(spacing: 8) {
+            Button(Ja.Talk.earlier(store.hiddenCount)) { store.showAll() }
+            Button(Ja.Talk.toFirst) { onToFirst?() }
+        }
+        .buttonStyle(.bordered)
+        .font(.subheadline)
     }
 
     private var header: some View {
@@ -50,7 +63,12 @@ struct ConversationThread: View {
             EmptyView()
         }
         if store.answer?.state == .away {
-            Text(Ja.Talk.away).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Ja.Talk.awayTitle(store.label)).font(.footnote.weight(.semibold))
+                Text(Ja.Talk.away).font(.footnote)
+            }
+            .foregroundStyle(Theme.warning)
+            .accessibilityElement(children: .combine)
         }
         if store.isBeingRead { Text(Ja.Talk.reading).font(.footnote).foregroundStyle(.secondary).wrapping() }
         if store.isStale { Text(Ja.Talk.readFailed).font(.footnote).foregroundStyle(Theme.warning).wrapping() }

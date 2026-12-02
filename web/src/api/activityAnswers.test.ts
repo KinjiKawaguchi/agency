@@ -1,4 +1,4 @@
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 import { readActivity } from './activityAnswers'
 
 const header = { org: 'acme', team: 'app', generatedAt: '2026-11-26T10:00:00Z' }

@@ -4,7 +4,7 @@ import type { NodeFundingEntry } from '../../../../../bindings/NodeFundingEntry'
 import type { OrgProgress } from '../../../../../bindings/OrgProgress'
 import type { UsageWindow } from '../../../../../bindings/UsageWindow'
 import { printable } from '../../../shared/printable'
-import { MalformedAnswer } from '../../../api/evaluationAnswers'
+import { MalformedAnswer } from '../../../api/malformedAnswer'
 
 /** Only the progress fields this tab reads; no delivery figure stands in for a budget. */
 export type BudgetFunding = Pick<OrgProgress, 'funding' | 'thresholds'>

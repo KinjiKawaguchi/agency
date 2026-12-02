@@ -1,7 +1,7 @@
 import type { BudgetStatus, ChartUnit, OrgChart } from '../../../api/clientApi'
 import type { BudgetFunding } from './fundingAnswers'
 import type { NodeFundingEntry } from '../../../../../bindings/NodeFundingEntry'
-import { MalformedAnswer } from '../../../api/evaluationAnswers'
+import { MalformedAnswer } from '../../../api/malformedAnswer'
 import { treeOf } from '../../unitModel'
 
 export interface TeamBudget { unit: ChartUnit; answer?: BudgetStatus; error?: Error }

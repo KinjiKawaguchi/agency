@@ -167,19 +167,37 @@ public final class ConversationStore {
         return outbox.entries(org: org, team: team, talkWith: talkWith).filter { !known.contains($0.id) }
     }
 
-    /// What the conversation holds, oldest first, then the messages kept here.
+    /// What the conversation holds, oldest first, then the messages kept here: the order of a chat, the newest entry last.
     public var thread: [ThreadEntry] {
         (answer?.entries ?? []).map { ThreadEntry(content: .item($0)) } + keptMessages.map { ThreadEntry(content: .kept($0)) }
     }
 
-    /// Where a message of the owner's stands, in the glossary's words: the node's state for one the node holds (with "no reply yet" for a delivered one that has
-    /// waited a day), and the client's leg for one that is kept here.
+    /// How many of the newest entries show before the owner asks for the earlier ones.
+    public static let shownAtFirst = 8
+
+    /// Whether the owner has asked for the whole conversation; it stays so while this screen is open.
+    public private(set) var isAllShown = false
+
+    /// How many of the oldest entries are folded away: none once the whole conversation was asked for.
+    public var hiddenCount: Int { isAllShown ? 0 : max(0, thread.count - Self.shownAtFirst) }
+
+    /// What is drawn: the newest entries, which are the thread but for the folded ones at its top.
+    public var shownThread: [ThreadEntry] { Array(thread.suffix(thread.count - hiddenCount)) }
+
+    /// Unfolds the earlier entries.
+    public func showAll() { isAllShown = true }
+
+    /// What is said above the box while the node says a reply is awaited; nothing otherwise.
+    public var waitingLine: String? { answer?.isAwaitingReply == true ? Ja.Talk.waitingFor(label) : nil }
+
+    /// Where a message of the owner's stands, in the glossary's words: the node's state for one that has not been delivered, nothing for a delivered one (it shows as
+    /// written) but "no reply yet" when it has waited a day, and the client's leg for one that is kept here.
     public func stateLine(of entry: ThreadEntry) -> String? {
         switch entry.content {
         case .kept(let pending): return keptLine(pending)
         case .item(.message(let id, let at, _, let state, let reason)):
             switch state {
-            case .queued: return Ja.Talk.Message.queued(label)
+            case .queued: return answer?.state == .away ? Ja.Talk.Message.queuedAway(label) : Ja.Talk.Message.queued(label)
             case .expired: return Ja.Talk.Message.expired
             case .refused: return Ja.Talk.Message.refused(reason)
             case .unknown: return Ja.Talk.Message.unknown
@@ -191,8 +209,7 @@ public final class ConversationStore {
                     }
                 }
                 let hasWaitedADay = now().timeIntervalSince(at.date) > Self.noReplyAfter
-                let delivered = Ja.Talk.Message.delivered(label)
-                return isAnswered || !hasWaitedADay ? delivered : "\(delivered)。\(Ja.Talk.noReplyYet)"
+                return isAnswered || !hasWaitedADay ? nil : Ja.Talk.noReplyYet
             }
         case .item: return nil
         }

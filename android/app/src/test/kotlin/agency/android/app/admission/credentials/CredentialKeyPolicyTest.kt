@@ -18,5 +18,7 @@ class CredentialKeyPolicyTest {
         assertArrayEquals(arrayOf(KeyProperties.BLOCK_MODE_GCM), spec.blockModes)
         assertArrayEquals(arrayOf(KeyProperties.ENCRYPTION_PADDING_NONE), spec.encryptionPaddings)
         assertTrue(spec.isRandomizedEncryptionRequired)
+        assertTrue(spec.isUnlockedDeviceRequired)
+        assertFalse(spec.isUserAuthenticationRequired)
     }
 }

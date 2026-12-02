@@ -3,7 +3,7 @@
 // the whole answer (the client turns it into a 503): a screen must never show a percentile that its own buckets deny.
 // A value this client does not know (a kind of series, an objective's state) is kept as unknown, or left out where the
 // screen could not place it. Nothing is ever filled in: a missing percentile stays missing.
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 import { BUCKET_COUNT, type HourSeries, type LatencySeries, type Metrics, type Objective, type ObjectiveState, type SeriesKind } from './metricsApi'
 
 type Raw = Record<string, unknown>
