@@ -13,6 +13,7 @@ import { TeamEvaluation } from './TeamEvaluation'
 import { WithoutTeamSection } from './WithoutTeamSection'
 import './evaluation.css'
 import '../i18n/areas/evaluation'
+import '../theme/flat.css'
 
 const DEFAULT_DAYS = 14
 

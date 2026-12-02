@@ -1,3 +1,5 @@
+import './gauge.css'
+
 /** A line inside a gauge that means something (a budget, a limit): where it is, and its name, which is written above it. */
 interface GaugeLimit {
   at: number
@@ -16,7 +18,7 @@ interface GaugeProps {
   limit?: GaugeLimit
 }
 
-const percentOf = (value: number, end: number): number => (end <= 0 ? 0 : Math.min(100, Math.max(0, (value / end) * 100)))
+const percentOf = (value: number, end: number): number => (!Number.isFinite(value) || !Number.isFinite(end) || end <= 0 ? 0 : Math.min(100, Math.max(0, (value / end) * 100)))
 
 /**
  * A bar that always shows its whole: a framed track from 0 to a named end with a tick at each quarter, the fill inside it, and a line, named above it,

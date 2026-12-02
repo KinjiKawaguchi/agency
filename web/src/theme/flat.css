@@ -1,0 +1,52 @@
+/* The flat rules of the redesign that the older pages share: a section is a hairline and space, the periods of a page an underline. Imported by the pages that use them. */
+
+/* No box: a section that follows another is told apart by a hairline and space. */
+.card {
+  margin-bottom: 16px;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.card.flush {
+  padding: 0;
+}
+
+.card-head {
+  margin-bottom: 8px;
+}
+
+.btn.small {
+  height: 30px;
+  padding: 0 12px;
+}
+
+/* The periods of a page: views of one list, so an underline under the one shown. */
+.period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.period .btn {
+  height: 36px;
+  margin-bottom: -1px;
+  padding: 0 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--ink-2);
+}
+
+.period .btn:hover:not(:disabled) {
+  background: none;
+  color: var(--ink);
+}
+
+.period .btn.primary {
+  border-bottom-color: var(--ink);
+  background: none;
+  color: var(--ink);
+}

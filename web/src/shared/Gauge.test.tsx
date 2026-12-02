@@ -21,6 +21,8 @@ describe('a gauge', () => {
     expect(screen.getAllByRole('meter')[1]?.querySelector('i')?.style.width).toBe('0%')
     gauge({ value: 5, end: 0 })
     expect(screen.getAllByRole('meter')[2]?.querySelector('i')?.style.width).toBe('0%')
+    gauge({ value: Number.NaN })
+    expect(screen.getAllByRole('meter')[3]?.querySelector('i')?.style.width).toBe('0%')
   })
 
   it('names a limit above its line, where the line is', () => {

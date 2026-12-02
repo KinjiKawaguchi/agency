@@ -11,6 +11,7 @@ import { ReadingsSection } from './ReadingsSection'
 import { DEFAULT_DAYS, OUTCOMES_PERIODS, useOutcomesAccess } from './useOutcomesAccess'
 import './outcomes.css'
 import '../i18n/areas/outcomes'
+import '../theme/flat.css'
 
 interface PageProps {
   org: string | undefined
