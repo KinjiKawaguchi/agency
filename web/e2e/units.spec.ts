@@ -17,7 +17,7 @@ async function openDeepTree(page: Page, request: Parameters<typeof resetNode>[0]
   await resetNode(request, { chart: 'sample' })
   await page.route(/\/api\/orgs\/[^/]+\/chart$/, (route) => route.fulfill({ json: DEEP }))
   await page.setViewportSize({ width: 390, height: 800 })
-  await page.goto('/units')
+  await page.goto('/org')
   await expect(page.getByRole('group', { name: 'Tree of units' })).toBeVisible()
 }
 
