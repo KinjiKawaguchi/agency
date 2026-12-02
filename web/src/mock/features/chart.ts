@@ -13,10 +13,10 @@ export interface ChartOptions {
 }
 
 /**
- * What the mock node's charts are. Every one but the last two says the org is in units (`shape` 2). `shape1` is the sample's chart with `shape` 1, `shape3` the same with a shape of a later release, as a node says it for an org
+ * What the mock node's charts are. `goals` is the sample with the KPIs of the owner's numbers and targets for some units, as a node whose org has stated targets answers. Every one but the last two (and `goals`) says the org is in units (`shape` 2). `shape1` is the sample's chart with `shape` 1, `shape3` the same with a shape of a later release, as a node says it for an org
  * written with departments and teams; `noShape` is the same with no `shape` at all, as a node that does not say it answers.
  */
-export type ChartMode = 'sample' | 'large' | 'partial' | 'shape1' | 'shape3' | 'noShape'
+export type ChartMode = 'sample' | 'large' | 'partial' | 'shape1' | 'shape3' | 'noShape' | 'goals'
 
 const PATH = /^\/api\/orgs\/([^/]+)\/chart$/
 
@@ -107,11 +107,30 @@ const MORE_CHARTS: Readonly<Record<string, OrgChart>> = {
   },
 }
 
+/** The sample's units with the targets an org that has stated some would have: a unit's own, and a unit below that has none of its own for a KPI an upper unit has one for. */
+const GOAL_KPIS: NonNullable<OrgChart['kpis']> = [
+  { id: 'revenue', label: 'Monthly revenue', kind: 'business', unit: 'money', currency: 'JPY', goodWhen: 'higher' },
+  { id: 'activation', label: 'Activation', kind: 'product', unit: 'percent', goodWhen: 'higher' },
+  { id: 'lead-time', label: 'Lead time of a feature', kind: 'product', unit: 'seconds', goodWhen: 'lower' },
+]
+const GOAL_TARGETS: Readonly<Record<string, NonNullable<ChartUnit['targets']>>> = {
+  product: [
+    { kpi: 'revenue', value: '5000000', by: '2027-06-30' },
+    { kpi: 'activation', value: '50', by: '2027-06-30' },
+  ],
+  dev: [{ kpi: 'lead-time', value: '172800', by: '2027-03-31' }],
+  app: [{ kpi: 'activation', value: '41.5', by: '2027-03-31' }],
+}
+
+function withGoals(chart: OrgChart): OrgChart {
+  return { ...chart, kpis: GOAL_KPIS, units: chart.units.map((unit) => (GOAL_TARGETS[unit.id] === undefined ? unit : { ...unit, targets: GOAL_TARGETS[unit.id] })) }
+}
+
 /** The chart of an org as the node would answer it, or nothing for an org the mock does not describe. */
 export function chartOf(org: string, which: ChartMode): OrgChart | undefined {
   const chart = org === sample.org ? (which === 'large' ? largeChart() : (sample as OrgChart)) : MORE_CHARTS[org]
   if (chart === undefined) return undefined
-  const { shape: _said, ...unsaid } = chart
+  const { shape: _said, ...unsaid } = which === 'goals' && org === sample.org ? withGoals(chart) : chart
   return which === 'noShape' ? unsaid : { ...unsaid, shape: which === 'shape1' ? 1 : which === 'shape3' ? 3 : 2 }
 }
 
@@ -131,7 +150,7 @@ export const chartFeature: MockFeature<ChartOptions, ChartOptions> = {
   isOwnerRoute: (pathname) => PATH.test(pathname),
   fromQuery: (query) => {
     const asked = query?.get('chart')
-    return asked === '1' ? { chart: 'sample' } : asked === 'large' || asked === 'partial' || asked === 'shape1' || asked === 'shape3' || asked === 'noShape' ? { chart: asked } : {}
+    return asked === '1' ? { chart: 'sample' } : asked === 'large' || asked === 'partial' || asked === 'shape1' || asked === 'shape3' || asked === 'noShape' || asked === 'goals' ? { chart: asked } : {}
   },
   toQuery: ({ chart }) => (chart === undefined ? [] : [['chart', chart === 'sample' ? '1' : chart]]),
 }

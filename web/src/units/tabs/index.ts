@@ -19,4 +19,5 @@ export const TAB_VIEWS: TabViews = {
   state: lazy(() => import('./state/StateTab')),
   results: lazy(() => import('./results/ResultsTab')),
   budget: lazy(() => import('./budget/BudgetTab')),
+  goal: lazy(() => import('./goal/GoalTab')),
 }
