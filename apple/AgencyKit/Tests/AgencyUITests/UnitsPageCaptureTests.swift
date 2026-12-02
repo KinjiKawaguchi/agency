@@ -34,13 +34,23 @@ struct UnitsPageCaptureTests {
 
     /// The owner's tickets of the made-up org: two teams that answer and one that does not, so that the tab says which is missing.
     private final class FakeTickets: TicketsSource, @unchecked Sendable {
+        private let lock = NSLock()
+        private var isDown = false
+        private var hasSignInEnded = false
+        /// From now the read fails, as a node that went away does.
+        func goDown() { lock.withLock { isDown = true } }
+        /// From now the Access session has ended.
+        func endSignIn() { lock.withLock { hasSignInEnded = true } }
+
         func about() async throws -> About { About(capabilities: ["tickets"]) }
         func me() async throws -> Me {
-            try JSONDecoder().decode(Me.self, from: Data(#"""
+            if lock.withLock({ hasSignInEnded }) { throw NodeError.sessionExpired }
+            return try JSONDecoder().decode(Me.self, from: Data(#"""
             {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[{"id":"acme","label":"Acme","isRoot":true,"teams":[{"id":"app","label":"App","location":"local","viewer":"owner"}]}]}
             """#.utf8))
         }
         func orgTickets(org: String) async throws -> OrgTicketsAnswer {
+            if lock.withLock({ isDown }) { throw NodeError.http(status: 503, message: nil) }
             func ticket(_ ref: String, _ title: String, _ status: String, priority: String? = nil, assignee: String? = nil, pull: Int? = nil) -> String {
                 var fields = [#""ref":"\#(ref)""#, #""title":"\#(title)""#, #""status":"\#(status)""#]
                 if let priority { fields.append(#""priority":"\#(priority)","effectivePriority":"\#(priority)""#) }
@@ -277,6 +287,33 @@ struct UnitsPageCaptureTests {
                 let noTeam = capture("units-tasks-no-team", try await tasksView(people, unit: "product"), scheme: scheme, width: width, height: 200)
                 #expect(isDrawn(noTeam, x: 20...(Int(width) - 20), y: 20...120), "a unit with no team says so, not that it has no tasks (\(scheme))")
             }
+        }
+    }
+
+    @Test("tasks that are the earlier ones say so with when they were read, and a sign-in that ended in the read says so with the way to sign in again")
+    func tasksTabSaysWhatTheReadSaid() async throws {
+        let chart = teamed
+        let tree = UnitTree(units: chart.units)
+        let source = FakeTickets()
+        let store = TicketsStore(source: source, retry: .never)
+        await store.refresh()
+        source.goDown()
+        await store.refresh()
+        for scheme in schemes {
+            for width in widths {
+                let tab = UnitTasksTab(org: "acme", chart: chart, tree: tree, unit: "product", tickets: store, onSignInAgain: {})
+                let stale = capture("units-tasks-stale", tab, scheme: scheme, width: width, height: 700)
+                #expect(isDrawn(stale, x: 20...(Int(width) - 20), y: 20...120), "the line that says the tasks are the earlier ones is drawn above them at \(Int(width)) (\(scheme))")
+            }
+        }
+        #expect(store.orgs.first?.isStale == true && store.needsSignIn == false)
+        source.endSignIn()
+        await store.refresh()
+        #expect(store.needsSignIn)
+        for scheme in schemes {
+            let tab = UnitTasksTab(org: "acme", chart: chart, tree: tree, unit: "product", tickets: store, onSignInAgain: {})
+            let ended = capture("units-tasks-sign-in", tab, scheme: scheme, width: 390, height: 700)
+            #expect(isDrawn(ended, x: 20...370, y: 20...100), "the sign-in line and its button are drawn (\(scheme))")
         }
     }
 

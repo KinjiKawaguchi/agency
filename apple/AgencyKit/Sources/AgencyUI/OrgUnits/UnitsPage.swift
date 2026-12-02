@@ -152,7 +152,7 @@ struct UnitsPage: View {
                 UnitStateTab(rows: UnitAgentList.rows(of: UnitSubtree.agentsUnder(unit.id, in: chart, tree: tree), states: states), isReading: store.isReadingStates(of: org))
             }
         case .tasks:
-            if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets) }
+            if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain) }
         case .budget, .goal, .results:
             EmptyView()
         }

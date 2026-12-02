@@ -12,6 +12,7 @@ struct UnitTasksTab: View {
     let tree: UnitTree
     let unit: String
     let tickets: TicketsStore
+    let onSignInAgain: () -> Void
 
     var body: some View {
         ScrollView {
@@ -23,8 +24,30 @@ struct UnitTasksTab: View {
         .polling { await tickets.refresh() }
     }
 
+    /// What the last read says first: that the sign-in ended in it, or, for an org read before and not again, that the tasks below are the earlier ones and when they were read.
+    @ViewBuilder
+    private var readLine: some View {
+        if tickets.needsSignIn {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(Ja.Desk.signInEnded).font(.subheadline).wrapping()
+                Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
+            }
+            .notice(Theme.warning)
+        } else if let read = tickets.orgs.first(where: { $0.id == org }), read.isStale, let line = read.readNotice {
+            Text(line).font(.subheadline).foregroundStyle(Theme.warning).wrapping().notice(Theme.warning)
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
+        VStack(alignment: .leading, spacing: Theme.spacing) {
+            readLine
+            board
+        }
+    }
+
+    @ViewBuilder
+    private var board: some View {
         if let read = tickets.orgs.first(where: { $0.id == org }) {
             switch (read.answer, read.failure) {
             case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer)
@@ -63,20 +86,18 @@ struct UnitTasksSkeleton: View {
         }
         .padding(.horizontal, 10)
         .frame(minHeight: 32)
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline, lineWidth: 1))
+        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
     }
 }
 
 /// The tasks and the projects of a unit: the tickets of every team that runs in it or under it, merged, as a list by state or as the projects with how far each is. A team that did not
-/// answer is named, never counted as having none.
+/// answer is named, never counted as having none. What is cut from the answer is worked out when the view is made, once for each read, and not again for a switch or a narrowing.
 struct UnitTasksView: View {
     enum Shown { case tasks, projects }
 
-    let chart: OrgChartAnswer
-    let tree: UnitTree
-    let unit: String
-    let answer: OrgTicketsAnswer
-
+    private let chart: OrgChartAnswer
+    private let scoped: UnitTasks
+    private let items: (tasks: [UnitTask], projects: [UnitProject])
     @State private var shown: Shown
     @State private var filters: TaskFilters
 
@@ -84,14 +105,15 @@ struct UnitTasksView: View {
     ///   - shown: the list the switch starts at.
     ///   - filters: the narrowings the tab starts with.
     init(chart: OrgChartAnswer, tree: UnitTree, unit: String, answer: OrgTicketsAnswer, shown: Shown = .tasks, filters: TaskFilters = .none) {
-        (self.chart, self.tree, self.unit, self.answer) = (chart, tree, unit, answer)
+        self.chart = chart
+        let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))
+        self.scoped = scoped
+        items = UnitTaskItems.items(of: scoped.teams)
         _shown = State(initialValue: shown)
         _filters = State(initialValue: filters)
     }
 
     var body: some View {
-        let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))
-        let items = UnitTaskItems.items(of: scoped.teams)
         // The team a task comes from is named only where tasks come from more than one team: in a unit of one team it would say the same on every row.
         let teamName: ((String) -> String)? = scoped.teams.count > 1 ? { label(of: $0) } : nil
         VStack(alignment: .leading, spacing: Theme.spacing) {
@@ -102,26 +124,27 @@ struct UnitTasksView: View {
                 if scoped.unavailable.isEmpty { notice(Ja.UnitTasks.Empty.title, Ja.UnitTasks.Empty.text) }
             } else {
                 switcher(tasks: UnitTaskItems.openCount(items.tasks), projects: items.projects.count)
-                TaskFilterBar(filters: $filters, assignees: assignees(items), projects: items.projects.map { ($0.key, $0.epic.ticket.title) }, showsNoProject: shown == .tasks)
-                list(items, teamName: teamName)
+                let assignees = UnitTaskList.assignees(of: shown == .tasks ? items.tasks.map(\.ticket) : items.projects.map(\.epic.ticket))
+                let projectChoices = items.projects.map { ($0.key, $0.epic.ticket.title) }
+                let offered = filters.offered(assignees: assignees, projects: projectChoices.map(\.0), showsNoProject: shown == .tasks)
+                TaskFilterBar(
+                    filters: Binding(get: { offered }, set: { filters = $0 }), assignees: assignees, projects: projectChoices, showsNoProject: shown == .tasks
+                )
+                list(matching: offered, teamName: teamName)
             }
         }
     }
 
     private func label(of team: String) -> String { chart.units.first { $0.id == team }?.label ?? team }
 
-    private func assignees(_ items: (tasks: [UnitTask], projects: [UnitProject])) -> [String] {
-        UnitTaskList.assignees(of: shown == .tasks ? items.tasks.map(\.ticket) : items.projects.map(\.epic.ticket))
-    }
-
     @ViewBuilder
-    private func list(_ items: (tasks: [UnitTask], projects: [UnitProject]), teamName: ((String) -> String)?) -> some View {
+    private func list(matching filters: TaskFilters, teamName: ((String) -> String)?) -> some View {
         let tasks = UnitTaskList.tasks(items.tasks, matching: filters)
         let projects = UnitTaskList.projects(items.projects, matching: filters)
         if (shown == .tasks ? tasks.isEmpty : projects.isEmpty) && filters.isNarrowing {
             VStack(alignment: .leading, spacing: 6) {
                 Text(Ja.UnitTasks.NoMatch.text).font(.subheadline).foregroundStyle(.secondary).wrapping()
-                Button(Ja.UnitTasks.NoMatch.remove) { filters = .none }.font(.subheadline)
+                Button(Ja.UnitTasks.NoMatch.remove) { self.filters = .none }.font(.subheadline)
             }
         } else if shown == .tasks {
             VStack(alignment: .leading, spacing: 0) {

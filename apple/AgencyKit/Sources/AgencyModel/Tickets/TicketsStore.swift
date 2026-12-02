@@ -34,6 +34,14 @@ public struct OrgTickets: Equatable, Identifiable, Sendable {
 
     /// Read before, and not read again at the last refresh: the rows are the earlier ones, said with when they were read.
     public var isStale: Bool { answer != nil && failure != nil }
+
+    /// What is said of the last read when it failed, in the glossary's words: why an org never read could not be, or that the rows are the earlier ones and when they were read; `nil`
+    /// when it was read at the last refresh. The tasks page and the tasks tab of a unit say it alike.
+    public var readNotice: String? {
+        guard let failure else { return nil }
+        guard let readAt, answer != nil else { return Ja.Tickets.unreadable(failure) }
+        return Ja.Tickets.stale(readAt: JaFormat.dateTime(readAt), reason: failure)
+    }
     /// Never read: nothing to draw but why.
     public var isUnreadable: Bool { answer == nil }
 

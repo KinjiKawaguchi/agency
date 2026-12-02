@@ -75,6 +75,25 @@ struct TicketsAccessTests {
         #expect(store.access(of: "acme") == .available)
     }
 
+    @Test("what is said of a read that failed: why an org never read could not be, and that the rows are the earlier ones with when they were read; nothing for a read that worked")
+    func readNotice() async {
+        let source = OwnerTickets()
+        let store = store(source)
+        await store.refresh()
+        #expect(store.orgs.first { $0.id == "acme" }?.readNotice == nil)
+        source.fail("acme", with: NodeError.http(status: 500, message: nil))
+        await store.refresh()
+        let stale = store.orgs.first { $0.id == "acme" }
+        #expect(stale?.isStale == true && stale?.readNotice?.isEmpty == false)
+        #expect(stale?.readNotice == stale?.readAt.map { Ja.Tickets.stale(readAt: JaFormat.dateTime($0), reason: stale?.failure ?? "") })
+        let never = OwnerTickets()
+        never.fail("lab", with: NodeError.http(status: 500, message: nil))
+        let fresh = self.store(never)
+        await fresh.refresh()
+        let unread = fresh.orgs.first { $0.id == "lab" }
+        #expect(unread?.answer == nil && unread?.readNotice == unread?.failure.map { Ja.Tickets.unreadable($0) })
+    }
+
     @Test("an org read before keeps its tab when the next read fails, and one never read says unknown while another was read")
     func staleAndPartial() async {
         let source = OwnerTickets()

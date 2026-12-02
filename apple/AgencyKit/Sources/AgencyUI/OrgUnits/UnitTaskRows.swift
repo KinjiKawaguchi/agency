@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// A small label on a row: the project, the team, an open pull request, who holds it. Square-cornered, one line, as wide as its words, and cut at its end when the row is narrower.
+/// A small label on a row: the project, the team, an open pull request, who holds it. Round like a control, one line, as wide as its words, and cut at its end when the row is narrower.
 struct TaskTag: View {
     let text: String
 
@@ -15,7 +15,7 @@ struct TaskTag: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
             .foregroundStyle(.secondary)
-            .overlay(RoundedRectangle(cornerRadius: Theme.tagCorner).stroke(Theme.hairline, lineWidth: 1))
+            .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
     }
 }
 

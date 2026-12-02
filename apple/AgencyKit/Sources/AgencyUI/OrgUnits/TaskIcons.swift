@@ -13,9 +13,11 @@ struct PriorityIcon: View {
         let level = UnitTaskItems.level(of: priority)
         Canvas { context, size in
             let scale = size.width / 16
+            // The glyph's own rounding, drawn in its 16 point box: not a corner of the screen.
+            let (squareRadius, barRadius) = (2 * scale, 0.6 * scale)
             func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * scale, y: y * scale) }
             if level >= 4 {
-                context.fill(Path(roundedRect: CGRect(x: 1.5 * scale, y: 1.5 * scale, width: 13 * scale, height: 13 * scale), cornerRadius: 2 * scale), with: .foreground)
+                context.fill(Path(roundedRect: CGRect(x: 1.5 * scale, y: 1.5 * scale, width: 13 * scale, height: 13 * scale), cornerRadius: squareRadius), with: .foreground)
                 var stroke = Path()
                 stroke.move(to: point(8, 4.2))
                 stroke.addLine(to: point(8, 9.2))
@@ -25,7 +27,7 @@ struct PriorityIcon: View {
             } else {
                 for bar in 0..<3 {
                     let rect = CGRect(x: (2 + Double(bar) * 4.5) * scale, y: (10 - Double(bar) * 3.5) * scale, width: 3 * scale, height: (4 + Double(bar) * 3.5) * scale)
-                    context.fill(Path(roundedRect: rect, cornerRadius: 0.6 * scale), with: .color(.primary.opacity(bar < max(0, level) ? 1 : 0.25)))
+                    context.fill(Path(roundedRect: rect, cornerRadius: barRadius), with: .color(.primary.opacity(bar < max(0, level) ? 1 : 0.25)))
                 }
             }
         }

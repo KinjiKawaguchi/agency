@@ -23,6 +23,19 @@ public struct TaskFilters: Equatable, Sendable {
 
     public static let none = TaskFilters()
     public var isNarrowing: Bool { self != .none }
+
+    /// The narrowings the menus still offer: a person or a project that has left the answer at a refresh, or "no project" on the projects' list, is dropped, so that no narrowing
+    /// stays on that no menu shows and the list is not empty for a reason nobody can see.
+    public func offered(assignees: [String], projects: [String], showsNoProject: Bool) -> TaskFilters {
+        var kept = self
+        if case .only(let name) = assignee, !assignees.contains(name) { kept.assignee = .all }
+        switch project {
+        case .only(let key) where !projects.contains(key): kept.project = .all
+        case .none where !showsNoProject: kept.project = .all
+        case .all, .none, .only: break
+        }
+        return kept
+    }
 }
 
 /// The tasks of one state, highest priority first.

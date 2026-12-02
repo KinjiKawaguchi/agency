@@ -151,6 +151,17 @@ struct UnitTasksModelTests {
         #expect(kept(.all) == ["app/E-1", "web/E-2"] && kept(.only("web/E-2")) == ["web/E-2"] && kept(.none) == [])
     }
 
+    @Test("a narrowing that no menu offers any more is dropped: a person or a project that left the answer, and no project on the projects' list")
+    func offered() {
+        let held = TaskFilters(assignee: .only("gone"), project: .only("app/E-1"))
+        #expect(held.offered(assignees: ["swe"], projects: ["app/E-1"], showsNoProject: true) == TaskFilters(project: .only("app/E-1")), "the person left; the project stays")
+        #expect(held.offered(assignees: ["gone"], projects: ["web/E-2"], showsNoProject: true) == TaskFilters(assignee: .only("gone")), "the project left; the person stays")
+        let noProject = TaskFilters(priority: .only(.high), project: .none)
+        #expect(noProject.offered(assignees: [], projects: [], showsNoProject: true) == noProject)
+        #expect(noProject.offered(assignees: [], projects: [], showsNoProject: false) == TaskFilters(priority: .only(.high)), "the projects' list has no such choice")
+        #expect(TaskFilters.none.offered(assignees: [], projects: [], showsNoProject: false) == .none && TaskFilters(assignee: .none).offered(assignees: [], projects: [], showsNoProject: false) == TaskFilters(assignee: .none))
+    }
+
     @Test("the narrowings add up, the projects are kept by priority and assignee, and no narrowing is not narrowing")
     func combined() {
         let (tasks, projects) = UnitTaskItems.items(of: sample)
