@@ -949,7 +949,7 @@ An agent of a team on this node can ask you things, read your answers, and answe
   - a message to an agent that is away, shown as expired after an hour.
 - **The root key:** in the keychain, asking for your presence, and not this node's account key. This is checked on the root's node. And **your phone**, added as a `hardware` device, with its pairing code to compare on the phone.
 - **The harness, as this node finds it itself:**
-  - the paths come from the team's `SCRUM_STATE_DIR` (or `~/.claude/scrum`) and `SCRUM_RUNTIME_SOCKET` (or `.runtime.sock` in the harness's package);
+  - the paths come from the team's `SCRUM_STATE_DIR` (or `~/.claude/scrum`) and `SCRUM_RUNTIME_SOCKET`; a team that names no socket has the one the harness chose, in a private directory it makes and may move, so the runtime's own answer is the place (its `socket` and `socketDir`, which must be absolute, the socket in that directory), and the owner and mode of both are checked like every other path (the directory 0700, the socket 0600, this user's); a team that names a socket keeps the node's expectation, and a runtime that says another fails;
   - `runtime.talk` is read from its `config.json`;
   - both are compared with what the team's runtime answers (`talkSettings`), so a runtime that answers for another team fails;
   - a harness too old to answer `talkSettings` fails, and the lines of its `config.json` say `not here` until it answers, since nothing confirms it reads the file as written here.
