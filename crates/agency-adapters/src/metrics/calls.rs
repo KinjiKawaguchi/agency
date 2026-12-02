@@ -301,6 +301,16 @@ impl<P: Peers> Peers for TimedPeers<P> {
         self.call("peer get_agent_message", node, read).await
     }
 
+    async fn get_agent_message_copies(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_core::agent_messages::TeamCopies, PeerError> {
+        let read = self.inner.get_agent_message_copies(node, path, auth);
+        self.call("peer get_agent_message_copies", node, read).await
+    }
+
     async fn post_definition(
         &self,
         node: &str,

@@ -3,8 +3,8 @@
 //! node runs and the root it trusts. A runtime that answers for another team (a decoy path, differing pins) fails.
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::talk_check::{
-    by_hand, custody, kill_switch, owner_device, runtime_checks, Check, HarnessFiles, Outcome,
-    TalkSetup,
+    by_hand, custody, kill_switch, owner_device, paths_to_check, runtime_checks, Check,
+    HarnessFiles, Outcome, TalkSetup,
 };
 use agency_proto::org::{Custody, Device, OrgDefinition, Person, Root};
 use agency_proto::runtime::RuntimeError;
@@ -103,6 +103,7 @@ fn files(config: TalkSettingsReport) -> HarnessFiles {
             paths: vec![],
             ..config
         })),
+        socket_named: false,
     }
 }
 
@@ -279,6 +280,7 @@ fn a_config_json_without_runtime_talk_or_unread_fails() {
     let none = HarnessFiles {
         paths: paths(),
         config: Ok(None),
+        socket_named: false,
     };
     assert!(failed(&checks(answered(pinned()), &none))
         .iter()
@@ -286,6 +288,7 @@ fn a_config_json_without_runtime_talk_or_unread_fails() {
     let unread = HarnessFiles {
         paths: paths(),
         config: Err("permission denied".into()),
+        socket_named: false,
     };
     assert!(failed(&checks(answered(pinned()), &unread))
         .iter()
@@ -360,5 +363,104 @@ fn without_the_runtimes_answer_a_pin_the_file_holds_is_not_yet_a_pass() {
             .iter()
             .any(|one| one.starts_with("runtime.talk.owner (config.json)")),
         "a wrong pin fails all the same"
+    );
+}
+
+/// The runtime's own place for its socket, in a private directory the harness made (not the one the node derives).
+fn moved_socket(report: &mut TalkSettingsReport) {
+    report.paths[3].path = "/run/user/1000/scrum-harness/3425392854/.runtime.sock".into();
+    report.paths[4].path = "/run/user/1000/scrum-harness/3425392854".into();
+}
+
+#[test]
+fn the_socket_the_runtime_says_is_the_place_when_the_team_names_none() {
+    let mut said = pinned();
+    moved_socket(&mut said);
+    let all = checks(answered(said.clone()), &files(pinned()));
+    assert!(failed(&all).is_empty(), "{:?}", failed(&all));
+    let (paths, extra) = paths_to_check(&files(pinned()), Some(&said));
+    assert!(extra.is_empty());
+    let socket = paths.iter().find(|one| one.what == "socket").unwrap();
+    let directory = paths.iter().find(|one| one.what == "socketDir").unwrap();
+    assert_eq!(
+        (socket.path.as_str(), directory.path.as_str()),
+        (
+            "/run/user/1000/scrum-harness/3425392854/.runtime.sock",
+            "/run/user/1000/scrum-harness/3425392854"
+        ),
+        "the places that are checked for their owner and mode are the runtime's"
+    );
+    // The paths of the state are still this node's own: a decoy there fails as it did.
+    said.paths[1].path = "/tmp/open/talk".into();
+    assert!(failed(&checks(answered(said), &files(pinned())))
+        .iter()
+        .any(|one| one.starts_with("the runtime's talk path")));
+}
+
+#[test]
+fn a_socket_the_team_names_is_this_nodes_to_expect_and_a_runtime_that_says_another_fails() {
+    let mut said = pinned();
+    moved_socket(&mut said);
+    let mut named = files(pinned());
+    named.socket_named = true;
+    let failures = failed(&checks(answered(said.clone()), &named));
+    assert!(
+        failures
+            .iter()
+            .any(|one| one.starts_with("the runtime's socket path")),
+        "{failures:?}"
+    );
+    assert!(
+        failures
+            .iter()
+            .any(|one| one.starts_with("the runtime's socketDir path")),
+        "{failures:?}"
+    );
+    let (paths, _) = paths_to_check(&named, Some(&said));
+    assert_eq!(
+        paths, named.paths,
+        "the node's own expectation is what is checked"
+    );
+}
+
+#[test]
+fn a_runtime_that_says_no_socket_or_one_that_is_not_in_the_directory_it_names_fails() {
+    // No socket in the answer: the expectation stays and the runtime fails for not saying where it is.
+    let mut none = pinned();
+    none.paths.retain(|one| one.what != "socket");
+    let failures = failed(&checks(answered(none), &files(pinned())));
+    assert!(
+        failures
+            .iter()
+            .any(|one| one.starts_with("the runtime's socket path")),
+        "{failures:?}"
+    );
+    // A socket that is not in its directory, or a relative one.
+    let mut apart = pinned();
+    moved_socket(&mut apart);
+    apart.paths[4].path = "/run/user/1000/scrum-harness/other".into();
+    let failures = failed(&checks(answered(apart.clone()), &files(pinned())));
+    assert!(
+        failures
+            .iter()
+            .any(|one| one.starts_with("the runtime's socket and its directory")),
+        "{failures:?}"
+    );
+    let (paths, extra) = paths_to_check(&files(pinned()), Some(&apart));
+    assert_eq!(extra.len(), 1);
+    assert!(
+        paths
+            .iter()
+            .all(|one| one.what != "socket" && one.what != "socketDir"),
+        "nothing the runtime said is judged as a pass"
+    );
+    let mut relative = pinned();
+    relative.paths[3].path = ".runtime.sock".into();
+    relative.paths[4].path = ".".into();
+    let (paths, _) = paths_to_check(&files(pinned()), Some(&relative));
+    assert_eq!(
+        paths,
+        files(pinned()).paths,
+        "a relative place is not taken"
     );
 }

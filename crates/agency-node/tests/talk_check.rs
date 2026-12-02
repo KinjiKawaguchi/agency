@@ -18,6 +18,7 @@ fn no_files() -> HarnessFiles {
     HarnessFiles {
         paths: vec![],
         config: Ok(None),
+        socket_named: false,
     }
 }
 
@@ -137,4 +138,103 @@ async fn a_root_key_that_is_the_account_key_fails() {
     let apart = find(&checks, "the root key, not the account key");
     assert_eq!(apart.outcome, Outcome::Failed, "{}", apart.says);
     assert!(apart.says.contains("root-rotate"), "{}", apart.says);
+}
+
+/// The runtime's own place for its socket (a private directory it made) is the place that is checked, by its owner and
+/// its mode: a directory that others can reach fails, so taking the runtime's word does not weaken the check.
+#[tokio::test]
+async fn the_socket_the_runtime_says_is_the_one_whose_directory_is_checked() {
+    use agency_adapters::talk_paths;
+    use agency_proto::talk_settings::{TalkPath, TalkPathKind};
+    use std::os::unix::fs::PermissionsExt;
+    let (alice, memory) = alice().await;
+    let root = tempfile::TempDir::new().unwrap();
+    let directory = root.path().join("private");
+    std::fs::create_dir(&directory).unwrap();
+    std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let socket = directory.join(".runtime.sock");
+    let _listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let at = |what: &str, path: &std::path::Path, kind| TalkPath {
+        what: what.into(),
+        path: path.display().to_string(),
+        kind,
+    };
+    let old_place = std::path::Path::new("/opt/scrum");
+    memory.lock().unwrap().talk_settings = Some(TalkSettingsReport {
+        enabled: true,
+        root_key: None,
+        owner: Some(id("alice")),
+        org: Some(id("acme")),
+        team: Some(id("app")),
+        custody: vec!["hardware".into()],
+        paths: vec![
+            at("socket", &socket, TalkPathKind::Socket),
+            at("socketDir", &directory, TalkPathKind::Dir),
+        ],
+    });
+    let expected = vec![
+        at(
+            "socket",
+            &old_place.join(".runtime.sock"),
+            TalkPathKind::Socket,
+        ),
+        at("socketDir", old_place, TalkPathKind::Dir),
+    ];
+    let files = |named| HarnessFiles {
+        paths: expected.clone(),
+        config: Ok(None),
+        socket_named: named,
+    };
+    let owner = talk_paths::owner_of(root.path()).unwrap();
+
+    // The configuration names no socket: the runtime's place is the one, and its owner and mode pass.
+    let found = talk_check::run(&alice.node, &id("acme"), &id("app"), files(false))
+        .await
+        .unwrap();
+    assert_eq!(
+        find(&found.checks, "the runtime's socket path").outcome,
+        Outcome::Passed
+    );
+    assert_eq!(
+        find(&found.checks, "the runtime's socketDir path").outcome,
+        Outcome::Passed
+    );
+    let judged: Vec<Check> = found
+        .paths
+        .iter()
+        .map(|one| talk_paths::check(one, owner))
+        .collect();
+    assert!(
+        judged.iter().any(|one| one.what.contains("socketDir")
+            && one.what.contains("private")
+            && one.outcome == Outcome::Passed),
+        "{judged:?}"
+    );
+
+    // The same place, with a directory that others can reach: the check that is not weakened fails.
+    std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let found = talk_check::run(&alice.node, &id("acme"), &id("app"), files(false))
+        .await
+        .unwrap();
+    let judged: Vec<Check> = found
+        .paths
+        .iter()
+        .map(|one| talk_paths::check(one, owner))
+        .collect();
+    let open = judged
+        .iter()
+        .find(|one| one.what.contains("socketDir"))
+        .unwrap();
+    assert_eq!(open.outcome, Outcome::Failed, "{}", open.says);
+    assert!(open.says.contains("chmod 700"), "{}", open.says);
+
+    // A configuration that names the socket keeps its expectation, and a runtime that says another fails.
+    let found = talk_check::run(&alice.node, &id("acme"), &id("app"), files(true))
+        .await
+        .unwrap();
+    assert_eq!(
+        find(&found.checks, "the runtime's socket path").outcome,
+        Outcome::Failed
+    );
 }

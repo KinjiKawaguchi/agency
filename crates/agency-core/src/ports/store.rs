@@ -134,6 +134,13 @@ pub trait ConversationStore {
         org: &Id,
         copies: &[crate::agent_messages::CopiedMessage],
     ) -> Result<()>;
+    /// How many copies of each team the cap dropped before their 7 days, by day.
+    fn agent_message_copies_dropped(&self, org: &Id) -> Vec<crate::agent_messages::DroppedCopies>;
+    fn save_agent_message_copies_dropped(
+        &self,
+        org: &Id,
+        tally: &[crate::agent_messages::DroppedCopies],
+    ) -> Result<()>;
 }
 
 /// The envelopes already applied, for replay protection.

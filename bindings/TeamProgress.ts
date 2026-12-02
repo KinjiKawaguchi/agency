@@ -7,7 +7,12 @@ import type { MergedCounts } from "./MergedCounts.js";
 import type { TeamPlan } from "./TeamPlan.js";
 import type { Timestamp } from "./Timestamp.js";
 
-export type TeamProgress = { team: Id, merged: MergedCounts, reverts: number, costUsd: number, 
+export type TeamProgress = { team: Id, merged: MergedCounts, reverts: number, 
+/**
+ * The team's cost over the period (the sum of its days'); left out when it is not known: a team whose runtime
+ * reports no usage (it is in `effortUnavailable`) has a day's cost of 0 in `Evaluation`, which is not a cost of 0.
+ */
+costUsd?: number, 
 /**
  * When the node read GitHub for the team's numbers, as in `TeamEvaluation`.
  */

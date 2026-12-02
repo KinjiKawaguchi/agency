@@ -24,25 +24,55 @@ pub trait NodeCalls: Send + Sync {
 /// Longer than the 20 seconds a node gives a team's runtime, so that the node's own answer comes back.
 const TIMEOUT: Duration = Duration::from_secs(45);
 
+/// How long a review of the org (`agency progress`, `agency plan-suggest`) is waited for: the node reads the teams of the
+/// org on other nodes and GitHub, each for the time it is allowed, and answers what it has by then.
+pub const REVIEW_TIMEOUT: Duration = Duration::from_secs(90);
+
 /// The node at `base` (`http://127.0.0.1:<port>`).
 pub struct LoopbackNode {
     base: String,
     client: reqwest::Client,
     token: Mutex<Option<String>>,
+    timeout: Duration,
 }
 
 impl LoopbackNode {
+    /// What a call that failed says. A node that was not reached is not running (or not there); one that was reached and
+    /// answered late is running and busy, which a reader must not mistake for the first.
+    fn failure(&self, error: &reqwest::Error) -> String {
+        if error.is_timeout() {
+            format!(
+                "the node at {} took the call but did not answer within {} seconds; it is running, and probably still reading GitHub or its teams' nodes: try again in a minute",
+                self.base,
+                self.timeout.as_secs()
+            )
+        } else if error.is_connect() {
+            format!(
+                "cannot reach the node at {}: is it running? ({error})",
+                self.base
+            )
+        } else {
+            format!("the node did not answer: {error}")
+        }
+    }
+
     pub fn new(base: impl Into<String>) -> Result<Self, String> {
+        Self::waiting(base, TIMEOUT)
+    }
+
+    /// The node at `base`, a call waited for at most `timeout`.
+    pub fn waiting(base: impl Into<String>, timeout: Duration) -> Result<Self, String> {
         // Loopback carries the write token: never through a proxy of the environment.
         let client = reqwest::Client::builder()
             .no_proxy()
-            .timeout(TIMEOUT)
+            .timeout(timeout)
             .build()
             .map_err(|error| error.to_string())?;
         Ok(Self {
             base: base.into(),
             client,
             token: Mutex::new(None),
+            timeout,
         })
     }
 
@@ -56,7 +86,9 @@ impl LoopbackNode {
         if let (Some(token), false) = (kept, is_stale) {
             return Ok(token);
         }
-        let session = Self::answer(self.client.get(format!("{}/api/session", self.base))).await?;
+        let session = self
+            .answer(self.client.get(format!("{}/api/session", self.base)))
+            .await?;
         let token = session.body["writeToken"]
             .as_str()
             .ok_or("the node gave no write token")?
@@ -75,19 +107,19 @@ impl LoopbackNode {
             .post(format!("{}{path}", self.base))
             .header(TOKEN_HEADER, token)
             .json(body);
-        Self::answer(sent).await
+        self.answer(sent).await
     }
 
-    async fn answer(sent: reqwest::RequestBuilder) -> Result<Answer, String> {
-        let response = sent
-            .send()
-            .await
-            .map_err(|error| format!("the node did not answer: {error}"))?;
+    async fn answer(&self, sent: reqwest::RequestBuilder) -> Result<Answer, String> {
+        let response = sent.send().await.map_err(|error| self.failure(&error))?;
         let status = response.status().as_u16();
-        let text = response
-            .text()
-            .await
-            .map_err(|error| format!("the node's answer was cut: {error}"))?;
+        let text = response.text().await.map_err(|error| {
+            if error.is_timeout() {
+                self.failure(&error)
+            } else {
+                format!("the node's answer was cut: {error}")
+            }
+        })?;
         let body = serde_json::from_str(&text).unwrap_or(Value::Null);
         Ok(Answer { status, body })
     }
@@ -95,7 +127,8 @@ impl LoopbackNode {
 
 impl NodeCalls for LoopbackNode {
     async fn get(&self, path: &str) -> Result<Answer, String> {
-        Self::answer(self.client.get(format!("{}{path}", self.base))).await
+        self.answer(self.client.get(format!("{}{path}", self.base)))
+            .await
     }
 
     async fn post(&self, path: &str, body: Value) -> Result<Answer, String> {
@@ -122,4 +155,75 @@ pub(crate) fn path_segment(segment: &str) -> String {
             _ => format!("%{byte:02X}"),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    /// A node that takes the call and answers only after `delay`, as a node does that is reading GitHub.
+    async fn slow_node(delay: Duration) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    return;
+                };
+                tokio::spawn(async move {
+                    let mut buffer = [0u8; 1024];
+                    let _ = socket.read(&mut buffer).await;
+                    tokio::time::sleep(delay).await;
+                    let _ = socket
+                        .write_all(b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}")
+                        .await;
+                });
+            }
+        });
+        base
+    }
+
+    #[tokio::test]
+    async fn a_late_answer_is_a_node_that_is_running_and_busy_never_one_that_is_not_running() {
+        let base = slow_node(Duration::from_millis(600)).await;
+        let node = LoopbackNode::waiting(base, Duration::from_millis(150)).unwrap();
+        let said = node.get("/api/orgs/acme/progress").await.unwrap_err();
+        assert!(said.contains("did not answer within"), "{said}");
+        assert!(
+            said.contains("it is running") && said.contains("try again in a minute"),
+            "{said}"
+        );
+        assert!(
+            !said.contains("not running") && !said.contains("cannot reach"),
+            "{said}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_node_that_answers_within_the_time_is_answered() {
+        let base = slow_node(Duration::from_millis(50)).await;
+        let node = LoopbackNode::waiting(base, Duration::from_secs(5)).unwrap();
+        let answer = node.get("/api/about").await.unwrap();
+        assert_eq!(answer.status, 200);
+    }
+
+    #[tokio::test]
+    async fn a_node_that_is_not_there_is_said_to_be_unreachable_and_not_to_be_slow() {
+        // A port that nothing listens on: bind, note it, let go.
+        let port = {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            listener.local_addr().unwrap().port()
+        };
+        let node =
+            LoopbackNode::waiting(format!("http://127.0.0.1:{port}"), Duration::from_secs(5))
+                .unwrap();
+        let said = node.get("/api/about").await.unwrap_err();
+        assert!(
+            said.contains("cannot reach the node") && said.contains("is it running?"),
+            "{said}"
+        );
+        assert!(!said.contains("did not answer within"), "{said}");
+    }
 }

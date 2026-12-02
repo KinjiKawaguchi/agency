@@ -20,8 +20,17 @@ pub const DEFAULT_DAYS: u32 = 7;
 
 /// The progress of `org` over the last `days` days (default 7, at most 90), for its owner.
 pub async fn org_progress(node: &Node, org: &Id, days: Option<u32>) -> Result<OrgProgress> {
-    let evaluation = org_evaluation(node, org, Some(days.unwrap_or(DEFAULT_DAYS))).await?;
-    let funding = funding_overview(node).await;
+    let days = crate::usage::check_days(days.unwrap_or(DEFAULT_DAYS))?;
+    let period = Period::new(node.now(), node.utc_offset(), days);
+    // Together: each waits on a different thing (the teams' nodes, the nodes' funding, GitHub), so that the review takes
+    // as long as the slowest and not the sum, and none of them blocks it for longer than it is allowed to wait.
+    let (evaluation, funding, github) = futures_util::future::join3(
+        org_evaluation(node, org, Some(days)),
+        funding_overview(node),
+        github_progress(node, org, &period),
+    )
+    .await;
+    let evaluation = evaluation?;
     let config = node.config();
     let thresholds = config
         .funding
@@ -35,8 +44,7 @@ pub async fn org_progress(node: &Node, org: &Id, days: Option<u32>) -> Result<Or
         })
         .collect();
     let mut progress = progress_of(&evaluation, funding, thresholds);
-    let period = Period::new(node.now(), node.utc_offset(), progress.days);
-    progress.github = github_progress(node, org, &period).await;
+    progress.github = github;
     Ok(progress)
 }
 
@@ -46,7 +54,7 @@ pub(crate) fn cents(cost: f64) -> f64 {
 }
 
 /// `part` over `whole`, left out when there is no whole.
-fn quotient(part: f64, whole: f64) -> Option<f64> {
+pub(crate) fn quotient(part: f64, whole: f64) -> Option<f64> {
     (whole > 0.0).then(|| part / whole)
 }
 
@@ -90,7 +98,7 @@ pub fn progress_of(
             team: team.team.clone(),
             merged: team.summary.merged,
             reverts: team.summary.reverts,
-            cost_usd: cents(team_cost),
+            cost_usd: Some(cents(team_cost)),
             read_at: team.read_at.clone(),
             plan: None,
             cost_by_type: None,
@@ -244,7 +252,7 @@ mod tests {
             .iter()
             .map(|one| (one.team.as_str(), one.merged.feat, one.cost_usd))
             .collect();
-        assert_eq!(teams, [("app", 3, 13.31), ("web", 1, 2.0)]);
+        assert_eq!(teams, [("app", 3, Some(13.31)), ("web", 1, Some(2.0))]);
         assert!(progress.by_team[0].read_at.is_some());
         assert_eq!(progress.unavailable.len(), 1);
         assert_eq!(

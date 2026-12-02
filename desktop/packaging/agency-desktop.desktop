@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Agency
+Comment=The requests that wait for your decision
+Exec=agency-desktop
+Icon=agency-desktop
+Terminal=false
+Categories=Office;
+StartupWMClass=agency-desktop

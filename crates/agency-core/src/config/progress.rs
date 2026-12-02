@@ -105,13 +105,16 @@ impl ProgressConfig {
             ));
         }
         if let Some(label) = &self.owner_request_label {
-            // A comma would name several labels to GitHub, which takes `labels=a,b` to mean both.
+            // A comma would name several labels to GitHub, which takes `labels=a,b` to mean both; a quote or a backslash
+            // would end the quotes the label is searched in (`label:"..."`).
             let is_bad = label.trim().is_empty()
                 || label.chars().count() > MOST_LABEL
-                || label.chars().any(|c| c.is_control() || c == ',');
+                || label
+                    .chars()
+                    .any(|c| c.is_control() || matches!(c, ',' | '"' | '\\'));
             if is_bad {
                 return Err(format!(
-                    "{at}.ownerRequestLabel is empty, longer than {MOST_LABEL} characters, or holds a comma or a control character"
+                    "{at}.ownerRequestLabel is empty, longer than {MOST_LABEL} characters, or holds a comma, a quote, a backslash or a control character"
                 ));
             }
         }

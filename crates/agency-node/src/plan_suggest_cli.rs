@@ -3,7 +3,7 @@
 //! writes nothing.
 use agency_adapters::files::DataDir;
 use agency_core::ports::ConfigStore;
-use agency_node::mcp::{LoopbackNode, NodeCalls};
+use agency_node::mcp::{LoopbackNode, NodeCalls, REVIEW_TIMEOUT};
 use agency_node::plan_suggest::{render, suggested_plans};
 use agency_proto::effort::Effort;
 use agency_proto::org::printable;
@@ -35,12 +35,12 @@ pub async fn run(data: &DataDir, args: PlanSuggest) -> Result<()> {
         "this node refuses local clients (localClients is false), so this machine cannot read its effort"
     );
     let base = crate::mcp_cli::loopback_base(&config.listen)?;
-    let node = LoopbackNode::new(base.clone()).map_err(anyhow::Error::msg)?;
+    let node = LoopbackNode::waiting(base, REVIEW_TIMEOUT).map_err(anyhow::Error::msg)?;
     let org = agency_proto::Id::parse(&args.org).map_err(anyhow::Error::msg)?;
     let answer = node
         .get(&format!("/api/orgs/{org}/effort?days={}", args.days))
         .await
-        .map_err(|reason| anyhow::anyhow!("the node is not running at {base}: {reason}"))?;
+        .map_err(anyhow::Error::msg)?;
     if answer.status == 404 {
         bail!("the node does not serve the effort (it needs the `effort` capability); is it an older node?");
     }
