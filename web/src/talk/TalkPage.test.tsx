@@ -2,7 +2,7 @@ import listSample from '../../../testdata/conversation-list.sample.json' with { 
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
-import { renderApp } from '../test/render'
+import { refreshQueries, renderApp } from '../test/render'
 import { createMockNode } from '../mock/node'
 import { createTestNode } from '../test/testDevice'
 
@@ -70,6 +70,8 @@ describe('the agents one can talk to', () => {
 })
 
 describe('the head of the list of agents', () => {
+  const agentOf = (label: string, team: string, teamLabel: string) => ({ org: 'acme', team, teamLabel, talkWith: label.toLowerCase(), label, isAwaitingReply: false, takesCustody: [] })
+
   const openList = async (locale: 'en' | 'ja' = 'en') => {
     const user = userEvent.setup()
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale })
@@ -161,6 +163,26 @@ describe('the head of the list of agents', () => {
     expect(shownNames()).toEqual(['Lead', 'SWE 1', 'Designer'])
     expect(filter).not.toHaveClass('is-on')
     expect(screen.queryByRole('button', { name: 'Remove the team filter Web' })).not.toBeInTheDocument()
+  })
+
+  it('does not keep filtering by a chosen team whose agents have left the list, with no chip or darker icon to clear it by', async () => {
+    let agents = [agentOf('Lead', 'app', 'App'), agentOf('Designer', 'web', 'Web')]
+    const { node, client } = answering(() => json({ agents, unavailable: [] }))
+    const user = userEvent.setup()
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    await screen.findByRole('list', { name: 'Agents' })
+    const filter = screen.getByRole('button', { name: 'Filter' })
+    await user.click(filter)
+    await user.click(within(screen.getByRole('group', { name: 'Teams' })).getByRole('button', { name: 'Web' }))
+    expect(shownNames()).toEqual(['Designer'])
+    // The next read does not list the Web team (its node could not be read): nothing of it is left to be chosen.
+    agents = [agentOf('Lead', 'app', 'App')]
+    await refreshQueries(['conversations'])
+    await waitFor(() => expect(shownNames()).toEqual(['Lead']))
+    expect(screen.queryByText('No agent matches.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Remove the team filter/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
+    expect(screen.getByText('1 agent')).toBeInTheDocument()
   })
 
   it('does not call the node again to filter', async () => {

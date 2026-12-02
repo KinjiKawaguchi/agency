@@ -44,6 +44,12 @@ describe('filtering the agents of the talk list', () => {
     expect(names(filterAgents(agents, { query: 'designer', teams: new Set(['acme/app']) }))).toEqual([])
   })
 
+  it('is not narrowed by a chosen team that no agent of the list is in, and by the others that are', () => {
+    expect(names(filterAgents(agents, { query: '', teams: new Set(['acme/gone']) }))).toEqual(['Lead', 'SWE 1', 'Designer', 'リード'])
+    expect(names(filterAgents(agents, { query: '', teams: new Set(['acme/gone', 'acme/web']) }))).toEqual(['Designer'])
+    expect(names(filterAgents(agents, { query: 'lead', teams: new Set(['acme/gone']) }))).toEqual(['Lead'])
+  })
+
   it('tells a team of one org from the team of another org by its key', () => {
     const two = [agent('Lead', 'App'), agent('Lead', 'App', { org: 'other' })]
     expect(names(filterAgents(two, { query: '', teams: new Set(['other/app']) }))).toHaveLength(1)
