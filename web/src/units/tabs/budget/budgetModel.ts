@@ -1,0 +1,52 @@
+import type { BudgetStatus, ChartUnit, OrgChart } from '../../../api/clientApi'
+import type { BudgetFunding } from './fundingAnswers'
+import type { NodeFundingEntry } from '../../../../../bindings/NodeFundingEntry'
+import { MalformedAnswer } from '../../../api/evaluationAnswers'
+import { treeOf } from '../../unitModel'
+
+export interface TeamBudget { unit: ChartUnit; answer?: BudgetStatus; error?: Error }
+export interface Spend { amount?: number; weekStart?: string; unread: readonly ChartUnit[] }
+export interface Breakdown { unit: ChartUnit; self: boolean; spend: Spend }
+
+/** A unit's budget reads include its own team and every descendant team, never its siblings. */
+export function teamsOf(chart: OrgChart, unit: string): ChartUnit[] {
+  const tree = treeOf(chart)
+  const walk = (id: string, seen: ReadonlySet<string>): ChartUnit[] => {
+    const one = tree.units.get(id)
+    if (one === undefined || seen.has(id)) return []
+    const next = new Set([...seen, id])
+    return [...(one.team === undefined ? [] : [one]), ...tree.childrenOf(id).flatMap(child => walk(child, next))]
+  }
+  return walk(unit, new Set())
+}
+
+/** A partial team's zero is not a reading. Different node weeks cannot be added together. */
+export function spendOf(readings: readonly TeamBudget[]): Spend {
+  const known = readings.filter((one): one is TeamBudget & { answer: BudgetStatus } => one.answer !== undefined && one.answer.team.partial !== true)
+  const weeks = new Set(known.map(one => one.answer.weekStart))
+  if (weeks.size > 1) return { unread: readings.map(one => one.unit) }
+  const unread = readings.filter(one => one.answer === undefined || one.answer.team.partial === true).map(one => one.unit)
+  if (known.length === 0) return { unread }
+  const amount = known.reduce((sum, one) => sum + one.answer.team.spentUsd, 0)
+  if (!Number.isFinite(amount)) throw new MalformedAnswer('unit spend')
+  return { amount, weekStart: known[0]!.answer.weekStart, unread }
+}
+
+export function breakdownOf(chart: OrgChart, unit: string, readings: readonly TeamBudget[]): Breakdown[] {
+  const tree = treeOf(chart)
+  const children = tree.childrenOf(unit)
+  if (children.length === 0) return []
+  const current = tree.units.get(unit)
+  const own = readings.filter(one => one.unit.id === unit)
+  const ownSpend = spendOf(own)
+  const self = current?.team === undefined || ownSpend.amount === undefined || ownSpend.amount <= 0 ? [] : [{ unit: current, self: true, spend: ownSpend }]
+  return [...self, ...children.map(id => {
+    const ids = new Set(teamsOf(chart, id).map(one => one.id))
+    return { unit: tree.units.get(id)!, self: false, spend: spendOf(readings.filter(one => ids.has(one.unit.id))) }
+  })]
+}
+
+/** A source id is local to its node; only the home node may use the home threshold array. */
+export function thresholdOf(data: BudgetFunding, node: NodeFundingEntry, source: string): number | undefined {
+  return node.isHome ? data.thresholds.find(one => one.source === source)?.sevenDayThreshold : undefined
+}

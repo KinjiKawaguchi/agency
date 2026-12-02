@@ -56,6 +56,10 @@ describe('what the script every page loads holds', () => {
     expect(loaded.filter((file) => /Page\.tsx$/.test(file) && SCREEN_FOLDERS.includes(file.split('/')[0] ?? ''))).toEqual([])
   })
 
+  it('leaves the unit budget calls and rendering in the lazy tab', () => {
+    expect(loaded.filter(file => file.startsWith('units/tabs/budget/'))).toEqual([])
+  })
+
   it('does hold the frame, so that the walk reaches it (a walk that finds nothing would pass)', () => {
     expect(loaded).toEqual(expect.arrayContaining(['app/router.tsx', 'i18n/index.tsx', 'people/Face.tsx']))
   })
