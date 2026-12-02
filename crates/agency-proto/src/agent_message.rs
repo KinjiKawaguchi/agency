@@ -7,6 +7,7 @@ use crate::message::{
     expires_after, is_conversation_text, is_expired_at, is_fresh_at, is_talk_with, MessageId,
     MAX_TEXT,
 };
+use crate::runtime::RESERVED_NAMES;
 use crate::timestamp::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -46,6 +47,15 @@ impl MessageFromAgent {
         }
         if !is_talk_with(&self.from) {
             return Err("malformed sender".into());
+        }
+        // A runtime keeps these names for itself (the owner, the board, an unverified writer): an agent message from
+        // or to one would read as theirs.
+        for name in [&self.to, &self.from] {
+            if RESERVED_NAMES.contains(&name.as_str()) {
+                return Err(format!(
+                    "{name} is a name a team's runtime keeps for itself, not an agent's"
+                ));
+            }
         }
         if self.from_team == self.team {
             return Err("an agent of the same team is written to through its harness".into());

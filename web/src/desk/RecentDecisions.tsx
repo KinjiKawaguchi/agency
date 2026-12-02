@@ -7,6 +7,7 @@ import { decisionsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { printable } from '../shared/printable'
 import type { OutboxEntry } from '../outbox/entry'
+import { nextTryIn } from '../outbox/nextTry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { isInPlaces, needleOf, type Conditions } from './inbox/conditions'
 import { GroupHead } from './inbox/GroupHead'
@@ -67,12 +68,13 @@ function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: str
   )
 }
 
-/** A decision of this browser that the node has not taken: told as the other decisions are, at once, with nothing of how far it has got; only one that cannot go is said, with what can be done. */
+/** A decision of this browser that the node has not taken: told as the other decisions are, at once, with nothing of how far it has got; only one that cannot go is said: that the node refused it, with its reason, and that discarding it gives the request back. Sending the same decision again would be refused again, so it is not offered. */
 function KeptRow({ entry, teamLabel }: { entry: OutboxEntry; teamLabel: string }) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.decided
   const outbox = useOutbox()
   const isFailed = entry.phase === 'failed'
+  const retryLine = (when: string | null): string => (when === null ? text.retryingNow : text.retryingAt(when))
   const title = printable(entry.itemTitle)
   return (
     <li className={`decided is-kept${isFailed ? ' is-failed' : ''}`}>
@@ -84,15 +86,14 @@ function KeptRow({ entry, teamLabel }: { entry: OutboxEntry; teamLabel: string }
         <b>{entry.chosenLabel === undefined ? text.commentOnly : t.desk.recent.chose(entry.chosenLabel)}</b>
         {entry.text === '' ? null : ` ${entry.text}`}
       </p>
+      {entry.phase === 'retrying' ? <p className="decided-detail">{retryLine(nextTryIn(entry, t, fmt.relative))}</p> : null}
       {isFailed ? (
         <>
-          {entry.reason === undefined ? null : <p className="decided-detail">{printable(entry.reason)}</p>}
-          <p className="decided-detail">{text.failedNote}</p>
+          <p className="decided-detail">{text.refusedLead}</p>
+          {entry.reason === undefined || printable(entry.reason) === '' ? null : <p className="decided-detail">{printable(entry.reason)}</p>}
+          <p className="decided-detail">{text.discardNote}</p>
           <div className="decided-acts">
-            <button className="btn primary" type="button" aria-label={text.resendFor(title)} onClick={() => outbox.sendAgain(entry.id)}>
-              {text.resend}
-            </button>
-            <button className="btn" type="button" aria-label={text.discardFor(title)} onClick={() => outbox.discard(entry.id)}>
+            <button className="btn primary" type="button" aria-label={text.discardFor(title)} onClick={() => outbox.discard(entry.id)}>
               {text.discard}
             </button>
           </div>

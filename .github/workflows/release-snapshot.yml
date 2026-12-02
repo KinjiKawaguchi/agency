@@ -91,11 +91,11 @@ jobs:
       - name: Run ci.yml on the snapshot branch
         run: |
           printf '%s' "$BRANCH" | grep -qE '^test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "$BRANCH is not the branch of a snapshot" >&2; exit 1; }
-          if [ "$(gh run list --workflow ci.yml --branch "$BRANCH" --limit 1 --json databaseId --jq length)" != 0 ]; then
+          if [ "$(gh run list --workflow ci.yml --branch "$BRANCH" --event workflow_dispatch --limit 1 --json databaseId --jq length)" != 0 ]; then
             echo "ci.yml has run on $BRANCH already"
             exit 0
           fi
-          gh workflow run ci.yml --ref "$BRANCH" || {
+          gh workflow run ci.yml --ref "refs/heads/$BRANCH" || {
             echo "::error::ci.yml could not be run on $BRANCH: the pull request has no checks. Close it and reopen it to start them." >&2
             exit 1
           }

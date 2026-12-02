@@ -110,6 +110,9 @@ public struct ThreadMessage: Decodable, Equatable, Sendable {
     public let from: String
     @ShownText public private(set) var text: String
     public let choice: String?
+    /// The org member who decided, when the message carries a decision: their member id, the account id of the one who decided, and not a participant name. Absent on a message the
+    /// team wrote. A message is the reader's own exactly when this is the reader's account id (`Me.account.id`), and never by comparing `from` with the viewer.
+    public let by: String?
     public let at: Instant
 
     /// `from` as a screen draws it.

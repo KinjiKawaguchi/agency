@@ -14,14 +14,13 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
-# fresh_root: a copy of the six workflow files and the snapshot's pull request script, in $work/root.
+# fresh_root: a copy of the workflow files and of the snapshot's pull request script, in $work/root.
 fresh_root() {
   rm -rf "$work/root"
   mkdir -p "$work/root/.github/workflows"
-  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/resolve-ref.yml .github/workflows/release-snapshot.yml "$work/root/.github/workflows/"
+  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/android-play-internal.yml .github/workflows/resolve-ref.yml .github/workflows/ci.yml .github/workflows/desktop-release.yml .github/workflows/release-snapshot.yml "$work/root/.github/workflows/"
   mkdir -p "$work/root/scripts/release"
   cp scripts/release/open-snapshot-pr.sh "$work/root/scripts/release/"
-  cp .github/workflows/ci.yml "$work/root/.github/workflows/"
 }
 run() { status=0; output="$("$check_script" "$work/root" 2>&1)" || status=$?; }
 
@@ -89,6 +88,37 @@ broken "an Android file is published by an action" android-release.yml 's|^     
 fresh_root; sed -i 's|^      - name: Collect the files|      # gh release upload would attach it\n      - name: Collect the files|' "$work/root/.github/workflows/android-release.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that names gh release fails the check: $output"
 
+for trigger in pull_request push: schedule workflow_call merge_group release: repository_dispatch; do
+  broken "the Play workflow listens to $trigger" android-play-internal.yml "s|^  workflow_dispatch:|  $trigger\n  workflow_dispatch:|" "listens to '$trigger'"
+done
+broken "the Play workflow attaches a file to a release" android-play-internal.yml 's|^      - name: Take the one AAB|      - run: gh release upload android-v0.0.1 x\n      - name: Take the one AAB|' "attaches a file to a GitHub Release"
+broken "the Play workflow uses a release action" android-play-internal.yml 's|^      - name: Take the one AAB|      - uses: softprops/action-gh-release@v1\n      - name: Take the one AAB|' "uses an action that publishes a GitHub Release"
+broken "the Play workflow uses a key file" android-play-internal.yml 's|^          create_credentials_file: false|          credentials_json: x|' "names credentials_json"
+broken "the Play verify job runs from any branch" android-play-internal.yml '/^  verify:/,/^  publish:/ s|if: github.ref == .refs/heads/main.|if: true|' "'verify' job of android-play-internal.yml does not run only on main"
+broken "the Play publish job runs from any branch" android-play-internal.yml '/^  publish:/,$ s|if: github.ref == .refs/heads/main.|if: true|' "'publish' job of android-play-internal.yml does not run only on main"
+broken "the Play signature is not verified" android-play-internal.yml 's|cosign verify-blob|true|' "does not verify the Sigstore signature"
+broken "the Play signature identity is not named" android-play-internal.yml 's|/.github/workflows/android-release.yml@refs/heads/main|/.github/workflows/other.yml@refs/heads/main|' "does not name the identity of android-release.yml on main"
+broken "the Play AAB is taken by its extension, not from SHA256SUMS" android-play-internal.yml 's|android/release/pick-aab.sh|ls dist/*.aab \|\| true|' "does not take the AAB that the signed SHA256SUMS lists"
+broken "the Play sums are not checked" android-play-internal.yml 's|sha256sum --check|true|' "does not check the sums of the files"
+# shellcheck disable=SC2016  # ${{ }} is the text of the workflow
+broken "the Play verify job uses a secret" android-play-internal.yml 's|^          REPOSITORY: \${{ github.repository }}|          REPOSITORY: ${{ secrets.X }}|' "'verify' job of android-play-internal.yml uses a secret"
+broken "the Play verify job runs in the Environment" android-play-internal.yml '/^  verify:/,/^  publish:/ s|^    timeout-minutes: 15|    timeout-minutes: 15\n    environment: play-internal|' "'verify' job of android-play-internal.yml runs in an Environment"
+broken "the Play verify job asks for a token" android-play-internal.yml '/^  verify:/,/^  publish:/ s|^      actions: read|      actions: read\n      id-token: write|' "'verify' job of android-play-internal.yml has id-token: write"
+broken "the Play publish does not wait for verify" android-play-internal.yml 's|needs: verify|needs: []|' "does not wait for the 'verify' job"
+broken "the Play publish has no Environment" android-play-internal.yml 's|environment: play-internal|environment: other|' "does not run in the Environment 'play-internal'"
+broken "the Play publish has no id-token" android-play-internal.yml '/^  publish:/,$ s|id-token: write|id-token: none|' "'publish' job of android-play-internal.yml has no id-token: write"
+broken "the Play settings are not checked" android-play-internal.yml 's|android/release/check-play-setup.sh|true|' "does not first check the owner's settings"
+broken "the Play AAB is not signed with the upload key" android-play-internal.yml 's|android/release/sign-upload.sh|true|' "does not sign with the upload key"
+broken "the Play AAB is not published by the script" android-play-internal.yml 's|android/release/play-publish.sh|true|' "does not publish with android/release/play-publish.sh"
+broken "the Play token comes with a credentials file" android-play-internal.yml 's|create_credentials_file: false|create_credentials_file: true|' "leaves a credentials file on the runner"
+broken "the Play token has a broader scope" android-play-internal.yml 's|access_token_scopes: https://www.googleapis.com/auth/androidpublisher|access_token_scopes: https://www.googleapis.com/auth/cloud-platform|' "asks for more than the Play scope"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the signing step does not remove the key itself" android-play-internal.yml "s|^          trap 'rm -f \"\$UPLOAD_KEYSTORE\"' EXIT|          true|" "does not remove the upload key itself when it ends"
+broken "the Play upload key stays on the runner" android-play-internal.yml 's|^        if: always()|        if: success()|' "does not remove the upload key"
+broken "the Play verify checkout keeps the token" android-play-internal.yml '/^  verify:/,/^  publish:/ s|persist-credentials: false|persist-credentials: true|' "'play verify' job does not set persist-credentials: false"
+broken "the Play publish checkout keeps the token" android-play-internal.yml '/^  publish:/,$ s|persist-credentials: false|persist-credentials: true|' "'play publish' job does not set persist-credentials: false"
+fresh_root; sed -i 's|^      - name: Take the one AAB|      # gh release upload would attach it\n      - name: Take the one AAB|' "$work/root/.github/workflows/android-play-internal.yml"; run
+[ "$status" -eq 0 ] || fail "a comment that names gh release in the Play workflow fails the check: $output"
 # The commit of a release is named once, from the tag by its full name, and passed on.
 # shellcheck disable=SC2016  # ${{ }} is the text of the workflow
 {
@@ -113,17 +143,77 @@ fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.
 [ "$status" -eq 0 ] || fail "a comment that holds the old ref fails the check: $output"
 }
 
+# The release pull requests get their checks from a run of ci.yml on their branches.
+broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
+broken "ci.yml is not run on the release branches" release-please.yml 's|gh workflow run ci.yml --ref|gh workflow list --ref|' "does not run ci.yml on the release branches"
+broken "the checks do not wait for the lock file" release-please.yml 's|needs: \[release-please, cargo-lock\]|needs: release-please|' "does not wait for 'cargo-lock'"
+broken "the checks job cannot start a workflow" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: read|' "has no actions: write"
+broken "the checks job can write contents" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      contents: write|' "permissions other than exactly 'actions: write'"
+broken "the checks job can write pull requests" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      pull-requests: write|' "permissions other than exactly 'actions: write'"
+broken "the checks job can ask for a token" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      id-token: write|' "permissions other than exactly 'actions: write'"
+broken "the checks job can write statuses" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      statuses: write|' "permissions other than exactly 'actions: write'"
+broken "a blank line hides a scope after it" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n\n      statuses: write|' "permissions other than exactly 'actions: write'"
+broken "a comment line indented less hides a scope after it" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n# a comment\n      statuses: write|' "permissions other than exactly 'actions: write'"
+broken "a scope before a blank line and a comment" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      contents: write\n\n    # note|' "permissions other than exactly 'actions: write'"
+broken "the checks job has no permissions block (the workflow's own: contents and pull requests write)" release-please.yml '/^  checks:/,/^  builds:/ {/^    permissions:/d;/^      actions: write/d}' "permissions other than exactly 'actions: write'"
+broken "the branch name is not checked" release-please.yml '/^  checks:/,/^  builds:/ s|grep -qE .\^release-please--branches--main(--components--\[a-z\]+)?\$.|true|' "does not check the branch name"
+broken "the checks job checks out the repository" release-please.yml '/^  checks:/,/^  builds:/ s|^    steps:|    steps:\n      - uses: actions/checkout@v7|' "checks out the repository"
+fresh_root; sed -i 's|^  checks:|  # actions/checkout would be wrong here (a comment)\n  checks:|' "$work/root/.github/workflows/release-please.yml"; run
+[ "$status" -eq 0 ] || fail "a comment that names a checkout fails the check: $output"
+
+# The desktop release.
+broken "the desktop workflow does not resolve the commit" desktop-release.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of desktop-release.yml does not call resolve-ref.yml"
+for job in crate build smoke sign; do
+  # shellcheck disable=SC2016  # ${{ }} is the text of the workflow
+  broken "the desktop $job job checks out another commit" desktop-release.yml "/^  $job:/,/^  [a-z]*:\$/ s|ref: \${{ needs.resolve.outputs.sha }}|ref: \${{ github.sha }}|" "'$job' job of desktop-release.yml does not check out the commit that resolve-ref.yml named"
+  broken "the desktop $job checkout keeps the token" desktop-release.yml "/^  $job:/,/^  [a-z]*:\$/ s|persist-credentials: false|persist-credentials: true|" "'desktop $job' job does not set persist-credentials: false"
+done
+# shellcheck disable=SC2016  # ${{ }} is the text of the workflow
+broken "the desktop build checks out the tag by a bare name" desktop-release.yml '/^  build:/,/^  smoke:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag \|\| github.sha }}|' "desktop-release.yml checks out a ref made from inputs.tag"
+# shellcheck disable=SC2016  # $TAG is the text of the workflow
+broken "a release without the app crate passes" desktop-release.yml 's|if \[ -n "\$TAG" \]; then|if false; then|' "does not fail a release that has no app crate"
+broken "the desktop build does not wait for the crate check" desktop-release.yml 's|needs: \[resolve, crate\]|needs: resolve|' "does not build only when the app crate is there"
+broken "the desktop app is not built locked" desktop-release.yml 's|cargo build --release --locked -p agency-desktop|cargo build --release -p agency-desktop|' "does not build the app with cargo build --release --locked"
+broken "the AppImage tools are not pinned" desktop-release.yml 's|desktop/release/fetch-appimage-tools.sh|true|' "does not fetch the pinned AppImage tools"
+broken "the Debian package is not packed" desktop-release.yml 's|desktop/release/package-deb.sh|true|' "does not pack the Debian package"
+broken "the AppImage is not packed" desktop-release.yml 's|desktop/release/package-appimage.sh|true|' "does not pack the AppImage"
+broken "a release is not packed as a release" desktop-release.yml "s|inputs.tag != '' \&\& '--release'|''|" "does not pass --release"
+broken "the smoke job does not wait for the build" desktop-release.yml 's|needs: \[resolve, build\]|needs: resolve|' "'smoke' job of desktop-release.yml does not wait for the 'build' job"
+broken "the packages are started on the runner" desktop-release.yml 's|docker run|true|' "does not start the packages in a container"
+broken "no container is pinned" desktop-release.yml 's|ubuntu:24.04@sha256:[0-9a-f]*|ubuntu:24.04|' "pins 0 of them by digest"
+broken "the package's container is not pinned" desktop-release.yml '/Start the Debian package after an install/,/Start the AppImage/ s|ubuntu:24.04@sha256:[0-9a-f]*|ubuntu:24.04|' "pins 1 of them by digest"
+broken "the AppImage's container is not pinned" desktop-release.yml '/Start the AppImage/,/^  sign:/ s|ubuntu:24.04@sha256:[0-9a-f]*|ubuntu:24.04|' "pins 1 of them by digest"
+broken "a container is pinned by a short digest" desktop-release.yml '/Start the AppImage/,/^  sign:/ s|ubuntu:24.04@sha256:[0-9a-f]*|ubuntu:24.04@sha256:abc|' "pins 1 of them by digest"
+broken "only one package is started in a container" desktop-release.yml '/Start the AppImage/,/^  sign:/ s|docker run|true|' "starts 1 containers"
+broken "the build does not fetch the tags" desktop-release.yml 's|^          fetch-tags: true|          fetch-depth: 1|' "does not fetch the tags with its checkout"
+broken "the sign job has no timeout" desktop-release.yml '/^  sign:/,$ s|^    timeout-minutes: 15|    # none|' "'sign' job of desktop-release.yml has no timeout-minutes"
+broken "the Debian package is not started" desktop-release.yml 's|/release/smoke-linux.sh deb|/release/true deb|' "does not start the installed Debian package"
+broken "the AppImage is not started" desktop-release.yml 's|/release/smoke-linux.sh appimage|/release/true appimage|' "does not start the AppImage"
+broken "signing does not wait for the smoke test" desktop-release.yml 's|needs: \[resolve, build, smoke\]|needs: [resolve, build]|' "does not wait for the 'smoke' job"
+broken "the desktop checksums are not written" desktop-release.yml 's|scripts/release/checksums.sh|true|' "'sign' job of desktop-release.yml does not write the checksums"
+broken "the desktop checksums are not signed" desktop-release.yml 's|cosign sign-blob|true|' "'sign' job of desktop-release.yml does not sign SHA256SUMS"
+broken "the desktop bundle has another name" desktop-release.yml 's|SHA256SUMS.sigstore.json|SHA256SUMS.sig|' "does not name the signature bundle"
+broken "the desktop sign job has no id-token" desktop-release.yml '/^  sign:/,$ s|id-token: write|id-token: none|' "'sign' job of desktop-release.yml has no id-token: write"
+broken "the desktop call is not made" release-please.yml 's|uses: ./.github/workflows/desktop-release.yml|uses: ./.github/workflows/other.yml|' "does not call desktop-release.yml"
+broken "the desktop call has no id-token" release-please.yml '/^  desktop-builds:/,$ s|id-token: write|id-token: none|' "'desktop-builds' job of release-please.yml does not give id-token: write"
+broken "a desktop file is attached to a release" desktop-release.yml 's|^      - name: Sign the checksums|      - run: gh release upload desktop-v0.1.0 dist/x.deb\n      - name: Sign the checksums|' "attaches a file to a GitHub Release"
+broken "a desktop file is published by an action" desktop-release.yml 's|^      - name: Sign the checksums|      - uses: softprops/action-gh-release@v1\n      - name: Sign the checksums|' "uses an action that publishes a GitHub Release"
+broken "signing follows a failed smoke test" desktop-release.yml 's|^    needs: \[resolve, build, smoke\]|    if: always()\n    needs: [resolve, build, smoke]|' "runs a job whatever happened before it"
+broken "a failed step does not fail the smoke job" desktop-release.yml 's|^      - name: Start the AppImage|      - continue-on-error: true\n        name: Start the AppImage|' "lets a step fail without failing the job"
+fresh_root; sed -i 's|^      - name: Sign the checksums|      # gh release upload would attach it\n      - name: Sign the checksums|' "$work/root/.github/workflows/desktop-release.yml"; run
+[ "$status" -eq 0 ] || fail "a comment that names gh release in the desktop workflow fails the check: $output"
+
 # The snapshot of a release is kept by a pull request that the release flow opens with fix-main.
 broken "the release flow does not call the snapshot workflow" release-please.yml 's|uses: ./.github/workflows/release-snapshot.yml|uses: ./.github/workflows/other.yml|' "'snapshot' job of release-please.yml does not call release-snapshot.yml"
 broken "the snapshot call has no contents: write" release-please.yml '/^  snapshot:/,/^  # The Android build/ s|contents: write|contents: read|' "does not give contents: write to the workflow it calls"
 broken "the snapshot call has no pull-requests: write" release-please.yml '/^  snapshot:/,/^  # The Android build/ s|pull-requests: write|pull-requests: read|' "does not give pull-requests: write to the workflow it calls"
 broken "the snapshot call has no actions: write" release-please.yml '/^  snapshot:/,/^  # The Android build/ s|actions: write|actions: read|' "does not give actions: write to the workflow it calls"
 broken "the checks job has no actions: write" release-snapshot.yml 's|      actions: write|      actions: read|' "'checks' job of release-snapshot.yml has no actions: write"
-broken "the snapshot job has an actions scope" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: write\n      actions: write|' "'snapshot' job of release-snapshot.yml has an actions scope"
+broken "the snapshot job has an actions scope" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: write\n      actions: write|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the snapshot job starts a workflow" release-snapshot.yml 's|run: scripts/release/open-snapshot-pr.sh "$TAG"|run: gh workflow run ci.yml --ref main|' "starts a workflow (gh workflow run)"
-broken "the checks job has a contents scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      contents: write|' "'checks' job of release-snapshot.yml has a contents scope"
-broken "the checks job has a pull-requests scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      pull-requests: write|' "has a pull-requests scope"
+broken "the checks job has a contents scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      contents: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
+broken "the checks job has a pull-requests scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      pull-requests: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
 broken "the checks job checks out the repository" release-snapshot.yml '/^  checks:/,$ s|    steps:|    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1|' "checks out the repository"
 broken "the checks job does not wait for the snapshot" release-snapshot.yml '/^  checks:/,$ s|    needs: snapshot|    needs: resolve|' "'checks' job of release-snapshot.yml does not wait for the 'snapshot' job"
 broken "the checks job does not run ci.yml" release-snapshot.yml 's|gh workflow run ci.yml --ref|gh workflow list --ref|' "does not run ci.yml on the branch"
@@ -146,6 +236,15 @@ case "$output" in *"does not say the branch to the next job"*) ;; *) fail "a scr
 fresh_root; sed -i 's|--label fix-main|--label other|' "$work/root/scripts/release/open-snapshot-pr.sh"; run
 [ "$status" -eq 1 ] || fail "a pull request without fix-main passes the check: $status $output"
 case "$output" in *"does not open the pull request with the label fix-main"*) ;; *) fail "the output does not name the missing label: $output" ;; esac
+# The two jobs hold exactly their scopes, whatever else a mapping can hold: a scope after a blank line, and one that is not about writing, still count.
+broken "a blank line hides a scope after it in the snapshot job" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: write\n\n      issues: write|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
+broken "the snapshot job can write statuses" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      contents: write|      contents: write\n      statuses: write|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
+broken "the snapshot job lacks pull-requests: write" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: read|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
+broken "a blank line hides a scope after it in the checks job" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n\n      statuses: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
+broken "the checks job can write packages" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      packages: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
+broken "the guard counts every run of ci.yml, held ones included" release-snapshot.yml 's| --event workflow_dispatch||' "does not count only the runs made by workflow_dispatch"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the dispatch names a bare branch" release-snapshot.yml 's|--ref "refs/heads/$BRANCH"|--ref "$BRANCH"|' "by its full ref"
 
 fresh_root; rm "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 2 ] || fail "a repository with no release workflow gave $status, not 2"

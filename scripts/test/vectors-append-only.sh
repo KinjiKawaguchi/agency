@@ -22,7 +22,8 @@ base_vectors='{
   "seed": "0909"
 }'
 
-# fresh_repo: a repository whose main holds the vectors, a release file, and an old correction.
+# fresh_repo: a repository whose main holds the vectors, a release file, and an old correction. RELEASE_TAGS names
+# release directories (`v0.1.0 v0.2.0`) that main also holds, each with two files.
 fresh_repo() {
   repo="$work/repo"
   rm -rf "$repo"
@@ -35,11 +36,19 @@ fresh_repo() {
   git config commit.gpgsign false
   printf '%s\n' "$base_vectors" > testdata/vectors.json
   printf 'frozen\n' > testdata/releases/0.1.0.json
+  for tag in ${RELEASE_TAGS:-}; do add_release "$tag"; done
   printf '# corrections\nseed: the seed was written with a typo\n' > testdata/vectors-changed.txt
   git add -A && git commit -qm "chore: base"
   git switch -q -c topic
 }
 commit_topic() { git add -A && git commit -qm "chore: topic"; }
+
+# add_release <tag>: a release directory of two files, one of them in a sub-directory.
+add_release() {
+  mkdir -p "testdata/releases/$1/data"
+  printf '%s client\n' "$1" > "testdata/releases/$1/client.json"
+  printf '%s data\n' "$1" > "testdata/releases/$1/data/node.json"
+}
 
 # vectors <jq filter>: rewrites the vectors file with a jq filter.
 vectors() { jq "$1" testdata/vectors.json > "$work/v.json" && mv "$work/v.json" testdata/vectors.json; }
@@ -126,6 +135,48 @@ fails "a removed release file fails" "Entry 'testdata/releases/0.1.0.json' was r
 
 fresh_repo; printf 'edited\n' > testdata/releases/0.1.0.json; printf 'testdata/releases/0.1.0.json: it was written for the wrong release\n' >> testdata/vectors-changed.txt; commit_topic
 passes "a listed correction of a release file passes"
+
+# A release's drop: every file of the oldest `vX.Y.Z` directory (and of each older one) goes, and at least three
+# such directories are left. Any other removal under testdata/releases/ needs its line, as above.
+drop() { git rm -q -r "testdata/releases/$1"; }
+
+RELEASE_TAGS="v0.1.0 v0.2.0 v0.3.0 v0.4.0" fresh_repo; drop v0.1.0; commit_topic
+passes "the oldest release directory dropped whole, with three left, passes"
+case "$output" in *"testdata/releases/v0.1.0 was dropped whole"*) ;; *) fail "the output does not say that v0.1.0 was dropped whole: $output" ;; esac
+
+RELEASE_TAGS="v0.1.0 v0.2.0 v0.3.0 v0.4.0 v0.5.0" fresh_repo; drop v0.1.0; drop v0.2.0; commit_topic
+passes "the two oldest release directories dropped whole, with three left, pass"
+case "$output" in *"testdata/releases/v0.2.0 was dropped whole"*) ;; *) fail "the output does not say that v0.2.0 was dropped whole: $output" ;; esac
+
+RELEASE_TAGS="v0.1.0 v0.2.0 v0.3.0 v0.4.0" fresh_repo; drop v0.2.0; commit_topic
+fails "a release directory that is not the oldest needs its lines" "Entry 'testdata/releases/v0.2.0/client.json' was removed"
+
+RELEASE_TAGS="v0.1.0 v0.2.0 v0.3.0" fresh_repo; drop v0.1.0; commit_topic
+fails "a drop that leaves two release directories needs its lines" "Entry 'testdata/releases/v0.1.0/client.json' was removed"
+
+RELEASE_TAGS="v0.1.0 v0.2.0 v0.3.0 v0.4.0" fresh_repo; git rm -q testdata/releases/v0.1.0/client.json; commit_topic
+fails "a drop that leaves a file of the directory needs its lines" "Entry 'testdata/releases/v0.1.0/client.json' was removed"
+case "$output" in *"Entry 'testdata/releases/v0.1.0/data/node.json'"*) fail "a file that stays is named: $output" ;; esac
+
+RELEASE_TAGS="v0.9.0 v0.10.0 v0.11.0 v0.12.0" fresh_repo; drop v0.9.0; commit_topic
+passes "release directories are ordered by number: v0.9.0 is older than v0.10.0"
+
+RELEASE_TAGS="v0.9.0 v0.10.0 v0.11.0 v0.12.0" fresh_repo; drop v0.10.0; commit_topic
+fails "v0.10.0 is not the oldest, though it comes first as text" "Entry 'testdata/releases/v0.10.0/client.json' was removed"
+
+RELEASE_TAGS="v0.1.0 v0.2.0" fresh_repo; add_release v0.3.0; add_release v0.4.0; drop v0.1.0; commit_topic
+passes "the directories that the pull request adds count among those left"
+
+RELEASE_TAGS="v0.1.0 v0.2.0 v0.3.0 v0.4.0" fresh_repo; drop v0.1.0; printf 'edited\n' > testdata/releases/v0.2.0/client.json; commit_topic
+fails "a drop does not allow a change to a kept directory" "Entry 'testdata/releases/v0.2.0/client.json' was changed"
+case "$output" in *"Entry 'testdata/releases/v0.1.0"*) fail "the dropped directory is named: $output" ;; esac
+
+RELEASE_TAGS="v0.1.0 v0.2.0 v0.3.0 v0.4.0 v0.5.0" fresh_repo; drop v0.1.0; git rm -q testdata/releases/v0.2.0/client.json; commit_topic
+fails "a drop of two directories takes only the one that is gone whole" "Entry 'testdata/releases/v0.2.0/client.json' was removed"
+case "$output" in *"Entry 'testdata/releases/v0.1.0"*) fail "the directory that is gone whole is named: $output" ;; esac
+
+RELEASE_TAGS="v-draft v0.1.0 v0.2.0 v0.3.0 v0.4.0" fresh_repo; drop v-draft; commit_topic
+fails "a directory that is not named for a release is not a release's drop" "Entry 'testdata/releases/v-draft/client.json' was removed"
 
 # The merge base: main moves on after the topic branch was made, and its changes are not the topic's.
 fresh_repo

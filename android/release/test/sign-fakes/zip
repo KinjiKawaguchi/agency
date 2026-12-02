@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Stands in for zip in android/release/test/sign.sh: it fails in the mode 'zipfail' and is the real zip otherwise.
+if [ "${FAKE_MODE:-ok}" = zipfail ]; then echo "zip error: Zip file structure invalid" >&2; exit 3; fi
+exec /usr/bin/zip "$@"

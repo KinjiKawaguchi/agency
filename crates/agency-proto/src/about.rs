@@ -218,6 +218,7 @@ capabilities! {
     /// what came after the first release: every node has what the first release had. The meaning of each is in
     /// docs/compatibility.md ("Discovery"), whose table of them is written from these lines.
     Activity "activity" Feature r#"A team's activity feed."#;
+    AgentMessageCopies "agentMessageCopies" Feature r#"The copy of the agent messages for the org's root (agency#1373): `GET /fed/v1/teams/<org>/<team>/agent-message-copies`, the agent messages the agents of a team on this node wrote and took in the last 7 days, with their text, to a signed read by the org's root account only (see "The copy for the root" in protocol.md). The root's node reads only the nodes that list it."#;
     AgentMessages "agentMessages" Feature r#"Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations` and one conversation), and the push kind `reply` (see "Messages to agents" and "Push notifications" in protocol.md). A client offers "Talk to" and registers `reply` only toward a node that lists it; an older node refuses `reply` in `events` (400)."#;
     AgentTools "agentTools" Feature r#"An agent's tools on the node's own machine, which `agency mcp` calls over loopback: `POST /api/orgs/<org>/teams/<team>/agents/<name>/ask`, `reply` and `talk-reply`, and `GET .../requests` and `.../directory` (see "Agents' tools" in protocol.md). `agency mcp` refuses to start toward a node that does not list it."#;
     AndroidAppLinks "androidAppLinks" Feature r#"The Android app's sign-in: `GET /.well-known/assetlinks.json` from `access.androidApp`, and the handoff's `via=link` for it (see "App sign-in" in protocol.md). It says the release knows them, not that the owner set `access.androidApp`: until then the file answers 404 and the link opens in the browser."#;
@@ -238,6 +239,7 @@ capabilities! {
     OrgExternals "orgExternals" SignedField r#"`externals`: people the org works with who never take a seat."#;
     OrgKpis "orgKpis" SignedField r#"`kpis`: what the org measures."#;
     OrgPlan "orgPlan" SignedField r#"`teams[].plan` in the org definition: what the org intends for a team."#;
+    OrgProgress "orgProgress" Feature r#"How the org is doing in one read, for the node's owner: `GET /api/orgs/<org>/progress` (see "Progress" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it."#;
     OrgRecovery "orgRecovery" SignedField r#"`root.recovery` and `root.pending`: the org's recovery key, and a recovery that was started and waits."#;
     OrgSeats "orgSeats" SignedField r#"`seats`: places in the org that no one has taken yet (see Seat in the glossary), and the seats a member took: `people[].formerly` and `people[].askAbout`."#;
     Outcomes "outcomes" Feature r#"The owner's numbers and the readings of them."#;

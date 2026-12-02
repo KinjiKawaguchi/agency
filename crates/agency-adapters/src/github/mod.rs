@@ -1,6 +1,7 @@
 //! GitHub as the source of a team's delivery facts, read through the machine's `gh` (read-only).
 mod cache;
 mod gh;
+mod memo;
 mod pulls;
 mod repo;
 mod runs;

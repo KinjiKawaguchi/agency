@@ -2,6 +2,7 @@
 import os
 import pathlib
 import subprocess
+import sys
 
 assert os.environ.get("CI") == "true", "Desktop tests run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
@@ -50,9 +51,9 @@ cases = [
 ]
 
 
-def run_case(case):
+def run_case(case, base=source):
     name, file, deciding, replacement, test = case
-    path = source / file
+    path = base / file
     original = path.read_text()
     assert original.count(deciding) == 1, (name, "deciding line changed")
     try:
@@ -70,3 +71,9 @@ def run_case(case):
 
 for case in cases:
     run_case(case)
+
+if sys.platform == "win32":
+    # Only Windows hands an accepted socket the listener's non-blocking mode.
+    run_case(("blocking-accept", "server.rs", "stream.set_nonblocking(false).unwrap();", "",
+              "the_test_server_reads_a_request_that_arrives_after_the_connection"),
+             source.parent / "tests" / "support")

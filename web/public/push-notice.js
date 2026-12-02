@@ -44,11 +44,11 @@
   }
 
   // A character that reorders or hides how a line reads becomes `?`, as the node and the page print it (src/shared/printable.ts; the set is
-  // testdata/label-hidden-chars.json, and a test holds this copy to it). The `u` flag reads U+E0001 as one character.
-  const HIDDEN = /[\u0000-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB\u{E0001}]/gu
+  // testdata/label-hidden-chars.json, and a test holds this copy to it). The three subdivision flags (England, Scotland, Wales) stay whole and every other tag character is hidden.
+  const HIDDEN = new RegExp('(\\u{1F3F4}(?:\\u{E0067}\\u{E0062}\\u{E0065}\\u{E006E}\\u{E0067}|\\u{E0067}\\u{E0062}\\u{E0073}\\u{E0063}\\u{E0074}|\\u{E0067}\\u{E0062}\\u{E0077}\\u{E006C}\\u{E0073})\\u{E007F})|[' + String.raw`\u0000-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB\u{E0001}\u{E0020}-\u{E007F}` + ']', 'gu')
   // The mark comes first, then the trim: `trim` takes U+FEFF and the control whitespace off, and the page would have said a mark there.
   const cut = (value, length) => {
-    const text = typeof value === 'string' ? value.replace(HIDDEN, '?').trim() : ''
+    const text = typeof value === 'string' ? value.replace(HIDDEN, (_all, kept) => kept ?? '?').trim() : ''
     return text === '' ? undefined : text.slice(0, length)
   }
 

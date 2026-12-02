@@ -93,9 +93,26 @@ pub(super) fn recovery_start_of(path: &Path) -> Option<u64> {
     name.strip_suffix(".recovery-start.json")?.parse().ok()
 }
 
-/// The snapshot of the first release, copied, so that a test can break one thing in it.
+/// The release of the oldest snapshot that is kept: what the earliest release that is still read wrote.
+pub(super) fn oldest_release() -> String {
+    snapshots()
+        .into_iter()
+        .map(|(tag, _, _)| tag)
+        .min_by_key(|tag| version_numbers(tag))
+        .expect("a kept snapshot")
+}
+
+/// `v0.10.2` as `[0, 10, 2]`, so that releases are ordered by number and not by text.
+fn version_numbers(tag: &str) -> Vec<u64> {
+    tag.trim_start_matches('v')
+        .split('.')
+        .map(|part| part.parse().expect("a number in a release tag"))
+        .collect()
+}
+
+/// The snapshot of the oldest release that is kept, copied, so that a test can break one thing in it.
 pub(super) fn damaged(node: &str, damage: impl FnOnce(&Path)) -> Result<usize, String> {
-    damaged_in("v0.3.0", node, damage)
+    damaged_in(&oldest_release(), node, damage)
 }
 
 /// The snapshot of a release, copied, so that a test can break one thing in it.

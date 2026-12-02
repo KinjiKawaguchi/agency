@@ -20,6 +20,10 @@ extension Ja {
         public static func decideWith(_ option: String) -> String { "「\(option)」で決める" }
         public static func replyWith(_ option: String) -> String { "「\(option)」で返信する" }
         public static let comment = "コメントを送る"
+        /// Next to the box, once the note passes what the node takes.
+        public static func commentOverLimit(_ over: Int) -> String {
+            "コメントは \(JaFormat.integer(CommentLimit.characters)) 文字までです。\(JaFormat.integer(over)) 文字超えています。"
+        }
         public static let needOption = "決めるには、選択肢を選んでください。"
         public static func chose(_ choice: String) -> String { "「\(choice)」を選びました。" }
 

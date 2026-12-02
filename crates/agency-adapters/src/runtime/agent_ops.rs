@@ -1,4 +1,4 @@
-//! The ops through which an agent writes (agency#1167): `ask`, `reply` and `talkReply`. Each runs the command once
+//! The ops through which an agent writes (agency#1167): `ask`, `reply`, `close` and `talkReply`. Each runs the command once
 //! and is never retried, since a second `ask` would file the request twice; a runtime that does not list the op is
 //! not run. The team's kept view is dropped afterwards, as after `decide`, so the request or the reply shows at once.
 use super::{call, request, view_run, CommandRuntime};

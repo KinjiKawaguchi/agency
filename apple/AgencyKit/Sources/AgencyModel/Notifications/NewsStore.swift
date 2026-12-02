@@ -82,7 +82,7 @@ public final class NewsStore {
     public func poll() async {
         guard let me = try? await source.me() else { return }
         var teams: [NotificationReading.TeamReading] = []
-        await TeamReader.read(me.orgs, from: source, retry: .never) { key, result in
+        await TeamReader.read(me.orgs, readBy: me.account.id, from: source, retry: .never) { key, result in
             let parts = key.split(separator: "/", maxSplits: 1).map(String.init)
             guard parts.count == 2 else { return }
             switch result {

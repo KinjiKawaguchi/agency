@@ -40,7 +40,14 @@ pub async fn talk_check(node: &Node, data: &DataDir, args: TalkCheck) -> Result<
         || Err("its place is unknown".to_owned()),
         talk_paths::read_config,
     );
-    let found = talk_check::run(node, &org, &team, HarnessFiles { paths, config }).await?;
+    // A team whose configuration names no socket has the one the harness chose: the runtime says where.
+    let socket_named = hosted.runtime.env.contains_key("SCRUM_RUNTIME_SOCKET");
+    let files = HarnessFiles {
+        paths,
+        config,
+        socket_named,
+    };
+    let found = talk_check::run(node, &org, &team, files).await?;
     checks.extend(found.checks);
     let owner = talk_paths::owner_of(data.root())
         .with_context(|| format!("cannot read {}", data.root().display()))?;

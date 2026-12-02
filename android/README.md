@@ -1,7 +1,8 @@
 # Android client
 
-The [application host](app/README.md) connects to a development home node, reads
-the native Compose inbox and enrolls a hardware device key. Production Android
+The debug [application host](app/README.md) connects to a development home node,
+reads the native Compose inbox and enrolls a hardware device key. Release builds
+refuse connections until production sign-in is available. Production Android
 sign-in and decision sending follow separately. The Kotlin Client API module
 provides the HTTP boundary; signing is described in
 [the Android signing note](../docs/android-signing.md).
@@ -38,6 +39,39 @@ and exercises it on a hosted 16 KB Android runtime.
   Android sign-in is separate from enrollment; it does not reuse Apple's app
   handoff. Tests use a disposable loopback fixture node and public pairing data.
   Software key generation and a production fallback are absent.
+
+## Authenticated decision signing
+
+The app's `signing` component prepares an answer or judge through the Rust facade
+before opening the framework `BiometricPrompt`. It retains the immutable prepared
+object, signs its exact UTF-8 bytes once with `SHA256withECDSA` (no prehash), checks
+the DER integers, and asks Rust to verify and complete the document. Short integers
+are left-padded and necessary sign padding is removed. Before completion, a high
+`s` is normalized to `n - s`; every completed signature has low-s. Malformed encodings and scalars outside the P-256 order are refused.
+
+`androidSigningKeys` can only use an existing scoped key. Enrollment and signing
+share the actual KeyInfo policy check; signing compares the certificate with both
+the public-key journal and the selected identity before and after authentication.
+The prompt permits only strong biometrics, requires confirmation, and binds the
+result to the same Signature CryptoObject. Its subtitle shows the request title;
+its description shows the selected option or that only a comment is sent, using
+the inbox confirmation words. Both are made printable and frozen before the
+prompt from the same request/response pair. A mismatched request, target or unknown
+choice is refused rather than shown as a comment. Cancellation, a changed context or key,
+a missing/different CryptoObject, and failed signing or verification produce no
+document. Platform exception details are not exposed.
+
+A future host integration must supply the selected org's registered device id,
+public key, home node/account scope and a session id that changes on reconnect.
+It must keep `current` synchronized with admission, pairing and selected-org state,
+cancel the signing coroutine when leaving that context, and serialize signing and
+context changes on the UI dispatcher. The decision supplies a fresh random 32-digit
+lowercase hex envelope id and a UTC timestamp. The boundary normalizes comment
+whitespace before preparation; it never edits the frozen signed text afterward.
+The host must durably retain the completed document before any delivery, and retry
+that same document. Signing, persistence and delivery are not wired into the host
+in this slice. Tests use software keys and a captured platform prompt invocation;
+they do not establish hardware custody or exercise a real biometric sensor.
 
 ## Checks
 
@@ -99,10 +133,41 @@ identity, response and decision-log notes (`title` and `choiceLabel`) stay fixed
 across retry; only the attempt number changes. Notes preserve the node-provided
 text, with the node's whitespace trimming and 200-code-point limit. They remain
 outside the signed envelope.
-The host must retain and retry the same signed envelope for that command. The UI
-moves the request to recent decisions before invoking the callback, shows actions
-only on failure, and restores the draft on discard. Results from another attempt,
-node, account or session cannot change current state. Recent decisions share the
+The host must retain and retry the same signed envelope for that command. The
+callback returns `DecisionResult`: accepted, retryable, refused, unexpected, or
+expired. A retryable result must carry the retained envelope's original `at` as
+`signedAt`, including when the home node cannot be reached. `decisionHttpFailure`
+classifies failed HTTP calls like the web: 408/425/429 and 5xx are retryable; other
+4xx responses are refused except the exact admission-guard `SIGN_IN_AGAIN` 401.
+That 401 and Access's 3xx redirects yield `Retryable(kind = SIGN_IN)`. Never follow
+these redirects. The session calls the injected `onSignInRequired`; the host runs
+its sign-in handoff, preserving the session and retained envelope. After verifying
+fresh admission for the same node/account, call `resumeAfterSignIn(scope, ready)`
+to send the same command again. Ordinary retry is blocked while sign-in waits;
+completion for another scope, failed admission, and expired envelopes cannot send. A 2xx response still needs its decision state decoded
+by the host; it can report a refusal. Unknown statuses and unexpected exceptions
+stop submission without exposing exception details.
+
+Only ordinary retryable rows offer Send again. Sign-in rows explain the wait. Refusals show the node's reader-facing
+reason, passed through `DecisionReason.fromNode` (500 code points, display-safe,
+with the status retained); do not pass response bodies or diagnostic exceptions.
+Unknown reasons remain the node's words, as on the web. The host must supply
+`onDiscard(command)` when it retains envelopes: before returning, remove that
+command's retained envelope and cancel any host-level retries, including retries
+waiting for sign-in. Serialize this with the host's sender so discarded commands
+cannot be submitted later. `DecisionSession.discard` calls it once before removing
+the row and restoring the draft; use this method for discard actions. If cleanup
+fails, throw: the row stays available for another discard, and no fresh decision
+is enabled. Discard does not revoke an envelope the node has already received.
+The UI moves a request to recent decisions before invoking the callback. Results from another attempt,
+node, account or session cannot change current state.
+Retries preserve `signedAt`; a changed timestamp stops the attempt. The flow
+refuses retry after seven days using the node's whole-second boundary, and the
+screen refreshes expiry at that deadline. It checks again when Send again is
+pressed, including after the app resumes. Expiry does not sign again: discard and
+a fresh owner action create a new command. The host must also check the retained
+envelope's expiry immediately before network submission; its signature and
+durable storage remain the host's responsibility. Recent decisions share the
 list conditions; failures remain visible as on the web. An accepted request can
 return when the node lists it with a new post; pending and failed decisions still
 hide it. Text exceeding 4,000 Unicode code points cannot be submitted.
@@ -115,6 +180,9 @@ The host retains an `ItemDraft` for each request and supplies `canSend` after it
 device and explanation checks. Choosing and writing update that draft; pressing an action emits an
 `ItemResponse` for later confirmation and sending, with the exact `answerWith`.
 Comments omit the selected option; questions also accept text without an option.
+Comments are trimmed with the node's Unicode whitespace rules before counting and
+submission. Over 4,000 Unicode scalars, the shared box shows the excess in the
+warning colour and holds both actions; the original draft stays editable.
 Unknown request/action kinds and requests outside `mine` remain inert. The back,
 team-filter and failed-read retry callbacks return to the host. Moving to another
 request resets the reading position, folds and document, and cannot reuse its draft.

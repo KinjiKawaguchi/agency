@@ -3,7 +3,7 @@
 //! the sender's team is another team of the org; that its id was not taken before; the message as the node the org
 //! definition places the sender's team on gives it back, and its freshness; that the runtime offers the addressee;
 //! and the addressee's rate. Only then is the runtime given its words.
-use super::{is_kept, is_within, TakenRecord, TAKEN_PER_TEAM_PER_HOUR};
+use super::{copies, is_kept, is_within, TakenRecord, TAKEN_PER_TEAM_PER_HOUR};
 use crate::config::HostedTeam;
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
@@ -138,7 +138,7 @@ fn copy_of(node: &Node, org: &Id, team: &Id, id: &EnvelopeId) -> Result<Accepted
     Ok(Accepted::Duplicate)
 }
 
-/// The runtime took it: a copy is a duplicate from now on.
+/// The runtime took it: a copy of the notice is a duplicate from now on, and the copy for the root says it was taken.
 async fn mark_handed(node: &Node, message: &MessageFromAgent) -> Result<()> {
     let _guard = node.write_lock().lock().await;
     let records: Vec<TakenRecord> = node
@@ -151,10 +151,13 @@ async fn mark_handed(node: &Node, message: &MessageFromAgent) -> Result<()> {
         })
         .collect();
     node.store()
-        .save_agent_messages_taken(&message.org, &message.team, &records)
+        .save_agent_messages_taken(&message.org, &message.team, &records)?;
+    copies::keep_copy(node, message, Some(node.now_text()))
 }
 
-/// Takes the id and keeps the record, within the addressee's rate. For an id taken already, what its copy is told.
+/// Keeps the record and takes the id, within the addressee's rate. For an id taken already, what its copy is told.
+/// The record is written first: a copy of the notice that finds the id taken (it looks without the lock) then always
+/// finds the record that says the message is still being handed, never a taken id with no record (`duplicate`).
 async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<Option<Result<Accepted>>> {
     let _guard = node.write_lock().lock().await;
     if node.store().is_message_taken(&message.id) {
@@ -166,11 +169,14 @@ async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<Option<Resul
         )));
     }
     let now = node.now();
+    // A record of this id with no taken id is one whose id could not be written (a store that failed): it is replaced,
+    // never added to, so the id has one record and counts once in the rate.
     let kept: Vec<TakenRecord> = node
         .store()
         .agent_messages_taken(&message.org, &message.team)
         .into_iter()
         .filter(|record| is_kept(&record.taken_at, now))
+        .filter(|record| record.id != message.id)
         .collect();
     let recent = kept
         .iter()
@@ -187,8 +193,6 @@ async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<Option<Resul
             ),
         ));
     }
-    node.store()
-        .record_message_taken(&message.id, &node.now_text())?;
     let record = TakenRecord {
         id: message.id.clone(),
         taken_at: node.now_text(),
@@ -203,6 +207,8 @@ async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<Option<Resul
         &message.team,
         &[kept, vec![record]].concat(),
     )?;
+    node.store()
+        .record_message_taken(&message.id, &node.now_text())?;
     Ok(None)
 }
 

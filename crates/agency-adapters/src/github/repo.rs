@@ -1,10 +1,14 @@
 //! What GitHub says of a repository besides its pull requests, for a review of progress: the issues closed, the
 //! requests of the owner that are open, the releases published, and how far the default branch is ahead of a tag.
 //! It reads through the machine's own `gh`, as the rest of this module does, and `gh api --jq` makes the lines.
+//! The issues closed are counted by the search API (`total_count`, two requests with the label of the owner's requests
+//! and without it) and not listed: the issues of a busy repository, with the pull requests that GitHub lists among
+//! them and those updated since, are thousands of lines over tens of pages, and the search has a rate limit of its
+//! own, apart from the one the rest of the machine's reads spend.
 use super::gh::{Gh, GhError};
 use super::runs::default_branch;
 use super::Repo;
-use agency_core::ports::{Behind, ClosedIssue, OpenRequest, ReleaseCut, RepoFacts};
+use agency_core::ports::{Behind, OpenRequest, ReleaseCut, RepoFacts};
 use agency_proto::clock::{self, OffsetDateTime};
 
 /// A tag as it goes into a request path: what a release tag is made of, and nothing else.
@@ -16,19 +20,47 @@ fn is_tag(tag: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '+'))
 }
 
-/// The issues closed since `since`, in the lines `closed_at<TAB>label<TAB>label…`. A line that is not one is left out.
-/// `since` filters on the last update on GitHub's side, so the closing time is checked here.
-fn read_closed(text: &str, since: OffsetDateTime, label: &str) -> Vec<ClosedIssue> {
-    text.lines()
-        .filter_map(|line| {
-            let mut fields = line.split('\t');
-            let closed_at = clock::parse(fields.next()?)?;
-            (closed_at >= since).then(|| ClosedIssue {
-                closed_at,
-                is_request: fields.any(|name| name == label),
-            })
-        })
-        .collect()
+/// A label as it goes into a search query, in quotes: what a label is made of, and nothing that ends the quotes or
+/// starts another part of the query.
+fn is_label(label: &str) -> bool {
+    !label.is_empty()
+        && label.chars().count() <= 100
+        && label
+            .chars()
+            .all(|c| !c.is_control() && !matches!(c, '"' | '\\'))
+}
+
+/// The arguments of a search for the issues of `repo` closed since `since` (with `label`, when given), answering their
+/// number. A search that GitHub says is incomplete is an error, never a number that is too low.
+fn count_closed_args(repo: &Repo<'_>, since: OffsetDateTime, label: Option<&str>) -> Vec<String> {
+    let mut query = format!(
+        "repo:{} is:issue is:closed closed:>={}",
+        repo.full_name(),
+        clock::format(since)
+    );
+    if let Some(label) = label {
+        query.push_str(&format!(" label:\"{label}\""));
+    }
+    repo.api(
+        [
+            "search/issues",
+            "--method",
+            "GET",
+            "-f",
+            &format!("q={query}"),
+            "-f",
+            "per_page=1",
+            "--jq",
+            "if .incomplete_results then error(\"incomplete\") else .total_count end",
+        ]
+        .map(String::from)
+        .to_vec(),
+    )
+}
+
+/// A count in the one line the search gave.
+fn read_count(text: &str) -> Option<u32> {
+    text.trim().parse().ok()
 }
 
 /// The open issues in the lines `number<TAB>created_at`.
@@ -58,33 +90,27 @@ fn read_releases(text: &str, since: OffsetDateTime) -> Vec<ReleaseCut> {
         .collect()
 }
 
-fn issues_args(
-    repo: &Repo<'_>,
-    state: &str,
-    label: Option<&str>,
-    since: Option<OffsetDateTime>,
-    jq: &str,
-) -> Vec<String> {
-    let mut rest: Vec<String> = [
-        &format!("repos/{}/issues", repo.full_name()),
-        "--method",
-        "GET",
-        "-f",
-        &format!("state={state}"),
-        "-f",
-        "per_page=100",
-    ]
-    .map(String::from)
-    .to_vec();
-    if let Some(label) = label {
-        rest.extend(["-f".into(), format!("labels={label}")]);
-    }
-    if let Some(since) = since {
-        rest.extend(["-f".into(), format!("since={}", clock::format(since))]);
-    }
-    // A pull request is an issue to GitHub's list; it is not one here.
-    rest.extend(["--paginate".into(), "--jq".into(), jq.into()]);
-    repo.api(rest)
+/// The arguments of the read of the open issues that carry `label`.
+fn open_requests_args(repo: &Repo<'_>, label: &str) -> Vec<String> {
+    repo.api(
+        [
+            &format!("repos/{}/issues", repo.full_name()),
+            "--method",
+            "GET",
+            "-f",
+            "state=open",
+            "-f",
+            "per_page=100",
+            "-f",
+            &format!("labels={label}"),
+            "--paginate",
+            "--jq",
+            // A pull request is an issue to GitHub's list; it is not one here.
+            ".[] | select(.pull_request == null) | [.number, .created_at] | @tsv",
+        ]
+        .map(String::from)
+        .to_vec(),
+    )
 }
 
 /// What GitHub says of `repo` since `since`, with `label` the label of the owner's requests.
@@ -94,20 +120,12 @@ pub async fn repo_facts(
     since: OffsetDateTime,
     label: &str,
 ) -> Result<RepoFacts, GhError> {
-    let closed = issues_args(
-        repo,
-        "closed",
-        None,
-        Some(since),
-        ".[] | select(.pull_request == null) | [.closed_at] + [.labels[].name] | @tsv",
-    );
-    let open = issues_args(
-        repo,
-        "open",
-        Some(label),
-        None,
-        ".[] | select(.pull_request == null) | [.number, .created_at] | @tsv",
-    );
+    if !is_label(label) {
+        return Err(GhError::Failed);
+    }
+    let closed = count_closed_args(repo, since, None);
+    let requests = count_closed_args(repo, since, Some(label));
+    let open = open_requests_args(repo, label);
     let releases = repo.api(
         [
             &format!("repos/{}/releases", repo.full_name()),
@@ -122,10 +140,18 @@ pub async fn repo_facts(
         .map(String::from)
         .to_vec(),
     );
+    // The four reads go together: each is a process of its own, and they do not wait on one another.
+    let (closed, requests, open, releases) = tokio::try_join!(
+        gh.run(&closed),
+        gh.run(&requests),
+        gh.run(&open),
+        gh.run(&releases)
+    )?;
     Ok(RepoFacts {
-        closed_issues: read_closed(&gh.run(&closed).await?, since, label),
-        open_requests: read_open(&gh.run(&open).await?),
-        releases: read_releases(&gh.run(&releases).await?, since),
+        issues_closed: read_count(&closed).ok_or(GhError::Failed)?,
+        requests_closed: read_count(&requests).ok_or(GhError::Failed)?,
+        open_requests: read_open(&open),
+        releases: read_releases(&releases, since),
     })
 }
 
@@ -169,33 +195,46 @@ mod tests {
     }
 
     #[test]
-    fn closed_issues_count_from_the_start_and_tell_the_owners_requests() {
-        let text = "2026-11-24T10:00:00Z\tbug\towner-request\n2026-11-17T00:00:00Z\n2026-11-16T23:59:59Z\towner-request\nbroken\n\tbug\n2026-11-20T09:00:00Z\n2026-11-21T09:00:00Z\tnot-owner-request\towner-requests\tOwner-Request\n";
-        let found = read_closed(text, at("2026-11-17T00:00:00Z"), "owner-request");
-        let summary: Vec<(&str, bool)> = found
-            .iter()
-            .map(|one| {
-                (
-                    if one.is_request { "request" } else { "plain" },
-                    one.is_request,
-                )
-            })
-            .collect();
-        assert_eq!(
-            found.len(),
-            4,
-            "the one before the start and the broken ones are left out"
+    fn the_closed_issues_are_counted_by_a_search_that_says_what_it_asks() {
+        let repo = Repo {
+            host: None,
+            owner: "acme",
+            name: "app",
+        };
+        let since = at("2026-11-17T00:00:00Z");
+        let all = count_closed_args(&repo, since, None).join(" ");
+        assert!(
+            all.contains("search/issues")
+                && all.contains("q=repo:acme/app is:issue is:closed closed:>=2026-11-17T00:00:00Z")
+                && !all.contains("label:"),
+            "{all}"
         );
-        assert_eq!(
-            summary.iter().filter(|(_, request)| *request).count(),
-            1,
-            "a label that only holds the name, or differs in case, is another label"
+        let requests = count_closed_args(&repo, since, Some("owner-request")).join(" ");
+        assert!(requests.contains(" label:\"owner-request\""), "{requests}");
+        assert!(
+            all.contains("incomplete_results"),
+            "an incomplete search is an error, not a low count"
         );
-        assert_eq!(
-            found[1].closed_at,
-            at("2026-11-17T00:00:00Z"),
-            "at the start counts"
-        );
+        assert_eq!(read_count("313\n"), Some(313));
+        assert_eq!(read_count("none"), None);
+        assert_eq!(read_count(""), None);
+    }
+
+    #[test]
+    fn a_label_that_could_end_the_quotes_of_the_search_is_refused() {
+        for good in ["owner-request", "Owner Request", "bug: p1", "日本語"] {
+            assert!(is_label(good), "{good}");
+        }
+        for bad in [
+            "",
+            "a\"b",
+            "a\\b",
+            "x\"+repo:other/repo",
+            "a\nb",
+            &"l".repeat(101),
+        ] {
+            assert!(!is_label(bad), "{bad:?}");
+        }
     }
 
     #[test]

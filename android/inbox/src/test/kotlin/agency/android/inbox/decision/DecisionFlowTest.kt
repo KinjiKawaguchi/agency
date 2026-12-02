@@ -8,6 +8,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DecisionFlowTest {
+    private val retryable = DecisionResult.Retryable(java.time.Instant.now())
     private val item = fixtureItem()
     private val draft = ItemDraft(item.key, "go", "  Keep my words\nexactly  ")
     private val scope = DecisionScope("https://node.example", item.accountId)
@@ -25,7 +26,7 @@ class DecisionFlowTest {
         assertFalse(sent.state.confirmBefore)
         assertNull(sent.state.selected)
         assertEquals(draft, sent.state.recent.single().draft)
-        assertEquals(draft.text, sent.attempt!!.command.response.text)
+        assertEquals("Keep my words\nexactly", sent.attempt!!.command.response.text)
         assertNull(sent.state.confirm(item, true, false).attempt)
         assertTrue(step.state.confirm(item, true, false).state.confirmBefore)
     }
@@ -97,19 +98,19 @@ class DecisionFlowTest {
         assertEquals(DecisionPhase.PENDING, sent.state.recent.single().phase)
         assertEquals(sent.state, sent.state.discard(attempt.command.id))
         assertNull(sent.state.retry(attempt.command.id, true).attempt)
-        val failed = sent.state.complete(attempt, false)
+        val failed = sent.state.complete(attempt, retryable)
         assertNull(failed.retry(attempt.command.id, false).attempt)
         val retry = failed.retry(attempt.command.id, true)
         assertEquals(attempt.command, retry.attempt!!.command)
         assertEquals(2, retry.attempt.number)
-        assertEquals(retry.state, retry.state.complete(attempt, true))
-        val accepted = retry.state.complete(retry.attempt, true)
+        assertEquals(retry.state, retry.state.complete(attempt, DecisionResult.Accepted))
+        val accepted = retry.state.complete(retry.attempt, DecisionResult.Accepted)
         assertEquals(DecisionPhase.ACCEPTED, accepted.recent.single().phase)
-        assertEquals(accepted, accepted.complete(retry.attempt, false))
+        assertEquals(accepted, accepted.complete(retry.attempt, retryable))
         val discarded = failed.discard(attempt.command.id)
         assertTrue(discarded.recent.isEmpty())
         assertEquals(draft, discarded.draft(item))
-        assertEquals(discarded, discarded.complete(attempt, true))
+        assertEquals(discarded, discarded.complete(attempt, DecisionResult.Accepted))
         assertEquals(draft, discarded.open(item).draft(item))
     }
 
@@ -117,13 +118,13 @@ class DecisionFlowTest {
         val sent = send()
         for (otherScope in listOf(scope.copy(node = "https://other.example"), scope.copy(account = "other"), scope)) {
             val other = DecisionFlow(otherScope)
-            assertEquals(other, other.complete(sent.attempt!!, true))
+            assertEquals(other, other.complete(sent.attempt!!, DecisionResult.Accepted))
             assertTrue(other.drafts.isEmpty())
             assertTrue(other.recent.isEmpty())
         }
         for (wrong in listOf(sent.attempt!!.command.copy(scope = scope.copy(node = "other")),
             sent.attempt.command.copy(scope = scope.copy(account = "other")), sent.attempt.command.copy(session = "old"))) {
-            assertEquals(sent.state, sent.state.complete(sent.attempt.copy(command = wrong), false))
+            assertEquals(sent.state, sent.state.complete(sent.attempt.copy(command = wrong), retryable))
         }
         val other = DecisionFlow(scope.copy(account = "other"))
         assertEquals(other, other.open(item).edit(item, draft).acknowledge(item))
@@ -138,7 +139,7 @@ class DecisionFlowTest {
         for (conditions in listOf(InboxConditions(query = "missing"), InboxConditions(kind = InboxGroup.DECISIONS),
             InboxConditions(authors = setOf(item.author)), InboxConditions(places = setOf("other")))) {
             assertFalse(entry.matches(conditions))
-            assertTrue(entry.copy(phase = DecisionPhase.FAILED).matches(conditions))
+            assertTrue(entry.copy(result = retryable).matches(conditions))
         }
     }
 
@@ -149,7 +150,7 @@ class DecisionFlowTest {
 
     @Test fun anAcceptedDecisionDoesNotBlockTheRequestThatComesBackToTheOwner() {
         val sent = send()
-        val accepted = sent.state.complete(sent.attempt!!, true)
+        val accepted = sent.state.complete(sent.attempt!!, DecisionResult.Accepted)
         // The node has not shown the answer yet: the request is still the one decided, and stays out of the way.
         assertEquals(accepted, accepted.open(item))
         // The node shows the answer and the author's new question: a new turn, which the owner can answer.
@@ -164,7 +165,7 @@ class DecisionFlowTest {
 
     @Test fun aDecisionThatIsStillUnsentKeepsItsRequestOutOfTheWayWhateverThreadComesBack() {
         val sent = send()
-        for (state in listOf(sent.state, sent.state.complete(sent.attempt!!, false))) {
+        for (state in listOf(sent.state, sent.state.complete(sent.attempt!!, retryable))) {
             assertEquals(state, state.open(back))
             assertNull(state.edit(back, ItemDraft(back.key, "wait", "x")).drafts[back.key]?.takeIf { it.text == "x" })
         }
@@ -173,8 +174,8 @@ class DecisionFlowTest {
     @Test fun theListHidesAnAcceptedDecisionOnlyUntilTheNodeShowsTheRequestAgainWithANewPost() {
         val sent = send()
         val pending = sent.state.recent
-        val accepted = sent.state.complete(sent.attempt!!, true).recent
-        val failed = sent.state.complete(sent.attempt, false).recent
+        val accepted = sent.state.complete(sent.attempt!!, DecisionResult.Accepted).recent
+        val failed = sent.state.complete(sent.attempt, retryable).recent
         for (entries in listOf(pending, accepted, failed)) assertTrue(entries.hides(item.key, item.request))
         assertTrue(pending.hides(back.key, back.request))
         assertTrue(failed.hides(back.key, back.request))
@@ -185,7 +186,7 @@ class DecisionFlowTest {
     @Test fun theCommandCarriesTheNotesTheNodeKeepsInItsLogAsTheNodeGaveThemAndRetriesKeepThem() {
         val sent = send()
         assertEquals(DecisionNotes("Release the update?", "Release"), sent.attempt!!.command.notes)
-        val retried = sent.state.complete(sent.attempt, false).retry(sent.attempt.command.id, true)
+        val retried = sent.state.complete(sent.attempt, retryable).retry(sent.attempt.command.id, true)
         assertEquals(sent.attempt.command.notes, retried.attempt!!.command.notes)
         val comment = flow(false).request(item, item.response(draft, commentOnly = true)!!, true)
         assertNull(comment.attempt!!.command.notes.choiceLabel)

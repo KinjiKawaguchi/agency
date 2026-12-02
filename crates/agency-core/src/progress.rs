@@ -20,8 +20,17 @@ pub const DEFAULT_DAYS: u32 = 7;
 
 /// The progress of `org` over the last `days` days (default 7, at most 90), for its owner.
 pub async fn org_progress(node: &Node, org: &Id, days: Option<u32>) -> Result<OrgProgress> {
-    let evaluation = org_evaluation(node, org, Some(days.unwrap_or(DEFAULT_DAYS))).await?;
-    let funding = funding_overview(node).await;
+    let days = crate::usage::check_days(days.unwrap_or(DEFAULT_DAYS))?;
+    let period = Period::new(node.now(), node.utc_offset(), days);
+    // Together: each waits on a different thing (the teams' nodes, the nodes' funding, GitHub), so that the review takes
+    // as long as the slowest and not the sum, and none of them blocks it for longer than it is allowed to wait.
+    let (evaluation, funding, github) = futures_util::future::join3(
+        org_evaluation(node, org, Some(days)),
+        funding_overview(node),
+        github_progress(node, org, &period),
+    )
+    .await;
+    let evaluation = evaluation?;
     let config = node.config();
     let thresholds = config
         .funding
@@ -35,18 +44,17 @@ pub async fn org_progress(node: &Node, org: &Id, days: Option<u32>) -> Result<Or
         })
         .collect();
     let mut progress = progress_of(&evaluation, funding, thresholds);
-    let period = Period::new(node.now(), node.utc_offset(), progress.days);
-    progress.github = github_progress(node, org, &period).await;
+    progress.github = github;
     Ok(progress)
 }
 
 /// Cents, as a cost is told everywhere else.
-fn cents(cost: f64) -> f64 {
+pub(crate) fn cents(cost: f64) -> f64 {
     (cost * 100.0).round() / 100.0
 }
 
 /// `part` over `whole`, left out when there is no whole.
-fn quotient(part: f64, whole: f64) -> Option<f64> {
+pub(crate) fn quotient(part: f64, whole: f64) -> Option<f64> {
     (whole > 0.0).then(|| part / whole)
 }
 
@@ -90,8 +98,13 @@ pub fn progress_of(
             team: team.team.clone(),
             merged: team.summary.merged,
             reverts: team.summary.reverts,
-            cost_usd: cents(team_cost),
+            cost_usd: Some(cents(team_cost)),
             read_at: team.read_at.clone(),
+            plan: None,
+            cost_by_type: None,
+            share: None,
+            week_spend_usd: None,
+            budget_state: None,
         });
         members.extend(team.participants.iter().map(|one| MemberProgress {
             team: team.team.clone(),
@@ -135,6 +148,10 @@ pub fn progress_of(
         thresholds,
         unavailable: evaluation.unavailable.clone(),
         github: None,
+        cost_by_type: None,
+        effort_unavailable: vec![],
+        week_start: None,
+        budget: None,
     }
 }
 
@@ -235,7 +252,7 @@ mod tests {
             .iter()
             .map(|one| (one.team.as_str(), one.merged.feat, one.cost_usd))
             .collect();
-        assert_eq!(teams, [("app", 3, 13.31), ("web", 1, 2.0)]);
+        assert_eq!(teams, [("app", 3, Some(13.31)), ("web", 1, Some(2.0))]);
         assert!(progress.by_team[0].read_at.is_some());
         assert_eq!(progress.unavailable.len(), 1);
         assert_eq!(
@@ -368,9 +385,13 @@ mod tests {
 #[cfg(test)]
 mod sample_tests {
     use super::*;
+    use agency_proto::effort::{ByWorkType, Effort, TeamEffort, TypeUsage};
+    use agency_proto::evaluation::TeamUnavailable;
     use agency_proto::funding_overview::{
         FundingCard, FundingNode, NodeFundingEntry, NodeFundingState,
     };
+    use agency_proto::org::{Allocation, OrgDefinition, Root, TeamPlace, TeamPlan};
+    use agency_proto::AccountKey;
 
     /// The sample's funding: one source of this node at 62 percent of its week.
     fn sample_funding() -> FundingOverview {
@@ -402,7 +423,73 @@ mod sample_tests {
             source: Id::parse("max").unwrap(),
             seven_day_threshold: 80,
         }];
-        let made = progress_of(&evaluation, sample_funding(), thresholds);
+        let mut made = progress_of(&evaluation, sample_funding(), thresholds);
+        // The plan part: app has a plan, a cost by type and a spend; docs has none of them, and its effort is not told.
+        let plan = TeamPlan::new(
+            Allocation {
+                new_feature: 60,
+                improvement: 10,
+                maintenance: 15,
+                debt: 10,
+                incident: 5,
+            },
+            15,
+        );
+        let root = Root::new(
+            Id::parse("alice").unwrap(),
+            AccountKey::from_seed([1; 32]).public(),
+        );
+        let definition = OrgDefinition::new(
+            Id::parse("acme").unwrap(),
+            "Acme".into(),
+            root,
+            "2026-11-24T12:00:00Z".into(),
+        )
+        .with_teams(vec![
+            TeamPlace::new(Id::parse("app").unwrap(), "app", "https://node.example")
+                .with_plan(Some(plan)),
+            TeamPlace::new(Id::parse("docs").unwrap(), "docs", "https://node.example"),
+        ]);
+        let usage = |cost_usd: f64| TypeUsage {
+            cost_usd,
+            ..TypeUsage::default()
+        };
+        let effort = Effort {
+            org: Id::parse("acme").unwrap(),
+            days: evaluation.days,
+            from: evaluation.from.clone(),
+            until: evaluation.until.clone(),
+            generated_at: evaluation.generated_at.clone(),
+            teams: vec![TeamEffort {
+                team: Id::parse("app").unwrap(),
+                from: evaluation.from.clone(),
+                until: evaluation.until.clone(),
+                by_type: ByWorkType {
+                    new_feature: usage(3.75),
+                    improvement: usage(0.0),
+                    maintenance: usage(9.55),
+                    debt: usage(0.0),
+                    incident: usage(0.0),
+                    unclassified: usage(0.0),
+                },
+                by_day: vec![],
+            }],
+            unavailable: vec![TeamUnavailable {
+                team: Id::parse("docs").unwrap(),
+                reason: "its node does not serve effort".into(),
+            }],
+        };
+        let spends = BTreeMap::from([
+            (Id::parse("app").unwrap(), Some(13.3)),
+            (Id::parse("docs").unwrap(), None),
+        ]);
+        crate::progress_plan::add_plans(
+            &mut made,
+            &definition,
+            &effort,
+            &agency_proto::Date::parse("2026-11-23").unwrap(),
+            &spends,
+        );
         if std::env::var_os("AGENCY_WRITE_FIXTURES").is_some() {
             let text = serde_json::to_string_pretty(&made).unwrap() + "\n";
             std::fs::write(

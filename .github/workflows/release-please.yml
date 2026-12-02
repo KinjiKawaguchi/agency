@@ -23,6 +23,8 @@ jobs:
       prs: ${{ steps.release.outputs.prs }}
       android_released: ${{ steps.release.outputs['android--release_created'] }}
       android_tag: ${{ steps.release.outputs['android--tag_name'] }}
+      desktop_released: ${{ steps.release.outputs['desktop--release_created'] }}
+      desktop_tag: ${{ steps.release.outputs['desktop--tag_name'] }}
     steps:
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
@@ -82,6 +84,43 @@ jobs:
           git commit -m "chore: update $LOCK for the release" -- "$LOCK"
           git push
 
+  # A release pull request is opened and updated with the workflow's own token, and the runs that its pushes start (the pull_request event, by
+  # github-actions[bot]) are held for approval (conclusion action_required, no jobs), so it shows no checks; a person's close and reopen starts
+  # them for one head only, which the next push to main replaces. The required checks are all jobs of ci.yml, so ci.yml is run on the branch of each
+  # release pull request, once its lock file is up to date: a workflow_dispatch from the workflow's own token does start a run, and its checks report
+  # on the branch's head, which is the pull request's. A newer dispatch on the same branch cancels the older run (the concurrency group of ci.yml).
+  checks:
+    needs: [release-please, cargo-lock]
+    if: needs.release-please.outputs.prs != ''
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: write
+    steps:
+      - name: Run ci.yml on the branch of each release pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PULL_REQUESTS: ${{ needs.release-please.outputs.prs }}
+        run: |
+          branches="$(printf '%s' "$PULL_REQUESTS" | jq -r '.[].headBranchName')"
+          [ -n "$branches" ] || { echo "no release pull request in $PULL_REQUESTS" >&2; exit 1; }
+          # Every branch is tried, and the job fails at the end if any could not be: one failing dispatch does not leave the others without checks.
+          failed=0
+          for branch in $branches; do
+            if ! printf '%s' "$branch" | grep -qE '^release-please--branches--main(--components--[a-z]+)?$'; then
+              echo "$branch is not the branch of a release pull request" >&2
+              failed=1
+              continue
+            fi
+            if gh workflow run ci.yml --ref "$branch"; then
+              echo "ci.yml is running on $branch"
+            else
+              echo "ci.yml could not be run on $branch" >&2
+              failed=1
+            fi
+          done
+          exit "$failed"
+
   # A tag made with the workflow's own token starts no other workflow, so the builds are called from here.
   builds:
     needs: release-please
@@ -114,6 +153,18 @@ jobs:
     uses: ./.github/workflows/android-release.yml
     with:
       tag: ${{ needs.release-please.outputs.android_tag }}
+    permissions:
+      contents: read
+      # The sign job signs the checksums with the workflow's identity.
+      id-token: write
+
+  # The desktop build, from the tag of a desktop release. Its files are workflow artifacts; none goes to a release.
+  desktop-builds:
+    needs: release-please
+    if: needs.release-please.outputs.desktop_released == 'true'
+    uses: ./.github/workflows/desktop-release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.desktop_tag }}
     permissions:
       contents: read
       # The sign job signs the checksums with the workflow's identity.

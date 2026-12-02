@@ -24,10 +24,6 @@ pub trait DeliverySource: Send + Sync {
         since: OffsetDateTime,
     ) -> Result<DeliveryFacts, DeliveryError>;
 
-    /// `facts`, waiting at most `wait` for a read that has to be made: a source that keeps what it read answers
-    /// from that, as old as it is (`DeliveryFacts::read_at`), and goes on reading in the background; when nothing
-    /// is kept it fails with [`STILL_BEING_READ`] after `wait`, and the read goes on for the next question. A
-    /// source that keeps nothing waits for the read, as `facts` does.
     /// What GitHub says of the one repository of `site` (and its host), with the issues closed since `since`
     /// and the label that marks a request of the owner.
     async fn repo_facts(
@@ -40,12 +36,39 @@ pub trait DeliverySource: Send + Sync {
         Err(DeliveryError(NOT_READ_HERE.into()))
     }
 
+    /// `repo_facts`, waiting at most `wait` for a read that has to be made, as `facts_within` does.
+    async fn repo_facts_within(
+        &self,
+        site: &DeliverySite,
+        since: OffsetDateTime,
+        request_label: &str,
+        wait: std::time::Duration,
+    ) -> Result<RepoFacts, DeliveryError> {
+        let _ = wait;
+        self.repo_facts(site, since, request_label).await
+    }
+
     /// How far the default branch of the one repository of `site` is ahead of `tag`.
     async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {
         let _ = (site, tag);
         Err(DeliveryError(NOT_READ_HERE.into()))
     }
 
+    /// `behind`, waiting at most `wait` for a read that has to be made, as `facts_within` does.
+    async fn behind_within(
+        &self,
+        site: &DeliverySite,
+        tag: &str,
+        wait: std::time::Duration,
+    ) -> Result<Behind, DeliveryError> {
+        let _ = wait;
+        self.behind(site, tag).await
+    }
+
+    /// `facts`, waiting at most `wait` for a read that has to be made: a source that keeps what it read answers
+    /// from that, as old as it is (`DeliveryFacts::read_at`), and goes on reading in the background; when nothing
+    /// is kept it fails with [`STILL_BEING_READ`] after `wait`, and the read goes on for the next question. A
+    /// source that keeps nothing waits for the read, as `facts` does.
     async fn facts_within(
         &self,
         site: &DeliverySite,
@@ -55,14 +78,6 @@ pub trait DeliverySource: Send + Sync {
         let _ = wait;
         self.facts(site, since).await
     }
-}
-
-/// An issue (not a pull request) that closed.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ClosedIssue {
-    pub closed_at: OffsetDateTime,
-    /// It carries the label of requests from the owner.
-    pub is_request: bool,
 }
 
 /// An issue that carries the label of requests from the owner and is still open.
@@ -82,8 +97,10 @@ pub struct ReleaseCut {
 /// What GitHub says of one repository besides its pull requests, for a review of progress.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RepoFacts {
-    /// The issues closed since the period began, with the label that marks a request of the owner.
-    pub closed_issues: Vec<ClosedIssue>,
+    /// How many issues (never pull requests) were closed since the period began.
+    pub issues_closed: u32,
+    /// How many of those carry the label that marks a request of the owner.
+    pub requests_closed: u32,
     /// Every request of the owner that is open now.
     pub open_requests: Vec<OpenRequest>,
     /// The releases published since the period began.

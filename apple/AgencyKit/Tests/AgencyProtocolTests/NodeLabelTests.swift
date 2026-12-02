@@ -56,6 +56,26 @@ struct NodeLabelTests {
         #expect(set.wrappedValue == "?")
     }
 
+    @Test("the tag characters are hidden but in the three flags of the shared file, which are shown whole, and not with one more or less")
+    func tagCharacters() throws {
+        let shared = try SharedSet()
+        #expect(shared.keptSequences.count == 3)
+        let tag = "\u{E0041}"
+        for flag in shared.keptSequences.map({ $0.map { String(Unicode.Scalar(UInt32($0, radix: 16)!)!) }.joined() }) {
+            #expect(NodeLabel.shown(flag) == flag && NodeLabel.shownText(flag) == flag && !NodeLabel.hasHidden(flag), Comment(rawValue: flag))
+            #expect(NodeLabel.shown("a" + flag + "b") == "a" + flag + "b")
+            #expect(NodeLabel.shown(flag + tag) == flag + "?")
+            #expect(NodeLabel.shown(tag + flag) == "?" + flag)
+            #expect(NodeLabel.hasHidden(flag + tag) && NodeLabel.hidden(in: tag + flag + tag).count == 2)
+            for drop in 1..<flag.unicodeScalars.count {
+                var scalars = Array(flag.unicodeScalars)
+                scalars.remove(at: drop)
+                #expect(NodeLabel.hasHidden(String(String.UnicodeScalarView(scalars))), Comment(rawValue: "dropped \(drop)"))
+            }
+        }
+        #expect(NodeLabel.hidden(in: "a\u{202E}\u{E0041}b\u{200B}") == ["\u{202E}", "\u{E0041}", "\u{200B}"])
+    }
+
     // MARK: The shared file
 
     /// `testdata/label-hidden-chars.json`: the set as the node's `is_hidden_char` has it, which the web client's test and a Rust test of the
@@ -64,6 +84,8 @@ struct NodeLabelTests {
         struct Case: Decodable { let text: String; let printable: String }
         let mark: String
         let hidden: [[String]]
+        /// The only sequences in which tag characters stay, each as hex code points.
+        let keptSequences: [[String]]
         /// The code points of `hidden` that a text keeps, because it is written in lines.
         let textKeeps: [String]
         let cases: [Case]
