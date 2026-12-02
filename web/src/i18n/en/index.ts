@@ -12,6 +12,7 @@ import { devices } from './devices'
 import { devicesPage } from './devicesPage'
 import { settingsScreen } from './settingsScreen'
 import { orgUnits } from './orgUnits'
+import { unitState } from './unitState'
 import { unitTasks } from './unitTasks'
 import { desk } from './desk'
 import { members } from './members'
@@ -45,6 +46,7 @@ export const en = {
   devicesPage,
   settingsScreen,
   orgUnits,
+  unitState,
   unitTasks,
   desk,
   members,

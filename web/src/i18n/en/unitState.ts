@@ -1,0 +1,24 @@
+// The 状態 tab of a unit's page: what is happening in its teams. Its Japanese follows the owner's mock v24 and docs/glossary.md.
+export const unitState = {
+  title: 'Happening now',
+  live: 'Live',
+  agents: {
+    title: 'Agents',
+    none: 'No agent gives a state.',
+    unreadable: 'Its state cannot be read',
+    since: (time: string) => `since ${time}`,
+  },
+  flow: {
+    title: 'What happened',
+    empty: 'Nothing has happened in this unit yet.',
+    unread: (teams: readonly string[]) => `What happened in ${teams.join(', ')} cannot be read yet.`,
+    from: (from: string, to: string) => `${from} → ${to}`,
+    messageTo: 'a message',
+    added: (ref: string) => `${ref} was added`,
+    addedFor: (ref: string, who: string) => `${ref} was added (for ${who})`,
+    changed: (ref: string, from: string, to: string) => `${ref}: ${from} → ${to}`,
+    opened: (ref: string) => `${ref}: a pull request was opened`,
+    merged: (ref: string) => `${ref}: a pull request was merged`,
+  },
+  status: { backlog: 'Backlog', next: 'Next', inProgress: 'In progress', release: 'Waiting for release', done: 'Done' },
+} as const
