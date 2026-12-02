@@ -58,7 +58,7 @@ export const desk: Messages['desk'] = {
     // チームのノードが新しいタスクを断ったときの言葉。
     ticketRefusals: {
       harness: 'このチームのボードは、ここからはタスクを受け付けません。',
-      owner: 'このタスクを作れるのは、ノードの管理者だけです。',
+      owner: 'このタスクを作れるのは、チームの既定の回答者だけです。',
     },
   },
   recent: {

@@ -84,7 +84,7 @@ describe('a new ticket kept in the browser', () => {
 
   it.each([
     [404, 'not found', 'This team’s board does not take tasks from here.'],
-    [403, 'only the owner of this team creates a ticket', 'Only the node’s administrator can make this task.'],
+    [403, 'only the owner of this team creates a ticket', 'Only the owner of the team makes a task here.'],
     [400, 'malformed title', 'malformed title'],
   ])('tells a refusal with %s in the page’s words, or the node’s own, and offers only to discard it', async (status, message, words) => {
     const node = createTestNode({ createTicket: true })
@@ -103,7 +103,7 @@ describe('a new ticket kept in the browser', () => {
     const client = createApiClient(async (request) => (isEnvelopes(request) ? json({ error: 'forbidden' }, 403) : node.handle(request)))
     saveOutbox([await keptTicket('リンクを直す')])
     renderApp({ path: '/desk', node, client, enrolled: true, locale: 'ja' })
-    expect(await screen.findByText('このタスクを作れるのは、ノードの管理者だけです。')).toBeInTheDocument()
+    expect(await screen.findByText('このタスクを作れるのは、チームの既定の回答者だけです。')).toBeInTheDocument()
   })
 
   it('is read back from the browser as a new ticket, beside what else is kept', async () => {

@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import type { OrgChart } from '../../../api/clientApi'
 import type { OrgTicketsAnswer } from '../../../api/ticketsAnswers'
 import { useI18n } from '../../../i18n'
-import { useOutbox } from '../../../outbox/OutboxProvider'
 import { NEW_TICKET_PRIORITIES } from '../../../tickets/createTicket'
 import { treeOf } from '../../unitModel'
 import { answerOfUnit, tasksOfUnit, teamsOfUnit } from '../../unitTasks'
@@ -12,6 +11,7 @@ import { TaskBoard } from './TaskBoard'
 import { TaskDetail } from './TaskDetail'
 import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
+import { useAskedTasks } from './useAskedTasks'
 import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectsMatching, shortTitle, tasksMatching, type Filters, type Task } from './taskModel'
 import '../../../theme/flat.css'
 import './tasks.css'
@@ -59,25 +59,25 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
   const label = (team: string): string => chart.units.find((one) => one.id === team)?.label ?? team
   // The team a task comes from is named only where tasks come from more than one team: in a unit of one team it would say the same on every row.
   const teamName = unitTasks.teams.length > 1 ? label : undefined
-  // The tickets this browser has asked for and the node has not taken: drawn at once in the backlog, with a reference of their own, until the node's answer has the real one.
-  const kept = useOutbox().entries
+  // The tasks the owner asked for that the tickets answer does not hold yet: drawn in the backlog with a reference of their own, until the answer has the real one.
+  const asked = useAskedTasks(answer.org)
   const provisional = useMemo(
     () =>
-      kept.flatMap((entry): Task[] => {
-        if (entry.kind !== 'ticket' || entry.org !== answer.org || !unitTasks.teams.some((one) => one.team === entry.team)) return []
-        const project = projects.find((one) => one.team === entry.team && one.epic.createWith === entry.envelope.body.target)
-        const priority = NEW_TICKET_PRIORITIES.find((one) => one === entry.draft.choice)
+      asked.flatMap((one): Task[] => {
+        if (!unitTasks.teams.some((team) => team.team === one.team)) return []
+        const project = projects.find((found) => found.team === one.team && found.epic.createWith === one.place)
+        const priority = NEW_TICKET_PRIORITIES.find((choice) => choice === one.choice)
         return [
           {
-            key: `new:${entry.id}`,
-            team: entry.team,
+            key: `new:${one.id}`,
+            team: one.team,
             isProvisional: true,
-            ticket: { ref: t.unitTasks.newTask.provisionalRef(entry.id.slice(0, 6)), title: entry.itemTitle, status: 'backlog', pullRequests: [], ...(priority === undefined ? {} : { effectivePriority: priority }) },
+            ticket: { ref: t.unitTasks.newTask.provisionalRef(one.id.slice(0, 6)), title: one.title, status: 'backlog', pullRequests: [], ...(priority === undefined ? {} : { effectivePriority: priority }) },
             ...(project === undefined ? {} : { project: { key: project.key, title: shortTitle(project.epic.title) } }),
           },
         ]
       }),
-    [kept, answer.org, unitTasks.teams, projects, t],
+    [asked, unitTasks.teams, projects, t],
   )
   const shownTasks = useMemo(() => tasksMatching([...tasks, ...provisional], filters), [tasks, provisional, filters])
   const shownProjects = useMemo(() => projectsMatching(projects, filters), [projects, filters])

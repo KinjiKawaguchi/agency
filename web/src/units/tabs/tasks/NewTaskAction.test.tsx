@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../../../api/client'
 import type { OrgChart } from '../../../api/clientApi'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from '../../../device/envelope'
-import { saveOutbox } from '../../../outbox/storage'
+import { loadOutbox, saveOutbox } from '../../../outbox/storage'
 import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '../../../test/testDevice'
 import { createTicketAnswer } from '../../../tickets/createTicket'
 import { readTickets, type OrgTicketsAnswer } from '../../../api/ticketsAnswers'
@@ -22,12 +22,13 @@ const section = (name: string) => screen.getByRole('region', { name })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 /** The action in the head of the unit's page and the tasks below it, on a node that gives `given` as the owner's tickets and takes the tasks asked for when `options` says so. */
-function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer, locale: 'en' | 'ja' = 'en', _events: readonly unknown[] = [], options: Parameters<typeof createTestNode>[0] = {}, holdDecisions = false, keepStorage = false) {
+function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer, locale: 'en' | 'ja' = 'en', _events: readonly unknown[] = [], options: Parameters<typeof createTestNode>[0] = {}, holdDecisions = false, keepStorage = false, refuseWith: number | undefined = undefined) {
   if (!keepStorage) window.localStorage.clear()
   const node = createTestNode({ moreOrgs: false, tickets: true, ...options })
   const client = createApiClient(async (request) => {
     const path = new URL(request.url).pathname
     if (holdDecisions && path.endsWith('/envelopes')) return new Promise<Response>(() => undefined)
+    if (refuseWith !== undefined && path.endsWith('/envelopes')) return json({ error: 'The node refuses it.' }, refuseWith)
     if (path === '/api/orgs/acme/tickets') return json(given === answer ? sample : given)
     return node.handle(request)
   })
@@ -173,6 +174,72 @@ describe('a new task', () => {
     expect(row).toBeDisabled()
     expect(screen.getByRole('button', { name: /^Tasks \d+$/ }).textContent).toBe(countBefore)
     expect(within(section('Tasks that are backlog')).getByText('Write the changelog')).toBeInTheDocument()
+  })
+
+  const makeOne = async (user: ReturnType<typeof userEvent.setup>, title: string) => {
+    const sheet = within(await open(user))
+    await user.type(sheet.getByLabelText('Title'), title)
+    await user.click(sheet.getByRole('button', { name: 'Make it' }))
+  }
+
+  it('keeps the provisional row after the node has taken the decision, while the node has it queued for the team’s node and the answer does not hold the task', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { createTicket: true, outcome: 'queued' })
+    await makeOne(user, 'Write the changelog')
+    await waitFor(() => expect(loadOutbox()).toEqual([]))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(within(section('Tasks that are backlog')).getByText('Write the changelog')).toBeInTheDocument()
+  })
+
+  it('draws a task the node holds queued once, though this browser still keeps the same decision', async () => {
+    const user = userEvent.setup()
+    // The node answers the envelope late: the decision is in the log, queued, while the outbox still has it.
+    show(oneTeam, 'top', answer, 'en', [], { createTicket: true, outcome: 'queued' })
+    await makeOne(user, 'Write the changelog')
+    await waitFor(() => expect(screen.getAllByText('Write the changelog').length).toBeGreaterThan(0))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.getAllByText('Write the changelog')).toHaveLength(1)
+  })
+
+  it('does not draw a queued task of another org that the node’s log holds', async () => {
+    const user = userEvent.setup()
+    window.localStorage.clear()
+    const node = createTestNode({ moreOrgs: false, tickets: true, createTicket: true, outcome: 'queued' })
+    const client = createApiClient(async (request) => {
+      const path = new URL(request.url).pathname
+      if (path === '/api/orgs/acme/tickets') return json(sample)
+      if (path === '/api/decisions') {
+        const answered = await node.handle(request)
+        const body = (await answered.json()) as { entries: Array<Record<string, unknown>> }
+        return json({ ...body, entries: body.entries.map((entry) => ({ ...entry, org: 'elsewhere' })) })
+      }
+      return node.handle(request)
+    })
+    render(
+      <TabProviders client={client}>
+        <NewTaskAction org="acme" chart={oneTeam} unit="top" />
+        <TasksView chart={oneTeam} unit="top" answer={answer} />
+      </TabProviders>,
+    )
+    await makeOne(user, 'Write the changelog')
+    await waitFor(() => expect(loadOutbox()).toEqual([]))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.queryByText('Write the changelog')).not.toBeInTheDocument()
+  })
+
+  it('takes the provisional row away once the node has the decision no more queued: the tickets answer is the one that says what there is', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { createTicket: true })
+    await makeOne(user, 'Write the changelog')
+    await waitFor(() => expect(screen.queryByText('Write the changelog')).not.toBeInTheDocument())
+  })
+
+  it.each([404, 403, 400])('does not draw a task the node refused (%i) in the list: the tray says it, with the way to send it again or to discard it', async (status) => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { createTicket: true }, false, false, status)
+    await makeOne(user, 'Write the changelog')
+    await waitFor(() => expect(loadOutbox().some((entry) => entry.phase === 'failed')).toBe(true))
+    expect(screen.queryByText('Write the changelog')).not.toBeInTheDocument()
   })
 
   it('draws only the tickets asked for for the teams of this unit and its org', async () => {
