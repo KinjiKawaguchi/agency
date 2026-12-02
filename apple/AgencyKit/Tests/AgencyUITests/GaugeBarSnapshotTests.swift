@@ -77,6 +77,21 @@ struct GaugeBarSnapshotTests {
         }
     }
 
+    @Test("two limits with the same name are both drawn, each with its name")
+    func sameNameTwice() {
+        for scheme in Self.schemes {
+            let both = GaugeBar(
+                fraction: 0.1, fill: .red, marks: [GaugeBar.Mark(fraction: 0.3, name: "Limit"), GaugeBar.Mark(fraction: 0.7, name: "Limit")], end: "100%", spoken: "10%"
+            )
+            let pixels = Pixels(Snapshot.capture("gauge-same-name", both, scheme: scheme))
+            for fraction in [0.3, 0.7] {
+                let x = 16 + 358 * fraction
+                #expect(pixels.isDrawn(CGFloat(x), 16 + 19 - 2), "the line of the limit at \(fraction) (\(scheme))")
+                #expect(pixels.anyDrawn(x: Int(x) - 14...Int(x) + 14, y: 18...27), "and its name above it (\(scheme))")
+            }
+        }
+    }
+
     @Test("the words of the start and the end stand under the track")
     func scaleWords() {
         for scheme in Self.schemes {

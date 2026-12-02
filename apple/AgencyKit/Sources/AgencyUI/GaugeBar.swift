@@ -74,7 +74,7 @@ struct GaugeBar: View {
 
     private func names(width: CGFloat) -> some View {
         ZStack(alignment: .leading) {
-            ForEach(marks.filter { !$0.name.isEmpty }, id: \.name) { mark in
+            ForEach(Array(marks.enumerated()).filter { !$0.element.name.isEmpty }, id: \.offset) { _, mark in
                 let fraction = Self.clamped(mark.fraction)
                 // Under the line, centered on it; at the edges the name leans inward so that it stays inside the bar's width.
                 let anchor: CGFloat = fraction < 0.2 ? 0 : (fraction > 0.8 ? 1 : 0.5)
