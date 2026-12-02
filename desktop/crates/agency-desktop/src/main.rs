@@ -9,6 +9,7 @@
 mod launch;
 mod shell;
 mod smoke;
+mod startup;
 
 use gpui::{
     App, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
@@ -58,7 +59,7 @@ fn open_window(mode: Mode, cx: &mut App) {
         ..Default::default()
     };
     let opened = cx.open_window(options, |window, cx| {
-        let shell = cx.new(|_| shell::Shell::new(mode == Mode::Smoke));
+        let shell = cx.new(|cx| shell::Shell::new(mode.clone(), cx));
         cx.new(|cx| Root::new(shell, window, cx))
     });
     let window = match opened {

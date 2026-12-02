@@ -1,7 +1,7 @@
 //! The Client API's answers for conversations with agents, as the clients read them: the shared samples parse into the
 //! types and write back the same JSON, and a value the node does not know is left out, never written as a stand-in.
 use agency_proto::conversation_answers::{
-    Conversation, ConversationItem, ConversationList, MessageState,
+    Conversation, ConversationItem, ConversationList, LastEntry, MessageState,
 };
 use serde_json::Value;
 
@@ -36,6 +36,28 @@ fn an_agent_whose_state_or_last_entry_is_not_known_has_none() {
             "{field} is left out, never null"
         );
     }
+}
+
+#[test]
+fn the_last_line_is_in_the_sample_and_is_left_out_never_null_when_the_node_gives_none() {
+    let list: ConversationList =
+        serde_json::from_value(read("conversation-list.sample.json")).unwrap();
+    let lead = list.agents[0].last.as_ref().unwrap();
+    assert_eq!(
+        lead.text.as_deref(),
+        Some("Done: the fix is in the next build.")
+    );
+    let held = LastEntry {
+        text: None,
+        ..lead.clone()
+    };
+    let written = serde_json::to_value(&held).unwrap();
+    assert!(written.get("text").is_none(), "{written}");
+    let older: LastEntry = serde_json::from_value(
+        serde_json::json!({ "at": "2026-11-29T12:01:30Z", "kind": "reply" }),
+    )
+    .unwrap();
+    assert!(older.text.is_none(), "a node from before this gives none");
 }
 
 #[test]
@@ -164,6 +186,28 @@ fn a_view_answer_names_at_most_two_hundred_agent_parties_with_names_within_the_l
     read.agent_parties = vec![party("x".repeat(201))];
     assert!(
         read.check_agent_parties().is_err(),
+        "a name beyond the limit"
+    );
+}
+
+#[test]
+fn a_view_answer_names_at_most_two_hundred_person_parties_with_names_within_the_limits() {
+    use agency_proto::view::{FederatedView, PersonParty};
+    let text = include_str!("../../../testdata/teamview.sample.json");
+    let answer =
+        serde_json::json!({ "view": serde_json::from_str::<serde_json::Value>(text).unwrap() });
+    let mut read: FederatedView = serde_json::from_value(answer).unwrap();
+    let party = |name: String| PersonParty {
+        name,
+        id: agency_proto::Id::parse("bob").unwrap(),
+    };
+    read.person_parties = (0..200).map(|n| party(format!("p{n}"))).collect();
+    read.check_person_parties().unwrap();
+    read.person_parties.push(party("one-more".into()));
+    assert!(read.check_person_parties().is_err(), "201 entries");
+    read.person_parties = vec![party("x".repeat(201))];
+    assert!(
+        read.check_person_parties().is_err(),
         "a name beyond the limit"
     );
 }

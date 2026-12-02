@@ -12,6 +12,7 @@ on:
       - 'testdata/vectors.json'
       - 'testdata/client/**'
       - 'testdata/request-explanation.sample.json'
+      - 'testdata/request-mock.sample.json'
       - 'testdata/label-hidden-chars.json'
       - 'web/src/i18n/en/inbox.ts'
       - 'web/src/i18n/ja/inbox.ts'
@@ -31,6 +32,7 @@ on:
       - 'testdata/vectors.json'
       - 'testdata/client/**'
       - 'testdata/request-explanation.sample.json'
+      - 'testdata/request-mock.sample.json'
       - 'testdata/label-hidden-chars.json'
       - 'web/src/i18n/en/inbox.ts'
       - 'web/src/i18n/ja/inbox.ts'
@@ -119,3 +121,45 @@ jobs:
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/reports/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/test-results/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**
+
+  mock-webview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Use disposable build outputs
+        run: |
+          printf 'ANDROID_OUTPUT_DIR=%s/android-mocks\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME" >> "$GITHUB_ENV"
+      - name: Install build and emulator packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            'platforms;android-36' 'build-tools;36.0.0' 'emulator' \
+            'system-images;android-35;google_apis;x86_64'
+      - name: Build the real WebView tests
+        run: android/gradlew -p android -Pcompose=true :inbox:assembleDebugAndroidTest --console=plain
+      - name: Enable KVM on the disposable hosted runner
+        run: |
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Draw mocks and refuse external actions
+        run: |
+          shellcheck android/inbox/tools/mock-emulator.sh
+          android/inbox/tools/mock-emulator.sh
+      - name: Keep real WebView captures and results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-mock-webview
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            ${{ env.ANDROID_OUTPUT_DIR }}/mock-runtime/*.txt
+            ${{ env.ANDROID_OUTPUT_DIR }}/mock-runtime/*.log
+            ${{ env.ANDROID_OUTPUT_DIR }}/mock-runtime/captures/**

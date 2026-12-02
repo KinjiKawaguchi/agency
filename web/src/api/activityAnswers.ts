@@ -1,7 +1,7 @@
 // The activity answer comes from the node, so it is read once here before the screen sees it. A feed is read
 // tolerantly: an event of a kind this client does not know, or one that is malformed, is left out and does not
 // spoil the rest, since a feed that is left open all day should keep running when the node learns a new kind of event.
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 import type { Activity, ActivityEvent } from './activityApi'
 import type { WorkStatus } from './teamview'
 

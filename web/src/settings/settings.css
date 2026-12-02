@@ -41,9 +41,8 @@
   justify-content: space-between;
   width: 100%;
   min-height: 52px;
-  padding: 10px 16px 10px 13px;
+  padding: 10px 16px;
   border: none;
-  border-left: 3px solid transparent;
   border-top: 1px solid var(--border);
   background: none;
   color: inherit;
@@ -56,8 +55,7 @@
 }
 
 .settings-row[aria-current='true'] {
-  border-left-color: var(--accent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--accent-soft);
 }
 

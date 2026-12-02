@@ -4,7 +4,7 @@
 import type { PersonState } from './teamview'
 import type { Custody } from '../../../bindings/Custody'
 import type { MessageState } from '../../../bindings/MessageState'
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 import { isTalkTarget } from './talkTarget'
 import { printable, printableText } from '../shared/printable'
 
@@ -22,7 +22,8 @@ export interface ShownAgent {
   /** Left out when the node does not say: never drawn as idle. */
   state?: PersonState
   orgAgent?: string
-  last?: { at: string; kind: 'message' | 'reply' }
+  /** `text` is the node's one-line last line; left out for a reply held back, and by a node from before it: never stood in for. */
+  last?: { at: string; kind: 'message' | 'reply'; text?: string }
   isAwaitingReply: boolean
   /** The key custodies a device must have for the team's node to take its messages. Empty when the node names none: the team's setting is wrong and its agents take no messages. */
   takesCustody: readonly Custody[]
@@ -104,7 +105,7 @@ function agent(raw: unknown): ShownAgent {
     label: printable(text(given.label, 'agent label')),
     ...(state === undefined ? {} : { state }),
     ...(given.orgAgent === undefined ? {} : { orgAgent: text(given.orgAgent, 'org agent') }),
-    ...(last === undefined || lastKind === undefined ? {} : { last: { at: text(last.at, 'last entry time'), kind: lastKind } }),
+    ...(last === undefined || lastKind === undefined ? {} : { last: { at: text(last.at, 'last entry time'), kind: lastKind, ...(last.text === undefined ? {} : { text: printable(text(last.text, 'last line')) }) } }),
     isAwaitingReply: flag(given.isAwaitingReply, 'agent awaiting a reply'),
     // A custody of a later release is left out, as the node leaves it out; none named (the field is left out too) is none.
     takesCustody: custodiesOf(given.takesCustody),

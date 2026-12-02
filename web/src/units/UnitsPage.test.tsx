@@ -5,15 +5,20 @@ import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
 describe('the units page', () => {
-  it('draws the tree of the org’s units with their count, and opens one in the address', async () => {
+  it('draws the tree of the org’s units with their count, and opens the page of one in the address', async () => {
     const user = userEvent.setup()
     const { history } = renderApp({ path: '/units', node: createTestNode({ chart: 'sample' }), enrolled: true })
     const tree = await screen.findByRole('group', { name: 'Tree of units' })
-    const first = within(tree).getAllByRole('button', { name: /^(?!Fold|Open)/ })[0] as HTMLElement
+    const first = tree.querySelector('.unit-node') as HTMLElement
     expect(screen.getByText(/^\d+ units?, \d+ members?$/)).toBeInTheDocument()
     await user.click(first)
-    await waitFor(() => expect(history.location.search).toMatch(/unit=/))
-    expect(first).toHaveAttribute('aria-current', 'true')
+    await waitFor(() => expect(history.location.pathname).toMatch(/^\/units\/[^/]+$/))
+    expect(within(tree).getByRole('button', { current: true })).toHaveTextContent(first.textContent ?? '')
+  })
+
+  it('takes an org the address leaves empty for none named, and draws the account’s first', async () => {
+    renderApp({ path: '/units?org=', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    expect(await screen.findByRole('group', { name: 'Tree of units' })).toBeInTheDocument()
   })
 
   it('says the same in Japanese, with the owner’s words', async () => {

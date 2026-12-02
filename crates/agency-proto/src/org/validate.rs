@@ -87,7 +87,10 @@ impl OrgDefinition {
         }
         match self.shape {
             None => self.validate_departments_and_teams()?,
-            Some(crate::org_units::UNIT_SHAPE) => crate::org_units::validate(self)?,
+            Some(crate::org_units::UNIT_SHAPE) => {
+                crate::org_units::validate(self)?;
+                crate::target::validate(self)?;
+            }
             Some(other) => return Err(format!("unknown shape {other}")),
         }
         let plans: Vec<TeamPlan> = self.teams().filter_map(|t| t.plan).collect();

@@ -1,5 +1,5 @@
 import { ApiError } from '../errors'
-import { MalformedAnswer } from '../evaluationAnswers'
+import { MalformedAnswer } from '../malformedAnswer'
 import type { Target } from '../routes'
 
 /** What a feature's calls are made with: the client's own ways to send a read, a write and a removal. The transport owns the sign-in, the token and the timing; a feature owns its routes and its readers. */

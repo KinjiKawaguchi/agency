@@ -30,7 +30,7 @@ for (const size of SIZES) {
     for (const distance of [1800, 600, 5000]) {
       await page.mouse.wheel(0, distance)
       await expect(bar).toBeVisible()
-      // The bar's lower edge is the screen's (the item's own border is what two pixels allow for), with no page showing beneath it.
+      // The bar's lower edge is the screen's (two pixels are allowed for rounding), with no page showing beneath it.
       await expect.poll(async () => size.height - ((await bar.boundingBox())?.y ?? 0) - ((await bar.boundingBox())?.height ?? 0), { timeout: 5_000 }).toBeLessThanOrEqual(2)
     }
   })

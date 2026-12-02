@@ -6,7 +6,7 @@ extension Ja {
         public static func from(_ name: String, when: String) -> String { "\(name) から · \(when)" }
         public static func blocked(_ count: Int) -> String { "メンバー \(count) 人が、これが決まるまで先に進めません" }
         public static let you = "あなた"
-        public static let nothingOpen = "一覧から、1 件を開いてください。"
+        public static let nothingOpen = "左の一覧から、1 件を開いてください。"
 
         // The box to decide
         public static let options = "選択肢"
@@ -42,6 +42,8 @@ extension Ja {
         public static let explanationTerms = "言葉"
         /// The heading of the author's caution: whose it is is said (the web's words, `explanation.caution`).
         public static func explanationCaution(author: String) -> String { "\(author) の注意" }
+        /// The heading of the author's mock, a design's page the author made, drawn in a frame of its own: whose it is is said.
+        public static func explanationMock(author: String) -> String { "\(author) のモック" }
         /// The column the author recommends in a table, and which way the author says a change goes: said in words as well as in a colour.
         public static let explanationRecommended = "起案者のおすすめ"
         public static let explanationEffectBetter = "起案者は、良い変化としています。"
@@ -74,7 +76,7 @@ extension Ja {
         public static let discardNote = "破棄すると、書いた内容つきでリクエストが一覧に戻ります。"
 
         // The posts
-        public static let threadLabel = "説明と返信、新しい投稿が上"
+        public static let threadLabel = "説明と返信、新しいものが上"
         public static let jumpToFirst = "最初の説明へ ↓"
         public static func showOlder(_ count: Int) -> String { "さらに古い \(count) 件を表示" }
         public static let foldOlder = "古い投稿をたたむ"

@@ -47,8 +47,7 @@
   margin: auto -16px -24px;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
-  border-radius: 0 0 11px 11px;
-  background: var(--panel);
+  background: var(--bg);
 }
 
 .inbox-bar .btn {
@@ -79,7 +78,8 @@
   max-height: 92%;
   padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
-  border-radius: 22px 22px 0 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   background: var(--panel);
 }
 
@@ -142,7 +142,7 @@
   .inbox-sheet {
     width: 460px;
     padding-bottom: 20px;
-    border-radius: 20px;
+    border-radius: var(--radius-panel);
   }
 }
 

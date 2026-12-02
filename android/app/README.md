@@ -188,6 +188,25 @@ keys that sign decisions. Each origin has its own key and atomic file under
 data. Neither the account nor token appears as plaintext in that file. Cloud
 backup and device transfer remain disabled.
 
+New credential keys require an unlocked device (`setUnlockedDeviceRequired(true)`)
+for encryption and decryption, without a separate biometric prompt on each use.
+Temporary key unavailability refuses reads and writes without deleting the file
+or replacing the key; the credential store can reuse them after unlock. Explicit
+disconnect still removes both. This protects Keystore operations, not credentials
+already decrypted in process memory or requests already in flight. Existing keys
+retain their creation policy; disconnect and sign in again to replace one.
+
+Android 12–14 have [platform caveats for this key policy](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec.Builder#setUnlockedDeviceRequired(boolean)):
+creation can fail without a secure screen lock, removing that lock can delete the
+key, and some biometric unlocks do not make it usable again. Use the screen-lock
+credential to unlock in that case. The app refuses unavailable or lost keys; it
+does not downgrade the policy or silently replace a key for an encrypted file.
+These platform bugs are fixed in Android 15. Device checks must cover locking,
+credential unlock, biometric unlock and screen-lock removal on supported versions.
+JVM tests check the builder policy and simulate unavailable keys through the key
+port while exercising the real encrypted store and admission lifecycle; they do
+not establish Android Keystore enforcement on hardware.
+
 A missing key, altered ciphertext, unsupported format or failed durable write
 refuses the credential. Reading never creates a key. Disconnect removes both the
 file and key, preserving other origins. A cancellation or replacement invalidates
@@ -206,3 +225,45 @@ JVM tests exercise callback dispatch, Android verification state, cancellation,
 account checks, encrypted storage and outbox continuity through injected ports.
 Real browser delivery, domain association and Android Keystore encryption need a
 device check with a configured host and its signing certificate.
+
+## Recovering an unreadable kept sign-in
+
+An unavailable credential has its own recovery message on setup and in the inbox.
+Read again retries the same home without deleting the credential, replacing its
+key, or discarding waiting decisions. Unlocking can make the same key usable;
+a missing or permanently unusable key still refuses the read. The message does
+not claim which condition occurred.
+
+Disconnect remains explicit and uses the pending-decision confirmation. Before
+an admitted account can be read, the count is unknown, so the app warns that it
+cannot count the retained decisions. Confirming cancels and joins pending work,
+removes the credential and the home's retained outboxes, and shows Disconnecting
+until cleanup finishes. When the account is already admitted, cleanup stays
+scoped to that account, as does the displayed count. A failed cleanup blocks a
+new sign-in; canceling the confirmation preserves the credential and outboxes.
+Outbox ownership and file bounds are checked before home-level removal. Outbox names include a hash of the
+home origin, so unreadable files of another home do not block cleanup or sign-in.
+An invalid file within the selected home's namespace still refuses cleanup.
+
+The flat home/account-hash files are migrated to the home namespace when their
+known account is read or written. Home recovery also removes identifiable,
+validated flat files of that home. Before removal, the app durably writes an
+empty per-home `retiring` marker.
+It deletes the home's named outboxes and attributable flat files, syncing the
+removals, then atomically renames the marker to `retired` and syncs the directory.
+Reads, writes, removals and home recovery finish any pending retirement before
+using the store, including after process loss. The completed marker disables
+all flat-file restoration for that home. A damaged flat file whose home cannot
+be identified, or whose entries fail validation, is left untouched; it cannot
+block recovery or revive a discarded decision, even after restart.
+When its account is known, that home's retired flat file is deleted. Other homes
+retain their own migration and recovery state. Markers contain no request text,
+account, credential or signed document.
+
+Recovery captures: [phone](screenshots/credential-recovery-phone-light.png),
+[phone dark](screenshots/credential-recovery-phone-dark.png),
+[wide](screenshots/credential-recovery-wide-light.png),
+[wide dark](screenshots/credential-recovery-wide-dark.png), and
+[connected phone](screenshots/credential-recovery-connected-phone-light.png).
+The encrypted-file tests simulate unavailable and missing keys; they do not
+claim to test a physical device's lock enforcement.

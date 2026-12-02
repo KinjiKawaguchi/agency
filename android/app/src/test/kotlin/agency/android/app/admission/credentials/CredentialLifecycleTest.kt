@@ -59,10 +59,14 @@ class CredentialLifecycleTest {
 internal class MemoryCredentials : CredentialStore {
     private var values: Map<String, KeptCredential> = emptyMap()
     var failRead = false
+    var failWrite = false
     override fun read(address: NodeAddress): KeptCredential? {
         if (failRead) throw CredentialUnavailable()
         return values[address.origin]
     }
-    override fun write(credential: KeptCredential) { values = values + (credential.address.origin to credential) }
+    override fun write(credential: KeptCredential) {
+        if (failWrite) throw CredentialUnavailable()
+        values = values + (credential.address.origin to credential)
+    }
     override fun remove(address: NodeAddress) { values = values - address.origin }
 }

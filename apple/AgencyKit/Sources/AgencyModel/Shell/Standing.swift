@@ -23,11 +23,11 @@ public enum Standing: Equatable, Sendable {
 }
 
 extension AppTab {
-    /// A member the node hosts has the desk only (their devices are a row of the settings, which everyone has); so has a viewer the node has not told yet,
-    /// who is not offered the owner's screens for a moment. Anyone else has all of them.
+    /// A member the node hosts has the desk and the settings only (their devices are a row of the settings, which everyone has); so has a viewer the node has not told
+    /// yet, who is not offered the owner's screens for a moment, and who can still reach the settings to change the home node. Anyone else has all four.
     public static func tabs(for standing: Standing) -> [AppTab] {
         switch standing {
-        case .loading, .guest: [.desk]
+        case .loading, .guest: [.desk, .settings]
         case .unknown, .member: allCases
         }
     }

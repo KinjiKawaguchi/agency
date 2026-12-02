@@ -21,6 +21,8 @@ struct ShownLabelsGuardTests {
             "what a held change names: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let device: String?":
             "what a held change names: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/TeamSnapshot.swift:TeamSnapshot.public let name: String":
+            "a participant's name in the team's runtime (`TeamSnapshot.Party.name`): it is only matched with `PersonStatus.id` to find which participant is an org agent or person, and never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Instant.swift:Instant.public let text: String":
             "a time as the node wrote it: it is read as a time, and an answer with one that cannot be read is refused",
         "AgencyKit/Sources/AgencyAPI/Wire/Metrics.swift:LatencySeries.public let status: String":
@@ -58,6 +60,8 @@ struct ShownLabelsGuardTests {
     /// Strings inside the cases of an enum the node's words are read into (`case refused(message: String)`) are text too, and are shown where
     /// the enum is decoded or made: named here with where, since a `let` or `var` is all the scan above sees.
     private static let allowedPayloads: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case mock.title":
+            "the mock's title, shown where the part is decoded (`Shown`); its page is the author's as written and is drawn only in the sandbox of \"Mocks\", and its fallback is shown as text (`ShownText`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:KpiObservation.case connector.name":
             "the connector's name, shown where the source is decoded (`NodeLabel.shown`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Decisions.swift:DecisionState.case queued.lastError":

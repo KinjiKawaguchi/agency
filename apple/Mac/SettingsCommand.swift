@@ -13,13 +13,13 @@ extension FocusedValues {
     }
 }
 
-/// "設定…" on ⌘, in the app menu: it opens the settings sheet of the window in front.
+/// "設定…" on ⌘, in the app menu: it shows the settings entry of the window in front.
 struct SettingsCommand: Commands {
     @FocusedValue(\.shellModel) private var model
 
     var body: some Commands {
         CommandGroup(replacing: .appSettings) {
-            Button(Ja.Desk.settings + "…") { model?.showsSettings = true }
+            Button(Ja.Desk.settings + "…") { model?.router.openSettings() }
                 .keyboardShortcut(",")
                 .disabled(model == nil)
         }

@@ -3,7 +3,6 @@ import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect,
 import { stateOfStep, useSteps, type StepOptions } from './steps'
 import { PERIODS } from '../evaluation/periods'
 import { DeskPage } from '../desk/DeskPage'
-import { ClaimPage } from '../claim/ClaimPage'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
 import { Notices } from '../notifications/Notices'
@@ -21,13 +20,12 @@ const OrgChartPage = lazyPage(() => import('../org/OrgChartPage').then((page) =>
 const CostsPage = lazyPage(() => import('../costs/CostsPage').then((page) => ({ default: page.CostsPage })))
 const EvaluationPage = lazyPage(() => import('../evaluation/EvaluationPage').then((page) => ({ default: page.EvaluationPage })))
 const OutcomesPage = lazyPage(() => import('../outcomes/OutcomesPage').then((page) => ({ default: page.OutcomesPage })))
-const MembersPage = lazyPage(() => import('../members/MembersPage').then((page) => ({ default: page.MembersPage })))
-const HistoryPage = lazyPage(() => import('../history/HistoryPage').then((page) => ({ default: page.HistoryPage })))
 const UnitsPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
 const TicketsPage = lazyPage(() => import('../tickets/TicketsPage').then((page) => ({ default: page.TicketsPage })))
 const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
 const ConversationPage = lazyPage(() => import('../talk/ConversationPage').then((page) => ({ default: page.ConversationPage })))
 const LivePage = lazyPage(() => import('../live/LivePage').then((page) => ({ default: page.LivePage })))
+const ClaimPage = lazyPage(() => import('../claim/ClaimPage').then((page) => ({ default: page.ClaimPage })))
 
 /** The claim page is a person's first page, before there is anything of the app for them: it has none of the app's bar and notices. */
 const isClaimPath = (path: string): boolean => path === '/claim' || path.startsWith('/claim/')
@@ -119,16 +117,15 @@ const orgRoute = createRoute({
     return <OrgChartPage org={org} unit={unit} team={team} />
   },
 })
+// The address's org and tab are read as the page reads them (units/UnitsPage.tsx), which is loaded with the page and not with the first script.
+const unitsSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown; person?: unknown } => search
+// One route for the list and for a unit's page, so that opening a unit does not draw the list again (its place in the list is kept).
 const unitsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/units',
-  validateSearch: (search: Record<string, unknown>): { org?: string; unit?: string } => ({
-    ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
-    ...(nonEmpty(search.unit) === undefined ? {} : { unit: nonEmpty(search.unit) }),
-  }),
+  path: '/units/{-$unit}',
+  validateSearch: unitsSearch,
   component: function UnitsRoute() {
-    const { org, unit } = unitsRoute.useSearch()
-    return <UnitsPage org={org} unit={unit} />
+    return <UnitsPage {...unitsRoute.useSearch()} unit={unitsRoute.useParams().unit} />
   },
 })
 const costsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/costs', component: CostsPage })
@@ -161,28 +158,6 @@ const outcomesRoute = createRoute({
   },
 })
 
-const membersRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/members',
-  validateSearch: (search: Record<string, unknown>): { org?: string } => (nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
-  component: function MembersRoute() {
-    const { org } = membersRoute.useSearch()
-    const navigate = membersRoute.useNavigate()
-    return <MembersPage org={org} onChange={(next) => void navigate({ search: { org: next }, replace: true })} />
-  },
-})
-
-const historyRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/history',
-  validateSearch: (search: Record<string, unknown>): { org?: string } => (nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
-  component: function HistoryRoute() {
-    const { org } = historyRoute.useSearch()
-    const navigate = historyRoute.useNavigate()
-    return <HistoryPage org={org} onChange={(next) => void navigate({ search: { org: next }, replace: true })} />
-  },
-})
-
 const ticketsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/tickets',
@@ -210,20 +185,38 @@ const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: '/live', 
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
-  validateSearch: (search: Record<string, unknown>): { item?: string } => ({ ...(typeof search.item === 'string' && search.item !== '' ? { item: search.item } : {}) }),
+  validateSearch: (search: Record<string, unknown>): { item?: string; org?: string } => ({
+    ...(typeof search.item === 'string' && search.item !== '' ? { item: search.item } : {}),
+    ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
+  }),
   component: function SettingsRoute() {
-    const { item } = settingsRoute.useSearch()
+    const { item, org } = settingsRoute.useSearch()
     const navigate = settingsRoute.useNavigate()
     const steps = useSteps()
     const select = (row: string | undefined, options?: StepOptions): void => {
       if (row === undefined && steps.isStep) return steps.back()
       void navigate({ search: row === undefined ? {} : { item: row }, replace: options?.isStep !== true, ...stateOfStep(options) })
     }
-    return <SettingsPage selected={item} onSelect={select} />
+    return <SettingsPage org={org} selected={item} onSelect={select} />
   },
 })
 /** The screen of the devices is the settings row of the browsers and apps that sign: the old address leads there. */
 const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devices', component: () => <Navigate to="/settings" search={{ item: 'browsers' }} replace /> })
+/** The members and the change history are rows of the organization section of the settings: the old addresses lead there. */
+const oldAddressOfOrgRow = (path: '/members' | '/history', item: 'members' | 'history') => {
+  const route = createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    validateSearch: (search: Record<string, unknown>): { org?: string } => (nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
+    component: function OldAddress() {
+      const { org } = route.useSearch()
+      return <Navigate to="/settings" search={{ item, ...(org === undefined ? {} : { org }) }} replace />
+    },
+  })
+  return route
+}
+const membersRoute = oldAddressOfOrgRow('/members', 'members')
+const historyRoute = oldAddressOfOrgRow('/history', 'history')
 
 // `/claim/continue` is where the public landing page sends the person after the sign-in; `/claim` itself is the landing page,
 // which the node serves as a static file, and which this route stands in for where the node does not (a dev server).
