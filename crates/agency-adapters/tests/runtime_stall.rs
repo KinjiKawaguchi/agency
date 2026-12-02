@@ -460,7 +460,10 @@ async fn a_write_id_is_drawn_at_random_with_128_bits_and_reaches_no_log_and_no_a
         "not a constant"
     );
     let said = lines.lock().unwrap().join("\n");
-    assert!(!said.is_empty(), "the node logged the failures, so the log was looked at");
+    assert!(
+        !said.is_empty(),
+        "the node logged the failures, so the log was looked at"
+    );
     for key in &keys {
         assert!(!said.contains(key), "a log line holds a key: {said}");
         for answer in &answers {

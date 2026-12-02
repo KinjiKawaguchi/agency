@@ -80,6 +80,11 @@ fn paths() -> Vec<TalkPath> {
         ),
         at("socket", "/opt/scrum/.runtime.sock", TalkPathKind::Socket),
         at("socketDir", "/opt/scrum", TalkPathKind::Dir),
+        at(
+            "writes",
+            "/home/alice/.claude/scrum/writes",
+            TalkPathKind::Dir,
+        ),
     ]
 }
 
@@ -473,4 +478,42 @@ fn a_runtime_that_says_no_socket_or_one_that_is_not_in_the_directory_it_names_fa
         files(pinned()).paths,
         "a relative place is not taken"
     );
+}
+
+#[test]
+fn the_store_of_write_records_is_the_one_this_node_expects_and_a_harness_without_one_is_not_a_failure(
+) {
+    // The runtime says the store is where this node expects it: passed.
+    let all = checks(answered(pinned()), &files(pinned()));
+    let writes = all
+        .iter()
+        .find(|one| one.what == "the runtime's writes path")
+        .unwrap();
+    assert_eq!(writes.outcome, Outcome::Passed, "{}", writes.says);
+    // A runtime that says another place for it fails, as it does for any other path.
+    let mut decoy = pinned();
+    decoy
+        .paths
+        .iter_mut()
+        .find(|one| one.what == "writes")
+        .unwrap()
+        .path = "/tmp/open/writes".into();
+    let failures = failed(&checks(answered(decoy), &files(pinned())));
+    assert!(
+        failures
+            .iter()
+            .any(|one| one.starts_with("the runtime's writes path")
+                && one.contains("/tmp/open/writes")),
+        "{failures:?}"
+    );
+    // A harness before writeId says none: nothing to check there, and no failure.
+    let mut older = pinned();
+    older.paths.retain(|one| one.what != "writes");
+    let all = checks(answered(older), &files(pinned()));
+    let writes = all
+        .iter()
+        .find(|one| one.what == "the runtime's writes path")
+        .unwrap();
+    assert_eq!(writes.outcome, Outcome::NotHere, "{}", writes.says);
+    assert!(failed(&all).is_empty(), "{:?}", failed(&all));
 }
