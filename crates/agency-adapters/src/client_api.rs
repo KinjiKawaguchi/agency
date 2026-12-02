@@ -54,6 +54,7 @@ mod pages;
 mod progress;
 mod push;
 mod route;
+mod targets;
 mod telemetry;
 mod tickets;
 #[cfg(feature = "test-routes")]
@@ -156,7 +157,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 20] = [
+const PARTS: [&[Route]; 21] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -177,6 +178,7 @@ const PARTS: [&[Route]; 20] = [
     progress::ROUTES,
     agent_tools::ROUTES,
     aims::ROUTES,
+    targets::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -248,6 +250,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(progress::routes())
         .merge(agent_tools::routes())
         .merge(aims::routes())
+        .merge(targets::routes())
         .merge(test_routes())
         // After routing, for every route above: a local agent's write reaches only a route that declares it.
         .route_layer(middleware::from_fn(admission::confirm_local_agent))
