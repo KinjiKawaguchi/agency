@@ -29,6 +29,9 @@ fresh_root; run x TODAY=2027-03-31
 [ "$status" -eq 0 ] || fail "the day of the date is not past: $output"
 fresh_root; fails "a date that has passed" "ended on 2027-03-31 (#1752)" TODAY=2027-04-01
 
+fresh_root; sed -i 's|until 2027-03-31: workflow_run|until 2027-04-01: workflow_run|' "$work/root/.github/zizmor.yml"
+fails "a date after the latest" "ends on 2027-04-01, after 2027-03-31 (#1752)" TODAY=2026-12-03
+
 fresh_root; sed -i 's|^      # #1752 until 2027-03-31: .*$|      # no issue and no date|' "$work/root/.github/zizmor.yml"
 fails "no issue and no date" "'approve-release-checks.yml' has no comment line"
 fresh_root; sed -i 's|^      # #1752 until 2027-03-31: .*$|      # until 2027-03-31: why|' "$work/root/.github/zizmor.yml"

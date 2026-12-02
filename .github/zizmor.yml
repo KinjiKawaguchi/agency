@@ -1,6 +1,7 @@
 # What zizmor accepts in the workflows, and nothing else. Each entry has the comment line before it: the issue that says
-# why, `until` the date it is reviewed at the latest. scripts/ci/check-zizmor-ignores.sh fails an entry without both and an
-# entry whose date has passed. The ignore is for the file, or for one line when a file has other findings of the rule.
+# why, `until` the date it ends, 2027-03-31 at the latest. scripts/ci/check-zizmor-ignores.sh fails an entry without both,
+# one dated later than that, and one whose date has passed: the finding is then fixed, the date is never moved. The
+# ignore is for the file, or for one line when a file has other findings of the rule.
 rules:
   dangerous-triggers:
     ignore:
