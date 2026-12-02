@@ -16,11 +16,11 @@ const chartOf = (...units: ChartUnit[]): OrgChart => ({ org: 'acme', label: 'Acm
 
 const noStates: AgentStates = { states: new Map(), isLoading: false }
 
-function show(chart: OrgChart, props: { selected?: string; onSelect?: (id: string) => void; agentStates?: AgentStates } = {}) {
+function show(chart: OrgChart, props: { selected?: string; onSelect?: (id: string) => void; onOpenPerson?: (member: string, unit: string | undefined) => void; agentStates?: AgentStates } = {}) {
   window.localStorage.clear()
   return render(
     <I18nProvider initial="en">
-      <UnitTree org="acme" chart={chart} selected={props.selected} onSelect={props.onSelect ?? (() => undefined)} agentStates={props.agentStates ?? noStates} />
+      <UnitTree org="acme" chart={chart} selected={props.selected} onSelect={props.onSelect ?? (() => undefined)} onOpenPerson={props.onOpenPerson ?? (() => undefined)} agentStates={props.agentStates ?? noStates} />
     </I18nProvider>,
   )
 }

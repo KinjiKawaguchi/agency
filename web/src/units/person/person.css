@@ -1,0 +1,9 @@
+/* The page of a person or an agent: flat, the sections told apart by a hairline under their heading. */
+.person-page { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.person-head { display: flex; gap: 12px; align-items: center; }
+.person-head-text { min-width: 0; }
+.person-head h2 { margin: 0; display: flex; align-items: center; gap: 4px; font-size: 22px; overflow-wrap: anywhere; }
+.person-head p { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.person-now { display: flex; flex-direction: column; gap: 12px; }
+.person-where { display: flex; flex-direction: column; }
+.person-place { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
