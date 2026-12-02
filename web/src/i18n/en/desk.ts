@@ -59,7 +59,7 @@ export const desk = {
     // The words of the node's refusal of a new ticket.
     ticketRefusals: {
       harness: 'This team’s board does not take tasks from here.',
-      owner: 'Only the owner of the team makes a task here.',
+      owner: 'Only this team’s owner can make a task here.',
     },
   },
   recent: {

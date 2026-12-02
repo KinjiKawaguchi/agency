@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import type { OrgChart } from '../../../api/clientApi'
 import type { OrgTicketsAnswer } from '../../../api/ticketsAnswers'
 import { useI18n } from '../../../i18n'
 import { NEW_TICKET_PRIORITIES } from '../../../tickets/createTicket'
+import { useCreateTicket } from '../../../tickets/useCreateTicket'
 import { treeOf } from '../../unitModel'
 import { answerOfUnit, tasksOfUnit, teamsOfUnit } from '../../unitTasks'
 import { ProjectDetail } from './ProjectDetail'
@@ -12,10 +13,13 @@ import { TaskDetail } from './TaskDetail'
 import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
 import { useAskedTasks } from './useAskedTasks'
-import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectsMatching, shortTitle, tasksMatching, type Filters, type Task } from './taskModel'
+import { assigneesOf, creatableOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectsMatching, shortTitle, tasksMatching, type Filters, type Task } from './taskModel'
 import '../../../theme/flat.css'
 import './tasks.css'
 import '../../../i18n/areas/unitTasks'
+
+// The sheet that asks for a new task is loaded when it is first asked for: it carries the signing and the outbox of a decision.
+const NewTaskSheet = lazy(() => import('./NewTaskSheet').then((module) => ({ default: module.NewTaskSheet })))
 
 /** A detail that is open: a task or a project, by the key the tab knows it by. */
 type Opened = { kind: 'task' | 'project'; key: string }
@@ -38,6 +42,9 @@ interface ViewProps {
 export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewProps) {
   const { t, fmt } = useI18n()
   const [view, setView] = useState<'tasks' | 'projects'>('tasks')
+  // A task can be asked for only where the node lists the capability `createTicket` and a team of the unit gave a place for one.
+  const { isAvailable: canCreate } = useCreateTicket()
+  const [isAsking, setIsAsking] = useState(false)
   // The priority and the project are the screen's own; the assignee is the address's where it is given, so that a link can open the tab narrowed to one person.
   const [chosen, setChosen] = useState<Filters>(NO_FILTERS)
   const filters = useMemo((): Filters => (onAssignee === undefined ? chosen : { ...chosen, assignee: assignee ?? 'all' }), [chosen, assignee, onAssignee])
@@ -82,6 +89,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
   const shownTasks = useMemo(() => tasksMatching([...tasks, ...provisional], filters), [tasks, provisional, filters])
   const shownProjects = useMemo(() => projectsMatching(projects, filters), [projects, filters])
   const missing = unitTasks.unavailable
+  const creatable = useMemo(() => creatableOf(unitTasks.teams), [unitTasks.teams])
   // The assignee a link names is a choice even when none of the tasks has them (a person who holds nothing here): the list then says nothing matches, and the way out.
   const assigneeChoices = useMemo(() => {
     const names = assigneesOf(view === 'tasks' ? tasks.map(({ ticket }) => ticket) : projects.map(({ epic }) => epic))
@@ -145,6 +153,11 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
                 view={view}
               />
               <div className="ut-tools-end">
+                {canCreate && creatable.length > 0 ? (
+                  <button type="button" className="btn primary" onClick={() => setIsAsking(true)}>
+                    {t.unitTasks.newTask.open}
+                  </button>
+                ) : null}
               {view === 'tasks' ? (
                 <div className="ut-layout">
                   <div className="ut-segment" role="group" aria-label={t.unitTasks.view.label}>
@@ -204,6 +217,9 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
           onClose={back}
         />
       )}
+      <Suspense fallback={null}>
+        {isAsking ? <NewTaskSheet creatable={creatable} org={answer.org} teamName={label} onClose={() => setIsAsking(false)} /> : null}
+      </Suspense>
     </div>
   )
 }

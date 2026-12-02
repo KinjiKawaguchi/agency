@@ -8,7 +8,6 @@ import { loadOutbox, saveOutbox } from '../../../outbox/storage'
 import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '../../../test/testDevice'
 import { createTicketAnswer } from '../../../tickets/createTicket'
 import { readTickets, type OrgTicketsAnswer } from '../../../api/ticketsAnswers'
-import NewTaskAction from './NewTaskAction'
 import { TabProviders } from './TabProviders'
 import { TasksView } from './TasksView'
 
@@ -21,7 +20,7 @@ const section = (name: string) => screen.getByRole('region', { name })
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-/** The action in the head of the unit's page and the tasks below it, on a node that gives `given` as the owner's tickets and takes the tasks asked for when `options` says so. */
+/** The tab's view with the button in its tool row, on a node that gives `given` as the owner's tickets and takes the tasks asked for when `options` says so. */
 function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer, locale: 'en' | 'ja' = 'en', _events: readonly unknown[] = [], options: Parameters<typeof createTestNode>[0] = {}, holdDecisions = false, keepStorage = false, refuseWith: number | undefined = undefined) {
   if (!keepStorage) window.localStorage.clear()
   const node = createTestNode({ moreOrgs: false, tickets: true, ...options })
@@ -36,7 +35,6 @@ function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer,
     node,
     ...render(
       <TabProviders client={client} locale={locale}>
-        <NewTaskAction org="acme" chart={chart} unit={unitId} />
         <TasksView chart={chart} unit={unitId} answer={given} />
       </TabProviders>,
     ),
@@ -52,29 +50,6 @@ describe('a new task', () => {
   it('is asked for by a button, only where the node lists the capability and a team gave a place for it', async () => {
     show(oneTeam, 'top', answer, 'en', [], { createTicket: true })
     expect(await screen.findByRole('button', { name: 'New task' })).toBeInTheDocument()
-  })
-
-  it('is not asked for where the owner’s tickets are not read: a node that does not list the capability `tickets`', async () => {
-    show(oneTeam, 'top', answer, 'en', [], { createTicket: true, tickets: false })
-    expect(await screen.findByRole('group', { name: 'Tasks or projects' })).toBeInTheDocument()
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
-  })
-
-  it('is not asked for in an org that is not one the viewer reads', async () => {
-    window.localStorage.clear()
-    const node = createTestNode({ moreOrgs: false, tickets: true, createTicket: true })
-    // The node would give tickets for any org asked about here, so only the viewer's orgs keep the action from being offered.
-    const client = createApiClient(async (request) => (/^\/api\/orgs\/[^/]+\/tickets$/.test(new URL(request.url).pathname) ? json(sample) : node.handle(request)))
-    render(
-      <TabProviders client={client}>
-        <NewTaskAction org="elsewhere" chart={oneTeam} unit="top" />
-        <p>shown</p>
-      </TabProviders>,
-    )
-    await screen.findByText('shown')
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
   })
 
   it('is asked for only for the teams of the unit that is open: a unit with no team of its own, or beside the one that has a place, has none', async () => {
@@ -217,7 +192,6 @@ describe('a new task', () => {
     })
     render(
       <TabProviders client={client}>
-        <NewTaskAction org="acme" chart={oneTeam} unit="top" />
         <TasksView chart={oneTeam} unit="top" answer={answer} />
       </TabProviders>,
     )
@@ -266,6 +240,16 @@ describe('a new task', () => {
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
     expect(node.envelopes()[0]?.body).toMatchObject({ target: 'app#10', payload: { text: 'Write the changelog' } })
     expect('choice' in (node.envelopes()[0]?.body.payload ?? {})).toBe(false)
+  })
+
+  it('offers only the teams of the unit that is open, though the answer has places of other teams of the org', async () => {
+    const user = userEvent.setup()
+    const chart = chartOf(unit('top'), unit('app', 'top', true), unit('site', 'top', true))
+    const other = structuredClone(answer.teams[0]) as unknown as OrgTicketsAnswer['teams'][number]
+    const two = { ...answer, teams: [answer.teams[0] as OrgTicketsAnswer['teams'][number], { ...other, team: 'site', createWith: 'site', epics: [], withoutEpic: [] }] }
+    show(chart, 'app', two, 'en', [], { createTicket: true })
+    const sheet = within(await open(user))
+    expect(sheet.queryByLabelText('Team')).not.toBeInTheDocument()
   })
 
   it('asks for the team first where the unit has two, and offers the projects of the team that is chosen', async () => {

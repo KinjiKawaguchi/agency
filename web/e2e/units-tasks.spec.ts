@@ -43,6 +43,8 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(list.getByText('Ask for a passkey on the sign-in page')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await page.screenshot({ path: `${DIRECTORY}/unit-tasks-list-${theme}-${width.name}.png`, animations: 'disabled' })
+      await expect(list.locator('.ut-tools-end').getByRole('button', { name: '新しいタスク' })).toBeVisible()
+      await list.locator('.ut-tools').screenshot({ path: `${DIRECTORY}/unit-tasks-new-task-button-list-${theme}-${width.name}.png`, animations: 'disabled' })
 
       await page.getByRole('button', { name: '新しいタスク' }).click()
       const sheet = page.getByRole('dialog', { name: '新しいタスク' })
@@ -71,6 +73,8 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(list.getByRole('group', { name: 'タスクのボード' })).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await page.screenshot({ path: `${DIRECTORY}/unit-tasks-board-${theme}-${width.name}.png`, animations: 'disabled' })
+      await expect(list.locator('.ut-tools-end').getByRole('button', { name: '新しいタスク' })).toBeVisible()
+      await list.locator('.ut-tools').screenshot({ path: `${DIRECTORY}/unit-tasks-new-task-button-board-${theme}-${width.name}.png`, animations: 'disabled' })
 
       await list.getByRole('button', { name: /app#13/ }).click()
       await expect(list.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeVisible()

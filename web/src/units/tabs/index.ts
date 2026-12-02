@@ -19,12 +19,6 @@ export type TabViews = Partial<Record<UnitTab, LazyExoticComponent<ComponentType
  * The view of each tab, one entry per slice of the org screen, each loaded with the tab it is for (`lazy(() => import('./state/StateTab'))`), in a directory of
  * its own beside this file. A tab with no entry is an empty frame.
  */
-/**
- * The actions in the head of a unit's page, to the right of the tabs, each an icon button that sees for itself whether it is offered (it draws nothing where it is not), in
- * the order they stand. Each is loaded with the page, apart from the first script.
- */
-export const UNIT_ACTIONS: readonly LazyExoticComponent<ComponentType<TabProps>>[] = [lazy(() => import('./tasks/NewTaskAction'))]
-
 export const TAB_VIEWS: TabViews = {
   state: lazy(() => import('./state/StateTab')),
   tasks: lazy(() => import('./tasks/TasksTab')),

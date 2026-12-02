@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { lazy } from 'react'
 import { TAB_VIEWS } from './tabs'
@@ -86,15 +86,5 @@ describe('the page of a unit', () => {
     } finally {
       delete TAB_VIEWS.tasks
     }
-  })
-
-  it('has the action 「新しいタスク」 at the right end of the tabs for the unit whose page it is, and not for a unit with no team', async () => {
-    renderApp({ path: '/org/acme/app', node: createTestNode({ chart: 'sample', tickets: true, createTicket: true }), enrolled: true })
-    expect(await screen.findByRole('button', { name: 'New task' })).toBeInTheDocument()
-    cleanup()
-    renderApp({ path: '/org/acme/studio', node: createTestNode({ chart: 'sample', tickets: true, createTicket: true }), enrolled: true })
-    await screen.findByRole('navigation', { name: /Pages of/ })
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
   })
 })

@@ -2,7 +2,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { Suspense } from 'react'
 import type { OrgChart } from '../api/clientApi'
 import { useI18n } from '../i18n'
-import { TAB_VIEWS, UNIT_ACTIONS } from './tabs'
+import { TAB_VIEWS } from './tabs'
 import { UNIT_TABS, type UnitTab } from './unitTabs'
 import './units.css'
 import '../i18n/areas/orgUnits'
@@ -46,22 +46,13 @@ export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
         <h2>{shown.label}</h2>
         {head === undefined ? null : <p className="muted">{text.head(head.label)}</p>}
       </header>
-      <div className="unit-tabrow">
-        <nav className="unit-tabs" aria-label={text.tabsLabel(shown.label)}>
-          {UNIT_TABS.map((one) => (
-            <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
-              {text.tabs[one]}
-            </Link>
-          ))}
-        </nav>
-        <div className="unit-actions">
-          <Suspense fallback={null}>
-            {UNIT_ACTIONS.map((Action, index) => (
-              <Action key={index} org={org} chart={chart} unit={unit} />
-            ))}
-          </Suspense>
-        </div>
-      </div>
+      <nav className="unit-tabs" aria-label={text.tabsLabel(shown.label)}>
+        {UNIT_TABS.map((one) => (
+          <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
+            {text.tabs[one]}
+          </Link>
+        ))}
+      </nav>
       <div className="unit-frame" role="region" aria-label={text.tabs[tab]}>
         {View === undefined ? null : (
           <Suspense fallback={null}>
