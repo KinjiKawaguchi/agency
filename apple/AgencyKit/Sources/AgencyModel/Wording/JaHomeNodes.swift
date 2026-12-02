@@ -25,10 +25,14 @@ extension Ja {
         public static let forgetAnyway = "それでも忘れる"
         public static let forgetDiscardConfirm = "決定を破棄して忘れる"
         public static let forgetAnywayDiscard = "決定を破棄して、それでも忘れる"
+        public static let forgetDiscardMessagesConfirm = "メッセージを破棄して忘れる"
+        public static let forgetAnywayDiscardMessages = "メッセージを破棄して、それでも忘れる"
+        public static let forgetDiscardAllConfirm = "破棄して忘れる"
+        public static let forgetAnywayDiscardAll = "破棄して、それでも忘れる"
 
         /// What forgetting does to the decisions kept for the node, in the words of the Android confirmation (agency#1492) with this app's name for the act, 忘れる.
         /// It says what the node has not confirmed, never that a decision did not arrive, and that decisions the node already has cannot be recalled.
-        public static func forgetKept(_ kept: KeptForForget, host: String) -> String? {
+        public static func forgetKeptDecisions(_ kept: KeptCount, host: String) -> String? {
             switch kept {
             case .none: nil
             case .waiting(let count):
@@ -38,7 +42,25 @@ extension Ja {
             }
         }
 
-        /// The message of the confirmation: what is said of the kept decisions first, then what else goes.
+        /// What forgetting does to the messages to agents kept for the node. The same as for decisions, without the sentence about what the node already has: nothing on the
+        /// node's side says that a message it took cannot be recalled, so nothing is claimed of one it took.
+        public static func forgetKeptMessages(_ kept: KeptCount, host: String) -> String? {
+            switch kept {
+            case .none: nil
+            case .waiting(let count):
+                "エージェントへのメッセージが \(JaFormat.integer(count)) 件、ホームノードが受け取ったことを確認できていません。\(host) を忘れると、このアプリに残したメッセージを破棄し、これ以上送りません。"
+            case .unreadable:
+                "このアプリに残したエージェントへのメッセージの数を確認できませんでした。\(host) を忘れると、残したメッセージを破棄し、これ以上送りません。"
+            }
+        }
+
+        /// What is said of what is kept: the decisions, then the messages, a blank line between them.
+        public static func forgetKept(_ kept: KeptForForget, host: String) -> String? {
+            let sentences = [forgetKeptDecisions(kept.decisions, host: host), forgetKeptMessages(kept.messages, host: host)].compactMap { $0 }
+            return sentences.isEmpty ? nil : sentences.joined(separator: "\n\n")
+        }
+
+        /// The message of the confirmation: what is said of what is kept first, then what else goes.
         public static func forgetMessage(_ host: String, kept: KeptForForget) -> String {
             [forgetKept(kept, host: host), forgetExplain(host)].compactMap { $0 }.joined(separator: "\n\n")
         }
@@ -48,11 +70,25 @@ extension Ja {
             [forgetKept(kept, host: host), stopFailed(host)].compactMap { $0 }.joined(separator: "\n\n")
         }
 
-        /// The button that forgets: it says what it discards when it discards decisions.
-        public static func forgetConfirm(kept: KeptForForget) -> String { kept.isToWarn ? forgetDiscardConfirm : forgetConfirm }
+        /// The button that forgets: it says what it discards, the decisions, the messages, or both.
+        public static func forgetConfirm(kept: KeptForForget) -> String {
+            switch (kept.decisions.isToWarn, kept.messages.isToWarn) {
+            case (false, false): forgetConfirm
+            case (true, false): forgetDiscardConfirm
+            case (false, true): forgetDiscardMessagesConfirm
+            case (true, true): forgetDiscardAllConfirm
+            }
+        }
 
         /// The button of the alert for a node that could not be told to stop.
-        public static func forgetAnyway(kept: KeptForForget) -> String { kept.isToWarn ? forgetAnywayDiscard : forgetAnyway }
+        public static func forgetAnyway(kept: KeptForForget) -> String {
+            switch (kept.decisions.isToWarn, kept.messages.isToWarn) {
+            case (false, false): forgetAnyway
+            case (true, false): forgetAnywayDiscard
+            case (false, true): forgetAnywayDiscardMessages
+            case (true, true): forgetAnywayDiscardAll
+            }
+        }
         public static let leaveAnyway = "それでも出る"
         public static let cancel = "やめる"
         public static let notificationNotOpened = "通知を開けません"
