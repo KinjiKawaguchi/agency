@@ -5,6 +5,7 @@ mod common;
 
 use agency_core::conversations::{store, ConversationRecord, MessageState, RecordEntry};
 use agency_node::mcp::{Agent, LoopbackNode, NodeCalls, Server};
+use agency_proto::agent_tools::limits::HELD_ANSWERS;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::EnvelopeId;
 use common::talk::{agent, Memory};
@@ -373,6 +374,111 @@ async fn an_agent_answers_a_message_written_to_it_and_never_one_written_to_anoth
     memory.lock().unwrap().holds_talk_replies = true;
     let (_, said) = send(&alice, "backend", "talk-reply", answer(&to_backend)).await;
     assert_eq!(said, json!({ "held": true }));
+}
+
+/// A held reply of `participant` to `message`, as the node keeps one it read back.
+fn held_reply(
+    alice: &Running,
+    n: usize,
+    participant: &str,
+    message: &EnvelopeId,
+) -> ConversationRecord {
+    ConversationRecord {
+        member: common::id("alice"),
+        participant: participant.into(),
+        at: alice.node.now_text(),
+        taken_at: alice.node.now_text(),
+        entry: RecordEntry::Held {
+            id: format!("h-{n}"),
+            in_reply_to: vec![message.clone()],
+        },
+        seq: 0,
+    }
+}
+
+async fn is_answered(alice: &Running, message: &EnvelopeId) -> Value {
+    let (_, inbox) = read(alice, &format!("{TOOLS}/backend/requests")).await;
+    let found = inbox["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["id"] == message.as_str())
+        .unwrap_or_else(|| panic!("{inbox}"))
+        .clone();
+    found["isAnswered"].clone()
+}
+
+#[tokio::test]
+async fn a_message_takes_answers_while_its_answers_were_held_up_to_the_most_held() {
+    let (alice, memory) = team().await;
+    let (message, record) = delivered(&alice, 1, "backend");
+    store(&alice.node, &id("acme"), &id("app"), vec![record.clone()]).unwrap();
+    memory.lock().unwrap().holds_talk_replies = true;
+    let answer = json!({ "inReplyTo": message.as_str(), "text": "sk-not-a-real-key" });
+    for n in 0..HELD_ANSWERS {
+        let (status, said) = send(&alice, "backend", "talk-reply", answer.clone()).await;
+        assert_eq!(
+            (status, said),
+            (StatusCode::OK, json!({ "held": true })),
+            "answer {n}"
+        );
+    }
+    let (status, said) = send(&alice, "backend", "talk-reply", answer.clone()).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{said}");
+    assert!(
+        said["error"].as_str().unwrap().contains("held answers"),
+        "{said}"
+    );
+    assert_eq!(
+        memory.lock().unwrap().talk_replies.len(),
+        HELD_ANSWERS,
+        "the node stops before the runtime, before it read the held answers back"
+    );
+
+    // What the node read back counts the same way, and shows the agent whether it may answer.
+    let (other, record) = delivered(&alice, 2, "backend");
+    let mut records = vec![record];
+    for n in 1..HELD_ANSWERS {
+        records.push(held_reply(&alice, n, "backend", &other));
+    }
+    // `store` keeps the records it is given, in place of those kept.
+    store(&alice.node, &id("acme"), &id("app"), records.clone()).unwrap();
+    assert_eq!(
+        is_answered(&alice, &other).await,
+        false,
+        "held answers are no answer"
+    );
+    records.push(held_reply(&alice, HELD_ANSWERS, "backend", &other));
+    store(&alice.node, &id("acme"), &id("app"), records).unwrap();
+    assert_eq!(is_answered(&alice, &other).await, true, "it takes no more");
+    let runs = memory.lock().unwrap().talk_replies.len();
+    let again = json!({ "inReplyTo": other.as_str(), "text": "Once more." });
+    let (status, _) = send(&alice, "backend", "talk-reply", again).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(memory.lock().unwrap().talk_replies.len(), runs);
+}
+
+#[tokio::test]
+async fn a_message_a_reply_answered_takes_no_other_answer() {
+    let (alice, memory) = team().await;
+    let (message, record) = delivered(&alice, 1, "backend");
+    let reply = ConversationRecord {
+        entry: RecordEntry::Reply {
+            id: "r-1".into(),
+            text: "Yes.".into(),
+            in_reply_to: vec![message.clone()],
+        },
+        ..held_reply(&alice, 1, "backend", &message)
+    };
+    store(&alice.node, &id("acme"), &id("app"), vec![record, reply]).unwrap();
+    assert_eq!(is_answered(&alice, &message).await, true);
+    let answer = json!({ "inReplyTo": message.as_str(), "text": "And also." });
+    let (status, said) = send(&alice, "backend", "talk-reply", answer).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{said}");
+    assert!(
+        memory.lock().unwrap().agent_calls.is_empty(),
+        "the runtime was never run"
+    );
 }
 
 #[tokio::test]

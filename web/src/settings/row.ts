@@ -2,11 +2,13 @@ import type { ComponentType } from 'react'
 import type { Messages } from '../i18n/en'
 import type { WebPushControl } from '../pwa/useWebPush'
 
-export type GroupId = 'security' | 'connections' | 'notices' | 'look'
+export type GroupId = 'security' | 'connections' | 'org' | 'notices' | 'look'
 
 /** What a row may need that more than one of the rows share: who the viewer is, and Web Push in this browser (read once). */
 export interface SettingsContext {
   isMember: boolean
+  /** The org the address names, for the rows that show one org at a time: where their choice starts. */
+  org: string | undefined
   webPush: WebPushControl
 }
 

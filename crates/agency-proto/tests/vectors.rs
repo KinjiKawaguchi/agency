@@ -38,10 +38,21 @@ fn vectors_match_testdata() {
     let signed_comment =
         Signed::sign(Kind::Envelope, comment.clone(), id("laptop"), &device_key).unwrap();
     let (moved_to_units, in_units) = org_units_vectors(&key, &org);
+    let moved_signed = org_moved_to_units(&key, &org);
+    let in_units_signed = org_in_units(&key, &moved_signed);
+    let (with_unit_budgets, unit_budget_with_plan) = unit_budget_vectors(&key, &in_units_signed);
     let prioritize = prioritize_envelope();
     let signed_prioritize = Signed::sign(
         Kind::Envelope,
         prioritize.clone(),
+        id("laptop"),
+        &device_key,
+    )
+    .unwrap();
+    let create_ticket = create_ticket_envelope();
+    let signed_create_ticket = Signed::sign(
+        Kind::Envelope,
+        create_ticket.clone(),
         id("laptop"),
         &device_key,
     )
@@ -66,6 +77,7 @@ fn vectors_match_testdata() {
         "org": { "canonical": canonical_of(&org.body).unwrap(), "signature": org.signature, "digest": org.digest() },
         "commentEnvelope": { "canonical": canonical_of(&comment).unwrap(), "signer": "laptop", "signature": signed_comment.signature },
         "prioritizeEnvelope": { "canonical": canonical_of(&prioritize).unwrap(), "signer": "laptop", "signature": signed_prioritize.signature },
+        "createTicketEnvelope": { "canonical": canonical_of(&create_ticket).unwrap(), "signer": "laptop", "signature": signed_create_ticket.signature },
         "canonical": canonical_cases(),
         "p256Device": p256_device(&canonical_of(&comment).unwrap()),
         "orgWithPlan": org_with_plan(&key, &org),
@@ -84,6 +96,8 @@ fn vectors_match_testdata() {
         "viewTag": view_tag_vector(),
         "orgMovedToUnits": moved_to_units,
         "orgInUnits": in_units,
+        "orgWithUnitBudgets": with_unit_budgets,
+        "orgUnitBudgetWithPlan": unit_budget_with_plan,
         "richOrgMovedToUnits": rich_org_moved_to_units(&key, &org),
         "orgShapeChangesRefused": refused_shape_changes(&key, &org),
         "orgMovedToUnitsWithAgents": moved_with_agents_vector(&key, &org),

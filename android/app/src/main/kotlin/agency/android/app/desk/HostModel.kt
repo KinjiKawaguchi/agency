@@ -25,15 +25,52 @@ internal class HostModel(
     private var decisionJobs: Job? = null
     private var cleanup: Job? = null
     private var retiredScopes: Set<KeyScope> = emptySet()
+    private var pendingAddress: NodeAddress? = null
+    private var retiredAdmissions: Set<String> = emptySet()
+    private var retiredHomeOutboxes: Set<String> = emptySet()
+
+    val departure by lazy {
+        DisconnectGuard(viewModelScope, ::inspectDeparture) { next ->
+            disconnect()
+            if (next != null) connect(next)
+        }
+    }
+
+    private suspend fun inspectDeparture(complete: (DisconnectSnapshot) -> Unit) {
+        val active = session ?: return complete(DisconnectSnapshot(
+            if (pendingAddress == null) emptySet() else null))
+        val host = current.value.decisions
+        val report: (Set<String>?) -> Unit = { ids ->
+            if (session !== active) throw CancellationException()
+            complete(DisconnectSnapshot(ids))
+        }
+        if (host != null) host.inspectDisconnect(report)
+        else report(decisions?.inspectDisconnect(active.scope) ?: if (decisions == null) emptySet() else null)
+    }
 
     fun connect(input: String) {
-        disconnect()
-        current.value = HostState(busy = true)
+        if (current.value.busy && !current.value.disconnecting) return
+        if (session != null || (pendingAddress != null && pendingAddress?.origin != input)) {
+            departure.request(input); return
+        }
+        openConnection(input)
+    }
+
+    /** Re-read the same credential without retiring its admission or pending decisions. */
+    fun retryCredential() {
+        if (current.value.busy || departure.state.value != null) return
+        if (session != null) refresh()
+        else pendingAddress?.let { openConnection(it.origin) }
+    }
+
+    private fun openConnection(input: String) {
+        current.value = HostState(busy = true, recoveryAddress = current.value.recoveryAddress)
         operation = viewModelScope.launch {
             try {
                 cleanup?.join()
                 removeRetiredScopes()
                 val address = NodeAddress.parse(input)
+                pendingAddress = address
                 val (node, snapshot) = withContext(io) {
                     val node = admission.open(address)
                     node to node.inbox()
@@ -44,23 +81,34 @@ internal class HostModel(
                 readEnrollment()
                 openDecisions(active, snapshot)
             } catch (error: CancellationException) { throw error }
-            catch (error: Exception) { current.value = HostState(problem = hostProblem(error)) }
+            catch (error: Exception) {
+                current.value = HostState(problem = hostProblem(error), recoveryAddress =
+                    pendingAddress?.origin?.takeIf { hostProblem(error) == HostProblem.KEPT_SIGN_IN || current.value.recoveryAddress != null })
+            }
         }
     }
 
     fun disconnect() {
+        departure.cancel()
         val oldOperation = operation
         val oldDecisions = decisionJobs
         val oldScope = session?.scope
+        val oldAddress = pendingAddress
+        pendingAddress = null
         operation?.cancel()
         operation = null
         decisionJobs?.cancel()
         decisionJobs = null
         session = null
         current.value = HostState()
-        if (oldScope != null && decisions != null) {
-            retiredScopes = retiredScopes + oldScope
+        if (oldAddress != null || (oldScope != null && decisions != null)) {
+            if (oldScope != null && decisions != null) retiredScopes = retiredScopes + oldScope
+            if (oldAddress != null) {
+                retiredAdmissions = retiredAdmissions + oldAddress.origin
+                if (oldScope == null && decisions != null) retiredHomeOutboxes = retiredHomeOutboxes + oldAddress.origin
+            }
             val previous = cleanup
+            current.value = HostState(busy = true, disconnecting = true)
             cleanup = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
                 // Finish even if the Activity goes away; no old writer may recreate the removed file.
                 withContext(NonCancellable) {
@@ -69,12 +117,21 @@ internal class HostModel(
                     oldDecisions?.join()
                     try { removeRetiredScopes() }
                     catch (error: Exception) { current.update { it.copy(problem = hostProblem(error)) } }
+                    finally { current.update { if (it.disconnecting) it.copy(busy = false, disconnecting = false) else it } }
                 }
             }
         }
     }
 
     private suspend fun removeRetiredScopes() {
+        for (origin in retiredAdmissions) {
+            withContext(io) { admission.forget(NodeAddress.parse(origin)) }
+            retiredAdmissions = retiredAdmissions - origin
+        }
+        for (origin in retiredHomeOutboxes) {
+            decisions?.forgetHome(origin)
+            retiredHomeOutboxes = retiredHomeOutboxes - origin
+        }
         for (scope in retiredScopes) {
             decisions?.forget(scope)
             retiredScopes = retiredScopes - scope
@@ -83,15 +140,15 @@ internal class HostModel(
 
     fun refresh() {
         val active = session ?: return
-        if (current.value.busy) return
+        if (current.value.busy || departure.state.value != null) return
         current.update { it.copy(busy = true, problem = null, read = InboxRead.Loading, enrollment = EnrollmentRead.Checking) }
         operation = viewModelScope.launch {
             try {
-                val snapshot = withContext(io) { active.node.inbox() }
+                val snapshot = readAdmitted(active)
                 if (snapshot.me.account.id != active.scope.account || snapshot.me.isGuest != active.guest) throw AccountChanged()
                 val org = current.value.org?.takeIf { id -> snapshot.me.orgs.any { it.id == id } }
                     ?: snapshot.me.orgs.firstOrNull()?.id
-                current.update { it.copy(busy = false, read = InboxRead.Ready(snapshot), org = org) }
+                current.update { it.copy(busy = false, read = InboxRead.Ready(snapshot), org = org, recoveryAddress = null) }
                 readEnrollment()
                 refreshDecisions(snapshot)
             } catch (error: CancellationException) { throw error }
@@ -99,14 +156,25 @@ internal class HostModel(
             catch (error: Exception) {
                 current.value.decisions?.unavailable()
                 val failure = error as? NodeFailure ?: NodeFailure(Failure.TRANSPORT)
-                current.update { it.copy(busy = false, read = InboxRead.Failed(failure), enrollment = EnrollmentRead.Unavailable) }
+                current.update { previous -> previous.copy(busy = false, read = InboxRead.Failed(failure), enrollment = EnrollmentRead.Unavailable,
+                    problem = hostProblem(error), recoveryAddress = active.scope.origin.takeIf {
+                        hostProblem(error) == HostProblem.KEPT_SIGN_IN || previous.recoveryAddress != null }) }
             }
+        }
+    }
+
+    private suspend fun readAdmitted(active: Session): InboxSnapshot = withContext(io) {
+        try { active.node.inbox() }
+        catch (failure: NodeFailure) {
+            if (failure.reason != Failure.NOT_ADMITTED) throw failure
+            admission.open(NodeAddress.parse(active.scope.origin))
+            active.node.inbox()
         }
     }
 
     fun selectOrg(org: String) {
         val snapshot = (current.value.read as? InboxRead.Ready)?.snapshot ?: return
-        if (current.value.busy || snapshot.me.orgs.none { it.id == org }) return
+        if (current.value.busy || departure.state.value != null || snapshot.me.orgs.none { it.id == org }) return
         current.update { it.copy(org = org) }
         operation = viewModelScope.launch { readEnrollment() }
     }
@@ -114,7 +182,7 @@ internal class HostModel(
     fun requestDevice(label: String) {
         val active = session ?: return
         val org = current.value.org ?: return
-        if (current.value.busy) return
+        if (current.value.busy || departure.state.value != null) return
         current.update { it.copy(busy = true, enrollment = EnrollmentRead.Checking) }
         operation = viewModelScope.launch {
             try {

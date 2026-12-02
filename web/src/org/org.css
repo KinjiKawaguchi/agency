@@ -9,7 +9,7 @@
   height: 30px;
   padding: 0 8px;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: var(--panel);
 }
 
@@ -86,11 +86,11 @@
 
 .orgchart li:last-child::before {
   border-right: 1px solid var(--line);
-  border-radius: 0 6px 0 0;
+  border-radius: 0 var(--radius-panel) 0 0;
 }
 
 .orgchart li:first-child::after {
-  border-radius: 6px 0 0 0;
+  border-radius: var(--radius-panel) 0 0 0;
 }
 
 .orgchart li:only-child::before,
@@ -121,7 +121,7 @@
   width: 136px;
   padding: 12px 8px 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-panel);
   background: var(--panel);
   text-align: center;
 }
@@ -158,7 +158,7 @@ a.oc-node:hover {
 .oc-wait {
   margin-top: 4px;
   padding: 0 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--seal-soft);
   color: var(--seal);
   font-size: 12px;
@@ -198,7 +198,7 @@ a.oc-node:hover {
 .oc-stuck {
   margin-top: 4px;
   padding: 0 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--hold);
   font-size: 12px;

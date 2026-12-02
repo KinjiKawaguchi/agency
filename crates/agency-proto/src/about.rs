@@ -221,10 +221,12 @@ capabilities! {
     AgentMessageCopies "agentMessageCopies" Feature r#"The copy of the agent messages for the org's root (agency#1373): `GET /fed/v1/teams/<org>/<team>/agent-message-copies`, the agent messages the agents of a team on this node wrote and took in the last 7 days, with their text, to a signed read by the org's root account only (see "The copy for the root" in protocol.md). The root's node reads only the nodes that list it."#;
     AgentMessages "agentMessages" Feature r#"Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations` and one conversation), and the push kind `reply` (see "Messages to agents" and "Push notifications" in protocol.md). A client offers "Talk to" and registers `reply` only toward a node that lists it; an older node refuses `reply` in `events` (400)."#;
     AgentTools "agentTools" Feature r#"An agent's tools on the node's own machine, which `agency mcp` calls over loopback: `POST /api/orgs/<org>/teams/<team>/agents/<name>/ask`, `reply` and `talk-reply`, and `GET .../requests` and `.../directory` (see "Agents' tools" in protocol.md). `agency mcp` refuses to start toward a node that does not list it."#;
+    AimChanges "aimChanges" Feature r#"The owner's app sets or takes out the aim of a project (`teams[].plan.aims`): `POST /api/orgs/<org>/teams/<team>/aims` and `POST …/aims/clear`, which the root's node holds for `agency root-sign` like a device change (see "An aim, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `orgAims`, which says that every node of the org reads aims in a version."#;
     AndroidAppLinks "androidAppLinks" Feature r#"The Android app's sign-in: `GET /.well-known/assetlinks.json` from `access.androidApp`, and the handoff's `via=link` for it (see "App sign-in" in protocol.md). It says the release knows them, not that the owner set `access.androidApp`: until then the file answers 404 and the link opens in the browser."#;
     AppliedDecisions "appliedDecisions" Feature r#"The lasting record of the decisions a team's node applied, for the node's owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints (see "The decision record" in protocol.md)."#;
     Budget "budget" Feature r#"A team's weekly budget status: `GET /api/orgs/<org>/teams/<team>/budget`."#;
     ClaimLinks "claimLinks" Feature r#"A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim` (see "Claim link" in protocol.md)."#;
+    CreateTicket "createTicket" Feature r#"A decision that creates a ticket on a team's board: the envelope kind `createTicket`, applied by the team's node for the team's owner through the runtime's `createTicket` op, which makes one ticket for each envelope id (see "Creating a ticket" in protocol.md). A client signs one only toward a node that lists it and only where a ticket has `createWith`: the home node, and for a team on another node that node, which the home node answers for the client (it gives that team's tickets without `createWith` and names the team in `createUnavailable` of the tickets answer, while the team's node was read lately without the capability). A node does not keep one for a team on a node that lacks it."#;
     DeviceCustody "deviceCustody" SignedField r#"`people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`; see "Devices" in protocol.md). The root signs a version with it only when every node of the org lists it. A device without it counts as `file`."#;
     Effort "effort" Feature r#"Where a team's tokens went, by work type: `GET /api/orgs/<org>/effort` and `GET /fed/v1/teams/<org>/<team>/effort`."#;
     FundingForecast "fundingForecast" Feature r#"The owner's forecast of where each of this node's funding sources is going: `GET /api/funding/forecast` (see "Funding forecast" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it."#;
@@ -246,9 +248,10 @@ capabilities! {
     Prioritize "prioritize" Feature r#"A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op (see "Setting a ticket's priority" in protocol.md). A client signs one only toward a node that lists it: its home node, and for a team on another node that node, which the home node answers for the client (it gives that team's tickets without `prioritizeWith` and names the team in `prioritizeUnavailable` of the tickets answer, while the team's node was read lately without the capability). A node does not keep one for a team on a node that lacks it."#;
     PushDevice "pushDevice" Feature r#"`device` in a push registration (an APNs token or a Web Push subscription), and a registration dropped with the device it names."#;
     ReadAudience "readAudience" Feature r#"A signed read that names the node it is made for: the `x-agency-audience` header and the `agency/v2/read` signed text (see "Signed reads" in protocol.md)."#;
-    RichRequests "richRequests" Feature r#"`explanation` on a request: a summary, the background and typed parts that the apps draw (see "Rich requests" in protocol.md). The node keeps and serves it with the team's view; a client that does not list it shows `context`, which holds the same content as plain text."#;
+    RichRequests "richRequests" Feature r#"`explanation` on a request: a summary, the background and typed parts that the apps draw (see "Rich requests" in protocol.md). The node keeps and serves it with the team's view; a client that does not list it shows `context`, which holds the same content as plain text. A part type added later, such as `mock`, needs no capability of its own: a node or an app that does not know it leaves the part out and keeps the rest, and its words are in `context`."#;
     TeamNodeNotices "teamNodeNotices" Feature r#"The push kind `teamNode`: a team's node that has not answered the owner's node for 24 hours, and the same node answering again (see "Push notifications" in protocol.md). A client registers `teamNode` in `events` only toward a node that lists it; an older node refuses it in `events` (400)."#;
     Tickets "tickets" Feature r#"A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it."#;
+    UnitBudgets "unitBudgets" SignedField r#"`units[].weeklyBudgetUsd`: the weekly budget of a unit that has no plan, in an org written in units (see "Org definition" in protocol.md), and how this week stands against the budgets of the units: `GET /api/orgs/<org>/budget`. The root's node sets one only when every node of the org lists it."#;
     UnitKeys "unitKeys" SignedField r#"A unit's own key: `root.delegations` (a unit, the account of the person who holds its key, the key, and quotas of units and agents) and `root.sequencer`, the key the root's node marks a unit-signed version with; the version a unit's key signs for the changes below its unit (`unit` and `sequence` beside its signature), see "A unit's own key" in protocol.md. The root's node sets a delegation or the sequencer key only when every node of the org lists it."#;
     UnitShape "unitShape" SignedField r#"The org definition written in units: `shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind` and `seats[].unit`, and the version that moves an org to it (see "Org definition" in protocol.md)."#;
     ViewUnchanged "viewUnchanged" Feature r#"A team's view read with a tag: the answer's `ETag`, and `304` with no body for a read whose `If-None-Match` is the tag of the answer (see "TeamView" in protocol.md). A reader sends the tag only to a node that lists it."#;
@@ -269,6 +272,12 @@ impl Capability {
         let mut used = BTreeSet::new();
         if definition.is_in_units() {
             used.insert(Capability::UnitShape);
+        }
+        if definition
+            .units()
+            .any(|unit| unit.weekly_budget_usd.is_some())
+        {
+            used.insert(Capability::UnitBudgets);
         }
         for plan in plans {
             used.insert(Capability::OrgPlan);
@@ -400,6 +409,7 @@ mod tests {
         ("units[].head", Capability::UnitShape),
         ("units[].team", Capability::UnitShape),
         ("units[].team.node", Capability::UnitShape),
+        ("units[].weeklyBudgetUsd", Capability::UnitBudgets),
         ("units[].plan", Capability::UnitShape),
         ("units[].plan.aims", Capability::UnitShape),
         ("units[].plan.aims[].epic", Capability::UnitShape),

@@ -9,7 +9,9 @@ pub use addressing::{
     addressed_party, answerer_view, answerers, is_addressed_to, mine, remote_addressed_party,
     viewer_name, waiting_on_viewer, Reader,
 };
-pub use parties::{agent_parties, known_parties};
+pub use parties::{
+    agent_parties, known_parties, known_person_parties, person_parties, unshared, unshared_persons,
+};
 pub(crate) use refresh::reads_teams;
 pub use refresh::{refresh, refresh_now, waiting_lines, READS_AT_ONCE};
 pub use replica::Replica;

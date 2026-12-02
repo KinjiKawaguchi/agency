@@ -49,13 +49,28 @@ final class HomeNodeStore {
         badges?.record(count, for: book.nodeID(of: node))
     }
 
+    /// What forgetting `node` would discard of what is kept for its host, read now: none when what is kept for the host stays (the node is not one the owner added,
+    /// or another node on this device has the host). Counting moves no file aside.
+    func kept(forgetting node: HomeNodeURL) -> KeptForForget {
+        var next = book
+        guard next.forget(node) else { return .none }
+        return KeptForForget(
+            decisions: KeptCount(reading: { try FileOutboxStorage(host: node.host).readWithoutMoving() }),
+            messages: KeptCount(reading: { try FileMessageOutboxStorage(host: node.host).readWithoutMoving() })
+        )
+    }
+
     /// Takes a node the owner added off the list, and everything this device kept for its host when no other node on the
     /// device has that host (the sign-in, key, drafts and choices are kept by host alone). The current node is never forgotten.
-    func forget(_ node: HomeNodeURL) {
+    /// Only when what is kept is still what the owner was told; `false` means nothing was deleted.
+    @discardableResult
+    func forget(_ node: HomeNodeURL, confirmed: KeptForForget) -> Bool {
+        guard kept(forgetting: node) == confirmed else { return false }
         var next = book
         let mayRemoveSecrets = next.forget(node)
         keep(next)
         if mayRemoveSecrets { HomeNodeSecrets.forget(host: node.host) }
+        return true
     }
 
     private func change(_ edit: (inout HomeNodeBook) -> Void) {

@@ -1,6 +1,3 @@
-import { useMembersAccess } from '../members/useMembersAccess'
-import { useHistoryAccess } from '../history/useHistoryAccess'
-import { useTalkAccess } from '../talk/useTalkAccess'
 import { useTicketsAccess } from '../tickets/useTicketsAccess'
 import { useOutcomesAccess } from '../outcomes/useOutcomesAccess'
 import { Link, useRouterState } from '@tanstack/react-router'
@@ -20,51 +17,57 @@ import { useTheme } from '../theme/useTheme'
 import type { Messages } from '../i18n/en'
 import './shell.css'
 
-type PagePath = '/desk' | '/overview' | '/org' | '/tickets' | '/talk' | '/members' | '/history' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/settings'
+type PagePath = '/desk' | '/overview' | '/org' | '/tickets' | '/talk' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/settings'
 
 interface Group {
-  key: 'desk' | 'overview' | 'organization' | 'results' | 'devices'
+  key: 'desk' | 'talk' | 'organization' | 'settings'
   /** The pages of the group, the one a click on the group opens first. */
   pages: ReadonlyArray<{ to: PagePath; label: (t: Messages) => string }>
   label: (t: Messages) => string
 }
 
-/** The main menu has one entry per group, so a phone shows four; a group of several pages lists them in a menu of its own. */
-const DESK: Group = { key: 'desk', label: (t) => t.nav.desk, pages: [{ to: '/desk', label: (t) => t.nav.desk }, { to: '/talk', label: (t) => t.nav.talk }] }
+/**
+ * The main menu has four entries, in this order: the inbox, talk, the organization and settings. An entry is always there, also when the node cannot serve its
+ * screen, which then says why. The pages that have no entry of their own yet (the older screens, until the unit page takes each one as a tab) are listed
+ * in the menu of the organization.
+ */
+const DESK: Group = { key: 'desk', label: (t) => t.nav.desk, pages: [{ to: '/desk', label: (t) => t.nav.desk }] }
+const TALK: Group = { key: 'talk', label: (t) => t.nav.talk, pages: [{ to: '/talk', label: (t) => t.nav.talk }] }
+const SETTINGS: Group = { key: 'settings', label: (t) => t.nav.settings, pages: [{ to: '/settings', label: (t) => t.nav.settings }] }
 
-/** A member the node hosts has two entries: their decisions, and their devices. (Talk is in the decisions' group, and the node never offers it to them.) */
-const GUEST_GROUPS: readonly Group[] = [DESK, { key: 'devices', label: (t) => t.nav.settings, pages: [{ to: '/settings', label: (t) => t.nav.settings }] }]
+/** A member the node hosts has two entries: their decisions, and their settings (the node never offers them talk). */
+const GUEST_GROUPS: readonly Group[] = [DESK, SETTINGS]
 
 const GROUPS: readonly Group[] = [
   DESK,
-  { key: 'overview', label: (t) => t.nav.overview, pages: [{ to: '/overview', label: (t) => t.nav.overview }] },
+  TALK,
   {
     key: 'organization',
     label: (t) => t.nav.organization,
     pages: [
       { to: '/org', label: (t) => t.nav.org },
       { to: '/tickets', label: (t) => t.nav.tickets },
-      { to: '/members', label: (t) => t.nav.members },
-      { to: '/history', label: (t) => t.nav.history },
       { to: '/people', label: (t) => t.nav.people },
-    ],
-  },
-  {
-    key: 'results',
-    label: (t) => t.nav.results,
-    pages: [
+      { to: '/overview', label: (t) => t.nav.overview },
       { to: '/costs', label: (t) => t.nav.costs },
       { to: '/evaluation', label: (t) => t.nav.evaluation },
       { to: '/live', label: (t) => t.nav.live },
       { to: '/outcomes', label: (t) => t.nav.outcomes },
     ],
   },
+  SETTINGS,
 ]
 
 /** The tab's count: a pill that is a placeholder while the teams are read, the number when it is known and above 0, and nothing for a 0 or for a count that cannot be known. */
 function WaitingCount({ waiting }: { waiting: Waiting }) {
   if (waiting.status === 'loading') return <span className="nav-count skeleton-count" aria-hidden="true" />
   return waiting.status === 'known' && waiting.count > 0 ? <span className="nav-count">{waiting.count}</span> : null
+}
+
+/** The settings entry's count: the browsers and apps waiting for this one to approve them, a placeholder while they are read, nothing for none. */
+function ApprovalCount({ isReading, count }: { isReading: boolean; count: number }) {
+  if (isReading) return <span className="nav-count approvals skeleton-count" aria-hidden="true" />
+  return count > 0 ? <span className="nav-count approvals" aria-hidden="true">{count}</span> : null
 }
 
 const isOn = (path: string, to: PagePath): boolean => path === to || path.startsWith(`${to}/`)
@@ -87,17 +90,11 @@ export function AppBar() {
   const nodeName = listed.length === 0 || isNativeApp() ? undefined : (nodes.self ?? window.location.host)
   const path = useRouterState({ select: (state) => state.location.pathname })
   const outcomes = useOutcomesAccess()
-  const members = useMembersAccess()
-  const history = useHistoryAccess()
   const tickets = useTicketsAccess()
-  const talk = useTalkAccess()
   // An owner's page is in the menu only once the owner's read has answered: no entry while it is read, and none for anyone else.
   const isShown = (page: PagePath): boolean => {
     if (page === '/outcomes') return outcomes.status === 'available'
-    if (page === '/members') return members.status === 'available'
-    if (page === '/history') return history.status === 'available'
     if (page === '/tickets') return tickets.status === 'available'
-    if (page === '/talk') return talk.status === 'available'
     return true
   }
   const pagesOf = (group: Group): Group['pages'] => group.pages.filter((page) => isShown(page.to /* shown-ok(route): a path */))
@@ -119,17 +116,24 @@ export function AppBar() {
         {nodeName === undefined ? null : <Link className="node-chip" to="/settings" search={{ item: 'node' }} title={t.devices.homeNodeTitle}>{nodeName}</Link>}
         <nav className="mainnav" aria-label={t.nav.label}>
           {groups.map((group) => (
-            <Link key={group.key} to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'} aria-current={group === current ? 'page' : undefined}>
+            <Link
+              key={group.key}
+              to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'}
+              aria-current={group === current ? 'page' : undefined}
+              aria-label={group.key === 'settings' && approvals > 0 ? `${t.nav.settings}, ${t.notices.devicesMark(approvals)}` : undefined}
+            >
               {group.label(t)}
               {group.key === 'desk' ? <WaitingCount waiting={waiting} /> : null}
+              {group.key === 'settings' ? <ApprovalCount isReading={isReadingApprovals} count={approvals} /> : null}
             </Link>
           ))}
         </nav>
         <div className="appbar-right">
-          <Link className="me-link" to="/settings" aria-label={approvals > 0 ? `${t.nav.settings}, ${t.notices.devicesMark(approvals)}` : t.nav.settings} title={t.nav.settings}>
-            {me === undefined ? t.nav.settings : <Face label={me.account.label} kind="human" size="sm" />}
-            {isReadingApprovals ? <span className="me-count skeleton-count" aria-hidden="true" /> : approvals > 0 ? <span className="me-count" aria-hidden="true">{approvals}</span> : null}
-          </Link>
+          {me === undefined ? null : (
+            <span className="me-face" title={me.account.label} aria-hidden="true">
+              <Face label={me.account.label} kind="human" size="sm" />
+            </span>
+          )}
         </div>
         {current === undefined || pagesOf(current).length < 2 ? null : (
           <nav className="subnav" aria-label={t.nav.section(current.label(t))}>

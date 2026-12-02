@@ -20,14 +20,20 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun HostScreen(model: HostModel) {
     val state by model.state.collectAsState()
+    val departure by model.departure.state.collectAsState()
+    BackHandler(enabled = state.address == null && state.busy && !state.disconnecting) { model.departure.request() }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
-        if (state.address == null) SetupScreen(state.busy, state.problem, model::connect)
-        else ConnectedDesk(state, model)
+        if (state.address == null) SetupScreen(state.busy, state.problem, model::connect,
+            recovery = if (state.recoveryAddress != null || state.disconnecting) {
+                { CredentialRecovery(state, model, departure == null) }
+            } else null)
+        else ConnectedDesk(state, model, departure == null)
+        departure?.let { DisconnectDialog(it, model.departure::confirm, model.departure::cancel) }
     }
 }
 
 @Composable
-private fun ConnectedDesk(state: HostState, model: HostModel) {
+private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boolean) {
     val snapshot = (state.read as? InboxRead.Ready)?.snapshot
     val words = InboxWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val entry = snapshot?.entries(words)?.firstOrNull { it.key == state.selected }
@@ -44,15 +50,16 @@ private fun ConnectedDesk(state: HostState, model: HostModel) {
     }
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = model::disconnect) { Text(stringResource(R.string.change_node)) }
-            TextButton(onClick = model::refresh, enabled = !state.busy) { Text(stringResource(R.string.read_again)) }
+            TextButton(onClick = { model.departure.request() }, enabled = interactive) { Text(stringResource(R.string.change_node)) }
+            TextButton(onClick = model::refresh, enabled = !state.busy && interactive) { Text(stringResource(R.string.read_again)) }
         }
-        if (snapshot != null) PairingCard(state.enrollment, snapshot.me.orgs, state.org, state.busy,
+        if (snapshot != null) PairingCard(state.enrollment, snapshot.me.orgs, state.org, state.busy || !interactive,
             model::selectOrg, model::requestDevice, model::refresh)
-        state.problem?.let { ProblemText(it) }
+        if (state.recoveryAddress != null) CredentialRecovery(state, model, interactive)
+        else state.problem?.let { ProblemText(it) }
         if (decisions != null) {
             DecisionInboxScreen(decisions.session, DecisionInboxRead(decisions.session.state.scope, state.read),
-                ready = !state.busy, onRetry = model::refresh, onRootChange = model::open,
+                ready = !state.busy && interactive, onRetry = model::refresh, onRootChange = model::open,
                 modifier = Modifier.weight(1f), canSign = { it.org in decisions.readyOrgs },
                 extraSelection = rootSelection, onRequestOpen = model::back)
         } else InboxLayoutScreen(hasSelection = entry != null, modifier = Modifier.weight(1f), list = { layout ->
@@ -71,6 +78,7 @@ internal fun ProblemText(problem: HostProblem) {
     val message = when (problem) {
         HostProblem.ADDRESS -> R.string.problem_address
         HostProblem.SIGN_IN -> R.string.problem_sign_in
+        HostProblem.KEPT_SIGN_IN -> R.string.problem_kept_sign_in
         HostProblem.CONNECTION -> R.string.problem_connection
         HostProblem.UPDATE_APP -> R.string.problem_update_app
         HostProblem.UPDATE_NODE -> R.string.problem_update_node

@@ -25,7 +25,7 @@ class DecisionRetentionTest {
     private val dispatcher = StandardTestDispatcher()
     private val fixture = OutboxFixture()
     private val directory get() = File(temporary.root, "decisions")
-    private val file get() = File(directory, fixture.scope.alias + ".json")
+    private val file get() = File(directory, outboxFileName(fixture.scope))
     private val store get() = FileDecisionStore(directory, clock = fixture.clock, syncDirectory = {})
     private val keys = FakeKeys().apply { existing = PairingIdentity(fixture.publicKey, "local-id", "pairing-code") }
     private val node = FakeNode().apply {
@@ -45,6 +45,38 @@ class DecisionRetentionTest {
         model.disconnect()
         dispatcher.scheduler.advanceUntilIdle()
         Dispatchers.resetMain()
+    }
+
+    @Test fun deliberateChangeRequiresConsentAndCancelKeepsTheFileAndConnection() = runTest(dispatcher) {
+        model.connect(fixture.scope.origin); advanceUntilIdle()
+        model.departure.request(); advanceUntilIdle()
+        assertEquals(1, (model.departure.state.value as DisconnectPrompt.Confirm).snapshot.count)
+        assertTrue(file.exists()); assertEquals(fixture.scope.origin, model.state.value.address)
+        model.departure.cancel(); advanceUntilIdle()
+        assertTrue(file.exists()); assertEquals(fixture.scope.origin, model.state.value.address)
+        model.departure.request(); advanceUntilIdle()
+        model.departure.confirm(); advanceUntilIdle()
+        assertFalse(file.exists()); assertNull(model.state.value.address)
+    }
+
+    @Test fun directConnectAlsoAsksBeforeDeletingTheCurrentScopesDecisions() = runTest(dispatcher) {
+        model.connect(fixture.scope.origin); advanceUntilIdle()
+        model.connect("http://127.0.0.1:4701"); advanceUntilIdle()
+        assertEquals(fixture.scope.origin, model.state.value.address)
+        assertTrue(file.exists())
+        model.departure.confirm(); advanceUntilIdle()
+        assertFalse(file.exists())
+        assertEquals("http://127.0.0.1:4701", model.state.value.address)
+    }
+
+    @Test fun unreadableStoreWarnsAndExplicitConfirmationCanRemoveItsFile() = runTest(dispatcher) {
+        file.writeText("invalid")
+        model.connect(fixture.scope.origin); advanceUntilIdle()
+        model.departure.request(); advanceUntilIdle()
+        assertNull((model.departure.state.value as DisconnectPrompt.Confirm).snapshot.count)
+        assertTrue(file.exists())
+        model.departure.confirm(); advanceUntilIdle()
+        assertFalse(file.exists()); assertNull(model.state.value.address)
     }
 
     @Test fun explicitDisconnectDeletesTheScopeFileAndReconnectCannotRestoreIt() = runTest(dispatcher) {
@@ -130,7 +162,7 @@ class DecisionRetentionTest {
     @Test fun removalPreservesOtherScopesAndWorksEvenWhenTheOldFileIsCorrupt() {
         val other = fixture.scope.copy(account = "bob")
         store.write(other, listOf(fixture.kept.copy(account = "bob")))
-        val otherFile = File(directory, other.alias + ".json")
+        val otherFile = File(directory, outboxFileName(other))
         val contents = otherFile.readText()
         file.writeText("invalid JSON")
         store.remove(fixture.scope)

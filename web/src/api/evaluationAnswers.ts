@@ -6,13 +6,7 @@ import { EFFORT_TYPES, PULL_REQUEST_TYPES } from './evaluationApi'
 import type { TokenCounts } from './clientApi'
 import type { DayEffort, DayEvaluation, Effort, EffortType, Evaluation, EvaluationSummary, MergedCounts, NewFeatureSummary, OrgWithoutTeam, ParticipantEvaluation, RepositoryEvaluation, TeamEffort, TeamEvaluation, TeamUnavailable, WithoutTeamRepository } from './evaluationApi'
 
-/** The answer is not what the route promises. The client turns it into a 503, "could not answer", shown in place. */
-export class MalformedAnswer extends Error {
-  constructor(what: string) {
-    super(`The node’s answer has a bad ${what}.`)
-    this.name = 'MalformedAnswer'
-  }
-}
+import { MalformedAnswer } from './malformedAnswer'
 
 type Raw = Record<string, unknown>
 

@@ -14,13 +14,14 @@ import agency.android.inbox.*
 import agency.android.inbox.item.ItemDraft
 
 internal enum class HostProblem {
-    ADDRESS, SIGN_IN, CONNECTION, UPDATE_APP, UPDATE_NODE, HARDWARE, ENROLLMENT, ACCOUNT_CHANGED, LABEL, SAVED_DECISIONS, DECISION_NOT_KEPT,
+    ADDRESS, SIGN_IN, KEPT_SIGN_IN, CONNECTION, UPDATE_APP, UPDATE_NODE, HARDWARE, ENROLLMENT, ACCOUNT_CHANGED, LABEL, SAVED_DECISIONS, DECISION_NOT_KEPT,
 }
 
 internal fun hostProblem(error: Exception): HostProblem = when (error) {
     is DecisionNotKept -> HostProblem.DECISION_NOT_KEPT
     is OutboxUnavailable -> HostProblem.SAVED_DECISIONS
     is AdmissionUnavailable -> HostProblem.SIGN_IN
+    is agency.android.app.admission.credentials.CredentialUnavailable -> HostProblem.KEPT_SIGN_IN
     is DecisionSigningUnavailable -> HostProblem.HARDWARE
     is KeyUnavailable -> HostProblem.HARDWARE
     is AccountChanged -> HostProblem.ACCOUNT_CHANGED
@@ -50,4 +51,5 @@ internal data class HostState(
     val list: InboxListState = InboxListState(), val selected: String? = null,
     val drafts: Map<RequestKey, ItemDraft> = emptyMap(),
     val decisions: HostDecisions? = null,
+    val recoveryAddress: String? = null, val disconnecting: Boolean = false,
 )

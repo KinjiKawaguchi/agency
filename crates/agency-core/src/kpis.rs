@@ -5,7 +5,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::amend;
 use agency_proto::org::{SignedOrg, TeamPlan};
-use agency_proto::outcome::{Aim, GoodWhen, Kpi, KpiUnit};
+use agency_proto::outcome::{Aim, GoodWhen, Kpi, KpiUnit, MAX_AIMS};
 use agency_proto::{Id, OrgDefinition};
 
 /// What to change in a KPI. `None` leaves a field as it is.
@@ -118,42 +118,77 @@ fn edit_plan<T>(
     Ok(done)
 }
 
-/// States that a team's plan aims `epic` (an item reference) at a KPI of the org.
-pub fn aim(node: &Node, org: &Id, team: &Id, epic: String, kpi: &Id) -> Result<SignedOrg> {
-    amend(node, org, |body| {
-        if !body.kpis.iter().any(|one| &one.id == kpi) {
-            return Err(not_found("KPI", kpi, &body.org));
+/// States that a team's plan aims `epic` (an item reference) at a KPI of the org. With `replaces`, the aim of `epic`
+/// at that KPI is taken out in the same change, so a project's aim moves from one KPI to another in one version.
+pub(crate) fn put_aim(
+    body: &mut OrgDefinition,
+    team: &Id,
+    epic: &str,
+    kpi: &Id,
+    replaces: Option<&Id>,
+) -> Result<()> {
+    if !body.kpis.iter().any(|one| &one.id == kpi) {
+        return Err(not_found("KPI", kpi, &body.org));
+    }
+    if let Some(old) = replaces {
+        if !body.kpis.iter().any(|one| &one.id == old) {
+            return Err(not_found("KPI", old, &body.org));
         }
-        edit_plan(body, team, |plan| {
-            let aim = Aim {
-                epic,
-                kpi: kpi.clone(),
-            };
-            if plan.aims.contains(&aim) {
+    }
+    edit_plan(body, team, |plan| {
+        if let Some(old) = replaces {
+            let before = plan.aims.len();
+            plan.aims
+                .retain(|aim| !(aim.epic == epic && &aim.kpi == old));
+            if plan.aims.len() == before {
                 return Err(Error::new(
                     ErrorKind::Conflict,
-                    format!("team {team} already aims {} at {kpi}", aim.epic),
+                    format!("team {team} does not aim {epic} at {old}"),
                 ));
             }
-            plan.aims.push(aim);
-            Ok(())
-        })
+        }
+        let aim = Aim {
+            epic: epic.to_owned(),
+            kpi: kpi.clone(),
+        };
+        if plan.aims.contains(&aim) {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                format!("team {team} already aims {} at {kpi}", aim.epic),
+            ));
+        }
+        if plan.aims.len() >= MAX_AIMS {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                format!("team {team} has {MAX_AIMS} aims already"),
+            ));
+        }
+        plan.aims.push(aim);
+        Ok(())
     })
 }
 
 /// Takes an aim out of a team's plan.
-pub fn unaim(node: &Node, org: &Id, team: &Id, epic: &str, kpi: &Id) -> Result<SignedOrg> {
-    amend(node, org, |body| {
-        edit_plan(body, team, |plan| {
-            let before = plan.aims.len();
-            plan.aims
-                .retain(|aim| !(aim.epic == epic && &aim.kpi == kpi));
-            if plan.aims.len() == before {
-                return Err(Error::not_found(format!(
-                    "team {team} does not aim {epic} at {kpi}"
-                )));
-            }
-            Ok(())
-        })
+pub(crate) fn drop_aim(body: &mut OrgDefinition, team: &Id, epic: &str, kpi: &Id) -> Result<()> {
+    edit_plan(body, team, |plan| {
+        let before = plan.aims.len();
+        plan.aims
+            .retain(|aim| !(aim.epic == epic && &aim.kpi == kpi));
+        if plan.aims.len() == before {
+            return Err(Error::not_found(format!(
+                "team {team} does not aim {epic} at {kpi}"
+            )));
+        }
+        Ok(())
     })
+}
+
+/// States that a team's plan aims `epic` (an item reference) at a KPI of the org.
+pub fn aim(node: &Node, org: &Id, team: &Id, epic: String, kpi: &Id) -> Result<SignedOrg> {
+    amend(node, org, |body| put_aim(body, team, &epic, kpi, None))
+}
+
+/// Takes an aim out of a team's plan.
+pub fn unaim(node: &Node, org: &Id, team: &Id, epic: &str, kpi: &Id) -> Result<SignedOrg> {
+    amend(node, org, |body| drop_aim(body, team, epic, kpi))
 }

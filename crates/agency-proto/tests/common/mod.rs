@@ -90,6 +90,19 @@ pub fn prioritize_envelope() -> Envelope {
     body
 }
 
+/// The owner's request to make a ticket in epic `app#10` with a priority (docs/protocol.md, "Creating a ticket").
+pub fn create_ticket_envelope() -> Envelope {
+    let mut body = envelope(AT);
+    body.id = EnvelopeId::try_from("1a2b3c4d5e6f708192a3b4c5d6e7f801".to_owned()).unwrap();
+    body.kind = EnvelopeKind::CreateTicket;
+    body.target = "app#10".into();
+    body.payload = Payload {
+        text: "Fix the sign-in link".into(),
+        choice: Some("high".into()),
+    };
+    body
+}
+
 /// A member's message to an agent: text in two lines, Japanese, an emoji and quotes, as a phone sends it.
 pub fn message() -> agency_proto::Message {
     agency_proto::Message {

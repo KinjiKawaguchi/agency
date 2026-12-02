@@ -77,7 +77,7 @@ describe('an agent’s reply, said in the page', () => {
   it('does not tell a reply that arrives in the conversation on screen, where it is already drawn, in words', async () => {
     const { answers, node } = nodeWith([])
     renderApp({ path: '/talk/acme/app/swe-1', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Conversation with SWE 1' })
+    await screen.findByRole('heading', { level: 1, name: 'SWE 1' })
     answers.conversations = [conversation(['c-0100'])]
     await refreshQueries(CONVERSATIONS_KEY)
     expect(await screen.findByText('Yes, on it.')).toBeInTheDocument()

@@ -6,14 +6,16 @@
 //!
 //! On the node's own machine every loopback client is the owner already, so the agent's name is what it says it is:
 //! these checks keep agents apart from each other's work, and do not stand between a process and the owner's routes.
+mod held_answers;
 mod messages;
+pub use held_answers::HeldAnswers;
 pub use messages::{
     log_of as agent_message_log, write as write_agent_message, AgentMessageLog, SentEntry,
     TakenEntry, ToSend, Written,
 };
 
 use crate::config::HostedTeam;
-use crate::conversations::{ConversationRecord, MessageState, RecordEntry};
+use crate::conversations::{self, ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use agency_proto::agent_tools::{
@@ -145,17 +147,11 @@ pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str) -> Result<Agent
     Ok(AgentInbox { requests, messages })
 }
 
-/// The messages written to the target `name` that its session has, oldest first, each with whether a reply answered
-/// it.
+/// The messages written to the target `name` that its session has, oldest first, each with whether it is answered (a
+/// held reply is no answer: `conversations::is_answered`).
 fn messages_to(records: &[ConversationRecord], name: &str) -> Vec<AgentMessage> {
-    let is_answered = |id: &agency_proto::EnvelopeId| {
-        records.iter().any(|record| match &record.entry {
-            RecordEntry::Reply { in_reply_to, .. } | RecordEntry::Held { in_reply_to, .. } => {
-                record.participant == name && in_reply_to.contains(id)
-            }
-            RecordEntry::Message { .. } => false,
-        })
-    };
+    let theirs = || records.iter().filter(|record| record.participant == name);
+    let is_answered = |id: &agency_proto::EnvelopeId| conversations::is_answered(theirs(), id);
     records
         .iter()
         .filter(|record| record.participant == name)
@@ -235,7 +231,9 @@ pub async fn close(node: &Node, org: &Id, team: &Id, name: &str, close: AgentClo
 }
 
 /// `name`'s answer to the message `reply.in_reply_to`, which the node handed to it. A message to another
-/// participant, or one this node never took, is refused before the runtime is run.
+/// participant, or one this node never took, is refused before the runtime is run, and so is one that is answered: a
+/// reply names it, or it took `HELD_ANSWERS` held answers (409). A held answer is no answer, so the agent may answer
+/// again without the secret.
 pub async fn talk_reply(
     node: &Node,
     org: &Id,
@@ -267,8 +265,43 @@ pub async fn talk_reply(
             ),
         ));
     }
-    node.runtime()
+    let slot = answer_place(node, org, team, &records, &reply.in_reply_to)?;
+    let replied = node
+        .runtime()
         .talk_reply(&hosted, name, reply)
         .await
-        .map_err(refused)
+        .map_err(refused)?;
+    if replied.held {
+        slot.held(node.now());
+    }
+    Ok(replied)
+}
+
+/// A place for one more answer to `message`, or 409 when it takes none.
+fn answer_place<'a>(
+    node: &'a Node,
+    org: &Id,
+    team: &Id,
+    records: &[ConversationRecord],
+    message: &agency_proto::EnvelopeId,
+) -> Result<held_answers::Slot<'a>> {
+    if conversations::has_reply(records, message) {
+        return Err(Error::new(
+            ErrorKind::Conflict,
+            format!("message {} is answered already", message.as_str()),
+        ));
+    }
+    let kept = conversations::held_answers(records, message);
+    node.held_answers()
+        .reserve(org, team, message, kept, node.now())
+        .ok_or_else(|| {
+            Error::new(
+                ErrorKind::Conflict,
+                format!(
+                    "message {} took {} held answers, the most a message takes; it takes no more",
+                    message.as_str(),
+                    limits::HELD_ANSWERS
+                ),
+            )
+        })
 }

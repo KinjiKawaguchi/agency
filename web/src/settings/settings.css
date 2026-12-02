@@ -132,7 +132,6 @@
   background: var(--panel);
   color: var(--ink);
   font-weight: 700;
-  box-shadow: var(--shadow);
 }
 
 @media (min-width: 720px) {

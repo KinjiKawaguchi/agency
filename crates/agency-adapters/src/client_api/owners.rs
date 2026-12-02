@@ -199,6 +199,14 @@ mod tests {
                     "POST /api/orgs/{org}/teams/{team}/agents/{name}/talk-reply".to_owned(),
                     tools
                 ),
+                (
+                    "POST /api/orgs/{org}/teams/{team}/aims".to_owned(),
+                    "only the node's owner changes the aim of a project"
+                ),
+                (
+                    "POST /api/orgs/{org}/teams/{team}/aims/clear".to_owned(),
+                    "only the node's owner changes the aim of a project"
+                ),
             ]
         );
     }

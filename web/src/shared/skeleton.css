@@ -2,7 +2,7 @@
 .skeleton {
   display: block;
   height: 14px;
-  border-radius: 6px;
+  border-radius: 3px;
   background: linear-gradient(90deg, var(--hover) 25%, var(--border) 50%, var(--hover) 75%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
@@ -23,7 +23,7 @@
 
 .skeleton.box {
   height: 56px;
-  border-radius: 10px;
+  border-radius: var(--radius-panel);
 }
 
 @keyframes skeleton-shimmer {
@@ -47,10 +47,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--seal);
 }
 
 .region-failed p {

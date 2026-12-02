@@ -9,12 +9,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.xmlpull.v1.XmlPullParser
+import kotlinx.coroutines.runBlocking
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ReleaseAdmissionTest {
-    @Test fun releaseRefusesEveryOriginBeforeAnyNetworkAccess() {
-        val admission = buildAdmission(AppRelease("0.0.1", "1"))
+    @Test fun releaseWithNoConfiguredHostRefusesEveryOriginBeforeNetworkAccess() {
+        val admission = buildAdmission(RuntimeEnvironment.getApplication(), AppRelease("0.0.1", "1"))
         val addresses = listOf(
             "http://127.0.0.1:4700", "http://127.0.0.1:4799",
             "http://[::1]:4700", "http://[::1]:4799", "http://127.0.0.1:4800",
@@ -22,7 +23,7 @@ class ReleaseAdmissionTest {
         )
         for (address in addresses) {
             val refusal = assertThrows(AdmissionUnavailable::class.java) {
-                admission.open(NodeAddress.parse(address))
+                runBlocking { admission.open(NodeAddress.parse(address)) }
             }
             assertEquals("Android sign-in is not available for this node.", refusal.message)
         }

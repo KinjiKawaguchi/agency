@@ -14,6 +14,8 @@ struct HomeNodeSwitcherSections: View {
     @State private var forgetting: HomeNodeEntry?
     @State private var cannotStopPush: HomeNodeEntry?
     @State private var isStoppingPush = false
+    /// What the owner was told of the kept decisions by the confirmation or the alert that is open.
+    @State private var told: KeptForForget = .none
 
     var body: some View {
         Section(Ja.HomeNodes.current) {
@@ -42,20 +44,26 @@ struct HomeNodeSwitcherSections: View {
             AddHomeNodeSheet { node, label in nodes.add(node, label: label) }
         }
         .confirmationDialog(Ja.HomeNodes.forget, isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }), titleVisibility: .visible, presenting: forgetting) { entry in
-            Button(Ja.HomeNodes.forgetConfirm, role: .destructive) { forget(entry) }
+            Button(Ja.HomeNodes.forgetConfirm(kept: told), role: .destructive) { forget(entry) }
         } message: { entry in
-            Text(Ja.HomeNodes.forgetExplain(entry.url.host))
+            Text(Ja.HomeNodes.forgetMessage(entry.url.host, kept: told))
         }
         .alert(Ja.HomeNodes.stopFailedTitle, isPresented: Binding(get: { cannotStopPush != nil }, set: { if !$0 { cannotStopPush = nil } }), presenting: cannotStopPush) { entry in
-            Button(Ja.HomeNodes.forgetAnyway, role: .destructive) { nodes.forget(entry.url) }
+            Button(Ja.HomeNodes.forgetAnyway(kept: told), role: .destructive) { forgetOrAskAgain(entry) }
             Button(Ja.HomeNodes.cancel, role: .cancel) {}
         } message: { entry in
-            Text(Ja.HomeNodes.stopFailed(entry.url.host))
+            Text(Ja.HomeNodes.stopFailedMessage(entry.url.host, kept: told))
         }
     }
 
     private func forgetButton(_ entry: HomeNodeEntry) -> some View {
-        Button(Ja.HomeNodes.forget, role: .destructive) { forgetting = entry }
+        Button(Ja.HomeNodes.forget, role: .destructive) { ask(entry) }
+    }
+
+    /// Opens the confirmation with what is kept for the node now, which is what the owner is then told.
+    private func ask(_ entry: HomeNodeEntry) {
+        told = nodes.kept(forgetting: entry.url)
+        forgetting = entry
     }
 
     /// The node is told first, while its sign-in is still here; when it cannot be told, the owner decides.
@@ -64,8 +72,20 @@ struct HomeNodeSwitcherSections: View {
         Task {
             let isStopped = await onStopPush(entry.url)
             isStoppingPush = false
-            if isStopped { nodes.forget(entry.url) } else { cannotStopPush = entry }
+            if isStopped {
+                forgetOrAskAgain(entry)
+            } else {
+                told = nodes.kept(forgetting: entry.url)
+                cannotStopPush = entry
+            }
         }
+    }
+
+    /// Forgets the node, unless what is kept for it changed since the owner was told (a decision made, or one taken by the node, in between): then the
+    /// confirmation is asked again with what is kept now, and nothing is deleted.
+    private func forgetOrAskAgain(_ entry: HomeNodeEntry) {
+        guard !nodes.forget(entry.url, confirmed: told) else { return }
+        Task { @MainActor in ask(entry) }
     }
 
     private func row(_ entry: HomeNodeEntry) -> some View {

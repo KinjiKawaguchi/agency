@@ -35,10 +35,44 @@ and exercises it on a hosted 16 KB Android runtime.
   the key. Signing uses that membership's id, including an owner-chosen device id.
   Device labels use the node's Unicode whitespace trimming, 1–80 code point limit
   and hidden-character rules; invalid labels fail locally with a specific message.
-- The module neither obtains nor persists admission credentials. Production
-  Android sign-in is separate from enrollment; it does not reuse Apple's app
-  handoff. Tests use a disposable loopback fixture node and public pairing data.
+- The module does not persist admission credentials. The sign-in exchange below
+  is separate from enrollment. Tests use a disposable loopback fixture node and public pairing data.
   Software key generation and a production fallback are absent.
+
+## Sign-in code exchange
+
+`SignInExchange` implements the code/verifier part of [App sign-in](../docs/protocol.md#app-sign-in).
+The platform caller must verify the selected HTTPS host's App Link for this app
+before `begin` and supply that check as `isVerifiedAppLink`. A matching hostname
+or a declared intent filter alone is not verification. No custom-scheme fallback
+is offered. Browser launch, verified host configuration, protected credential
+persistence and production admission wiring are separate; release admission still
+refuses connections.
+
+Each attempt makes two independent 256-bit random values, keeps the verifier in
+memory and sends only its SHA-256 challenge, state and `via=link` to the browser.
+The callback must have the original origin, exact `/app/callback` path, no query
+or user information, and exactly one code and matching state in its fragment.
+Only one callback can redeem; invalid callbacks cannot cancel a valid attempt.
+Redemption posts just code and verifier to that origin's `/app/redeem`, without
+admission headers, a write token, redirects or automatic retries. Any failure
+consumes the attempt; start a new sign-in. Unknown ordinary response fields are
+ignored, but the credential must be a nonempty printable ASCII header value of
+at most 16,384 characters. The node, not the app, verifies the JWT's identity.
+
+Call blocking `complete` on the I/O dispatcher. `cancel`, a replacement attempt,
+and the ten-minute browser-interaction deadline prevent an in-flight completion
+from returning a credential. This local deadline is separate from the node's
+60-second code lifetime. Pending data is cleared on completion, cancellation,
+replacement or observed expiry; the host must cancel when leaving sign-in and
+must not persist attempts. Diagnostic strings and failures omit secret values.
+Never log callback URLs, redemption bodies or `SignInCredential.token`.
+
+The result binds the credential to its original `NodeAddress`. Before keeping it
+or admitting a session, the host must still check that the selected home node and
+sign-in operation are current, then read the admitted account. Resume a kept
+decision only for the same node/account after fresh admission and signing checks.
+Cancellation cannot retract a result already delivered to the host.
 
 ## Authenticated decision signing
 
@@ -110,13 +144,44 @@ box and posts, newest first. Long feeds show six replies and a fold control, wit
 jump to the initial explanation at the bottom. A proposal's document opens within
 that first post. Posts use plain native text, including the context fallback;
 a node advertising `richRequests` also supplies the typed explanation catalog.
-Summary, background and all seven part types stay within the author's first post.
+Summary, background and every supported part stay within the author's first post.
 Unknown parts/effects are ignored; malformed or oversized optional explanations
 fall back to context without dropping the request. Empty content has no heading.
 Source text never becomes a link, and recommendations/effects remain the author's
 claims. Bar values keep unsigned integer precision; only their drawn lengths are
 clamped. Adjacent small parts share a row in split layouts. Explanation-only text
 also participates in search and first-post excerpts through one shared extraction.
+A `mock` part carries a title, a static HTML document (at most 60,000 Unicode
+scalars) and a text fallback. At most two mocks fit in an explanation; their pages
+are excluded from its 30,000-character limit, while titles and fallbacks count.
+`MockView` draws it inside the author's post in a
+320 dp bordered frame with independent scrolling. The fallback labels the frame
+for assistive technology; previews, unavailable WebView providers and failed loads
+show it as native text. Search uses the title and fallback, never the markup.
+The page has no app origin (`loadDataWithBaseURL` with null base/history), no
+JavaScript or bridge, no file/content access, no DOM/database storage and no network.
+The Java jsoup parser reads the string without fetching or executing it, removes
+navigation elements and attributes (including SVG links and animation), and preserves
+inline CSS, inline SVG and data images. The first elements of the parsed head supply the protocol CSP, with
+`form-action 'none'` and `base-uri 'none'`, plus DNS-prefetch-off before author markup.
+Parsing and cleaning repeat until the result is unchanged; markup that does not
+stabilize within three passes uses the native fallback.
+Navigation and external resources are refused. Interception permits only `data:`
+resources, including WebView's inline document load; navigating to them is refused.
+Permissions,
+new windows, downloads, file pickers and long-press actions cannot leave the frame.
+A changed part gets a fresh WebView; discarded or failed views are destroyed.
+No mock is rendered in decision confirmation or signing.
+
+`MockSandboxTest` and `MockViewTest` exercise settings, resource/navigation refusal,
+accessibility, fallback and disposal on the JVM. `MockRenderingTest` runs the actual
+WebView on a disposable Linux emulator, checks an inline CSS card appears, saves
+phone/wide light/dark captures, and checks a hostile page cannot contact a loopback
+server through scripts, images, CSS, frames, forms, links or refresh. Run
+`:inbox:assembleDebugAndroidTest`, then `android/inbox/tools/mock-emulator.sh` on a
+Linux runner with KVM and Android 35 Google APIs. The `mock-webview` CI job runs it;
+JVM previews alone do not verify HTML rendering.
+
 `DecisionInboxScreen` and `rememberDecisionSession` provide the reusable decision
 flow. State is scoped to the canonical home-node identity and authenticated account.
 Tag every read with its originating scope using `DecisionInboxRead`; stale reads

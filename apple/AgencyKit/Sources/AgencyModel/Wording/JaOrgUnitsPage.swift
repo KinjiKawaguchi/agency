@@ -1,0 +1,21 @@
+import Foundation
+
+extension Ja.OrgUnits {
+    /// The page of one unit (`i18n/ja/orgUnits.ts`, `page`): its head and the tabs of what the unit has.
+    public enum Page {
+        /// What VoiceOver says of the tabs, before the tab: the unit's name and its page.
+        public static func tabsLabel(_ name: String) -> String { "\(name)のページ" }
+        /// The way back to the tree on a phone, where the page is a screen of its own.
+        public static let back = "単位"
+        public static func head(_ name: String) -> String { "責任者: \(name)" }
+        public static let notFoundTitle = "この単位はありません"
+        public static let notFoundText = "組織にこの単位がありません。"
+        /// Beside the tree, where no unit is chosen yet.
+        public static let choose = "単位を選んでください。"
+        public static let state = "状態"
+        public static let tasks = "タスク"
+        public static let budget = "予算"
+        public static let goal = "目標"
+        public static let results = "成果"
+    }
+}

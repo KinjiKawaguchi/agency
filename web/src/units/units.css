@@ -1,0 +1,130 @@
+/* The org screen's tree of units. Flat and square: rows are told apart by a hairline and the open one by a thin rule, never a box. */
+/* Wide: the list on the left and the page of the open unit on the right. A phone shows one of them, the page once a unit is open. */
+.units-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.units-count { margin: 0 0 8px; color: var(--ink-2); font-size: 14px; }
+.units-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; align-items: start; }
+.units-split[data-open] .units-list { display: none; }
+.units-split:not([data-open]) .units-detail { display: none; }
+@media (min-width: 720px) {
+  .units-split { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); }
+  .units-split[data-open] .units-list, .units-split:not([data-open]) .units-detail { display: block; }
+}
+.units-choose { margin: 14px 0; }
+
+.unit-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.unit-back { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
+.unit-head h2 { margin: 0; font-size: 22px; }
+.unit-head p { margin: 2px 0 0; font-size: 14px; }
+.unit-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.unit-tabs a { min-height: 40px; margin-bottom: -1px; padding: 0 12px; display: inline-flex; align-items: center; border-bottom: 2px solid transparent; color: var(--ink-2); font-size: 14px; }
+.unit-tabs a:hover { color: var(--ink); }
+.unit-tabs a[aria-current='page'] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
+.unit-frame { min-height: 120px; }
+
+/* The tree scrolls inside its own frame, so that the units stacked on top stay on top. */
+.unit-tree {
+  --cap: 112px;
+  --stack: 0px;
+  position: relative;
+  min-width: 0;
+  max-height: min(78vh, 900px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--border);
+  /* A row scrolled or focused to the top edge comes to rest below the stack that is on top, not behind it. */
+  scroll-padding-top: var(--stack);
+}
+
+/* The stack lies over the rows without taking room from them: a slot of no height that sticks to the top, so that its coming and going moves nothing. */
+.unit-stack-slot { position: sticky; top: 0; z-index: 2; height: 0; }
+.unit-stack {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 4px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.unit-stack:empty { display: none; }
+
+.unit-anc {
+  border: none;
+  padding: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.unit-anc.more { color: var(--ink-3); }
+
+/* The canvas slides left as deeper rows are read; a row steps right by its depth, but never farther than the slide plus a cap, so a deep row stays on screen. */
+.unit-canvas { --shift: 0px; transform: translateX(calc(-1 * var(--shift))); transition: transform 0.22s ease-out; }
+.unit-row {
+  /* Never left of the slide: a row shallower than the one being read sits at the left edge, not past it. */
+  --x: max(var(--shift), min(calc(var(--d) * var(--ind)), calc(var(--shift) + var(--cap))));
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: var(--x);
+  width: calc(100% - max(0px, var(--x) - var(--shift)));
+  border-left: 1px solid var(--border);
+  padding-left: 2px;
+  min-height: 44px;
+}
+
+.unit-fold {
+  flex: none;
+  width: 22px;
+  min-height: 32px;
+  border: none;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  padding: 0;
+}
+span.unit-fold { cursor: default; }
+
+.unit-node {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.unit-node:hover { background: var(--hover); }
+.unit-node[aria-current='true'] { background: var(--accent-soft); }
+.unit-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unit-level { flex: none; margin-left: auto; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) { .unit-canvas { transition: none; } }
+
+/* A person or an agent under a unit: a face, the name, and what they are here. The head comes first; no job titles. */
+.unit-person { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; }
+.unit-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; }
+.unit-dot.is-working { background: var(--ok); }
+.unit-dot.is-idle { border: 2px solid var(--ink-3); }
+.unit-dot.is-away { background: var(--idle); }
+.unit-dot.is-loading { background: var(--hover); }
+.unit-tag { flex: none; padding: 0 6px; border-radius: var(--radius-control); font-size: 11px; line-height: 1.7; background: var(--hover); color: var(--ink-2); }
+.unit-talk { flex: none; margin-right: 4px; font-size: 12px; color: var(--accent); }
+
+/* Wide, the list is beside the page, so the page needs no way back to it. */
+@media (min-width: 720px) { .unit-back { display: none; } }

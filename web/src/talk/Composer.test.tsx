@@ -128,10 +128,17 @@ describe('writing to an agent', () => {
   it('takes any 2xx as taken, also an outcome this page does not know', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true })
-    const client = createApiClient(async (request) => (isSend(request) ? json({ outcome: 'teleported' }, 200) : node.handle(request)))
+    let sends = 0
+    const client = createApiClient(async (request) => {
+      if (!isSend(request)) return node.handle(request)
+      sends += 1
+      return json({ outcome: 'teleported' }, 200)
+    })
     renderApp({ path: PATH, node, client, enrolled: true })
     await user.type(await field(), 'Hello there')
     await sendNow(user)
+    // The tray is empty before the message is signed and kept, and again once it is taken: wait for the send itself, or the next lines can run before the message has left the field.
+    await waitFor(() => expect(sends).toBe(1))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument())
     expect(await field()).toHaveValue('')
     expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument()
@@ -322,7 +329,7 @@ describe('writing to an agent', () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true })
     renderApp({ path: PATH, node, enrolled: false })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Conversation with Lead' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
     expect(await screen.findByText(/Add this device to write to an agent/)).toBeInTheDocument()
     // A key the org does not hold has no custody to warn of: the way to add it is said instead.
     expect(screen.queryByText(/keeps its key/)).not.toBeInTheDocument()

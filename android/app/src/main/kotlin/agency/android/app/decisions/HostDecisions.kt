@@ -19,6 +19,10 @@ internal class HostDecisionFactory(
     private val confirmBefore: () -> Boolean, private val saveConfirmation: (Boolean) -> Unit,
     private val clock: Clock = Clock.systemUTC(), private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    suspend fun inspectDisconnect(scope: KeyScope): Set<String>? = inspectKeptDecisions(store, scope, clock, io)
+
+    suspend fun forgetHome(origin: String) = withContext(io) { store.removeHome(origin) }
+
     suspend fun forget(scope: KeyScope) = withContext(io) { store.remove(scope) }
 
     fun open(node: HomeNode, scope: KeyScope, jobs: CoroutineScope, current: () -> Boolean,
@@ -43,6 +47,11 @@ internal class HostDecisions(
         { checked -> withContext(io) { node.sendDecision(checked.submission) } }, clock, io)
     val session = DecisionSession(initial, jobs, ::submit, saveConfirmation, clock,
         onDiscard = { command -> outbox.discard(command) })
+
+    suspend fun inspectDisconnect(complete: (Set<String>?) -> Unit) = outbox.inspectDisconnect { kept ->
+        val unfinished = session.state.recent.filter { it.result == null }.map { it.command.id }
+        complete(kept?.plus(unfinished))
+    }
 
     suspend fun restore() {
         val saved = outbox.restore()

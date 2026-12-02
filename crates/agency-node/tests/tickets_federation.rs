@@ -395,3 +395,102 @@ async fn a_team_on_this_node_keeps_its_targets_whatever_is_kept_of_other_nodes()
     let named = answer["prioritizeUnavailable"].as_array().unwrap();
     assert_eq!(named.len(), 1, "only the team on the other node: {answer}");
 }
+
+/// An answer of `ext` that gives the places for a new ticket: one in no epic, one in each epic.
+fn with_places(tickets: &mut Value) {
+    tickets["createWith"] = "ext".into();
+    for (index, epic) in tickets["epics"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .enumerate()
+    {
+        epic["createWith"] = format!("ext#e{index}").into();
+    }
+}
+
+/// Every `createWith` the answer for `team` carries: the team's own, then each epic's.
+fn places_of(answer: &Value, team: &str) -> Vec<String> {
+    let served = answer["teams"].as_array().unwrap();
+    let ext = served.iter().find(|one| one["team"] == team).unwrap();
+    let mut places: Vec<String> = ext["createWith"]
+        .as_str()
+        .map(str::to_owned)
+        .into_iter()
+        .collect();
+    for epic in ext["epics"].as_array().unwrap() {
+        places.extend(epic["createWith"].as_str().map(str::to_owned));
+    }
+    places
+}
+
+#[tokio::test]
+async fn a_team_whose_node_was_read_lately_without_createticket_is_given_no_place_and_is_named() {
+    let (url, _) = stub_node(StatusCode::OK, ext_sample(with_places)).await;
+    let about = about_without("0.2.0", Capability::CreateTicket);
+    let alice = alice_with_ext(&url, Some((about, Duration::hours(1)))).await;
+
+    let (status, answer) = org_tickets(&alice).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert!(places_of(&answer, "ext").is_empty(), "{answer}");
+    let named = answer["createUnavailable"].as_array().unwrap();
+    assert_eq!(named.len(), 1, "{answer}");
+    assert_eq!(named[0]["team"], "ext");
+    let reason = named[0]["reason"].as_str().unwrap();
+    assert!(reason.contains("release 0.2.0"), "{reason}");
+    assert!(reason.contains("needs an update"), "{reason}");
+    assert!(
+        answer.get("prioritizeUnavailable").is_none(),
+        "the priority targets are a matter of their own capability: {answer}"
+    );
+    assert!(!targets_of(&answer, "ext").is_empty(), "{answer}");
+}
+
+#[tokio::test]
+async fn a_team_whose_node_lists_createticket_or_was_not_read_lately_keeps_its_places() {
+    for (case, kept) in [
+        (
+            "lists it",
+            Some((About::of_release("0.5.0"), Duration::hours(1))),
+        ),
+        (
+            "read too long ago",
+            Some((
+                about_without("0.2.0", Capability::CreateTicket),
+                Duration::days(4),
+            )),
+        ),
+        ("never read", None),
+    ] {
+        let (url, _) = stub_node(StatusCode::OK, ext_sample(with_places)).await;
+        let alice = alice_with_ext(&url, kept).await;
+        let (_, answer) = org_tickets(&alice).await;
+        assert!(!places_of(&answer, "ext").is_empty(), "{case}: {answer}");
+        assert!(
+            answer.get("createUnavailable").is_none(),
+            "{case}: {answer}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_team_with_a_malformed_place_for_a_new_ticket_is_unavailable() {
+    let (url, _) = stub_node(
+        StatusCode::OK,
+        ext_sample(|tickets| tickets["createWith"] = "not a target!".into()),
+    )
+    .await;
+    let alice = alice_with_ext(&url, None).await;
+    let (_, answer) = org_tickets(&alice).await;
+    assert!(places_of_opt(&answer, "ext").is_none(), "{answer}");
+    let reason = reason_of(&answer, "ext");
+    assert!(reason.contains("not what was asked for"), "{reason}");
+}
+
+fn places_of_opt(answer: &Value, team: &str) -> Option<Vec<String>> {
+    let served = answer["teams"].as_array().unwrap();
+    served
+        .iter()
+        .any(|one| one["team"] == team)
+        .then(|| places_of(answer, team))
+}

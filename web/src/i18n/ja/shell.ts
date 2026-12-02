@@ -25,16 +25,13 @@ export const nav: Messages['nav'] = {
   people: 'メンバーの作業状況',
   org: '組織図',
   organization: '組織',
-  results: '成果',
   section: (group) => `${group}のページ`,
   costs: '費用',
   evaluation: '評価',
   live: 'ライブ',
   outcomes: 'KPI',
   settings: '設定',
-  members: '組織のメンバー',
-  history: '組織の変更履歴',
-  tickets: 'チケット',
+  tickets: 'タスク',
   talk: '会話',
 }
 

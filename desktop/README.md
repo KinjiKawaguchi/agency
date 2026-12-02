@@ -6,6 +6,8 @@ This Cargo workspace holds the Agency desktop app and the parts it is built from
 |---|---|
 | [`agency-desktop`](#the-app) | The app the release builds package. It opens its window; the inbox and sign-in come next. |
 | [`desktop-client`](crates/desktop-client/README.md) | The Client API read boundary and the startup compatibility check. The app does not use it yet. |
+| [`desktop-components`](crates/desktop-components/README.md) | Reusable filter bars, read messages and skeleton bars. The caller owns policy, words and actions; the prototype is their rendering harness. |
+| [`desktop-inbox`](crates/desktop-inbox/README.md) | The production inbox adapter and state: scoped identity, filters, reply acknowledgement and refresh completion. Independent of GPUI; shell wiring follows. |
 | [`desktop-words`](crates/desktop-words/README.md) | The inbox's English and Japanese words, generated from and checked against the web's. The prototype uses them (`PROTOTYPE_LOCALE=en` or `ja`). |
 | `inbox-model`, `inbox-prototype` | A **disposable prototype** of the approved inbox list on fictional data only. Delete these two crates and their CI steps to discard it; nothing else depends on them. |
 

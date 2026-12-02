@@ -5,7 +5,7 @@
 // and are made printable, so that none is drawn as the node gave it.
 import { printable } from '../shared/printable'
 import type { ChartMember, ChartUnit, OrgChart } from './clientApi'
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 
 type Raw = Record<string, unknown>
 
@@ -49,6 +49,7 @@ function memberOf(raw: unknown): ChartMember {
   if (!Array.isArray(given.heads)) throw new MalformedAnswer('member heads')
   const unit = optionalText(given.unit, 'member unit')
   const reportsTo = optionalText(given.reportsTo, 'reports to')
+  const team = optionalText(given.team, 'member team')
   return {
     id: text(given.id, 'member id'),
     label: printable(text(given.label, 'member label')),
@@ -56,6 +57,7 @@ function memberOf(raw: unknown): ChartMember {
     ...(unit === undefined ? {} : { unit }),
     ...(reportsTo === undefined ? {} : { reportsTo }),
     heads: given.heads.map((head) => text(head, 'member head')),
+    ...(team === undefined ? {} : { team }),
   }
 }
 
@@ -87,6 +89,7 @@ export function readOrgChart(raw: unknown): OrgChart {
   const units = given.units.map(unitOf)
   const members = given.members.map(memberOf)
   const head = optionalText(given.head, 'org head')
+  const viewer = optionalText(given.viewer, 'viewer')
   const memberIds = onlyOnce(members.map((member) => member.id), 'member')
   const unitIds = new Set<string>()
   for (const unit of units) {
@@ -99,7 +102,11 @@ export function readOrgChart(raw: unknown): OrgChart {
     if (member.unit !== undefined && !unitIds.has(member.unit)) throw new MalformedAnswer('member unit')
     if (member.reportsTo !== undefined && (!memberIds.has(member.reportsTo) || member.reportsTo === member.id)) throw new MalformedAnswer('reports to')
     if (member.heads.some((unit) => !unitIds.has(unit))) throw new MalformedAnswer('member heads')
+    // The team whose view says what they are doing is a unit that has a team; which one is the node's word, never worked out here.
+    if (member.team !== undefined && units.find((unit) => unit.id === member.team)?.team === undefined) throw new MalformedAnswer('member team')
   }
   if (head !== undefined && !memberIds.has(head)) throw new MalformedAnswer('org head')
-  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(shape === undefined ? {} : { shape }), ...(head === undefined ? {} : { head }), units, members }
+  // The viewer is the member the reader is, and a member who is a person: the node never names an agent, so one that does is not drawn as the owner.
+  if (viewer !== undefined && members.find((member) => member.id === viewer)?.kind !== 'person') throw new MalformedAnswer('viewer')
+  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(shape === undefined ? {} : { shape }), ...(head === undefined ? {} : { head }), ...(viewer === undefined ? {} : { viewer }), units, members }
 }

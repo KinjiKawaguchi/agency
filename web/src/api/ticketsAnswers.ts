@@ -4,7 +4,7 @@
 // a screen draws it beside other text.
 import type { Priority } from './clientApi'
 import type { WorkStatus } from './teamview'
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 import { printable } from '../shared/printable'
 
 type Raw = Record<string, unknown>
@@ -33,12 +33,16 @@ export interface ShownTicket {
 
 export interface ShownEpic extends ShownTicket {
   children: readonly ShownTicket[]
+  /** The place a `createTicket` names to make a ticket under this epic: given only where the runtime can make one, never worked out here. */
+  createWith?: string
 }
 
 export interface TeamTickets {
   org: string
   team: string
   generatedAt: string
+  /** The place a `createTicket` names to make a ticket in no epic (see `ShownEpic.createWith`). */
+  createWith?: string
   epics: readonly ShownEpic[]
   withoutEpic: readonly ShownTicket[]
 }
@@ -113,17 +117,22 @@ function ticket(raw: unknown): ShownTicket {
   }
 }
 
+const placeOf = (value: unknown): string | undefined => (value === undefined ? undefined : text(value, 'place for a new ticket'))
+
 function epic(raw: unknown): ShownEpic {
   const given = asObject(raw, 'epic')
-  return { ...ticket(given), children: asList(given.children, 'children').map(ticket) }
+  const createWith = placeOf(given.createWith)
+  return { ...ticket(given), children: asList(given.children, 'children').map(ticket), ...(createWith === undefined ? {} : { createWith }) }
 }
 
 function team(raw: unknown): TeamTickets {
   const given = asObject(raw, 'team')
+  const createWith = placeOf(given.createWith)
   return {
     org: text(given.org, 'team org'),
     team: text(given.team, 'team'),
     generatedAt: text(given.generatedAt, 'team time'),
+    ...(createWith === undefined ? {} : { createWith }),
     epics: asList(given.epics, 'epics').map(epic),
     withoutEpic: asList(given.withoutEpic, 'tickets in no epic').map(ticket),
   }

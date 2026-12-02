@@ -53,12 +53,13 @@
   --hue-7: #4c7323;
   --hue-8: #6f5f4c;
 
-  --shadow: light-dark(0 1px 2px rgb(16 18 24 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4)),
-    light-dark(0 10px 30px rgb(16 18 24 / 0.08), 0 12px 32px rgb(0 0 0 / 0.35));
 
   --font: system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --radius: 8px;
+  /* Fully round: buttons, icon buttons, chips, tags, counts, one-line fields and selects, and bars. Nothing of one of these wraps to a second line. */
+  --radius-control: 999px;
+  /* What holds more than a line: panels, cards, tiles, framed notices, sheets, tooltips, blocks of code, and fields of several lines. */
+  --radius-panel: 20px;
   --page-width: 1280px;
   --gutter: 24px;
 }

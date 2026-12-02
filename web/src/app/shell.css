@@ -115,21 +115,12 @@
   background: var(--ink);
 }
 
-.me-link {
-  position: relative;
+.me-face {
   display: inline-flex;
   align-items: center;
-  border-radius: 50%;
-  color: var(--ink-2);
-  font-size: 13px;
 }
 
-.me-link[aria-current='page'] {
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink);
-}
-
-.nav-count.skeleton-count,
-.me-count.skeleton-count {
+.nav-count.skeleton-count {
   color: transparent;
   background: linear-gradient(90deg, var(--hover) 25%, var(--border) 50%, var(--hover) 75%);
   background-size: 200% 100%;
@@ -142,7 +133,7 @@
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--seal);
   color: var(--on-seal);
   font-size: 12px;
@@ -217,7 +208,7 @@
   padding: 0 10px;
   overflow: hidden;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 650;
@@ -226,21 +217,3 @@
   white-space: nowrap;
 }
 
-/* The number of devices waiting for this one to approve them, on the viewer's avatar. */
-.me-count {
-  position: absolute;
-  top: -4px;
-  right: -6px;
-  display: inline-grid;
-  place-items: center;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 9px;
-  background: var(--seal);
-  color: var(--on-seal);
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}

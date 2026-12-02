@@ -24,16 +24,13 @@ export const nav = {
   people: 'Participants and work',
   org: 'Org chart',
   organization: 'Organization',
-  results: 'Results',
   section: (group: string) => `${group} pages`,
   costs: 'Costs',
   evaluation: 'Evaluation',
   live: 'Live',
   outcomes: 'Outcomes',
   settings: 'Settings',
-  members: 'Members',
-  history: 'History',
-  tickets: 'Tickets',
+  tickets: 'Tasks',
   talk: 'Talk',
 } as const
 

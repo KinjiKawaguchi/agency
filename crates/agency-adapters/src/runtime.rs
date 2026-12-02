@@ -17,6 +17,7 @@ use agency_proto::agent_tools::{
 };
 use agency_proto::clock;
 use agency_proto::conversation::{ConversationFeed, RuntimeMessage, MAX_FEED_LIMIT};
+use agency_proto::create_ticket::{NewTicket, TicketCreated, CREATE_TICKET_OP};
 use agency_proto::envelope::EnvelopeKind;
 use agency_proto::metrics::SeriesKind;
 use agency_proto::participant_metrics::ParticipantMetrics;
@@ -631,11 +632,14 @@ impl TeamRuntime for CommandRuntime {
         team: &HostedTeam,
         decision: RuntimeDecision,
     ) -> Result<(), RuntimeError> {
-        if decision.kind == EnvelopeKind::Prioritize {
-            // A priority has an op of its own; a harness reads `decide` only for answers and judgments.
+        if matches!(
+            decision.kind,
+            EnvelopeKind::Prioritize | EnvelopeKind::CreateTicket
+        ) {
+            // A priority and a new ticket have ops of their own; a harness reads `decide` only for answers and judgments.
             return Err(RuntimeError {
                 status: 400,
-                message: "a priority is not a decision of `decide`".into(),
+                message: "a priority or a new ticket is not a decision of `decide`".into(),
             });
         }
         let started = Instant::now();
@@ -771,6 +775,46 @@ impl TeamRuntime for CommandRuntime {
             .invalidate_and_refresh(team, tickets_run(&self.inner, team));
         self.inner
             .record_call("runtime prioritize", started, &result);
+        result
+    }
+
+    /// Called only if the runtime listed `createTicket` in `describe`; otherwise 404 without running the command.
+    /// The team's kept tickets are dropped and read again, whatever the answer, as for `prioritize`. The reference
+    /// it answers is checked as a ticket's `ref` is: a runtime's answer that is not one is no success.
+    async fn create_ticket(
+        &self,
+        team: &HostedTeam,
+        ticket: NewTicket,
+    ) -> Result<TicketCreated, RuntimeError> {
+        let started = Instant::now();
+        let result = async {
+            if !self.inner.described(team).await?.supports(CREATE_TICKET_OP) {
+                return Err(RuntimeError {
+                    status: 404,
+                    message: "the team runtime does not take new tickets".into(),
+                });
+            }
+            let sent = call::<TicketCreated>(
+                &team.runtime,
+                &request(team, RuntimeCall::CreateTicket(ticket)),
+            )
+            .await;
+            self.inner.observe(team, &sent);
+            let created = sent?;
+            if !is_usable_ref(&created.reference) {
+                return Err(RuntimeError {
+                    status: 503,
+                    message: "the team runtime answered with a ref that is not usable".into(),
+                });
+            }
+            Ok(created)
+        }
+        .await;
+        self.inner
+            .tickets
+            .invalidate_and_refresh(team, tickets_run(&self.inner, team));
+        self.inner
+            .record_call("runtime createTicket", started, &result);
         result
     }
 
@@ -944,4 +988,12 @@ impl CommandRuntime {
             message: "the team runtime takes no messages".into(),
         })
     }
+}
+
+/// Whether a reference a runtime gave for a ticket it made is one a ticket may have (docs/protocol.md, "Item
+/// references"): 1 to 200 characters, and none that hides or reorders text.
+fn is_usable_ref(reference: &str) -> bool {
+    !reference.is_empty()
+        && reference.chars().count() <= agency_proto::view::limits::NAME
+        && !agency_proto::org::has_hidden(reference)
 }

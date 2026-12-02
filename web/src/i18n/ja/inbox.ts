@@ -49,7 +49,7 @@ export const inbox: Messages['desk']['inbox'] = {
     from: (name, when) => `${name} から · ${when}`,
     blocked: (count) => `メンバー ${count} 人が、これが決まるまで先に進めません`,
     onlyThisTeam: 'このチームのリクエストだけ見る',
-    nothingOpen: '一覧から、1 件を開いてください。',
+    nothingOpen: '左の一覧から、1 件を開いてください。',
     signHere: 'まとめて署名するには、組織の鍵のノードで次を実行してください:',
     copy: 'コピー',
     copied: 'コピーしました。',
@@ -76,7 +76,7 @@ export const inbox: Messages['desk']['inbox'] = {
     close: '閉じる',
   },
   thread: {
-    label: '説明と返信、新しい投稿が上',
+    label: '説明と返信、新しいものが上',
     you: 'あなた',
     writing: '返信を書いています…',
     jumpToFirst: '最初の説明へ ↓',
