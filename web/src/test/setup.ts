@@ -3,6 +3,7 @@ import { cleanup, configure } from '@testing-library/react'
 import { afterEach, beforeEach } from 'vitest'
 import '../i18n/areas/all'
 import { MOCK_TOKEN } from '../mock/node'
+import { failedAttempt, pageOf } from './failedAttempt'
 import { installShiftedClock } from './shiftedClock'
 
 // Run as if it were another day, when asked to (`AGENCY_TEST_NOW`, see shiftedClock.ts); nothing changes without it.
@@ -26,6 +27,12 @@ afterEach(() => {
   window.localStorage.clear()
   window.sessionStorage.clear()
   window.history.replaceState(null, '', '/')
+})
+
+// CI runs a failing test again and keeps only that it passed on a retry (see vitest.config.ts), so each failed attempt says why in the log, with the words of
+// its page. Registered after the cleanup above, so that it runs before it: the page is still there.
+afterEach(({ task }) => {
+  if (process.env.CI && task.result?.state === 'fail') console.error(failedAttempt(task, pageOf(document.body)))
 })
 
 // jsdom does not implement scrolling; the router calls it on navigation.
