@@ -107,6 +107,8 @@ export const inbox = {
     discard: 'Discard',
     discardFor: (title: string) => `Discard: ${title}`,
     failedNote: 'It does not reach the home node. Discarding it puts the request back in the list, with what you wrote.',
+    refusedLead: 'The node refused the decision.',
+    discardNote: 'Discarding it puts the request back in the list, with what you wrote.',
   },
   /** The row of the settings that says whether a confirmation comes before deciding (kept on the Devices screen until the settings screen is built). */
   settings: {
