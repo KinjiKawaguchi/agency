@@ -24,6 +24,13 @@ shape?: number,
  */
 head?: Id, 
 /**
+ * The member (`ChartMember::id`) the reader of this answer is: the account of the node that answers, as the
+ * signed definition places it. Computed by the node, never from a label, so that a screen can tell the owner's
+ * own page from another person's and mark them. Left out when the account has no member on the chart (an
+ * account that only hosts teams is not drawn), and for a reader the node cannot place.
+ */
+viewer?: Id, 
+/**
  * The KPIs that a unit's target names, in the definition's order, so that a screen says a target in its KPI's
  * words and unit; left out when no unit has a target. The KPIs' numbers are not here: they are the owner's.
  */

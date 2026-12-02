@@ -282,6 +282,83 @@ async fn an_account_that_only_hosts_teams_is_no_one_on_the_chart() {
 }
 
 #[tokio::test]
+async fn the_org_s_head_in_a_unit_another_person_heads_reports_to_no_one_and_the_chart_is_drawn() {
+    let (alice, _) = alice().await;
+    let _bob = joined_bob(&alice).await;
+    // Alice is the root's person, so she heads the org; she sits in `product`, which bob heads.
+    put_org_in_units(
+        &alice,
+        json!([{ "id": "product", "label": "Product", "head": "bob" }]),
+        json!([]),
+        &[("alice", "product"), ("bob", "product")],
+        "product",
+    );
+    let chart = read_chart(&alice).await;
+    assert_eq!(chart.head, Some(id("alice")));
+    let member = |name: &str| chart.members.iter().find(|one| one.id == id(name)).unwrap();
+    assert_eq!(
+        member("alice").reports_to,
+        None,
+        "the org's head, wherever they sit"
+    );
+    assert_eq!(
+        member("bob").reports_to,
+        Some(id("alice")),
+        "the head of the unit reports to the org's head"
+    );
+}
+
+#[tokio::test]
+async fn the_viewer_is_the_member_the_account_is_never_the_head_nor_a_label_that_matches() {
+    let (alice, _) = alice().await;
+    let _bob = joined_bob(&alice).await;
+    let owner_label = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .body
+        .people[0]
+        .label
+        .clone();
+    orgs::amend(&alice.node, &id("acme"), |definition| {
+        // Someone else carries the owner's label, and someone else heads the org.
+        let at = definition
+            .people
+            .iter()
+            .position(|one| one.id == id("bob"))
+            .unwrap();
+        definition.people[at].label = owner_label.clone();
+        Ok(())
+    })
+    .unwrap();
+    put_org_in_units(
+        &alice,
+        json!([
+            { "id": "product", "label": "Product", "head": "alice" },
+            { "id": "studio", "label": "Studio" },
+        ]),
+        json!([]),
+        &[("alice", "product"), ("bob", "studio")],
+        "studio",
+    );
+    orgs::amend(&alice.node, &id("acme"), |definition| {
+        *definition = definition.clone().with_head(Some(id("bob")));
+        Ok(())
+    })
+    .unwrap();
+    let chart = read_chart(&alice).await;
+    assert_eq!(chart.head, Some(id("bob")), "bob heads the org");
+    assert_eq!(chart.viewer, Some(id("alice")), "the reader is the account");
+    let same_label = chart
+        .members
+        .iter()
+        .filter(|one| one.label == owner_label)
+        .count();
+    assert_eq!(same_label, 2, "two members answer to the owner's label");
+}
+
+#[tokio::test]
 async fn a_unit_s_targets_are_on_the_chart_with_the_kpis_they_name_and_no_other() {
     let (alice, _) = alice().await;
     orgs::amend(&alice.node, &id("acme"), |definition| {

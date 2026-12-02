@@ -19,7 +19,7 @@ export function OrgChartSkeleton() {
           <Skeleton kind="title" />
         </div>
       </div>
-      <div className="oc-frame">
+      <div className="oc-frame pane-scroll">
         <div className="orgchart">
           <ul>
             <li>

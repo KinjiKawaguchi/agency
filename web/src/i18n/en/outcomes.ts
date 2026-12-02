@@ -85,7 +85,7 @@ export const outcomes = {
     aimedAt: (kpi: string) => `Aim: ${kpi}`,
     ready: (before: string, beforeDate: string, after: string, afterDate: string) => `Before it shipped ${before} (${beforeDate}) → after it ${after} (${afterDate})`,
     correlation: 'The figure moved after the work shipped. That does not say the work moved it.',
-    overlap: (epics: string) => `Cannot be told apart from: ${epics}, which shipped in the same span.`,
+    overlap: (projects: string) => `Cannot be told apart from: ${projects}, which shipped in the same span.`,
     states: {
       notShipped: 'Not shipped yet: nothing to compare.',
       shipDateUnknown: 'The day it shipped is not known, so nothing is guessed.',

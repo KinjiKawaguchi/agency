@@ -17,6 +17,9 @@ pub struct Unit {
     /// Who heads the unit: a person (an agent too, in a definition that has agents).
     pub head: Option<Id>,
     pub team: Option<TeamPlace>,
+    /// The unit's own weekly budget (`weeklyBudgetUsd` of a unit with no plan), in whole US dollars. A team with a
+    /// plan has its budget in the plan: read the unit's budget through `OrgDefinition::unit_budget`.
+    pub weekly_budget_usd: Option<u32>,
 }
 
 impl OrgDefinition {
@@ -98,6 +101,7 @@ impl OrgDefinition {
             parent: group.parent.clone(),
             head: group.head.clone(),
             team: None,
+            weekly_budget_usd: None,
         });
         let teams = self.teams.iter().map(|team| Unit {
             id: team.id.clone(),
@@ -105,6 +109,7 @@ impl OrgDefinition {
             parent: team.department.clone(),
             head: None,
             team: Some(team.clone()),
+            weekly_budget_usd: None,
         });
         let in_units = self.units.iter().map(|unit| Unit {
             id: unit.id.clone(),
@@ -116,8 +121,19 @@ impl OrgDefinition {
                     .with_department(unit.parent.clone())
                     .with_plan(unit.plan.clone())
             }),
+            weekly_budget_usd: unit.weekly_budget_usd,
         });
         groups.chain(teams).chain(in_units)
+    }
+
+    /// The weekly budget of a unit: its plan's when it has a plan (a team with a plan), its own otherwise
+    /// (`weeklyBudgetUsd`, only in a definition written in units). `None` for a unit that has none, or none of that id.
+    pub fn unit_budget(&self, id: &Id) -> Option<u32> {
+        let unit = self.units().find(|one| &one.id == id)?;
+        unit.team
+            .and_then(|team| team.plan)
+            .map(|plan| plan.weekly_budget_usd)
+            .or(unit.weekly_budget_usd)
     }
 
     /// Whether a unit of this id is there in a definition written in units, where a department and a team are one
@@ -315,6 +331,7 @@ impl OrgDefinition {
                 parent: group.parent,
                 head: group.head,
                 team: None,
+                weekly_budget_usd: None,
             })
         }
     }

@@ -19,7 +19,7 @@ use std::collections::HashMap;
 /// and a team of that name, which a definition written with departments allows) has none until one of them is
 /// renamed: the chart names a unit by its id.
 pub async fn org_chart(node: &Node, org: &Id) -> Result<OrgChart> {
-    let (doc, _) = membership(node, org)?;
+    let (doc, person) = membership(node, org)?;
     let body = &doc.body;
     let units = in_order(body.units().collect());
     let views = read_views(node, org, &units).await;
@@ -33,6 +33,7 @@ pub async fn org_chart(node: &Node, org: &Id) -> Result<OrgChart> {
             .head()
             .filter(|head| members.iter().any(|one| &one.id == *head))
             .cloned(),
+        viewer: viewer_of(&person.id, &members),
         kpis: body
             .kpis
             .iter()
@@ -55,6 +56,15 @@ pub async fn org_chart(node: &Node, org: &Id) -> Result<OrgChart> {
         )
     })?;
     Ok(chart)
+}
+
+/// The viewer's member on the chart: their entry when the chart draws it as a person, none when it does not (an
+/// account that only hosts teams is not drawn).
+fn viewer_of(account: &Id, members: &[ChartMember]) -> Option<Id> {
+    members
+        .iter()
+        .find(|one| &one.id == account && one.kind == ChartMemberKind::Person)
+        .map(|one| one.id.clone())
 }
 
 /// The units with a parent before the units in it, each in the definition's order among those that are free to
@@ -251,4 +261,36 @@ fn units_of(
                 .filter(|lead| lead.party.is_none() || lead.party != unit.head),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn member(id: &str, kind: ChartMemberKind) -> ChartMember {
+        ChartMember {
+            id: Id::parse(id).unwrap(),
+            label: id.into(),
+            kind,
+            unit: None,
+            reports_to: None,
+            heads: vec![],
+        }
+    }
+
+    #[test]
+    fn the_viewer_is_the_account_only_when_the_chart_draws_it_as_a_person() {
+        let members = [
+            member("alice", ChartMemberKind::Person),
+            member("helper", ChartMemberKind::Agent),
+        ];
+        let viewer = |account: &str| viewer_of(&Id::parse(account).unwrap(), &members);
+        assert_eq!(viewer("alice"), Some(Id::parse("alice").unwrap()));
+        assert_eq!(
+            viewer("web-node"),
+            None,
+            "an account the chart does not draw"
+        );
+        assert_eq!(viewer("helper"), None, "an agent is no account's member");
+    }
 }

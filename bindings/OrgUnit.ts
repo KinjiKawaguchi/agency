@@ -25,6 +25,11 @@ team?: UnitTeam,
  */
 plan?: TeamPlan, 
 /**
+ * The most the unit is meant to spend in a week, in whole US dollars at API prices (agency#1510, capability
+ * `unitBudgets`). A unit with a `plan` has none: its budget is its plan's.
+ */
+weeklyBudgetUsd?: number, 
+/**
  * Where the org says KPIs should be, by when (`unitTargets`). Left out when empty, so a version signed before
  * keeps its bytes.
  */
