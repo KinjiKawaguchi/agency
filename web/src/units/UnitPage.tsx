@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Suspense } from 'react'
 import type { OrgChart } from '../api/clientApi'
 import { useI18n } from '../i18n'
@@ -13,14 +13,17 @@ interface Props {
   /** The unit whose page it is. */
   unit: string
   tab: UnitTab
+  /** The assignee the address narrows the tasks to, if any. */
+  assignee?: string | undefined
 }
 
 /**
  * The page of one unit, the right side of the org screen: its name, its head, and the tabs of what the unit has. Each tab is an empty frame until the
  * slice of the screen that fills it (state, tasks, budget, goal, results), so the page never shows a value the node has not given.
  */
-export function UnitPage({ org, chart, unit, tab }: Props) {
+export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const text = t.orgUnits.page
   const shown = chart.units.find((one) => one.id === unit)
   if (shown === undefined) {
@@ -45,7 +48,7 @@ export function UnitPage({ org, chart, unit, tab }: Props) {
       </header>
       <nav className="unit-tabs" aria-label={text.tabsLabel(shown.label)}>
         {UNIT_TABS.map((one) => (
-          <Link key={one} to="/units/{-$unit}" params={{ unit }} search={{ org, tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
+          <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
             {text.tabs[one]}
           </Link>
         ))}
@@ -53,7 +56,13 @@ export function UnitPage({ org, chart, unit, tab }: Props) {
       <div className="unit-frame" role="region" aria-label={text.tabs[tab]}>
         {View === undefined ? null : (
           <Suspense fallback={null}>
-            <View org={org} chart={chart} unit={unit} />
+            <View
+              org={org}
+              chart={chart}
+              unit={unit}
+              assignee={assignee}
+              onAssignee={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit }, search: { tab, ...(next === undefined ? {} : { assignee: next }) }, replace: true })}
+            />
           </Suspense>
         )}
       </div>
@@ -65,7 +74,7 @@ export function UnitPage({ org, chart, unit, tab }: Props) {
 function BackToUnits({ org }: { org: string }) {
   const { t } = useI18n()
   return (
-    <Link className="unit-back" to="/units/{-$unit}" params={{ unit: undefined }} search={{ org }}>
+    <Link className="unit-back" to="/org/{-$org}/{-$unit}" params={{ org, unit: undefined }}>
       ‹ {t.orgUnits.page.back}
     </Link>
   )

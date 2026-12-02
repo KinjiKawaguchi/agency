@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
@@ -7,7 +8,9 @@ import { conversationsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Face } from '../people/Face'
 import { Loading, Skeleton } from '../shared/Skeleton'
+import { NO_FILTER, filterAgents, type AgentFilter } from './agentFilter'
 import { presenceOf } from './presence'
+import { TalkHead } from './TalkHead'
 import { useTalkAccess } from './useTalkAccess'
 import './talk.css'
 import '../i18n/areas/talk'
@@ -21,7 +24,7 @@ export function TalkPage() {
   if (access.status === 'none') return <p className="empty">{t.talk.unavailable}</p>
   return (
     <>
-      <h1 className="page-title talk-title">{t.talk.title}</h1>
+      <h1 className="page-title">{t.talk.title}</h1>
       <p className="muted talk-lead">{t.talk.lead}</p>
       <Agents />
     </>
@@ -32,7 +35,9 @@ function Agents() {
   const { t } = useI18n()
   const api = useApi()
   const list = useQuery(conversationsQuery(api))
+  const [filter, setFilter] = useState<AgentFilter>(NO_FILTER)
   if (list.data === undefined) return list.error === null ? <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading> : <p className="empty" role="alert">{failureText(t, list.error)}</p>
+  const shown = filterAgents(list.data.agents, filter)
   return (
     <>
       <Missing answer={list.data} />
@@ -40,11 +45,18 @@ function Agents() {
         // "No agent takes messages" is said only when every team was read: a team that could not be is not one with no agent.
         list.data.unavailable.length === 0 ? <p className="muted">{t.talk.empty}</p> : null
       ) : (
-        <ul className="card talk-list" aria-label={t.talk.list}>
-          {list.data.agents.map((agent) => (
-            <AgentRow key={`${agent.org}/${agent.team}/${agent.talkWith}`} agent={agent} />
-          ))}
-        </ul>
+        <>
+          <TalkHead agents={list.data.agents} shown={shown} filter={filter} onChange={setFilter} />
+          {shown.length === 0 ? (
+            <p className="muted">{t.talk.head.noMatch}</p>
+          ) : (
+            <ul className="card talk-list" aria-label={t.talk.list}>
+              {shown.map((agent) => (
+                <AgentRow key={`${agent.org}/${agent.team}/${agent.talkWith}`} agent={agent} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </>
   )

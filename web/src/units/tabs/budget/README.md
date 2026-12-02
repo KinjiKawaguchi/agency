@@ -9,7 +9,7 @@ the team-budget read for org readers; subscriptions follow the owner-only
 failure regions, so an outage or refusal of one does not hide the other.
 The tab's teams are the unit itself and every descendant with a team, using the
 chart unit id as the team id. The lazy `TAB_VIEWS` entry opens it at
-`/units/<unit>?org=<org>&tab=budget`; child breakdown links retain the budget tab.
+`/org/<org>/<unit>?tab=budget`; child breakdown links retain the budget tab.
 The component quietly hides each refused part even after an earlier good read.
 
 Each team's budget answer supplies the week and spend. Partial readings are

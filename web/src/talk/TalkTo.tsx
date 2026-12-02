@@ -2,24 +2,23 @@ import { Link } from '@tanstack/react-router'
 import type { ShownAgent } from '../api/conversationAnswers'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
-import { NOT_IN_IMAGE } from '../org/exportImage'
 import { orgAgentEntry, participantEntry, useTalkableAgents } from './talkTargets'
 import '../i18n/areas/talk'
 
-/** "Talk to": opens the conversation with an agent the node lists. Left out of a downloaded chart, where it would do nothing. */
+/** "Talk to": opens the conversation with an agent the node lists. */
 function TalkLink({ agent, className, isIcon }: { agent: ShownAgent; className: string; isIcon: boolean }) {
   const { t } = useI18n()
   const params = { org: agent.org, team: agent.team, talkWith: agent.talkWith }
   if (isIcon) {
     // A row that has no room for a word: the icon of talking, with the word and the agent's name as its title and its name.
     return (
-      <Link className={`icon-button ${className}`} to="/talk/$org/$team/$talkWith" params={params} title={t.talk.talkToNamed(agent.label)} aria-label={t.talk.talkToNamed(agent.label)} {...{ [NOT_IN_IMAGE]: '' }}>
+      <Link className={`icon-button ${className}`} to="/talk/$org/$team/$talkWith" params={params} title={t.talk.talkToNamed(agent.label)} aria-label={t.talk.talkToNamed(agent.label)}>
         <Icon name="chat" />
       </Link>
     )
   }
   return (
-    <Link className={className} to="/talk/$org/$team/$talkWith" params={params} aria-label={t.talk.talkToNamed(agent.label)} {...{ [NOT_IN_IMAGE]: '' }}>
+    <Link className={className} to="/talk/$org/$team/$talkWith" params={params} aria-label={t.talk.talkToNamed(agent.label)}>
       {t.talk.talkTo}
     </Link>
   )

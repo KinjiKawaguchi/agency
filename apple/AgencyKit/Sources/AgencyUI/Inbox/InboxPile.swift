@@ -75,16 +75,12 @@ struct InboxPile: View {
         }
     }
 
-    /// The sentence, the search, the conditions and the choice of kind: what stays in view in a wide layout while the list scrolls.
+    /// The sentence, the filter and search icons with the conditions, and the choice of kind: what stays in view in a wide layout while the list scrolls.
     private func top(_ list: InboxList) -> some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Text(InboxSummary(situation: situation, signatures: signatures.count).sentence).font(.subheadline).wrapping()
-            InboxSearchRow(text: $controller.query.text, chosenCount: query.chosenCount, isFilterOpen: $controller.isFilterOpen, isStatic: isStatic)
+            InboxFilterBand(query: $controller.query, matchCount: list.matchCount, totalCount: list.totalCount, isFilterOpen: $controller.isFilterOpen, isStatic: isStatic)
             if controller.isFilterOpen { InboxFilterPanel(query: $controller.query, places: places, drafters: drafters) }
-            InboxConditionRow(
-                query: query, matchCount: list.matchCount, totalCount: list.totalCount,
-                onDrop: { controller.query.drop($0) }, onClear: { controller.query = InboxQuery() }
-            )
             InboxKindChips(filter: $controller.filter, groups: groups)
         }
     }

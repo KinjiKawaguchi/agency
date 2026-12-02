@@ -87,6 +87,8 @@ struct ConversationStoreTests {
         let lines = store.thread.compactMap { store.stateLine(of: $0) }
         // A delivered message says nothing: it shows as written.
         #expect(lines == [Ja.Talk.Message.refused("this device cannot write to agents"), Ja.Talk.Message.expired, Ja.Talk.Message.queued("Lead")])
+        // Only a message that did not get through for good is a problem: one that waits is not, nor a delivered one or a reply.
+        #expect(store.thread.map(\.hasProblem).prefix(4) == [true, false, true, false] && store.thread.filter(\.hasProblem).count == 2)
         // The delivered message of the sample is answered by a reply, so it says nothing of no reply however old it is.
         clock.advance(3 * 86_400)
         #expect(store.stateLine(of: store.thread[3]) == nil)
@@ -111,6 +113,22 @@ struct ConversationStoreTests {
         return conversationAnswer(#"{"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead",\#(stateField)"readAt":"2026-12-02T13:00:00Z","isAwaitingReply":\#(awaiting),"entries":[\#(entries.joined(separator: ","))]}"#)
     }
 
+    @Test("the ring of the agent's face is the state the team gives; a state it does not give, or one this app does not know, is no ring and never idle")
+    func presenceOfTheAgent() async {
+        let store = store()
+        #expect(store.presence == nil, "nothing is read yet")
+        for (state, ring) in [("working", Presence.working), ("idle", .idle), ("away", .away)] {
+            node.conversationAnswer = .success(answer(state: state, messages: 1))
+            await store.refresh()
+            #expect(store.presence == ring)
+        }
+        for state in [nil, "unknown", "a-new-state"] {
+            node.conversationAnswer = .success(answer(state: state, messages: 1))
+            await store.refresh()
+            #expect(store.presence == nil, "\(state ?? "no state") is no ring")
+        }
+    }
+
     @Test("a message waiting for an agent that is not running says that it expires, and one for a running agent does not")
     func queuedForAnAwayAgent() async {
         let store = store()
@@ -123,6 +141,18 @@ struct ConversationStoreTests {
         node.conversationAnswer = .success(answer(messages: 1, queued: true))
         await store.refresh()
         #expect(store.stateLine(of: store.thread[0]) == Ja.Talk.Message.queued("Lead"), "a state the node did not give is not taken for away")
+    }
+
+    @Test("the composer counts the words against the limit only from nine tenths of it")
+    func countNearTheLimit() {
+        let store = store()
+        let from = ConversationStore.characterLimit * 9 / 10
+        store.draft = String(repeating: "a", count: from - 1)
+        #expect(!store.isNearCharacterLimit, "just under the line says nothing")
+        store.draft = String(repeating: "a", count: from)
+        #expect(store.isNearCharacterLimit)
+        store.draft = ""
+        #expect(!store.isNearCharacterLimit)
     }
 
     @Test("a long conversation shows its newest eight, folds the rest above them, and unfolds on request, newest last")
@@ -191,6 +221,7 @@ struct ConversationStoreTests {
         guard case .kept(let pending) = last.content else { Issue.record("a kept message"); return }
         #expect(pending.text == "Stop the deploy" && store.thread.count == 7)
         #expect(store.stateLine(of: last) == Ja.Talk.Kept.retrying(nextInSeconds: 5))
+        #expect(!last.hasProblem, "a kept message that is tried again is waiting, not refused")
         #expect(store.pollInterval == ConversationStore.awaitingInterval)
         await store.sendAgain(pending.id)
         #expect(node.submitted.map(\.message.id) == [pending.id, pending.id] && storage.entries.isEmpty)
@@ -219,6 +250,7 @@ struct ConversationStoreTests {
         await store.send()
         let pending = try #require(store.keptMessages.first)
         #expect(pending.isFinallyRefused && store.stateLine(of: ThreadEntry(content: .kept(pending))) == Ja.Talk.Kept.failed("only the owner writes"))
+        #expect(ThreadEntry(content: .kept(pending)).hasProblem, "a message refused for good is a problem")
         store.draft = "second"
         #expect(store.discard(pending.id))
         #expect(store.draft == "first\n\nsecond" && store.keptMessages.isEmpty)
