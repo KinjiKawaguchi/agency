@@ -6,12 +6,14 @@ mod accept;
 mod answered;
 mod client_reads;
 mod feed;
+mod hit_line;
 mod keep;
 mod last_line;
 mod reads;
 pub mod refusal;
 mod replies;
 mod runtime_read;
+mod search;
 mod team_node_read;
 
 pub(crate) use accept::check_agent;
@@ -28,6 +30,7 @@ pub use runtime_read::{
     cadence, due_wait, merge_runtime, read_runtime, Cadence, Merged, RuntimeRead,
     FAILED_WAITS_SECONDS, FLOOR_SECONDS,
 };
+pub use search::conversation_search;
 pub use team_node_read::{is_team_node_due, read_team_node, TEAM_NODE_RECENT_EVERY_SECONDS};
 
 use agency_proto::clock::{self, Duration, OffsetDateTime};

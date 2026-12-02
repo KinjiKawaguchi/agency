@@ -2,6 +2,7 @@
 //! types and write back the same JSON, and a value the node does not know is left out, never written as a stand-in.
 use agency_proto::conversation_answers::{
     Conversation, ConversationItem, ConversationList, LastEntry, MessageState, ReadThrough,
+    SearchHit, SearchQuery,
 };
 use serde_json::Value;
 
@@ -245,4 +246,59 @@ fn a_read_mark_body_is_one_entry_id_and_nothing_else() {
             "{length}"
         );
     }
+}
+
+#[test]
+fn a_search_body_is_one_query_of_one_to_a_hundred_characters_with_something_in_it() {
+    let query = |q: &str| SearchQuery { q: q.to_owned() };
+    assert_eq!(query("deploy").problem(), None);
+    assert_eq!(
+        query(" a ").problem(),
+        None,
+        "spaces around words are the person's"
+    );
+    assert_eq!(
+        query(&"あ".repeat(SearchQuery::MOST_CHARACTERS)).problem(),
+        None
+    );
+    for refused in ["", " ", "\t\n \u{3000}"] {
+        assert!(query(refused).problem().is_some(), "{refused:?}");
+    }
+    let too_long = "a".repeat(SearchQuery::MOST_CHARACTERS + 1);
+    assert!(query(&too_long).problem().is_some());
+    for body in [
+        serde_json::json!({}),
+        serde_json::json!({ "q": "x", "limit": 5 }),
+        serde_json::json!({ "q": 1 }),
+    ] {
+        assert!(
+            serde_json::from_value::<SearchQuery>(body.clone()).is_err(),
+            "{body}"
+        );
+    }
+    assert_eq!(SearchQuery::MOST_CHARACTERS, 100);
+}
+
+#[test]
+fn a_hit_is_written_with_its_entry_and_left_out_of_an_agent_that_has_none() {
+    let hit: SearchHit = serde_json::from_value(serde_json::json!({
+        "id": "r-1", "at": "2026-11-24T12:00:10Z", "kind": "reply", "text": "The deploy is done."
+    }))
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(&hit).unwrap(),
+        serde_json::json!({
+            "id": "r-1", "at": "2026-11-24T12:00:10Z", "kind": "reply", "text": "The deploy is done."
+        })
+    );
+    let list: ConversationList = serde_json::from_str(include_str!(
+        "../../../testdata/conversation-list.sample.json"
+    ))
+    .unwrap();
+    let written = serde_json::to_value(&list).unwrap();
+    assert!(written["agents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|agent| agent.get("hit").is_none()));
 }
