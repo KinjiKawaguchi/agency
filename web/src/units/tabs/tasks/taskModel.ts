@@ -114,10 +114,32 @@ export interface StateGroup {
   tasks: readonly Task[]
 }
 
+/** The tasks that are in one state, highest priority first. */
+const inState = (tasks: readonly Task[], state: ShownStatus): readonly Task[] => byPriority(tasks.filter(({ ticket }) => ticket.status === state), ({ ticket }) => ticket.effectivePriority)
+
 /** The tasks in a group for each state that has one, in `STATE_ORDER`, each group with its highest priority first. */
 export function groupsOf(tasks: readonly Task[]): readonly StateGroup[] {
-  return STATE_ORDER.map((state) => ({ state, tasks: byPriority(tasks.filter(({ ticket }) => ticket.status === state), ({ ticket }) => ticket.effectivePriority) })).filter((group) => group.tasks.length > 0)
+  return STATE_ORDER.map((state) => ({ state, tasks: inState(tasks, state) })).filter((group) => group.tasks.length > 0)
 }
+
+/** The states the board has a column for: what is being worked on to what waits; the finished ones are added when asked for. */
+export const BOARD_STATES: readonly ShownStatus[] = ['inProgress', 'release', 'next', 'backlog']
+
+/** How many items one column of the board shows; the rest are counted. */
+export const BOARD_MOST = 40
+
+/**
+ * The columns of the board: one for each state of `BOARD_STATES` (an empty one is still a column), the finished ones after them when `showDone`, and a column for a state this page
+ * does not know only when a task is in it, so that no task is left off the board.
+ */
+export function columnsOf(tasks: readonly Task[], showDone: boolean): readonly StateGroup[] {
+  const states: ShownStatus[] = [...BOARD_STATES, ...(showDone ? (['done'] as const) : [])]
+  if (tasks.some(({ ticket }) => ticket.status === 'unknown')) states.push('unknown')
+  return states.map((state) => ({ state, tasks: inState(tasks, state) }))
+}
+
+/** The tasks of a project, in the order the nodes gave (a task has the project of its parent epic). */
+export const tasksOfProject = (tasks: readonly Task[], project: string): readonly Task[] => tasks.filter((task) => task.project?.key === project)
 
 /** The projects by state, then by priority, highest first. */
 export const projectRows = (projects: readonly Project[]): readonly Project[] =>

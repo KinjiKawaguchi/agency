@@ -1,0 +1,116 @@
+import { useI18n } from '../../../i18n'
+import { Loading, Skeleton } from '../../../shared/Skeleton'
+import { DetailShell, Property } from './DetailShell'
+import { priorityWord, PriorityIcon, StateIcon } from './icons'
+import { type Project, type Task } from './taskModel'
+import { eventsOf, useTeamEvents } from './useTaskEvents'
+import '../../../i18n/areas/unitTasks'
+
+interface DetailProps {
+  org: string
+  task: Task
+  /** The project of the task, when it has one and it is one the unit shows. */
+  project: Project | undefined
+  /** The name of the team that answers for the task, as the unit shows it. */
+  teamName: string
+  onOpenProject: (key: string) => void
+  /** What the way back is called: the tab, or the project the task was opened from. */
+  backTo: string
+  onClose: () => void
+}
+
+/** What the board gives of a task: it never reads the text of the issue, which is on the board. The text says so, and what happened to the task lately. */
+export function TaskDetail({ org, task, project, teamName, backTo, onOpenProject, onClose }: DetailProps) {
+  const { t } = useI18n()
+  const text = t.unitTasks.detail
+  const { ticket } = task
+  return (
+    <DetailShell
+      onClose={onClose}
+      backTo={backTo}
+      body={
+        <>
+          <p className="ut-ref">{ticket.ref}</p>
+          <h2>{ticket.title}</h2>
+          <p className="muted">{text.textOnBoard}</p>
+          <TaskEvents org={org} team={task.team} reference={ticket.ref} />
+        </>
+      }
+      properties={
+        <>
+          <Property name={text.state}>
+            <StateIcon state={ticket.status} /> {t.unitTasks.states[ticket.status]}
+          </Property>
+          <Property name={text.priority}>
+            <PriorityIcon priority={ticket.effectivePriority} /> {t.unitTasks.priorities[priorityWord(ticket.effectivePriority)]}
+          </Property>
+          <Property name={text.assignee}>
+            <span className="ut-tag">{ticket.assignee ?? t.unitTasks.row.unassigned}</span>
+          </Property>
+          <Property name={text.project}>
+            {project === undefined ? (
+              text.none
+            ) : (
+              <button type="button" className="ut-link" onClick={() => onOpenProject(project.key)}>
+                {task.project?.title}
+              </button>
+            )}
+          </Property>
+          <Property name={text.team}>{teamName}</Property>
+          {ticket.points === undefined ? null : <Property name={text.points}>{ticket.points}</Property>}
+          <Property name={text.pullRequests}>{ticket.pullRequests.length === 0 ? text.noPullRequests : <OpenPullRequests count={ticket.pullRequests.length} />}</Property>
+        </>
+      }
+    />
+  )
+}
+
+function OpenPullRequests({ count }: { count: number }) {
+  const { t, fmt } = useI18n()
+  return <>{t.unitTasks.detail.openPullRequests(fmt.integer(count))}</>
+}
+
+/** What happened to the task in the last six hours, newest first; the words are the board's, and a node that does not report activity is said so, never taken for nothing having happened. */
+function TaskEvents({ org, team, reference }: { org: string; team: string; reference: string }) {
+  const { t, fmt } = useI18n()
+  const text = t.unitTasks.detail
+  const events = useTeamEvents(org, team)
+  return (
+    <section className="ut-events" aria-label={text.activity}>
+      <h3>{text.activity}</h3>
+      {events.data === undefined ? (
+        events.error === null ? (
+          <Loading quiet>
+            <Skeleton />
+          </Loading>
+        ) : (
+          <p className="muted" role="status">{text.activityUnavailable}</p>
+        )
+      ) : (
+        <EventList events={eventsOf(events.data, reference)} fmt={fmt} />
+      )}
+    </section>
+  )
+}
+
+function EventList({ events, fmt }: { events: ReturnType<typeof eventsOf>; fmt: ReturnType<typeof useI18n>['fmt'] }) {
+  const { t } = useI18n()
+  const text = t.unitTasks.detail
+  if (events.length === 0) return <p className="muted">{text.noActivity}</p>
+  return (
+    <ul>
+      {events.map((event) => (
+        <li key={event.id}>
+          <time dateTime={event.at}>{fmt.relative(event.at, t.time.justNow)}</time>{' '}
+          {event.kind === 'itemAdded'
+            ? text.event.itemAdded(event.assignee)
+            : event.kind === 'statusChanged'
+              ? text.event.statusChanged(t.unitTasks.states[event.from], t.unitTasks.states[event.to])
+              : event.kind === 'prOpened'
+                ? text.event.prOpened(event.by)
+                : text.event.prMerged(event.by)}
+        </li>
+      ))}
+    </ul>
+  )
+}

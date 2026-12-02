@@ -4,13 +4,19 @@ import type { OrgTicketsAnswer } from '../../../api/ticketsAnswers'
 import { useI18n } from '../../../i18n'
 import { treeOf } from '../../unitModel'
 import { answerOfUnit, tasksOfUnit, teamsOfUnit } from '../../unitTasks'
+import { ProjectDetail } from './ProjectDetail'
 import { ProjectList } from './ProjectList'
+import { TaskBoard } from './TaskBoard'
+import { TaskDetail } from './TaskDetail'
 import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
 import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectsMatching, tasksMatching, type Filters } from './taskModel'
 import '../../../theme/flat.css'
 import './tasks.css'
 import '../../../i18n/areas/unitTasks'
+
+/** A detail that is open: a task or a project, by the key the tab knows it by. */
+type Opened = { kind: 'task' | 'project'; key: string }
 
 interface ViewProps {
   chart: OrgChart
@@ -28,7 +34,12 @@ export function TasksView({ chart, unit, answer }: ViewProps) {
   const { t, fmt } = useI18n()
   const [view, setView] = useState<'tasks' | 'projects'>('tasks')
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  const [layout, setLayout] = useState<'list' | 'board'>('list')
+  const [showDone, setShowDone] = useState(false)
   const [selected, setSelected] = useState<string | undefined>(undefined)
+  // What is open over the list or the board, the way back kept: a task opened from a project goes back to the project.
+  // stand-in-ok(device): what the owner has opened on this screen, not a value of the node's.
+  const [trail, setTrail] = useState<readonly Opened[]>([])
   const scoped = useMemo(() => {
     const unitTasks = tasksOfUnit(answer, teamsOfUnit(treeOf(chart), unit))
     return { unitTasks, ...itemsOf(answerOfUnit(answer, unitTasks).teams) }
@@ -40,62 +51,119 @@ export function TasksView({ chart, unit, answer }: ViewProps) {
   const shownTasks = useMemo(() => tasksMatching(tasks, filters), [tasks, filters])
   const shownProjects = useMemo(() => projectsMatching(projects, filters), [projects, filters])
   const missing = unitTasks.unavailable
+  const opened = trail.at(-1)
+  const open = (item: Opened, from: 'list' | 'detail'): void => {
+    setSelected(item.key)
+    setTrail((was) => (from === 'detail' ? [...was, item] : [item]))
+  }
+  const back = (): void => setTrail((was) => was.slice(0, -1))
   const isEmpty = tasks.length === 0 && projects.length === 0
   const shown = view === 'tasks' ? shownTasks.length : shownProjects.length
+  const taskOpened = opened?.kind === 'task' ? tasks.find((one) => one.key === opened.key) : undefined
+  const projectOpened = opened?.kind === 'project' ? projects.find((one) => one.key === opened.key) : undefined
+  // The way back is named for where it goes: the tab, the project a task was opened from, or the task a project was opened from.
+  const previous = trail.at(-2)
+  const previousTask = previous?.kind === 'task' ? tasks.find((one) => one.key === previous.key) : undefined
+  const backTo = previous?.kind === 'project' ? t.unitTasks.detail.project : previousTask === undefined ? t.unitTasks.detail.back : previousTask.ticket.ref
   return (
     <div className="ut">
-      {missing.length === 0 ? null : (
-        <div className="ut-missing" role="status">
-          <p>{t.unitTasks.teamsMissing}</p>
-          <ul>
-            {missing.map((one) => (
-              <li key={one.team}>{t.unitTasks.missing(label(one.team), one.reason ?? t.unitTasks.notNamed)}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {!unitTasks.hasTeam ? (
-        <div className="empty">
-          <strong>{t.unitTasks.noTeam.title}</strong>
-          <p className="muted">{t.unitTasks.noTeam.text}</p>
-        </div>
-      ) : isEmpty ? (
-        missing.length > 0 ? null : (
+      <div hidden={opened !== undefined}>
+        {missing.length === 0 ? null : (
+          <div className="ut-missing" role="status">
+            <p>{t.unitTasks.teamsMissing}</p>
+            <ul>
+              {missing.map((one) => (
+                <li key={one.team}>{t.unitTasks.missing(label(one.team), one.reason ?? t.unitTasks.notNamed)}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {!unitTasks.hasTeam ? (
           <div className="empty">
-            <strong>{t.unitTasks.empty.title}</strong>
-            <p className="muted">{t.unitTasks.empty.text}</p>
+            <strong>{t.unitTasks.noTeam.title}</strong>
+            <p className="muted">{t.unitTasks.noTeam.text}</p>
           </div>
-        )
-      ) : (
-        <>
-          <div className="period ut-switch" role="group" aria-label={t.unitTasks.switchLabel}>
-            <button type="button" className={view === 'tasks' ? 'btn primary' : 'btn'} aria-pressed={view === 'tasks'} onClick={() => setView('tasks')}>
-              {t.unitTasks.tasks(fmt.integer(openCount(tasks)))}
-            </button>
-            <button type="button" className={view === 'projects' ? 'btn primary' : 'btn'} aria-pressed={view === 'projects'} onClick={() => setView('projects')}>
-              {t.unitTasks.projects(fmt.integer(projects.length))}
-            </button>
-          </div>
-          <TaskFilters
-            filters={filters}
-            onChange={setFilters}
-            assignees={assigneesOf(view === 'tasks' ? tasks.map(({ ticket }) => ticket) : projects.map(({ epic }) => epic))}
-            projects={projects.map(({ key, epic }) => ({ key, title: epic.title }))}
-            view={view}
-          />
-          {shown === 0 && hasFilters(filters) ? (
+        ) : isEmpty ? (
+          missing.length > 0 ? null : (
             <div className="empty">
-              <p className="muted">{t.unitTasks.noMatch.text}</p>
-              <button type="button" className="btn small" onClick={() => setFilters(NO_FILTERS)}>
-                {t.unitTasks.noMatch.remove}
+              <strong>{t.unitTasks.empty.title}</strong>
+              <p className="muted">{t.unitTasks.empty.text}</p>
+            </div>
+          )
+        ) : (
+          <>
+            <div className="period ut-switch" role="group" aria-label={t.unitTasks.switchLabel}>
+              <button type="button" className={view === 'tasks' ? 'btn primary' : 'btn'} aria-pressed={view === 'tasks'} onClick={() => setView('tasks')}>
+                {t.unitTasks.tasks(fmt.integer(openCount(tasks)))}
+              </button>
+              <button type="button" className={view === 'projects' ? 'btn primary' : 'btn'} aria-pressed={view === 'projects'} onClick={() => setView('projects')}>
+                {t.unitTasks.projects(fmt.integer(projects.length))}
               </button>
             </div>
-          ) : view === 'tasks' ? (
-            <TaskList tasks={shownTasks} teamName={teamName} selected={selected} onSelect={setSelected} />
-          ) : (
-            <ProjectList projects={shownProjects} teamName={teamName} selected={selected} onSelect={setSelected} />
-          )}
-        </>
+            <div className="ut-tools">
+              <TaskFilters
+                filters={filters}
+                onChange={setFilters}
+                assignees={assigneesOf(view === 'tasks' ? tasks.map(({ ticket }) => ticket) : projects.map(({ epic }) => epic))}
+                projects={projects.map(({ key, epic }) => ({ key, title: epic.title }))}
+                view={view}
+              />
+              {view === 'tasks' ? (
+                <div className="ut-layout">
+                  <div className="ut-segment" role="group" aria-label={t.unitTasks.view.label}>
+                    <button type="button" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>{t.unitTasks.view.list}</button>
+                    <button type="button" aria-pressed={layout === 'board'} onClick={() => setLayout('board')}>{t.unitTasks.view.board}</button>
+                  </div>
+                  {layout === 'board' ? (
+                    <label className="ut-check">
+                      <input type="checkbox" checked={showDone} onChange={(event) => setShowDone(event.target.checked)} />
+                      <span>{t.unitTasks.showDone}</span>
+                    </label>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            {shown === 0 && hasFilters(filters) ? (
+              <div className="empty">
+                <p className="muted">{t.unitTasks.noMatch.text}</p>
+                <button type="button" className="btn small" onClick={() => setFilters(NO_FILTERS)}>
+                  {t.unitTasks.noMatch.remove}
+                </button>
+              </div>
+            ) : view === 'tasks' ? (
+              layout === 'board' ? (
+                <TaskBoard tasks={shownTasks} showDone={showDone} teamName={teamName} selected={selected} onOpen={(key) => open({ kind: 'task', key }, 'list')} />
+              ) : (
+                <TaskList tasks={shownTasks} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'task', key }, 'list')} />
+              )
+            ) : (
+              <ProjectList projects={shownProjects} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'project', key }, 'list')} />
+            )}
+          </>
+        )}
+      </div>
+      {taskOpened === undefined ? null : (
+        <TaskDetail
+          org={answer.org}
+          task={taskOpened}
+          project={taskOpened.project === undefined ? undefined : projects.find((one) => one.key === taskOpened.project?.key)}
+          teamName={label(taskOpened.team)}
+          backTo={backTo}
+          onOpenProject={(key) => open({ kind: 'project', key }, 'detail')}
+          onClose={back}
+        />
+      )}
+      {projectOpened === undefined ? null : (
+        <ProjectDetail
+          project={projectOpened}
+          tasks={tasks}
+          teamName={label(projectOpened.team)}
+          teamNameOf={teamName}
+          selected={selected}
+          backTo={backTo}
+          onOpenTask={(key) => open({ kind: 'task', key }, 'detail')}
+          onClose={back}
+        />
       )}
     </div>
   )
