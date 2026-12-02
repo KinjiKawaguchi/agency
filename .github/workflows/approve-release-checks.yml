@@ -8,9 +8,14 @@ name: approve-release-checks
 # then. This workflow is the other way round: it runs when ci.yml's run ends, and so whenever the run is made.
 #
 # It approves the run only when all of this holds, and otherwise does nothing:
-#   - the run is held (action_required), of the pull_request event, and of this repository (not a fork's);
 #   - its branch is a release branch (release-please--branches--main, with an optional --components--<name>);
-#   - its commit is the commit the branch has now (a newer push has its own run, and an older one is never approved).
+#   - its commit is the commit the branch has now (a newer push has its own run, and an older one is never approved);
+#   - the run, read again from the API, is held (action_required), of ci.yml, of the pull_request event, of that commit
+#     and of this repository (not a fork's).
+# The job takes no condition from the event's own words about the run (its conclusion, event or repository): the run is
+# decided from the API's answer. The workflow ran for a held run and the job was skipped by such a condition, so the
+# event's values are printed, to be read in the log, and decide nothing. A run ends here at once for a branch that is not
+# a release branch, which is nearly every ci run.
 # The code a held run would run is the release branch's, which release-please and its lock-file job write, as for any
 # pull request of the repository. This workflow checks out nothing and runs no code of the branch.
 #
@@ -25,10 +30,6 @@ permissions: {}
 
 jobs:
   approve:
-    if: >-
-      github.event.workflow_run.conclusion == 'action_required'
-      && github.event.workflow_run.event == 'pull_request'
-      && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -42,7 +43,11 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          EVENT_EVENT: ${{ github.event.workflow_run.event }}
+          EVENT_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
         run: |
+          echo "the run $RUN_ID of $BRANCH, as the event says: conclusion '$EVENT_CONCLUSION', event '$EVENT_EVENT', repository '$EVENT_REPOSITORY'"
           if ! printf '%s' "$BRANCH" | grep -qE '^release-please--branches--main(--components--[a-z]+)?$'; then
             echo "$BRANCH is not the branch of a release pull request: nothing to approve"
             exit 0
