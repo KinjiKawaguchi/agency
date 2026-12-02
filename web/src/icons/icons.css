@@ -21,7 +21,7 @@
   min-height: 32px;
   padding: 0;
   border: none;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: none;
   color: var(--ink-2);
   cursor: pointer;
