@@ -55,8 +55,10 @@ private struct WindowBlock: View {
             }
             Text("\(used) · \(Ja.Funding.left(JaFormat.percent(max(0, 100 - Double(forecast.utilization)))))")
                 .font(.subheadline).wrapping()
-            UsageBar(used: min(100, Double(forecast.utilization)), expected: min(100, forecast.projectedAtReset), color: color(forecast.status))
-                .accessibilityLabel(Ja.Funding.barLabel(label, used: used, projected: expected))
+            GaugeBar(
+                fraction: Double(forecast.utilization) / 100, fill: color(forecast.status), expected: forecast.projectedAtReset / 100, start: JaFormat.percent(0),
+                end: JaFormat.percent(100), spoken: Ja.Funding.barLabel(label, used: used, projected: expected)
+            )
             Text(line(forecast, expected: expected)).font(.footnote).foregroundStyle(.secondary).wrapping()
         }
     }
@@ -75,24 +77,6 @@ private struct WindowBlock: View {
         case .ok: .green
         case .overrun: Theme.danger
         }
-    }
-}
-
-/// The share used, and the share expected by the reset if the pace holds.
-private struct UsageBar: View {
-    let used: Double
-    let expected: Double
-    let color: Color
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.hairline)
-                Capsule().fill(color.opacity(0.35)).frame(width: proxy.size.width * expected / 100)
-                Capsule().fill(color).frame(width: proxy.size.width * used / 100)
-            }
-        }
-        .frame(height: 8)
     }
 }
 #endif
