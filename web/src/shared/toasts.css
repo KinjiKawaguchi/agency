@@ -15,23 +15,20 @@
   max-width: 440px;
   padding: 10px 16px;
   border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--ink-3);
   border-radius: var(--radius);
   background: var(--panel);
-  box-shadow: var(--shadow);
   font-size: 13.5px;
 }
 
 .toast.error {
-  border-color: var(--seal);
-  color: var(--seal);
+  border-left-color: var(--seal);
 }
 
 .replica-notice {
   margin: 12px 0;
-  padding: 10px 14px;
-  border: 1px solid var(--hold);
-  border-radius: var(--radius);
-  background: var(--raised);
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--hold);
   color: var(--ink-2);
   font-size: 13.5px;
 }
@@ -43,10 +40,8 @@
   justify-content: space-between;
   gap: 8px 16px;
   margin: 12px 0;
-  padding: 10px 14px;
-  border: 1px solid var(--seal);
-  border-radius: var(--radius);
-  background: var(--seal-soft);
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--seal);
   color: var(--ink);
   font-weight: 600;
 }

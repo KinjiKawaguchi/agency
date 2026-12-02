@@ -1,9 +1,7 @@
 .rootchange-notice {
   margin: 12px 0 20px;
-  padding: 12px 16px;
-  border: 1px solid var(--hold);
-  border-radius: var(--radius);
-  background: var(--raised);
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--hold);
   color: var(--ink);
   font-size: 14.5px;
   line-height: 1.5;
