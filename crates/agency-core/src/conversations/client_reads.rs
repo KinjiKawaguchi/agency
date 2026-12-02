@@ -2,6 +2,7 @@
 //! talk to, and one conversation. The home node works them out from what it keeps, and a screen draws them. A team's
 //! words come from its runtime and its node, so every label passes through `printable` (RED-67); a message's words are
 //! this node's own records of what its member signed, never the team node's (RED-73).
+use super::last_line::last_line;
 use super::{ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
@@ -192,9 +193,14 @@ fn last_entry(records: &[&ConversationRecord]) -> Option<LastEntry> {
         RecordEntry::Message { .. } => LastEntryKind::Message,
         RecordEntry::Reply { .. } | RecordEntry::Held { .. } => LastEntryKind::Reply,
     };
+    let text = match &last.entry {
+        RecordEntry::Message { text, .. } | RecordEntry::Reply { text, .. } => last_line(text),
+        RecordEntry::Held { .. } => None,
+    };
     Some(LastEntry {
         at: Timestamp::parse(&last.at).ok()?,
         kind,
+        text,
     })
 }
 

@@ -25,6 +25,18 @@ describe('the list of agents one can talk to', () => {
     expect(() => readConversationList(answer)).toThrow()
   })
 
+  it('reads the last line of a row as the node gave it, made printable, and has none for a row without it', () => {
+    const read = readConversationList(listSample)
+    expect(read.agents[0]?.last?.text).toBe('Done: the fix is in the next build.')
+    const answer = list()
+    answer.agents[0] = { ...answer.agents[0], last: { at: '2026-11-29T12:01:30Z', kind: 'reply' } }
+    expect(readConversationList(answer).agents[0]?.last).toEqual({ at: '2026-11-29T12:01:30Z', kind: 'reply' })
+    answer.agents[0] = { ...answer.agents[0], last: { at: '2026-11-29T12:01:30Z', kind: 'reply', text: 'safe\u202eevil' } }
+    expect(readConversationList(answer).agents[0]?.last?.text).not.toContain('\u202e')
+    answer.agents[0] = { ...answer.agents[0], last: { at: '2026-11-29T12:01:30Z', kind: 'reply', text: 5 } }
+    expect(() => readConversationList(answer)).toThrow()
+  })
+
   it('leaves out a state it does not know and never makes one up', () => {
     const answer = list()
     answer.agents[0] = { ...answer.agents[0], state: 'napping' }
