@@ -184,6 +184,10 @@ async fn a_team_on_another_node_the_agents_mcp_answer_comes_home_to_the_owner() 
         (Some("reply"), Some("It is, since noon.")),
         "{conversation}"
     );
+    assert!(
+        entries[1].get("isWrittenAgain").is_none(),
+        "a first answer carries no mark: {conversation}"
+    );
     assert_eq!(conversation["isAwaitingReply"], false);
     assert_eq!(replies_for(&alice.node).len(), 1);
 }
@@ -215,6 +219,72 @@ async fn an_answer_the_harness_holds_reaches_the_owner_as_held_with_no_text() {
             .map(|reply| reply.is_held)
             .collect::<Vec<_>>(),
         [true]
+    );
+}
+
+#[tokio::test]
+async fn an_agent_whose_answer_was_held_writes_it_again_and_the_owner_reads_the_held_row_then_the_reply(
+) {
+    let (alice, memory, phone) = ready().await;
+    let message = written_and_delivered(&alice, MESSAGES, "app", &memory, &phone, "The key?").await;
+    read_runtime(&alice.node, &id("acme"), &id("app"), 0)
+        .await
+        .unwrap();
+    memory.lock().unwrap().holds_talk_replies = true;
+    let lead = lead_of(&alice, "app");
+    answered_through_mcp(&lead, &message, "sk-not-a-real-key-0123456789").await;
+    read_runtime(&alice.node, &id("acme"), &id("app"), 0)
+        .await
+        .unwrap();
+    assert_eq!(
+        conversation(&alice, "app").await["isAwaitingReply"],
+        true,
+        "a held answer is no answer"
+    );
+
+    // `answered_through_mcp` finds the message unanswered again, and the second answer is not held.
+    memory.lock().unwrap().holds_talk_replies = false;
+    answered_through_mcp(
+        &lead,
+        &message,
+        "It is in the vault, under the team's name.",
+    )
+    .await;
+    read_runtime(&alice.node, &id("acme"), &id("app"), 0)
+        .await
+        .unwrap();
+    let conversation = conversation(&alice, "app").await;
+    let entries: Vec<(&str, Option<&str>)> = conversation["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| (entry["kind"].as_str().unwrap(), entry["text"].as_str()))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            ("message", Some("The key?")),
+            ("held", None),
+            ("reply", Some("It is in the vault, under the team's name."))
+        ],
+        "{conversation}"
+    );
+    assert_eq!(conversation["isAwaitingReply"], false);
+    assert_eq!(
+        conversation["entries"][2]["isWrittenAgain"], true,
+        "the owner reads that the reply was written again after a held answer (RED-118): {conversation}"
+    );
+    let inbox: Value = serde_json::from_str(&tool(&lead, "my_requests", json!({})).await).unwrap();
+    assert_eq!(inbox["messages"][0]["isAnswered"], true, "{inbox}");
+
+    let runs = memory.lock().unwrap().talk_replies.len();
+    let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "talk_reply", "arguments": { "message": message.as_str(), "text": "Once more." } } });
+    let again = lead.handle(call).await.unwrap();
+    assert_eq!(again["result"]["isError"], true, "{again}");
+    assert_eq!(
+        memory.lock().unwrap().talk_replies.len(),
+        runs,
+        "an answered message is refused before the runtime"
     );
 }
 

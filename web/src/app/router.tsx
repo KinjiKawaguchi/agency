@@ -23,6 +23,7 @@ const EvaluationPage = lazyPage(() => import('../evaluation/EvaluationPage').the
 const OutcomesPage = lazyPage(() => import('../outcomes/OutcomesPage').then((page) => ({ default: page.OutcomesPage })))
 const MembersPage = lazyPage(() => import('../members/MembersPage').then((page) => ({ default: page.MembersPage })))
 const HistoryPage = lazyPage(() => import('../history/HistoryPage').then((page) => ({ default: page.HistoryPage })))
+const UnitsPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
 const TicketsPage = lazyPage(() => import('../tickets/TicketsPage').then((page) => ({ default: page.TicketsPage })))
 const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
 const ConversationPage = lazyPage(() => import('../talk/ConversationPage').then((page) => ({ default: page.ConversationPage })))
@@ -116,6 +117,18 @@ const orgRoute = createRoute({
   component: function OrgRoute() {
     const { org, unit, team } = orgRoute.useSearch()
     return <OrgChartPage org={org} unit={unit} team={team} />
+  },
+})
+const unitsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/units',
+  validateSearch: (search: Record<string, unknown>): { org?: string; unit?: string } => ({
+    ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
+    ...(nonEmpty(search.unit) === undefined ? {} : { unit: nonEmpty(search.unit) }),
+  }),
+  component: function UnitsRoute() {
+    const { org, unit } = unitsRoute.useSearch()
+    return <UnitsPage org={org} unit={unit} />
   },
 })
 const costsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/costs', component: CostsPage })
@@ -217,7 +230,7 @@ const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devi
 const claimRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim', component: ClaimPage })
 const claimContinueRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim/continue', component: ClaimPage })
 
-const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, overviewRoute, peopleRoute, orgRoute, membersRoute, historyRoute, ticketsRoute, talkRoute, conversationRoute, costsRoute, evaluationRoute, liveRoute, outcomesRoute, devicesRoute])
+const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, overviewRoute, peopleRoute, orgRoute, unitsRoute, membersRoute, historyRoute, ticketsRoute, talkRoute, conversationRoute, costsRoute, evaluationRoute, liveRoute, outcomesRoute, devicesRoute])
 
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history === undefined ? {} : { history }) })
