@@ -29,6 +29,11 @@ last?: LastEntry,
  */
 isAwaitingReply: boolean, 
 /**
+ * How many of the agent's replies (those held back included) the account has not read: the replies after the
+ * conversation's read mark. Left out by a node that keeps no read marks, so a missing `unread` never means 0.
+ */
+unread?: number, 
+/**
  * The key custodies a device must have for the team's node to take its messages (the team's `talk.custody`), so
  * that a client says before anyone writes whether this device can. Left out while the team takes none: its
  * setting is wrong, and messages to its agents are off.

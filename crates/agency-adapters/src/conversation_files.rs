@@ -3,7 +3,7 @@
 //! sent and taken. All are read by the node's account only, and no log line holds a message's or a reply's text.
 use crate::files::{read_json, write_json, DataDir};
 use agency_core::agent_messages::{CopiedMessage, DroppedCopies, SentRecord, TakenRecord};
-use agency_core::conversations::{ConversationMarks, ConversationRecord};
+use agency_core::conversations::{ConversationMarks, ConversationReads, ConversationRecord};
 use agency_core::error::Result;
 use agency_core::ports::ConversationStore;
 use agency_proto::{EnvelopeId, Id};
@@ -12,6 +12,8 @@ use std::path::PathBuf;
 
 /// The ids of the messages this node took, with when.
 const MESSAGES_TAKEN: &str = "messages-taken.json";
+/// What the account has read of its conversations, and when the node began keeping read marks.
+const CONVERSATION_READS: &str = "conversation-reads.json";
 /// One file of conversations for each team this node runs: `conversations/<org>/<team>.json`.
 const CONVERSATIONS: &str = "conversations";
 /// The agent messages of an org: `agent-messages/<org>/sent.json`, and `agent-messages/<org>/<team>.taken.json` for
@@ -104,6 +106,14 @@ impl ConversationStore for DataDir {
 
     fn save_conversation(&self, org: &Id, team: &Id, records: &[ConversationRecord]) -> Result<()> {
         write_json(&self.conversation_path(org, team), records)
+    }
+
+    fn conversation_reads(&self) -> Option<ConversationReads> {
+        read_json(&self.root().join(CONVERSATION_READS))
+    }
+
+    fn save_conversation_reads(&self, reads: &ConversationReads) -> Result<()> {
+        write_json(&self.root().join(CONVERSATION_READS), reads)
     }
 
     fn conversation_marks(&self, org: &Id, team: &Id) -> ConversationMarks {
