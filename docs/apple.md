@@ -12,9 +12,10 @@ apple/
                         the alert strings. Nothing here imports UIKit or AppKit.
   Mac/                  What is the Mac's alone: the app entry and delegate, the sidebar, the window the
                         sign-in sheet opens over, asking for a push token, the app icon, the sandbox
-                        entitlements (the `AgencyMac` target).
+                        entitlements, the privacy manifest (the `AgencyMac` target).
   App/                  What is the iPhone's alone: the app entry and delegate, the tab bar, the window the
-                        sign-in sheet opens over, asking for a push token, the app icon, Info.plist.
+                        sign-in sheet opens over, asking for a push token, the app icon, Info.plist, the
+                        privacy manifest.
   Config/Shared.xcconfig  Defaults; includes Local.xcconfig when it exists.
   Local.xcconfig.example  Template for the signing values. Copy it to Local.xcconfig (not committed).
   ExportOptions.plist   Export settings for App Store Connect.
@@ -327,6 +328,8 @@ The name of a new bundle ID is `Agency`, and of the widget extension's `Agency W
 4. deletes `apple/build/` and this project's DerivedData folder, also when a step failed.
 
 The build says which source it was made from (`AgencyBuildCommit` and `AgencyBuildDescribe` in its `Info.plist`: the commit, and `git describe` against the `apple-v` tags), and every upload that succeeded is appended to `apple/uploads.log` (not committed). See [releasing.md](releasing.md) for versions and tags.
+
+**Privacy manifests** (`App/PrivacyInfo.xcprivacy`, `Mac/PrivacyInfo.xcprivacy`): Apple wants each app and extension to name the "required reason" APIs its code uses. The iPhone app and the Mac app use `UserDefaults` for their own settings and drafts (reason `CA92.1`, the standard defaults only, never a group's), and say they do not track; the widget and notification service extensions use none, so they carry none. `PrivacyManifestGuardTests` reads the sources: a target whose code uses `UserDefaults`, file times, the boot time, free disk space or the active keyboards without declaring that category fails it, and so does a use of `suiteName`, which needs another reason. It cannot see what the compiled code calls, so the real check is the privacy report that Xcode makes of an archive, read once with each new SDK. The manifests say nothing of collected data: that is the owner's answer in App Store Connect.
 
 Both archive and export run with `-allowProvisioningUpdates -authenticationKeyPath ... -authenticationKeyID ... -authenticationKeyIssuerID ...`, which lets Xcode create the certificate and provisioning profile itself.
 
