@@ -47,7 +47,7 @@
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--panel);
   color: var(--ink);
   font: inherit;
@@ -65,7 +65,7 @@
   height: 20px;
   margin-left: 6px;
   padding: 0 6px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--on-accent);
   font-size: 12px;
@@ -133,7 +133,7 @@
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--ink);
   font: inherit;
@@ -154,7 +154,7 @@
   min-height: 40px;
   padding: 0 8px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--ink);
   font: inherit;
@@ -175,7 +175,7 @@
   min-height: 36px;
   padding: 0 10px 0 14px;
   border: none;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--accent-soft);
   color: var(--ink);
   font-size: 14px;
@@ -268,7 +268,7 @@ button.inbox-card:hover {
 .inbox-tag {
   padding: 0 8px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   color: var(--ink-2);
   font-size: 12px;
   line-height: 1.7;
@@ -326,7 +326,7 @@ button.inbox-card:hover {
 .inbox-hit {
   display: block;
   padding: 6px 10px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
   background: var(--raised);
   color: var(--ink-2);
   font-size: 13px;

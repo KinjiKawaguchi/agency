@@ -175,14 +175,14 @@
 .inbox-exp-track {
   height: 12px;
   overflow: hidden;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--track);
 }
 
 .inbox-exp-track i {
   display: block;
   height: 100%;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--ink-2);
 }
 
@@ -214,7 +214,7 @@
   height: 18px;
   place-items: center;
   border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   font-size: 12px;
   line-height: 1;
 }

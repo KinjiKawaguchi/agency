@@ -1,11 +1,29 @@
 package agency.android.client
 
 import agency.android.client.inbox.explanation.*
+import java.io.File
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class MockExplanationTest {
+    @Test fun sharedMockRequestRetainsBothPagesAndTheAuthorsCaution() {
+        val sample = Json.parseToJsonElement(File(System.getProperty("agency.fixtures"),
+            "../request-mock.sample.json").readText()).jsonObject
+        val raw = sample.getValue("explanation").jsonObject
+        val explanation = readExplanation(raw, sample.getValue("context").jsonPrimitive.content)!!
+        assertEquals(3, explanation.parts.size)
+        val mocks = explanation.parts.filterIsInstance<Part.Mock>()
+        assertEquals(listOf("Layout A: email first", "Layout B: passkey first"), mocks.map { it.title })
+        mocks.forEachIndexed { index, mock ->
+            val part = raw.getValue("parts").jsonArray[index].jsonObject
+            assertEquals(part.getValue("html").jsonPrimitive.content, mock.html)
+            assertEquals(part.getValue("fallback").jsonPrimitive.content, mock.fallback)
+        }
+        assertEquals(Part.Caution("The mocks show the layout only: the colors are not the app's."),
+            explanation.parts.last())
+    }
+
     private fun mock(title: String = "A layout", html: String = "<h1>Example</h1>", fallback: String = "A heading.") =
         buildJsonObject { put("type", "mock"); put("title", title); put("html", html); put("fallback", fallback) }
     private fun document(parts: List<JsonElement>) = buildJsonObject {

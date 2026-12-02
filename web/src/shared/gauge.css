@@ -50,3 +50,9 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+
+.gauge > .gauge-caution { position: absolute; top: 0; bottom: 0; background: var(--hold); }
+.gauge > .limit[data-caution] { border-color: var(--hold); }
+.gauge-limit-label[data-caution] { color: var(--hold); }
+.gauge-limit-label[data-align="left"] { transform: none; padding: 0 0 0 4px; }
+.gauge-limit-label[data-align="center"] { transform: translateX(-50%); padding: 0; }
