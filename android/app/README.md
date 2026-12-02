@@ -168,3 +168,22 @@ Disconnect warning captures show native dialog content: [phone](screenshots/disc
 [wide dark](screenshots/disconnect-wide-dark.png),
 [unreadable count](screenshots/disconnect-unreadable-phone-light.png), and
 [English plural](screenshots/disconnect-phone-en.png).
+
+## Protected admission credentials
+
+The admission store keeps only an authenticated home node's origin, account id
+and Access token, encrypted with a separate non-exportable Android Keystore AES-256
+key using GCM and a fresh random nonce. These are encryption keys, not the device
+keys that sign decisions. Each origin has its own key and atomic file under
+`noBackupFilesDir`; the origin and format version are authenticated as associated
+data. Neither the account nor token appears as plaintext in that file. Cloud
+backup and device transfer remain disabled.
+
+A missing key, altered ciphertext, unsupported format or failed durable write
+refuses the credential. Reading never creates a key. Disconnect removes both the
+file and key, preserving other origins. A cancellation or replacement invalidates
+its in-memory lease before any late completion can keep a credential. A fresh
+sign-in after expiry must have the same home node and account; the account comes
+from an admitted node read, never from treating JWT claims as locally verified.
+The host must serialize disconnect with this lifecycle and must not log credential
+objects, callback URLs or token values.
