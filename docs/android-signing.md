@@ -164,7 +164,9 @@ base64 and hashes those point bytes for the fingerprint. P-256 signing is ECDSA
 with SHA-256 over the complete signed text: do not prehash it and then pass that
 digest to `SHA256withECDSA`. Convert the platform signature's DER form with a
 checked parser to the protocol's 64 bytes, `r || s`, before completion. Swift's
-raw signature takes the same completion path. Both forms of `s` remain accepted.
+raw signature takes the same completion path. The Android signer normalizes `s`
+to low-s (`n - s` when `s > n/2`) before completion. Verification still accepts
+both forms of `s`; emitting low-s works with existing nodes.
 
 Conversion tests cover a required leading `0x00` on a 33-byte positive DER
 integer, and integers shorter than 32 bytes that need left-padding. Refuse

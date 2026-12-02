@@ -24,6 +24,10 @@ const failedRow = (): HTMLElement | undefined => within(recent() ?? document.bod
 const noStateWords = (): void => {
   for (const words of ['Sending…', 'Sending decisions', 'Not sent yet', 'Saved, not delivered', 'Delivered', 'Applied']) expect(screen.queryByText(new RegExp(words)), words).not.toBeInTheDocument()
 }
+/** A decision that is being tried again says so, and when the next try is: the one state of its way that the inbox tells, as the iPhone does. The other words of the way stay out. */
+const noStateWordsButRetrying = (): void => {
+  for (const words of ['Sending…', 'Sending decisions', 'Saved, not delivered', 'Delivered', 'Applied']) expect(screen.queryByText(new RegExp(words)), words).not.toBeInTheDocument()
+}
 
 /** A client for a mock node whose decisions are answered as the test says, and counted: `answer(attempt, request)` gives a response, or rejects for a lost connection. */
 function clientWith(node: ReturnType<typeof createMockNode>, answer: (attempt: number, request: Request) => Promise<Response | undefined> | Response | undefined) {
@@ -92,7 +96,7 @@ describe('deciding without waiting for the node', () => {
     await waitFor(() => expect(loadOutbox()).toEqual([]))
   })
 
-  it('says nothing of a connection that was lost: the decision waits for the next try by itself, and is told as made', async () => {
+  it('says of a connection that was lost only that it was not sent yet and when the next try is: the decision waits for it by itself, and is told as made', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
@@ -102,7 +106,8 @@ describe('deciding without waiting for the node', () => {
     await waitFor(() => expect(rowOf(PROPOSAL)).toBeDefined())
     expect(rowOf(PROPOSAL)).toHaveTextContent('Chose “Approve”.')
     expect(failedRow()).toBeUndefined()
-    noStateWords()
+    noStateWordsButRetrying()
+    expect(rowOf(PROPOSAL)).toHaveTextContent('Not sent yet. Next try in under a minute.')
     expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument()
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
@@ -178,7 +183,7 @@ describe('deciding without waiting for the node', () => {
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
 
-  it('tries again after a busy node at the time the node asked for, and not sooner, with nothing said of the wait', async () => {
+  it('tries again after a busy node at the time the node asked for, and not sooner, with only when the next try is said of the wait', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client, seen } = clientWith(node, (attempt) => (attempt === 1 ? json(503, { error: 'the node cannot keep it' }, { 'retry-after': '90' }) : undefined))
@@ -188,7 +193,8 @@ describe('deciding without waiting for the node', () => {
     // Asked to wait 90 seconds: not the page's own first wait of 5.
     expect(Date.parse(loadOutbox()[0]?.nextAt ?? '') - Date.now()).toBeGreaterThan(80_000)
     expect(failedRow()).toBeUndefined()
-    noStateWords()
+    noStateWordsButRetrying()
+    expect(rowOf(PROPOSAL)).toHaveTextContent(/Not sent yet\. Next try in (1|2) minutes?\./)
     expect(seen).toHaveLength(1)
   })
 

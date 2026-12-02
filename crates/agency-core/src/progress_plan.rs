@@ -6,7 +6,7 @@ use crate::budget::status;
 use crate::client::membership;
 use crate::error::Result;
 use crate::node::Node;
-use crate::progress::cents;
+use crate::progress::{cents, quotient};
 use agency_proto::effort::{ByWorkType, Effort};
 use agency_proto::org::{Allocation, OrgDefinition};
 use agency_proto::progress::OrgProgress;
@@ -84,7 +84,13 @@ pub fn add_plans(
     let mut any = false;
     for team in &mut progress.by_team {
         team.plan = doc.team(&team.team).and_then(|place| place.plan);
-        if let Some(found) = effort.teams.iter().find(|one| one.team == team.team) {
+        let found = effort.teams.iter().find(|one| one.team == team.team);
+        // `Evaluation` counts a team whose runtime reports no usage as a cost of 0, which is not a cost of 0: it is not
+        // known. It is known when the effort has the team (which needs the usage), or when a cost was told that is not 0.
+        if found.is_none() && team.cost_usd.is_none_or(|cost| cost == 0.0) {
+            team.cost_usd = None;
+        }
+        if let Some(found) = found {
             let by_type = &found.by_type;
             let costs = ByWorkType {
                 new_feature: by_type.new_feature.cost_usd,
@@ -113,6 +119,22 @@ pub fn add_plans(
             }
         }
     }
+    // The ratios of cost are over the teams whose cost is known: what a team that cost nothing that is known did is not
+    // divided into the cost of the others.
+    let known: Vec<&agency_proto::progress::TeamProgress> = progress
+        .by_team
+        .iter()
+        .filter(|team| team.cost_usd.is_some())
+        .collect();
+    let (mut feat, mut merged, mut reverts) = (0u32, 0u32, 0u32);
+    for team in &known {
+        feat += team.merged.feat;
+        merged += team.merged.total();
+        reverts += team.reverts;
+    }
+    let cost: f64 = known.iter().filter_map(|team| team.cost_usd).sum();
+    progress.ratios.cost_per_merged_feat_usd = quotient(cost, f64::from(feat)).map(cents);
+    progress.ratios.cost_per_merged_pr_usd = quotient(cost, f64::from(merged + reverts)).map(cents);
     progress.cost_by_type = any.then(|| rounded(&org_costs));
     progress.effort_unavailable = effort.unavailable.clone();
     progress.week_start = Some(start.clone());
@@ -187,6 +209,33 @@ mod tests {
             "org": "acme", "days": 2, "from": "2026-11-23", "until": "2026-11-24",
             "generatedAt": "2026-11-24T12:00:00Z",
             "teams": teams.iter().map(|name| one(name)).collect::<Vec<_>>(),
+            "unavailable": []
+        }))
+        .unwrap();
+        progress_of(&evaluation, FundingOverview { nodes: vec![] }, vec![])
+    }
+
+    /// The progress of teams with a cost each, as `Evaluation` gives them.
+    fn progress_with_costs(teams: &[(&str, f64)]) -> OrgProgress {
+        let with: Vec<(&str, u32, f64)> =
+            teams.iter().map(|(name, cost)| (*name, 0, *cost)).collect();
+        progress_with_merges(&with)
+    }
+
+    /// The progress of teams, each with the features it merged and its cost over the period (one day).
+    fn progress_with_merges(teams: &[(&str, u32, f64)]) -> OrgProgress {
+        let counts = |feat: u32| json!({"feat": feat, "fix": 0, "refactor": 0, "docs": 0, "test": 0, "chore": 0, "other": 0});
+        let one = |name: &str, feat: u32, cost: f64| {
+            json!({"team": name, "from": "2026-11-23", "until": "2026-11-24",
+                   "summary": {"merged": counts(feat), "mainRedSeconds": 0, "longestRedSeconds": 0, "reverts": 0},
+                   "byDay": [{"date": "2026-11-24", "merged": counts(feat), "reverts": 0, "mainRedSeconds": 0,
+                              "costUsd": cost, "prLeadSeconds": [], "issueLeadSeconds": []}],
+                   "participants": []})
+        };
+        let evaluation: Evaluation = serde_json::from_value(json!({
+            "org": "acme", "days": 2, "from": "2026-11-23", "until": "2026-11-24",
+            "generatedAt": "2026-11-24T12:00:00Z",
+            "teams": teams.iter().map(|(name, feat, cost)| one(name, *feat, *cost)).collect::<Vec<_>>(),
             "unavailable": []
         }))
         .unwrap();
@@ -379,6 +428,69 @@ mod tests {
             .iter()
             .all(|team| team.cost_by_type.is_none() && team.share.is_none()));
         assert_eq!(answer.effort_unavailable.len(), 2);
+    }
+
+    #[test]
+    fn a_cost_that_is_0_because_it_is_not_known_is_left_out_and_a_cost_that_is_known_stays() {
+        // `Evaluation` counts a team whose runtime reports no usage as a cost of 0. Of three teams with a cost of 0 in
+        // it, `known` has its effort (the usage was read: a real 0), `far` has none (not known), and `paid` has a cost
+        // that is not 0 whatever its effort says.
+        let mut answer = progress_with_costs(&[("known", 0.0), ("far", 0.0), ("paid", 5.0)]);
+        let known_effort = effort(
+            vec![team_effort("known", [0.0; 6])],
+            vec![
+                TeamUnavailable {
+                    team: id("far"),
+                    reason: "its runtime reports no usage".into(),
+                },
+                TeamUnavailable {
+                    team: id("paid"),
+                    reason: "its node does not serve effort".into(),
+                },
+            ],
+        );
+        add_plans(
+            &mut answer,
+            &org(&[("known", None), ("far", None), ("paid", None)]),
+            &known_effort,
+            &start(),
+            &BTreeMap::new(),
+        );
+        let costs: Vec<_> = answer.by_team.iter().map(|team| team.cost_usd).collect();
+        assert_eq!(
+            costs,
+            [Some(0.0), None, Some(5.0)],
+            "a real 0 is 0, an unknown one is left out"
+        );
+        let said = serde_json::to_value(&answer.by_team[1]).unwrap();
+        assert!(said.get("costUsd").is_none(), "{said}");
+    }
+
+    #[test]
+    fn the_ratios_of_cost_are_over_the_teams_whose_cost_is_known() {
+        // `app` merged 2 features and cost 10 dollars; `far` merged 8 and its cost is not known.
+        let mut answer = progress_with_merges(&[("app", 2, 10.0), ("far", 8, 0.0)]);
+        let one = effort(
+            vec![team_effort("app", [10.0, 0.0, 0.0, 0.0, 0.0, 0.0])],
+            vec![TeamUnavailable {
+                team: id("far"),
+                reason: "its runtime reports no usage".into(),
+            }],
+        );
+        add_plans(
+            &mut answer,
+            &org(&[("app", None), ("far", None)]),
+            &one,
+            &start(),
+            &BTreeMap::new(),
+        );
+        assert_eq!(
+            answer.ratios.cost_per_merged_feat_usd,
+            Some(5.0),
+            "10 dollars over the 2 features of the team that is known, not over 10"
+        );
+        assert_eq!(answer.ratios.cost_per_merged_pr_usd, Some(5.0));
+        assert_eq!(answer.cost_usd, 10.0);
     }
 
     #[test]

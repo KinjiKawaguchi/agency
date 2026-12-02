@@ -79,6 +79,9 @@ struct DecideBox: View {
             Text(hasOptions ? Ja.InboxItem.commentLabel(from: item.drafterName) : Ja.InboxItem.replyLabel)
                 .font(.footnote).foregroundStyle(.secondary).wrapping()
             note
+            if controls.overLimit > 0 {
+                Text(Ja.InboxItem.commentOverLimit(controls.overLimit)).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+            }
             if !isDeviceReady && isDeviceChecked {
                 Label(Ja.Device.heading, systemImage: "iphone.badge.exclamationmark").font(.footnote).foregroundStyle(Theme.warning).wrapping()
             }
@@ -97,7 +100,7 @@ struct DecideBox: View {
     private var note: some View {
         if isStatic {
             Text(draft.text.isEmpty ? " " : draft.text)
-                .font(.body).wrapping().padding(Theme.spacing)
+                .font(.body).lineLimit(10).wrapping().padding(Theme.spacing)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
         } else {
             TextField("", text: Binding(get: { draft.text }, set: { onText($0) }), axis: .vertical)

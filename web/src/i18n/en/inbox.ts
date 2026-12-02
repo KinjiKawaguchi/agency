@@ -107,6 +107,8 @@ export const inbox = {
     discard: 'Discard',
     discardFor: (title: string) => `Discard: ${title}`,
     failedNote: 'It does not reach the home node. Discarding it puts the request back in the list, with what you wrote.',
+    retryingAt: (when: string) => `Not sent yet. Next try ${when}.`,
+    retryingNow: 'Not sent yet. Trying again now.',
     refusedLead: 'The node refused the decision.',
     discardNote: 'Discarding it puts the request back in the list, with what you wrote.',
   },

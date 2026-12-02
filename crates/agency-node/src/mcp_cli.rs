@@ -88,10 +88,7 @@ pub async fn run(data: &DataDir, args: Mcp) -> Result<()> {
     );
     let base = loopback_base(&config.listen)?;
     let node = LoopbackNode::new(base.clone()).map_err(anyhow::Error::msg)?;
-    let about = node
-        .get("/api/about")
-        .await
-        .map_err(|reason| anyhow::anyhow!("the node is not running at {base}: {reason}"))?;
+    let about = node.get("/api/about").await.map_err(anyhow::Error::msg)?;
     check_offers(&about.body["capabilities"], args.reads_numbers, &base)?;
     let agent = Agent {
         org: Id::parse(&args.org).map_err(anyhow::Error::msg)?,
