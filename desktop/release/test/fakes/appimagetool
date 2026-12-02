@@ -1,0 +1,30 @@
+#!/bin/bash
+# A stand-in for appimagetool: checks what it is given as the real one would need it (an AppDir with AppRun, a desktop
+# entry, an icon and the binary; the runtime file) and writes a file for the image. FAKE_MODE: ok | fail | silent.
+set -euo pipefail
+[ "$1" = "--appimage-extract-and-run" ] || { echo "the tool is not run with --appimage-extract-and-run first: $*" >&2; exit 1; }
+shift
+runtime=""
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --runtime-file) runtime="$2"; shift 2 ;;
+    --no-appstream) shift ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+[ -f "$runtime" ] || { echo "no runtime file" >&2; exit 1; }
+[ "${ARCH:-}" = x86_64 ] || { echo "ARCH is not x86_64" >&2; exit 1; }
+dir="${args[0]}" image="${args[1]}"
+for file in AppRun agency-desktop.desktop agency-desktop.svg agency-desktop.png .DirIcon usr/bin/agency-desktop; do
+  [ -e "$dir/$file" ] || { echo "the AppDir has no $file" >&2; exit 1; }
+done
+[ -x "$dir/AppRun" ] || { echo "AppRun is not executable" >&2; exit 1; }
+# What the binary in the AppDir is: stripped (no symbol table) or not.
+if readelf --sections --wide "$dir/usr/bin/agency-desktop" | grep -q ' \.symtab '; then echo unstripped > "$FAKE_LOG.binary"; else echo stripped > "$FAKE_LOG.binary"; fi
+find "$dir" | sed "s|^$dir||" | LC_ALL=C sort > "$FAKE_LOG"
+case "${FAKE_MODE:-ok}" in
+  ok) echo "an image" > "$image" ;;
+  fail) echo "appimagetool failed" >&2; exit 1 ;;
+  silent) ;;
+esac

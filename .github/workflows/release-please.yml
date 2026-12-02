@@ -23,6 +23,8 @@ jobs:
       prs: ${{ steps.release.outputs.prs }}
       android_released: ${{ steps.release.outputs['android--release_created'] }}
       android_tag: ${{ steps.release.outputs['android--tag_name'] }}
+      desktop_released: ${{ steps.release.outputs['desktop--release_created'] }}
+      desktop_tag: ${{ steps.release.outputs['desktop--tag_name'] }}
     steps:
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
@@ -127,6 +129,18 @@ jobs:
     uses: ./.github/workflows/android-release.yml
     with:
       tag: ${{ needs.release-please.outputs.android_tag }}
+    permissions:
+      contents: read
+      # The sign job signs the checksums with the workflow's identity.
+      id-token: write
+
+  # The desktop build, from the tag of a desktop release. Its files are workflow artifacts; none goes to a release.
+  desktop-builds:
+    needs: release-please
+    if: needs.release-please.outputs.desktop_released == 'true'
+    uses: ./.github/workflows/desktop-release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.desktop_tag }}
     permissions:
       contents: read
       # The sign job signs the checksums with the workflow's identity.

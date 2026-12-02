@@ -183,6 +183,11 @@ jobs:
         run: |
           shellcheck -x android/release/*.sh android/release/test/run.sh android/release/test/fakes/*
           android/release/test/run.sh
+      - name: Test the desktop packaging scripts, with a stand-in app and stand-ins for the AppImage tool, curl and apt
+        run: |
+          sudo apt-get install -y desktop-file-utils
+          shellcheck -x desktop/release/*.sh desktop/release/test/run.sh desktop/release/test/fakes/*
+          desktop/release/test/run.sh
       - name: Test the deploy script, against stand-ins for launchctl and curl
         run: scripts/test/deploy-macos.sh
       - name: Test the macOS release script and the packaging, against stand-ins for gh, cargo, and npm

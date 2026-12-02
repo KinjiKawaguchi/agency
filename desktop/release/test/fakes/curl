@@ -1,0 +1,14 @@
+#!/bin/bash
+# A stand-in for curl: writes FAKE_BODY to the --output file and records the arguments. Like curl --fail-with-body it
+# exits non-zero for FAKE_HTTP_ERROR.
+set -euo pipefail
+out=""
+for ((i = 1; i <= $#; i++)); do
+  if [ "${!i}" = "--output" ]; then
+    next=$((i + 1))
+    out="${!next}"
+  fi
+done
+echo "$*" >> "$FAKE_LOG"
+[ -z "${FAKE_HTTP_ERROR:-}" ] || { echo "curl: (22) The requested URL returned error: 404" >&2; exit 22; }
+printf '%s' "${FAKE_BODY:-}" > "$out"

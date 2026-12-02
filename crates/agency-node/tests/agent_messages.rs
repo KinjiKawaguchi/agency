@@ -3,6 +3,7 @@
 //! team on, by reading it back from there, and hands it to its runtime; every notice it cannot trust is refused.
 mod common;
 
+use agency_adapters::memory::AgentMessageGate;
 use agency_core::agent_messages::{
     read_back, send, Outgoing, Sent, SentRecord, SentState, TakenRecord, SENT_PER_TEN_MINUTES,
     TAKEN_PER_TEAM_PER_HOUR,
@@ -688,14 +689,17 @@ async fn the_sender_gives_back_only_what_a_team_it_runs_wrote() {
 async fn a_copy_of_a_notice_while_its_message_is_being_handed_is_told_to_come_again() {
     let (alice, app, bob, _) = two_teams().await;
     let kept = kept_on(&bob, "app", &bob.node.now_text(), 31);
-    // A slow harness: the first notice waits in the runtime, and a copy comes meanwhile (the sender stopped waiting
-    // and told it again).
-    app.lock().unwrap().agent_message_delay = Some(std::time::Duration::from_millis(400));
+    // A slow harness: the first notice waits in the runtime until the copy has been answered (the sender stopped
+    // waiting and told it again), so the copy always comes while the message is being handed.
+    let gate = AgentMessageGate::default();
+    app.lock().unwrap().agent_message_gate = Some(gate.clone());
     let first = notice(&bob, &alice, "web", &kept.id);
     let copy = async {
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        gate.entered.notified().await;
         tick(&[&alice, &bob]);
-        notice(&bob, &alice, "web", &kept.id).await
+        let answer = notice(&bob, &alice, "web", &kept.id).await;
+        gate.release.notify_one();
+        answer
     };
     let ((status, said), (copy_status, copy_said)) = tokio::join!(first, copy);
     assert_eq!(
