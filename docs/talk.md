@@ -72,7 +72,7 @@ When an agent's session is not running, the top of its conversation says so; a m
 
 The reply is the agent's last message of the turn that your message started. It is shown as plain text or simple Markdown, never as anything that runs, and a link shows its address beside its words. It is signed by nobody and grants nothing: a reply is not a decision.
 
-A reply that looks as if it holds a secret (a key or a token) is **held**: the conversation says so and shows no text.
+A reply that looks as if it holds a secret (a key or a token) is **held**: the conversation says so and shows no text. The agent is told that you did not see it, and writes its answer again without the secret: the held reply stays in the conversation, closed, and the new reply follows it. A held reply is not the answer, so the conversation still waits for one. After 3 held replies to one message, the agent cannot answer it again.
 
 A reply sends a notice like the app's other notices: **AI agent “<label>” replied**, in the page while it is open and by push when the app is closed, set up as in [Notifications with the app closed](install.md#notifications-with-the-app-closed-check-and-turn-off). The push has no text from the reply and, on a node that hides titles, says only **An AI agent replied**. Opening it opens the conversation, which reads the reply from your node.
 

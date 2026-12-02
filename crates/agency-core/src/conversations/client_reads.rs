@@ -198,7 +198,8 @@ fn last_entry(records: &[&ConversationRecord]) -> Option<LastEntry> {
     })
 }
 
-/// A message that waits or was delivered, with no reply kept after it.
+/// A message that waits or was delivered, with no answer kept after it: a held reply ends the wait only once its
+/// messages take no more answers (`ends_the_wait`).
 fn is_awaiting_reply(records: &[&ConversationRecord]) -> bool {
     let waits = |record: &&&ConversationRecord| {
         matches!(
@@ -209,14 +210,10 @@ fn is_awaiting_reply(records: &[&ConversationRecord]) -> bool {
             }
         )
     };
-    let is_reply = |record: &&&ConversationRecord| {
-        matches!(
-            record.entry,
-            RecordEntry::Reply { .. } | RecordEntry::Held { .. }
-        )
-    };
     let last_message = records.iter().rposition(|record| waits(&record));
-    let last_reply = records.iter().rposition(|record| is_reply(&record));
+    let last_reply = records
+        .iter()
+        .rposition(|record| super::ends_the_wait(records.iter().copied(), &record.entry));
     last_message.is_some_and(|message| last_reply.is_none_or(|reply| reply < message))
 }
 
