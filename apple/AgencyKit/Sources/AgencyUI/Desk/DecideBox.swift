@@ -101,13 +101,13 @@ struct DecideBox: View {
         if isStatic {
             Text(draft.text.isEmpty ? " " : draft.text)
                 .font(.body).lineLimit(10).wrapping().padding(Theme.spacing)
-                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
+                .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
         } else {
             TextField("", text: Binding(get: { draft.text }, set: { onText($0) }), axis: .vertical)
                 .lineLimit(3...10)
                 .disabled(!controls.canPick)
                 .padding(Theme.spacing)
-                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
+                .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
         }
     }
 
