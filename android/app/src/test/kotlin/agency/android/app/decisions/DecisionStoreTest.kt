@@ -120,20 +120,29 @@ class DecisionStoreTest {
         assertEquals(1, directory.listFiles()!!.count { it.extension == "json" })
     }
 
-    @Test fun unreadableOrMisplacedOutboxCannotClaimSuccessfulRecoveryRemoval() {
+    @Test fun confirmedRecoveryDiscardsInvalidContentsWithinTheSelectedHomeNamespace() {
         val directory = File(temporary.root, "decisions")
         val store = store(directory)
         store.write(fixture.scope, listOf(fixture.kept))
-        val original = directory.listFiles()!!.single()
-        val bytes = original.readBytes()
+        val original = File(directory, outboxFileName(fixture.scope))
+        val saved = original.readText()
+        val other = fixture.scope.copy(origin = "http://127.0.0.1:4701")
+        val unrelated = File(directory, outboxFileName(other)).apply { writeText("{") }
+        val invalid = listOf("{", saved.replace("\"version\":1", "\"version\":2"),
+            "x".repeat(4 * 1024 * 1024 + 1), saved.replace(fixture.scope.origin, other.origin))
+        for (contents in invalid) {
+            original.writeText(contents)
+            store.removeHome(fixture.scope.origin)
+            assertFalse(original.exists())
+            assertTrue(store(directory).read(fixture.scope).isEmpty())
+            assertEquals("{", unrelated.readText())
+        }
         val misplaced = File(directory, outboxHomePrefix(fixture.scope.origin) + "unknown.json")
-        original.renameTo(misplaced)
-        assertThrows(OutboxUnavailable::class.java) { store.removeHome(fixture.scope.origin) }
-        assertArrayEquals(bytes, misplaced.readBytes())
-        misplaced.renameTo(original)
-        original.writeText("{")
-        assertThrows(OutboxUnavailable::class.java) { store.removeHome(fixture.scope.origin) }
-        assertTrue(original.exists())
+        misplaced.writeText(saved)
+        store.removeHome(fixture.scope.origin)
+        assertFalse(misplaced.exists())
+        store(directory).write(fixture.scope, listOf(fixture.kept))
+        assertEquals(listOf(fixture.kept), store(directory).read(fixture.scope))
     }
 
     private fun store(directory: File): FileDecisionStore = FileDecisionStore(directory, clock = fixture.clock) {

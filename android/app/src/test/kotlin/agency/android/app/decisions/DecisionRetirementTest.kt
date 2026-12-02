@@ -20,6 +20,7 @@ class DecisionRetirementTest {
         // Marker sync, each of three removals, then the final rename sync.
         for (boundary in 1..5) {
             val directory = seed("read-$boundary")
+            current(directory, second).writeText("{")
             interrupt(directory, boundary)
             val reopened = store(directory)
             for (scope in listOf(fixture.scope, second, flat)) {
