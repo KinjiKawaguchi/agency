@@ -131,6 +131,11 @@ fn given_below(
     (!budgets.is_empty()).then(|| budgets.iter().sum())
 }
 
+/// Whether `given` USD is more than the budget `cap` of a unit.
+pub fn is_over_budget(given: u64, cap: u32) -> bool {
+    given > u64::from(cap)
+}
+
 fn row(unit: Option<Id>, cap: Option<u32>, spent: Spent, given: Option<u64>) -> UnitBudget {
     UnitBudget {
         unit,
