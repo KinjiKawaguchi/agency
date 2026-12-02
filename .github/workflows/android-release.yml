@@ -23,6 +23,7 @@ on:
     paths:
       - .github/workflows/android-release.yml
       - android/release/**
+      - 'android/tools/*gradle*'
       - scripts/release/checksums.sh
 
 permissions:
@@ -89,7 +90,7 @@ jobs:
       # No cache of dependencies or of Cargo: what a release is made of is what the lock files name.
       - name: Build the release APK and AAB
         shell: bash
-        run: android/gradlew -p android :app:assembleRelease :app:bundleRelease --console=plain 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android :app:assembleRelease :app:bundleRelease --console=plain 2>&1 | tee "$RUNNER_TEMP/gradle.log"
       # R8 warnings are shown, not hidden: they are read before a release is trusted.
       - name: Show the R8 warnings
         if: always()
