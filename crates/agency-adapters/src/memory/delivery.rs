@@ -25,6 +25,10 @@ pub struct MemoryDeliveryState {
     pub behind: HashMap<String, Result<Behind, String>>,
     /// The label of the owner's requests each repository read was asked with.
     pub labels_asked: Vec<String>,
+    /// How long a read of a repository besides its pull requests, or of a distance from a tag, takes.
+    pub repo_delay: std::time::Duration,
+    /// The tag of each read of a distance from the default branch.
+    pub behind_asked: Vec<String>,
 }
 
 /// A source of delivery facts that answers from memory.
@@ -69,11 +73,21 @@ impl DeliverySource for MemoryDelivery {
         _since: OffsetDateTime,
         request_label: &str,
     ) -> Result<RepoFacts, DeliveryError> {
-        let mut state = self
+        let delay = {
+            let mut state = self
+                .0
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            state.labels_asked.push(request_label.to_owned());
+            state.repo_delay
+        };
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
+        let state = self
             .0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        state.labels_asked.push(request_label.to_owned());
         let repo = site.repos.first().map(|repo| repo.to_ascii_lowercase());
         match repo.and_then(|repo| state.repos.get(&repo)) {
             Some(Ok(facts)) => Ok(facts.clone()),
@@ -83,6 +97,17 @@ impl DeliverySource for MemoryDelivery {
     }
 
     async fn behind(&self, _site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {
+        let delay = {
+            let mut state = self
+                .0
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            state.behind_asked.push(tag.to_owned());
+            state.repo_delay
+        };
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
         let state = self
             .0
             .lock()

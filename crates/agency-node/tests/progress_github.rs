@@ -6,7 +6,7 @@ use agency_core::about::NODE_VERSION;
 use agency_core::delivery::MergedPullRequest;
 use agency_core::funding_overview::MAX_RELEASE_CHARS;
 use agency_core::peer_about::PeerAbout;
-use agency_core::ports::{Behind, ClosedIssue, OpenRequest, ReleaseCut, RepoFacts};
+use agency_core::ports::{Behind, OpenRequest, ReleaseCut, RepoFacts};
 use agency_proto::about::About;
 use agency_proto::org::TeamPlace;
 use common::evaluation::{at, configure, facts};
@@ -27,24 +27,10 @@ async fn progress(running: &Running) -> Value {
 /// GitHub's answer for `acme/app` at the node's time (2026-11-24T12:00Z, a week from the 18th).
 fn app_facts() -> RepoFacts {
     RepoFacts {
-        closed_issues: vec![
-            ClosedIssue {
-                closed_at: at("2026-11-24T10:00:00Z"),
-                is_request: true,
-            },
-            ClosedIssue {
-                closed_at: at("2026-11-20T10:00:00Z"),
-                is_request: false,
-            },
-            ClosedIssue {
-                closed_at: at("2026-11-21T10:00:00Z"),
-                is_request: true,
-            },
-            ClosedIssue {
-                closed_at: at("2026-11-01T10:00:00Z"),
-                is_request: true,
-            },
-        ],
+        // Of the issues closed in the week (the one of the 1st is before it, and counted by the search only when
+        // it asks for a longer period), three, two of them requests.
+        issues_closed: 3,
+        requests_closed: 2,
         open_requests: vec![
             OpenRequest {
                 number: 31,
@@ -435,4 +421,94 @@ async fn what_github_said_is_given_again_for_ten_minutes_and_read_again_when_it_
     alice.clock.advance(Duration::minutes(11));
     progress(&alice).await;
     assert_eq!(asked(&alice), 4, "past ten minutes, it is read again");
+}
+
+#[tokio::test]
+async fn what_is_still_being_read_is_named_and_the_answer_is_not_given_again_as_it_was() {
+    use agency_core::ports::STILL_BEING_READ;
+    let (alice, _) = alice().await;
+    configure(&alice);
+    read_github(&alice);
+    // The agency repository's read has not finished when the review asks, and the release's distance neither.
+    {
+        let mut state = alice.delivery.0.lock().unwrap();
+        state
+            .repos
+            .insert("acme/app".into(), Err(STILL_BEING_READ.into()));
+        state
+            .behind
+            .insert(format!("v{NODE_VERSION}"), Err(STILL_BEING_READ.into()));
+    }
+    let answer = progress(&alice).await;
+    let github = &answer["github"];
+    assert_eq!(github["unavailable"][0]["repo"], "acme/app");
+    assert_eq!(github["unavailable"][0]["reason"], STILL_BEING_READ);
+    assert!(github["byRepository"].as_array().unwrap().is_empty());
+
+    // The read finishes. Within the ten minutes the answer was kept, the next review has it: an answer that named what
+    // was still being read is not the one given again.
+    alice
+        .delivery
+        .0
+        .lock()
+        .unwrap()
+        .repos
+        .insert("acme/app".into(), Ok(app_facts()));
+    let later = progress(&alice).await;
+    assert!(
+        later["github"]["unavailable"]
+            .as_array()
+            .unwrap()
+            .is_empty(),
+        "{later}"
+    );
+    assert_eq!(later["github"]["issuesClosed"], 3);
+    assert_eq!(later["github"]["byRepository"][0]["repo"], "acme/app");
+}
+
+#[tokio::test]
+async fn a_slow_github_does_not_hold_the_review_and_what_it_was_reading_is_there_next_time() {
+    use agency_core::ports::STILL_BEING_READ;
+    let (runtime, memory) = common::memory_runtime();
+    let alice = common::alice_on(
+        common::node_reading_through_the_cache("alice", runtime).await,
+        &memory,
+    );
+    configure(&alice);
+    read_github(&alice);
+    // The issues, the requests and the releases of the repository, and the distance of the release, take longer than
+    // the 8 seconds the review waits for what is not kept yet.
+    alice.delivery.0.lock().unwrap().repo_delay = std::time::Duration::from_secs(12);
+
+    let began = std::time::Instant::now();
+    let early = progress(&alice).await;
+    assert!(
+        began.elapsed() < std::time::Duration::from_secs(11),
+        "the review did not wait for every read of GitHub: {:?}",
+        began.elapsed()
+    );
+    let github = &early["github"];
+    assert_eq!(github["unavailable"][0]["repo"], "acme/app", "{early}");
+    assert_eq!(github["unavailable"][0]["reason"], STILL_BEING_READ);
+    assert_eq!(
+        github["nodes"][0]["reason"], STILL_BEING_READ,
+        "the node's distance is named too"
+    );
+
+    // The reads went on: the next review has them at once.
+    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+    let again = std::time::Instant::now();
+    let later = progress(&alice).await;
+    assert!(
+        again.elapsed() < std::time::Duration::from_secs(3),
+        "{:?}",
+        again.elapsed()
+    );
+    let github = &later["github"];
+    assert!(
+        github["unavailable"].as_array().unwrap().is_empty(),
+        "{later}"
+    );
+    assert_eq!(github["issuesClosed"], 3);
+    assert_eq!(github["nodes"][0]["behindCommits"], 12);
 }
