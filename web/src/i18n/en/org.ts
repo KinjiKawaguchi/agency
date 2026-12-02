@@ -33,3 +33,10 @@ export const org = {
     downloadFailed: (format: string, reason: string) => `Could not make the ${format.toUpperCase()}: ${reason}${format === 'png' ? ' Try the SVG, and open it in a browser.' : ''}`,
   },
 } as const
+
+// This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
+declare module '../words' {
+  interface EnglishWords {
+    org: typeof org
+  }
+}

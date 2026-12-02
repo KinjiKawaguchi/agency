@@ -10,6 +10,13 @@ describe('the catalog as far as it is loaded', () => {
     expect(() => (catalogOf('en') as unknown as Record<string, unknown>).nowhere).toThrow(/words of "nowhere" are not loaded.*i18n\/areas\/nowhere/)
   })
 
+  it('takes an area that no list names: registering its words is all it takes to be in the catalog', () => {
+    const words = { greeting: 'Hello' }
+    registerWords('zzFixture' as never, { en: words as never, ja: { greeting: 'こんにちは' } as never })
+    expect((catalogOf('en') as unknown as Record<string, unknown>).zzFixture).toBe(words)
+    expect(Object.keys(catalogOf('ja'))).toContain('zzFixture')
+  })
+
   it('takes an area said twice, as when two pages import the same module', () => {
     const words = catalogOf('en').install
     registerWords('install', { en: words, ja: catalogOf('ja').install })
