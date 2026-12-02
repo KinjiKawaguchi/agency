@@ -124,7 +124,7 @@ export function PartView({ part, author, isAlone }: { part: PartModel; author: s
         </div>
       )
     case 'mock':
-      return <MockFrame title={part.title} html={part.html} fallback={part.fallback} />
+      return <MockFrame title={part.title} author={author} html={part.html} fallback={part.fallback} />
     case 'caution':
       return (
         <div className="inbox-exp-part is-wide inbox-exp-caution">
