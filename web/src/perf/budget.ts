@@ -87,3 +87,8 @@ export const ceilingUsed = (assets: readonly Asset[], budget: Budget): number =>
 
 /** The budget with a margin over what was measured: a tenth more, rounded up to a kilobyte, so an ordinary change does not trip it. */
 export const withMargin = (measured: number): number => Math.ceil((measured * 1.1) / 1000) * 1000
+
+/** Whether a chunk of `gzip` bytes is over the `limit` it is held to. */
+export function isOverLimit(gzip: number, limit: number): boolean {
+  return gzip > limit
+}
