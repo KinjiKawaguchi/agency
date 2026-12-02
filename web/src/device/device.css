@@ -9,7 +9,7 @@
   margin-top: 0;
 }
 
-.settings-detail > .device-card:first-of-type {
+.settings-detail > header + .device-card {
   padding-top: 0;
   border-top: none;
 }
@@ -283,7 +283,7 @@
   width: 12px;
   height: 12px;
   border-radius: 2px;
-  background: var(--panel);
+  background: var(--ink-3);
   transition: transform 120ms ease;
 }
 
@@ -293,6 +293,7 @@
 }
 
 .device-card .inbox-skip input[role='switch']:checked::after {
+  background: var(--panel);
   transform: translateX(14px);
 }
 
