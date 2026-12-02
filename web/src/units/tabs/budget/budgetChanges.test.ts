@@ -10,6 +10,11 @@ import { exceededBudgets } from './BudgetExceeded'
 import { parentBudget } from './budgetHint'
 
 describe('budget change answers and inputs', () => {
+  it('uses the approved change verbs and preserves the English button', () => {
+    expect(jaEditor.requestBudgetChange).toBe('変更を送る')
+    expect(jaEditor.budgetDraftOver('$130', '$100')).toBe('この値だと、配った合計が $130 になり、上の単位の予算 $100 を超えます。変更は送れます。')
+    expect(enEditor.requestBudgetChange).toBe('Ask for the change')
+  })
   it('requires an answered owner on the selected org’s root node', () => {
     const owner: Me = { account: { id: 'alice', label: 'Alice', fingerprint: 'a1' }, orgs: [{ id: 'acme', label: 'Sample', isRoot: true, teams: [] }], funding: [] }
     expect(canChangeBudget(owner, 'acme')).toBe(true)
