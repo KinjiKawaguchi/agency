@@ -32,6 +32,7 @@ mod seen_cli;
 mod serve_cli;
 mod status_cli;
 mod talk_check_cli;
+mod target_cli;
 mod team_cli;
 mod unit_cli;
 mod unit_holder_cli;
@@ -111,6 +112,8 @@ enum Command {
     KpiRemove(kpi_cli::KpiRemove),
     PlanAim(kpi_cli::PlanAim),
     PlanUnaim(kpi_cli::PlanUnaim),
+    TargetSet(target_cli::TargetSet),
+    TargetClear(target_cli::TargetClear),
     TeamSet(team_cli::TeamSet),
     TeamRemove(team_cli::TeamRemove),
     RootSign(root_sign_cli::RootSign),
@@ -267,6 +270,8 @@ async fn run(cli: Cli) -> Result<()> {
         Command::KpiRemove(args) => kpi_cli::kpi_remove(&node, args)?,
         Command::PlanAim(args) => kpi_cli::plan_aim(&node, args)?,
         Command::PlanUnaim(args) => kpi_cli::plan_unaim(&node, args)?,
+        Command::TargetSet(args) => target_cli::target_set(&node, args)?,
+        Command::TargetClear(args) => target_cli::target_clear(&node, args)?,
         Command::TeamSet(args) => team_cli::team_set(&node, args)?,
         Command::TeamRemove(args) => team_cli::team_remove(&node, args)?,
         Command::RootSign(args) => root_sign_cli::root_sign(&node, args).await?,
