@@ -283,6 +283,11 @@ node android/tools/inbox-words.mjs
 node android/tools/inbox-words.mjs --write
 ```
 
+The wording check also holds the English work vocabulary: **Task**, **Project**
+and **Sub-task**. It checks the fixed inbox wording and the app's string and plural
+resources. Authored request text and wire names such as `tickets`, `epic` and
+`WorkItem` are preserved; the shared explanation sample is request content.
+
 All modules are included with JDK 17 and SDK 36:
 
 ```sh
