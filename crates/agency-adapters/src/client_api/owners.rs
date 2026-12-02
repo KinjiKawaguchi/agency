@@ -207,6 +207,10 @@ mod tests {
                     "POST /api/orgs/{org}/teams/{team}/aims/clear".to_owned(),
                     "only the node's owner changes the aim of a project"
                 ),
+                (
+                    "POST /api/orgs/{org}/teams/{team}/conversations/{target}/read".to_owned(),
+                    talks
+                ),
             ]
         );
     }
