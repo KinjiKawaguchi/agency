@@ -1,7 +1,7 @@
 import sample from '../../../testdata/client/org-members.json' with { type: 'json' }
 import inUnits from '../../../testdata/client/org-members-in-units.json' with { type: 'json' }
 import { readMembers } from './membersAnswers'
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 
 const dirty = (text: string): string => text.replaceAll('X', String.fromCodePoint(0x202e))
 

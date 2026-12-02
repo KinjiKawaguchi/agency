@@ -4,7 +4,7 @@
 import type { PersonState } from './teamview'
 import type { Custody } from '../../../bindings/Custody'
 import type { MessageState } from '../../../bindings/MessageState'
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 import { isTalkTarget } from './talkTarget'
 import { printable, printableText } from '../shared/printable'
 

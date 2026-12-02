@@ -1,5 +1,4 @@
 import type { NumberEntry, NumberInput, Outcomes, Readings } from '../outcomesApi'
-import { readNumberEntry, readNumberHistory, readOutcomes, readReadings } from '../outcomesAnswers'
 import { at } from '../routes'
 import { checked, type Transport } from './transport'
 
@@ -14,9 +13,24 @@ export interface OutcomesCalls {
   enterNumber: (org: string, input: NumberInput) => Promise<NumberEntry>
 }
 
+const readers = () => import('../outcomesAnswers')
+
+// The readers of a screen that loads on demand are fetched with it, not with the script every page loads: nothing reads an answer before the screen is asked for.
 export const outcomesCalls = ({ get, post }: Transport): OutcomesCalls => ({
-  outcomes: (org, days) => get<unknown>(at('GET /api/orgs/{org}/outcomes', { org }, { days })).then(checked(readOutcomes)),
-  readings: (org) => get<unknown>(at('GET /api/orgs/{org}/outcomes/readings', { org })).then(checked(readReadings)),
-  numberHistory: (org, kpi, limit) => get<unknown>(at('GET /api/orgs/{org}/outcomes/observations', { org }, { kpi, limit })).then(checked(readNumberHistory)),
-  enterNumber: (org, input) => post<unknown>(at('POST /api/orgs/{org}/outcomes/observations', { org }), input).then(checked(readNumberEntry)),
+  outcomes: async (org, days) => {
+    const raw = await get<unknown>(at('GET /api/orgs/{org}/outcomes', { org }, { days }))
+    return checked((await readers()).readOutcomes)(raw)
+  },
+  readings: async (org) => {
+    const raw = await get<unknown>(at('GET /api/orgs/{org}/outcomes/readings', { org }))
+    return checked((await readers()).readReadings)(raw)
+  },
+  numberHistory: async (org, kpi, limit) => {
+    const raw = await get<unknown>(at('GET /api/orgs/{org}/outcomes/observations', { org }, { kpi, limit }))
+    return checked((await readers()).readNumberHistory)(raw)
+  },
+  enterNumber: async (org, input) => {
+    const raw = await post<unknown>(at('POST /api/orgs/{org}/outcomes/observations', { org }), input)
+    return checked((await readers()).readNumberEntry)(raw)
+  },
 })

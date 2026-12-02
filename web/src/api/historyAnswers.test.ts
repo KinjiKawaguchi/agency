@@ -1,6 +1,6 @@
 import sample from '../../../testdata/history.sample.json' with { type: 'json' }
 import { readHistory } from './historyAnswers'
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 
 const entry = { version: 1, at: '2026-11-24T12:00:00Z', signature: 'valid', signedBy: 'root key 3f9c', follows: true, changes: ['create the org Acme'], isKept: true }
 const bad = (change: string): string => change.replaceAll('X', String.fromCodePoint(0x202e))
