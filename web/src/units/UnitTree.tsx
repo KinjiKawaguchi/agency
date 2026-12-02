@@ -53,6 +53,7 @@ export function UnitTree({ org, chart, selected, onSelect }: Props) {
     if (view === null || slider === null) return
     const top = view.getBoundingClientRect().top
     const nodes = Array.from(slider.querySelectorAll<HTMLElement>('[data-row]'))
+    // stand-in-ok(routing): a row that names no unit (none does) stacks nothing; this reads the DOM of the tree, not a value of the node.
     const stackHeightOf = (node: HTMLElement): number => stackHeight(tree, node.dataset.unit ?? '', node.dataset.more !== undefined)
     const index = firstVisible(
       nodes.length,
@@ -62,7 +63,9 @@ export function UnitTree({ org, chart, selected, onSelect }: Props) {
     const first = index === undefined ? undefined : nodes[index]
     if (first === undefined) return
     slider.style.setProperty('--shift', `${shiftOf(Number(first.dataset.depth), INDENT)}px`)
+    // stand-in-ok(scale): the geometry of the stack that is drawn, a pixel height; the stack is empty before it is shown.
     view.style.setProperty('--stack', `${stackBox.current?.offsetHeight ?? 0}px`)
+    // stand-in-ok(routing): the unit a row is of, read back from the tree's own rows, each of which names one.
     const unit = first.dataset.unit ?? ''
     const isParent = first.dataset.more !== undefined
     setReading((now) => (now?.unit === unit && now.isParent === isParent ? now : { unit, isParent }))

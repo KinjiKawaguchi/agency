@@ -25,11 +25,13 @@ export function treeOf(chart: Pick<OrgChart, 'units'>): UnitTree {
   for (const unit of chart.units) {
     // A unit whose parent the chart does not have is a top unit: it is never hidden for want of a parent.
     if (unit.parent === undefined || !units.has(unit.parent)) roots.push(unit.id)
+    // stand-in-ok(optional): the children of a unit of a chart that has come; a unit with none is not in the map.
     else children.set(unit.parent, [...(children.get(unit.parent) ?? []), unit.id])
   }
   return {
     units,
     roots,
+    // stand-in-ok(optional): a unit of a chart that has come that has no children.
     childrenOf: (id) => children.get(id) ?? [],
     pathOf: (id) => {
       const path: ChartUnit[] = []
