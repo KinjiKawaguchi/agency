@@ -1,0 +1,20 @@
+.unit-goal { min-width: 0; }
+.unit-goal > h3 { margin: 0; font-size: 16px; }
+.unit-goal-scope { margin: 6px 0 24px; font-size: 12px; line-height: 1.6; }
+.unit-goal-list { display: grid; gap: 28px; }
+.unit-goal-kpi { min-width: 0; border-top: 1px solid var(--border); padding-top: 16px; }
+.unit-goal-kpi h4 { margin: 0 0 8px; font-size: 15px; overflow-wrap: anywhere; }
+.unit-goal-kpi p { margin: 4px 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.unit-goal-target { font-size: 17px; font-weight: 600; }
+.unit-goal-above { font-size: 13px; }
+.unit-goal-course { display: grid; gap: 4px; margin-top: 16px; }
+.unit-goal-whole { font-size: 12px; }
+.unit-goal-value { font-size: 34px; font-weight: 600; }
+.unit-goal-date { font-size: 12px; }
+.unit-goal-course .skeleton.title { height: 41px; max-width: 100%; }
+.unit-goal-course .skeleton.box { height: 160px; }
+.unit-goal-empty { padding: 8px 0; }
+.unit-goal-empty h4 { margin: 0 0 8px; font-size: 15px; }
+.unit-goal-empty p { max-width: 32em; margin: 0; line-height: 1.8; }
+.unit-goal .ev-axis { min-width: 6em; }
+.unit-goal .ev-axis span { white-space: nowrap; }
