@@ -1,5 +1,5 @@
 import sample from '../../../../../testdata/client/tickets.json' with { type: 'json' }
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ActivityEvent } from '../../../api/activityApi'
 import { createApiClient } from '../../../api/client'
@@ -33,6 +33,20 @@ function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer,
     ),
   }
 }
+
+/** The board and the details are loaded when they are first asked for; the tests below ask once, here, so that each of them finds them there. */
+beforeAll(async () => {
+  const user = userEvent.setup()
+  show(chartOf(unit('top'), unit('app', 'top', true)), 'top', answer, 'en', [], { prioritize: true })
+  await user.click(screen.getByRole('button', { name: 'Board' }))
+  await screen.findByRole('group', { name: 'Board of tasks' })
+  await user.click(screen.getByRole('button', { name: 'List' }))
+  await user.click(screen.getAllByRole('button').filter((button) => button.classList.contains('ut-row'))[0] as HTMLElement)
+  await screen.findByRole('complementary', { name: 'Properties' })
+  await user.click(screen.getByRole('button', { name: 'Sign in with a passkey' }))
+  await screen.findByText('Its text is on the board (a GitHub issue).')
+  cleanup()
+})
 
 const oneTeam = chartOf(unit('top'), unit('app', 'top', true))
 const rowsOf = (group: HTMLElement) => within(group).getAllByRole('button').filter((button) => button.classList.contains('ut-row'))
