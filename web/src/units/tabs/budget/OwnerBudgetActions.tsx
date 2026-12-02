@@ -47,7 +47,7 @@ export default function OwnerBudgetActions(props: TabProps & { budgets: UnitBudg
       <p>{one.value === 'clear' ? t.unitBudgetEditor.budgetRemoving : one.value === undefined ? t.unitBudgetEditor.waitingSignature : t.unitBudgetEditor.budgetSetting(money(one.value))}{locale === 'ja' ? '' : ' '}{cap === undefined ? t.unitBudgetEditor.budgetStaysUnset : t.unitBudgetEditor.budgetStays(money(cap))}</p>
       <p>{t.unitBudgetEditor.budgetInInbox}</p>
     </div>)}
-    {receipt !== undefined && (waiting || receipt.answer.kind === 'changed') ? <BudgetExceeded rows={receipt.exceeded} /> : null}
+    {receipt !== undefined && (waiting || receipt.answer.kind === 'changed') ? <BudgetExceeded rows={receipt.exceeded} held={receipt.answer.kind === 'held'} /> : null}
     <button className="btn" onClick={() => setOpen(true)} disabled={waiting}>{cap === undefined ? t.unitBudgetEditor.setBudget : t.unitBudgetEditor.editBudget}</button>
     {open ? <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}><BudgetSheet {...props} onClose={() => setOpen(false)} onComplete={completed} /></Suspense> : null}
   </div>

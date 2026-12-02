@@ -18,12 +18,12 @@ export function exceededBudgets(chart: OrgChart, budgets: UnitBudgets, unit: str
   })
 }
 
-export function BudgetExceeded({ rows }: { rows: ExceededBudget[] }) {
+export function BudgetExceeded({ rows, held }: { rows: ExceededBudget[]; held: boolean }) {
   const { t, fmt } = useI18n()
   const money = (value: number) => `$${fmt.integer(value)}`
   return rows.map(row => <section className="budget-exceeded budget-notice" aria-label={row.label} key={row.unit}>
     <p>{row.label}</p>
-    <strong>{t.unitBudgetEditor.overAllocation}</strong>
-    {row.amounts === undefined ? null : <p>{t.unitBudgetEditor.overAllocationDetail(money(row.amounts.given), money(row.amounts.cap))}</p>}
+    <strong>{held ? t.unitBudgetEditor.heldOverAllocation : t.unitBudgetEditor.overAllocation}</strong>
+    {row.amounts === undefined ? null : <p>{(held ? t.unitBudgetEditor.heldOverAllocationDetail : t.unitBudgetEditor.overAllocationDetail)(money(row.amounts.given), money(row.amounts.cap))}</p>}
   </section>)
 }
