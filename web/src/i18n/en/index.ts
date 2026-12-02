@@ -15,6 +15,7 @@ import { settingsScreen } from './settingsScreen'
 import { orgUnits } from './orgUnits'
 import { unitState } from './unitState'
 import { unitPerson } from './unitPerson'
+import { unitTasks } from './unitTasks'
 import { desk } from './desk'
 import { members } from './members'
 import { history } from './history'
@@ -28,11 +29,13 @@ import { evaluation } from './evaluation'
 import { deviceCustody } from './deviceCustody'
 import { live } from './live'
 import { install } from './install'
+import { icons } from './icons'
 
 export type { Around } from './around'
 
 export const en = {
   unitBudget,
+  icons,
   app,
   nav,
   settings,
@@ -50,6 +53,7 @@ export const en = {
   orgUnits,
   unitState,
   unitPerson,
+  unitTasks,
   desk,
   members,
   history,
