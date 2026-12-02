@@ -4,7 +4,7 @@
 // that reorders a line), so that none is drawn as the node gave it.
 import { printable } from '../shared/printable'
 import type { HistoryEntry, OrgHistory, SignatureCheck } from './clientApi'
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 
 type Raw = Record<string, unknown>
 

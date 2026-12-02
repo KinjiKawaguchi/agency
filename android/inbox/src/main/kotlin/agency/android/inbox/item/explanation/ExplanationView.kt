@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/** Plain native text within the author's post; no link detection, web content or application alerts. */
+/** Author text and isolated static mocks within the post, separate from application controls. */
 @Composable
 internal fun ExplanationView(explanation: Explanation, author: String, words: InboxWords, wide: Boolean) {
     Column(Modifier.fillMaxWidth().testTag("rich-explanation"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -68,6 +68,7 @@ private fun PartView(part: Part, author: String, words: InboxWords) {
             is Part.Delta -> DeltaView(part, words)
             is Part.Table -> TableView(part, words)
             is Part.Bars -> BarsView(part)
+            is Part.Mock -> MockView(part)
             is Part.Checklist -> ChecklistView(part, words)
             is Part.Caution -> {
                 PartHeading(words.text("explanation.caution", "author" to author))

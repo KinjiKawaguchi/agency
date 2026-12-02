@@ -1,3 +1,4 @@
+import { unitBudget } from './unitBudget'
 // The Japanese catalog: the same `Messages` as the English one, one module per area.
 import type { Messages } from '../en'
 import { app, nav, settings, person, time, loading } from './shell'
@@ -11,6 +12,8 @@ import { devices } from './devices'
 import { devicesPage } from './devicesPage'
 import { settingsScreen } from './settingsScreen'
 import { orgUnits } from './orgUnits'
+import { unitState } from './unitState'
+import { unitPerson } from './unitPerson'
 import { unitTasks } from './unitTasks'
 import { desk } from './desk'
 import { members } from './members'
@@ -19,6 +22,7 @@ import { tickets } from './tickets'
 import { talk } from './talk'
 import { chart } from './chart'
 import { outcomes } from './outcomes'
+import { unitResults } from './unitResults'
 import { metrics } from './metrics'
 import { evaluation } from './evaluation'
 import { deviceCustody } from './deviceCustody'
@@ -26,6 +30,7 @@ import { live } from './live'
 import { install } from './install'
 
 export const ja: Messages = {
+  unitBudget,
   app,
   nav,
   settings,
@@ -41,6 +46,8 @@ export const ja: Messages = {
   devicesPage,
   settingsScreen,
   orgUnits,
+  unitState,
+  unitPerson,
   unitTasks,
   desk,
   members,
@@ -49,6 +56,7 @@ export const ja: Messages = {
   talk,
   chart,
   outcomes,
+  unitResults,
   metrics,
   evaluation,
   deviceCustody,

@@ -139,7 +139,7 @@ impl Words {
     pub const fn nothing_open(self) -> &'static str {
         match self {
             Self::English => "Open a request from the list.",
-            Self::Japanese => "一覧から、1 件を開いてください。",
+            Self::Japanese => "左の一覧から、1 件を開いてください。",
         }
     }
 

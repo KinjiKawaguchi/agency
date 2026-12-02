@@ -1,15 +1,29 @@
 #if canImport(SwiftUI)
 import SwiftUI
 
-/// Spacing and colors shared by the screens. Colors come from the system, so light and dark and the
-/// user's accent follow the device.
+/// Spacing, colors and the flat rules shared by the screens (the owner's design rules, agency#1538): no frame, fill or shadow on a section (a hairline and space tell
+/// sections apart), one small radius, a notice as a thin rule at its left, a selected row as a rule and a light fill. Colors come from the system, so light and dark and
+/// the user's accent follow the device.
 enum Theme {
     static let gutter: CGFloat = 16
     static let spacing: CGFloat = 12
-    static let corner: CGFloat = 12
+    /// The one small radius, for controls and light fills: nothing is rounder, and a bar is nearly square.
+    static let corner: CGFloat = 4
+    /// The radius of a tag, a label that is not a button.
+    static let tagCorner: CGFloat = 3
+    /// The width of the rule at the left of a notice and of a selected row.
+    static let ruleWidth: CGFloat = 3
+    /// The thickness of the line under the tab that is shown.
+    static let underline: CGFloat = 2
+    /// The space a selected row keeps between its rule and its words, and from its edge.
+    static let rowInset: CGFloat = 8
 
     static let card = Color.primary.opacity(0.06)
     static let hairline = Color.primary.opacity(0.14)
+    /// The frame of a gauge's track: darker than a hairline, so that the whole of the bar can be seen.
+    static let gaugeFrame = Color.primary.opacity(0.45)
+    /// The light fill behind the selected row, a little of the accent.
+    static let selectedFill = Color.accentColor.opacity(0.10)
     static let warning = Color.orange
     static let danger = Color.red
 }
@@ -21,15 +35,46 @@ extension View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    func card(selected: Bool = false) -> some View {
-        padding(Theme.spacing)
+    /// A section: a hairline above it and space around it, with no frame, fill, shadow or radius.
+    func card() -> some View {
+        padding(.vertical, Theme.spacing)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
-            .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(selected ? Color.accentColor : Theme.hairline, lineWidth: selected ? 2 : 1))
+            .overlay(alignment: .top) { Theme.hairline.frame(height: 1) }
+    }
+
+    /// A row of a list that can be the open one: the selected row has a rule at its left and a light fill, the others only the hairline above and the same room, so that
+    /// choosing a row moves nothing.
+    func card(selected: Bool) -> some View {
+        padding(.vertical, Theme.spacing)
+            .padding(.horizontal, Theme.rowInset)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(selected ? Theme.selectedFill : Color.clear, in: RoundedRectangle(cornerRadius: Theme.corner))
+            .overlay(alignment: .leading) {
+                if selected {
+                    Color.accentColor.frame(width: Theme.ruleWidth)
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: Theme.corner, bottomLeadingRadius: Theme.corner))
+                }
+            }
+            .overlay(alignment: .top) { Theme.hairline.frame(height: 1) }
+    }
+
+    /// A post of the reader's own: a rule at its left, in the margin, so that it moves nothing and its words stand where the others' do.
+    func ownRule(_ isOwn: Bool) -> some View {
+        overlay(alignment: .leading) {
+            if isOwn { Color.accentColor.frame(width: Theme.ruleWidth).offset(x: -(Theme.ruleWidth + 5)) }
+        }
+    }
+
+    /// A notice (a warning, a failure, something to know): a thin rule at its left in its color, and its words beside it, with no box and no tint.
+    func notice(_ color: Color) -> some View {
+        padding(.vertical, 2)
+            .padding(.leading, Theme.spacing)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) { color.frame(width: Theme.ruleWidth) }
     }
 }
 
-/// A small label such as a request's kind.
+/// A small label such as a request's kind: a square-cornered tag, never a pill.
 struct Tag: View {
     let text: String
     var color: Color = .accentColor
@@ -40,7 +85,7 @@ struct Tag: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
             .foregroundStyle(color)
-            .background(color.opacity(0.14), in: Capsule())
+            .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: Theme.tagCorner))
             .fixedSize()
     }
 }

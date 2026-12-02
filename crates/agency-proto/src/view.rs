@@ -368,6 +368,20 @@ pub struct FederatedView {
     /// its own copy of the definition lists as agents.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agent_parties: Vec<AgentParty>,
+    /// The team's participants that are people of the org: the runtime name and the org person's id, ordered by
+    /// name. Left out when there is none, and by a node that does not say it (which a reader takes as unknown, never
+    /// as nobody). The reader's home node keeps only the entries its own copy of the definition puts in that team.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub person_parties: Vec<PersonParty>,
+}
+
+/// A participant of a team that is a person of the org: its runtime name (a view's person `id`) and the org person's id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PersonParty {
+    pub name: String,
+    pub id: Id,
 }
 
 /// A participant of a team that is an agent of the org: its runtime name (a view's person `id`) and the org agent's id.
@@ -433,6 +447,15 @@ impl FederatedView {
         names(
             "an agentParties name",
             self.agent_parties.iter().map(|one| &one.name),
+        )
+    }
+
+    /// `personParties`: at most `limits::PEOPLE` entries, each name within the limits.
+    pub fn check_person_parties(&self) -> Result<(), String> {
+        at_most("personParties", &self.person_parties, limits::PEOPLE)?;
+        names(
+            "a personParties name",
+            self.person_parties.iter().map(|one| &one.name),
         )
     }
 
@@ -620,7 +643,36 @@ impl TeamView {
                 });
             }
         }
+        let mocks_left_out =
+            self.keep_mocks_within(crate::explanation::limits::MOCKS_IN_VIEW_BYTES);
+        left_out.extend(mocks_left_out);
         (self, left_out)
+    }
+
+    /// Keeps the mocks of the requests, in their order, while their pages take at most `room` bytes together; a request
+    /// whose mocks would pass it keeps the rest of its explanation, and the fallbacks of its mocks stay in `context`.
+    fn keep_mocks_within(&mut self, room: usize) -> Vec<LeftOut> {
+        let mut used = 0usize;
+        let mut left_out = Vec::new();
+        for request in &mut self.requests {
+            let Some(explanation) = request.explanation.take() else {
+                continue;
+            };
+            let bytes = explanation.mock_bytes();
+            if used.saturating_add(bytes) <= room {
+                used += bytes;
+                request.explanation = Some(explanation);
+                continue;
+            }
+            request.explanation = Some(explanation.without_mocks());
+            left_out.push(LeftOut {
+                request: request.id.clone(),
+                why: format!(
+                    "only its mock parts, since the mocks of the view would pass {room} bytes"
+                ),
+            });
+        }
+        left_out
     }
 
     /// Checks the view against `limits`, and says what is over.

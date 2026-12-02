@@ -5,21 +5,22 @@ import { meQuery, membersQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { OrgMembersView } from './OrgMembersView'
-import { useMembersAccess } from './useMembersAccess'
+import type { MembersAccess } from './useMembersAccess'
 import './members.css'
 import '../i18n/areas/members'
 
-interface PageProps {
+interface SectionProps {
+  /** What the owner's read of the org's members has shown so far: the settings row reads it, for the list and for this. */
+  access: MembersAccess
   /** The org to show; the first the owner can read when absent or unknown. */
   org: string | undefined
   onChange: (org: string) => void
 }
 
-/** What the node says of an org's people, for its owner: members and their devices, open seats, external parties, and what waits for the root key. */
-export function MembersPage({ org, onChange }: PageProps) {
+/** What the node says of an org's people, for its owner: members and their devices, open seats, external parties, and what waits for the root key. The settings row names it. */
+export function MembersSection({ access, org, onChange }: SectionProps) {
   const { t } = useI18n()
   const api = useApi()
-  const access = useMembersAccess()
   const me = useQuery(meQuery(api))
   if (access.status === 'loading') return <Loading><Skeleton kind="short" /></Loading>
   if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>
@@ -28,8 +29,6 @@ export function MembersPage({ org, onChange }: PageProps) {
   const labels = new Map((me.data?.orgs ?? [] /* stand-in-ok(routing): names for the orgs of the picker; an org with no name here is listed by its id */).map((one) => [one.id, one.label]))
   return (
     <>
-      <h1 className="page-title">{t.members.title}</h1>
-      <p className="muted mb-lead">{t.members.lead}</p>
       {chosen === undefined ? null : (
         <>
           {access.orgs.length > 1 ? (

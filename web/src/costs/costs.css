@@ -7,7 +7,7 @@
 .fund {
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
   background: var(--panel);
 }
 
@@ -63,7 +63,7 @@
 .fund-tag {
   margin-left: auto;
   padding: 0 9px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--raised);
   font-size: 12px;
   font-weight: 650;
@@ -88,7 +88,7 @@
   height: 10px;
   margin: 10px 0;
   overflow: hidden;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--track);
 }
 
@@ -132,7 +132,7 @@
   flex-direction: column;
   padding: 16px 18px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
   background: var(--panel);
 }
 
@@ -235,7 +235,7 @@
   min-width: 170px;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
   background: var(--panel);
   font-size: 12.5px;
   transform: translateX(-50%);

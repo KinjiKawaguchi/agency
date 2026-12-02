@@ -1,4 +1,4 @@
-//! `agency org-shape`, `unit-add`, `unit-set`, `unit-remove`, `agent-add`, `agent-set`, `agent-remove` and
+//! `agency org-shape`, `unit-add`, `unit-set`, `unit-budget`, `unit-remove`, `agent-add`, `agent-set`, `agent-remove` and
 //! `org-head`: moving an org to units (agency#674), and the units, agents and heads of one, changed on the root
 //! key's node. The department and team commands work on both shapes.
 use crate::dept_cli::{cleared_or, id, optional, report};
@@ -86,6 +86,68 @@ pub struct UnitSet {
     /// Makes it no team: no node runs it
     #[arg(long)]
     no_node: bool,
+}
+
+/// Sets the weekly budget of one or several units, in whole US dollars at API prices, in one version with one
+/// signature (on the root key's node): `--unit <unit>=<usd>` for each, and `--clear <unit>` takes one away. All of
+/// them or none: a unit that does not exist, one named twice, or one that has a plan (its budget is its plan's)
+/// refuses all. What a unit gives to the units below it may pass its own: that is told by the budget route, never
+/// refused
+#[derive(Args)]
+pub struct UnitBudgetArgs {
+    #[arg(long)]
+    org: String,
+    /// The budget of one unit, `<unit>=<whole US dollars>` (at most 1000000), once for each unit
+    #[arg(
+        long = "unit",
+        value_name = "UNIT=USD",
+        required_unless_present = "clear"
+    )]
+    unit: Vec<String>,
+    /// A unit whose budget is taken away, once for each unit
+    #[arg(long, value_name = "UNIT")]
+    clear: Vec<String>,
+}
+
+/// One `--unit` of `agency unit-budget`: `<unit>=<usd>`.
+fn parse_budget(raw: &str) -> Result<(agency_proto::Id, Option<u32>)> {
+    let (unit, usd) = raw
+        .split_once('=')
+        .with_context(|| format!("`{raw}` is not <unit>=<whole US dollars>"))?;
+    let usd: u32 = usd
+        .parse()
+        .with_context(|| format!("`{usd}` is not a whole number of US dollars"))?;
+    Ok((id(unit)?, Some(usd)))
+}
+
+pub fn unit_budget(node: &Node, args: UnitBudgetArgs) -> Result<()> {
+    let mut budgets: Vec<(agency_proto::Id, Option<u32>)> = vec![];
+    for raw in &args.unit {
+        budgets.push(parse_budget(raw)?);
+    }
+    for unit in &args.clear {
+        budgets.push((id(unit)?, None));
+    }
+    let count = budgets.len();
+    let (doc, set) = units::set_budgets(node, &id(&args.org)?, budgets)?;
+    let names = |units: &[agency_proto::Id]| {
+        units
+            .iter()
+            .map(agency_proto::Id::to_string)
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut what = format!(
+        "Set the weekly budgets of {} of {count} units of org {}: {}",
+        set.changed.len(),
+        args.org,
+        names(&set.changed)
+    );
+    if !set.unchanged.is_empty() {
+        what.push_str(&format!("; already as asked: {}", names(&set.unchanged)));
+    }
+    report(what, &doc);
+    Ok(())
 }
 
 /// Removes a unit that holds no unit, member, seat, agent, or team (on the root key's node)
@@ -394,6 +456,23 @@ mod tests {
     }
 
     use agency_proto::Id;
+
+    #[test]
+    fn a_unit_budget_is_a_unit_and_whole_dollars() {
+        let (unit, usd) = parse_budget("web=300").unwrap();
+        assert_eq!((unit.as_str(), usd), ("web", Some(300)));
+        for bad in [
+            "web",
+            "web=",
+            "web=1.5",
+            "web=-1",
+            "web=abc",
+            "=5",
+            "web=5000000000",
+        ] {
+            assert!(parse_budget(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn a_runtimes_lead_that_the_org_does_not_name_is_said_with_how_to_fix_it() {

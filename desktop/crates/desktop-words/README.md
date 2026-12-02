@@ -2,6 +2,8 @@
 
 This unpublished crate holds the desktop app's English and Japanese inbox words. It has no GPUI, model, protocol or external dependency, so the generic components never carry app wording.
 
+`startup.rs` holds the native app's discovery and update notices, which have no web counterpart because the web ships with its node. Its Japanese update notices are checked against the Apple app's `JaCompatibility`; before admission is known, the node update notice addresses the node's owner rather than assuming the viewer owns it. These notices are reviewed directly instead of being generated from inbox words.
+
 The words are the web's: `labels.rs` and `templates.rs` are generated from `web/src/i18n/{en,ja}/inbox.ts` and `shell.ts` by `tools/inbox-words.mjs`, which evaluates each web function and writes a Rust method with typed arguments. Nothing interprets a template at run time. A value is inserted as plain text exactly where the web puts it; braces in the wording stay literal.
 
 The generator refuses wording it cannot reproduce: a template that drops a value, a template or count that branches on a value other than a count's singular, a missing entry, a control character or a lone surrogate. A count keeps the web's singular wording for one and its plural wording for every other number, zero included.

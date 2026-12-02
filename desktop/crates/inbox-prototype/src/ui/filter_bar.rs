@@ -1,40 +1,30 @@
 use super::InboxView;
+use desktop_components::FilterBar;
 use gpui::{Div, SharedString, div, prelude::*};
 use gpui_component::{ActiveTheme, Selectable, button::*, input::Input};
 use inbox_model::{ReadState, Scope};
 use std::collections::BTreeSet;
 
 impl InboxView {
-    pub(super) fn filter_bar(&self, cx: &mut Context<Self>) -> Div {
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .items_center()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .debug_selector(|| "search".into())
-                            .child(Input::new(&self.search)),
-                    )
-                    .child(
-                        Button::new("filters")
-                            .label(self.words.filter())
-                            .selected(self.filters_open)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.filters_open = !this.filters_open;
-                                cx.notify();
-                            })),
-                    ),
-            )
-            .when(self.filters_open, |el| el.child(self.filter_choices(cx)))
-            .child(self.conditions(cx))
-            .child(self.result_count(cx))
+    pub(super) fn filter_bar(&self, cx: &mut Context<Self>) -> FilterBar {
+        FilterBar::new(
+            div()
+                .debug_selector(|| "search".into())
+                .child(Input::new(&self.search)),
+            Button::new("filters")
+                .debug_selector(|| "filter-trigger".into())
+                .label(self.words.filter())
+                .selected(self.filters_open)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.filters_open = !this.filters_open;
+                    cx.notify();
+                })),
+        )
+        .when(self.filters_open, |bar| {
+            bar.choices(self.filter_choices(cx))
+        })
+        .conditions(self.conditions(cx))
+        .summary(self.result_count(cx))
     }
 
     /// Like the web, the count appears only while conditions narrow the list.
@@ -132,6 +122,7 @@ impl InboxView {
             .when(!self.state.filters.query.trim().is_empty(), |el| {
                 el.child(
                     Button::new("remove-query")
+                        .debug_selector(|| "remove-query".into())
                         .ghost()
                         .label(format!("{} ×", self.words.query(&self.state.filters.query)))
                         .tooltip(

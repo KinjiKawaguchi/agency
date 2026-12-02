@@ -9,8 +9,6 @@ import { dirname, join, normalize, relative } from 'node:path'
 const SCREEN_FOLDERS = ['overview', 'people', 'org', 'orgchart', 'costs', 'evaluation', 'outcomes', 'members', 'history', 'live', 'metrics', 'tickets']
 const ALLOWED = [
   'evaluation/periods.ts',
-  'history/useHistoryAccess.ts',
-  'members/useMembersAccess.ts',
   'outcomes/useOutcomesAccess.ts',
   'people/Face.tsx',
   'people/identity.ts',
@@ -54,6 +52,28 @@ describe('what the script every page loads holds', () => {
 
   it('does not hold a screen’s page, which is loaded when its screen is asked for', () => {
     expect(loaded.filter((file) => /Page\.tsx$/.test(file) && SCREEN_FOLDERS.includes(file.split('/')[0] ?? ''))).toEqual([])
+  })
+
+  it('leaves the unit budget calls and rendering in the lazy tab', () => {
+    expect(loaded.filter(file => file.startsWith('units/tabs/budget/'))).toEqual([])
+  })
+
+  it('does not hold the readers of the answers of a screen that loads on demand, nor the claim page: each is fetched with what asks for it', () => {
+    const lazy = [
+      'api/activityAnswers.ts',
+      'api/budgetAnswers.ts',
+      'api/conversationAnswers.ts',
+      'api/evaluationAnswers.ts',
+      'api/historyAnswers.ts',
+      'api/membersAnswers.ts',
+      'api/metricsAnswers.ts',
+      'api/orgChartAnswers.ts',
+      'api/outcomesAnswers.ts',
+      'api/ticketsAnswers.ts',
+      'claim/ClaimPage.tsx',
+      'claim/useClaim.ts',
+    ]
+    expect(loaded.filter((file) => lazy.includes(file))).toEqual([])
   })
 
   it('does hold the frame, so that the walk reaches it (a walk that finds nothing would pass)', () => {

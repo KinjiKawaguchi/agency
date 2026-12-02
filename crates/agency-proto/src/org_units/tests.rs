@@ -531,3 +531,160 @@ fn an_org_in_units_is_shown_to_an_app_as_departments_and_teams_with_no_team_as_a
         "it is a valid definition of the old shape"
     );
 }
+
+#[test]
+fn a_unit_with_no_plan_may_have_a_weekly_budget_and_one_with_a_plan_may_not() {
+    use crate::org::{Allocation, TeamPlan};
+    let mut org = acme();
+    org.units[0].weekly_budget_usd = Some(500); // a department
+    org.units[2].weekly_budget_usd = Some(300); // a team with no plan
+    assert_eq!(org.validate(), Ok(()));
+    assert_eq!(org.unit_budget(&id("product")), Some(500));
+    assert_eq!(org.unit_budget(&id("app")), Some(300));
+    assert_eq!(org.unit_budget(&id("dev")), None, "a unit with none");
+    assert_eq!(org.unit_budget(&id("nowhere")), None);
+
+    // A team with a plan has the plan's, and its own budget beside it is refused: one unit never has two.
+    let plan = TeamPlan::new(
+        Allocation {
+            new_feature: 100,
+            improvement: 0,
+            maintenance: 0,
+            debt: 0,
+            incident: 0,
+        },
+        200,
+    );
+    org.units[3] = org.units[3].clone().with_plan(Some(plan));
+    assert_eq!(org.unit_budget(&id("ios")), Some(200), "the plan's");
+    assert_eq!(org.validate(), Ok(()));
+    org.units[3].weekly_budget_usd = Some(100);
+    let said = refused(&org);
+    assert!(said.contains("ios") && said.contains("plan"), "{said}");
+}
+
+#[test]
+fn the_budget_of_a_unit_is_left_out_of_the_canonical_json_when_there_is_none_and_written_when_there_is(
+) {
+    let mut org = acme();
+    assert!(!crate::canonical::canonical_of(&org)
+        .unwrap()
+        .contains("weeklyBudgetUsd"));
+    org.units[0].weekly_budget_usd = Some(500);
+    assert!(crate::canonical::canonical_of(&org)
+        .unwrap()
+        .contains("\"weeklyBudgetUsd\":500"));
+    let read: OrgDefinition =
+        serde_json::from_str(&crate::canonical::canonical_of(&org).unwrap()).unwrap();
+    assert_eq!(read.units[0].weekly_budget_usd, Some(500));
+}
+
+#[test]
+fn a_node_needs_unit_budgets_only_for_a_definition_that_has_one() {
+    use crate::about::Capability;
+    let mut org = acme();
+    assert!(!Capability::used_by(&org).contains(&Capability::UnitBudgets));
+    org.units[0].weekly_budget_usd = Some(500);
+    let used = Capability::used_by(&org);
+    assert!(used.contains(&Capability::UnitBudgets) && used.contains(&Capability::UnitShape));
+}
+
+#[test]
+fn a_unit_with_no_budget_serves_no_key_for_it_and_never_a_null() {
+    let unit = OrgUnit::new(id("dev"), "Development");
+    let none = serde_json::to_value(&unit).unwrap();
+    assert!(none.get("weeklyBudgetUsd").is_none(), "{none}");
+    let some = serde_json::to_value(unit.with_weekly_budget_usd(Some(500))).unwrap();
+    assert_eq!(some["weeklyBudgetUsd"], 500);
+}
+
+/// acme with two KPIs, activation and revenue, and `app` aiming activation at 41.5 by the end of March.
+fn with_targets() -> OrgDefinition {
+    use crate::outcome::{GoodWhen, Kpi, KpiKind, KpiUnit};
+    use crate::target::{Target, TargetValue};
+    let kpi = |raw: &str| Kpi {
+        id: id(raw),
+        label: raw.into(),
+        kind: KpiKind::Product,
+        unit: KpiUnit::Percent,
+        good_when: GoodWhen::Higher,
+    };
+    let mut org = acme();
+    org.kpis = vec![kpi("activation"), kpi("revenue")];
+    let app = org
+        .units
+        .iter()
+        .position(|unit| unit.id == id("app"))
+        .unwrap();
+    org.units[app].targets = vec![Target::new(
+        id("activation"),
+        TargetValue::parse("41.5").unwrap(),
+        crate::timestamp::Date::parse("2027-03-31").unwrap(),
+    )];
+    org
+}
+
+fn target(kpi: &str, value: &str) -> crate::target::Target {
+    crate::target::Target::new(
+        id(kpi),
+        crate::target::TargetValue::parse(value).unwrap(),
+        crate::timestamp::Date::parse("2027-03-31").unwrap(),
+    )
+}
+
+#[test]
+fn a_unit_s_targets_name_a_kpi_of_the_org_once_and_any_unit_may_have_them() {
+    let org = with_targets();
+    assert_eq!(org.validate_any_shape(), Ok(()));
+    let mut on_a_unit_with_no_team = with_targets();
+    on_a_unit_with_no_team.units[0].targets = vec![target("revenue", "1000000")];
+    assert_eq!(on_a_unit_with_no_team.validate_any_shape(), Ok(()));
+
+    let mut unknown = with_targets();
+    unknown.units[2].targets.push(target("churn", "3"));
+    assert!(refused(&unknown).contains("which the org does not measure"));
+    let mut twice = with_targets();
+    twice.units[2].targets.push(target("activation", "50"));
+    assert!(refused(&twice).contains("two targets for activation"));
+    let mut kpi_removed = with_targets();
+    kpi_removed.kpis.retain(|kpi| kpi.id != id("activation"));
+    assert!(
+        refused(&kpi_removed).contains("does not measure"),
+        "a KPI a target names is not removed"
+    );
+}
+
+#[test]
+fn an_org_holds_at_most_a_thousand_targets() {
+    use crate::outcome::{GoodWhen, Kpi, KpiKind, KpiUnit};
+    let mut org = acme();
+    org.kpis = (0..100)
+        .map(|n| Kpi {
+            id: id(&format!("k{n}")),
+            label: format!("k{n}"),
+            kind: KpiKind::Business,
+            unit: KpiUnit::Count,
+            good_when: GoodWhen::Higher,
+        })
+        .collect();
+    let all: Vec<_> = (0..100).map(|n| target(&format!("k{n}"), "1")).collect();
+    for n in 0..10 {
+        org.units
+            .push(OrgUnit::new(id(&format!("u{n}")), "Unit").with_targets(all.clone()));
+    }
+    assert_eq!(org.validate_any_shape(), Ok(()), "100 in each of 10 units");
+    org.units
+        .push(OrgUnit::new(id("u10"), "Unit").with_targets(vec![target("k0", "1")]));
+    assert!(refused(&org).contains("at most 1000 targets"));
+}
+
+#[test]
+fn a_target_is_left_out_of_the_canonical_json_when_a_unit_has_none() {
+    let plain = crate::canonical::canonical_of(&acme()).unwrap();
+    assert!(!plain.contains("targets"), "{plain}");
+    let with = crate::canonical::canonical_of(&with_targets()).unwrap();
+    assert!(
+        with.contains(r#""targets":[{"by":"2027-03-31","kpi":"activation","value":"41.5"}]"#),
+        "{with}"
+    );
+}

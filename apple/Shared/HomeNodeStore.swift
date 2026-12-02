@@ -49,20 +49,23 @@ final class HomeNodeStore {
         badges?.record(count, for: book.nodeID(of: node))
     }
 
-    /// Takes a node the owner added off the list, and everything this device kept for its host when no other node on the
-    /// device has that host (the sign-in, key, drafts and choices are kept by host alone). The current node is never forgotten.
-    /// What forgetting `node` would discard of its kept decisions, read now: none when what is kept for the host stays (the node is not one the owner added, or
-    /// another node on this device has the host).
-    func keptDecisions(forgetting node: HomeNodeURL) -> KeptForForget {
+    /// What forgetting `node` would discard of what is kept for its host, read now: none when what is kept for the host stays (the node is not one the owner added,
+    /// or another node on this device has the host). Counting moves no file aside.
+    func kept(forgetting node: HomeNodeURL) -> KeptForForget {
         var next = book
         guard next.forget(node) else { return .none }
-        return KeptForForget(reading: { try FileOutboxStorage(host: node.host).readWithoutMoving() })
+        return KeptForForget(
+            decisions: KeptCount(reading: { try FileOutboxStorage(host: node.host).readWithoutMoving() }),
+            messages: KeptCount(reading: { try FileMessageOutboxStorage(host: node.host).readWithoutMoving() })
+        )
     }
 
-    /// Forgets the node only when the kept decisions are still what the owner was told; `false` means nothing was deleted.
+    /// Takes a node the owner added off the list, and everything this device kept for its host when no other node on the
+    /// device has that host (the sign-in, key, drafts and choices are kept by host alone). The current node is never forgotten.
+    /// Only when what is kept is still what the owner was told; `false` means nothing was deleted.
     @discardableResult
     func forget(_ node: HomeNodeURL, confirmed: KeptForForget) -> Bool {
-        guard keptDecisions(forgetting: node) == confirmed else { return false }
+        guard kept(forgetting: node) == confirmed else { return false }
         var next = book
         let mayRemoveSecrets = next.forget(node)
         keep(next)

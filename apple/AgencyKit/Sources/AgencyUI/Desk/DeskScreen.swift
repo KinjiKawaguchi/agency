@@ -9,7 +9,6 @@ public struct DeskScreen: View {
     private let pairing: PairingStore?
     private let notice: String?
     private let onSignInAgain: () -> Void
-    private let onSettings: () -> Void
     @Binding private var openItemID: String?
     /// The team the desk is asked to show only; the screen says whether the account has it, and clears it on the link that shows every team.
     @Binding private var scope: TeamScope?
@@ -25,10 +24,9 @@ public struct DeskScreen: View {
     ///   - openItemID: a request to open (from a notification); the screen opens it and sets this back to `nil`.
     ///   - scope: the team to show only (from the chart); `nil` shows every team.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
-    ///   - onSettings: opens the settings.
     public init(
         store: DeskStore, pairing: PairingStore?, notice: String? = nil, openItemID: Binding<String?>, scope: Binding<TeamScope?> = .constant(nil),
-        onSignInAgain: @escaping () -> Void, onSettings: @escaping () -> Void
+        onSignInAgain: @escaping () -> Void
     ) {
         self.store = store
         self.pairing = pairing
@@ -36,7 +34,6 @@ public struct DeskScreen: View {
         _openItemID = openItemID
         _scope = scope
         self.onSignInAgain = onSignInAgain
-        self.onSettings = onSettings
     }
 
     public var body: some View {
@@ -46,18 +43,20 @@ public struct DeskScreen: View {
                 Group {
                     if layout.isSplit { split(layout) } else { phone }
                 }
+                // The entry already says where the person is: on an iPhone and an iPad the list has no title bar over it and starts with its count line; a request opened over it has its own.
+                #if os(iOS)
+                .toolbar(.hidden, for: .navigationBar)
+                #else
                 .navigationTitle(Ja.Inbox.title)
+                #endif
                 .navigationDestination(for: String.self) { id in
                     RequestDetailScreen(
                         store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,
                         itemID: id, onMoveOn: moveOn
                     )
-                }
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(action: onSettings) { Image(systemName: "gearshape") }
-                            .accessibilityLabel(Ja.Desk.settings)
-                    }
+                    #if os(iOS)
+                    .toolbar(.visible, for: .navigationBar)
+                    #endif
                 }
             }
         }

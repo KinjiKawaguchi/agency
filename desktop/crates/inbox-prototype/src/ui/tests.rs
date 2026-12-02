@@ -147,3 +147,39 @@ fn assert_rows_hold_their_content(cx: &mut VisualTestContext) {
         assert!(content.right() <= row.right());
     }
 }
+
+#[gpui::test]
+fn filter_controls_keep_the_search_entity_and_dispatch_actions(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, ReadState::Ready(requests()));
+    let search = view.read_with(cx, |view, _| view.search.clone());
+    view.update_in(cx, |view, window, cx| {
+        view.search.update(cx, |input, cx| input.focus(window, cx))
+    });
+    cx.simulate_input("caption");
+    cx.run_until_parked();
+    let trigger = cx
+        .debug_bounds("filter-trigger")
+        .expect("filter trigger rendered");
+    cx.simulate_click(trigger.center(), Modifiers::default());
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |view, _| view.filters_open));
+    assert_eq!(
+        view.read_with(cx, |view, _| view.search.entity_id()),
+        search.entity_id()
+    );
+    view.update_in(cx, |view, window, cx| {
+        view.search.update(cx, |input, cx| input.focus(window, cx))
+    });
+    cx.simulate_input("ing");
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |view, _| view.state.filters.query.clone()),
+        "captioning"
+    );
+    let remove = cx
+        .debug_bounds("remove-query")
+        .expect("query condition rendered");
+    cx.simulate_click(remove.center(), Modifiers::default());
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |view, _| view.state.filters.query.is_empty()));
+}
