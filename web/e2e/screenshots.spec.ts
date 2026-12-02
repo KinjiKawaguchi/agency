@@ -17,14 +17,11 @@ const SCREENS = [
   { name: 'desk', path: '/desk', ready: '.inbox-card' },
   { name: 'overview', path: '/overview', ready: 'article.ov-team' },
   { name: 'people', path: '/people', ready: 'article.mate' },
-  { name: 'org', path: '/org', ready: '.orgchart .oc-node.agent' },
-  // The account has several orgs, so /org draws every one of them in one chart.
-  { name: 'org-all', path: '/org', ready: '.orgchart.all .oc-node.team' },
-  // The chart of people and AI agents of the node that serves it, and of an org of many units.
-  { name: 'org-people', path: '/org', ready: '.pc .pc-card' },
-  { name: 'org-people-large', path: '/org', ready: '.pc .pc-card' },
-  // The chart of every org, drawn the same way: an area for each org.
-  { name: 'org-people-all', path: '/org', ready: '.pc-orgarea .pc-card' },
+  { name: 'org', path: '/org', ready: '.unit-tree [data-unit]' },
+  // An org of many units.
+  { name: 'org-large', path: '/org', ready: '.unit-tree [data-unit]' },
+  // The account has several orgs: the org screen has a select of them (for as long as the tree has one root).
+  { name: 'org-orgs', path: '/org', ready: 'select.units-org' },
   { name: 'costs', path: '/costs', ready: '.columns .column' },
   { name: 'evaluation', path: '/evaluation', ready: '.ev-cols .ev-col' },
   { name: 'live', path: '/live', ready: '.lv-node' },
@@ -38,7 +35,7 @@ for (const viewport of VIEWPORTS) {
     for (const screen of SCREENS) {
       test(`${screen.name} in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
         // The overview shows several orgs, with a stuck team, a stale copy, and one that cannot be read.
-        await resetNode(request, { usage: true, evaluation: true, activity: true, moreOrgs: screen.name === 'overview' || screen.name === 'org-all' || screen.name === 'org-people-all', ...(screen.name === 'org-people' || screen.name === 'org-people-all' ? { chart: 'sample' as const } : screen.name === 'org-people-large' ? { chart: 'large' as const } : {}) })
+        await resetNode(request, { usage: true, evaluation: true, activity: true, moreOrgs: screen.name === 'overview' || screen.name === 'org-orgs', ...(screen.name === 'org' || screen.name === 'org-orgs' ? { chart: 'sample' as const } : screen.name === 'org-large' ? { chart: 'large' as const } : {})  })
         await page.setViewportSize({ width: viewport.width, height: viewport.height })
         await page.goto(`${screen.path}?theme=${theme}`)
         await expect(page.locator(screen.ready).first()).toBeVisible()

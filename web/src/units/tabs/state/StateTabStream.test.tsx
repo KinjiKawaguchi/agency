@@ -15,7 +15,7 @@ vi.mock('../../../live/useActivityStream', async (importOriginal) => {
   }
 })
 
-const open = () => renderApp({ path: '/units/app?tab=state', node: createTestNode({ chart: 'sample', activity: true }), enrolled: true })
+const open = () => renderApp({ path: '/org/acme/app?tab=state', node: createTestNode({ chart: 'sample', activity: true }), enrolled: true })
 const unreadNote = () => screen.findByText(/cannot be read yet\.$/)
 afterEach(() => {
   change = undefined
