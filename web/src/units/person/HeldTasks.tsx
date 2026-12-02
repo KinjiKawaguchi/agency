@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n'
 import { Region } from '../../shared/Region'
 import { Loading, Skeleton } from '../../shared/Skeleton'
 import { shortTitle } from '../tabs/tasks/taskModel'
+import type { AgentNames } from './agentNames'
 import { heldBy } from './heldBy'
 import '../../i18n/areas/unitPerson'
 import '../../i18n/areas/unitTasks'
@@ -14,33 +15,34 @@ import '../../i18n/areas/unitTasks'
 interface Props {
   org: string
   chart: OrgChart
-  /** The names the member has in the teams that name them (a team's key `org/team` to the runtime's name), or undefined while the teams are read or when none names them. */
-  names: ReadonlyMap<string, string> | undefined
-  /** Whether the owner's access to the tickets or the names are still being read: the tasks are not drawn, nor said to be none, until both are known. */
-  isAwaited: boolean
+  /** How the teams of the org name the member: the tasks are not drawn, nor said to be none, until every team has answered. */
+  identity: AgentNames
+  /** Whether the owner's access to the tickets is still being read. */
+  isAccessAwaited: boolean
 }
 
 /**
  * The tasks an agent holds: in progress, waiting for release and next, by project, and how many are in the backlog. The tickets are the owner's alone, so a viewer the node does
  * not give them to is shown no section at all (`useTasksAccess`), and a read that fails is the section's failure, with its retry. An agent no team names is not counted as holding none.
  */
-export function HeldTasks({ org, chart, names, isAwaited }: Props) {
+export function HeldTasks({ org, chart, identity, isAccessAwaited }: Props) {
   const { t } = useI18n()
+  const text = t.unitPerson.held
   return (
-    <section className="person-held" aria-label={t.unitPerson.held.title}>
-      {isAwaited ? (
+    <section className="person-held" aria-label={text.title}>
+      {isAccessAwaited || identity.status === 'loading' ? (
         <Loading quiet>
           <Head count={undefined} isAwaited />
           <Skeleton kind="line" />
         </Loading>
-      ) : names === undefined ? (
+      ) : identity.names.size === 0 ? (
         <>
           <Head count={undefined} isAwaited={false} />
-          <p className="muted">{t.unitPerson.held.unnamed}</p>
+          <p className="muted">{identity.unread.length === 0 ? text.unnamed : text.unread(identity.unread)}</p>
         </>
       ) : (
-        <Region what={t.unitPerson.held.title} skeleton={<Head count={undefined} isAwaited />}>
-          <HeldRead org={org} chart={chart} names={names} />
+        <Region what={text.title} skeleton={<Head count={undefined} isAwaited />}>
+          <HeldRead org={org} chart={chart} names={identity.names} unreadViews={identity.unread} />
         </Region>
       )}
     </section>
@@ -59,13 +61,14 @@ function Head({ count, isAwaited }: { count: number | undefined; isAwaited: bool
   )
 }
 
-function HeldRead({ org, chart, names }: { org: string; chart: OrgChart; names: ReadonlyMap<string, string> }) {
+function HeldRead({ org, chart, names, unreadViews }: { org: string; chart: OrgChart; names: ReadonlyMap<string, string>; unreadViews: readonly string[] }) {
   const { t } = useI18n()
   const text = t.unitPerson.held
   const api = useApi()
   const { data } = useSuspenseQuery(ticketsQuery(api, org))
   const held = heldBy(data, names)
-  const unread = held.unread.map((team) => chart.units.find((unit) => unit.id === team)?.label ?? team)
+  // A team the tickets lack and a team whose view could not be read are both ones whose tasks of the member are not known; each is named once.
+  const unread = [...new Set([...held.unread.map((team) => chart.units.find((unit) => unit.id === team)?.label ?? team), ...unreadViews])]
   const count = held.groups.reduce((sum, group) => sum + group.tasks.length, 0)
   return (
     <>

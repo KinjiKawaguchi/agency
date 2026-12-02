@@ -7,7 +7,9 @@ import { useActivityStream } from '../../live/useActivityStream'
 import { Face } from '../../people/Face'
 import { TalkToOrgAgent } from '../../talk/TalkTo'
 import { teamsUnder } from '../subtree'
+import { useTeamStates } from '../../api/queries'
 import { useAgentStates, type AgentReading } from '../useAgentStates'
+import { namesOfAgent } from './agentNames'
 import { Line } from '../tabs/state/FlowFeed'
 import { useTasksAccess } from '../tabs/tasks/useTasksAccess'
 import { Loading, Skeleton } from '../../shared/Skeleton'
@@ -77,6 +79,8 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
   const access = useTasksAccess({ org })
   const { readings, isLoading } = useAgentStates(org)
   const reading = readings.get(member.id)
+  const { orgs } = useTeamStates()
+  const names = namesOfAgent(orgs.find(({ org: ref }) => ref.id === org), member.id)
   const isStateAwaited = reading === undefined && isLoading
   return (
     <>
@@ -98,7 +102,7 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
       {isAgent ? <AgentNow chart={chart} member={member} reading={reading} isStateAwaited={isStateAwaited} /> : <PersonNow />}
       {isAgent && access !== 'none' ? (
         <Suspense fallback={<HeldLoading />}>
-          <HeldTasks org={org} chart={chart} names={reading?.teamNames} isAwaited={access === 'loading' || isStateAwaited} />
+          <HeldTasks org={org} chart={chart} identity={names} isAccessAwaited={access === 'loading'} />
         </Suspense>
       ) : null}
       <Places org={org} chart={chart} member={member} />
