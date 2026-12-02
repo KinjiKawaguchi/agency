@@ -24,8 +24,8 @@ const accessQuery = (api: ApiClient) => queryOptions({
 })
 
 /** An outage does not mean no access: keep the tab reachable so its reads can explain the failure and offer retry. */
-export function useFundingAccess(): 'loading' | 'available' | 'none' {
-  const read = useQuery(accessQuery(useApi()))
+export function useFundingAccess(enabled = true): 'loading' | 'available' | 'none' | 'unknown' {
+  const read = useQuery({ ...accessQuery(useApi()), enabled })
   if (read.isPending) return 'loading'
-  return read.data === 'none' ? 'none' : 'available'
+  return read.data ?? 'unknown'
 }
