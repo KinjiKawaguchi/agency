@@ -9,6 +9,7 @@ import java.security.AlgorithmParameters
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.PrivateKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
@@ -26,7 +27,7 @@ internal fun androidDeviceKeys(context: Context): DeviceKeys = ScopedDeviceKeys(
     catch (_: LinkageError) { throw KeyUnavailable() }
 }
 
-private class PublicKeyJournal(context: Context) : KeyJournal {
+internal class PublicKeyJournal(context: Context) : KeyJournal {
     private val preferences = context.getSharedPreferences("device-public-keys", Context.MODE_PRIVATE)
     override fun read(alias: String): String? = guarded { preferences.getString(alias, null) }
     override fun write(alias: String, publicKey: String) = guarded {
@@ -34,7 +35,7 @@ private class PublicKeyJournal(context: Context) : KeyJournal {
     }
 }
 
-private class AndroidHardwareKeys : HardwareKeys {
+internal class AndroidHardwareKeys : HardwareKeys {
     private fun store(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     override fun contains(alias: String): Boolean = guarded { store().containsAlias(alias) }
 
@@ -53,9 +54,11 @@ private class AndroidHardwareKeys : HardwareKeys {
         Unit
     }
 
-    override fun checkedPublicKey(alias: String): String = guarded {
+    override fun checkedPublicKey(alias: String): String = checkedEntry(alias).publicKey
+
+    fun checkedEntry(alias: String): CheckedDeviceKey = guarded {
         val store = store()
-        val privateKey = store.getKey(alias, null) ?: throw KeyUnavailable()
+        val privateKey = store.getKey(alias, null) as? PrivateKey ?: throw KeyUnavailable()
         if (privateKey.algorithm != KeyProperties.KEY_ALGORITHM_EC) throw KeyUnavailable()
         val info = KeyFactory.getInstance(privateKey.algorithm, "AndroidKeyStore").getKeySpec(privateKey, KeyInfo::class.java)
         KeyPolicy(info.securityLevel, info.origin, info.keySize, info.purposes, info.digests.toSet(),
@@ -63,9 +66,11 @@ private class AndroidHardwareKeys : HardwareKeys {
             info.userAuthenticationType, info.isUserAuthenticationRequirementEnforcedBySecureHardware,
             info.isUserAuthenticationValidWhileOnBody, info.isInvalidatedByBiometricEnrollment).requireHardware()
         val publicKey = store.getCertificate(alias)?.publicKey as? ECPublicKey ?: throw KeyUnavailable()
-        encodedPoint(publicKey)
+        CheckedDeviceKey(privateKey, encodedPoint(publicKey))
     }
 }
+
+internal data class CheckedDeviceKey(val privateKey: PrivateKey, val publicKey: String)
 
 /** SEC1 representation of the platform P-256 point; Rust validates it and derives the identity. */
 internal fun encodedPoint(key: ECPublicKey): String {

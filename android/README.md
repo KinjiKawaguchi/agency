@@ -39,6 +39,35 @@ and exercises it on a hosted 16 KB Android runtime.
   handoff. Tests use a disposable loopback fixture node and public pairing data.
   Software key generation and a production fallback are absent.
 
+## Authenticated decision signing
+
+The app's `signing` component prepares an answer or judge through the Rust facade
+before opening the framework `BiometricPrompt`. It retains the immutable prepared
+object, signs its exact UTF-8 bytes once with `SHA256withECDSA` (no prehash), checks
+the DER integers, and asks Rust to verify and complete the document. Short integers
+are left-padded, necessary sign padding is removed, and both valid forms of `s`
+are preserved. Malformed encodings and scalars outside the P-256 order are refused.
+
+`androidSigningKeys` can only use an existing scoped key. Enrollment and signing
+share the actual KeyInfo policy check; signing compares the certificate with both
+the public-key journal and the selected identity before and after authentication.
+The prompt permits only strong biometrics, requires confirmation, and binds the
+result to the same Signature CryptoObject. Cancellation, a changed context or key,
+a missing/different CryptoObject, and failed signing or verification produce no
+document. Platform exception details are not exposed.
+
+A future host integration must supply the selected org's registered device id,
+public key, home node/account scope and a session id that changes on reconnect.
+It must keep `current` synchronized with admission, pairing and selected-org state,
+cancel the signing coroutine when leaving that context, and serialize signing and
+context changes on the UI dispatcher. The decision supplies a fresh random 32-digit
+lowercase hex envelope id and a UTC timestamp. The boundary normalizes comment
+whitespace before preparation; it never edits the frozen signed text afterward.
+The host must durably retain the completed document before any delivery, and retry
+that same document. Signing, persistence and delivery are not wired into the host
+in this slice. Tests use software keys and a captured platform prompt invocation;
+they do not establish hardware custody or exercise a real biometric sensor.
+
 ## Checks
 
 Use JDK 17. The wrapper pins Gradle 8.14.8 and verifies its distribution hash;
