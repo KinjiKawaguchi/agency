@@ -18,7 +18,7 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 fresh_root() {
   rm -rf "$work/root"
   mkdir -p "$work/root/.github/workflows"
-  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/resolve-ref.yml .github/workflows/ci.yml .github/workflows/desktop-release.yml "$work/root/.github/workflows/"
+  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/android-play-internal.yml .github/workflows/resolve-ref.yml .github/workflows/ci.yml .github/workflows/desktop-release.yml "$work/root/.github/workflows/"
 }
 run() { status=0; output="$("$check_script" "$work/root" 2>&1)" || status=$?; }
 
@@ -86,6 +86,37 @@ broken "an Android file is published by an action" android-release.yml 's|^     
 fresh_root; sed -i 's|^      - name: Collect the files|      # gh release upload would attach it\n      - name: Collect the files|' "$work/root/.github/workflows/android-release.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that names gh release fails the check: $output"
 
+for trigger in pull_request push: schedule workflow_call merge_group release: repository_dispatch; do
+  broken "the Play workflow listens to $trigger" android-play-internal.yml "s|^  workflow_dispatch:|  $trigger\n  workflow_dispatch:|" "listens to '$trigger'"
+done
+broken "the Play workflow attaches a file to a release" android-play-internal.yml 's|^      - name: Take the one AAB|      - run: gh release upload android-v0.0.1 x\n      - name: Take the one AAB|' "attaches a file to a GitHub Release"
+broken "the Play workflow uses a release action" android-play-internal.yml 's|^      - name: Take the one AAB|      - uses: softprops/action-gh-release@v1\n      - name: Take the one AAB|' "uses an action that publishes a GitHub Release"
+broken "the Play workflow uses a key file" android-play-internal.yml 's|^          create_credentials_file: false|          credentials_json: x|' "names credentials_json"
+broken "the Play verify job runs from any branch" android-play-internal.yml '/^  verify:/,/^  publish:/ s|if: github.ref == .refs/heads/main.|if: true|' "'verify' job of android-play-internal.yml does not run only on main"
+broken "the Play publish job runs from any branch" android-play-internal.yml '/^  publish:/,$ s|if: github.ref == .refs/heads/main.|if: true|' "'publish' job of android-play-internal.yml does not run only on main"
+broken "the Play signature is not verified" android-play-internal.yml 's|cosign verify-blob|true|' "does not verify the Sigstore signature"
+broken "the Play signature identity is not named" android-play-internal.yml 's|/.github/workflows/android-release.yml@refs/heads/main|/.github/workflows/other.yml@refs/heads/main|' "does not name the identity of android-release.yml on main"
+broken "the Play AAB is taken by its extension, not from SHA256SUMS" android-play-internal.yml 's|android/release/pick-aab.sh|ls dist/*.aab \|\| true|' "does not take the AAB that the signed SHA256SUMS lists"
+broken "the Play sums are not checked" android-play-internal.yml 's|sha256sum --check|true|' "does not check the sums of the files"
+# shellcheck disable=SC2016  # ${{ }} is the text of the workflow
+broken "the Play verify job uses a secret" android-play-internal.yml 's|^          REPOSITORY: \${{ github.repository }}|          REPOSITORY: ${{ secrets.X }}|' "'verify' job of android-play-internal.yml uses a secret"
+broken "the Play verify job runs in the Environment" android-play-internal.yml '/^  verify:/,/^  publish:/ s|^    timeout-minutes: 15|    timeout-minutes: 15\n    environment: play-internal|' "'verify' job of android-play-internal.yml runs in an Environment"
+broken "the Play verify job asks for a token" android-play-internal.yml '/^  verify:/,/^  publish:/ s|^      actions: read|      actions: read\n      id-token: write|' "'verify' job of android-play-internal.yml has id-token: write"
+broken "the Play publish does not wait for verify" android-play-internal.yml 's|needs: verify|needs: []|' "does not wait for the 'verify' job"
+broken "the Play publish has no Environment" android-play-internal.yml 's|environment: play-internal|environment: other|' "does not run in the Environment 'play-internal'"
+broken "the Play publish has no id-token" android-play-internal.yml '/^  publish:/,$ s|id-token: write|id-token: none|' "'publish' job of android-play-internal.yml has no id-token: write"
+broken "the Play settings are not checked" android-play-internal.yml 's|android/release/check-play-setup.sh|true|' "does not first check the owner's settings"
+broken "the Play AAB is not signed with the upload key" android-play-internal.yml 's|android/release/sign-upload.sh|true|' "does not sign with the upload key"
+broken "the Play AAB is not published by the script" android-play-internal.yml 's|android/release/play-publish.sh|true|' "does not publish with android/release/play-publish.sh"
+broken "the Play token comes with a credentials file" android-play-internal.yml 's|create_credentials_file: false|create_credentials_file: true|' "leaves a credentials file on the runner"
+broken "the Play token has a broader scope" android-play-internal.yml 's|access_token_scopes: https://www.googleapis.com/auth/androidpublisher|access_token_scopes: https://www.googleapis.com/auth/cloud-platform|' "asks for more than the Play scope"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the signing step does not remove the key itself" android-play-internal.yml "s|^          trap 'rm -f \"\$UPLOAD_KEYSTORE\"' EXIT|          true|" "does not remove the upload key itself when it ends"
+broken "the Play upload key stays on the runner" android-play-internal.yml 's|^        if: always()|        if: success()|' "does not remove the upload key"
+broken "the Play verify checkout keeps the token" android-play-internal.yml '/^  verify:/,/^  publish:/ s|persist-credentials: false|persist-credentials: true|' "'play verify' job does not set persist-credentials: false"
+broken "the Play publish checkout keeps the token" android-play-internal.yml '/^  publish:/,$ s|persist-credentials: false|persist-credentials: true|' "'play publish' job does not set persist-credentials: false"
+fresh_root; sed -i 's|^      - name: Take the one AAB|      # gh release upload would attach it\n      - name: Take the one AAB|' "$work/root/.github/workflows/android-play-internal.yml"; run
+[ "$status" -eq 0 ] || fail "a comment that names gh release in the Play workflow fails the check: $output"
 # The commit of a release is named once, from the tag by its full name, and passed on.
 # shellcheck disable=SC2016  # ${{ }} is the text of the workflow
 {
