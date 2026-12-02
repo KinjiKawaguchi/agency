@@ -138,10 +138,10 @@ async fn a_runtime_without_write_id_is_never_run_again_and_the_write_that_lands_
     let fake = plain_runtime();
     fake.land_first("ask");
     fake.delay_once("ask", "2");
-    // The request is not in the view at the first look, and is there at the last one.
+    // The request is not in the view at the first look (0.4 s), and is there at the last one (0.9 s).
     let dir = fake.path().to_path_buf();
     tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        tokio::time::sleep(Duration::from_millis(600)).await;
         std::fs::write(dir.join("view.json"), view_with(filed_by_the_ask)).unwrap();
     });
     let asked = quick()
