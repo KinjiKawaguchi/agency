@@ -19,7 +19,8 @@ teams; they are neither added nor described as unread. The child breakdown uses
 that same total as every bar's frame.
 The unit frame and allocation come from `GET /api/orgs/<org>/budget` when the node
 lists `unitBudgets`. This route is available to org readers independently of
-subscriptions. Its checked reader preserves the node's week, spend state, partial
+subscriptions. The answer reader loads after a successful read, keeping unused or refused
+unit budgets out of the tab's initial download. Its checked reader preserves the node's week, spend state, partial
 flag, given sum and excess flag. The chart selects direct children; a missing row
 fails the region instead of becoming zero. A missing cap is distinct from $0.
 Allocation bars share max(cap, given), or given when uncapped; percentages use
