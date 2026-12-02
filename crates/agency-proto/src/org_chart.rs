@@ -227,6 +227,10 @@ impl OrgChart {
         member: &ChartMember,
         unit_at: &std::collections::HashMap<&Id, usize>,
     ) -> Option<&Id> {
+        // The org's head reports to no one, wherever they sit: in a unit another person heads too.
+        if self.head.as_ref() == Some(&member.id) {
+            return None;
+        }
         let mut at = member
             .unit
             .as_ref()
@@ -243,7 +247,7 @@ impl OrgChart {
                 .and_then(|parent| unit_at.get(parent))
                 .copied();
         }
-        self.head.as_ref().filter(|head| *head != &member.id)
+        self.head.as_ref()
     }
 }
 
@@ -389,6 +393,26 @@ mod tests {
             chart.members.iter().any(|one| one.unit.is_none()),
             "someone in no unit"
         );
+    }
+
+    #[test]
+    fn the_org_s_head_reports_to_no_one_even_in_a_unit_another_person_heads() {
+        // Bob sits in `studio`, under `product`, which alice heads: with bob the org's head he reports to no one, and
+        // alice, who headed the org, reports to him.
+        let mut chart = sample();
+        chart.head = Some(id("bob"));
+        let reports = |chart: &mut OrgChart, name: &str, to: Option<&str>| {
+            let at = chart.members.iter().position(|one| one.id == id(name));
+            chart.members[at.unwrap()].reports_to = to.map(id);
+        };
+        assert!(
+            chart.check().unwrap_err().contains("reports to"),
+            "a chart that still has alice at the top"
+        );
+        reports(&mut chart, "bob", None);
+        reports(&mut chart, "alice", Some("bob"));
+        reports(&mut chart, "erin", Some("bob"));
+        assert_eq!(chart.check(), Ok(()), "{:?}", chart.check());
     }
 
     #[test]

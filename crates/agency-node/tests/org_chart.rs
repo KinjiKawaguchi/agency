@@ -280,3 +280,30 @@ async fn an_account_that_only_hosts_teams_is_no_one_on_the_chart() {
     assert_eq!(names, ["alice"], "the node account is not drawn");
     assert_eq!(chart.units[0].holds.people, 1, "and is not counted");
 }
+
+#[tokio::test]
+async fn the_org_s_head_in_a_unit_another_person_heads_reports_to_no_one_and_the_chart_is_drawn() {
+    let (alice, _) = alice().await;
+    let _bob = joined_bob(&alice).await;
+    // Alice is the root's person, so she heads the org; she sits in `product`, which bob heads.
+    put_org_in_units(
+        &alice,
+        json!([{ "id": "product", "label": "Product", "head": "bob" }]),
+        json!([]),
+        &[("alice", "product"), ("bob", "product")],
+        "product",
+    );
+    let chart = read_chart(&alice).await;
+    assert_eq!(chart.head, Some(id("alice")));
+    let member = |name: &str| chart.members.iter().find(|one| one.id == id(name)).unwrap();
+    assert_eq!(
+        member("alice").reports_to,
+        None,
+        "the org's head, wherever they sit"
+    );
+    assert_eq!(
+        member("bob").reports_to,
+        Some(id("alice")),
+        "the head of the unit reports to the org's head"
+    );
+}
