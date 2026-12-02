@@ -192,6 +192,7 @@ fn a_runtime_takes_messages_only_when_it_lists_both_ops() {
         ops: ops.iter().map(|op| op.to_string()).collect(),
         label: "app".into(),
         version: None,
+        features: vec![],
     };
     assert!(describe(&["describe", "view", "decide", "message", "conversation"]).takes_messages());
     assert!(!describe(&["describe", "view", "decide", "message"]).takes_messages());

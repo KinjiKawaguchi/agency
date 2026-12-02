@@ -1,34 +1,49 @@
 //! An agent's write when the machine the team runtime runs on stalls (agency#1502): the run that is not answered in time
-//! may have been taken all the same, so it is not run again blind. After a wait the node looks at what the runtime has,
-//! and runs it once more only when the write is not there; the agent is told plainly that the machine is busy and whether
-//! the write was taken.
+//! may have been taken all the same (the runtime's server keeps handling what it was sent, and a command that the node
+//! stopped may have survived), so it is never run again unless the runtime answers the same `writeId` once. After a wait the
+//! node looks at what the runtime has; a runtime with `writeId` is sent the write again with the same one, any other is
+//! looked at once more later; and what is not found is never told as not taken.
 mod common;
 
 use agency_adapters::runtime::{CommandRuntime, StallPolicy};
 use agency_core::ports::TeamRuntime;
 use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
+use agency_proto::runtime::is_write_id;
 use agency_proto::EnvelopeId;
 use common::*;
 use serde_json::{json, Value};
 use std::time::Duration;
 
-/// The runtime stalls past 0.3 s; the node looks after 0.1 s, for at most 0.3 s, and runs once more for 0.6 s.
+/// The runtime stalls past 0.3 s; the node looks after 0.1 s, for at most 0.3 s, sends again for 0.6 s (a runtime with
+/// `writeId`) or looks again after 0.5 s (any other).
 fn quick() -> CommandRuntime {
     CommandRuntime::default().stalling(StallPolicy {
         first: Duration::from_millis(300),
         wait: Duration::from_millis(100),
         look: Duration::from_millis(300),
         again: Duration::from_millis(600),
+        later: Duration::from_millis(500),
     })
 }
 
-fn agent_ops() -> Fake {
+fn describing(features: &str) -> String {
+    format!(
+        r#"{{"result":{{"runtimes":["agency-runtime/1"],"ops":["describe","view","decide","ask","reply","close","talkReply","conversation","message"],"label":"App"{features}}}}}"#
+    )
+}
+
+/// A runtime that takes the writes, and one that also answers the same `writeId` once.
+fn plain_runtime() -> Fake {
+    ready(&describing(""))
+}
+
+fn idempotent_runtime() -> Fake {
+    ready(&describing(r#","features":["writeId"]"#))
+}
+
+fn ready(describe: &str) -> Fake {
     let fake = Fake::new();
-    fake.answer(
-        "describe",
-        r#"{"result":{"runtimes":["agency-runtime/1"],"ops":["describe","view","decide","ask","reply","close","talkReply","conversation","message"],"label":"App"}}"#,
-        0,
-    );
+    fake.answer("describe", describe, 0);
     fake.answer("ask", r#"{"result":{"id":"r-9"}}"#, 0);
     fake.answer("reply", r#"{"result":{}}"#, 0);
     fake.answer("close", r#"{"result":{}}"#, 0);
@@ -67,44 +82,138 @@ fn filed_by_the_ask(view: &mut Value) {
 }
 
 #[tokio::test]
-async fn an_ask_that_stalls_once_is_taken_on_the_second_run_and_never_twice() {
-    let fake = agent_ops();
+async fn a_runtime_with_write_id_gets_one_for_each_write_and_the_same_one_again() {
+    let fake = idempotent_runtime();
     fake.delay_once("ask", "2");
     let asked = quick()
         .ask(&fake.team("app"), "backend", question())
         .await
         .unwrap();
     assert_eq!(asked.id, "r-9");
-    assert_eq!(fake.started("ask"), 2, "the stalled run and the second");
+    let sent = fake.inputs("ask");
+    assert_eq!(sent.len(), 2, "the stalled run and the second");
+    let (first, second) = (
+        sent[0]["writeId"].as_str().unwrap(),
+        sent[1]["writeId"].as_str().unwrap(),
+    );
+    assert!(is_write_id(first), "{first}");
+    assert_eq!(first, second, "the same write, the same key");
     assert_eq!(
         fake.finished("ask"),
         1,
-        "the stalled one was killed before it took the ask: it is filed once"
+        "the stalled run was killed before it took the ask: it is filed once"
     );
+
+    // Another write is another key.
+    quick()
+        .ask(&fake.team("app"), "backend", question())
+        .await
+        .unwrap();
+    let again = fake.inputs("ask");
+    assert_ne!(again[2]["writeId"], first);
 }
 
 #[tokio::test]
-async fn an_ask_that_was_taken_late_is_found_in_the_view_and_not_run_again() {
-    let fake = agent_ops();
+async fn a_write_that_landed_late_is_answered_from_its_record_and_never_done_twice() {
+    let fake = idempotent_runtime();
+    // The first run takes the ask at once and answers late; what the node looks at (the view) does not show it yet.
+    fake.land_first("ask");
     fake.delay_once("ask", "2");
-    fake.answer("view", &view_with(filed_by_the_ask), 0);
     let asked = quick()
         .ask(&fake.team("app"), "backend", question())
         .await
         .unwrap();
-    assert_eq!(asked.id, "r-late", "the request the first run filed");
+    assert_eq!(asked.id, "r-9", "the answer of the first run, given again");
+    assert_eq!(fake.started("ask"), 2);
+    assert_eq!(fake.finished("ask"), 1, "taken once");
     assert_eq!(
-        fake.started("ask"),
+        fake.replayed("ask"),
         1,
-        "it was not run again, so it is not filed twice"
+        "the second run was answered from the record of the same writeId"
     );
 }
 
 #[tokio::test]
-async fn an_old_request_of_the_same_words_is_not_the_ask() {
-    let fake = agent_ops();
+async fn a_runtime_without_write_id_is_never_run_again_and_the_write_that_lands_is_found() {
+    let fake = plain_runtime();
+    fake.land_first("ask");
     fake.delay_once("ask", "2");
-    // The same request, filed an hour ago: it does not stand for this ask.
+    // The request is not in the view at the first look, and is there at the last one.
+    let dir = fake.path().to_path_buf();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        std::fs::write(dir.join("view.json"), view_with(filed_by_the_ask)).unwrap();
+    });
+    let asked = quick()
+        .ask(&fake.team("app"), "backend", question())
+        .await
+        .unwrap();
+    assert_eq!(asked.id, "r-late", "found at the last look");
+    assert_eq!(
+        fake.started("ask"),
+        1,
+        "never run again: it could have been done twice"
+    );
+    assert_eq!(fake.finished("ask"), 1);
+    assert!(
+        fake.inputs("ask")[0].get("writeId").is_none(),
+        "no key for a runtime that does not list the feature"
+    );
+}
+
+#[tokio::test]
+async fn what_is_not_found_is_told_as_one_that_may_still_be_taken_never_as_not_taken() {
+    // A runtime without `writeId`.
+    let fake = plain_runtime();
+    fake.delay("ask", "5");
+    let error = quick()
+        .ask(&fake.team("app"), "backend", question())
+        .await
+        .unwrap_err();
+    assert!(error.is_stall(), "{error:?}");
+    for said in [
+        "did not answer within 0.3 seconds",
+        "the request was not in what the team has 0.5 seconds later",
+        "the machine the team runs on is busy",
+        "the request may still be taken",
+        "look at what the team has before you do it again",
+    ] {
+        assert!(error.message.contains(said), "{said}: {}", error.message);
+    }
+    assert!(
+        !error.message.contains("was not taken"),
+        "{}",
+        error.message
+    );
+    assert_eq!(fake.started("ask"), 1);
+
+    // A runtime with `writeId`, that does not answer the second run either.
+    let fake = idempotent_runtime();
+    fake.delay("ask", "5");
+    let error = quick()
+        .ask(&fake.team("app"), "backend", question())
+        .await
+        .unwrap_err();
+    assert!(
+        error
+            .message
+            .contains("nor again within 0.6 seconds after a wait of 0.1 seconds"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error.message.contains("may still be taken") && !error.message.contains("was not taken"),
+        "{}",
+        error.message
+    );
+    assert_eq!(fake.started("ask"), 2);
+}
+
+#[tokio::test]
+async fn an_old_request_of_the_same_words_is_not_the_ask() {
+    let fake = plain_runtime();
+    fake.delay_once("ask", "2");
+    // The same request, filed years ago: it does not stand for this ask.
     fake.answer(
         "view",
         &view_with(|view| {
@@ -114,41 +223,22 @@ async fn an_old_request_of_the_same_words_is_not_the_ask() {
         }),
         0,
     );
-    let asked = quick()
-        .ask(&fake.team("app"), "backend", question())
-        .await
-        .unwrap();
-    assert_eq!(asked.id, "r-9");
-    assert_eq!(fake.started("ask"), 2);
-}
-
-#[tokio::test]
-async fn a_machine_that_stays_busy_is_said_plainly_with_the_waits_and_that_the_request_was_not_taken(
-) {
-    let fake = agent_ops();
-    fake.delay("ask", "5");
     let error = quick()
         .ask(&fake.team("app"), "backend", question())
         .await
         .unwrap_err();
-    assert!(error.is_stall(), "{error:?}");
-    for said in [
-        "did not answer within 0.3 seconds",
-        "nor again within 0.6 seconds after a wait of 0.1 seconds",
-        "the machine the team runs on is busy",
-        "the request was not taken",
-    ] {
-        assert!(error.message.contains(said), "{said}: {}", error.message);
-    }
-    assert_eq!(fake.finished("ask"), 0, "none was taken");
+    assert!(
+        error.message.contains("may still be taken"),
+        "{}",
+        error.message
+    );
 }
 
 #[tokio::test]
 async fn a_view_that_cannot_be_read_says_it_is_not_known_whether_the_write_was_taken() {
-    let fake = agent_ops();
+    let fake = idempotent_runtime();
     fake.delay("ask", "5");
     fake.delay("view", "5");
-    // The kept description is read first, so the view is not served from memory.
     let error = quick()
         .ask(&fake.team("app"), "backend", question())
         .await
@@ -161,21 +251,16 @@ async fn a_view_that_cannot_be_read_says_it_is_not_known_whether_the_write_was_t
         "{}",
         error.message
     );
-    assert!(
-        !error.message.contains("was not taken"),
-        "{}",
-        error.message
-    );
     assert_eq!(
         fake.started("ask"),
         1,
-        "not run again when it may have been taken"
+        "not sent again when it could not be looked for"
     );
 }
 
 #[tokio::test]
-async fn a_reply_taken_late_is_found_in_the_thread_and_a_close_in_the_request_leaving_the_view() {
-    let fake = agent_ops();
+async fn a_reply_a_close_and_a_talk_reply_taken_late_are_found_and_carry_the_key() {
+    let fake = idempotent_runtime();
     fake.delay_once("reply", "2");
     fake.answer(
         "view",
@@ -200,10 +285,12 @@ async fn a_reply_taken_late_is_found_in_the_thread_and_a_close_in_the_request_le
     assert_eq!(
         fake.started("reply"),
         1,
-        "found in the thread, not run again"
+        "found in the thread: not sent again"
     );
+    assert!(is_write_id(
+        fake.inputs("reply")[0]["writeId"].as_str().unwrap()
+    ));
 
-    // A close: the request is gone from the view, so the first run closed it.
     fake.delay_once("close", "2");
     fake.answer(
         "view",
@@ -220,17 +307,26 @@ async fn a_reply_taken_late_is_found_in_the_thread_and_a_close_in_the_request_le
         .close(&fake.team("app"), "backend", close.clone())
         .await
         .unwrap();
-    assert_eq!(fake.started("close"), 1);
+    assert_eq!(
+        fake.started("close"),
+        1,
+        "the request is gone from the view: closed"
+    );
 
-    // And when the request is still there, the close is run once more.
+    // The request is still there: the close is sent again with its key, and taken once.
     fake.delay_once("close", "2");
     fake.answer("view", &format!(r#"{{"result":{SAMPLE}}}"#), 0);
     quick()
         .close(&fake.team("app"), "backend", close)
         .await
         .unwrap();
-    assert_eq!(fake.started("close"), 3, "one more, after two earlier");
+    assert_eq!(fake.started("close"), 3);
     assert_eq!(fake.finished("close"), 1);
+    let sent = fake.inputs("close");
+    assert_eq!(
+        sent[1]["writeId"], sent[2]["writeId"],
+        "the same key for the stalled run and the second"
+    );
 }
 
 fn feed(entries: Value) -> String {
@@ -240,8 +336,8 @@ fn feed(entries: Value) -> String {
 }
 
 #[tokio::test]
-async fn a_reply_to_a_message_is_found_in_the_conversation_and_otherwise_run_once_more() {
-    let fake = agent_ops();
+async fn a_reply_to_a_message_is_found_in_the_conversation_and_otherwise_sent_again_with_its_key() {
+    let fake = idempotent_runtime();
     let message = EnvelopeId::from_bytes([7; 16]);
     let reply = || AgentTalkReply {
         in_reply_to: message.clone(),
@@ -260,11 +356,7 @@ async fn a_reply_to_a_message_is_found_in_the_conversation_and_otherwise_run_onc
         .talk_reply(&fake.team("app"), "backend", reply())
         .await
         .unwrap();
-    assert_eq!(
-        fake.started("talkReply"),
-        1,
-        "the conversation has it: not sent twice"
-    );
+    assert_eq!(fake.started("talkReply"), 1);
 
     fake.delay_once("talkReply", "2");
     fake.answer("conversation", &feed(json!([])), 0);
@@ -273,17 +365,13 @@ async fn a_reply_to_a_message_is_found_in_the_conversation_and_otherwise_run_onc
         .await
         .unwrap();
     assert!(!answered.held);
-    assert_eq!(
-        fake.started("talkReply"),
-        3,
-        "not in the conversation: run once more"
-    );
+    assert_eq!(fake.started("talkReply"), 3);
     assert_eq!(fake.finished("talkReply"), 1);
 }
 
 #[tokio::test]
 async fn what_is_not_a_stall_is_not_run_again() {
-    let fake = agent_ops();
+    let fake = idempotent_runtime();
     fake.answer(
         "ask",
         r#"{"error":{"status":409,"message":"already asked"}}"#,
@@ -308,53 +396,6 @@ async fn what_is_not_a_stall_is_not_run_again() {
     assert_eq!(
         fake.started("ask"),
         2,
-        "one more run for the second ask, none for a failure that is no stall"
+        "one run for the second ask, none more for a failure that is no stall"
     );
-}
-
-/// The numbers of the issue: a runtime that answers after 25 s (the machine stalls) is not answered in the 20 s the node
-/// waits, and the second run is taken, within the 45 s a tool of an agent waits for the node. The ask is filed once.
-#[tokio::test]
-async fn a_runtime_that_takes_25_seconds_the_first_time_files_the_ask_once_within_45_seconds() {
-    let fake = agent_ops();
-    fake.delay_once("ask", "25");
-    let began = std::time::Instant::now();
-    let asked = CommandRuntime::default()
-        .ask(&fake.team("app"), "backend", question())
-        .await
-        .unwrap();
-    assert_eq!(asked.id, "r-9");
-    let took = began.elapsed();
-    assert!(
-        took >= Duration::from_secs(20),
-        "the first run was waited for 20 s: {took:?}"
-    );
-    assert!(
-        took < Duration::from_secs(30),
-        "and the second run answered at once: {took:?}"
-    );
-    assert_eq!(fake.started("ask"), 2);
-    assert_eq!(fake.finished("ask"), 1, "taken once");
-}
-
-#[tokio::test]
-async fn a_second_run_that_is_not_answered_either_may_have_been_taken_late_and_is_looked_for_again()
-{
-    let fake = agent_ops();
-    fake.delay("ask", "5");
-    // The request is not there at the first look, and is there once the second run has been waited for.
-    let dir = fake.path().to_path_buf();
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(700)).await;
-        std::fs::write(dir.join("view.json"), view_with(filed_by_the_ask)).unwrap();
-    });
-    let asked = quick()
-        .ask(&fake.team("app"), "backend", question())
-        .await
-        .unwrap();
-    assert_eq!(
-        asked.id, "r-late",
-        "found at the last look, so it is not told as not taken"
-    );
-    assert_eq!(fake.started("ask"), 2, "two runs, and no third");
 }

@@ -86,9 +86,18 @@ impl CommandRuntime {
     ) -> Result<T, RuntimeError> {
         let started = Instant::now();
         let result = async {
-            if !self.inner.described(team).await?.supports(op) {
+            let described = self.inner.described(team).await?;
+            if !described.supports(op) {
                 return Err(not_offered(op));
             }
+            // A runtime that answers the same `writeId` once is sent one, new for each write and the same for its second
+            // run, so that a write that lands late is not done twice.
+            let is_idempotent = written.is_some() && described.takes_write_id();
+            let call_with = if is_idempotent {
+                call_with.with_write_id(new_write_id())
+            } else {
+                call_with
+            };
             let began = OffsetDateTime::now_utc();
             let policy = self.inner.stall;
             let first = call_within::<T>(
@@ -99,7 +108,7 @@ impl CommandRuntime {
             .await;
             match (first, written) {
                 (Err(error), Some(written)) if error.is_stall() => {
-                    self.after_stall(team, call_with, &written, began, policy)
+                    self.after_stall(team, call_with, &written, began, policy, is_idempotent)
                         .await
                 }
                 (other, _) => other,
@@ -115,8 +124,12 @@ impl CommandRuntime {
         result
     }
 
-    /// The first run was not answered: wait, look at what the runtime has, and run once more only when the write is not
-    /// there.
+    /// The first run was not answered, and it may have been taken all the same (the runtime's server keeps handling what it
+    /// was sent, and a command that the node stopped may have survived). After a wait the node looks at what the runtime
+    /// has. When the write is there, that is the answer. A runtime that answers the same `writeId` once is then sent the
+    /// write again with the same one (it answers the first run's answer if that one landed, and writes once if it did
+    /// not); any other runtime is never run again, since a second run could do it twice, and is looked at once more later.
+    /// What is not found is never told as not taken: it may still land.
     async fn after_stall<T: DeserializeOwned>(
         &self,
         team: &HostedTeam,
@@ -124,24 +137,40 @@ impl CommandRuntime {
         written: &Written,
         began: OffsetDateTime,
         policy: StallPolicy,
+        is_idempotent: bool,
     ) -> Result<T, RuntimeError> {
         tokio::time::sleep(policy.wait).await;
         match self.look(team, written, began, policy.look).await {
             Look::Taken(value) => return taken(value),
-            Look::Unknown => return Err(unknown(written, &policy)),
+            Look::Unknown => return Err(unknown(written)),
             Look::NotTaken => {}
         }
-        let again = call_within::<T>(&team.runtime, &request(team, call_with), policy.again).await;
-        match again {
-            Err(error) if error.is_stall() => {
-                // It may have been taken after all, late.
-                match self.look(team, written, began, policy.look).await {
-                    Look::Taken(value) => taken(value),
-                    Look::NotTaken => Err(not_taken(written, &policy)),
-                    Look::Unknown => Err(unknown(written, &policy)),
+        if is_idempotent {
+            let again =
+                call_within::<T>(&team.runtime, &request(team, call_with), policy.again).await;
+            return match again {
+                Err(error) if error.is_stall() => {
+                    self.last_look(team, written, began, policy, true).await
                 }
-            }
-            other => other,
+                other => other,
+            };
+        }
+        tokio::time::sleep(policy.later).await;
+        self.last_look(team, written, began, policy, false).await
+    }
+
+    /// The last look: the write that was found is the answer, and one that was not is told as one that may still land.
+    async fn last_look<T: DeserializeOwned>(
+        &self,
+        team: &HostedTeam,
+        written: &Written,
+        began: OffsetDateTime,
+        policy: StallPolicy,
+        was_sent_again: bool,
+    ) -> Result<T, RuntimeError> {
+        match self.look(team, written, began, policy.look).await {
+            Look::Taken(value) => taken(value),
+            Look::NotTaken | Look::Unknown => Err(may_still_land(written, &policy, was_sent_again)),
         }
     }
 
@@ -271,22 +300,44 @@ fn taken<T: DeserializeOwned>(value: Value) -> Result<T, RuntimeError> {
     })
 }
 
-/// Both runs were not answered, and the write is not in what the runtime has.
-fn not_taken(written: &Written, policy: &StallPolicy) -> RuntimeError {
+/// A new `writeId`: 32 characters of `0-9a-f`, from 16 random bytes.
+fn new_write_id() -> String {
+    use agency_core::ports::Random;
+    crate::system::OsRandom
+        .bytes16()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// The runtime did not answer, and the write is not in what the runtime has, so far: it may still be taken, which the node
+/// cannot tell the agent it was not.
+fn may_still_land(written: &Written, policy: &StallPolicy, was_sent_again: bool) -> RuntimeError {
     let mut error = stalled(policy.first);
+    let then = if was_sent_again {
+        format!(
+            "nor again within {} seconds after a wait of {} seconds",
+            seconds(policy.again),
+            seconds(policy.wait)
+        )
+    } else {
+        format!(
+            "and the {} was not in what the team has {} seconds later",
+            written.noun(),
+            seconds(policy.later)
+        )
+    };
     error.message = format!(
-        "{}, nor again within {} seconds after a wait of {} seconds: the machine the team runs on is busy, and the {} was not taken; ask again in a minute",
+        "{}, {then}: the machine the team runs on is busy, and the {} may still be taken; look at what the team has before you do it again, so that it is not done twice",
         error.message,
-        seconds(policy.again),
-        seconds(policy.wait),
         written.noun()
     );
     error
 }
 
 /// The runtime did not answer, and what it has could not be read: the write may have been taken.
-fn unknown(written: &Written, policy: &StallPolicy) -> RuntimeError {
-    let mut error = stalled(policy.first);
+fn unknown(written: &Written) -> RuntimeError {
+    let mut error = stalled(std::time::Duration::from_secs(20));
     error.message = format!(
         "{}, and then could not say whether it took the {}: the machine the team runs on is busy; look at what the team has before you do it again, so that it is not done twice",
         error.message,

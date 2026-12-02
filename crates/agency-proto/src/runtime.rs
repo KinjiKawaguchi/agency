@@ -128,12 +128,19 @@ pub enum RuntimeCall {
         #[serde(flatten)]
         #[ts(flatten)]
         ask: crate::agent_tools::Ask,
+        /// The idempotency key of the write (see `is_write_id`): sent only to a runtime that lists `writeId` in `features`.
+        #[serde(default, rename = "writeId", skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        write_id: Option<String>,
     },
     /// Answered with `Decided`: a reply in the thread of `from`'s own request `request`.
     Reply {
         request: String,
         from: String,
         text: String,
+        #[serde(default, rename = "writeId", skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        write_id: Option<String>,
     },
     /// Answered with `Decided`: `from` closes its own request `request`, which its addressee answered (agency#1186).
     Close {
@@ -142,6 +149,9 @@ pub enum RuntimeCall {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         note: Option<String>,
+        #[serde(default, rename = "writeId", skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        write_id: Option<String>,
     },
     /// Answered with `Decided`: the runtime has stored an agent message from an agent of another team and will put
     /// it into the addressee's session before it expires, or drop it. It never means "read" (agency#1373).
@@ -152,10 +162,73 @@ pub enum RuntimeCall {
         in_reply_to: crate::ids::EnvelopeId,
         from: String,
         text: String,
+        #[serde(default, rename = "writeId", skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        write_id: Option<String>,
     },
 }
 
+/// The feature a runtime lists in `Describe::features` when it answers the same `writeId` once (see "agency-runtime/1").
+pub const WRITE_ID_FEATURE: &str = "writeId";
+
+/// The shortest and the longest `writeId`.
+pub const WRITE_ID_LENGTH: std::ops::RangeInclusive<usize> = 16..=64;
+
+/// Whether `text` is a `writeId`: 16 to 64 characters of `a-z`, `0-9` and `-`.
+pub fn is_write_id(text: &str) -> bool {
+    WRITE_ID_LENGTH.contains(&text.len())
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+}
+
 impl RuntimeCall {
+    /// The same call with `write_id` as its idempotency key, when it is one of the four writes of an agent (`ask`, `reply`,
+    /// `close`, `talkReply`); any other call is returned as it is.
+    pub fn with_write_id(self, id: String) -> Self {
+        match self {
+            Self::Ask { from, ask, .. } => Self::Ask {
+                from,
+                ask,
+                write_id: Some(id),
+            },
+            Self::Reply {
+                request,
+                from,
+                text,
+                ..
+            } => Self::Reply {
+                request,
+                from,
+                text,
+                write_id: Some(id),
+            },
+            Self::Close {
+                request,
+                from,
+                note,
+                ..
+            } => Self::Close {
+                request,
+                from,
+                note,
+                write_id: Some(id),
+            },
+            Self::TalkReply {
+                in_reply_to,
+                from,
+                text,
+                ..
+            } => Self::TalkReply {
+                in_reply_to,
+                from,
+                text,
+                write_id: Some(id),
+            },
+            other => other,
+        }
+    }
+
     /// A `conversation` call within the contract's ranges: `limit` 1 to `MAX_FEED_LIMIT`, `wait_seconds` at most
     /// `MAX_WAIT_SECONDS` (none for 0), so that the numbers live in one place.
     pub fn conversation(after: Option<String>, limit: u32, wait_seconds: u32) -> Self {
@@ -218,6 +291,10 @@ pub struct Describe {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub version: Option<String>,
+    /// What the runtime does beyond its ops, by name (`WRITE_ID_FEATURE`). Optional, and unknown names are ignored.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub features: Vec<String>,
 }
 
 /// The most characters of a runtime's `version` that a node takes.
@@ -241,6 +318,16 @@ impl Describe {
 
     pub fn supports(&self, op: &str) -> bool {
         self.ops.iter().any(|one| one == op)
+    }
+
+    /// Whether it lists `feature` in `features`.
+    pub fn has_feature(&self, feature: &str) -> bool {
+        self.features.iter().any(|one| one == feature)
+    }
+
+    /// Whether it answers the same `writeId` once, so that a write that was not answered in time may be sent again.
+    pub fn takes_write_id(&self) -> bool {
+        self.has_feature(WRITE_ID_FEATURE)
     }
 
     /// Whether it takes messages to its agents: it lists both `message` and `conversation`. A runtime that lists only

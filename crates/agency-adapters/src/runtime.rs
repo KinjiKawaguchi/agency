@@ -225,14 +225,18 @@ struct Inner {
 
 /// How an agent's write (`ask`, `reply`, `close`, `talkReply`) is waited for when the machine the runtime runs on stalls:
 /// the first run for `first`; then, after `wait`, one look at what the runtime has (for at most `look`) to see whether the
-/// write was taken after all, and only when it was not, one more run for `again`, and a last look. The whole is under
-/// the 45 seconds a tool of an agent waits for the node.
+/// write was taken after all. A runtime that answers the same `writeId` once is then sent the write again for `again`,
+/// and looked at once more; any other is not run again and is looked at once more after `later`. The whole is under the
+/// 45 seconds a tool of an agent waits for the node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StallPolicy {
     pub first: Duration,
     pub wait: Duration,
     pub look: Duration,
+    /// The second run, for a runtime that answers the same `writeId` once.
     pub again: Duration,
+    /// How long a runtime that does not is waited for before the last look: its server may still land the write.
+    pub later: Duration,
 }
 
 impl Default for StallPolicy {
@@ -242,6 +246,7 @@ impl Default for StallPolicy {
             wait: Duration::from_secs(2),
             look: Duration::from_secs(5),
             again: Duration::from_secs(10),
+            later: Duration::from_secs(8),
         }
     }
 }
@@ -779,6 +784,7 @@ impl TeamRuntime for CommandRuntime {
         let call_with = RuntimeCall::Ask {
             from: from.to_owned(),
             ask,
+            write_id: None,
         };
         self.agent_write(team, ASK_OP, call_with, Some(written))
             .await
@@ -800,6 +806,7 @@ impl TeamRuntime for CommandRuntime {
             request: reply.request,
             from: from.to_owned(),
             text: reply.text,
+            write_id: None,
         };
         self.agent_write::<Decided>(team, REPLY_OP, call_with, Some(written))
             .await
@@ -820,6 +827,7 @@ impl TeamRuntime for CommandRuntime {
             request: close.request,
             from: from.to_owned(),
             note: close.note,
+            write_id: None,
         };
         self.agent_write::<Decided>(team, CLOSE_OP, call_with, Some(written))
             .await
@@ -841,6 +849,7 @@ impl TeamRuntime for CommandRuntime {
             in_reply_to: reply.in_reply_to,
             from: from.to_owned(),
             text: reply.text,
+            write_id: None,
         };
         self.agent_write(team, TALK_REPLY_OP, call_with, Some(written))
             .await

@@ -4,6 +4,7 @@
 #![allow(dead_code)]
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_proto::{EnvelopeKind, Id, Payload, RuntimeDecision};
+use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -21,16 +22,30 @@ pub const TICKETS: &str = include_str!("../../../../testdata/tickets.sample.json
 /// A file that only `sh` reads has no such wait, and the shell it starts is never written by a test.
 pub const FAKE: &str = r#"input=$(cat)
 op=$(printf '%s' "$input" | sed -n 's/.*"op":"\([a-zA-Z]*\)".*/\1/p')
+wid=$(printf '%s' "$input" | sed -n 's/.*"writeId":"\([a-z0-9-]*\)".*/\1/p')
 printf '%s' "$input" > "$FAKE_DIR/last-$op.json"
+printf '%s\n' "$input" >> "$FAKE_DIR/inputs-$op"
 echo "$op" >> "$FAKE_DIR/calls"
+if [ -n "$wid" ] && [ -f "$FAKE_DIR/wid-$wid" ]; then
+  echo "$op" >> "$FAKE_DIR/replayed"
+  cat "$FAKE_DIR/wid-$wid"
+  exit 0
+fi
 answer=$(cat "$FAKE_DIR/$op.json")
 if [ -f "$FAKE_DIR/$op.delay-once" ]; then
   wait_for=$(cat "$FAKE_DIR/$op.delay-once"); rm -f "$FAKE_DIR/$op.delay-once"
 else
   wait_for=$(cat "$FAKE_DIR/$op.delay" 2>/dev/null || echo 0)
 fi
+land() {
+  echo "$op" >> "$FAKE_DIR/done"
+  if [ -n "$wid" ]; then printf '%s' "$answer" > "$FAKE_DIR/wid-$wid"; fi
+}
+early=0
+if [ -f "$FAKE_DIR/$op.land-first" ]; then early=1; rm -f "$FAKE_DIR/$op.land-first"; fi
+if [ "$early" = 1 ]; then land; fi
 sleep "$wait_for"
-echo "$op" >> "$FAKE_DIR/done"
+if [ "$early" = 0 ]; then land; fi
 printf '%s' "$answer"
 exit "$(cat "$FAKE_DIR/$op.exit" 2>/dev/null || echo 0)"
 "#;
@@ -63,6 +78,27 @@ impl Fake {
     /// Makes the runtime take `seconds` to answer the next run of `op` only (a run that is killed first never finishes).
     pub fn delay_once(&self, op: &str, seconds: &str) {
         fs::write(self.dir.path().join(format!("{op}.delay-once")), seconds).unwrap();
+    }
+
+    /// Makes the next run of `op` take the write at once, and answer late (after `delay-once`): what a runtime server does
+    /// that keeps handling a write after the node gave up on it.
+    pub fn land_first(&self, op: &str) {
+        fs::write(self.dir.path().join(format!("{op}.land-first")), "1").unwrap();
+    }
+
+    /// How many runs of `op` were answered from the record of their `writeId`, and what each was sent.
+    pub fn replayed(&self, op: &str) -> usize {
+        self.read("replayed")
+            .lines()
+            .filter(|line| *line == op)
+            .count()
+    }
+
+    pub fn inputs(&self, op: &str) -> Vec<Value> {
+        self.read(&format!("inputs-{op}"))
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
     }
 
     /// How many runs of `op` were started, and how many finished (a killed run is started and never finished).

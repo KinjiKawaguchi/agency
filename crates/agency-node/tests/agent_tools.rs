@@ -447,12 +447,12 @@ async fn a_runtimes_refusal_reaches_the_agent_and_a_failure_says_nothing_of_the_
 }
 
 /// A runtime that was not answering in time (the machine it runs on stalls) is told to the agent in the node's own words,
-/// which say how long the node waited and whether the request was taken; any other runtime's 503 is still "cannot take it
+/// which say how long the node waited and that the request may still be taken; any other runtime's 503 is still "cannot take it
 /// now", with nothing of what the runtime said.
 #[tokio::test]
 async fn a_stalled_runtime_is_told_plainly_and_any_other_503_is_not() {
     let (alice, memory) = team().await;
-    let plain = "the team runtime did not answer within 20 seconds, nor again within 10 seconds after a wait of 2 seconds: the machine the team runs on is busy, and the request was not taken; ask again in a minute";
+    let plain = "the team runtime did not answer within 20 seconds, nor again within 10 seconds after a wait of 2 seconds: the machine the team runs on is busy, and the request may still be taken; look at what the team has before you do it again, so that it is not done twice";
     memory.lock().unwrap().refuses_agent_op = Some(RuntimeError {
         status: 503,
         message: plain.into(),
