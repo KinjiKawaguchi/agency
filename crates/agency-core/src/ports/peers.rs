@@ -168,6 +168,13 @@ pub trait Peers: Send + Sync {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<agency_proto::agent_message::MessageFromAgent, PeerError>;
+    /// Reads the copy of a team's agent messages from the team's node, for the org's root.
+    async fn get_agent_message_copies(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<crate::agent_messages::TeamCopies, PeerError>;
     /// Sends a device change to the root's node, which answers with the version it wrote, or holds it.
     async fn post_device_change(
         &self,

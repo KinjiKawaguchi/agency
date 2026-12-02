@@ -9,7 +9,7 @@ use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
 use agency_proto::runtime::Decided;
 use agency_proto::Id;
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, Path};
+use axum::extract::{DefaultBodyLimit, Path, Query};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::Router;
@@ -22,12 +22,14 @@ const TALK_REPLY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/talk-reply"
 const DIRECTORY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/directory";
 const CLOSE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/close";
 const AGENT_MESSAGE_ROUTE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/agent-messages";
+const ORG_AGENT_MESSAGES: &str = "/api/orgs/{org}/agent-messages";
 
 /// A request's document is up to 40,000 characters, which is more than the Client API's 64 KiB in most scripts.
 const ASK_BODY_LIMIT: usize = 256 * 1024;
 
 const OWNER_ONLY: &str =
     "only the node's owner, and the agents on its machine, use an agent's tools";
+const ORG_OWNER_ONLY: &str = "only the node's owner may read the org's agent messages";
 
 /// The routes below.
 pub(super) const ROUTES: &[Route] = &[
@@ -43,6 +45,7 @@ pub(super) const ROUTES: &[Route] = &[
         .owner_only(OWNER_ONLY)
         .for_local_agents(),
     Route::get(AGENT_MESSAGE_ROUTE).owner_only(OWNER_ONLY),
+    Route::get(ORG_AGENT_MESSAGES).owner_only(ORG_OWNER_ONLY),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
@@ -60,6 +63,7 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
             AGENT_MESSAGE_ROUTE,
             post(post_agent_message).get(get_agent_messages),
         )
+        .route(ORG_AGENT_MESSAGES, get(get_org_agent_messages))
 }
 
 async fn post_close(
@@ -165,6 +169,25 @@ async fn get_agent_messages(
     let result = async {
         let (org, team) = team_of(&org, &team)?;
         agent_tools::agent_message_log(&api.node, &org, &team, &name).await
+    };
+    respond(result.await)
+}
+
+/// The org's agent messages, gathered on the root's node from the copy of each team (`?limit=`, 1 to 1000, default 100).
+async fn get_org_agent_messages(
+    api: Shared,
+    Path(org): Path<String>,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Response {
+    let result = async {
+        let org = parse_id(&org)?;
+        let limit = match query.iter().find(|(name, _)| name == "limit") {
+            Some((_, raw)) => raw
+                .parse::<usize>()
+                .map_err(|_| Error::bad_request("limit is a whole number"))?,
+            None => agency_core::agent_messages::ORG_COPIES_DEFAULT,
+        };
+        agency_core::agent_messages::org_copies(&api.node, &org, limit).await
     };
     respond(result.await)
 }

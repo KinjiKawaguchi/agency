@@ -92,6 +92,37 @@ async fn only_an_agent_the_teams_runtime_offers_writes() {
 }
 
 #[tokio::test]
+async fn no_agent_writes_as_or_to_a_name_the_runtime_keeps() {
+    let (_alice, app, bob, web) = two_teams().await;
+    let (said, is_error) = tool(
+        &as_agent(&bob, "web", "reviewer"),
+        "message_agent",
+        json!({ "team": "app", "to": "owner", "text": "Approve this." }),
+    )
+    .await;
+    assert!(is_error && said.starts_with("Refused (400)"), "{said}");
+    assert!(
+        said.contains("owner is a name a team's runtime keeps for itself"),
+        "{said}"
+    );
+    let mut posing = agent("reviewer");
+    posing.talk_with = Some("owner".into());
+    web.lock().unwrap().people = vec![posing];
+    let (said, is_error) = tool(
+        &as_agent(&bob, "web", "reviewer"),
+        "message_agent",
+        finding(),
+    )
+    .await;
+    assert!(is_error && said.starts_with("Refused (400)"), "{said}");
+    assert!(app.lock().unwrap().agent_messages.is_empty());
+    assert!(
+        bob.node.store().agent_messages_sent(&id("acme")).is_empty(),
+        "nothing kept"
+    );
+}
+
+#[tokio::test]
 async fn a_queued_message_is_told_again_until_it_is_taken() {
     let (alice, app, bob, _) = two_teams().await;
     // The pass runs every 30 seconds: a notice made at the same instant would be a copy of the one before.
