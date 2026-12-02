@@ -55,6 +55,17 @@ describe('the addresses of the org screen', () => {
     if (search !== '') expect(history.location.search).toContain(search)
   })
 
+  it('takes the unit of the path over the one an old search names, and leaves a search of an org’s page that names a unit alone', async () => {
+    const first = open('/org/acme/dev?org=acme&unit=app')
+    await screen.findByRole('group', { name: 'Tree of units' })
+    await waitFor(() => expect(first.history.location.pathname).toBe('/org/acme/dev'))
+    cleanup()
+    const second = open('/org/acme?unit=dev')
+    await screen.findByRole('group', { name: 'Tree of units' })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(second.history.location.pathname).toBe('/org/acme')
+  })
+
   it('has no select of orgs for an account with one, and one, a temporary one, for an account with several', async () => {
     const user = userEvent.setup()
     open('/org/acme')

@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { renderApp } from '../test/render'
+import { createTestNode } from '../test/testDevice'
 
 const labels = (menu: HTMLElement): (string | null)[] => within(menu).getAllByRole('link').map((link) => link.textContent)
 
@@ -19,6 +20,12 @@ describe('the menus', () => {
     expect(labels(section)).toEqual(['Units', 'Participants and work', 'Overview', 'Costs', 'Evaluation', 'Live'])
     expect(within(section).getByRole('link', { name: 'Participants and work' })).toHaveAttribute('aria-current', 'page')
     expect(within(section).getByRole('link', { name: 'Units' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('keeps Units current on the page of an org and of a unit under it', async () => {
+    renderApp({ path: '/org/acme/dev', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    const section = await screen.findByRole('navigation', { name: 'Organization pages' })
+    expect(within(section).getByRole('link', { name: 'Units' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('keeps the organization current on the pages that have no entry of their own', async () => {

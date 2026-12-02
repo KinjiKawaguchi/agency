@@ -108,7 +108,7 @@ export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit }: Props
   const { data: about } = useSuspenseQuery(aboutQuery(api))
   const chosen = org ?? me.orgs[0]?.id
   // An old address that names a unit and no org is the first org's.
-  if (org === undefined && unit === undefined && legacyUnit !== undefined && chosen !== undefined) return <Navigate to="/org/{-$org}/{-$unit}" params={{ org: chosen, unit: legacyUnit }} search={{ tab }} replace />
+  if (org === undefined && legacyUnit !== undefined && chosen !== undefined) return <Navigate to="/org/{-$org}/{-$unit}" params={{ org: chosen, unit: legacyUnit }} search={{ tab }} replace />
   return (
     <section className="units-page" aria-label={t.orgUnits.title}>
       <h1 className="sr-only">{t.orgUnits.title}</h1>
