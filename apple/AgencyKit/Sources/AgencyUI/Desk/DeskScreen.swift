@@ -46,12 +46,20 @@ public struct DeskScreen: View {
                 Group {
                     if layout.isSplit { split(layout) } else { phone }
                 }
+                // The entry already says where the person is: on an iPhone the list has no title bar over it and starts with its count line; a request opened over it has its own.
+                #if os(iOS)
+                .toolbar(.hidden, for: .navigationBar)
+                #else
                 .navigationTitle(Ja.Inbox.title)
+                #endif
                 .navigationDestination(for: String.self) { id in
                     RequestDetailScreen(
                         store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,
                         itemID: id, onMoveOn: moveOn
                     )
+                    #if os(iOS)
+                    .toolbar(.visible, for: .navigationBar)
+                    #endif
                 }
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
