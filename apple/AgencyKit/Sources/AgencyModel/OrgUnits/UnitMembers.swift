@@ -35,6 +35,12 @@ public struct MemberStates: Equatable, Sendable {
         self.persons = persons
     }
 
+    /// Adds what another team's view says: the agents by their ids, the persons under their team.
+    public mutating func merge(_ other: MemberStates) {
+        agents.merge(other.agents) { _, new in new }
+        for (team, states) in other.persons { persons[team, default: [:]].merge(states) { _, new in new } }
+    }
+
     /// The state of one member: an agent's by its id; a person's only from the view of the team the node names for them, so that a person named in another team's view is not
     /// taken for them. `nil` for a member of a kind this app does not know.
     public func state(of member: ChartMember) -> UnitMember.State? {

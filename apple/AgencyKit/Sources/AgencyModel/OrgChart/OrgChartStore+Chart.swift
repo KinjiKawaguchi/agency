@@ -19,6 +19,18 @@ extension OrgChartStore {
         return chartStates[org.id]
     }
 
+    /// The chart of the org drawn is read and written in units, so that the tree of units has something to draw.
+    public var hasUnits: Bool {
+        guard let org, case .ready? = chartStates[org.id] else { return false }
+        return true
+    }
+
+    /// The chart of one org once it is read; `nil` while it is asked for, for a node or an org without it, and for a read that failed before any answer.
+    public func chart(of org: String) -> OrgChartAnswer? {
+        guard case .ready(let chart)? = chartStates[org] else { return nil }
+        return chart
+    }
+
     /// The chart of people and agents is what the screen draws, whatever its state; the definition's chart is for a node without it.
     public var usesChart: Bool {
         guard let state = chartState else { return false }
