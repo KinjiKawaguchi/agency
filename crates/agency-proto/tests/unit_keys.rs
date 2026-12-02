@@ -528,17 +528,17 @@ fn a_units_key_gives_no_weekly_budget_below_its_unit() {
         )
     });
     assert!(
-        added.unwrap_err().contains("no weekly budget below"),
+        added.unwrap_err().contains("weekly budget below"),
         "a unit added with a budget"
     );
     let changed = signed_by_key(&|body| budget(body, "web", Some(1000)));
     assert!(
-        changed.unwrap_err().contains("no weekly budget below"),
+        changed.unwrap_err().contains("weekly budget below"),
         "a budget changed"
     );
     let taken = signed_by_key(&|body| budget(body, "web", None));
     assert!(
-        taken.unwrap_err().contains("no weekly budget below"),
+        taken.unwrap_err().contains("weekly budget below"),
         "a budget taken away"
     );
     let own = signed_by_key(&|body| budget(body, "dev", Some(900)));
@@ -547,7 +547,23 @@ fn a_units_key_gives_no_weekly_budget_below_its_unit() {
         "its own unit's, held with the rest"
     );
 
-    // What it may still do: add a unit with none, relabel one that has a budget, and remove one with its budget.
+    // Removing a unit that has a budget takes it away too; a unit that has none is removed as before.
+    let removed = signed_by_key(&|body| body.units_mut().retain(|one| one.id != id("web")));
+    assert!(
+        removed.unwrap_err().contains("weekly budget below"),
+        "a unit with a budget removed"
+    );
+    let without = root_signed(&with_web, |body| budget(body, "dev", Some(500)));
+    let next = unit_signed(&without, |body| {
+        body.units_mut().retain(|one| one.id != id("web"))
+    });
+    assert_eq!(
+        verify_successor(&without, &next),
+        Ok(Succession::Unit { unit: id("dev") }),
+        "a unit with none removed"
+    );
+
+    // What it may still do: add a unit with none, and relabel one that has a budget.
     for (name, edit) in [
         (
             "a unit added with no budget",
@@ -562,10 +578,6 @@ fn a_units_key_gives_no_weekly_budget_below_its_unit() {
                 let at = body.units().position(|one| one.id == id("web")).unwrap();
                 body.units_mut()[at].label = "Web app".into();
             }),
-        ),
-        (
-            "a unit with a budget removed",
-            Box::new(|body: &mut OrgDefinition| body.units_mut().retain(|one| one.id != id("web"))),
         ),
     ] {
         let next = unit_signed(&given, |body| edit(body));

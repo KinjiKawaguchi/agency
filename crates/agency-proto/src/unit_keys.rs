@@ -289,23 +289,21 @@ fn check_subtree_change(
         ));
     }
     let inside = subtree(next, unit);
-    // A weekly budget is the root's to give: the key of a unit adds, changes or takes away none below it (a unit it
-    // removes takes its budget with it, and a unit it adds has none). A team unit below is held by `residual`.
-    let budget_in = |definition: &OrgDefinition, id: &Id| {
-        definition
+    // A weekly budget is the root's to give: the key of a unit adds, changes, takes away or removes none below it, so
+    // the budgets of the non-team units below (by unit id, those that have one) are as they were. A unit it adds has
+    // none, and one that has a budget is not removed. A team unit below is held by `residual`.
+    let budgets_below = |definition: &OrgDefinition| {
+        let inside = subtree(definition, unit);
+        let below = definition
             .units()
-            .find(|one| &one.id == id)
-            .and_then(|one| one.weekly_budget_usd)
+            .filter(|one| &one.id != unit && one.team.is_none() && inside.contains(&one.id));
+        below
+            .filter_map(|one| one.weekly_budget_usd.map(|usd| (one.id, usd)))
+            .collect::<std::collections::BTreeMap<Id, u32>>()
     };
-    if let Some(one) = next.units().find(|one| {
-        &one.id != unit
-            && one.team.is_none()
-            && inside.contains(&one.id)
-            && one.weekly_budget_usd != budget_in(now, &one.id)
-    }) {
+    if budgets_below(now) != budgets_below(next) {
         return Err(format!(
-            "a version signed by the key of unit {unit} gives no weekly budget below that unit (unit {})",
-            one.id
+            "a version signed by the key of unit {unit} gives, changes or takes away no weekly budget below that unit"
         ));
     }
     let is_of_the_subtree = |id: &Id| {
