@@ -18,6 +18,6 @@ convert /tmp/agency-512.png -define icon:auto-resize=256,128,64,48,32,24,16 agen
 
 ## Linux run-time libraries
 
-The Debian package names these packages in its `Depends`, with `libc6` at the version the binary was linked against. `ci/check_depends.py` fails CI when the binary links a library whose package is missing here. GPUI opens Vulkan and the Wayland and X11 keyboard libraries at run time, which no link-time check sees: the release workflow's start in a clean system catches those.
+The Debian package names these packages in its `Depends`, with `libc6` at the version the binary was linked against. The names are Ubuntu 24.04's, where the release is built (`libasound2t64` is `libasound2` on Debian 12, which would need a build of its own). `ci/check_depends.py` fails CI when the binary links a library whose package is missing here. GPUI opens Vulkan and the Wayland and X11 keyboard libraries at run time, which no link-time check sees: the release workflow's start in a clean system catches those.
 
 <!-- Depends: libasound2t64, libgcc-s1, libfontconfig1, libfreetype6, libvulkan1, libwayland-client0, libx11-6, libx11-xcb1, libxcb1, libxkbcommon0, libxkbcommon-x11-0 -->

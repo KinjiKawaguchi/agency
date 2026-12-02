@@ -1,6 +1,9 @@
 [package]
 name = "agency-desktop"
 description = "The Agency app for Windows and Linux."
+# The release packages copy these literals (desktop/release/common.sh), so they are not inherited from the workspace.
+homepage = "https://github.com/KinjiKawaguchi/agency"
+repository = "https://github.com/KinjiKawaguchi/agency"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
