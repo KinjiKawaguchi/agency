@@ -75,14 +75,29 @@ The headings ("Background", "What it is about", "Why now", "If nobody decides", 
 
 ## What the apps do with your text
 
-- It is plain text. A newline is kept only in `text`, in `caution` and in the three background texts. There is no Markdown, no HTML, no link, no image and no code, and an app makes no link of a web address, a phone number or a date.
+- It is plain text. A newline is kept only in `text`, in `caution` and in the three background texts. There is no Markdown, no HTML, no link, no image and no code, and an app makes no link of a web address, a phone number or a date. The one exception is the page of a `mock` (below).
 - It is drawn inside your request as yours, in the style of the team's text, never as the app's own alert, banner or confirmation, and never as a control. The step that signs a decision is worded from the request's title and the option chosen, not from your explanation.
 - `table.recommended` and `delta.effect` are your claims and are drawn as claims. The only recommendation on the controls of the decision is `isRecommended` of an option, so do not rely on a table to recommend anything.
 - If you replace the explanation while the owner is deciding, the app shows them the change before it signs. The signature does not cover what the owner read; the app is the one that makes sure they read what they sign.
 
+## Showing a design
+
+When the decision is about how something looks, show it: a `mock` part is a static HTML page that the app draws inside your request, in a frame of its own that scrolls. Give it a `title` (one line) and a `fallback` that says in words what the page shows. When the options are designs, give each option its own mock and name the option in its title.
+
+```json
+{ "type": "mock", "title": "Layout B: passkey first",
+  "html": "<!doctype html><html><head><style>button { width: 100%; }</style></head><body><button>Continue with a passkey</button></body></html>",
+  "fallback": "A card with a blue Continue with a passkey button, the word or, then the email field." }
+```
+
+- The page is whole and static: its CSS in a `<style>` element or `style` attributes, its images as `data:` URIs or inline SVG, up to 20,000 characters, and the whole explanation still within 30,000 (quotes and newlines count twice there, once escaped).
+- The app draws it in a sandbox: no script runs, nothing is loaded from the network, a link or a form does nothing, and the page cannot reach the app. What needs any of these does not show, so do not use them.
+- The `fallback` is in the request's plain text, and stands for the page on a screen that does not draw it (the command line, a push, an older app). Write it as you would describe the screen to someone on the phone.
+- The page shows a layout; it is not the app. Say in a `caution` what it leaves out (real data, colors, states) when that matters to the decision.
+
 ## What an app that draws no parts shows
 
-An app that does not list the capability `richRequests`, the command line and a push show `context` alone. When `context` is empty the node writes it from the summary, the three background texts that are not empty, the text of each `caution`, and the terms, as far as 4,000 characters go. The `delta`, `table`, `bars`, `checklist` and `source` parts are not in it. So say the figures that decide the matter in the `summary` or in each option's `detail`, and do not keep them for a part only.
+An app that does not list the capability `richRequests`, the command line and a push show `context` alone. When `context` is empty the node writes it from the summary, the three background texts that are not empty, the text of each `caution`, the `fallback` of each `mock`, and the terms, as far as 4,000 characters go. The `delta`, `table`, `bars`, `checklist` and `source` parts are not in it. So say the figures that decide the matter in the `summary` or in each option's `detail`, and do not keep them for a part only.
 
 If you write `context` yourself, begin it with the summary. A request whose `context` does not begin with it is refused when it is filed.
 
