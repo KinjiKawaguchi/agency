@@ -275,6 +275,7 @@ printf '#!/bin/sh\necho "dpkg $*" >> "$FAKE_LOG"\n' > "$shims/dpkg"
 printf '#!/bin/sh\nshift\nexec "$@"\n' > "$shims/dbus-run-session"
 printf '#!/bin/sh\nshift 3\nexec "$@"\n' > "$shims/xvfb-run"
 printf '#!/bin/sh\nshift\nexec "$@"\n' > "$shims/timeout"
+printf '#!/bin/sh\n[ -z "$FAKE_LDD_FAIL" ] || { echo "ldd: no such file"; exit 1; }\necho "\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x1)"\n[ -z "$FAKE_LDD_MISSING" ] || echo "\tlibvulkan.so.1 => not found"\n' > "$shims/ldd"
 chmod +x "$shims"/*
 printf '#!/bin/sh\necho "the image runs: $*" >> "$FAKE_LOG"\nexit "${FAKE_APP_STATUS:-0}"\n' > "$work/the.AppImage"
 chmod 644 "$work/the.AppImage" # an artifact's download has lost the executable bit
@@ -288,9 +289,25 @@ smoke() { # smoke <args...>; the environment is set by the caller with env
 : > "$work/smoke.log"
 smoke "$src/smoke-linux.sh" appimage "$work/the.AppImage" "$work/package.deb"
 expect "an AppImage that starts passes" "$status" 0
+
 mentions "it is started with --smoke under the runtime's own extraction" "--appimage-extract-and-run --smoke" "$(cat "$work/smoke.log")"
 mentions "the libraries come from the package" "apt-get install -y -qq --no-install-recommends $work/package.deb" "$(cat "$work/smoke.log")"
 mentions "and the package is removed before the image starts" "dpkg --remove agency-desktop" "$(cat "$work/smoke.log")"
+# The package goes in first, and what the test needs comes after the check of its libraries.
+case "$(grep -n 'apt-get install' "$work/smoke.log" | sed -n '1p;2p' | tr '\n' ' ')" in
+  *"package.deb"*"xvfb"*) ;;
+  *) fail "the package is not installed before the test's own packages: $(grep 'apt-get install' "$work/smoke.log")" ;;
+esac
+# A library the installed binary links to that the package does not bring fails the start, before the test's packages could supply it.
+: > "$work/smoke.log"
+smoke env FAKE_LDD_MISSING=1 "$src/smoke-linux.sh" appimage "$work/the.AppImage" "$work/package.deb"
+expect "a library that is not found fails the start" "$status" 1
+mentions "it says which one" "libvulkan.so.1 => not found" "$output"
+mentions "it says it is the package's" "does not bring" "$output"
+case "$(cat "$work/smoke.log")" in *xvfb*) fail "the test's packages were installed after a library was found missing" ;; esac
+smoke env FAKE_LDD_FAIL=1 "$src/smoke-linux.sh" appimage "$work/the.AppImage" "$work/package.deb"
+expect "an ldd that cannot read the binary fails the start" "$status" 1
+mentions "it says ldd could not" "ldd could not read" "$output"
 smoke env FAKE_APP_STATUS=1 "$src/smoke-linux.sh" appimage "$work/the.AppImage" "$work/package.deb"
 expect "an AppImage that exits non-zero fails" "$status" 1
 printf '#!/bin/sh\nexit 0\n' > "$shims/agency-desktop"

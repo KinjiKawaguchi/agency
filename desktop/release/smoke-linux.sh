@@ -6,8 +6,9 @@
 #   desktop/release/smoke-linux.sh deb <package.deb>
 #   desktop/release/smoke-linux.sh appimage <file.AppImage>
 #
-# deb: apt installs the package, which pulls its Depends, so that a library missing from the list shows as a start that
-# fails. appimage: the same libraries are put in place by installing the package at <package.deb> given as a third
+# deb: apt installs the package, which pulls its Depends, and then, before the packages that the test itself needs go in (they bring some
+# of the same libraries as the app), every library that the installed binary links to is checked to be there (ldd), so that a library missing from
+# the list shows as a failure of the package, not of the test; a library the app loads at run time shows only as a start that fails. appimage: the same libraries are put in place by installing the package at <package.deb> given as a third
 # argument and removing it again (apt keeps what it installed for it), and then the image is started as it is.
 #
 #   desktop/release/smoke-linux.sh appimage <file.AppImage> <package.deb>
@@ -27,9 +28,7 @@ esac || { echo "usage: $0 deb <package.deb> | $0 appimage <file.AppImage> <packa
 [ -z "${GITHUB_ACTIONS:-}" ] || [ -f /.dockerenv ] || { echo "on a runner this belongs in a container, not on the runner" >&2; exit 1; }
 
 export DEBIAN_FRONTEND=noninteractive
-# What the virtual display and the software renderer need; they are the test's, not the package's.
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends xvfb xauth dbus-x11 mesa-vulkan-drivers libvulkan1 fonts-dejavu-core >/dev/null
 
 home="$(mktemp -d)"
 trap 'rm -rf "$home"' EXIT
@@ -37,13 +36,22 @@ run() { # run <command...>: under a virtual display and a session bus, with noth
   env HOME="$home" XDG_RUNTIME_DIR="$home" timeout 60 dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24' "$@"
 }
 
+# The package goes in first, with nothing but what it names in its Depends: what the virtual display and the software renderer need (below) are the
+# test's, not the package's, and some of their packages bring the same libraries as the app, which would hide a library that Depends lacks.
 if [ "$how" = deb ]; then
   apt-get install -y -qq --no-install-recommends "$file" >/dev/null
 else
   apt-get install -y -qq --no-install-recommends "$deb" >/dev/null
+fi
+# Every library the installed binary links to is there: a missing one is the package's, and shows here, before the test's packages could supply it.
+linked="$(ldd "$root/usr/bin/$app" 2>&1)" || { echo "ldd could not read the installed $app: $linked" >&2; exit 1; }
+missing="$(printf '%s\n' "$linked" | grep 'not found' || true)"
+[ -z "$missing" ] || { echo "the installed $app links to libraries that its package does not bring:" >&2; printf '%s\n' "$missing" >&2; exit 1; }
+if [ "$how" = appimage ]; then
   dpkg --remove "$app"
   command -v "$app" >/dev/null && { echo "$app is still on PATH after the package was removed" >&2; exit 1; }
 fi
+apt-get install -y -qq --no-install-recommends xvfb xauth dbus-x11 mesa-vulkan-drivers libvulkan1 fonts-dejavu-core >/dev/null
 
 if [ "$how" = deb ]; then
   [ -x "$root/usr/bin/$app" ] || { echo "$app is not installed at /usr/bin/$app" >&2; exit 1; }
