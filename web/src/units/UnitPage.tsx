@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from 'react'
 import type { OrgChart } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { Skeleton } from '../shared/Skeleton'
-import { TAB_VIEWS, type TabAccess } from './tabs'
+import { TAB_VIEWS, type TabAccess, type TabProps } from './tabs'
 import { UNIT_TABS, type UnitTab } from './unitTabs'
 import './units.css'
 import '../i18n/areas/orgUnits'
@@ -25,8 +25,8 @@ const WAIT_MS = 6000
  * What each tab needs, asked of its entry in the registry in the tabs' fixed order (so the hooks are called in the same order each time): the tabs the viewer
  * may have, in order, and whether every answer is in.
  */
-function useTabs(): { shown: readonly UnitTab[]; isReading: boolean } {
-  const access = UNIT_TABS.map((one) => (TAB_VIEWS[one]?.useAccess ?? everyone)())
+function useTabs(props: TabProps): { shown: readonly UnitTab[]; isReading: boolean } {
+  const access = UNIT_TABS.map((one) => (TAB_VIEWS[one]?.useAccess ?? everyone)(props))
   const [isLate, setIsLate] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setIsLate(true), WAIT_MS)
@@ -45,7 +45,7 @@ export function UnitPage({ org, chart, unit, tab }: Props) {
   const { t } = useI18n()
   const text = t.orgUnits.page
   const navigate = useNavigate()
-  const { shown: tabs, isReading } = useTabs()
+  const { shown: tabs, isReading } = useTabs({ org, chart, unit })
   // The address names a tab the viewer may not have, now that every answer is in: the first they may have is shown instead, and the address says so.
   const first = tabs[0]
   const isHidden = !isReading && !tabs.includes(tab) && first !== undefined

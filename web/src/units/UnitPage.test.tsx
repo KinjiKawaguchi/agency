@@ -121,6 +121,20 @@ describe('the page of a unit', () => {
       expect(within(await tabs()).getAllByRole('link').map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Goal', 'Results'])
     })
 
+    it('gives each tab’s access the org, the chart and the unit of the page, so that an access can depend on the unit', async () => {
+      const seen: string[] = []
+      TAB_VIEWS.budget = {
+        view,
+        useAccess: (props) => {
+          seen.push(`${props.org}/${props.unit}/${props.chart.units.length > 0}`)
+          return 'available'
+        },
+      }
+      open('/units/dev')
+      await tabs()
+      expect(seen.at(-1)).toBe('acme/dev/true')
+    })
+
     it('keeps a tab whose read failed for another reason than a refusal, so that its frame can say what is the matter', async () => {
       TAB_VIEWS.budget = { view, useAccess: () => 'unknown' }
       open('/units/dev')
@@ -152,6 +166,36 @@ describe('the page of a unit', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       await settle()
       expect(screen.queryByText('shown')).not.toBeInTheDocument()
+    })
+
+    // A plain component, not a lazy one, so that a render of it, however brief, is counted: a lazy view would only be drawn once its module came.
+    const counting = (): { drawn: () => number; view: typeof view } => {
+      let renders = 0
+      const Spy = () => {
+        renders += 1
+        return <p>spied</p>
+      }
+      return { drawn: () => renders, view: Spy as unknown as typeof view }
+    }
+
+    it('never draws the view of a tab the viewer may not have, not even for a moment before the address moves on', async () => {
+      const spy = counting()
+      TAB_VIEWS.budget = { view: spy.view, useAccess: () => 'none' }
+      const { history } = open('/units/dev?tab=budget')
+      await tabs()
+      await waitFor(() => expect(history.location.search).toContain('tab=state'))
+      await settle()
+      expect(spy.drawn()).toBe(0)
+    })
+
+    it('draws no view while an answer is awaited, so that a tab the viewer may not have asks nothing of the node', async () => {
+      const spy = counting()
+      TAB_VIEWS.budget = { view: spy.view, useAccess: () => 'loading' }
+      open('/units/dev?tab=budget')
+      await screen.findByRole('heading', { level: 2, name: 'Development' })
+      await settle()
+      expect(screen.queryByRole('navigation', { name: 'Pages of Development' })).not.toBeInTheDocument()
+      expect(spy.drawn()).toBe(0)
     })
   })
 })

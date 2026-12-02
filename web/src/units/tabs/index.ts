@@ -20,10 +20,10 @@ export interface TabEntry {
   view: LazyExoticComponent<ComponentType<TabProps>>
   /**
    * What the tab needs of the viewer and the node, said once here and decided by the page: a tab that is `none` is not in the row (nothing is said of it,
-   * as the menu does for a page of the owner's), and the address that names it goes to the first tab that is. A hook, called for every tab in the same order each time; the same
+   * as the menu does for a page of the owner's), and the address that names it goes to the first tab that is. A hook, given the page's org, chart and unit (an access can depend on the unit: an org reader may read the team budgets of a unit's teams and not the funding), called for every tab in the same order each time; the same
    * reads as the menu's, so a tab asks nothing the page has not. A tab with none is for everyone.
    */
-  useAccess?: () => TabAccess
+  useAccess?: (props: TabProps) => TabAccess
 }
 
 export type TabViews = Partial<Record<UnitTab, TabEntry>>
