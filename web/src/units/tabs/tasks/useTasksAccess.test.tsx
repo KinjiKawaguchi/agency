@@ -1,19 +1,17 @@
 import sample from '../../../../../testdata/client/tickets.json' with { type: 'json' }
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
-import type { OrgChart } from '../../../api/clientApi'
 import { createApiClient } from '../../../api/client'
 import { ApiProvider } from '../../../api/context'
 import { createQueryClient } from '../../../app/queryClient'
 import { createMockNode } from '../../../mock/node'
 import { useTasksAccess } from './useTasksAccess'
 
-const chart: OrgChart = { org: 'acme', label: 'Acme', version: 1, shape: 2, members: [], units: [{ id: 'top', label: 'Top', holds: { people: 0, agents: 0 } }] }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const isTickets = (request: Request): boolean => new URL(request.url).pathname.endsWith('/tickets')
 
 function Probe({ org }: { org: string }) {
-  return <p data-testid="access">{useTasksAccess({ org, chart, unit: 'top' })}</p>
+  return <p data-testid="access">{useTasksAccess({ org })}</p>
 }
 
 /** The access to the tasks tab on a node that lists the capability (or not, or hosts the viewer as a guest), answering the tickets read with `answer`; `asked` is the reads made. */

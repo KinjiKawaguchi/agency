@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import type { OrgChart } from '../../api/clientApi'
 import type { TaggedEvent } from '../../live/stream'
 import { useI18n } from '../../i18n'
@@ -9,6 +9,7 @@ import { TalkToOrgAgent } from '../../talk/TalkTo'
 import { teamsUnder } from '../subtree'
 import { useAgentStates, type AgentReading } from '../useAgentStates'
 import { Line } from '../tabs/state/FlowFeed'
+import { useTasksAccess } from '../tabs/tasks/useTasksAccess'
 import { Loading, Skeleton } from '../../shared/Skeleton'
 import { RECENT_WINDOW_MS, recentOf } from './recent'
 import '../tabs/state/state.css'
@@ -25,6 +26,9 @@ interface Props {
   unit: string | undefined
   member: string
 }
+
+/** The tasks an agent holds are read with the tickets, which only an agent's page needs, so their code is loaded when one is shown. */
+const HeldTasks = lazy(() => import('./HeldTasks').then((module) => ({ default: module.HeldTasks })))
 
 /** The names an agent has in no team: the page of an agent no team names reads no events. */
 const NO_NAMES: ReadonlyMap<string, string> = new Map()
@@ -70,6 +74,7 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
   const { t, fmt } = useI18n()
   const text = t.unitPerson
   const isAgent = member.kind === 'agent'
+  const access = useTasksAccess({ org })
   const { readings, isLoading } = useAgentStates(org)
   const reading = readings.get(member.id)
   const isStateAwaited = reading === undefined && isLoading
@@ -91,6 +96,11 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
         </div>
       </header>
       {isAgent ? <AgentNow chart={chart} member={member} reading={reading} isStateAwaited={isStateAwaited} /> : <PersonNow />}
+      {isAgent && access !== 'none' ? (
+        <Suspense fallback={<HeldLoading />}>
+          <HeldTasks org={org} chart={chart} names={reading?.teamNames} isAwaited={access === 'loading' || isStateAwaited} />
+        </Suspense>
+      ) : null}
       <Places org={org} chart={chart} member={member} />
     </>
   )
@@ -206,6 +216,19 @@ function Places({ org, chart, member }: { org: string; chart: OrgChart; member: 
           </div>
         )
       })}
+    </section>
+  )
+}
+
+/** What stands where the tasks held are while their code is loaded: the heading's words and a bar for the rest. */
+function HeldLoading() {
+  const { t } = useI18n()
+  return (
+    <section className="person-held" aria-label={t.unitPerson.held.title}>
+      <Loading quiet>
+        <div className="us-h">{t.unitPerson.held.title}</div>
+        <Skeleton kind="line" />
+      </Loading>
     </section>
   )
 }

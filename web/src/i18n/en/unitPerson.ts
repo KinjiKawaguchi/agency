@@ -10,5 +10,13 @@ export const unitPerson = {
     human: 'A person’s state is shown only when the team’s runtime gives it.',
   },
   recent: { title: 'Recent activity', empty: 'Nothing has happened in the last 6 hours.', noTeam: 'No team under their unit reports activity.' },
+  held: {
+    title: 'Tasks held',
+    empty: 'No tasks in progress, waiting for release or next.',
+    noProject: 'No project',
+    backlog: (count: number) => `${count} in the backlog.`,
+    unnamed: 'Their tasks cannot be found, because no team names them.',
+    unread: (teams: readonly string[]) => `${teams.join(', ')} cannot be read yet, so what they hold there is not known.`,
+  },
   where: { title: 'Where they are', main: 'Main', also: 'Also', head: 'Head' },
 } as const
