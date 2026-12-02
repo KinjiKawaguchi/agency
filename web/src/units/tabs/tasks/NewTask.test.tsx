@@ -129,7 +129,8 @@ describe('a new task', () => {
     await user.type(sheet.getByLabelText('Title'), '  Fix the sign-in link ')
     await user.selectOptions(sheet.getByLabelText('Priority'), 'high')
     await user.click(sheet.getByRole('button', { name: 'Create' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // The sheet closes once this device has signed: after the click, not with it.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
     expect(node.envelopes()[0]?.body).toMatchObject({ kind: 'createTicket', org: 'acme', team: 'app', target: 'app', payload: { text: 'Fix the sign-in link', choice: 'high' } })
     expect(node.decisions()[0]).toMatchObject({ title: 'Fix the sign-in link', choice: 'high', choiceLabel: 'High' })
@@ -166,15 +167,58 @@ describe('a new task', () => {
     expect(within(section('Tasks that are backlog')).getByText('Write the changelog')).toBeInTheDocument()
   })
 
-  it('draws a task the node holds queued once, though this browser still keeps the same decision', async () => {
+  it('draws a decision once when the node has it queued in its log while this browser still waits for the envelope’s answer', async () => {
     const user = userEvent.setup()
-    // The node answers the envelope late: the decision is in the log, queued, while the outbox still has it.
-    show(oneTeam, 'top', answer, 'en', [], { createTicket: true, outcome: 'queued' })
+    window.localStorage.clear()
+    const node = createTestNode({ moreOrgs: false, tickets: true, createTicket: true, outcome: 'queued' })
+    let isLogged = false
+    const client = createApiClient(async (request) => {
+      const path = new URL(request.url).pathname
+      if (path === '/api/orgs/acme/tickets') return json(sample)
+      if (path.endsWith('/envelopes')) {
+        // The node has taken it (its log says so) and the answer does not reach this browser: the outbox keeps the entry.
+        await node.handle(request)
+        isLogged = true
+        return new Promise<Response>(() => undefined)
+      }
+      return node.handle(request)
+    })
+    render(
+      <TabProviders client={client}>
+        <TasksView chart={oneTeam} unit="top" answer={answer} />
+      </TabProviders>,
+    )
     await makeOne(user, 'Write the changelog')
-    await waitFor(() => expect(screen.getAllByText('Write the changelog').length).toBeGreaterThan(0))
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await waitFor(() => expect(isLogged).toBe(true))
+    await waitFor(() => expect(loadOutbox().length).toBe(1))
+    // The log is read again while the entry is still kept: both say the same decision.
+    await new Promise((resolve) => setTimeout(resolve, 4000))
     expect(screen.getAllByText('Write the changelog')).toHaveLength(1)
-  })
+  }, 20000)
+
+  it('does not draw a queued decision of another kind as a new task', async () => {
+    const user = userEvent.setup()
+    window.localStorage.clear()
+    const node = createTestNode({ moreOrgs: false, tickets: true, createTicket: true, outcome: 'queued' })
+    const client = createApiClient(async (request) => {
+      const path = new URL(request.url).pathname
+      if (path === '/api/orgs/acme/tickets') return json(sample)
+      if (path === '/api/decisions') {
+        const body = (await (await node.handle(request)).json()) as { entries: Array<Record<string, unknown>> }
+        return json({ ...body, entries: body.entries.map((entry) => ({ ...entry, kind: 'prioritize' })) })
+      }
+      return node.handle(request)
+    })
+    render(
+      <TabProviders client={client}>
+        <TasksView chart={oneTeam} unit="top" answer={answer} />
+      </TabProviders>,
+    )
+    await makeOne(user, 'Write the changelog')
+    await waitFor(() => expect(loadOutbox()).toEqual([]))
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    expect(screen.queryByText('Write the changelog')).not.toBeInTheDocument()
+  }, 20000)
 
   it('does not draw a queued task of another org that the node’s log holds', async () => {
     const user = userEvent.setup()
