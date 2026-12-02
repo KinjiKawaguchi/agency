@@ -53,6 +53,16 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
     expect(first.querySelectorAll('.inbox-explanation a, .inbox-explanation button, .inbox-explanation input, .inbox-explanation [role="button"]')).toHaveLength(0)
   })
 
+  it('draws a mock under a heading that says whose it is, the author of the first post, and names its frame by the same words', async () => {
+    const view = withExplanation(explanationOf([{ type: 'mock', title: 'The list screen', html: '<p>Two rows</p>', fallback: 'A list of two rows.' }]))
+    const first = await openProposal({ richRequests: true, view })
+    const heading = within(first).getByText('Lead’s mock')
+    expect(heading).toHaveClass('inbox-exp-title')
+    expect(within(first).getByTitle('Lead’s mock').tagName).toBe('IFRAME')
+    // The words of the mock are not the page's to show beside it: its own title is in the frame and in the words that stand in its place.
+    expect(within(first).queryByText('The list screen')).toBeNull()
+  })
+
   it('leaves out an unknown part, an empty text with its heading, and fills a bar that is over its `max`', async () => {
     const view = withExplanation(explanationOf([{ type: 'hologram', title: 'From a later release' }, { type: 'text', title: 'Heading of nothing', text: '' }, { type: 'bars', title: 'Over', items: [{ label: 'Big', value: 3000 }], max: 1000 }]))
     const first = await openProposal({ richRequests: true, view })

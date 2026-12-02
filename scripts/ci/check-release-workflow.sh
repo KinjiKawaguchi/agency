@@ -231,9 +231,7 @@ forbid "approve-release-checks.yml listens to merge_group: a workflow that write
 forbid "approve-release-checks.yml listens to pull_request_target: it holds a write token and must not run for a pull request's own events." "$approve_workflow" "pull_request_target:"
 forbid "approve-release-checks.yml listens to pull_request: it holds a write token and must not run for a pull request's own events." "$approve_workflow" "pull_request:"
 require "approve-release-checks.yml does not start from no permissions (permissions: {}): its job names the two it needs." "$(cat "$approve_workflow")" "permissions: {}"
-require "the 'approve' job of approve-release-checks.yml does not take only a held run (action_required): it would approve a run that is not held, or fail on one." "$approve_job" "github.event.workflow_run.conclusion == 'action_required'"
-require "the 'approve' job of approve-release-checks.yml does not take only a run of the pull_request event." "$approve_job" "github.event.workflow_run.event == 'pull_request'"
-require "the 'approve' job of approve-release-checks.yml does not keep to runs of this repository (head_repository.full_name == github.repository): it could approve the run of a fork's pull request." "$approve_job" "github.event.workflow_run.head_repository.full_name == github.repository"
+lacks "the 'approve' job of approve-release-checks.yml has an if: a job skipped by a condition on the event's own words about the run (its conclusion, event or repository) never approved a held run; the run is decided from the API's answer in the script." "$approve_job" "    if:"
 approve_permissions="$(printf '%s\n' "$approve_job" | awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//' | tr -d ' ' | tr '\n' ';')"
 if [ "$approve_permissions" != "actions:write;contents:read;" ]; then
   echo "the 'approve' job of approve-release-checks.yml has permissions other than exactly 'actions: write' and 'contents: read' (found: $approve_permissions): it only approves a run." >&2
