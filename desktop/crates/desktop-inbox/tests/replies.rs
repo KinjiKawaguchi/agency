@@ -142,3 +142,47 @@ fn filters_clear_hidden_selection_and_reject_hidden_open_events() {
     assert!(cleared.selected().is_none());
     assert!(cleared.open(&keys[1]).close().selected().is_none());
 }
+
+#[test]
+fn reply_counts_ignore_removal_and_count_identical_new_occurrences() {
+    let initial = loaded(vec![team(
+        "acme",
+        "app",
+        "Title",
+        vec![post("Old", None), post("Kept", None)],
+    )]);
+    let key = initial.visible().unwrap()[0].key.clone();
+    assert_eq!(initial.new_reply_count(&key), Some(2));
+    let read = initial.open(&key);
+    let reordered = complete(
+        &read,
+        snapshot(vec![team(
+            "acme",
+            "app",
+            "Title",
+            vec![post("Kept", None), post("Old", None)],
+        )]),
+    );
+    assert_eq!(reordered.new_reply_count(&key), Some(0));
+    let removed = complete(
+        &reordered,
+        snapshot(vec![team("acme", "app", "Title", vec![post("Kept", None)])]),
+    );
+    assert_eq!(removed.new_reply_count(&key), Some(0));
+    assert!(!removed.has_new_reply(&key));
+    let identical = complete(
+        &removed,
+        snapshot(vec![team(
+            "acme",
+            "app",
+            "Title",
+            vec![post("Kept", None), post("Kept", None)],
+        )]),
+    );
+    assert_eq!(identical.new_reply_count(&key), Some(1));
+    assert!(identical.has_new_reply(&key));
+    let opened = identical.open(&key);
+    assert_eq!(opened.new_reply_count(&key), Some(0));
+    let unavailable = opened.switch_account(account());
+    assert_eq!(unavailable.new_reply_count(&key), None);
+}

@@ -11,7 +11,7 @@ fn shared_answers_keep_counts_membership_and_replica_provenance() {
         vec![fixture("team-snapshot-local.json")],
     )
     .unwrap();
-    let data = InboxData::from_snapshot(&account(), source).unwrap();
+    let data = InboxData::from_snapshot(&account(), source, root_title).unwrap();
     assert_eq!(data.rows().len(), 2);
     assert_eq!(data.waiting_people(), 1);
     assert_eq!(data.rows()[0].title(), "Make a key?");
@@ -23,7 +23,7 @@ fn shared_answers_keep_counts_membership_and_replica_provenance() {
         source.me().account.id.as_str(),
     )
     .unwrap();
-    let data = InboxData::from_snapshot(&key, source).unwrap();
+    let data = InboxData::from_snapshot(&key, source, root_title).unwrap();
     let source = &data.snapshot().teams()[0].source;
     assert_eq!(source.known_kind(), SourceKind::Replica);
     assert_eq!(
@@ -89,7 +89,8 @@ fn guest_shapes_never_add_root_changes_to_the_inbox() {
         json!({"org":"acme", "member":"alice"}),
     ] {
         let me = overlay(&fixture("me-root-changes.json"), json!({"guest":guest}));
-        let data = InboxData::from_snapshot(&account(), read(me, vec![]).unwrap()).unwrap();
+        let data =
+            InboxData::from_snapshot(&account(), read(me, vec![]).unwrap(), root_title).unwrap();
         assert!(data.rows().is_empty());
         assert!(data.snapshot().me().is_guest);
     }
@@ -126,9 +127,12 @@ fn only_the_nodes_mine_and_owner_waiting_requests_become_rows() {
             &original,
             json!({"mine":mine, "view":overlay(&original["view"], json!({"requests":[overlay(&original["view"]["requests"][0], json!({"waiting":waiting}))]}))}),
         );
-        let data =
-            InboxData::from_snapshot(&account(), read(fixture("me.json"), vec![changed]).unwrap())
-                .unwrap();
+        let data = InboxData::from_snapshot(
+            &account(),
+            read(fixture("me.json"), vec![changed]).unwrap(),
+            root_title,
+        )
+        .unwrap();
         assert_eq!(data.rows().len(), expected);
     }
 }

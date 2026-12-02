@@ -24,6 +24,7 @@ pub enum Content {
 
 #[derive(Clone, Debug)]
 pub struct Row {
+    title: String,
     pub key: ItemKey,
     pub group: Group,
     pub org_label: String,
@@ -35,10 +36,7 @@ pub struct Row {
 
 impl Row {
     pub fn title(&self) -> &str {
-        match &self.content {
-            Content::Request(request) => &request.title,
-            Content::RootChange(change) => &change.what,
-        }
+        &self.title
     }
 
     pub fn post_count(&self) -> Option<usize> {
@@ -85,7 +83,11 @@ pub struct InboxData {
 }
 
 impl InboxData {
-    pub fn from_snapshot(account: &AccountKey, snapshot: InboxSnapshot) -> Result<Self> {
+    pub fn from_snapshot(
+        account: &AccountKey,
+        snapshot: InboxSnapshot,
+        root_title: impl Fn(&RootChange) -> String,
+    ) -> Result<Self> {
         if snapshot.me().account.id != account.id() {
             return Err(Error::InvalidResponse);
         }
@@ -97,7 +99,7 @@ impl InboxData {
                     .me()
                     .root_changes
                     .iter()
-                    .map(|change| change_row(account, &snapshot, change)),
+                    .map(|change| change_row(account, &snapshot, change, &root_title)),
             )
             .collect::<Result<_>>()?;
         if rows
@@ -120,6 +122,23 @@ impl InboxData {
     }
     pub fn waiting_people(&self) -> usize {
         self.snapshot.waiting_people()
+    }
+
+    pub fn with_root_titles(&self, root_title: impl Fn(&RootChange) -> String) -> Self {
+        Self {
+            rows: self
+                .rows
+                .iter()
+                .map(|row| match &row.content {
+                    Content::RootChange(change) => Row {
+                        title: root_title(change),
+                        ..row.clone()
+                    },
+                    Content::Request(_) => row.clone(),
+                })
+                .collect(),
+            ..self.clone()
+        }
     }
 }
 
@@ -151,6 +170,7 @@ fn request_row(
         .find(|person| person.id == item.request.from)
         .map_or(item.request.from.as_str(), |person| person.label.as_str());
     Ok(Row {
+        title: item.request.title.clone(),
         key: ItemKey::Request {
             team,
             request: item.key.request,
@@ -167,7 +187,12 @@ fn request_row(
     })
 }
 
-fn change_row(account: &AccountKey, snapshot: &InboxSnapshot, change: &RootChange) -> Result<Row> {
+fn change_row(
+    account: &AccountKey,
+    snapshot: &InboxSnapshot,
+    change: &RootChange,
+    root_title: &impl Fn(&RootChange) -> String,
+) -> Result<Row> {
     let org = snapshot
         .me()
         .orgs
@@ -175,6 +200,7 @@ fn change_row(account: &AccountKey, snapshot: &InboxSnapshot, change: &RootChang
         .find(|org| org.id == change.org)
         .ok_or(Error::InvalidResponse)?;
     Ok(Row {
+        title: root_title(change),
         key: ItemKey::RootChange {
             org: OrgKey {
                 account: account.clone(),

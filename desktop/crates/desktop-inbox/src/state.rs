@@ -1,7 +1,10 @@
 use crate::{
     AccountKey, Filters, Group, InboxData, ItemKey, Row, adapter::Reply, filters::toggled,
 };
-use desktop_client::{Error, Result, inbox::InboxSnapshot};
+use desktop_client::{
+    Error, Result,
+    inbox::{InboxSnapshot, RootChange},
+};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -76,7 +79,12 @@ impl Inbox {
         )
     }
 
-    pub fn finish_refresh(&self, refresh: &Refresh, result: Result<InboxSnapshot>) -> Self {
+    pub fn finish_refresh(
+        &self,
+        refresh: &Refresh,
+        result: Result<InboxSnapshot>,
+        root_title: impl Fn(&RootChange) -> String,
+    ) -> Self {
         if !self
             .pending
             .as_ref()
@@ -84,7 +92,9 @@ impl Inbox {
         {
             return self.clone();
         }
-        match result.and_then(|snapshot| InboxData::from_snapshot(&self.account, snapshot)) {
+        match result
+            .and_then(|snapshot| InboxData::from_snapshot(&self.account, snapshot, root_title))
+        {
             Ok(data) => Self {
                 data: Some(Arc::new(data)),
                 status: ReadStatus::Ready,
@@ -120,6 +130,17 @@ impl Inbox {
 
     pub fn clear_filters(&self) -> Self {
         self.with_filters(Filters::default())
+    }
+
+    /// Reword retained data on a language change without another network read.
+    pub fn with_root_titles(&self, root_title: impl Fn(&RootChange) -> String) -> Self {
+        Self {
+            data: self
+                .data()
+                .map(|data| Arc::new(data.with_root_titles(root_title))),
+            ..self.clone()
+        }
+        .reconcile_selection()
     }
 
     pub fn expanded(&self, group: Group) -> bool {
@@ -167,14 +188,15 @@ impl Inbox {
     }
 
     pub fn has_new_reply(&self, key: &ItemKey) -> bool {
-        let Some(row) = self
-            .data()
-            .and_then(|data| data.rows().iter().find(|row| &row.key == key))
-        else {
-            return false;
-        };
+        self.new_reply_count(key).is_some_and(|count| count > 0)
+    }
+
+    /// Counts only unacknowledged occurrences of reply content, never removals.
+    pub fn new_reply_count(&self, key: &ItemKey) -> Option<usize> {
+        let row = self.data()?.rows().iter().find(|row| &row.key == key)?;
         let replies = row.replies();
-        !replies.is_empty() && self.acknowledged.get(key) != Some(&replies)
+        let seen = self.acknowledged.get(key).map(Vec::as_slice).unwrap_or(&[]);
+        Some(unread_replies(&replies, seen))
     }
 
     fn reconcile_selection(self) -> Self {
@@ -186,4 +208,21 @@ impl Inbox {
             ..self
         }
     }
+}
+
+fn unread_replies(replies: &[Reply], seen: &[Reply]) -> usize {
+    // Thread entries have no wire id. Match occurrences so identical appended posts count,
+    // while removal or reordering of already presented content does not create news.
+    replies
+        .iter()
+        .enumerate()
+        .filter(|(index, reply)| {
+            let presented = seen.iter().filter(|prior| *prior == *reply).count();
+            let occurrences = replies[..=*index]
+                .iter()
+                .filter(|prior| *prior == *reply)
+                .count();
+            occurrences > presented
+        })
+        .count()
 }

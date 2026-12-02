@@ -6,6 +6,8 @@ This unpublished crate maps complete `desktop-client` answers to app-owned inbox
 
 Keys include the canonical home-node origin, account id, org id, team id and request id. Authors use a participant's runtime name scoped to that team. Display labels can change without changing filters, selection or acknowledgement. Root changes have a separate identity, no team and no author: their `member` is the subject of the change, and their `label` can be a device label. They appear in the signature group and are never requests to decide. Unknown request kinds appear in the decision group, retaining the original kind and answer target without granting any permission.
 
+`from_snapshot` and `finish_refresh` require a root-title function from the shell. It receives the full `RootChange` (`kind`, `member`, `label`, `device` and fallback `what`); it must word known kinds in the screen's language using the shared words and use `what` only for an unknown kind. The adapter supplies no English default. `Row::title()` returns that worded text, which is also searched. On a language change, call `with_root_titles` with the new wording: it rewords retained data and reconciles selection without a network read. Finish any pending read with the current language's function.
+
 The adapter uses the client's `mine` and `waiting` filtering, and preserves the complete source snapshot for actual waiting counts and replica provenance. A failed or partial read never becomes an empty successful answer. Root changes must name an org in the snapshot and have unique scoped identities. Guests inherit the client's owner-data suppression.
 
 ## Refresh and account changes
@@ -22,7 +24,7 @@ Scope and author filters use stable keys: alternatives within each set, intersec
 
 Search temporarily expands collapsed groups without changing their remembered state. Counts include collapsed rows and stay unknown until the first complete read. Filtering or a successful refresh clears a selection that is no longer visible, so clearing a condition does not silently reopen it.
 
-Opening acknowledges only the selected scoped item's current reply content. A reply's identity includes its author, `by`, time, text and choice; a replacement with the same timestamp and count still becomes new. The account's own posts (`by == account.id`, never `from == viewer`) do not create reply markers. Keeping a detail selected does not acknowledge newly arrived content: the shell must call `open` when that revision has actually been presented. Acknowledgement survives temporary disappearance of a request in the same account, but is cleared on an account/admission switch. It lasts only for the in-memory inbox lifetime.
+Opening acknowledges only the selected scoped item's current reply content. A reply's identity includes its author, `by`, time, text and choice; a replacement with the same timestamp and count still becomes new. Unacknowledged occurrences supply the actual new-reply count: removing or reordering presented posts creates no new reply, and an identical appended post still counts. The account's own posts (`by == account.id`, never `from == viewer`) do not create reply markers. Keeping a detail selected does not acknowledge newly arrived content: the shell must call `open` when that revision has actually been presented. Acknowledgement survives temporary disappearance of a request in the same account, but is cleared on an account/admission switch. It lasts only for the in-memory inbox lifetime.
 
 ## Verification
 

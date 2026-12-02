@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 use desktop_client::{
     ClientIdentity, ReadClient, ReadResponse, ReadRoute, ReadTransport, Result,
-    inbox::InboxSnapshot,
+    inbox::{InboxSnapshot, RootChange},
 };
 use desktop_inbox::{AccountKey, Inbox};
 use serde_json::{Value, json};
@@ -115,5 +115,9 @@ pub fn loaded(teams: Vec<Value>) -> Inbox {
 
 pub fn complete(inbox: &Inbox, snapshot: InboxSnapshot) -> Inbox {
     let (loading, refresh) = inbox.begin_refresh();
-    loading.finish_refresh(&refresh, Ok(snapshot))
+    loading.finish_refresh(&refresh, Ok(snapshot), root_title)
+}
+
+pub fn root_title(change: &RootChange) -> String {
+    format!("Signature {}", change.id)
 }

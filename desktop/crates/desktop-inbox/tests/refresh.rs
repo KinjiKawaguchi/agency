@@ -13,7 +13,7 @@ fn loading_and_failure_never_invent_empty_counts() {
     let (loading, token) = inbox.begin_refresh();
     assert_eq!(loading.status(), ReadStatus::Loading);
     assert!(loading.data().is_none());
-    let failed = loading.finish_refresh(&token, Err(Error::Transport));
+    let failed = loading.finish_refresh(&token, Err(Error::Transport), root_title);
     assert_eq!(failed.status(), ReadStatus::Failed(Error::Transport));
     assert!(failed.visible().is_none());
     assert_eq!(failed.group_count(Group::Question), None);
@@ -37,7 +37,7 @@ fn failed_refresh_keeps_the_last_answer_and_selection() {
         Error::UpdateApp,
         Error::NotAdmitted,
     ] {
-        let failed = loading.finish_refresh(&token, Err(error));
+        let failed = loading.finish_refresh(&token, Err(error), root_title);
         assert_eq!(failed.status(), ReadStatus::Failed(error));
         assert!(
             failed.data().is_some(),
@@ -53,16 +53,20 @@ fn failed_refresh_keeps_the_last_answer_and_selection() {
 fn only_the_current_refresh_may_complete_once() {
     let (first, old) = Inbox::new(account()).begin_refresh();
     let (second, current) = first.begin_refresh();
-    let ignored =
-        second.finish_refresh(&old, Ok(snapshot(vec![team("acme", "app", "Old", vec![])])));
+    let ignored = second.finish_refresh(
+        &old,
+        Ok(snapshot(vec![team("acme", "app", "Old", vec![])])),
+        root_title,
+    );
     assert_eq!(ignored.status(), ReadStatus::Loading);
     assert!(ignored.data().is_none());
     let ready = ignored.finish_refresh(
         &current,
         Ok(snapshot(vec![team("acme", "app", "Current", vec![])])),
+        root_title,
     );
-    let late = ready.finish_refresh(&old, Err(Error::Transport));
-    let duplicate = late.finish_refresh(&current, Ok(snapshot(vec![])));
+    let late = ready.finish_refresh(&old, Err(Error::Transport), root_title);
+    let duplicate = late.finish_refresh(&current, Ok(snapshot(vec![])), root_title);
     assert_eq!(duplicate.status(), ReadStatus::Ready);
     assert_eq!(duplicate.group_count(Group::Question), Some(1));
     assert_eq!(duplicate.visible().unwrap()[0].title(), "Current");
@@ -90,7 +94,7 @@ fn switching_away_and_back_clears_state_and_rejects_old_completions() {
     assert_eq!(switched.filters().count(), 0);
     assert!(switched.expanded(Group::Question));
     let (returned, fresh) = switched.switch_account(account()).begin_refresh();
-    let ignored = returned.finish_refresh(&old, Ok(snapshot(vec![])));
+    let ignored = returned.finish_refresh(&old, Ok(snapshot(vec![])), root_title);
     assert_eq!(ignored.status(), ReadStatus::Loading);
     assert!(ignored.data().is_none());
     let ready = ignored.finish_refresh(
@@ -101,6 +105,7 @@ fn switching_away_and_back_clears_state_and_rejects_old_completions() {
             "Private title",
             vec![post("Reply", None)],
         )])),
+        root_title,
     );
     assert!(ready.has_new_reply(&key));
     assert!(ready.selected().is_none());
@@ -115,7 +120,7 @@ fn another_accounts_answer_is_a_failure_not_a_replacement() {
         json!({"account":{"id":"bob", "label":"BOB"}}),
     );
     let (loading, token) = initial.begin_refresh();
-    let result = loading.finish_refresh(&token, read(me, teams));
+    let result = loading.finish_refresh(&token, read(me, teams), root_title);
     assert_eq!(result.status(), ReadStatus::Failed(Error::InvalidResponse));
     assert_eq!(result.visible().unwrap()[0].title(), "Alice");
 }
@@ -130,7 +135,7 @@ fn partial_client_reads_are_not_published_as_complete() {
     let (loading, token) = initial.begin_refresh();
     let partial = read(me_for(&teams), vec![teams[0].clone()]);
     assert!(matches!(partial, Err(Error::Transport)));
-    let failed = loading.finish_refresh(&token, partial);
+    let failed = loading.finish_refresh(&token, partial, root_title);
     assert_eq!(failed.status(), ReadStatus::Failed(Error::Transport));
     assert_eq!(failed.visible().unwrap().len(), 1);
     assert_eq!(failed.visible().unwrap()[0].title(), "Kept");
