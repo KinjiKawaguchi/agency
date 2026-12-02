@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { addedRanges, select } from '../mutation/changedLines.ts'
-import { summary, survivorsOf, type Report } from '../mutation/survivors.ts'
+import { summary, survivorsOf, untestedSummary, type Report } from '../mutation/survivors.ts'
 
 const root = join(import.meta.dirname, '..')
 const base = process.env.MUTATION_BASE ?? `origin/${process.env.GITHUB_BASE_REF ?? 'main'}`
@@ -25,9 +25,16 @@ if (selection.mutate.length === 0) {
 }
 
 // Stryker's own copy of the project needs the TypeScript compiler's API, which TypeScript 7 does not have: it mutates in place and puts the files
-// back (without their executable bit, so run it on a throwaway checkout, as CI does).
-const run = spawnSync('npx', ['stryker', 'run', '--inPlace', '--mutate', selection.mutate.join(',')], { cwd: root, stdio: 'inherit' })
+// back (without their executable bit, so run it on a throwaway checkout, as CI does). It runs the tests that import the changed files, and
+// stops when there are none: then no test runs these lines, which is what the summary says.
+const run = spawnSync('npx', ['stryker', 'run', '--inPlace', '--mutate', selection.mutate.join(',')], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 })
+process.stdout.write(run.stdout)
+process.stderr.write(run.stderr)
 const reportFile = join(root, 'reports', 'mutation', 'mutation.json')
+if (run.status !== 0 && `${run.stdout}${run.stderr}`.includes('No tests were executed')) {
+  say(untestedSummary([...new Set(selection.mutate.map((range) => range.slice(0, range.lastIndexOf(':'))))], selection))
+  process.exit(isBlocking ? 1 : 0)
+}
 if (run.status !== 0 || !existsSync(reportFile)) {
   say(`### Mutation testing of the web client's changed lines (report only)\n\nStryker did not finish (exit ${run.status}), so no mutant was judged.`)
   process.exit(1)

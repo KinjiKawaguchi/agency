@@ -84,3 +84,10 @@ export function summary(report: Report, selection: { lines: number; leftOut: num
   )
   return `${head.join('\n\n')}\n\nA survivor is a change to the line that no test notices: a test is missing, or the line does not decide anything (then say so with \`// Stryker disable next-line all: why\`).\n\n${rows.join('\n')}\n`
 }
+
+/** The summary when no test imports any changed file: Stryker has no test to run, so it judges nothing, and every mutant of these lines would survive. */
+export function untestedSummary(files: readonly string[], selection: { lines: number; leftOut: number }): string {
+  const names = files.map((file) => `- \`${file}\``).join('\n')
+  const more = selection.leftOut > 0 ? `\n\n**${selection.leftOut} more changed lines were not looked at:** a run looks at the first ${selection.lines}.` : ''
+  return `### Mutation testing of the web client's changed lines (report only)\n\nNo test runs any of the ${selection.lines} changed lines: no test file imports ${files.length === 1 ? 'the file' : 'these files'}, so no mutant of them can be caught.${more}\n\n${names}\n`
+}
