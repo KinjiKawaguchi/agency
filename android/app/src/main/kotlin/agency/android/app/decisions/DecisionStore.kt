@@ -14,6 +14,7 @@ import java.nio.file.NoSuchFileException
 import java.nio.file.LinkOption
 import java.nio.file.attribute.BasicFileAttributes
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
 
 internal interface DecisionStore {
     fun removeHome(origin: String)
@@ -36,8 +37,10 @@ internal class FileDecisionStore(private val directory: File,
     private val syncFile: (FileOutputStream) -> Unit = { it.fd.sync() },
     private val clock: Clock = Clock.systemUTC(),
     private val syncDirectory: (File) -> Unit = ::syncDecisionDirectory) : DecisionStore {
+    private val paths = DecisionFiles(directory, syncFile, syncDirectory)
+
     override fun read(scope: KeyScope): List<KeptDecision> = synchronized(lock) { outboxGuard {
-        val file = file(scope)
+        val file = paths.source(scope)
         val attributes = try { Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS) }
         catch (_: NoSuchFileException) { return@outboxGuard emptyList() }
         require(attributes.isRegularFile && attributes.size() <= MAX_OUTBOX_BYTES)
@@ -46,7 +49,7 @@ internal class FileDecisionStore(private val directory: File,
         require(saved.version == 1)
         checkEntries(scope, saved.entries)
         val retained = saved.entries.filterNot { it.expired(clock.instant()) }
-        if (retained != saved.entries) write(scope, retained)
+        if (retained != saved.entries || file != paths.current(scope)) write(scope, retained)
         retained
     } }
 
@@ -60,45 +63,68 @@ internal class FileDecisionStore(private val directory: File,
             require(directory.mkdirs())
             syncDirectory(checkNotNull(directory.parentFile))
         }
-        val target = file(scope)
+        val target = paths.current(scope)
         val temporary = File.createTempFile("decision-", ".tmp", directory)
         try {
             FileOutputStream(temporary).use { stream -> stream.write(bytes); syncFile(stream) }
             Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             syncDirectory(directory)
+            paths.removeLegacy(scope)
         } finally { temporary.delete() }
     } }
 
     override fun remove(scope: KeyScope) = synchronized(lock) { outboxGuard {
-        Files.deleteIfExists(file(scope).toPath())
+        paths.removeLegacy(scope)
+        Files.deleteIfExists(paths.current(scope).toPath())
         if (directory.exists()) syncDirectory(directory)
     } }
 
-    /** Recovery may know the home but not the encrypted account. Validate ownership before removal. */
+    /** Validate only this home's namespace; an unrelated damaged file cannot block recovery. */
     override fun removeHome(origin: String) = synchronized(lock) { outboxGuard {
-        require(agency.android.client.node.NodeAddress.parse(origin).origin == origin)
-        if (!directory.exists()) return@outboxGuard
-        val files = checkNotNull(directory.listFiles()).filter { it.name.endsWith(".json") }
-        val matching = files.mapNotNull { file ->
-            val attributes = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-            require(attributes.isRegularFile && attributes.size() <= MAX_OUTBOX_BYTES)
-            val saved = keptJson.decodeFromString<OutboxFile>(readBounded(file).decodeToString(throwOnInvalidSequence = true))
-            require(saved.version == 1)
+        val prefix = outboxHomePrefix(origin)
+        val files = if (directory.exists()) checkNotNull(directory.listFiles()).toList() else emptyList()
+        val matching = files.filter { it.name.startsWith(prefix) && it.name.endsWith(".json") }.map { file ->
+            val saved = readOutbox(file)
             val scope = checkNotNull(saved.entries.firstOrNull()?.scope)
+            require(scope.origin == origin && file.name == outboxFileName(scope))
             checkEntries(scope, saved.entries)
-            require(file.name == scope.alias + ".json")
-            scope.takeIf { it.origin == origin }
+            scope
         }
-        matching.forEach(::remove)
+        val legacy = files.filter { it.name.startsWith("agency.device.") && it.name.endsWith(".json") }
+            .mapNotNull { legacyScope(it, origin) }
+        // Persist before removing anything: unknown legacy files must never be restored after discard.
+        paths.retireLegacy(origin)
+        (matching + legacy).distinct().forEach(::remove)
     } }
+
+    private fun readOutbox(file: File): OutboxFile {
+        val attributes = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        require(attributes.isRegularFile && attributes.size() <= MAX_OUTBOX_BYTES)
+        val saved = keptJson.decodeFromString<OutboxFile>(readBounded(file).decodeToString(throwOnInvalidSequence = true))
+        require(saved.version == 1)
+        return saved
+    }
+
+    private fun legacyScope(file: File, origin: String): KeyScope? {
+        // Legacy names have no home identity. Unidentifiable files stay unreadable, behind the retirement marker.
+        val scope = try {
+            val attributes = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+            if (!attributes.isRegularFile || attributes.size() > MAX_OUTBOX_BYTES) return null
+            val entry = keptJson.parseToJsonElement(readBounded(file).decodeToString(throwOnInvalidSequence = true))
+                .jsonObject.getValue("entries").jsonArray.first().jsonObject
+            if (entry.getValue("home").jsonPrimitive.content != origin) return null
+            KeyScope(origin, entry.getValue("account").jsonPrimitive.content)
+        } catch (_: Exception) { return null }
+        if (file.name != scope.alias + ".json") return null
+        checkEntries(scope, readOutbox(file).entries)
+        return scope
+    }
 
     override fun update(scope: KeyScope, change: (List<KeptDecision>) -> List<KeptDecision>) = synchronized(lock) {
         write(scope, change(read(scope)))
     }
 
     private companion object { val lock = Any() }
-
-    private fun file(scope: KeyScope): File = File(directory, scope.alias + ".json")
 
     private fun readBounded(file: File): ByteArray = file.inputStream().use { input ->
         val output = ByteArrayOutputStream()

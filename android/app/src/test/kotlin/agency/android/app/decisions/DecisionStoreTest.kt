@@ -117,7 +117,7 @@ class DecisionStoreTest {
         assertTrue(store.read(fixture.scope).isEmpty())
         assertTrue(store.read(anotherAccount).isEmpty())
         assertEquals(1, store.read(anotherHome).size)
-        assertEquals(1, directory.listFiles()!!.size)
+        assertEquals(1, directory.listFiles()!!.count { it.extension == "json" })
     }
 
     @Test fun unreadableOrMisplacedOutboxCannotClaimSuccessfulRecoveryRemoval() {
@@ -126,7 +126,7 @@ class DecisionStoreTest {
         store.write(fixture.scope, listOf(fixture.kept))
         val original = directory.listFiles()!!.single()
         val bytes = original.readBytes()
-        val misplaced = File(directory, "unknown.json")
+        val misplaced = File(directory, outboxHomePrefix(fixture.scope.origin) + "unknown.json")
         original.renameTo(misplaced)
         assertThrows(OutboxUnavailable::class.java) { store.removeHome(fixture.scope.origin) }
         assertArrayEquals(bytes, misplaced.readBytes())

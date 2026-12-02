@@ -240,8 +240,20 @@ cannot count the retained decisions. Confirming cancels and joins pending work,
 removes the credential and the home's retained outboxes, and shows Disconnecting
 until cleanup finishes. When the account is already admitted, cleanup stays
 scoped to that account, as does the displayed count. A failed cleanup blocks a
-new sign-in; canceling the confirmation preserves the credential and outboxes. Outbox ownership and file
-bounds are checked before home-level removal; unreadable files refuse cleanup.
+new sign-in; canceling the confirmation preserves the credential and outboxes.
+Outbox ownership and file bounds are checked before home-level removal. Outbox names include a hash of the
+home origin, so unreadable files of another home do not block cleanup or sign-in.
+An invalid file within the selected home's namespace still refuses cleanup.
+
+The flat home/account-hash files are migrated to the home namespace when their
+known account is read or written. Home recovery also removes identifiable,
+validated flat files of that home. Before removal, a durable, empty per-home
+retirement marker disables all flat-file restoration for that home. A damaged
+flat file whose home cannot be identified is left untouched; it cannot block a
+different home's recovery or revive a discarded decision, even after restart.
+When its account is known, that home's retired flat file is deleted. Other homes
+retain their own migration and recovery state. Markers contain no request text,
+account, credential or signed document.
 
 Recovery captures: [phone](screenshots/credential-recovery-phone-light.png),
 [phone dark](screenshots/credential-recovery-phone-dark.png),
