@@ -24,8 +24,8 @@ describe('what is new, said in the page', () => {
     window.dispatchEvent(new Event('visibilitychange'))
     expect(await screen.findByText('Phone asks to be added as a device.')).toBeInTheDocument()
     expect(screen.getAllByText('Phone asks to be added as a device.')).toHaveLength(1)
-    const avatar = screen.getByRole('link', { name: 'Settings, 1 waiting to be approved' })
-    expect(within(avatar).getByText('1')).toBeInTheDocument()
+    const entry = screen.getByRole('link', { name: 'Settings, 1 waiting to be approved' })
+    expect(within(entry).getByText('1')).toBeInTheDocument()
   })
 
   it('says nothing about a device on the devices screen, whose list shows it by itself', async () => {
@@ -38,14 +38,14 @@ describe('what is new, said in the page', () => {
     expect(screen.queryByText('Tablet asks to be added as a device.')).not.toBeInTheDocument()
   })
 
-  it('does not mark the avatar when this device is not added, since it can approve nothing', async () => {
+  it('does not mark the settings entry when this device is not added, since it can approve nothing', async () => {
     const node = createMockNode()
     await askFrom(node, 'Phone')
     renderApp({ path: '/overview', node, enrolled: false })
     await screen.findByRole('heading', { level: 1, name: 'Overview' })
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
-    expect(document.querySelector('.me-count')).toBeNull()
+    expect(document.querySelector('.approvals')).toBeNull()
   })
 
   it('tells the viewer a decision made on another device went through', async () => {

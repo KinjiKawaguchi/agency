@@ -4,10 +4,10 @@ import { renderApp } from '../test/render'
 import { useReducedMotion } from './useReducedMotion'
 
 describe('the live page', () => {
-  it('is its own page, marked experimental, in the results menu', async () => {
+  it('is its own page, marked experimental, in the menu of the organization', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/overview', activity: true })
-    await user.click(await screen.findByRole('link', { name: 'Results' }))
+    await user.click(await screen.findByRole('link', { name: 'Organization' }))
     expect(await screen.findByRole('link', { name: 'Live' })).toHaveAttribute('href', '/live')
     renderApp({ path: '/live', activity: true })
     expect(await screen.findByRole('heading', { level: 1, name: 'Live' })).toBeInTheDocument()
