@@ -31,9 +31,9 @@ public struct NewsBannerStack: View {
                 .accessibilityLabel(Ja.News.close)
             }
             .padding(Theme.spacing)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.corner))
+            // A layer over the screens is told from them by its fill and a thin border, never a shadow.
+            .background(.background, in: RoundedRectangle(cornerRadius: Theme.corner))
             .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
-            .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
             .padding(.horizontal, Theme.gutter)
             .transition(.move(edge: .top).combined(with: .opacity))
         }
