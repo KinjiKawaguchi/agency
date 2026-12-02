@@ -140,28 +140,13 @@ pub fn place_team(node: &Node, org: &Id, team: &Id, department: Option<Id>) -> R
 /// changed with `kpis::aim` and `kpis::unaim`, not here.
 pub fn plan_team(node: &Node, org: &Id, team: &Id, plan: Option<TeamPlan>) -> Result<SignedOrg> {
     if let Some(plan) = &plan {
-        let total = plan.allocation.total();
-        if total != 100 {
-            return Err(Error::bad_request(format!(
-                "the allocation adds up to {total}, not 100"
-            )));
-        }
-        if plan.weekly_budget_usd > MAX_WEEKLY_BUDGET_USD {
-            return Err(Error::bad_request(format!(
-                "the weekly budget is {} USD; the most a plan states is {MAX_WEEKLY_BUDGET_USD}",
-                plan.weekly_budget_usd
-            )));
-        }
+        check_plan(plan)?;
     }
     amend(node, org, |body| {
         let place = body
             .team(team)
             .ok_or_else(|| not_found("team", team, org))?;
-        let aims = place.plan.as_ref().map(|one| one.aims.clone());
-        let plan = match (plan, aims) {
-            (Some(plan), Some(aims)) => Some(plan.with_aims(aims)),
-            (plan, _) => plan,
-        };
+        let plan = keeping_aims(plan, place.plan.as_ref());
         if place.plan == plan {
             return Err(Error::new(
                 ErrorKind::Conflict,
@@ -171,4 +156,89 @@ pub fn plan_team(node: &Node, org: &Id, team: &Id, plan: Option<TeamPlan>) -> Re
         body.put_team(place.with_plan(plan))
             .map_err(Error::bad_request)
     })
+}
+
+/// A plan an org may state now: the allocation adds up to 100 and the weekly budget is within the most a plan states.
+fn check_plan(plan: &TeamPlan) -> Result<()> {
+    let total = plan.allocation.total();
+    if total != 100 {
+        return Err(Error::bad_request(format!(
+            "the allocation adds up to {total}, not 100"
+        )));
+    }
+    if plan.weekly_budget_usd > MAX_WEEKLY_BUDGET_USD {
+        return Err(Error::bad_request(format!(
+            "the weekly budget is {} USD; the most a plan states is {MAX_WEEKLY_BUDGET_USD}",
+            plan.weekly_budget_usd
+        )));
+    }
+    Ok(())
+}
+
+/// `plan`, with the aims that the team's plan has already (they are changed with `kpis::aim`, not here).
+fn keeping_aims(plan: Option<TeamPlan>, current: Option<&TeamPlan>) -> Option<TeamPlan> {
+    match (plan, current) {
+        (Some(plan), Some(current)) => Some(plan.with_aims(current.aims.clone())),
+        (plan, _) => plan,
+    }
+}
+
+/// What `plan_teams` did: the teams whose plan changed, and the ones that already had the plan asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlansSet {
+    pub changed: Vec<Id>,
+    pub unchanged: Vec<Id>,
+}
+
+/// Sets the plans of several teams in **one version**, signed once: what a root with one prompt of presence for each
+/// signature asks for one decision about the plans of five teams, and not five. Every plan is checked before any is
+/// set, a team may be named once, and one that does not exist or whose plan is not one the org may state refuses all:
+/// the plans are set together or not at all. A team that already has the plan asked for is left as it is and named
+/// in `unchanged`; when none changes, it is a conflict, as for one team.
+pub fn plan_teams(
+    node: &Node,
+    org: &Id,
+    plans: Vec<(Id, Option<TeamPlan>)>,
+) -> Result<(SignedOrg, PlansSet)> {
+    if plans.is_empty() {
+        return Err(Error::bad_request("no team to set a plan for"));
+    }
+    let mut named = std::collections::BTreeSet::new();
+    for (team, plan) in &plans {
+        if !named.insert(team.clone()) {
+            return Err(Error::bad_request(format!("team {team} is named twice")));
+        }
+        if let Some(plan) = plan {
+            check_plan(plan).map_err(|error| {
+                Error::bad_request(format!("the plan of team {team}: {}", error.message))
+            })?;
+        }
+    }
+    let mut set = PlansSet {
+        changed: vec![],
+        unchanged: vec![],
+    };
+    let doc = amend(node, org, |body| {
+        for (team, plan) in plans {
+            let place = body
+                .team(&team)
+                .ok_or_else(|| not_found("team", &team, org))?;
+            let plan = keeping_aims(plan, place.plan.as_ref());
+            if place.plan == plan {
+                set.unchanged.push(team);
+                continue;
+            }
+            body.put_team(place.with_plan(plan))
+                .map_err(Error::bad_request)?;
+            set.changed.push(team);
+        }
+        if set.changed.is_empty() {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                "every team named already has that plan",
+            ));
+        }
+        Ok(())
+    })?;
+    Ok((doc, set))
 }
