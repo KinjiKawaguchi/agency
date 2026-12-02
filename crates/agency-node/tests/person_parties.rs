@@ -4,9 +4,12 @@
 //! definition puts in that team, and a person it cannot place is unknown, never idle.
 mod common;
 
+use agency_core::invites::{invite, join};
+use agency_core::read_auth::sign_read;
 use agency_core::views::refresh;
+use agency_proto::org::Role;
 use common::talk::{agent, in_units, ready, remote, with_people};
-use common::{body, get, id, joined_bob, put_org_in_units, Running, TOKEN};
+use common::{body, get, id, joined_bob, memory_runtime, node, put_org_in_units, Running, TOKEN};
 use serde_json::{json, Value};
 
 /// A team's snapshot as a member's client reads it (`GET /api/orgs/<org>/teams/<team>/view`).
@@ -226,4 +229,133 @@ async fn a_team_node_that_says_none_leaves_its_people_unknown_not_idle() {
         said["view"]["people"].is_array(),
         "the view itself is read: {said}"
     );
+}
+
+/// The team's own node's answer to the signed read of `reader`, as JSON.
+async fn fed_view(alice: &Running, reader: &Running, who: &str) -> Value {
+    let path = "/fed/v1/teams/acme/app/view";
+    let auth = sign_read(reader.node.key(), &id(who), "GET", path, reader.node.now());
+    let mut request = reqwest::Client::new().get(format!("{}{path}", alice.url()));
+    for (name, value) in agency_adapters::peers::read_headers(&auth) {
+        request = request.header(name, value);
+    }
+    request.send().await.unwrap().json().await.unwrap()
+}
+
+#[tokio::test]
+async fn a_team_names_its_people_to_a_member_and_not_to_a_guest_that_only_answers() {
+    let (alice, memory, _) = ready().await;
+    let bob = joined_bob(&alice).await;
+    let link = invite(&alice.node, &id("acme"), None, Role::Answerer).unwrap();
+    let cara = node("cara", memory_runtime().0).await;
+    join(&cara.node, &link, |_| true).await.unwrap();
+    memory.lock().unwrap().people = vec![agent("lead"), agent("dev")];
+    staffed(
+        &alice,
+        &[("alice", "product"), ("bob", "app"), ("cara", "app")],
+    );
+    with_people(&alice, "app", &[("dev", "bob")]);
+    let as_member = fed_view(&alice, &bob, "bob").await;
+    assert_eq!(
+        as_member["personParties"],
+        json!([{ "name": "dev", "id": "bob" }]),
+        "{as_member}"
+    );
+    let as_answerer = fed_view(&alice, &cara, "cara").await;
+    assert!(as_answerer.get("view").is_some(), "{as_answerer}");
+    assert!(
+        as_answerer.get("personParties").is_none(),
+        "a guest's view is cut to what it answers: {as_answerer}"
+    );
+}
+
+/// A team's node that answers every request with `body`, as JSON.
+async fn answering(body: String) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let body = body.clone();
+            tokio::spawn(async move {
+                let mut buffer = vec![0u8; 1 << 16];
+                let _ = socket.read(&mut buffer).await;
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = socket.write_all(head.as_bytes()).await;
+                let _ = socket.write_all(body.as_bytes()).await;
+            });
+        }
+    });
+    origin
+}
+
+#[tokio::test]
+async fn a_view_answer_naming_more_than_two_hundred_person_parties_is_not_kept() {
+    let (alice, _, _) = ready().await;
+    let mut view: Value =
+        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
+    view["team"] = json!("web");
+    let parties: Vec<Value> = (0..201)
+        .map(|n| json!({ "name": format!("p{n}"), "id": "bob" }))
+        .collect();
+    let answer = json!({ "view": view, "personParties": parties });
+    let node = answering(answer.to_string()).await;
+    common::talk::place_web_at(&alice, &node);
+    refresh(&alice.node).await.unwrap();
+    let replica = alice
+        .node
+        .store()
+        .load_replica(&id("acme"), &id("web"))
+        .unwrap();
+    assert!(
+        replica.view.is_none() && replica.error.is_some(),
+        "{replica:?}"
+    );
+    assert!(replica.person_parties.is_empty());
+}
+
+#[tokio::test]
+async fn a_team_names_at_most_two_hundred_people_the_first_by_name_so_its_answer_is_never_dropped()
+{
+    let (alice, _, _) = ready().await;
+    let people: Vec<Value> = (0..250)
+        .map(|n| json!({ "id": format!("p-{n:03}"), "label": "P", "unit": "app" }))
+        .collect();
+    staffed(&alice, &[("alice", "product")]);
+    let mut doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut body = serde_json::to_value(&doc.body).unwrap();
+    for person in &people {
+        let mut more = alice_like(&body);
+        more["id"] = person["id"].clone();
+        more["unit"] = json!("app");
+        body["people"].as_array_mut().unwrap().push(more);
+    }
+    doc.body = serde_json::from_value(body).unwrap();
+    alice.replace_kept_version(&doc);
+    let names: Vec<(String, String)> = (0..250)
+        .map(|n| (format!("n{n:03}"), format!("p-{n:03}")))
+        .collect();
+    let pairs: Vec<(&str, &str)> = names
+        .iter()
+        .map(|(name, who)| (name.as_str(), who.as_str()))
+        .collect();
+    with_people(&alice, "app", &pairs);
+    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let hosted = alice.node.hosted(&id("acme"), &id("app")).unwrap();
+    let parties = agency_core::views::person_parties(&doc.body, &hosted);
+    assert_eq!(parties.len(), 200);
+    assert_eq!(
+        (parties[0].name.as_str(), parties[199].name.as_str()),
+        ("n000", "n199")
+    );
+}
+
+/// A person entry of the definition's JSON to copy: alice's, with her own key and account.
+fn alice_like(body: &Value) -> Value {
+    body["people"][0].clone()
 }
