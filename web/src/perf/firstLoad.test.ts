@@ -57,7 +57,20 @@ describe('what the script every page loads holds', () => {
   })
 
   it('does not hold the readers of the answers of a screen that loads on demand, nor the claim page: each is fetched with what asks for it', () => {
-    const lazy = ['api/evaluationAnswers.ts', 'api/metricsAnswers.ts', 'api/orgChartAnswers.ts', 'api/outcomesAnswers.ts', 'api/ticketsAnswers.ts', 'claim/ClaimPage.tsx', 'claim/useClaim.ts']
+    const lazy = [
+      'api/activityAnswers.ts',
+      'api/budgetAnswers.ts',
+      'api/conversationAnswers.ts',
+      'api/evaluationAnswers.ts',
+      'api/historyAnswers.ts',
+      'api/membersAnswers.ts',
+      'api/metricsAnswers.ts',
+      'api/orgChartAnswers.ts',
+      'api/outcomesAnswers.ts',
+      'api/ticketsAnswers.ts',
+      'claim/ClaimPage.tsx',
+      'claim/useClaim.ts',
+    ]
     expect(loaded.filter((file) => lazy.includes(file))).toEqual([])
   })
 
