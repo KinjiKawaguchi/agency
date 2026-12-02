@@ -34,6 +34,10 @@ pub struct OrgUnit {
     /// What the org intends for the team. Only a unit with `team` has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<TeamPlan>,
+    /// The most the unit is meant to spend in a week, in whole US dollars at API prices (agency#1510, capability
+    /// `unitBudgets`). A unit with a `plan` has none: its budget is its plan's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weekly_budget_usd: Option<u32>,
 }
 
 impl OrgUnit {
@@ -46,6 +50,7 @@ impl OrgUnit {
             head: None,
             team: None,
             plan: None,
+            weekly_budget_usd: None,
         }
     }
 
@@ -67,6 +72,14 @@ impl OrgUnit {
 
     pub fn with_plan(self, plan: Option<TeamPlan>) -> Self {
         Self { plan, ..self }
+    }
+
+    /// The same unit with `weekly_budget_usd` as its own weekly budget (`None` takes it away).
+    pub fn with_weekly_budget_usd(self, weekly_budget_usd: Option<u32>) -> Self {
+        Self {
+            weekly_budget_usd,
+            ..self
+        }
     }
 
     /// The same unit, run by no harness: no longer a team.
@@ -168,6 +181,13 @@ pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), Str
         }
         if unit.plan.is_some() && unit.team.is_none() {
             return Err(format!("unit {} has a plan and no team", unit.id));
+        }
+        // One unit never has two budgets: a team with a plan has the plan's.
+        if unit.plan.is_some() && unit.weekly_budget_usd.is_some() {
+            return Err(format!(
+                "unit {} has a plan and a weekly budget of its own: its budget is its plan's",
+                unit.id
+            ));
         }
         let mut depth = 1;
         let mut at = unit.parent.as_ref();
