@@ -48,7 +48,7 @@ impl RuntimeRequest {
 }
 
 /// The operation and its input. `describe`, `view`, and `decide` are required; `tokenUsage`, `activity`,
-/// `participantMetrics`, `tickets`, and `prioritize` are optional, and the node calls one only when `Describe::ops` lists it.
+/// `participantMetrics`, `tickets`, `prioritize`, and `createTicket` are optional, and the node calls one only when `Describe::ops` lists it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "op", rename_all = "camelCase")]
 #[ts(export)]
@@ -103,6 +103,9 @@ pub enum RuntimeCall {
         #[ts(optional)]
         by_participant: Option<String>,
     },
+    /// Answered with `TicketCreated`: makes one ticket on the board (`NewTicket`), at most one for the envelope's `id`.
+    /// A ticket is never made through `Decide`.
+    CreateTicket(crate::create_ticket::NewTicket),
     /// Answered with `Decided`: the runtime has stored the message and will put it into the agent's session before
     /// it expires, or report that it did not (`conversation`). It never means "read".
     Message(Box<crate::conversation::RuntimeMessage>),

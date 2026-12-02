@@ -1,11 +1,14 @@
 //! Decision envelopes. Signed with one of the decider's device keys; the team's node checks them before applying.
 use crate::clock;
 use crate::ids::{EnvelopeId, Id};
+use crate::org::is_hidden_char;
 use crate::prioritize::PriorityChoice;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub const MAX_TEXT: usize = 4000;
+/// The longest title of a ticket a `createTicket` makes (a ticket's `title` in `tickets` is at most this too).
+pub const MAX_TICKET_TITLE: usize = 200;
 /// How long after it was made an envelope is still accepted (long enough for a sleeping node to wake up and deliver it).
 pub const MAX_AGE_SECONDS: i64 = 7 * 24 * 60 * 60;
 /// How far ahead of the node's clock an envelope's time may be (clock skew).
@@ -27,6 +30,11 @@ pub enum EnvelopeKind {
     /// `PriorityChoice`). It answers no request: a view never offers it (`AnswerWith`), and it goes to the
     /// team's runtime through the `prioritize` op, never through `decide`.
     Prioritize,
+    /// Creates a ticket on the team's board (`target` is a `createWith` the runtime gave, `payload.text` the title,
+    /// `payload.choice` its priority, when it has one). It answers no request: a view never offers it
+    /// (`AnswerWith`), and it goes to the team's runtime through the `createTicket` op, never through `decide`.
+    #[serde(rename = "createTicket")]
+    CreateTicket,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -70,6 +78,7 @@ impl Envelope {
         }
         match self.kind {
             EnvelopeKind::Prioritize => self.validate_priority()?,
+            EnvelopeKind::CreateTicket => self.validate_create_ticket()?,
             EnvelopeKind::Answer | EnvelopeKind::Judge => self.validate_answer()?,
         }
         clock::parse(&self.at)
@@ -104,6 +113,34 @@ impl Envelope {
             return Err("malformed priority".into());
         }
         Ok(())
+    }
+
+    /// The payload of a `createTicket`: the title as the text, once trimmed 1 to 200 characters with no line break
+    /// and no character `is_hidden_char` names, and, as the choice, none or one of the five priorities (`none` is
+    /// no choice here: a new ticket has no priority to clear).
+    fn validate_create_ticket(&self) -> Result<(), String> {
+        let title = self.payload.text.trim();
+        if title.is_empty()
+            || title.chars().count() > MAX_TICKET_TITLE
+            || title.chars().any(is_hidden_char)
+        {
+            return Err("malformed title".into());
+        }
+        if let Some(choice) = self.payload.choice.as_deref() {
+            if !choice.is_empty() && self.ticket_priority().is_none() {
+                return Err("malformed priority".into());
+            }
+        }
+        Ok(())
+    }
+
+    /// The priority a `createTicket` gives its ticket, or `None` when it gives none (or when this is another kind).
+    pub fn ticket_priority(&self) -> Option<crate::tickets::Priority> {
+        self.payload
+            .choice
+            .as_deref()
+            .and_then(PriorityChoice::parse)
+            .and_then(PriorityChoice::priority)
     }
 
     /// Whether it is older than it can be accepted: more than 7 days old. One that is too far ahead is not expired

@@ -40,6 +40,13 @@ pub struct MemoryRuntimeState {
     pub prioritized: Vec<(String, PriorityChoice, Id)>,
     /// Whether it answers 404 to `prioritize`, like a runtime that does not list the op.
     pub unprioritizable: bool,
+    /// The tickets it made, in order, each with the ref it gave: one for each envelope id, as the runtime promises.
+    pub created: Vec<(agency_proto::create_ticket::NewTicket, String)>,
+    /// How many `createTicket` calls it still answers 503 to after it made the ticket, like a runtime whose
+    /// answer was lost; the same id again gives the same ref and makes nothing.
+    pub create_answers_lost: u32,
+    /// Whether it answers 404 to `createTicket`, like a runtime that does not list the op.
+    pub cannot_create: bool,
     /// The participant metrics it reports, with `days` set to the range asked for, and its own time zone as
     /// it is; `None` answers 404 like a runtime without `participantMetrics`. The ranges and time zones
     /// asked for are in `participant_asks`.
@@ -333,6 +340,36 @@ impl TeamRuntime for MemoryRuntime {
         Ok(())
     }
 
+    async fn create_ticket(
+        &self,
+        _team: &HostedTeam,
+        ticket: agency_proto::create_ticket::NewTicket,
+    ) -> Result<agency_proto::create_ticket::TicketCreated, RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        if state.cannot_create {
+            return Err(RuntimeError {
+                status: 404,
+                message: "the team runtime does not take new tickets".into(),
+            });
+        }
+        let reference = match state.created.iter().find(|(made, _)| made.id == ticket.id) {
+            Some((_, reference)) => reference.clone(),
+            None => {
+                let reference = format!("app#{}", 100 + state.created.len());
+                state.created.push((ticket, reference.clone()));
+                reference
+            }
+        };
+        if state.create_answers_lost > 0 {
+            state.create_answers_lost -= 1;
+            return Err(RuntimeError {
+                status: 503,
+                message: "the answer was lost".into(),
+            });
+        }
+        Ok(agency_proto::create_ticket::TicketCreated { reference })
+    }
+
     async fn ask(&self, _team: &HostedTeam, from: &str, ask: Ask) -> Result<Asked, RuntimeError> {
         let mut state = self.0.lock().map_err(|_| poisoned())?;
         state.agent_calls.push((ASK_OP.into(), from.into()));
@@ -522,10 +559,10 @@ impl TeamRuntime for MemoryRuntime {
         let waiting = match decision.kind {
             EnvelopeKind::Answer => &mut state.requests,
             EnvelopeKind::Judge => &mut state.pending,
-            EnvelopeKind::Prioritize => {
+            EnvelopeKind::Prioritize | EnvelopeKind::CreateTicket => {
                 return Err(RuntimeError {
                     status: 400,
-                    message: "a priority is not a decision of `decide`".into(),
+                    message: "a priority or a new ticket is not a decision of `decide`".into(),
                 })
             }
         };

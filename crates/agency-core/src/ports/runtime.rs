@@ -3,6 +3,7 @@ use crate::config::HostedTeam;
 use crate::error::Result;
 use agency_proto::activity::Activity;
 use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask, Asked, TalkReplied};
+use agency_proto::create_ticket::{NewTicket, TicketCreated};
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::RuntimeError;
@@ -85,6 +86,21 @@ pub trait TeamRuntime: Send + Sync {
         Err(RuntimeError {
             status: 404,
             message: "the team runtime does not take priorities".into(),
+        })
+    }
+
+    /// Makes one ticket on the team's board, as `ticket.by` (the team's owner), and gives its item reference. The
+    /// runtime makes at most one ticket for `ticket.id`: a call again with the same id gives the same reference
+    /// and makes nothing. A runtime that does not take new tickets answers 404, which is what a runtime that does
+    /// not implement this answers.
+    async fn create_ticket(
+        &self,
+        _team: &HostedTeam,
+        _ticket: NewTicket,
+    ) -> Result<TicketCreated, RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime does not take new tickets".into(),
         })
     }
 
