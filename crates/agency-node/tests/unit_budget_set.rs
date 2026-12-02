@@ -134,8 +134,8 @@ async fn a_unit_with_a_plan_has_its_plan_s_budget_and_none_of_its_own() {
     .unwrap_err();
     assert_eq!(refused.kind, ErrorKind::BadRequest);
     assert!(
-        refused.message.contains("app") && refused.message.contains("plan"),
-        "{}",
+        refused.message.contains("app") && refused.message.contains("team-plan"),
+        "names the unit and where its budget is set: {}",
         refused.message
     );
     assert_eq!(version(&alice), before);

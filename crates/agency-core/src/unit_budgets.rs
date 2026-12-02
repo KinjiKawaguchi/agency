@@ -190,6 +190,7 @@ mod tests {
                 .with_team("https://two.example.com")
                 .with_plan(Some(plan(50))),
             OrgUnit::new(id("ops"), "Ops").with_parent(Some(id("product"))),
+            OrgUnit::new(id("ops-a"), "Ops A").with_parent(Some(id("ops"))),
         ])
     }
 
@@ -272,6 +273,11 @@ mod tests {
             row(&answer, "ios").given_usd,
             None,
             "nothing below it has a budget"
+        );
+        assert_eq!(
+            row(&answer, "ops").given_usd,
+            None,
+            "a unit below it with no budget gives nothing"
         );
         assert!(answer.units.iter().all(|one| !one.exceeded), "{answer:?}");
     }
@@ -426,5 +432,21 @@ mod tests {
         let answer = unit_budgets(&org, week(), at(), &spends(&[]));
         assert_eq!(row(&answer, "product").given_usd, Some(2 * u64::from(big)));
         assert!(row(&answer, "product").exceeded);
+    }
+
+    #[test]
+    fn a_split_equal_to_the_budget_is_not_an_excess() {
+        let org = org().with_units(vec![
+            OrgUnit::new(id("product"), "Product").with_weekly_budget_usd(Some(300)),
+            OrgUnit::new(id("a"), "A")
+                .with_parent(Some(id("product")))
+                .with_weekly_budget_usd(Some(100)),
+            OrgUnit::new(id("b"), "B")
+                .with_parent(Some(id("product")))
+                .with_weekly_budget_usd(Some(200)),
+        ]);
+        let answer = unit_budgets(&org, week(), at(), &spends(&[]));
+        assert_eq!(row(&answer, "product").given_usd, Some(300));
+        assert!(!row(&answer, "product").exceeded, "300 given of 300");
     }
 }
