@@ -95,7 +95,7 @@ describe('a new task', () => {
     const user = userEvent.setup()
     show(oneTeam, 'top', answer, 'en', [], { createTicket: true })
     const sheet = within(await open(user))
-    const make = sheet.getByRole('button', { name: 'Make it' })
+    const make = sheet.getByRole('button', { name: 'Create' })
     expect(make).toBeDisabled()
     await user.type(sheet.getByLabelText('Title'), '  Fix it  ')
     expect(sheet.getByText('6 / 200')).toBeInTheDocument()
@@ -128,7 +128,7 @@ describe('a new task', () => {
     const sheet = within(await open(user))
     await user.type(sheet.getByLabelText('Title'), '  Fix the sign-in link ')
     await user.selectOptions(sheet.getByLabelText('Priority'), 'high')
-    await user.click(sheet.getByRole('button', { name: 'Make it' }))
+    await user.click(sheet.getByRole('button', { name: 'Create' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
     expect(node.envelopes()[0]?.body).toMatchObject({ kind: 'createTicket', org: 'acme', team: 'app', target: 'app', payload: { text: 'Fix the sign-in link', choice: 'high' } })
@@ -142,7 +142,7 @@ describe('a new task', () => {
     const sheet = within(await open(user))
     await user.type(sheet.getByLabelText('Title'), 'Write the changelog')
     await user.selectOptions(sheet.getByLabelText('Priority'), 'low')
-    await user.click(sheet.getByRole('button', { name: 'Make it' }))
+    await user.click(sheet.getByRole('button', { name: 'Create' }))
     const row = (await screen.findByText('Write the changelog')).closest('button') as HTMLElement
     expect(within(row).getByText(/^new-[0-9a-f]{6}$/)).toBeInTheDocument()
     expect(within(row).getByRole('img', { name: 'Priority Low' })).toBeInTheDocument()
@@ -154,7 +154,7 @@ describe('a new task', () => {
   const makeOne = async (user: ReturnType<typeof userEvent.setup>, title: string) => {
     const sheet = within(await open(user))
     await user.type(sheet.getByLabelText('Title'), title)
-    await user.click(sheet.getByRole('button', { name: 'Make it' }))
+    await user.click(sheet.getByRole('button', { name: 'Create' }))
   }
 
   it('keeps the provisional row after the node has taken the decision, while the node has it queued for the team’s node and the answer does not hold the task', async () => {
@@ -236,7 +236,7 @@ describe('a new task', () => {
     const sheet = within(await open(user))
     await user.type(sheet.getByLabelText('Title'), 'Write the changelog')
     await user.selectOptions(sheet.getByLabelText('Project'), 'Sign in with a passkey')
-    await user.click(sheet.getByRole('button', { name: 'Make it' }))
+    await user.click(sheet.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
     expect(node.envelopes()[0]?.body).toMatchObject({ target: 'app#10', payload: { text: 'Write the changelog' } })
     expect('choice' in (node.envelopes()[0]?.body.payload ?? {})).toBe(false)
@@ -263,7 +263,7 @@ describe('a new task', () => {
     await user.selectOptions(sheet.getByLabelText('Team'), 'site')
     expect(within(sheet.getByLabelText('Project')).getAllByRole('option').map((one) => one.textContent)).toEqual(['No project'])
     await user.type(sheet.getByLabelText('Title'), 'A web task')
-    await user.click(sheet.getByRole('button', { name: 'Make it' }))
+    await user.click(sheet.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
     expect(node.envelopes()[0]?.body).toMatchObject({ team: 'site', target: 'site' })
   })
@@ -278,7 +278,7 @@ describe('a new task', () => {
     await user.selectOptions(sheet.getByLabelText('Project'), 'Sign in with a passkey')
     await user.selectOptions(sheet.getByLabelText('Team'), 'site')
     await user.type(sheet.getByLabelText('Title'), 'A site task')
-    await user.click(sheet.getByRole('button', { name: 'Make it' }))
+    await user.click(sheet.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
     expect(node.envelopes()[0]?.body).toMatchObject({ team: 'site', target: 'site' })
   })

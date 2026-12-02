@@ -96,6 +96,8 @@ describe('a new ticket kept in the browser', () => {
     expect(tray.getByText('Fix the sign-in link')).toBeInTheDocument()
     expect(await tray.findByRole('button', { name: /^Discard/ })).toBeInTheDocument()
     expect(tray.queryByRole('button', { name: /^Send again/ })).toBeNull()
+    // A new task has no request that goes back to the pile when it is discarded.
+    expect(tray.queryByText(/goes back to the pile|back to the pile/i)).toBeNull()
   })
 
   it('tells the refusals in Japanese with AgencyWeb2’s sentences', async () => {

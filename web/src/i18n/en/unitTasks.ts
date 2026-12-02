@@ -82,7 +82,7 @@ export const unitTasks = {
     noProject: 'No project',
     priority: 'Priority',
     noPriority: 'None',
-    create: 'Make it',
+    create: 'Create',
     cancel: 'Cancel',
     provisionalRef: (id: string) => `new-${id}`,
   },
