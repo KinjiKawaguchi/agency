@@ -25,7 +25,7 @@ class DecisionRetentionTest {
     private val dispatcher = StandardTestDispatcher()
     private val fixture = OutboxFixture()
     private val directory get() = File(temporary.root, "decisions")
-    private val file get() = File(directory, fixture.scope.alias + ".json")
+    private val file get() = File(directory, outboxFileName(fixture.scope))
     private val store get() = FileDecisionStore(directory, clock = fixture.clock, syncDirectory = {})
     private val keys = FakeKeys().apply { existing = PairingIdentity(fixture.publicKey, "local-id", "pairing-code") }
     private val node = FakeNode().apply {
@@ -162,7 +162,7 @@ class DecisionRetentionTest {
     @Test fun removalPreservesOtherScopesAndWorksEvenWhenTheOldFileIsCorrupt() {
         val other = fixture.scope.copy(account = "bob")
         store.write(other, listOf(fixture.kept.copy(account = "bob")))
-        val otherFile = File(directory, other.alias + ".json")
+        val otherFile = File(directory, outboxFileName(other))
         val contents = otherFile.readText()
         file.writeText("invalid JSON")
         store.remove(fixture.scope)

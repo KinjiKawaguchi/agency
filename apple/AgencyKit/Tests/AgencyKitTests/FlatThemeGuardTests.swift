@@ -107,6 +107,11 @@ struct FlatThemeGuardTests {
         }
         let tabs = Self.source("AgencyKit/Sources/AgencyUI/UnderlineTabs.swift")
         #expect(tabs.contains("Color.primary.frame(height: Theme.underline)") && tabs.contains("Theme.hairline.frame(height: 1)"), "the underline, and the hairline under all")
+        #expect(tabs.contains("ViewThatFits(in: .horizontal)") && tabs.contains("ScrollView(.horizontal, showsIndicators: false)"), "tabs that do not fit in equal shares scroll")
+        #expect(tabs.contains("proxy.scrollTo(selection, anchor: .center)") && tabs.contains("proxy.scrollTo(shown, anchor: .center)"), "and the shown tab is kept in view")
+        #expect(tabs.contains("Text(title(item)).font(.subheadline.weight(.bold)).lineLimit(1).hidden()"), "a tab keeps the room of its word in bold, so that choosing one moves none")
+        #expect(tabs.contains("ForEach(items, id: \\.self) { other in Text(title(other)).font(.subheadline.weight(.bold)).lineLimit(1).hidden() }"), "and in equal shares the room of the widest word, so that a row that is too narrow for it scrolls")
+        #expect(!tabs.contains("minimumScaleFactor"), "a word is never shrunk to fit: the row scrolls instead")
         #expect(tabs.contains("accessibilityElement(children: .contain).accessibilityLabel(label)"), "the group of tabs has a name")
         #expect(!tabs.contains("Capsule(") && !tabs.contains("RoundedRectangle") && !tabs.contains(".background("), "no pill, tray or fill behind a tab")
     }

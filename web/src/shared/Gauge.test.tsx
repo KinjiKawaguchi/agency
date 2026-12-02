@@ -36,3 +36,30 @@ describe('a gauge', () => {
     expect(screen.getByRole('meter').querySelector('.limit')).toBeNull()
   })
 })
+
+describe('budget and subscription gauges', () => {
+  it('fills only the used portion beyond the limit with caution, on the same scale', () => {
+    gauge({ value: 90, end: 100, limit: { at: 80, label: 'Threshold', caution: true } })
+    expect(screen.getByRole('meter').querySelector('.gauge-caution')).toHaveStyle({ left: '80%', width: '10%' })
+    expect(screen.getByText('Threshold')).toHaveAttribute('data-align', 'right')
+    expect(screen.getByText('Threshold')).toHaveAttribute('data-caution', 'true')
+  })
+  it.each([[20, 'left'], [50, 'center'], [80, 'right']])('aligns a label at %s percent toward its available space', (at, align) => {
+    gauge({ value: 10, end: 100, limit: { at: Number(at), label: 'Limit', caution: true } })
+    expect(screen.getByText('Limit')).toHaveAttribute('data-align', align)
+    expect(screen.getByRole('meter').querySelector('.gauge-caution')).toBeNull()
+  })
+  it('keeps ordinary limits neutral and shows an over-budget frame at the amount spent', () => {
+    gauge({ value: 120, end: 120, limit: { at: 60, label: 'Budget', caution: true } })
+    expect(screen.getByRole('meter').querySelector('.gauge-caution')).toHaveStyle({ left: '50%', width: '50%' })
+  })
+})
+
+// The label keeps the actual overage; a meter's numeric value must stay inside its frame.
+it('keeps meter values within their range for overspend and zero totals', () => {
+  gauge({ value: 120, end: 100 })
+  expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '100')
+  gauge({ value: 0, end: 0 })
+  expect(screen.getAllByRole('meter')[1]).toHaveAttribute('aria-valuemax', '1')
+  expect(screen.getAllByRole('meter')[1]).toHaveAttribute('aria-valuenow', '0')
+})
