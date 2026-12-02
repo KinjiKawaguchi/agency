@@ -74,6 +74,13 @@ class MockRenderingTest {
     private val arguments = InstrumentationRegistry.getArguments()
 
     @Test fun drawsStaticHtmlInsideTheAuthorFrame() {
+        // Android uses ICU for regex, unlike the JVM tests' formatter runtime.
+        for ((locale, expected) in listOf("en" to "Alex’s mock", "ja" to "Alex のモック")) {
+            val words = InboxWords.forLanguage(locale)
+            assertEquals(expected, words.text("explanation.mockBy", "author" to "Alex"))
+            assertEquals(expected.replace("Alex", "{other}"), words.text("explanation.mockBy", "author" to "{other}"))
+            assertEquals(expected.replace("Alex", "{author}"), words.text("explanation.mockBy"))
+        }
         val intent = Intent(instrumentation.targetContext, MockTestActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("dark", arguments.getString("dark") == "true")
         val activity = instrumentation.startActivitySync(intent) as MockTestActivity
