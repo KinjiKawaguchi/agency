@@ -3,7 +3,7 @@
 //! way `agency mcp` does, so the node's own numbers are what is printed.
 use agency_adapters::files::DataDir;
 use agency_core::ports::ConfigStore;
-use agency_node::mcp::{LoopbackNode, NodeCalls};
+use agency_node::mcp::{LoopbackNode, NodeCalls, REVIEW_TIMEOUT};
 use agency_node::progress_table::render;
 use agency_proto::org::printable;
 use agency_proto::progress::OrgProgress;
@@ -31,7 +31,7 @@ pub async fn run(data: &DataDir, args: Progress) -> Result<()> {
         "this node refuses local clients (localClients is false), so this machine cannot read its progress"
     );
     let base = crate::mcp_cli::loopback_base(&config.listen)?;
-    let node = LoopbackNode::new(base.clone()).map_err(anyhow::Error::msg)?;
+    let node = LoopbackNode::waiting(base, REVIEW_TIMEOUT).map_err(anyhow::Error::msg)?;
     let query = args
         .days
         .map_or_else(String::new, |days| format!("?days={days}"));
@@ -39,7 +39,7 @@ pub async fn run(data: &DataDir, args: Progress) -> Result<()> {
     let answer = node
         .get(&format!("/api/orgs/{org}/progress{query}"))
         .await
-        .map_err(|reason| anyhow::anyhow!("the node is not running at {base}: {reason}"))?;
+        .map_err(anyhow::Error::msg)?;
     if answer.status != 200 {
         let why = answer.body["error"].as_str().unwrap_or("no reason given");
         bail!("the node refused ({}): {}", answer.status, printable(why));

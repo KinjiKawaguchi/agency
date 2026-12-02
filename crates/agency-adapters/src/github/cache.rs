@@ -13,6 +13,7 @@
 //! What is kept covers the questions whose period starts at or after its own start, since the facts of an earlier
 //! start hold every pull request a later one asks for (the numbers only count what merged in their period).
 //! Nothing is written to disk, and a failed read is never kept.
+use super::memo::Memo;
 use agency_core::config::DeliverySite;
 use agency_core::delivery::DeliveryFacts;
 use agency_core::ports::{Behind, DeliveryError, DeliverySource, RepoFacts, STILL_BEING_READ};
@@ -57,6 +58,9 @@ struct Shared<D> {
     fresh_for: Duration,
     stale_for: Duration,
     slots: Mutex<HashMap<Key, Arc<Slot>>>,
+    /// What a review of progress reads besides the pull requests, by what it asked.
+    repo_facts: Memo<RepoFacts>,
+    behind: Memo<Behind>,
 }
 
 pub struct CachedDelivery<D> {
@@ -73,6 +77,8 @@ impl<D> CachedDelivery<D> {
                 fresh_for,
                 stale_for,
                 slots: Mutex::default(),
+                repo_facts: Memo::new(fresh_for, stale_for),
+                behind: Memo::new(fresh_for, stale_for),
             }),
         }
     }
@@ -182,21 +188,75 @@ impl<D: DeliverySource + 'static> DeliverySource for CachedDelivery<D> {
             .await
     }
 
-    /// Not kept: the issues, requests and releases of a review of progress are read when it asks.
     async fn repo_facts(
         &self,
         site: &DeliverySite,
         since: OffsetDateTime,
         request_label: &str,
     ) -> Result<RepoFacts, DeliveryError> {
-        self.shared
-            .source
-            .repo_facts(site, since, request_label)
+        self.repo_facts_within(site, since, request_label, Duration::from_secs(3600))
             .await
     }
 
+    /// Kept for each repository, period and label, as the pull requests are: served at once while a read replaces it,
+    /// and a question that finds nothing kept waits for the read at most `wait`.
+    async fn repo_facts_within(
+        &self,
+        site: &DeliverySite,
+        since: OffsetDateTime,
+        request_label: &str,
+        wait: Duration,
+    ) -> Result<RepoFacts, DeliveryError> {
+        let key = format!(
+            "{:?}|{}|{}|{request_label}",
+            site.host,
+            site.repos
+                .first()
+                .map(|repo| repo.to_ascii_lowercase())
+                .unwrap_or_default(),
+            since.unix_timestamp()
+        );
+        let (shared, site, label) = (self.shared.clone(), site.clone(), request_label.to_owned());
+        let kept = self
+            .shared
+            .repo_facts
+            .get(&key, wait, move || {
+                let (shared, site, label) = (shared.clone(), site.clone(), label.clone());
+                async move { shared.source.repo_facts(&site, since, &label).await }
+            })
+            .await?;
+        Ok((*kept).clone())
+    }
+
     async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {
-        self.shared.source.behind(site, tag).await
+        self.behind_within(site, tag, Duration::from_secs(3600))
+            .await
+    }
+
+    async fn behind_within(
+        &self,
+        site: &DeliverySite,
+        tag: &str,
+        wait: Duration,
+    ) -> Result<Behind, DeliveryError> {
+        let key = format!(
+            "{:?}|{}|{tag}",
+            site.host,
+            site.repos
+                .first()
+                .map(|repo| repo.to_ascii_lowercase())
+                .unwrap_or_default()
+        );
+        let (shared, site, tag) = (self.shared.clone(), site.clone(), tag.to_owned());
+        let kept = self
+            .shared
+            .behind
+            .get(&key, wait, move || {
+                let (shared, site, tag) = (shared.clone(), site.clone(), tag.clone());
+                async move { shared.source.behind(&site, &tag).await }
+            })
+            .await?;
+        Ok(*kept)
     }
 
     async fn facts_within(
@@ -538,6 +598,148 @@ mod tests {
         assert!(
             both.age.unwrap() >= app.age.unwrap() + Duration::from_millis(30),
             "app was read first, and the answer is as old as it"
+        );
+    }
+
+    fn with_repo(memory: &MemoryDelivery, repo: &str) {
+        memory.0.lock().unwrap().repos.insert(
+            repo.to_owned(),
+            Ok(RepoFacts {
+                issues_closed: 5,
+                requests_closed: 2,
+                ..RepoFacts::default()
+            }),
+        );
+    }
+
+    fn reads(memory: &MemoryDelivery) -> usize {
+        memory.0.lock().unwrap().labels_asked.len()
+    }
+
+    #[tokio::test]
+    async fn the_issues_and_requests_of_a_repository_are_kept_for_each_period_and_label() {
+        let (delivery, memory) = cached(minute(), minute(), Duration::ZERO);
+        with_repo(&memory, "acme/app");
+        let repos = source(None, &["acme/app"]);
+        let since = at("2026-11-10T00:00:00Z");
+        for _ in 0..3 {
+            let facts = delivery
+                .repo_facts(&repos, since, "owner-request")
+                .await
+                .unwrap();
+            assert_eq!((facts.issues_closed, facts.requests_closed), (5, 2));
+        }
+        assert_eq!(reads(&memory), 1, "read once, and served from memory twice");
+        delivery
+            .repo_facts(&source(None, &["ACME/App"]), since, "owner-request")
+            .await
+            .unwrap();
+        assert_eq!(reads(&memory), 1, "a repository's name ignores case");
+        delivery
+            .repo_facts(&repos, at("2026-11-11T00:00:00Z"), "owner-request")
+            .await
+            .unwrap();
+        delivery.repo_facts(&repos, since, "ask").await.unwrap();
+        assert_eq!(
+            reads(&memory),
+            3,
+            "another period and another label are other questions"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_question_that_finds_nothing_kept_waits_only_as_long_as_it_is_given_and_the_read_goes_on(
+    ) {
+        let (delivery, memory) = cached(minute(), minute(), Duration::from_millis(200));
+        with_repo(&memory, "acme/app");
+        let repos = source(None, &["acme/app"]);
+        let since = at("2026-11-10T00:00:00Z");
+        let started = Instant::now();
+        let first = delivery
+            .repo_facts_within(&repos, since, "owner-request", Duration::from_millis(20))
+            .await;
+        assert_eq!(first.unwrap_err().0, STILL_BEING_READ);
+        assert!(
+            started.elapsed() < Duration::from_millis(150),
+            "it did not wait for the read"
+        );
+        let again = delivery
+            .repo_facts_within(&repos, since, "owner-request", Duration::from_millis(20))
+            .await;
+        assert_eq!(
+            again.unwrap_err().0,
+            STILL_BEING_READ,
+            "the same read, still under way"
+        );
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let later = delivery
+            .repo_facts_within(&repos, since, "owner-request", Duration::from_millis(20))
+            .await
+            .unwrap();
+        assert_eq!(
+            later.issues_closed, 5,
+            "what the read brought, which no question waited for"
+        );
+        assert_eq!(reads(&memory), 1, "one read for all three questions");
+    }
+
+    #[tokio::test]
+    async fn what_is_old_is_served_at_once_while_a_read_replaces_it() {
+        let (delivery, memory) = cached(Duration::from_millis(10), minute(), Duration::ZERO);
+        with_repo(&memory, "acme/app");
+        let repos = source(None, &["acme/app"]);
+        let since = at("2026-11-10T00:00:00Z");
+        delivery
+            .repo_facts(&repos, since, "owner-request")
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        memory.0.lock().unwrap().delay = Duration::from_millis(200);
+        let started = Instant::now();
+        let old = delivery
+            .repo_facts_within(&repos, since, "owner-request", Duration::from_millis(20))
+            .await
+            .unwrap();
+        assert_eq!(old.issues_closed, 5);
+        assert!(
+            started.elapsed() < Duration::from_millis(100),
+            "served at once"
+        );
+        tokio::time::sleep(Duration::from_millis(350)).await;
+        assert_eq!(reads(&memory), 2, "and read again in the background");
+    }
+
+    #[tokio::test]
+    async fn a_failed_read_is_not_kept_and_a_distance_from_a_tag_is_kept_like_the_rest() {
+        let (delivery, memory) = cached(minute(), minute(), Duration::ZERO);
+        let repos = source(None, &["acme/app"]);
+        let since = at("2026-11-10T00:00:00Z");
+        let failed = delivery.repo_facts(&repos, since, "owner-request").await;
+        assert_eq!(failed.unwrap_err().0, "GitHub did not answer the request");
+        with_repo(&memory, "acme/app");
+        delivery
+            .repo_facts(&repos, since, "owner-request")
+            .await
+            .unwrap();
+        assert_eq!(reads(&memory), 2, "the failure was not kept");
+
+        memory.0.lock().unwrap().behind.insert(
+            "v0.7.0".into(),
+            Ok(Behind {
+                commits: 12,
+                feat_commits: Some(4),
+            }),
+        );
+        for _ in 0..3 {
+            let behind = delivery.behind(&repos, "v0.7.0").await.unwrap();
+            assert_eq!(behind.commits, 12);
+        }
+        delivery.behind(&repos, "v0.6.0").await.unwrap_err();
+        let tags = memory.0.lock().unwrap().behind_asked.clone();
+        assert_eq!(
+            tags,
+            ["v0.7.0", "v0.6.0"],
+            "one read for a tag, and another for another"
         );
     }
 }

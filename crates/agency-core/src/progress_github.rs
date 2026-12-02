@@ -26,6 +26,10 @@ fn stamp(at: agency_proto::clock::OffsetDateTime) -> Option<Timestamp> {
     Timestamp::parse(&clock::format(at)).ok()
 }
 
+/// How long a read of GitHub is waited for when nothing is kept of it: the review answers at once from what is kept,
+/// and what is still being read is named, so that it never blocks on GitHub (the read goes on for the next one).
+pub const READ_WAIT: std::time::Duration = std::time::Duration::from_secs(8);
+
 /// What one repository gave: its numbers, its open requests and its releases, to be added up.
 struct Read {
     row: RepositoryProgress,
@@ -50,11 +54,6 @@ fn read_of(
             kind => count(&mut counts, kind),
         }
     }
-    let closed: Vec<_> = facts
-        .closed_issues
-        .iter()
-        .filter(|one| period.contains(one.closed_at))
-        .collect();
     let oldest = facts
         .open_requests
         .iter()
@@ -76,8 +75,8 @@ fn read_of(
             repo: repo.to_owned(),
             merged: counts,
             reverts,
-            issues_closed: closed.len() as u32,
-            owner_requests_closed: closed.iter().filter(|one| one.is_request).count() as u32,
+            issues_closed: facts.issues_closed,
+            owner_requests_closed: facts.requests_closed,
             owner_requests_open: facts.open_requests.len() as u32,
             releases: releases.len() as u32,
         },
@@ -103,14 +102,13 @@ async fn read_site(
     label: &str,
 ) -> Result<Read, String> {
     let repo = repo_of(site);
-    let facts = delivery
-        .repo_facts(site, period.start(), label)
-        .await
-        .map_err(|error| error.0)?;
-    let pulls = delivery
-        .facts(site, period.start())
-        .await
-        .map_err(|error| error.0)?;
+    let (facts, pulls) = futures_util::future::join(
+        delivery.repo_facts_within(site, period.start(), label, READ_WAIT),
+        delivery.facts_within(site, period.start(), READ_WAIT),
+    )
+    .await;
+    let facts = facts.map_err(|error| error.0)?;
+    let pulls = pulls.map_err(|error| error.0)?;
     let merged: Vec<_> = pulls
         .pull_requests
         .iter()
@@ -145,18 +143,24 @@ async fn node_lags(
     site: &DeliverySite,
 ) -> Vec<NodeRelease> {
     let nodes = releases_of_nodes(node, org);
-    let mut by_release: BTreeMap<String, Result<(u32, Option<u32>), String>> = BTreeMap::new();
-    for release in nodes.iter().filter_map(|(_, _, release)| release.clone()) {
-        if by_release.contains_key(&release) {
-            continue;
-        }
+    // One comparison for each release, all together.
+    let releases: std::collections::BTreeSet<String> = nodes
+        .iter()
+        .filter_map(|(_, _, release)| release.clone())
+        .collect();
+    let reads = releases.into_iter().map(|release| async move {
         let behind = delivery
-            .behind(site, &format!("v{release}"))
+            .behind_within(site, &format!("v{release}"), READ_WAIT)
             .await
             .map(|one| (one.commits, one.feat_commits))
             .map_err(|error| error.0);
-        by_release.insert(release, behind);
-    }
+        (release, behind)
+    });
+    let by_release: BTreeMap<String, Result<(u32, Option<u32>), String>> =
+        futures_util::future::join_all(reads)
+            .await
+            .into_iter()
+            .collect();
     nodes
         .into_iter()
         .map(|(origin, label, release)| {
@@ -206,12 +210,31 @@ pub async fn github_progress(node: &Node, org: &Id, period: &Period) -> Option<G
         }
     }
     let progress = read_github(node, org, period).await;
-    node.keep_progress_github(KeptGithub {
-        at: now,
-        made_for,
-        progress: progress.clone(),
-    });
+    // An answer that names what is still being read is not given again for ten minutes: the next question asks the
+    // source again, which has had the time to finish that read.
+    if !progress.as_ref().is_some_and(is_still_being_read) {
+        node.keep_progress_github(KeptGithub {
+            at: now,
+            made_for,
+            progress: progress.clone(),
+        });
+    }
     progress
+}
+
+/// Whether the answer leaves out something because a read of GitHub is not finished.
+fn is_still_being_read(progress: &GithubProgress) -> bool {
+    progress
+        .unavailable
+        .iter()
+        .map(|one| one.reason.as_str())
+        .chain(
+            progress
+                .nodes
+                .iter()
+                .filter_map(|one| one.reason.as_deref()),
+        )
+        .any(|reason| reason == crate::ports::STILL_BEING_READ)
 }
 
 async fn read_github(node: &Node, org: &Id, period: &Period) -> Option<GithubProgress> {
@@ -225,7 +248,15 @@ async fn read_github(node: &Node, org: &Id, period: &Period) -> Option<GithubPro
     let reads = sites
         .iter()
         .map(|site| read_site(delivery, site, period, &label));
-    let answers = futures_util::future::join_all(reads).await;
+    let release_site = config.progress.release_site(&config);
+    let lags = async {
+        match &release_site {
+            Some(site) => node_lags(node, org, delivery, site).await,
+            None => vec![],
+        }
+    };
+    let (answers, nodes) =
+        futures_util::future::join(futures_util::future::join_all(reads), lags).await;
     let mut progress = GithubProgress {
         issues_closed: 0,
         owner_requests_closed: 0,
@@ -264,8 +295,6 @@ async fn read_github(node: &Node, org: &Id, period: &Period) -> Option<GithubPro
         .releases
         .sort_by(|a, b| a.published_at.as_str().cmp(b.published_at.as_str()));
     progress.oldest_owner_request = oldest;
-    if let Some(site) = config.progress.release_site(&config) {
-        progress.nodes = node_lags(node, org, delivery, &site).await;
-    }
+    progress.nodes = nodes;
     Some(progress)
 }

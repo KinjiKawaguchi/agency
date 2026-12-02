@@ -20,8 +20,17 @@ pub const DEFAULT_DAYS: u32 = 7;
 
 /// The progress of `org` over the last `days` days (default 7, at most 90), for its owner.
 pub async fn org_progress(node: &Node, org: &Id, days: Option<u32>) -> Result<OrgProgress> {
-    let evaluation = org_evaluation(node, org, Some(days.unwrap_or(DEFAULT_DAYS))).await?;
-    let funding = funding_overview(node).await;
+    let days = crate::usage::check_days(days.unwrap_or(DEFAULT_DAYS))?;
+    let period = Period::new(node.now(), node.utc_offset(), days);
+    // Together: each waits on a different thing (the teams' nodes, the nodes' funding, GitHub), so that the review takes
+    // as long as the slowest and not the sum, and none of them blocks it for longer than it is allowed to wait.
+    let (evaluation, funding, github) = futures_util::future::join3(
+        org_evaluation(node, org, Some(days)),
+        funding_overview(node),
+        github_progress(node, org, &period),
+    )
+    .await;
+    let evaluation = evaluation?;
     let config = node.config();
     let thresholds = config
         .funding
@@ -35,8 +44,7 @@ pub async fn org_progress(node: &Node, org: &Id, days: Option<u32>) -> Result<Or
         })
         .collect();
     let mut progress = progress_of(&evaluation, funding, thresholds);
-    let period = Period::new(node.now(), node.utc_offset(), progress.days);
-    progress.github = github_progress(node, org, &period).await;
+    progress.github = github;
     Ok(progress)
 }
 

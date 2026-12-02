@@ -68,7 +68,7 @@ fn a_setting_that_cannot_be_used_is_named() {
     assert!(
         bad(ProgressConfig::new().with_host("https://git.acme.example")).contains("progress.host")
     );
-    for label in ["", "  ", "a,b", "a\nb", &"x".repeat(81)] {
+    for label in ["", "  ", "a,b", "a\nb", "a\"b", "a\\b", &"x".repeat(81)] {
         assert!(
             bad(ProgressConfig::new().with_owner_request_label(label))
                 .contains("progress.ownerRequestLabel"),

@@ -31,8 +31,10 @@ impl Gh for Scripted {
         if let Some(error) = self.fail_with {
             return Err(error);
         }
-        let answer = if joined.contains("state=closed") {
-            "2026-11-24T10:00:00Z\towner-request\tbug\n2026-11-23T10:00:00Z\n"
+        let answer = if joined.contains("search/issues") && joined.contains("label:") {
+            "3\n"
+        } else if joined.contains("search/issues") {
+            "7\n"
         } else if joined.contains("state=open") {
             "21\t2026-11-10T08:00:00Z\n22\t2026-11-12T08:00:00Z\n"
         } else if joined.contains("/releases") {
@@ -68,26 +70,47 @@ async fn reads_the_issues_the_open_requests_and_the_releases_of_one_repository()
         .repo_facts(&site("acme/app", None), since(), "owner-request")
         .await
         .unwrap();
-    assert_eq!(facts.closed_issues.len(), 1, "the 23rd is before the start");
-    assert!(facts.closed_issues[0].is_request);
+    assert_eq!((facts.issues_closed, facts.requests_closed), (7, 3));
     let open: Vec<u64> = facts.open_requests.iter().map(|one| one.number).collect();
     assert_eq!(open, [21, 22]);
     assert_eq!(facts.releases[0].tag, "v0.7.0");
 
     let calls = gh.calls();
-    assert_eq!(calls.len(), 3);
-    assert!(calls[0].contains("repos/acme/app/issues") && calls[0].contains("state=closed"));
-    assert!(
-        calls[0].contains("since=2026-11-24T00:00:00Z"),
-        "{}",
-        calls[0]
+    assert_eq!(
+        calls.len(),
+        4,
+        "the issues closed, the requests closed, the open requests, the releases"
+    );
+    let searches: Vec<&String> = calls
+        .iter()
+        .filter(|call| call.contains("search/issues"))
+        .collect();
+    assert_eq!(
+        searches.len(),
+        2,
+        "counted by the search, not listed page by page"
     );
     assert!(
-        calls[0].contains("select(.pull_request == null)"),
-        "a pull request is no issue"
+        searches
+            .iter()
+            .all(|call| call.contains("closed:>=2026-11-24T00:00:00Z")),
+        "{searches:?}"
     );
-    assert!(calls[1].contains("state=open") && calls[1].contains("labels=owner-request"));
-    assert!(calls[2].contains("repos/acme/app/releases"));
+    assert!(searches
+        .iter()
+        .any(|call| call.contains("label:\"owner-request\"")));
+    assert!(
+        calls.iter().all(|call| !call.contains("state=closed")),
+        "the list of every issue and pull request updated since is not read"
+    );
+    let open_call = calls
+        .iter()
+        .find(|call| call.contains("state=open"))
+        .unwrap();
+    assert!(open_call.contains("labels=owner-request"));
+    assert!(calls
+        .iter()
+        .any(|call| call.contains("repos/acme/app/releases")));
     assert!(calls.iter().all(|call| !call.contains("--hostname")));
 }
 
