@@ -84,13 +84,17 @@ function HeldRead({ org, chart, names }: { org: string; chart: OrgChart; names: 
           </ul>
         </div>
       ))}
-      {held.backlog.map(({ team, name, count: backlogCount }) => (
-        <p key={team} className="muted">
-          <Link className="person-held-link" to="/units/{-$unit}" params={{ unit: team }} search={{ org, tab: 'tasks', assignee: name }}>
-            {text.backlog(backlogCount, chart.units.find((unit) => unit.id === team)?.label ?? team)}
-          </Link>
-        </p>
-      ))}
+      {held.backlog.map(({ team, name, count: backlogCount }) => {
+        const backlog = text.backlog(backlogCount, chart.units.find((unit) => unit.id === team)?.label ?? team)
+        return (
+          <p key={team} className="muted">
+            <Link className="person-held-link" to="/units/{-$unit}" params={{ unit: team }} search={{ org, tab: 'tasks', assignee: name }}>
+              {backlog.link}
+            </Link>
+            {backlog.rest}
+          </p>
+        )
+      })}
       {unread.length === 0 ? null : <p className="muted">{text.unread(unread)}</p>}
     </>
   )

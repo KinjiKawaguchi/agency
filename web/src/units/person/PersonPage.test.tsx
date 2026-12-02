@@ -93,16 +93,18 @@ describe('the page of a person or an agent', () => {
       // The held tasks' code is loaded when the page needs it, which takes longer than a default wait in a full run.
       // The bar that stands in while the code loads is the same region, so the section is taken once what it holds is drawn.
       await screen.findByText('Sign in with a passkey', undefined, { timeout: 5000 })
-      const section = screen.getByRole('region', { name: 'Tasks held' })
+      const section = screen.getByRole('region', { name: 'Tasks they hold' })
       expect(within(section).getByText('Ask for a passkey on the sign-in page')).toBeInTheDocument()
       expect(within(section).getByText('Fix the date on the invoice page')).toBeInTheDocument()
       // The one done and the two in the backlog are not listed; the backlog is counted.
       expect(within(section).queryByText('Store the passkey’s public key')).not.toBeInTheDocument()
       expect(section.querySelector('.count')?.textContent?.trim()).toBe('2')
-      const backlog = within(section).getByRole('link', { name: '2 in the backlog of App.' })
+      const backlog = within(section).getByRole('link', { name: '2 in the backlog of App' })
       // The tasks tab of the team narrows to the name the team gives the agent, by the address.
       expect(backlog.getAttribute('href')).toContain('tab=tasks')
       expect(backlog.getAttribute('href')).toContain('assignee=lead')
+      // The full stop is outside the link, so that it is not underlined.
+      expect(backlog.parentElement?.textContent).toBe('2 in the backlog of App.')
     })
 
     it('says it in Japanese with the owner’s words', async () => {
@@ -116,7 +118,7 @@ describe('the page of a person or an agent', () => {
       openWith(ok(held), {})
       await screen.findByText('What they are doing now')
       await new Promise((resolve) => setTimeout(resolve, 300))
-      expect(screen.queryByRole('region', { name: 'Tasks held' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Tasks they hold' })).not.toBeInTheDocument()
       expect(screen.queryByText('No tasks in progress, waiting for release or next.')).not.toBeInTheDocument()
     })
 
@@ -129,7 +131,7 @@ describe('the page of a person or an agent', () => {
 
     it('says it could not read them when the tickets fail, with the way to try again', async () => {
       openWith(() => new Response(JSON.stringify({ error: 'The node is unavailable.' }), { status: 503, headers: { 'content-type': 'application/json' } }))
-      const section = (await screen.findByRole('region', { name: 'Tasks held' }, { timeout: 5000 })) as HTMLElement
+      const section = (await screen.findByRole('region', { name: 'Tasks they hold' }, { timeout: 5000 })) as HTMLElement
       expect(await within(section).findByRole('alert', undefined, { timeout: 5000 })).toBeInTheDocument()
       expect(within(section).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     })
@@ -177,7 +179,7 @@ describe('the page of a person or an agent', () => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
     const client = createApiClient((request) => (/\/teams\/[^/]+\/view$/.test(new URL(request.url, 'http://mock.local').pathname) ? new Promise<Response>(() => undefined) : node.handle(request)))
     renderApp({ path: '/units/app?person=app-lead', node, client, enrolled: true })
-    const section = await screen.findByRole('region', { name: 'Tasks held' })
+    const section = await screen.findByRole('region', { name: 'Tasks they hold' })
     await waitFor(() => expect(section.querySelector('.skeleton')).not.toBeNull())
     expect(screen.queryByText('Their tasks cannot be found, because no team names them.')).not.toBeInTheDocument()
   })
