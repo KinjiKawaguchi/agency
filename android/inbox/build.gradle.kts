@@ -81,7 +81,7 @@ dependencies {
     implementation("org.jsoup:jsoup:1.24.1")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.activity:activity-compose:1.12.4")
+    androidTestImplementation("androidx.activity:activity-compose:1.13.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16")
     // Robolectric 4.16's Android 35 runtime; keep in step with the interaction test's @Config.
