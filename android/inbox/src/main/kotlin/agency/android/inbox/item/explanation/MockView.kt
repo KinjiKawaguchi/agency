@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -41,7 +42,8 @@ private fun MockFrame(part: Part.Mock, createView: (Context, String, () -> Unit)
     }
     DisposableEffect(view) { onDispose(release) }
     SideEffect { if (failed) release() }
-    Box(Modifier.fillMaxWidth().height(320.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    // Keep the embedded renderer inside its own layer as well as its layout bounds.
+    Box(Modifier.fillMaxWidth().height(320.dp).clipToBounds().border(1.dp, MaterialTheme.colorScheme.outlineVariant)
         .testTag("explanation-mock")) {
         if (view == null || failed) Text(part.fallback,
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp).testTag("mock-fallback"),
