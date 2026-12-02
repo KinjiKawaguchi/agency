@@ -97,13 +97,16 @@ describe('the inbox, narrowed by the filters', () => {
     await waitFor(() => expect(cardTitles().length).toBeGreaterThan(3))
     await user.click(screen.getByRole('button', { name: 'Filter' }))
     await user.click(screen.getByRole('button', { name: 'Notebook' }))
-    expect(screen.getByRole('button', { name: /^Filter1$/ })).toBeInTheDocument()
+    // The filter is an icon: darker while a condition holds, and no number on it.
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveClass('is-on')
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveTextContent('')
     expect(cardTitles()).toEqual(['Publish the notebook under the lab’s name?'])
     // A team that could not be read leaves the whole unknown: the count is of what was read, and no sentence says how many there are in all.
     expect(document.querySelector('.inbox-results')?.textContent).toBe('1 request matches.')
     expect(document.querySelector('.inbox-summary')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Remove Lab / Notebook' }))
     expect(screen.queryByRole('group', { name: 'Conditions applied' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
     expect(cardTitles().length).toBeGreaterThan(1)
     // An org as a whole takes every team of it.
     await user.click(screen.getByRole('button', { name: 'Lab (all)' }))
@@ -135,7 +138,7 @@ describe('the inbox, narrowed by the filters', () => {
     await user.click(screen.getByRole('button', { name: 'Filter' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Order' }), 'Most participants waiting first')
     expect(screen.getByRole('button', { name: 'Remove Most participants waiting first' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Filter1$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveClass('is-on')
   })
 })
 

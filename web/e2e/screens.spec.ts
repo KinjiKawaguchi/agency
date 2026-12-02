@@ -27,7 +27,7 @@ test('overview: every org and team, what needs the viewer first, and a team that
   await expect(page.getByRole('article', { name: 'club/shop' })).toContainText('Could not load this team')
   await page.getByRole('link', { name: '1 request waits for you' }).click()
   await expect(page).toHaveURL(/\/desk\?team=lab/)
-  await expect(page.getByText('Showing only Notebook.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remove Notebook' })).toBeVisible()
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText('Publish the notebook under the lab’s name?')
 })
 
