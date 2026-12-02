@@ -247,3 +247,25 @@
 .inbox-exp-source span {
   font-weight: 700;
 }
+
+/* The mock of a request: a frame of a fixed height with its own scroll, set by this screen and never by the mock. */
+.inbox-exp-mock {
+  display: block;
+  width: 100%;
+  height: 420px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.inbox-exp-mock.is-waiting {
+  visibility: hidden;
+  height: 0;
+  border: 0;
+}
+
+@media (max-width: 719px) {
+  .inbox-exp-mock {
+    height: 340px;
+  }
+}
