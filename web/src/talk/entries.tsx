@@ -1,0 +1,115 @@
+import { lazy, Suspense } from 'react'
+import type { ConversationAnswer, ShownItem } from '../api/conversationAnswers'
+import { useI18n } from '../i18n'
+import type { Messages } from '../i18n/en'
+import { Face } from '../people/Face'
+import { printable } from '../shared/printable'
+import type { KeptMessage } from '../outbox/entry'
+import './talk.css'
+import '../i18n/areas/talk'
+
+/** The Markdown renderer is large and only needed once a reply is shown. */
+const Markdown = lazy(() => import('../markdown/Markdown').then((module) => ({ default: module.Markdown })))
+
+/** After this long a delivered message with no reply says so, in words and never as a failure. */
+const NO_REPLY_AFTER_MS = 24 * 60 * 60 * 1000
+
+/** The head of an entry: who wrote it and when. */
+function Head({ who, at }: { who: string; at: string }) {
+  const { fmt } = useI18n()
+  return (
+    <div className="talk-h">
+      <span className="talk-who">{who}</span>
+      <time className="muted talk-time" dateTime={at}>{fmt.dateTime(at)}</time>
+    </div>
+  )
+}
+
+/** An entry of the conversation as the node holds it: the owner's message, the agent's reply, or a reply held back. */
+export function Entry({ entry, conversation }: { entry: ShownItem; conversation: ConversationAnswer }) {
+  const { t } = useI18n()
+  if (entry.kind === 'message') {
+    const status = stateLine(t, entry, conversation)
+    return (
+      <li className="talk-item is-mine">
+        <Face label={t.talk.youWrote} kind="human" size="sm" />
+        <div className="talk-body">
+          <Head who={t.talk.youWrote} at={entry.at} />
+          <p className="talk-text">{entry.text}</p>
+          {status === undefined ? null : <p className={`talk-status is-${entry.state}`}>{status}</p>}
+        </div>
+      </li>
+    )
+  }
+  if (entry.kind === 'held') {
+    // A reply held back is drawn by the page, never by the agent's words: a frame and an icon that a reply's text cannot make, whatever it says.
+    return (
+      <li className="talk-item is-agent is-held">
+        <Face label={conversation.label} kind="agent" size="sm" />
+        <div className="talk-body">
+          <Head who={t.talk.replyFrom(conversation.label)} at={entry.at} />
+          <p className="talk-rule talk-held">
+            <HeldIcon />
+            {t.talk.held}
+          </p>
+        </div>
+      </li>
+    )
+  }
+  return (
+    <li className="talk-item is-agent">
+      <Face label={conversation.label} kind="agent" size="sm" />
+      <div className="talk-body">
+        <Head who={t.talk.replyFrom(conversation.label)} at={entry.at} />
+        <div className="talk-text talk-reply">
+          <Suspense fallback={<p className="muted">{t.app.loading}</p>}>
+            <Markdown source={entry.text} />
+          </Suspense>
+        </div>
+      </div>
+    </li>
+  )
+}
+
+/** A message of the owner's that the node has not taken yet: kept on this device, and sent as often as it takes (the tray has Send again and Discard). */
+export function KeptEntry({ entry }: { entry: KeptMessage }) {
+  const { t, fmt } = useI18n()
+  const untilRetry = entry.nextAt === undefined ? 0 : Date.parse(entry.nextAt) - Date.now()
+  const retry = entry.nextAt === undefined || untilRetry <= 0 ? null : fmt.relative(entry.nextAt, t.time.justNow)
+  const state = entry.phase === 'sending' ? t.talk.keptState.sending : entry.phase === 'retrying' ? t.talk.keptState.retrying(retry) : t.talk.keptState.failed(printable(entry.reason ?? '') /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)
+  return (
+    <li className={`talk-item is-mine is-kept is-${entry.phase}`}>
+      <Face label={t.talk.youWrote} kind="human" size="sm" />
+      <div className="talk-body">
+        <Head who={t.talk.youWrote} at={entry.createdAt} />
+        <p className="talk-text">{entry.signed.body.text}</p>
+        <p className="talk-status">{state}</p>
+      </div>
+    </li>
+  )
+}
+
+/** The mark of a held reply: a lock, drawn by the page. */
+function HeldIcon() {
+  return (
+    <svg className="talk-held-icon" data-icon="held" width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <rect x="4" y="9" width="12" height="8" rx="2" fill="currentColor" />
+      <path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  )
+}
+
+/**
+ * What the line under a message of the owner's says, in the glossary's words: nothing for a delivered one (it shows as written, as every message does at once),
+ * "no reply yet" for a delivered one that has waited a day, and the node's state for one that has not been delivered.
+ */
+function stateLine(t: Messages, message: Extract<ShownItem, { kind: 'message' }>, conversation: ConversationAnswer): string | undefined {
+  const words = t.talk.message
+  if (message.state === 'queued') return conversation.state === 'away' ? `${words.queued(conversation.label)}. ${words.queuedAway}` : words.queued(conversation.label)
+  if (message.state === 'expired') return words.expired
+  if (message.state === 'refused') return message.reason === undefined ? words.refusedNoReason : words.refused(message.reason)
+  if (message.state === 'unknown') return words.unknown
+  const isAnswered = conversation.entries.some((entry) => entry.kind !== 'message' && entry.inReplyTo.includes(message.id))
+  const hasWaitedADay = Date.now() - Date.parse(message.at) > NO_REPLY_AFTER_MS
+  return isAnswered || !hasWaitedADay ? undefined : t.talk.noReplyYet
+}

@@ -58,7 +58,7 @@ describe('the agents one can talk to', () => {
     const user = userEvent.setup()
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
     await user.click(await screen.findByRole('link', { name: 'Open the conversation with Lead' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Conversation with Lead' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
   })
 
   it('shows the failure of a read, not an empty list', async () => {
