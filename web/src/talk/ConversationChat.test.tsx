@@ -145,6 +145,18 @@ describe('a conversation read as a chat', () => {
     expect(line).not.toHaveTextContent('expires')
   })
 
+  it('says it in Japanese with each sentence ended by its own stop, and the head and the notice use one word for a stopped agent', async () => {
+    const queued = { kind: 'message', id: 'a0b1c2d3e4f5061728394a5b6c7d8e9f', at: hours(1), text: '待っています', state: 'queued' }
+    const { node, client } = answering(() => ({ ...sample, state: 'away', entries: [queued] }))
+    renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
+    const line = (await screen.findByText('待っています')).closest('li')?.querySelector('.talk-status')
+    expect(line).toHaveTextContent('Leadに届くのを待っています。動き出す前に 1 時間たつと、期限切れになります。')
+    expect(line?.textContent).not.toMatch(/\. /)
+    // The state in the head and the notice under it are one word.
+    expect(document.querySelector('.talk-state')).toHaveTextContent('起動していません')
+    expect(screen.getByText('Leadは起動していません')).toBeInTheDocument()
+  })
+
   it('puts the box to write in the dock at the foot of the page, after the thread, with the keys it sends by', async () => {
     const { node, client } = answering(() => ({ ...sample, entries: written(2) }))
     renderApp({ path: PATH, node, client, enrolled: true })

@@ -30,7 +30,7 @@ export const talk = {
   held: 'This reply was held, because it looked as if it held a secret. Its words are not shown.',
   message: {
     queued: (label: string) => `Waiting for ${label}`,
-    queuedAway: 'It expires if an hour passes before it starts.',
+    queuedAway: (label: string) => `Waiting for ${label}. It expires if an hour passes before it starts.`,
     expired: 'Not delivered: it expired',
     refused: (reason: string) => `Not delivered: ${reason}`,
     refusedNoReason: 'Not delivered: it was refused',

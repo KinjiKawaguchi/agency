@@ -21,7 +21,7 @@ export const talk: Messages['talk'] = {
   team: (label: string) => `チーム ${label}`,
   reading: '会話を読み取っています…',
   nothingWritten: 'まだ何も書かれていません。',
-  awayTitle: (label: string) => `${label}は止まっています`,
+  awayTitle: (label: string) => `${label}は起動していません`,
   away: '送ったメッセージは、動き出すまで待ちます。1 時間たつと期限切れになり、あとから届くことはありません。',
   waitingFor: (label: string) => `${label}の返信を待っています`,
   earlier: (count: string) => `前の ${count} 件を見る`,
@@ -32,7 +32,7 @@ export const talk: Messages['talk'] = {
   held: 'この返信は止めました。秘密のような文字列が入っていたためです。中身は出しません。',
   message: {
     queued: (label: string) => `${label}に届くのを待っています`,
-    queuedAway: '動き出す前に 1 時間たつと、期限切れになります。',
+    queuedAway: (label: string) => `${label}に届くのを待っています。動き出す前に 1 時間たつと、期限切れになります。`,
     expired: '届きませんでした(期限切れ)',
     refused: (reason: string) => `届きませんでした: ${reason}`,
     refusedNoReason: '届きませんでした(受け付けられませんでした)',

@@ -105,7 +105,7 @@ function HeldIcon() {
  */
 function stateLine(t: Messages, message: Extract<ShownItem, { kind: 'message' }>, conversation: ConversationAnswer): string | undefined {
   const words = t.talk.message
-  if (message.state === 'queued') return conversation.state === 'away' ? `${words.queued(conversation.label)}. ${words.queuedAway}` : words.queued(conversation.label)
+  if (message.state === 'queued') return conversation.state === 'away' ? words.queuedAway(conversation.label) : words.queued(conversation.label)
   if (message.state === 'expired') return words.expired
   if (message.state === 'refused') return message.reason === undefined ? words.refusedNoReason : words.refused(message.reason)
   if (message.state === 'unknown') return words.unknown
