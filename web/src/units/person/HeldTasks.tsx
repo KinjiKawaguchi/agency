@@ -1,4 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import type { OrgChart } from '../../api/clientApi'
 import { useApi } from '../../api/context'
 import { ticketsQuery } from '../../api/queries'
@@ -83,7 +84,13 @@ function HeldRead({ org, chart, names }: { org: string; chart: OrgChart; names: 
           </ul>
         </div>
       ))}
-      {count > 0 || held.backlog > 0 ? <p className="muted">{text.backlog(held.backlog)}</p> : null}
+      {held.backlog.map(({ team, name, count: backlogCount }) => (
+        <p key={team} className="muted">
+          <Link to="/units/{-$unit}" params={{ unit: team }} search={{ org, tab: 'tasks', assignee: name }}>
+            {text.backlog(backlogCount, chart.units.find((unit) => unit.id === team)?.label ?? team)}
+          </Link>
+        </p>
+      ))}
       {unread.length === 0 ? null : <p className="muted">{text.unread(unread)}</p>}
     </>
   )

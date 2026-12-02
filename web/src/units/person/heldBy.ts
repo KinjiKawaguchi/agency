@@ -12,10 +12,17 @@ export interface HeldGroup {
   tasks: readonly Task[]
 }
 
+/** The tasks of one team's board that the member holds in the backlog, with the name that team gives them: a number, and what the tasks tab narrows to by that name. */
+export interface BacklogOf {
+  team: string
+  name: string
+  count: number
+}
+
 export interface Held {
   groups: readonly HeldGroup[]
-  /** How many of their tasks are in the backlog: a number only, the list of them is the task list's. */
-  backlog: number
+  /** The tasks they hold in the backlog, by team: only counted here, the list of them is the tasks tab's. */
+  backlog: readonly BacklogOf[]
   /** The teams the member is named in that the answer does not give: what they hold there is not known, and the page says so. */
   unread: readonly string[]
 }
@@ -37,5 +44,10 @@ export function heldBy(answer: OrgTicketsAnswer, names: ReadonlyMap<string, stri
   // A project's tasks come first in the order the nodes gave the projects; the tasks in no project come last.
   const ordered = [...groups.values()].toSorted((a, b) => Number(a.project === undefined) - Number(b.project === undefined))
   const unread = [...names.keys()].flatMap((key) => (key.startsWith(`${answer.org}/`) && !answered.has(key.slice(answer.org.length + 1)) ? [key.slice(answer.org.length + 1)] : []))
-  return { groups: ordered, backlog: held.filter(({ ticket }) => ticket.status === 'backlog').length, unread }
+  const backlog = answer.teams.flatMap(({ team }): BacklogOf[] => {
+    const name = names.get(`${answer.org}/${team}`)
+    const count = held.filter((task) => task.team === team && task.ticket.status === 'backlog').length
+    return name === undefined || count === 0 ? [] : [{ team, name, count }]
+  })
+  return { groups: ordered, backlog, unread }
 }

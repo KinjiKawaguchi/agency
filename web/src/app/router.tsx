@@ -118,7 +118,7 @@ const orgRoute = createRoute({
   },
 })
 // The address's org and tab are read as the page reads them (units/UnitsPage.tsx), which is loaded with the page and not with the first script.
-const unitsSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown; person?: unknown } => search
+const unitsSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown; person?: unknown; assignee?: unknown } => search
 // One route for the list and for a unit's page, so that opening a unit does not draw the list again (its place in the list is kept).
 const unitsRoute = createRoute({
   getParentRoute: () => rootRoute,

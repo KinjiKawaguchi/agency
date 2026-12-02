@@ -17,7 +17,7 @@ describe('the tasks a member holds', () => {
 
   it('counts the backlog and leaves out what is done and what another member holds', () => {
     const held = heldBy(answer(app), names({ 'acme/app': 'lead' }))
-    expect(held.backlog).toBe(2)
+    expect(held.backlog).toEqual([{ team: 'app', name: 'lead', count: 2 }])
     expect(held.groups.flatMap((group) => group.tasks.map(({ ticket: one }) => one.ref))).not.toContain('app#4')
     expect(held.groups.flatMap((group) => group.tasks.map(({ ticket: one }) => one.ref))).not.toContain('app#5')
   })
@@ -27,6 +27,12 @@ describe('the tasks a member holds', () => {
     const held = heldBy(answer(app, web), names({ 'acme/app': 'lead' }))
     expect(held.groups.flatMap((group) => group.tasks.map(({ ticket: one }) => one.ref))).not.toContain('web#1')
     expect(heldBy(answer(app, web), names({ 'acme/app': 'lead', 'acme/web': 'lead' })).groups.flatMap((group) => group.tasks.map(({ ticket: one }) => one.ref))).toContain('web#1')
+  })
+
+  it('counts the backlog by team, each with the name that team gives them, which is what the tasks tab narrows to', () => {
+    const web = team('web', [], [ticket('web#1', 'backlog', 'chief'), ticket('web#2', 'backlog', 'chief'), ticket('web#3', 'backlog', 'chief'), ticket('web#4', 'backlog', 'lead')])
+    const held = heldBy(answer(app, web), names({ 'acme/app': 'lead', 'acme/web': 'chief' }))
+    expect(held.backlog).toEqual([{ team: 'app', name: 'lead', count: 2 }, { team: 'web', name: 'chief', count: 3 }])
   })
 
   it('names the team they are named in that the answer does not give, which is not the same as holding none', () => {

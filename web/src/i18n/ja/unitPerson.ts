@@ -15,7 +15,7 @@ export const unitPerson: Messages['unitPerson'] = {
     title: '抱えているタスク',
     empty: '作業中・リリース待ち・次にやるのタスクは、ありません。',
     noProject: 'プロジェクトなし',
-    backlog: (count) => `バックログに ${count} 件。`,
+    backlog: (count, team) => `${team} のバックログに ${count} 件。`,
     unnamed: 'どのチームにもこのエージェントの名前がないため、タスクを探せません。',
     unread: (teams) => `${teams.join('、')} は、まだ読めません。そこで抱えているタスクは分かりません。`,
   },

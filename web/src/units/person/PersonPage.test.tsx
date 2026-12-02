@@ -99,7 +99,10 @@ describe('the page of a person or an agent', () => {
       // The one done and the two in the backlog are not listed; the backlog is counted.
       expect(within(section).queryByText('Store the passkey’s public key')).not.toBeInTheDocument()
       expect(section.querySelector('.count')?.textContent?.trim()).toBe('2')
-      expect(within(section).getByText('2 in the backlog.')).toBeInTheDocument()
+      const backlog = within(section).getByRole('link', { name: '2 in the backlog of App.' })
+      // The tasks tab of the team narrows to the name the team gives the agent, by the address.
+      expect(backlog.getAttribute('href')).toContain('tab=tasks')
+      expect(backlog.getAttribute('href')).toContain('assignee=lead')
     })
 
     it('says it in Japanese with the owner’s words', async () => {
