@@ -164,18 +164,67 @@ struct OrgChartStoreStatesTests {
         #expect(store.memberStates(of: "lab").agents.isEmpty, "nor the dropped org's")
     }
 
-    @Test("the tree of units is on offer once the chart of the org drawn is read and is in units, and not before, nor for an org written in departments")
+    @Test("the tree of units is on offer once the chart of an org is read and is in units, and not before, nor when every org is written in departments")
     func offered() async {
         let source = source()
         source.set(chart: chart(org: "acme", inUnits: false), for: "acme")
+        source.set(chart: chart(org: "lab", inUnits: false), for: "lab")
         let store = OrgChartStore(source: source, retry: .never)
         #expect(!store.hasUnits, "nothing is read yet")
         await store.refresh()
-        #expect(!store.hasUnits && store.chart(of: "acme") == nil, "an org in departments has no tree")
-        #expect(store.chart(of: "lab") != nil)
+        #expect(!store.hasUnits && store.chart(of: "acme") == nil && store.chart(of: "lab") == nil, "orgs in departments have no tree")
         source.set(chart: chart(org: "acme"), for: "acme")
         await store.refresh()
         #expect(store.hasUnits && store.chart(of: "acme")?.units.map(\.id) == ["app"])
+        // An org in units elsewhere in the account is enough, and the org chart page's own is not the one asked.
+        source.set(chart: chart(org: "acme", inUnits: false), for: "acme")
+        source.set(chart: chart(org: "lab"), for: "lab")
+        let other = OrgChartStore(source: source, retry: .never)
+        await other.refresh()
+        #expect(other.hasUnits && other.chart(of: "acme") == nil && other.chart(of: "lab") != nil, "lab is in units though acme, the first org, is not")
+    }
+
+    @Test("an org the org chart page has not asked for is read when it is asked for here, the tree stays on offer while it is read, and no selection moves")
+    func askedHere() async {
+        let source = source()
+        let acmeOnly = try! JSONDecoder().decode(Me.self, from: Data(#"""
+        {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[
+        {"id":"acme","label":"Acme","isRoot":true,"teams":[{"id":"app","label":"App","location":"local","viewer":"owner"}]}]}
+        """#.utf8))
+        let both = me
+        source.set(me: acmeOnly)
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        store.choose("acme")
+        await store.chartSettled()
+        source.set(me: both)
+        await store.refresh()
+        #expect(store.chart(of: "acme") != nil && store.chart(of: "lab") == nil, "the org chart page draws acme, so lab was never asked for")
+        store.askForChartIfNeeded(of: "lab")
+        #expect(store.hasUnits && store.org?.id == "acme", "the tree is on offer while lab is read, and the org chart page still draws acme")
+        await store.chartSettled()
+        #expect(store.chart(of: "lab")?.org == "lab" && store.org?.id == "acme")
+        store.askForChartIfNeeded(of: "none")
+        #expect(store.chartState(of: "none") == nil, "an org the account does not have is not asked for")
+        store.askForChartIfNeeded(of: "acme")
+        #expect(store.chartState(of: "acme") == .ready(chart(org: "acme")), "an org already read is not put back to loading")
+    }
+
+    @Test("a team that cannot be read does not bring the placeholder back at the next read")
+    func failedTeamIsNotWaitedForAgain() async throws {
+        let source = source()
+        source.fail("acme/app")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(!store.isReadingStates(of: "acme"), "the first read is over, with a failure")
+        let gate = Gate()
+        source.gate = gate
+        let read = Task { await store.refresh() }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(!store.isReadingStates(of: "acme"), "the failed team is not waited for again, nor the one that was read")
+        await gate.open()
+        await read.value
+        #expect(!store.isReadingStates(of: "acme"))
     }
 
     @Test("the merge of two teams' states: a later answer for the same agent replaces, a person is kept under their team")

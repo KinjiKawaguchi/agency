@@ -19,10 +19,21 @@ extension OrgChartStore {
         return chartStates[org.id]
     }
 
-    /// The chart of the org drawn is read and written in units, so that the tree of units has something to draw.
+    /// The chart of an org that has been read is written in units, so that the tree of units has something to draw. Any org's: the page of units chooses its own org, and does not move
+    /// the one the org chart page draws, so what the page is offered on does not depend on which is chosen.
     public var hasUnits: Bool {
-        guard let org, case .ready? = chartStates[org.id] else { return false }
-        return true
+        orgs.contains { org in
+            if case .ready? = chartStates[org.id] { return true }
+            return false
+        }
+    }
+
+    /// Asks for the chart of an org that has not been asked for, as the page of units does when its own choice of org is one the org chart page does not draw. An org already asked for, or
+    /// that the account does not have, is left as it is.
+    public func askForChartIfNeeded(of org: String) {
+        guard orgs.contains(where: { $0.id == org }), chartStates[org] == nil else { return }
+        chartStates[org] = .loading
+        chartTask = Task { await readChart(of: org) }
     }
 
     /// The chart of one org once it is read; `nil` while it is asked for, for a node or an org without it, and for a read that failed before any answer.

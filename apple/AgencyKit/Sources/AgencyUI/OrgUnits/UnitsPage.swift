@@ -22,33 +22,44 @@ struct UnitsPage: View {
     @State private var limits: [String: [String: Int]] = [:]
     @State private var selected: String?
     @State private var tab: UnitTab?
-    @State private var width: CGFloat = 0
+    /// The org this page draws, once the viewer has chosen one here: the org chart page's own choice is not moved by it, so the two pages do not take each other's org.
+    @State private var orgID: String?
 
-    private var isSplit: Bool { width >= Self.splitFrom }
+    /// - Parameter selected: the unit open when the page first draws, as an address or the last open unit would name it; `nil` opens none.
+    init(store: OrgChartStore, talk: TalkEntry? = nil, selected: String? = nil, onSignInAgain: @escaping () -> Void) {
+        self.store = store
+        self.talk = talk
+        self.onSignInAgain = onSignInAgain
+        _selected = State(initialValue: selected)
+    }
+
+    /// Whether the width is one the page stands beside the tree in; the width is the geometry of this layout pass, so that the first drawing has it.
+    private func isSplit(_ geometry: GeometryProxy) -> Bool { geometry.size.width >= Self.splitFrom }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            banner
-            if let org = store.org {
-                content(of: org)
-            } else if store.hasAnswered {
-                UnitsEmptyView()
-            } else {
-                UnitsLoadingView()
+        GeometryReader { geometry in
+            VStack(alignment: .leading, spacing: 0) {
+                banner
+                if let org = store.orgs.first(where: { $0.id == orgID }) ?? store.org {
+                    content(of: org, isSplit: isSplit(geometry))
+                } else if store.hasAnswered {
+                    UnitsEmptyView()
+                } else {
+                    UnitsLoadingView()
+                }
             }
         }
-        .background(GeometryReader { geometry in Color.clear.onAppear { width = geometry.size.width }.onChange(of: geometry.size.width) { _, now in width = now } })
         .refreshable { await store.refresh() }
         .polling { await store.refresh() }
     }
 
     @ViewBuilder
-    private func content(of org: OrgRef) -> some View {
+    private func content(of org: OrgRef, isSplit: Bool) -> some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             if store.orgs.count > 1 { choice(selected: org.id) }
             switch store.chartState(of: org.id) {
             case .ready(let chart):
-                if chart.units.isEmpty { UnitsEmptyView() } else { ready(chart, org: org.id) }
+                if chart.units.isEmpty { UnitsEmptyView() } else { ready(chart, org: org.id, isSplit: isSplit) }
             case .failed(let reason):
                 FailedRegion(what: Ja.OrgUnits.what, why: reason) { Task { await store.refresh() } }.padding(.horizontal, Theme.gutter)
             case .unavailable:
@@ -59,58 +70,54 @@ struct UnitsPage: View {
         }
     }
 
-    private func ready(_ chart: OrgChartAnswer, org: String) -> some View {
+    private func ready(_ chart: OrgChartAnswer, org: String, isSplit: Bool) -> some View {
         let tree = UnitTree(units: chart.units)
-        let states = store.memberStates(of: org)
+        // The members of every place are grouped once for the chart, not found again for each row.
+        let grouped = UnitMembers.all(in: chart, states: store.memberStates(of: org), talkAgent: { member in talk?.agents.first { $0.org == org && $0.orgAgent == member } })
         let rows = UnitLayout.rows(
-            of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]],
-            members: { members(of: $0, in: chart, tree: tree, states: states, org: org) }
+            of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]], members: { grouped[$0, default: []] }
         )
+        // A unit that left the chart in a later read is no longer chosen: no page is kept open for it.
+        let chosen = selected.flatMap { tree.units[$0] }
         return VStack(alignment: .leading, spacing: 8) {
             Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count)).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
             split(
                 UnitTreeView(
-                    tree: tree, rows: rows, selected: selected, isReadingStates: store.isReadingStates(of: org),
+                    tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org),
                     onSelect: { selected = $0 },
                     onToggleFold: { toggle($0, in: org) },
                     onShowMore: { more($0, in: org) },
                     onTalk: { open($0) }
                 ),
                 page: { unit in UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { _ in .none }, requested: $tab) { _ in EmptyView() } },
-                chart: chart
+                chart: chart, chosen: chosen, isSplit: isSplit
             )
         }
         // Another org's tree is not this one's: the chosen unit is only chosen where it is.
         .onChange(of: org) { _, _ in selected = nil }
+        .onChange(of: chosen == nil) { _, isGone in if isGone { selected = nil } }
     }
 
     /// The tree alone on a phone, with the page pushed over it once a unit is chosen; the tree and the page side by side from 720 points.
     @ViewBuilder
-    private func split<Tree: View, Page: View>(_ tree: Tree, page: @escaping (ChartUnit?) -> Page, chart: OrgChartAnswer) -> some View {
-        let unit = selected.flatMap { id in chart.units.first { $0.id == id } }
+    private func split<Tree: View, Page: View>(
+        _ tree: Tree, page: @escaping (ChartUnit?) -> Page, chart: OrgChartAnswer, chosen unit: ChartUnit?, isSplit: Bool
+    ) -> some View {
         if isSplit {
             HStack(alignment: .top, spacing: 0) {
                 tree.frame(width: Self.treeWidth)
                 Theme.hairline.frame(width: 1)
-                if selected == nil {
+                if unit == nil {
                     Text(Ja.OrgUnits.Page.choose).font(.subheadline).foregroundStyle(.secondary).wrapping().padding(Theme.gutter)
                 } else {
                     page(unit).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
         } else {
-            tree.navigationDestination(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
+            tree.navigationDestination(isPresented: Binding(get: { unit != nil }, set: { if !$0 { selected = nil } })) {
                 page(unit).navigationTitle(unit?.label ?? Ja.OrgUnits.Page.back)
             }
         }
-    }
-
-    /// The people and agents of a place: the org's own, or a unit's; a place the chart does not have has none to draw.
-    private func members(of place: String, in chart: OrgChartAnswer, tree: UnitTree, states: MemberStates, org: String) -> [UnitMember] {
-        let talkAgent: (String) -> TalkableAgent? = { member in talk?.agents.first { $0.org == org && $0.orgAgent == member } }
-        if place == UnitMembers.orgPlace { return UnitMembers.members(ofOrgIn: chart, states: states, talkAgent: talkAgent) }
-        guard let unit = tree.units[place] else { return [] }
-        return UnitMembers.members(of: unit, in: chart, states: states, talkAgent: talkAgent)
     }
 
     private func head(of unit: ChartUnit?, in chart: OrgChartAnswer) -> ChartMember? {
@@ -136,7 +143,11 @@ struct UnitsPage: View {
     private func choice(selected id: String) -> some View {
         FlowLine(spacing: 8) {
             ForEach(store.orgs, id: \.id) { one in
-                Button(one.label) { store.choose(one.id) }.buttonStyle(ChoiceStyle(isSelected: one.id == id))
+                Button(one.label) {
+                    orgID = one.id
+                    store.askForChartIfNeeded(of: one.id)
+                }
+                .buttonStyle(ChoiceStyle(isSelected: one.id == id))
             }
         }
         .padding(.horizontal, Theme.gutter)

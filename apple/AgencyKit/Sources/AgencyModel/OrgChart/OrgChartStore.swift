@@ -50,6 +50,11 @@ public final class OrgChartStore {
     private var teamsLoading: Set<String> = []
     /// What each team's view says its org's agents and people are doing, by `org/team`: a team that was read keeps its last answer until it can be read again.
     private var memberStates: [String: MemberStates] = [:]
+    /// The `org/team` keys whose first read is still going: a state that is not there for want of one is yet to come. A team whose read has finished, whatever it answered, is out of it for
+    /// good, so that a team that cannot be read does not bring the placeholder back at every poll.
+    private var statesPending: Set<String> = []
+    /// The `org/team` keys that have been read once, with any outcome.
+    private var statesAsked: Set<String> = []
     /// What is known of each org's chart of people and agents; an org with no entry has not been asked.
     var chartStates: [String: ChartState] = [:]
     /// The units each org's chart draws folded; an org with no entry has the default fold until a unit is folded or opened.
@@ -86,9 +91,10 @@ public final class OrgChartStore {
         memberStates.filter { $0.key.hasPrefix(org + "/") }.values.reduce(into: MemberStates()) { $0.merge($1) }
     }
 
-    /// Whether the teams of an org are still being read for the first time, so that a member's state may yet come: a state that is not there is then a placeholder.
+    /// Whether a team of an org is still being read for the first time, so that a member's state may yet come: a state that is not there is then a placeholder. A team that has been read
+    /// once, even to a failure, is not waited for again.
     public func isReadingStates(of org: String) -> Bool {
-        teamsLoading.contains { $0.hasPrefix(org + "/") }
+        statesPending.contains { $0.hasPrefix(org + "/") }
     }
 
     /// The chart of the one org drawn, when its definition has been read.
@@ -147,6 +153,8 @@ public final class OrgChartStore {
             let keys = Set(me.orgs.flatMap { org in org.teams.map { TeamReader.key(org: org.id, team: $0.id) } })
             teams = teams.filter { keys.contains($0.key) }
             memberStates = memberStates.filter { keys.contains($0.key) }
+            statesAsked = statesAsked.intersection(keys)
+            statesPending = keys.subtracting(teams.keys).subtracting(statesAsked)
             definitions = definitions.filter { id, _ in me.orgs.contains { $0.id == id } }
             teamsLoading = keys.subtracting(teams.keys)
             async let definitionsRead: Void = readDefinitions(of: me.orgs)
@@ -170,6 +178,8 @@ public final class OrgChartStore {
     private func readTeams(of orgs: [OrgRef], readBy account: String) async {
         await TeamReader.read(orgs, readBy: account, from: source, retry: retry) { key, result in
             teamsLoading.remove(key)
+            statesPending.remove(key)
+            statesAsked.insert(key)
             switch result {
             case .success(let snapshot):
                 teams[key] = Team(snapshot: snapshot)

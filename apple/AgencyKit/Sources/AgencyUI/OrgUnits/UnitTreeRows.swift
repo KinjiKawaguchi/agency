@@ -57,7 +57,7 @@ struct UnitMemberRow: View {
         } else if isReadingStates {
             Icon(name).overlay(alignment: .bottomTrailing) { StateMarkPlaceholder() }.accessibilityElement().accessibilityLabel(Ja.Icon.word(name))
         } else {
-            Icon(name).accessibilityHidden(false).accessibilityLabel(Ja.Icon.word(name))
+            Icon(name).accessibilityLabel(Ja.Icon.word(name))
         }
     }
 }
