@@ -33,6 +33,8 @@ dependencies = [
 name = "agency-desktop"
 version = "0.0.0"
 dependencies = [
+ "desktop-client",
+ "desktop-words",
  "gpui",
  "gpui-component",
  "log",
@@ -1384,6 +1386,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "desktop-inbox"
+version = "0.0.0"
+dependencies = [
+ "desktop-client",
+ "regex",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "desktop-words"
+version = "0.0.0"
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1404,20 +1420,6 @@ dependencies = [
  "const-oid",
  "crypto-common 0.2.2",
 ]
-
-[[package]]
-name = "desktop-inbox"
-version = "0.0.0"
-dependencies = [
- "desktop-client",
- "regex",
- "serde_json",
- "url",
-]
-
-[[package]]
-name = "desktop-words"
-version = "0.0.0"
 
 [[package]]
 name = "dirs"

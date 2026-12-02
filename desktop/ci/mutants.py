@@ -69,3 +69,36 @@ run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Sm
 subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)
 
 subprocess.run([sys.executable, str(root / "ci" / "inbox_mutants.py")], check=True)
+
+for name, file, deciding, replacement, test in [
+    ("startup-identity", "startup.rs", 'ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?',
+     'ClientIdentity::current("999999.0.0", None)?', "discovery_uses_the_binary_version_and_only_the_about_route"),
+    ("startup-floor", "startup.rs", "about.check(&identity)", "Compatibility::Compatible",
+     "discovery_checks_the_matching_platform_floor_and_api_range"),
+    ("startup-discovery", "startup.rs", "Ok(client.about()?.map(|about| about.check(&identity)))", "Ok(None)",
+     "discovery_uses_the_binary_version_and_only_the_about_route"),
+    ("startup-legacy", "startup.rs", "Ok(None) => Self::Unreported,", "Ok(None) => Self::Compatible,",
+     "absent_discovery_is_unreported_and_a_failed_read_never_becomes_compatible"),
+    ("startup-failure", "startup.rs", "Err(_) => Self::Failed,", "Err(_) => Self::Compatible,",
+     "absent_discovery_is_unreported_and_a_failed_read_never_becomes_compatible"),
+    ("startup-update-app", "startup.rs", "Ok(Some(Compatibility::UpdateApp)) => Self::UpdateApp,",
+     "Ok(Some(Compatibility::UpdateApp)) => Self::Compatible,",
+     "absent_discovery_is_unreported_and_a_failed_read_never_becomes_compatible"),
+    ("startup-update-node", "startup.rs", "Ok(Some(Compatibility::UpdateNode)) => Self::UpdateNode,",
+     "Ok(Some(Compatibility::UpdateNode)) => Self::Compatible,",
+     "absent_discovery_is_unreported_and_a_failed_read_never_becomes_compatible"),
+    ("startup-message", "startup.rs", "Self::UpdateNode => words.update_node(),",
+     "Self::UpdateNode => words.update_app(),",
+     "notices_distinguish_checking_failure_updates_and_unreported_compatibility"),
+    ("startup-render", "shell.rs", ".when_some(self.phase, |el, phase|", ".when_some(None, |el, phase|",
+     "startup_states_render_their_own_notice_and_checking_has_no_retry"),
+    ("startup-retry", "shell.rs", "cx.listener(|this, _, _, cx| this.read(cx))",
+     "cx.listener(|this, _, _, cx| { let _ = (this, cx); })", "retry_runs_discovery_and_presents_its_answer"),
+    ("startup-answer", "shell.rs", "this.phase = Some(phase);", "this.phase = Some(Phase::Checking);",
+     "retry_runs_discovery_and_presents_its_answer"),
+    ("startup-checking", "shell.rs", "self.phase = Some(Phase::Checking);",
+     "self.phase = Some(Phase::Compatible);", "development_start_checks_the_address_before_any_network_read"),
+    ("startup-checking-retry", "shell.rs", ".when(phase != Phase::Checking, |el|", ".when(true, |el|",
+     "startup_states_render_their_own_notice_and_checking_has_no_retry"),
+]:
+    run_case((name, file, deciding, replacement, test), "agency-desktop")
