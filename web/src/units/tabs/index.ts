@@ -7,6 +7,10 @@ export interface TabProps {
   org: string
   chart: OrgChart
   unit: string
+  /** The assignee the address narrows the tasks to (`?assignee=<runtime name>`, `none` for a task nobody holds), for the tab that lists tasks; the others ignore it. */
+  assignee?: string | undefined
+  /** Puts a choice of assignee in the address (nothing for all), keeping the rest of it. */
+  onAssignee?: (assignee: string | undefined) => void
 }
 
 export type TabViews = Partial<Record<UnitTab, LazyExoticComponent<ComponentType<TabProps>>>>
@@ -20,4 +24,5 @@ export const TAB_VIEWS: TabViews = {
   tasks: lazy(() => import('./tasks/TasksTab')),
   results: lazy(() => import('./results/ResultsTab')),
   budget: lazy(() => import('./budget/BudgetTab')),
+  goal: lazy(() => import('./goal/GoalTab')),
 }

@@ -26,6 +26,8 @@ interface Props {
   tab: unknown
   /** The unit an old address named in its search (`?unit=` or `?team=`) without naming the org: it is opened in the account's first org. */
   legacyUnit?: string | undefined
+  /** The assignee the address narrows the tasks to (`?assignee=`), if any. */
+  assignee?: unknown
   /** The member whose page is open, if the address names one. */
   person?: unknown
 }
@@ -48,7 +50,7 @@ function UnitsSkeleton() {
   )
 }
 
-function UnitsOfOrg({ org, unit, tab, person }: { org: string; unit: string | undefined; tab: UnitTab; person: string | undefined }) {
+function UnitsOfOrg({ org, unit, tab, person, assignee }: { org: string; unit: string | undefined; tab: UnitTab; person: string | undefined; assignee: string | undefined }) {
   const { t } = useI18n()
   const api = useApi()
   const navigate = useNavigate()
@@ -70,7 +72,7 @@ function UnitsOfOrg({ org, unit, tab, person }: { org: string; unit: string | un
         <UnitTree org={org} chart={chart} agentStates={agentStates} selected={unit} openedPerson={person} onSelect={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: next }, search: { tab } })} onOpenPerson={(member, from) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: from }, search: { tab, person: member } })} />
       </div>
       <div className="units-detail">
-        {person !== undefined ? <PersonPage org={org} chart={chart} unit={unit} member={person} /> : unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} />}
+        {person !== undefined ? <PersonPage org={org} chart={chart} unit={unit} member={person} /> : unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} assignee={assignee} />}
       </div>
     </div>
   )
@@ -93,16 +95,19 @@ function OrgSelect({ orgs, value }: { orgs: ReadonlyArray<{ id: string; label: s
   const navigate = useNavigate()
   if (orgs.length < 2) return null
   return (
-    <select className="units-org" aria-label={t.orgUnits.chooseOrg} value={value} onChange={(event) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org: event.target.value, unit: undefined } })}>
-      {orgs.map((one) => (
-        <option key={one.id} value={one.id}>{one.label}</option>
-      ))}
-    </select>
+    <label className="units-org">
+      <span>{t.orgUnits.chooseOrg}</span>
+      <select value={value} onChange={(event) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org: event.target.value, unit: undefined } })}>
+        {orgs.map((one) => (
+          <option key={one.id} value={one.id}>{one.label}</option>
+        ))}
+      </select>
+    </label>
   )
 }
 
 /** The org screen: the tree of units of an org, the left side, and the page of the unit that is open, the right side (agency#1514). */
-export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit, person: namedPerson }: Props) {
+export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit, person: namedPerson, assignee: namedAssignee }: Props) {
   const org = textOf(named)
   const tab = tabOf(namedTab)
   const { t } = useI18n()
@@ -123,7 +128,7 @@ export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit, person:
             <p className="muted">{t.orgUnits.empty.text}</p>
           </div>
         ) : about.capabilities.includes('orgChart') ? (
-          <UnitsOfOrg org={chosen} unit={unit} tab={tab} person={textOf(namedPerson)} />
+          <UnitsOfOrg org={chosen} unit={unit} tab={tab} person={textOf(namedPerson)} assignee={textOf(namedAssignee)} />
         ) : (
           <OldNode />
         )}

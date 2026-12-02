@@ -14,7 +14,7 @@ export const orgUnits = {
   loading: 'Reading the units.',
   empty: { title: 'Nothing yet', text: 'Units appear here once the org has them.' },
   chooseOrg: 'Org',
-  oldNode: { title: 'The org screen is not available', text: 'The home node is too old to show it. Update the node, and it will show.' },
+  oldNode: { title: 'The home node looks too old', text: 'It cannot give the org screen. Update the node, and it will show.' },
   what: 'the units',
   page: {
     tabsLabel: (name: string) => `Pages of ${name}`,
@@ -22,6 +22,6 @@ export const orgUnits = {
     head: (name: string) => `Head: ${name}`,
     notFound: { title: 'No such unit', text: 'This unit is not in the org.' },
     choose: 'Choose a unit.',
-    tabs: { state: 'State', tasks: 'Tasks', budget: 'Budget', goal: 'Goal', results: 'Results' },
+    tabs: { state: 'State', tasks: 'Tasks', budget: 'Budget', goal: 'Targets', results: 'Results' },
   },
 } as const

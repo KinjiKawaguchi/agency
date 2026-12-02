@@ -21,7 +21,7 @@ const SCREENS = [
   // An org of many units.
   { name: 'org-large', path: '/org', ready: '.unit-tree [data-unit]' },
   // The account has several orgs: the org screen has a select of them (for as long as the tree has one root).
-  { name: 'org-orgs', path: '/org', ready: 'select.units-org' },
+  { name: 'org-orgs', path: '/org', ready: '.units-org select' },
   { name: 'costs', path: '/costs', ready: '.columns .column' },
   { name: 'evaluation', path: '/evaluation', ready: '.ev-cols .ev-col' },
   { name: 'live', path: '/live', ready: '.lv-node' },
