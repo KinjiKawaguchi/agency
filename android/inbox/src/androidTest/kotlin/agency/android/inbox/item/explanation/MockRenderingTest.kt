@@ -5,6 +5,7 @@ import agency.android.inbox.InboxTheme
 import agency.android.inbox.InboxWords
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -18,6 +19,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,13 +41,23 @@ button { padding:12px } p { line-height:1.6 }
 <div style="height:600px"></div><p>The end of the design.</p></body></html>"""
 
 class MockTestActivity : ComponentActivity() {
+    var headingBounds = Rect()
+        private set
+    var headingInk = 0
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val dark = intent.getBooleanExtra("dark", false)
         setContent { InboxTheme(dark = dark) { Surface { Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Choose a layout", style = MaterialTheme.typography.headlineSmall)
+            headingInk = MaterialTheme.colorScheme.onSurface.toArgb()
+            Text("Choose a layout", style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.onGloballyPositioned { coordinates ->
+                    val bounds = coordinates.boundsInWindow()
+                    headingBounds = Rect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
+                })
             Text("Alex · Design team", style = MaterialTheme.typography.labelLarge)
             ExplanationView(Explanation("Keep the choices near the heading.", Background("", "", "", emptyList()),
                 listOf(Part.Mock("Compact layout", PAGE, "A heading above two choices, with detail below."))),
@@ -62,7 +76,7 @@ class MockRenderingTest {
     @Test fun drawsStaticHtmlInsideTheAuthorFrame() {
         val intent = Intent(instrumentation.targetContext, MockTestActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("dark", arguments.getString("dark") == "true")
-        val activity = instrumentation.startActivitySync(intent)
+        val activity = instrumentation.startActivitySync(intent) as MockTestActivity
         try {
             val deadline = SystemClock.uptimeMillis() + 15_000
             var drawn = false
@@ -70,7 +84,10 @@ class MockRenderingTest {
                 instrumentation.waitForIdleSync()
                 SystemClock.sleep(200)
                 val bitmap = instrumentation.uiAutomation.takeScreenshot()
-                drawn = hasTealCard(bitmap)
+                var heading = Rect()
+                var ink = 0
+                instrumentation.runOnMainSync { heading = Rect(activity.headingBounds); ink = activity.headingInk }
+                drawn = hasTealCard(bitmap) && hasHeading(bitmap, heading, ink)
                 if (drawn) save(bitmap)
                 bitmap.recycle()
             }
@@ -80,7 +97,7 @@ class MockRenderingTest {
                 bitmap.recycle()
                 instrumentation.runOnMainSync { reportViews(activity.window.decorView) }
             }
-            assertTrue("The real WebView must draw the inline CSS card", drawn)
+            assertTrue("The real WebView card and the native request heading must both draw", drawn)
         } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
 
@@ -150,10 +167,18 @@ class MockRenderingTest {
         return pixels > 300
     }
 
+    private fun hasHeading(bitmap: Bitmap, bounds: Rect, ink: Int): Boolean {
+        if (!bounds.intersect(0, 0, bitmap.width, bitmap.height)) return false
+        var pixels = 0
+        for (y in bounds.top until bounds.bottom step 2) for (x in bounds.left until bounds.right step 2)
+            if (bitmap.getPixel(x, y) == ink) pixels++
+        return pixels > 20
+    }
+
     private fun reportViews(view: View) {
         val detail = if (view is WebView) " url=${view.url} progress=${view.progress}" else ""
         android.util.Log.i("MockRenderingTest", "${view.javaClass.simpleName}: " +
-            "${view.width}x${view.height} shown=${view.isShown}$detail")
+            "${view.width}x${view.height} shown=${view.isShown} accelerated=${view.isHardwareAccelerated}$detail")
         if (view is ViewGroup) for (index in 0 until view.childCount) reportViews(view.getChildAt(index))
     }
 
