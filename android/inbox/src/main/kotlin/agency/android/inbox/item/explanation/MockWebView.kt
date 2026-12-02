@@ -2,6 +2,7 @@ package agency.android.inbox.item.explanation
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.net.http.SslError
 import android.os.Message
 import android.view.View
@@ -65,9 +66,9 @@ internal class MockNavigation(private val failed: () -> Unit) : WebViewClient() 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
     @Suppress("DEPRECATION")
     override fun shouldOverrideUrlLoading(view: WebView, url: String) = true
-    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = blockedResource()
+    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = resource(request.url)
     @Suppress("DEPRECATION")
-    override fun shouldInterceptRequest(view: WebView, url: String) = blockedResource()
+    override fun shouldInterceptRequest(view: WebView, url: String) = resource(Uri.parse(url))
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
         if (started || url != "about:blank") { view.stopLoading(); failed() }
@@ -75,6 +76,9 @@ internal class MockNavigation(private val failed: () -> Unit) : WebViewClient() 
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError?) {
+        if (request.isForMainFrame) failed()
+    }
+    override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
         if (request.isForMainFrame) failed()
     }
     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
@@ -86,8 +90,10 @@ internal class MockNavigation(private val failed: () -> Unit) : WebViewClient() 
         return true
     }
 
-    private fun blockedResource() = WebResourceResponse("text/plain", "UTF-8", 403, "Blocked",
-        emptyMap(), ByteArrayInputStream(ByteArray(0)))
+    // WebView intercepts its inline bootstrap and data images too; neither fetches an external resource.
+    // Navigation stays refused separately, including navigation to a data URL.
+    private fun resource(uri: Uri): WebResourceResponse? = if (uri.scheme.equals("data", ignoreCase = true)) null
+        else WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 }
 
 internal class MockChrome : WebChromeClient() {

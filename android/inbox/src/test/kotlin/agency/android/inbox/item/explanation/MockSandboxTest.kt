@@ -49,11 +49,11 @@ class MockSandboxTest {
         view.destroy()
     }
 
-    @Test fun everyNavigationAndInterceptedResourceIsRefused() {
+    @Test fun everyNavigationAndExternalResourceIsRefused() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val view = createMockWebView(activity, "<h1>Mock</h1>") {}!!
         for (url in listOf("https://example.test", "http://127.0.0.1:4700", "file:///private", "content://private",
-            "intent://launch", "data:text/html,new", "about:blank", "about:blank#form", "javascript:bad()")) {
+            "intent://launch", "about:blank", "about:blank#form", "javascript:bad()")) {
             for (method in listOf("GET", "POST")) {
                 val request = request(url, method)
                 assertTrue(url, view.webViewClient.shouldOverrideUrlLoading(view, request))
@@ -61,6 +61,19 @@ class MockSandboxTest {
             }
             assertTrue(url, view.webViewClient.shouldOverrideUrlLoading(view, url))
             assertEquals(url, 403, view.webViewClient.shouldInterceptRequest(view, url)!!.statusCode)
+        }
+        view.destroy()
+    }
+
+    @Test fun inlineDataCanLoadButCannotNavigate() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val view = createMockWebView(activity, "<h1>Mock</h1>") {}!!
+        for (url in listOf("data:text/html;charset=utf-8;base64,", "data:image/png;base64,aGVsbG8=",
+            "DATA:font/woff2;base64,aGVsbG8=")) {
+            assertNull(view.webViewClient.shouldInterceptRequest(view, request(url)))
+            assertNull(view.webViewClient.shouldInterceptRequest(view, url))
+            assertTrue(view.webViewClient.shouldOverrideUrlLoading(view, request(url)))
+            assertTrue(view.webViewClient.shouldOverrideUrlLoading(view, url))
         }
         view.destroy()
     }
@@ -78,9 +91,14 @@ class MockSandboxTest {
         assertEquals(1, failures)
         client.onReceivedError(view, request("about:blank"), null)
         assertEquals(2, failures)
+        val blocked = WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), null)
+        client.onReceivedHttpError(view, request("https://example.test", main = false), blocked)
+        assertEquals(2, failures)
+        client.onReceivedHttpError(view, request("about:blank"), blocked)
+        assertEquals(3, failures)
         val other = MockNavigation { failures++ }
         other.onPageStarted(view, "https://example.test", null)
-        assertEquals(3, failures)
+        assertEquals(4, failures)
         view.destroy()
     }
 

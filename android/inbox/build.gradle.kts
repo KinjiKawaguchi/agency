@@ -46,6 +46,7 @@ android {
     buildToolsVersion = "36.0.0"
     defaultConfig {
         minSdk = 26
+        targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }

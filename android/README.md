@@ -164,7 +164,9 @@ The Java jsoup parser reads the string without fetching or executing it, removes
 navigation elements and attributes (including SVG links), and preserves inline CSS,
 inline SVG and data images. The first elements of the parsed head supply the protocol CSP, with
 `form-action 'none'` and `base-uri 'none'`, plus DNS-prefetch-off before author markup;
-navigation and intercepted resources are refused. Permissions,
+navigation and external resources are refused. Interception permits only `data:`
+resources, including WebView's inline document load; navigating to them is refused.
+Permissions,
 new windows, downloads, file pickers and long-press actions cannot leave the frame.
 A changed part gets a fresh WebView; discarded or failed views are destroyed.
 No mock is rendered in decision confirmation or signing.
