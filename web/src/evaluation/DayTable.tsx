@@ -11,7 +11,7 @@ export function DayTable({ team, rows }: { team: string; rows: readonly DayEvalu
   return (
     <details className="ev-details">
       <summary>{text.show}</summary>
-      <div className="ev-table-wrap">
+      <div className="ev-table-wrap pane-scroll">
         <table>
           <caption className="sr-only">{text.caption(team)}</caption>
           <thead>
