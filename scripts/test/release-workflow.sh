@@ -219,8 +219,10 @@ broken "the signing job can write actions" desktop-release.yml '/^  sign-windows
 broken "the signing job has a scope after a blank line" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: read\n\n      statuses: write|' "found: contents: read;statuses: write"
 broken "the signing job has a scope after a comment" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: read\n      # more\n      statuses: write|' "found: contents: read;statuses: write"
 broken "the signing job has no permissions of its own" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ {/^    permissions:/d;/^      contents: read/d}' "has permissions other than exactly 'contents: read'"
+# shellcheck disable=SC2016  # the text of the workflow
 broken "the signing job passes on the unsigned installer" desktop-release.yml 's|if \[ "\$MODE" = signpath \]; then from=signed; else from=unsigned; fi|from=unsigned|' "does not take the signed file from SignPath's output"
 broken "the product name of the signed installer is not checked" desktop-release.yml 's| --product-name Agency||' "does not check the product name of the signed installer"
+# shellcheck disable=SC2016  # the text of the workflow
 broken "the product version of the signed installer is not checked" desktop-release.yml 's| --product-version "$version"||' "does not check the product version of the signed installer"
 fresh_root; sed -i 's|^  sign-windows:|  # id-token: write is not wanted here, nor self-hosted, nor SIGNPATH_ANYTHING\n  sign-windows:|;s|^      - name: Pass the installer on|      # runs-on: self-hosted would be refused; id-token: write too\n      - name: Pass the installer on|' "$work/root/.github/workflows/desktop-release.yml"; run
 [ "$status" -eq 0 ] || fail "comments that name id-token, self-hosted and a SIGNPATH_ setting fail the check: $output"
