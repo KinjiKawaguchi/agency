@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../api/client'
-import { refreshQueries, renderApp } from '../test/render'
+import { currentQueryClient, refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
 function show(org: string | undefined, statusOf: (org: string) => number) {
@@ -70,4 +70,17 @@ it('keeps a selected pending org visible while another org has answered', async 
   await act(async () => { release!(new Response(JSON.stringify({ error: 'lab failed' }), { status: 403 })) })
   expect(await screen.findByText('Sign in with a passkey')).toBeInTheDocument()
   expect(screen.queryByText('lab failed', { exact: false })).not.toBeInTheDocument()
+})
+
+it.each([403, 404])('renders no tickets page when every org initially answers %s', async (status) => {
+  show(undefined, () => status)
+  await waitFor(() => expect(currentQueryClient().getQueryCache()
+    .findAll({ queryKey: ['tickets'] }).map((query) => query.state.status)).toEqual(['error', 'error', 'error']))
+  const main = screen.getByRole('main')
+  await waitFor(() => expect(within(main).queryByRole('status')).not.toBeInTheDocument())
+  expect(within(main).queryByRole('heading')).not.toBeInTheDocument()
+  expect(within(main).queryByRole('alert')).not.toBeInTheDocument()
+  expect(within(main).queryByRole('combobox')).not.toBeInTheDocument()
+  expect(within(main).queryByText('This node does not report tickets yet.')).not.toBeInTheDocument()
+  expect(within(main).queryByText(/failure/)).not.toBeInTheDocument()
 })
