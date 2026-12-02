@@ -213,3 +213,21 @@ CI fails a change that takes the lists, the checksums, or the signature out of t
 - Settings, Actions, General: **Allow GitHub Actions to create and approve pull requests** is on (release-please opens its pull request with the workflow's own token). The default token permissions stay read-only; the workflows ask for what they need.
 - A pull request opened by the workflow's own token, and what that token pushes to it, starts its `pull_request` runs held for approval (`action_required`), so the release pull requests show no checks of their own. It changes only versions and the changelog; `release-please.yml` runs `ci.yml` on their branches by `workflow_dispatch` after each update (step 3 of "How a release is made"). Settings, Actions, General, "Approval for running fork pull request workflows from contributors" is `first_time_contributors`; the approval of a held run is a person's (`gh api -X POST repos/<owner>/<repo>/actions/runs/<run id>/approve`).
 - The first release, 0.1.0, counted the pull requests merged from the day releases were set up; the history before it is in `git log`.
+
+### Android App Link host
+
+Set the repository Actions variable `AGENCY_ANDROID_APP_LINK_HOST` before building
+an Android release for production sign-in. The release build passes it to Gradle;
+for a local build put the same key in the untracked `android/local.properties`.
+The environment variable takes precedence. Use one lowercase DNS host, for
+example `example.test`, without a scheme, port, path or wildcard. Never commit the
+production value. An unset value disables the callback activity and production
+admission, so the owner can configure it with the Play settings later.
+
+The manifest claims only `https://<host>/app/callback` with `autoVerify`. The node's
+`access.androidApp` must name this application's id and its actual signing
+certificate fingerprints (the Play app-signing certificate for a Play install).
+Before launching sign-in, the app requires Android's verified association and link
+handling enabled; a user-selected but unverified association does not qualify.
+Changing the configured host requires rebuilding the app. It is not a runtime
+allowlist for arbitrary home nodes.
