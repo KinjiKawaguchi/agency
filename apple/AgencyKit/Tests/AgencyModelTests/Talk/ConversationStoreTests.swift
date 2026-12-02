@@ -125,6 +125,18 @@ struct ConversationStoreTests {
         #expect(store.stateLine(of: store.thread[0]) == Ja.Talk.Message.queued("Lead"), "a state the node did not give is not taken for away")
     }
 
+    @Test("the composer counts the words against the limit only from nine tenths of it")
+    func countNearTheLimit() {
+        let store = store()
+        let from = ConversationStore.characterLimit * 9 / 10
+        store.draft = String(repeating: "a", count: from - 1)
+        #expect(!store.isNearCharacterLimit, "just under the line says nothing")
+        store.draft = String(repeating: "a", count: from)
+        #expect(store.isNearCharacterLimit)
+        store.draft = ""
+        #expect(!store.isNearCharacterLimit)
+    }
+
     @Test("a long conversation shows its newest eight, folds the rest above them, and unfolds on request, newest last")
     func fold() async {
         let store = store()
