@@ -20,8 +20,8 @@ const CLEAR: &str = "/api/orgs/{org}/units/{unit}/targets/clear";
 const OWNER_ONLY: &str = "only the node's owner changes a unit's target";
 
 pub(super) const ROUTES: &[Route] = &[
-    Route::post(SET).owner_only(OWNER_ONLY),
-    Route::post(CLEAR).owner_only(OWNER_ONLY),
+    Route::post(SET).owner_only(OWNER_ONLY).reported(),
+    Route::post(CLEAR).owner_only(OWNER_ONLY).reported(),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
