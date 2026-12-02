@@ -55,33 +55,59 @@ node="release-please--branches--main--components--agency"
 desktop="release-please--branches--main--components--desktop"
 both="[{\"headBranchName\":\"$node\"},{\"headBranchName\":\"$desktop\"}]"
 
-printf '{"workflow_runs":[{"id":11,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$node.json"
-printf '{"workflow_runs":[{"id":22,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$desktop.json"
+# entry <id> <status> <conclusion|null> <created_at> [repository [event [commit]]]: one run as the API gives it; the commit is the branch's newest by default.
+entry() {
+  local conclusion="\"$3\""
+  [ "$3" = null ] && conclusion=null
+  printf '{"id":%s,"status":"%s","conclusion":%s,"created_at":"%s","event":"%s","head_sha":"%s","head_repository":{"full_name":"%s"}}' \
+    "$1" "$2" "$conclusion" "$4" "${6:-pull_request}" "${7:-@SHA@}" "${5:-o/r}"
+}
+# runs_of <branch> <entry>...: what the API answers for the branch.
+runs_of() {
+  local branch="$1" list="" one
+  shift
+  for one in "$@"; do list="$list${list:+,}$one"; done
+  printf '{"workflow_runs":[%s]}' "${list//@SHA@/sha-$branch}" > "$work/runs/$branch.json"
+}
+held() { entry "$1" completed action_required 2026-12-02T12:00:00Z "${@:2}"; }
+runs_of "$node" "$(held 11)"
+runs_of "$desktop" "$(held 22)"
 run "$both"
 [ "$status" -eq 0 ] || fail "two held runs: wanted success, got $status: $output"
 { grep -q "actions/runs/11/approve" "$work/log" && grep -q "actions/runs/22/approve" "$work/log"; } || fail "each held run is approved: $(cat "$work/log")"
 grep -q "head_sha=sha-$node" "$work/log" || fail "the run is looked for by the branch's newest commit: $(cat "$work/log")"
 grep -q "event=pull_request" "$work/log" || fail "only a run of the pull_request event is looked for: $(cat "$work/log")"
-cp "$work/runs/$node.json" "$work/runs/release-please--branches--main.json"
+runs_of release-please--branches--main "$(held 11)"
 run "[{\"headBranchName\":\"release-please--branches--main\"}]"
 [ "$status" -eq 0 ] || fail "the branch of a single-package release is a release branch: $status $output"
 
-printf '{"workflow_runs":[{"id":11,"status":"in_progress","conclusion":null,"created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$node.json"
+runs_of "$node" "$(entry 11 in_progress null 2026-12-02T12:00:00Z)"
 run "[{\"headBranchName\":\"$node\"}]"
 { [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run that is not held is left alone: $status $(cat "$work/log")"
 
-printf '{"workflow_runs":[{"id":11,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}},{"id":12,"status":"completed","conclusion":"success","created_at":"2026-12-02T12:05:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$node.json"
+runs_of "$node" "$(held 11)" "$(entry 12 completed success 2026-12-02T12:05:00Z)"
 run "[{\"headBranchName\":\"$node\"}]"
 [ "$(approved)" -eq 0 ] || fail "an older held run is approved although the newest run is not held: $(cat "$work/log")"
-printf '{"workflow_runs":[{"id":12,"status":"completed","conclusion":"success","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}},{"id":11,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:05:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$node.json"
+runs_of "$node" "$(entry 12 completed success 2026-12-02T12:00:00Z)" "$(entry 11 completed action_required 2026-12-02T12:05:00Z)"
 run "[{\"headBranchName\":\"$node\"}]"
 grep -q "actions/runs/11/approve" "$work/log" || fail "the newest run, held, is not approved: $(cat "$work/log")"
 
-printf '{"workflow_runs":[{"id":33,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"fork/r"}}]}' > "$work/runs/$node.json"
+runs_of "$node" "$(held 33 fork/r)"
 run "[{\"headBranchName\":\"$node\"}]"
 { [ "$status" -ne 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run from another repository is approved: $status $(cat "$work/log")"
 
-printf '{"workflow_runs":[{"id":11,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$node.json"
+runs_of "$node" "$(held 11)"
+# The API ignores a query parameter it does not know, so the answer is checked as well: a run of another event or of another commit is not approved.
+runs_of "$node" "$(held 41 o/r push)"
+run "[{\"headBranchName\":\"$node\"}]"
+{ [ "$status" -ne 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run of another event is approved: $status $(cat "$work/log")"
+runs_of "$node" "$(held 42 o/r pull_request sha-older)"
+run "[{\"headBranchName\":\"$node\"}]"
+{ [ "$status" -ne 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run of another commit is approved: $status $(cat "$work/log")"
+runs_of "$node" "$(held 43 o/r push)" "$(held 44 o/r pull_request sha-older)" "$(held 45)"
+run "[{\"headBranchName\":\"$node\"}]"
+{ [ "$status" -eq 0 ] && grep -q "actions/runs/45/approve" "$work/log" && [ "$(approved)" -eq 1 ]; } || fail "of three runs the one of the commit and the event is the one approved: $status $(cat "$work/log")"
+runs_of "$node" "$(held 11)"
 run "[{\"headBranchName\":\"$node\"}]" FAKE_LATE=5
 { [ "$status" -eq 0 ] && grep -q "actions/runs/11/approve" "$work/log"; } || fail "the run is made a few seconds after the push: the job waits for it: $status $output"
 run "[{\"headBranchName\":\"$node\"}]" FAKE_LATE=100

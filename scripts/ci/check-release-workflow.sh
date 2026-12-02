@@ -196,7 +196,11 @@ require "the 'checks' job of release-please.yml does not approve the held ci.yml
 lacks "the 'checks' job of release-please.yml dispatches ci.yml (gh workflow run): the checks of a dispatched run are not the pull request's, and the ruleset does not count them." "$checks_job" "gh workflow run"
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'checks' job of release-please.yml does not look for the run of the pull_request event of ci.yml for the branch's newest commit (event=pull_request&head_sha=\$sha): it could approve the run of another event or of an older commit." "$checks_job" 'ci.yml/runs?branch=$1&event=pull_request&head_sha=$2'
-require "the 'checks' job of release-please.yml does not keep to the runs of this repository (head_repository.full_name == env.GH_REPO): it could approve the run of a fork's pull request." "$checks_job" "select(.head_repository.full_name == env.GH_REPO)"
+require "the 'checks' job of release-please.yml does not keep to the runs of this repository (head_repository.full_name == env.GH_REPO): it could approve the run of a fork's pull request." "$checks_job" '.head_repository.full_name == env.GH_REPO'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not check in the answer that the run is of the pull_request event (.event == \"pull_request\"): the query's event is only a parameter, which GitHub ignores when it is not one it knows." "$checks_job" '.event == "pull_request"'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not check in the answer that the run is of the branch's newest commit (.head_sha == \$sha): the query's head_sha is only a parameter, which GitHub ignores when it is not one it knows." "$checks_job" '.head_sha == $sha'
 # The script of the job reads what release-please said from the environment, never from an expression written into it: a ${{ }} in the script is
 # replaced before the shell reads it, so a value with a quote or a $( ) in it would run as shell with the job's token.
 checks_run="$(printf '%s\n' "$checks_job" | awk '/^        run: \|/ { grab = 1; next } grab && /^          / { print; next } grab { exit }')"

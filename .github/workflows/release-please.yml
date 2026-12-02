@@ -111,8 +111,9 @@ jobs:
           [ -n "$branches" ] || { echo "no release pull request in $PULL_REQUESTS" >&2; exit 1; }
           # The newest run of ci.yml for the commit, of the pull_request event, from this repository: "<id> <status> <conclusion>", or nothing yet.
           newest_run() {
+            # The query narrows the answer, and the answer is checked too: GitHub ignores a parameter it does not know.
             gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?branch=$1&event=pull_request&head_sha=$2" \
-              | jq -r '[.workflow_runs[] | select(.head_repository.full_name == env.GH_REPO)] | sort_by(.created_at) | last // empty | "\(.id) \(.status) \(.conclusion)"'
+              | jq -r --arg sha "$2" '[.workflow_runs[] | select(.head_repository.full_name == env.GH_REPO and .event == "pull_request" and .head_sha == $sha)] | sort_by(.created_at) | last // empty | "\(.id) \(.status) \(.conclusion)"'
           }
           # Every branch is tried, and the job fails at the end if any could not be: one that fails does not leave the others held.
           failed=0

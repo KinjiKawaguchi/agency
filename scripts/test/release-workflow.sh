@@ -152,7 +152,11 @@ broken "ci.yml is dispatched again, which the ruleset does not count" release-pl
 broken "a run of another event is approved" release-please.yml 's|event=pull_request|event=push|' "does not look for the run of the pull_request event"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "a run of an older commit is approved" release-please.yml 's|&head_sha=\$2||' "does not look for the run of the pull_request event"
-broken "a run of a fork is approved" release-please.yml 's|select(.head_repository.full_name == env.GH_REPO)|select(true)|' "does not keep to the runs of this repository"
+broken "a run of a fork is approved" release-please.yml 's| and .event == "pull_request" and .head_sha == \$sha||; s|.head_repository.full_name == env.GH_REPO|true|' "does not keep to the runs of this repository"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the event of the answer is not checked" release-please.yml 's| and .event == "pull_request"||' "does not check in the answer that the run is of the pull_request event"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the commit of the answer is not checked" release-please.yml 's| and .head_sha == \$sha||' "does not check in the answer that the run is of the branch's newest commit"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "release-please's output is written into the script" release-please.yml 's|printf .%s. "\$PULL_REQUESTS"|printf "%s" "${{ needs.release-please.outputs.prs }}"|' "holds a \${{ }} expression"
 broken "the checks do not wait for the lock file" release-please.yml 's|needs: \[release-please, cargo-lock\]|needs: release-please|' "does not wait for 'cargo-lock'"
