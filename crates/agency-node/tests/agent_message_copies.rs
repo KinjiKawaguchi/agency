@@ -13,7 +13,7 @@ use agency_core::routes;
 use agency_proto::agent_message::MessageFromAgent;
 use agency_proto::clock::Duration;
 use agency_proto::EnvelopeId;
-use common::talk::two_teams;
+use common::talk::{place_team_at, two_teams};
 use common::{id, Running};
 use reqwest::StatusCode;
 use serde_json::Value;
@@ -326,24 +326,4 @@ async fn a_team_whose_node_does_not_answer_is_named_and_the_rest_are_read() {
         )
     );
     assert_eq!(unread("web"), None);
-}
-
-/// The org places `team` on `node`, which alice's node has read as one of this release.
-fn place_team_at(alice: &Running, team: &str, node: &str) {
-    let now = alice.node.now_text();
-    let read = agency_core::peer_about::PeerAbout {
-        about: Some(agency_proto::about::About::of_release("0.0.0")),
-        read_at: Some(now.clone()),
-        tried_at: now,
-        ..Default::default()
-    };
-    let mut abouts = alice.node.store().peer_abouts(&id("acme"));
-    abouts.insert(node.to_owned(), read);
-    alice
-        .node
-        .store()
-        .save_peer_abouts(&id("acme"), &abouts)
-        .unwrap();
-    let place = agency_proto::org::TeamPlace::new(id(team), team, node);
-    agency_core::orgs::add_team(&alice.node, &id("acme"), place).unwrap();
 }

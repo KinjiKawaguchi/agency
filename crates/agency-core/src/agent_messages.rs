@@ -20,7 +20,9 @@ pub use copies::{
     copies_of, read_copies, CopiedMessage, DroppedCopies, TeamCopies, COPIES_PER_READ,
     COPIES_PER_TEAM, COPY_DAYS,
 };
-pub use gather::{org_copies, OrgCopies, TeamRead, ORG_COPIES_DEFAULT, ORG_COPIES_MOST};
+pub use gather::{
+    org_copies, OrgCopies, OrgMessage, TeamRead, ORG_COPIES_DEFAULT, ORG_COPIES_MOST,
+};
 pub use retell::{retell_due, Retold};
 pub use send::{send, Outgoing, Sent};
 pub use serve::read_back;
