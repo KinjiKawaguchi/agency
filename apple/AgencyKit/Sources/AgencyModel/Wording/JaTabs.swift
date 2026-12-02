@@ -10,6 +10,6 @@ extension Ja {
         public static let results = "成果"
         public static let costs = "費用"
         public static let orgChart = "組織図"
-        public static let tickets = "チケット"
+        public static let tickets = "タスク"
     }
 }

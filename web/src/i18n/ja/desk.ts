@@ -53,7 +53,7 @@ export const desk: Messages['desk'] = {
     priorityRefusals: {
       harness: 'このチームは、まだ優先度を受け付けません。',
       owner: '優先度を決められるのは、チームの既定の回答者だけです。',
-      newer: 'このチケットには、より新しい決定がすでに適用されています。',
+      newer: 'このタスクには、より新しい決定がすでに適用されています。',
     },
   },
   recent: {
@@ -61,7 +61,7 @@ export const desk: Messages['desk'] = {
     answeredFor: (label) => `${label} の代理回答をしました。`,
     underMinute: '1 分以内',
     refusedDetail: (reason) => `チームのノードが受け付けませんでした: ${reason}`,
-    // チケットの優先度を決める決定: 依頼への回答ではないので、記録には決めた内容を書く。
+    // タスクの優先度を決める決定: 依頼への回答ではないので、記録には決めた内容を書く。
     priorityNames: { highest: '最優先', high: '高', medium: '中', low: '低', deferred: '後回し' },
     prioritySet: (ticket, priority) => `${ticket} の優先度を「${priority}」にしました。`,
     priorityCleared: (ticket) => `${ticket} の優先度を外しました。`,
