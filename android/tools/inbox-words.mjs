@@ -45,6 +45,21 @@ const decisionWords = {
     "decided.signIn": "サインインの有効期限が切れました。もう一度サインインすると、この決定を送ります。"
   }
 }
+// Fixed UI words follow the glossary; request content and wire identifiers are not catalogs.
+const checkEnglishWorkWords = (value, name) => assert(
+  !/\b(?:tickets?|epics?|sub[- ]?tickets?)\b/i.test(value),
+  `${name}: English UI uses Task, Project and Sub-task; see docs/glossary.md`,
+)
+// Hold the check itself: approved labels pass, and each replaced label must be refused.
+for (const word of ['Task', 'Tasks', 'Project', 'Projects', 'Sub-task', 'Sub-tasks']) checkEnglishWorkWords(word, 'fixture')
+for (const word of ['Ticket', 'tickets', 'EPIC', 'Epics', 'Sub-ticket', 'Sub-tickets', 'Subticket']) {
+  assert.throws(() => checkEnglishWorkWords(word, 'fixture'), /English UI uses Task, Project and Sub-task/)
+}
+const appWords = await readFile(new URL('../app/src/main/res/values/strings.xml', import.meta.url), 'utf8')
+for (const match of appWords.matchAll(/<(string|item)\b[^>]*>([\s\S]*?)<\/\1>/g)) {
+  checkEnglishWorkWords(match[2], 'app English resources')
+}
+
 const lookup = (root, path) => path.split('.').reduce((object, key) => object[key], root)
 for (const locale of ['en', 'ja']) {
   const { inbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
@@ -77,6 +92,7 @@ for (const locale of ['en', 'ja']) {
     ['replica.neverRead', app.replica.neverRead('{reason}')],
   ]
   assert(entries.every(([, value]) => typeof value === 'string'))
+  if (locale === 'en') for (const [key, value] of entries) checkEnglishWorkWords(value, key)
   const expected = Object.fromEntries(entries)
   const path = new URL(`../inbox/src/main/resources/agency/inbox/${locale}.json`, import.meta.url)
   if (process.argv.includes('--write')) await writeFile(path, JSON.stringify(expected, null, 2) + '\n')
