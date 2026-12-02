@@ -29,30 +29,9 @@ struct CostsContent: View {
     private var period: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(Ja.Costs.period).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 12)
-            HStack(spacing: 8) {
-                ForEach(CostsStore.periods, id: \.self) { period in
-                    Button(Ja.Costs.days(period)) { onChoose?(period) }
-                        .buttonStyle(PeriodStyle(isSelected: period == days))
-                }
-            }
+            UnderlineTabs(items: CostsStore.periods, title: Ja.Costs.days, label: Ja.Costs.period, selection: Binding(get: { days }, set: { onChoose?($0) }))
             Text(Ja.Costs.estimate).font(.caption).foregroundStyle(.secondary).wrapping()
         }
-    }
-}
-
-/// A period button: filled when it is the chosen one. The costs and the outcomes offer their periods the same way.
-struct PeriodStyle: ButtonStyle {
-    let isSelected: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
-            .foregroundStyle(isSelected ? Color.white : Color.accentColor)
-            .background(isSelected ? Color.accentColor : Color.accentColor.opacity(0.12), in: Capsule())
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 #endif

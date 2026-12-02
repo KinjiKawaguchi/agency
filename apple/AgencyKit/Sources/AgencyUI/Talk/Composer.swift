@@ -42,7 +42,7 @@ struct Composer: View {
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline))
             .overlay(alignment: .topLeading) {
                 if store.draft.isEmpty {
-                    Text(Ja.Talk.Composer.field(store.label)).font(.body).foregroundStyle(.secondary).padding(.horizontal, 9).padding(.vertical, 12)
+                    Text(Ja.Talk.Composer.placeholder(store.label)).font(.body).foregroundStyle(.secondary).padding(.horizontal, 9).padding(.vertical, 12)
                         .allowsHitTesting(false)
                 }
             }

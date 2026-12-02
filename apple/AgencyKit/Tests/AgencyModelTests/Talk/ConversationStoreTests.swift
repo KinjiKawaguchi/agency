@@ -85,22 +85,85 @@ struct ConversationStoreTests {
         let store = store()
         await store.refresh()
         let lines = store.thread.compactMap { store.stateLine(of: $0) }
-        #expect(lines == [
-            Ja.Talk.Message.refused("this device cannot write to agents"), Ja.Talk.Message.expired,
-            Ja.Talk.Message.delivered("Lead"), Ja.Talk.Message.queued("Lead"),
-        ])
+        // A delivered message says nothing: it shows as written.
+        #expect(lines == [Ja.Talk.Message.refused("this device cannot write to agents"), Ja.Talk.Message.expired, Ja.Talk.Message.queued("Lead")])
         // The delivered message of the sample is answered by a reply, so it says nothing of no reply however old it is.
         clock.advance(3 * 86_400)
-        #expect(store.stateLine(of: store.thread[3]) == Ja.Talk.Message.delivered("Lead"))
+        #expect(store.stateLine(of: store.thread[3]) == nil)
         let unanswered = conversationAnswer(#"{"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","readAt":"2026-11-29T12:00:00Z","isAwaitingReply":true,"entries":[{"kind":"message","id":"a0b1c2d3e4f5061728394a5b6c7d8e9f","at":"2026-11-25T12:00:00Z","text":"Still there?","state":"delivered"}]}"#)
         node.conversationAnswer = .success(unanswered)
         await store.refresh()
-        #expect(store.stateLine(of: store.thread[0]) == "\(Ja.Talk.Message.delivered("Lead"))。\(Ja.Talk.noReplyYet)")
+        #expect(store.stateLine(of: store.thread[0]) == Ja.Talk.noReplyYet)
         // A delivered message that has waited less than a day for a reply says nothing of it: waiting is not a failure.
         let young = conversationAnswer(#"{"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","readAt":"2026-11-29T12:00:00Z","isAwaitingReply":true,"entries":[{"kind":"message","id":"a0b1c2d3e4f5061728394a5b6c7d8e9f","at":"2026-12-02T12:00:00Z","text":"Still there?","state":"delivered"}]}"#)
         node.conversationAnswer = .success(young)
         await store.refresh()
-        #expect(store.stateLine(of: store.thread[0]) == Ja.Talk.Message.delivered("Lead"))
+        #expect(store.stateLine(of: store.thread[0]) == nil)
+    }
+
+    private func answer(state: String? = nil, awaiting: Bool = false, messages: Int, queued: Bool = false) -> ConversationAnswer {
+        let entries = (0..<messages).map { number in
+            let id = String(format: "%032x", number + 1)
+            let state = queued ? "queued" : "delivered"
+            return #"{"kind":"message","id":"\#(id)","at":"2026-12-02T12:\#(String(format: "%02d", number)):00Z","text":"Entry \#(number)","state":"\#(state)"}"#
+        }
+        let stateField = state.map { #""state":"\#($0)","# } ?? ""
+        return conversationAnswer(#"{"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead",\#(stateField)"readAt":"2026-12-02T13:00:00Z","isAwaitingReply":\#(awaiting),"entries":[\#(entries.joined(separator: ","))]}"#)
+    }
+
+    @Test("a message waiting for an agent that is not running says that it expires, and one for a running agent does not")
+    func queuedForAnAwayAgent() async {
+        let store = store()
+        node.conversationAnswer = .success(answer(state: "working", messages: 1, queued: true))
+        await store.refresh()
+        #expect(store.stateLine(of: store.thread[0]) == Ja.Talk.Message.queued("Lead"))
+        node.conversationAnswer = .success(answer(state: "away", messages: 1, queued: true))
+        await store.refresh()
+        #expect(store.stateLine(of: store.thread[0]) == Ja.Talk.Message.queuedAway("Lead"))
+        node.conversationAnswer = .success(answer(messages: 1, queued: true))
+        await store.refresh()
+        #expect(store.stateLine(of: store.thread[0]) == Ja.Talk.Message.queued("Lead"), "a state the node did not give is not taken for away")
+    }
+
+    @Test("a long conversation shows its newest eight, folds the rest above them, and unfolds on request, newest last")
+    func fold() async {
+        let store = store()
+        node.conversationAnswer = .success(answer(messages: 8))
+        await store.refresh()
+        #expect(store.hiddenCount == 0 && store.shownThread.count == 8, "eight entries are all shown")
+        node.conversationAnswer = .success(answer(messages: 20))
+        await store.refresh()
+        #expect(store.hiddenCount == 12 && store.shownThread.count == 8)
+        #expect(store.shownThread.map(\.id) == Array(store.thread.map(\.id).suffix(8)), "the newest are the ones shown, the newest last")
+        #expect(store.shownThread.last?.id == store.thread.last?.id)
+        store.showAll()
+        #expect(store.hiddenCount == 0 && store.shownThread == store.thread)
+        node.conversationAnswer = .success(answer(messages: 25))
+        await store.refresh()
+        #expect(store.hiddenCount == 0, "once the whole conversation was asked for, a reply that comes does not fold it again")
+    }
+
+    @Test("a message kept here counts with the entries and is among the newest shown")
+    func foldCountsKept() async {
+        node.submitAnswers = [.failure(NodeError.http(status: 503, message: "busy"))]
+        let store = store()
+        node.conversationAnswer = .success(answer(messages: 8))
+        await store.refresh()
+        store.draft = "Stop the deploy"
+        await store.send()
+        #expect(store.thread.count == 9 && store.hiddenCount == 1)
+        #expect(store.shownThread.last?.id == store.thread.last?.id && store.shownThread.count == 8)
+    }
+
+    @Test("the line above the box says the agent's reply is awaited only while the node says so")
+    func waiting() async {
+        let store = store()
+        node.conversationAnswer = .success(answer(awaiting: true, messages: 1))
+        await store.refresh()
+        #expect(store.waitingLine == Ja.Talk.waitingFor("Lead"))
+        node.conversationAnswer = .success(answer(awaiting: false, messages: 1))
+        await store.refresh()
+        #expect(store.waitingLine == nil)
     }
 
     @Test("what is written is signed, kept, sent as signed, and the composer is emptied; the node's state then shows in the conversation")

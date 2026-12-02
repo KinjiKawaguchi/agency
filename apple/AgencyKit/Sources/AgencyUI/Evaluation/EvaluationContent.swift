@@ -47,12 +47,7 @@ struct EvaluationContent: View {
                 }
             }
             Text(Ja.Evaluation.period).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                ForEach(EvaluationStore.periods, id: \.self) { period in
-                    Button(Ja.Evaluation.days(period)) { onChooseDays?(period) }
-                        .buttonStyle(ChoiceStyle(isSelected: period == days))
-                }
-            }
+            UnderlineTabs(items: EvaluationStore.periods, title: Ja.Evaluation.days, label: Ja.Evaluation.period, selection: Binding(get: { days }, set: { onChooseDays?($0) }))
         }
         .padding(.vertical, 4)
     }

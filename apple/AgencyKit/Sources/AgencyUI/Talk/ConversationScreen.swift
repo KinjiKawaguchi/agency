@@ -26,16 +26,27 @@ struct ConversationScreen: View {
                             .card()
                         }
                         ConversationThread(
-                            store: store, onSendAgain: { id in Task { await store.sendAgain(id) } }, onDiscard: { _ = store.discard($0) }
+                            store: store, onSendAgain: { id in Task { await store.sendAgain(id) } }, onDiscard: { _ = store.discard($0) },
+                            onToFirst: {
+                                store.showAll()
+                                // Once the whole thread is drawn, its first entry is the one at the top.
+                                Task { @MainActor in if let first = store.thread.first?.id { proxy.scrollTo(first, anchor: .top) } }
+                            }
                         )
                     }
                     .padding(Theme.gutter)
                 }
+                // A chat opens at its newest entry.
+                .defaultScrollAnchor(.bottom)
                 .onChange(of: store.thread.last?.id) { _, last in
                     if let last { withAnimation { proxy.scrollTo(last, anchor: .bottom) } }
                 }
             }
             Divider()
+            // The box stays at the foot with what the node says of a reply above it.
+            if let waiting = store.waitingLine {
+                Text(waiting).font(.footnote).foregroundStyle(.secondary).wrapping().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.gutter).padding(.top, 8)
+            }
             Composer(store: store, access: access, voice: voice)
         }
         .navigationTitle(Ja.Talk.conversationWith(store.label))
