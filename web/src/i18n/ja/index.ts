@@ -27,9 +27,11 @@ import { evaluation } from './evaluation'
 import { deviceCustody } from './deviceCustody'
 import { live } from './live'
 import { install } from './install'
+import { icons } from './icons'
 
 export const ja: Messages = {
   unitBudget,
+  icons,
   app,
   nav,
   settings,
