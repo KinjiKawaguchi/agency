@@ -368,6 +368,20 @@ pub struct FederatedView {
     /// its own copy of the definition lists as agents.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agent_parties: Vec<AgentParty>,
+    /// The team's participants that are people of the org: the runtime name and the org person's id, ordered by
+    /// name. Left out when there is none, and by a node that does not say it (which a reader takes as unknown, never
+    /// as nobody). The reader's home node keeps only the entries its own copy of the definition puts in that team.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub person_parties: Vec<PersonParty>,
+}
+
+/// A participant of a team that is a person of the org: its runtime name (a view's person `id`) and the org person's id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PersonParty {
+    pub name: String,
+    pub id: Id,
 }
 
 /// A participant of a team that is an agent of the org: its runtime name (a view's person `id`) and the org agent's id.
@@ -433,6 +447,15 @@ impl FederatedView {
         names(
             "an agentParties name",
             self.agent_parties.iter().map(|one| &one.name),
+        )
+    }
+
+    /// `personParties`: at most `limits::PEOPLE` entries, each name within the limits.
+    pub fn check_person_parties(&self) -> Result<(), String> {
+        at_most("personParties", &self.person_parties, limits::PEOPLE)?;
+        names(
+            "a personParties name",
+            self.person_parties.iter().map(|one| &one.name),
         )
     }
 

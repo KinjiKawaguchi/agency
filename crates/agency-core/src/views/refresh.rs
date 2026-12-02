@@ -62,6 +62,7 @@ async fn fetch_view(
         .check_answers_for()
         .and_then(|()| fetched.check_talk())
         .and_then(|()| fetched.check_agent_parties())
+        .and_then(|()| fetched.check_person_parties())
         .map_err(|over| other(format!("sent an answer beyond the limits: {over}")))?;
     let (view, left_out) = check_view(fetched.view, org, &place.id).map_err(other)?;
     for line in node.left_out_said().new_lines(org, &place.id, &left_out) {
@@ -75,6 +76,7 @@ async fn fetch_view(
             may_message: fetched.may_message,
             takes_custody: fetched.takes_custody,
             agent_parties: fetched.agent_parties,
+            person_parties: fetched.person_parties,
         }),
         tag,
     ))
@@ -102,6 +104,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             may_message: fetched.may_message,
             takes_custody: fetched.takes_custody,
             agent_parties: fetched.agent_parties,
+            person_parties: fetched.person_parties,
             failures: 0,
             failing_since: None,
             tag,
