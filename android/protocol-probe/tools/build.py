@@ -43,7 +43,8 @@ def environment(output: Path) -> dict[str, str]:
 
 
 def gradle(arguments: list[str], output: Path, env: dict[str, str], label: str) -> float:
-    return run([str(PROJECT / "gradlew"), "--console", "plain"] + arguments,
+    return run([sys.executable, str(REPOSITORY / "android/tools/gradle_retry.py"),
+                str(PROJECT / "gradlew"), "--console", "plain"] + arguments,
                env, output / f"logs/gradle-{label}.log")
 
 
