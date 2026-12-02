@@ -16,6 +16,11 @@ describe('the units page', () => {
     expect(within(tree).getByRole('button', { current: true })).toHaveTextContent(first.textContent ?? '')
   })
 
+  it('takes an org the address leaves empty for none named, and draws the account’s first', async () => {
+    renderApp({ path: '/units?org=', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    expect(await screen.findByRole('group', { name: 'Tree of units' })).toBeInTheDocument()
+  })
+
   it('says the same in Japanese, with the owner’s words', async () => {
     renderApp({ path: '/units', locale: 'ja', node: createTestNode({ chart: 'sample' }), enrolled: true })
     expect(await screen.findByRole('group', { name: '単位の木' })).toBeInTheDocument()

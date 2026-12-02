@@ -119,11 +119,8 @@ const orgRoute = createRoute({
     return <OrgChartPage org={org} unit={unit} team={team} />
   },
 })
-// The tab is read as the page's own (units/unitTabs.ts), which is loaded with the page, not with the first script.
-const unitsSearch = (search: Record<string, unknown>): { org?: string; tab?: string } => ({
-  ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
-  ...(nonEmpty(search.tab) === undefined ? {} : { tab: nonEmpty(search.tab) }),
-})
+// The address's org and tab are read as the page reads them (units/UnitsPage.tsx), which is loaded with the page and not with the first script.
+const unitsSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown } => search
 // One route for the list and for a unit's page, so that opening a unit does not draw the list again (its place in the list is kept).
 const unitsRoute = createRoute({
   getParentRoute: () => rootRoute,

@@ -13,13 +13,16 @@ import { useAgentStates } from './useAgentStates'
 import './units.css'
 import '../i18n/areas/orgUnits'
 
+/** A search parameter of the address that is text, or nothing: the address is the viewer's to write, so what is not text, or is empty, names nothing. */
+const textOf = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
+
 interface Props {
   /** The org to draw; the account's first when none is named. */
-  org: string | undefined
+  org: unknown
   /** The unit that is open. */
   unit: string | undefined
   /** The tab the address names, if any. */
-  tab: string | undefined
+  tab: unknown
 }
 
 /** The shape of the tree while it is read: only the count is a value, so only it is a bar; the rows are bars of the real shape, a level apart. */
@@ -69,8 +72,9 @@ function UnitsOfOrg({ org, unit, tab }: { org: string; unit: string | undefined;
 }
 
 /** The tree of units of an org, the left side of the org screen (the unit page is the right side, agency#1514). */
-export function UnitsPage({ org, unit, tab: named }: Props) {
-  const tab = tabOf(named)
+export function UnitsPage({ org: named, unit, tab: namedTab }: Props) {
+  const org = textOf(named)
+  const tab = tabOf(namedTab)
   const { t } = useI18n()
   const api = useApi()
   const { data: me } = useSuspenseQuery(meQuery(api))
