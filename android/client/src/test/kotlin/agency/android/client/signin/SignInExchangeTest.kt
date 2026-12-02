@@ -136,9 +136,9 @@ class SignInExchangeTest {
         for (status in listOf(201, 204, 301, 302, 303, 307, 308, 400, 401, 403, 404, 429, 500)) {
             val fixture = SignInFixture()
             val request = fixture.start()
-            fixture.response = NodeResponse(status, "private fixture body")
+            fixture.response = NodeResponse(status, """{"token":"private.fixture.body"}""")
             val failure = fails(SignInProblem.REJECTED) { fixture.exchange.complete(callback(request)) }
-            assertFalse(failure.toString().contains("private fixture body"))
+            assertFalse(failure.toString().contains("private.fixture.body"))
             assertNull(failure.cause)
             fails(SignInProblem.NOT_PENDING) { fixture.exchange.complete(callback(request)) }
             assertEquals(1, fixture.calls)
@@ -180,8 +180,8 @@ class SignInExchangeTest {
 
     @Test fun duplicateCallbackCannotRedeemWhileTheFirstRequestIsRunning() {
         duringRedemption { fixture, request ->
-        fails(SignInProblem.NOT_PENDING) { fixture.exchange.complete(callback(request)) }
-        assertEquals(1, fixture.calls)
+            fails(SignInProblem.NOT_PENDING) { fixture.exchange.complete(callback(request)) }
+            assertEquals(1, fixture.calls)
         }
     }
 

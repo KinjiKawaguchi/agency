@@ -14,7 +14,7 @@ import org.junit.Test
 
 class HttpTransportTest {
     @Test fun signInRedemptionNeverFollowsRedirectsOrSendsAdmissionHeaders() {
-        withNode { server, _ ->
+        for (status in listOf(301, 302, 303, 307, 308)) withNode { server, _ ->
             val redirected = AtomicInteger()
             val posts = AtomicInteger()
             server.createContext("/app/redeem") { call ->
@@ -25,12 +25,17 @@ class HttpTransportTest {
                     call.requestBody.use { it.reader().readText() })
                 posts.incrementAndGet()
                 call.responseHeaders.add("Location", "/redirected")
-                call.reply(307, "fixture private body")
+                call.reply(status, "fixture private body")
             }
-            server.createContext("/redirected") { call -> redirected.incrementAndGet(); call.reply(200, "") }
+            server.createContext("/redirected") { call ->
+                redirected.incrementAndGet()
+                call.reply(200, """{"token":"fixture.credential"}""")
+            }
             server.start()
             val transport = HttpNodeTransport(NodeAddress.parse("http://127.0.0.1:${server.address.port}"))
-            val failure = assertThrows(SignInFailure::class.java) { redeem(transport, "fixture-code", "fixture-verifier", release) }
+            val failure = assertThrows(SignInFailure::class.java) {
+                redeem(transport, "fixture-code", "fixture-verifier", release)
+            }
             assertEquals(SignInProblem.REJECTED, failure.problem)
             assertEquals(1, posts.get())
             assertEquals(0, redirected.get())
