@@ -52,6 +52,12 @@ class MockViewTest {
         compose.onNodeWithTag("mock-fallback").performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun unstableMarkupDrawsTheFallbackInsteadOfAWebPage() {
+        compose.setContent { InboxTheme { MockView(part.copy(html = "<plaintext>A design")) } }
+        compose.onNodeWithTag("mock-fallback").assertTextEquals(part.fallback)
+        compose.onNodeWithTag("mock-page").assertDoesNotExist()
+    }
+
     @Test fun noWebViewDrawsTheFallbackInsideABoundedFrame() {
         compose.setContent { InboxTheme { MockView(part) { _, _, _ -> null } } }
         compose.onNodeWithText(part.title).assertExists()

@@ -161,10 +161,12 @@ show it as native text. Search uses the title and fallback, never the markup.
 The page has no app origin (`loadDataWithBaseURL` with null base/history), no
 JavaScript or bridge, no file/content access, no DOM/database storage and no network.
 The Java jsoup parser reads the string without fetching or executing it, removes
-navigation elements and attributes (including SVG links), and preserves inline CSS,
-inline SVG and data images. The first elements of the parsed head supply the protocol CSP, with
-`form-action 'none'` and `base-uri 'none'`, plus DNS-prefetch-off before author markup;
-navigation and external resources are refused. Interception permits only `data:`
+navigation elements and attributes (including SVG links and animation), and preserves
+inline CSS, inline SVG and data images. The first elements of the parsed head supply the protocol CSP, with
+`form-action 'none'` and `base-uri 'none'`, plus DNS-prefetch-off before author markup.
+Parsing and cleaning repeat until the result is unchanged; markup that does not
+stabilize within three passes uses the native fallback.
+Navigation and external resources are refused. Interception permits only `data:`
 resources, including WebView's inline document load; navigating to them is refused.
 Permissions,
 new windows, downloads, file pickers and long-press actions cannot leave the frame.

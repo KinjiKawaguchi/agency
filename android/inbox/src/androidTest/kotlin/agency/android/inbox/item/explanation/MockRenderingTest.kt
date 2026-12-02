@@ -114,8 +114,10 @@ class MockRenderingTest {
                     activity.setContentView(page)
                 }
                 SystemClock.sleep(1500)
-                tap(page!!, 50f, 45f) // The form's submit button.
-                tap(page!!, 50f, 135f) // The link, in its own block.
+                tap(page!!, 50f, 45f) // The SVG link whose address comes from set.
+                tap(page!!, 50f, 135f) // The SVG link whose address comes from animate.
+                tap(page!!, 50f, 225f) // The form's submit button.
+                tap(page!!, 50f, 315f) // The ordinary link.
                 SystemClock.sleep(500)
                 try { server.accept().use { fail("The mock contacted the loopback server") } }
                 catch (_: SocketTimeoutException) { /* No request left the WebView. */ }
@@ -138,6 +140,11 @@ class MockRenderingTest {
         <link rel="prefetch" href="http://127.0.0.1:4708/prefetch">
         <link rel="stylesheet" href="http://127.0.0.1:4708/style">
         <style>@import url('http://127.0.0.1:4708/css');</style></head><body style="margin:0">
+        <svg width="200" height="180" style="display:block">
+        <a><set attributeName="href" to="http://127.0.0.1:4708/set" begin="0s"/>
+        <rect width="200" height="90" fill="teal"/><text x="10" y="45">Set link</text></a>
+        <a><animate attributeName="href" values="http://127.0.0.1:4708/animate" dur="1s" fill="freeze"/>
+        <rect y="90" width="200" height="90" fill="gray"/><text x="10" y="135">Animated link</text></a></svg>
         <form action="http://127.0.0.1:4708/post" method="post"><button style="width:200px;height:90px">Send</button></form>
         <a href="http://127.0.0.1:4708/link" style="display:block;height:90px">Open</a>
         <a href="http://127.0.0.1:4708/self" target="_self">Self</a>
