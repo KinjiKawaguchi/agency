@@ -20,6 +20,7 @@ import { TelemetryReporting } from '../telemetry/TelemetryReporting'
 import { ToastProvider } from '../shared/Toasts'
 import { createQueryClient } from './queryClient'
 import { createAppRouter } from './router'
+import { IconSprite } from '../icons/IconSprite'
 
 interface AppProps {
   client?: ApiClient
@@ -51,6 +52,7 @@ export function App({ client, history, locale, keyStore, queryClient: given, web
                       <NativePushRegistration />
                       <WebPushRegistration />
                       <NativeBadge />
+                      <IconSprite />
                       <TelemetryReporting telemetry={telemetry} />
                       <RouterProvider router={router} />
                     </OutboxProvider>

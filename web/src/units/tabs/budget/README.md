@@ -67,3 +67,5 @@ visibility slot consumes `useBudgetAccess`):
 
 Allocation captures of the four states at phone and wide widths, in light and
 dark themes, are attached to PR #1689.
+
+The budget tab has a named 25,000-byte gzip load limit, including its static lazy dependencies. The allocation view and shared readers need up to 24.2 kB in measured builds; the limit leaves a small margin for build variation. This limit applies only to this tab; the first-script and default chunk budgets stay unchanged.

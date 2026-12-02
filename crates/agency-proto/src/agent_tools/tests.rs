@@ -130,6 +130,7 @@ fn the_ops_are_written_as_the_harness_reads_them() {
         RuntimeCall::Ask {
             from: "backend".into(),
             ask,
+            write_id: None,
         },
     );
     assert_eq!(
@@ -145,6 +146,7 @@ fn the_ops_are_written_as_the_harness_reads_them() {
         in_reply_to: id,
         from: "backend".into(),
         text: "Yes.".into(),
+        write_id: None,
     };
     assert_eq!(
         serde_json::to_value(&talk).unwrap(),
@@ -172,10 +174,75 @@ fn a_closing_note_has_lines_like_a_reply() {
         request: "r-1".into(),
         from: "backend".into(),
         note: None,
+        write_id: None,
     })
     .unwrap();
     assert_eq!(
         sent,
         json!({ "op": "close", "request": "r-1", "from": "backend" })
     );
+}
+
+#[test]
+fn a_write_id_is_sent_beside_the_write_and_only_when_there_is_one() {
+    use crate::runtime::{is_write_id, Describe, WRITE_ID_FEATURE};
+    let id = "0123456789abcdef0123456789abcdef";
+    assert!(is_write_id(id));
+    for bad in [
+        "",
+        "short",
+        &"a".repeat(65),
+        "0123456789ABCDEF0123",
+        "0123456789abcdef 0123",
+        "0123456789abcdef_0123",
+    ] {
+        assert!(!is_write_id(bad), "{bad:?}");
+    }
+    assert!(is_write_id(&"a".repeat(16)) && is_write_id(&"a".repeat(64)));
+    let sent = |call: RuntimeCall| serde_json::to_value(call.with_write_id(id.into())).unwrap();
+    let reply = sent(RuntimeCall::Reply {
+        request: "r-1".into(),
+        from: "backend".into(),
+        text: "Done.".into(),
+        write_id: None,
+    });
+    assert_eq!(
+        reply,
+        json!({ "op": "reply", "request": "r-1", "from": "backend", "text": "Done.", "writeId": id })
+    );
+    let close = sent(RuntimeCall::Close {
+        request: "r-1".into(),
+        from: "backend".into(),
+        note: Some("Merged.".into()),
+        write_id: None,
+    });
+    assert_eq!(close["writeId"], id);
+    let talk = sent(RuntimeCall::TalkReply {
+        in_reply_to: EnvelopeId::from_bytes([0xbb; 16]),
+        from: "backend".into(),
+        text: "Yes.".into(),
+        write_id: None,
+    });
+    assert_eq!(talk["writeId"], id);
+    let ask = sent(RuntimeCall::Ask {
+        from: "backend".into(),
+        ask: question("May I merge?"),
+        write_id: None,
+    });
+    assert_eq!(ask["writeId"], id);
+    assert_eq!(
+        serde_json::to_value(RuntimeCall::Describe.with_write_id(id.into())).unwrap(),
+        json!({ "op": "describe" }),
+        "no other call carries one"
+    );
+    let listed: Describe = serde_json::from_value(
+        json!({ "runtimes": ["agency-runtime/1"], "ops": ["describe"], "label": "App", "features": [WRITE_ID_FEATURE, "later"] }),
+    )
+    .unwrap();
+    assert!(listed.takes_write_id());
+    let plain: Describe = serde_json::from_value(
+        json!({ "runtimes": ["agency-runtime/1"], "ops": ["describe"], "label": "App" }),
+    )
+    .unwrap();
+    assert!(!plain.takes_write_id() && plain.features.is_empty());
 }
