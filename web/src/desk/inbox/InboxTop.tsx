@@ -32,6 +32,8 @@ export function InboxTop({ me, froms, conditions, onChange, shownCount, allCount
     const teamLabel = orgRef?.teams.find((one) => one.id === team)?.label ?? team
     return team === undefined ? (orgRef?.label ?? key) : me.orgs.length > 1 ? `${orgRef?.label ?? org} / ${teamLabel}` : (teamLabel ?? key)
   }
+  // What turns the filter on is also said in its name, since a colour alone is not read: the word of the icon and how many conditions narrow the list.
+  const narrowedBy = filterCount(conditions) + (scope === undefined ? 0 : 1)
   const dropChips = [
     ...(scope === undefined ? [] : [{ id: 'scope', label: scope.label, drop: scope.onDrop }]),
     ...(needle === '' ? [] : [{ id: 'query', label: text.applied.query(conditions.query.trim()), drop: () => onChange({ ...conditions, query: '' }) }]),
@@ -43,7 +45,12 @@ export function InboxTop({ me, froms, conditions, onChange, shownCount, allCount
     <div className="inbox-top">
       <div className="inbox-search">
         <input type="search" value={conditions.query} placeholder={text.search} aria-label={text.search} autoComplete="off" onChange={(event) => onChange({ ...conditions, query: event.target.value })} />
-        <IconButton icon="filter" aria-expanded={isFilterOpen} className={filterCount(conditions) > 0 || scope !== undefined ? 'is-on' : undefined} onClick={() => setIsFilterOpen((open) => !open)} />
+        <IconButton
+          icon="filter"
+          label={narrowedBy === 0 ? undefined : text.filters.withCount(t.icons.words.filter, narrowedBy)}
+          aria-expanded={isFilterOpen}
+          className={narrowedBy > 0 ? 'is-on' : undefined}
+          onClick={() => setIsFilterOpen((open) => !open)} />
       </div>
       {isFilterOpen ? <InboxFilters me={me} froms={froms} conditions={conditions} onChange={onChange} /> : null}
       {dropChips.length === 0 ? null : (

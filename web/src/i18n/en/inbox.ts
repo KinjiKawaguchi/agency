@@ -12,6 +12,7 @@ export const inbox = {
   others: 'Waiting for another member’s reply',
   filters: {
     places: 'Organizations and teams (any number)',
+    withCount: (word: string, count: number) => `${word} (${count})`,
     orgAll: (org: string) => `${org} (all)`,
     froms: 'Raised by',
     sort: 'Order',
