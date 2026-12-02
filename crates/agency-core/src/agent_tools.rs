@@ -42,7 +42,18 @@ async fn agent_of(node: &Node, org: &Id, team: &Id, name: &str) -> Result<(Hoste
         .runtime()
         .view_with_team_turn(&hosted)
         .await
-        .map_err(|error| Error::new(ErrorKind::Unavailable, error.message))?;
+        .map_err(|error| {
+            // Nothing was sent to the runtime yet, which the agent is told when it was the machine that stalled.
+            let said = if error.is_stall() {
+                format!(
+                    "{}: the machine the team runs on is busy, and the request was not taken (nothing was sent); ask again in a minute",
+                    error.message
+                )
+            } else {
+                error.message
+            };
+            Error::new(ErrorKind::Unavailable, said)
+        })?;
     if !view.people.iter().any(|person| person.id == name) {
         return Err(Error::not_found(format!(
             "team {org}/{team} has no participant {name}"
@@ -62,9 +73,13 @@ pub async fn directory(
     crate::directory::directory(node, org)
 }
 
-/// A runtime's refusal as the agent reads it: 400, 403, 404, 409 and 429 with the runtime's one-line reason, and anything
-/// else as "cannot take it now", with nothing of what the runtime said.
+/// A runtime's refusal as the agent reads it: 400, 403, 404, 409 and 429 with the runtime's one-line reason, a runtime that
+/// was not answering in time (the machine it runs on is busy) with the node's own words, which say how long the node waited
+/// and whether the write was taken, and anything else as "cannot take it now", with nothing of what the runtime said.
 fn refused(error: RuntimeError) -> Error {
+    if error.is_stall() {
+        return Error::new(ErrorKind::Unavailable, error.message);
+    }
     let kind = match error.status {
         400 => ErrorKind::BadRequest,
         403 => ErrorKind::Forbidden,

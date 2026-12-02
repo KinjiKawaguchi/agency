@@ -50,6 +50,9 @@ pub fn expected(hosted: &HostedTeam, home: Option<&Path>) -> Result<Vec<TalkPath
         at("config", &state.join("config.json"), TalkPathKind::File),
         at("socket", &socket, TalkPathKind::Socket),
         at("socketDir", &socket_dir, TalkPathKind::Dir),
+        // Where the harness keeps the record of each `writeId` it has answered (agency#1502), apart from `talk/` and the
+        // requests' files. A harness before `writeId` has none.
+        at("writes", &state.join("writes"), TalkPathKind::Dir),
     ])
 }
 
@@ -156,6 +159,9 @@ pub fn check(path: &TalkPath, owner: u32) -> Check {
         Ok(link) => link,
         Err(_) if path.what == "talk" => {
             return says(Outcome::NotHere, "not made yet: the harness makes it at the first message; run talk-check again after it".into());
+        }
+        Err(_) if path.what == "writes" => {
+            return says(Outcome::NotHere, "not made yet: the harness makes it at the first write of an agent, or it is a harness before writeId; run talk-check again after one".into());
         }
         Err(_) if path.kind == TalkPathKind::Socket => {
             return says(
