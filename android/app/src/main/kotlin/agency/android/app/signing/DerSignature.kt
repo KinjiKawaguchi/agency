@@ -4,13 +4,16 @@ import java.math.BigInteger
 
 private val p256Order = BigInteger("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551", 16)
 
-/** Only the canonical DER SEQUENCE of two positive P-256 scalars; verification belongs to Rust. */
+/** Only the canonical DER SEQUENCE of two positive P-256 scalars; output uses low-s; verification belongs to Rust. */
 internal fun derToRaw(der: ByteArray): ByteArray {
     require(der.size in 8..72 && der[0] == 0x30.toByte() && der[1].toInt() == der.size - 2)
     val (r, afterR) = readScalar(der, 2)
     val (s, afterS) = readScalar(der, afterR)
     require(afterS == der.size)
-    return r + s
+    val value = BigInteger(1, s)
+    val low = if (value > p256Order.shiftRight(1)) p256Order.subtract(value) else value
+    val bytes = low.toByteArray()
+    return r + ByteArray(32 - bytes.size) + bytes
 }
 
 private fun readScalar(der: ByteArray, start: Int): Pair<ByteArray, Int> {

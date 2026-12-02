@@ -1,5 +1,7 @@
 package agency.android.app.signing
 
+import agency.android.inbox.InboxWords
+import kotlinx.serialization.json.*
 import android.content.Context
 import android.content.DialogInterface
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -30,18 +32,21 @@ class AndroidDecisionAuthenticationTest {
     @Before fun mainDispatcher() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
     @After fun resetDispatcher() { Dispatchers.resetMain() }
     private val context: Context get() = RuntimeEnvironment.getApplication()
-    private fun authentication() = AndroidDecisionAuthentication(context, AuthenticationWords("Decide", "Cancel"))
+    private fun authentication() = AndroidDecisionAuthentication(context, InboxWords.forLanguage("en"))
+    private val confirmation = SigningConfirmation("Add a second agent", "Approve")
     private fun signature() = Signature.getInstance("SHA256withECDSA")
 
     @Test fun platformPromptRequiresStrongBiometricsAndReturnsTheSameOperationOnce() = runTest {
         val signature = signature()
-        val pending = async { authentication().authenticate(signature) }
+        val pending = async { authentication().authenticate(signature, confirmation) }
         runCurrent()
         val call = CapturedBiometricPrompt.last
         assertSame(signature, call.crypto.signature)
         assertEquals(BIOMETRIC_STRONG, call.prompt.allowedAuthenticators)
         assertTrue(call.prompt.isConfirmationRequired)
-        assertEquals("Decide", call.prompt.title)
+        assertEquals("Send this?", call.prompt.title)
+        assertEquals("Add a second agent", call.prompt.subtitle)
+        assertEquals("You chose “Approve”.", call.prompt.description)
         assertEquals("Cancel", call.prompt.negativeButtonText)
         call.callback.onAuthenticationFailed() // A failed attempt is not a terminal platform error.
         assertFalse(pending.isCompleted)
@@ -54,7 +59,7 @@ class AndroidDecisionAuthenticationTest {
     }
 
     @Test fun cancellationStopsThePromptAndIgnoresLateSuccess() = runTest {
-        val pending = async { authentication().authenticate(signature()) }
+        val pending = async { authentication().authenticate(signature(), confirmation) }
         runCurrent()
         val call = CapturedBiometricPrompt.last
         pending.cancelAndJoin()
@@ -65,7 +70,7 @@ class AndroidDecisionAuthenticationTest {
 
     @Test fun errorsNegativeButtonAndCredentialsRefuseWithoutLeakingPlatformDetails() = runTest {
         for (reason in listOf("error", "negative", "credential")) {
-            val pending = async { runCatching { authentication().authenticate(signature()) } }
+            val pending = async { runCatching { authentication().authenticate(signature(), confirmation) } }
             runCurrent()
             val call = CapturedBiometricPrompt.last
             when (reason) {
@@ -83,6 +88,30 @@ class AndroidDecisionAuthenticationTest {
             assertTrue(call.cancellation.isCanceled)
             call.succeed(call.crypto)
             assertTrue(pending.await().isFailure)
+        }
+    }
+
+    @Test fun capturedPromptAndSignedBodyKeepTheSameChoiceWhenTheSelectionChanges() = runTest {
+        for (language in listOf("en", "ja")) {
+            for (choice in listOf("yes", null)) {
+                val fixture = SigningFixture()
+                var selected = fixture.decision.copy(response = fixture.decision.response.copy(choice = choice))
+                val signer = DecisionSigner(fixture.keys,
+                    AndroidDecisionAuthentication(context, InboxWords.forLanguage(language))) { fixture.current }
+                val pending = async { signer.sign(selected) }
+                runCurrent()
+                val call = CapturedBiometricPrompt.last
+                selected = selected.copy(response = selected.response.copy(choice = "no"),
+                    item = selected.item.copy(request = selected.item.request.copy(title = "Changed title")))
+                assertEquals("Add a second agent", call.prompt.subtitle)
+                val expected = if (language == "ja") {
+                    if (choice == null) "コメントだけを送ります。" else "「Approve」を選びました。"
+                } else if (choice == null) "Only a comment is sent." else "You chose “Approve”."
+                assertEquals(expected, call.prompt.description)
+                call.succeed(call.crypto)
+                val body = Json.parseToJsonElement(pending.await()).jsonObject.getValue("body").jsonObject
+                assertEquals(choice, body.getValue("payload").jsonObject["choice"]?.jsonPrimitive?.content)
+            }
         }
     }
 

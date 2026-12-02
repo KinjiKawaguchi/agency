@@ -1,7 +1,9 @@
 package agency.android.app.signing
 
 import agency.android.app.enrollment.*
-import agency.android.client.inbox.AnswerWith
+import agency.android.client.inbox.*
+import agency.android.inbox.item.RequestItem
+import java.security.Signature
 import agency.android.inbox.item.ItemResponse
 import agency.android.client.inbox.RequestKey
 import java.security.KeyPairGenerator
@@ -27,10 +29,15 @@ internal class SigningFixture {
         if (unavailable) throw KeyUnavailable()
         entry
     }
+    val item = RequestItem(RequestKey("acme", "app", "r-20260101-000000-abcd"),
+        Request("r-20260101-000000-abcd", "proposal", "Add a second agent", "Background", "alice",
+            "2026-12-02T00:00:00Z", listOf(RequestOption("no", "Decline", false), RequestOption("yes", "Approve", true)),
+            AnswerWith("answer", "r-20260101-000000-abcd"), emptyList()),
+        "Acme", "App", emptyList(), "alice", "alice", true, SnapshotSource("local"))
     val decision = DecisionToSign(context,
         ItemResponse(RequestKey("acme", "app", "r-20260101-000000-abcd"),
             AnswerWith("answer", "r-20260101-000000-abcd"), "yes", "\u0085 Yes \n"),
-        "ab".repeat(16), "2026-12-02T00:00:00Z")
-    fun signer(authentication: DecisionAuthentication = DecisionAuthentication { it }) =
-        DecisionSigner(keys, authentication) { current }
+        "ab".repeat(16), "2026-12-02T00:00:00Z", item)
+    fun signer(authentication: suspend (Signature) -> Signature? = { it }) =
+        DecisionSigner(keys, DecisionAuthentication { signature, _ -> authentication(signature) }) { current }
 }

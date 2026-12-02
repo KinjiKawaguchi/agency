@@ -22,7 +22,7 @@ class DecisionSignerTest {
         val fixture = SigningFixture()
         for (kind in listOf("answer", "judge")) {
             val response = fixture.decision.response.copy(answerWith = AnswerWith(kind, "board#27"))
-            var selected = fixture.decision.copy(response = response)
+            var selected = fixture.decision.copy(response = response, item = fixture.item.copy(request = fixture.item.request.copy(answerWith = response.answerWith)))
             val expected = selected
             val waiting = CompletableDeferred<Signature>()
             val authenticated = CompletableDeferred<Signature>()
@@ -114,10 +114,10 @@ class DecisionSignerTest {
                 fixture.current = context.copy(session = "reconnected")
             }
         }
-        refused { DecisionSigner(changingContext, DecisionAuthentication { it }) { fixture.current }.sign(fixture.decision) }
+        refused { DecisionSigner(changingContext, DecisionAuthentication { signature, _ -> signature }) { fixture.current }.sign(fixture.decision) }
         fixture.current = fixture.context
         var reads = 0
-        val signer = DecisionSigner(fixture.keys, DecisionAuthentication { it }) {
+        val signer = DecisionSigner(fixture.keys, DecisionAuthentication { signature, _ -> signature }) {
             reads++
             if (reads == 3) fixture.recorded = null
             fixture.current

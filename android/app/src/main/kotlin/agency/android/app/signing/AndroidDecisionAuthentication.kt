@@ -1,5 +1,6 @@
 package agency.android.app.signing
 
+import agency.android.inbox.InboxWords
 import android.content.Context
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.hardware.biometrics.BiometricPrompt
@@ -12,15 +13,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-/** Labels come from the host's localized, approved decision flow. */
-internal data class AuthenticationWords(val title: String, val cancel: String) {
-    init { require(title.isNotBlank() && cancel.isNotBlank()) }
-}
-
 internal class AndroidDecisionAuthentication(
-    private val context: Context, private val words: AuthenticationWords,
+    private val context: Context,
+    private val words: InboxWords = InboxWords.forLanguage(context.resources.configuration.locales[0].language),
 ) : DecisionAuthentication {
-    override suspend fun authenticate(signature: Signature): Signature? = withContext(Dispatchers.Main.immediate) {
+    override suspend fun authenticate(signature: Signature, confirmation: SigningConfirmation): Signature? = withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine { continuation ->
             val cancellation = CancellationSignal()
             val settled = AtomicBoolean(false)
@@ -32,10 +29,13 @@ internal class AndroidDecisionAuthentication(
             }
             continuation.invokeOnCancellation { settled.set(true); cancellation.cancel() }
             val prompt = BiometricPrompt.Builder(context)
-                .setTitle(words.title)
+                .setTitle(words.text("confirm.title"))
+                .setSubtitle(confirmation.title)
+                .setDescription(confirmation.choice?.let { words.text("confirm.chose", "choice" to it) }
+                    ?: words.text("confirm.commentOnly"))
                 .setAllowedAuthenticators(BIOMETRIC_STRONG)
                 .setConfirmationRequired(true)
-                .setNegativeButton(words.cancel, context.mainExecutor) { _, _ -> refuse() }
+                .setNegativeButton(words.text("confirm.cancel"), context.mainExecutor) { _, _ -> refuse() }
                 .build()
             val callback = object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationError(code: Int, message: CharSequence) = refuse()

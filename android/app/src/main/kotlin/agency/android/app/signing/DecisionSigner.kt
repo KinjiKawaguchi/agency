@@ -7,7 +7,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 internal fun interface DecisionAuthentication {
-    suspend fun authenticate(signature: Signature): Signature?
+    suspend fun authenticate(signature: Signature, confirmation: SigningConfirmation): Signature?
 }
 
 /** Completes one frozen envelope; the host must persist it before attempting any delivery. */
@@ -18,10 +18,11 @@ internal class DecisionSigner(
 ) {
     suspend fun sign(decision: DecisionToSign): String = try {
         requireCurrent(decision.context)
+        val confirmation = decision.confirmation()
         prepareDecision(decision).use { prepared ->
             val bytes = prepared.signingText()
             val signature = keys.authorize(decision.context)
-            val authenticated = authentication.authenticate(signature)
+            val authenticated = authentication.authenticate(signature, confirmation)
             requireCurrent(decision.context)
             keys.check(decision.context)
             require(authenticated === signature)

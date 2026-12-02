@@ -45,14 +45,18 @@ The app's `signing` component prepares an answer or judge through the Rust facad
 before opening the framework `BiometricPrompt`. It retains the immutable prepared
 object, signs its exact UTF-8 bytes once with `SHA256withECDSA` (no prehash), checks
 the DER integers, and asks Rust to verify and complete the document. Short integers
-are left-padded, necessary sign padding is removed, and both valid forms of `s`
-are preserved. Malformed encodings and scalars outside the P-256 order are refused.
+are left-padded and necessary sign padding is removed. Before completion, a high
+`s` is normalized to `n - s`; every completed signature has low-s. Malformed encodings and scalars outside the P-256 order are refused.
 
 `androidSigningKeys` can only use an existing scoped key. Enrollment and signing
 share the actual KeyInfo policy check; signing compares the certificate with both
 the public-key journal and the selected identity before and after authentication.
 The prompt permits only strong biometrics, requires confirmation, and binds the
-result to the same Signature CryptoObject. Cancellation, a changed context or key,
+result to the same Signature CryptoObject. Its subtitle shows the request title;
+its description shows the selected option or that only a comment is sent, using
+the inbox confirmation words. Both are made printable and frozen before the
+prompt from the same request/response pair. A mismatched request, target or unknown
+choice is refused rather than shown as a comment. Cancellation, a changed context or key,
 a missing/different CryptoObject, and failed signing or verification produce no
 document. Platform exception details are not exposed.
 
