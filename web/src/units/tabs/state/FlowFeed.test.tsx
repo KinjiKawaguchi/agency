@@ -81,7 +81,7 @@ describe('the flow of what happened', () => {
 
   it('names the teams it could not read below what it has, never as a quiet team', () => {
     show({ unread: ['App', 'Web'] })
-    expect(screen.getByText('What happened in App, Web cannot be read yet.')).toBeInTheDocument()
+    expect(screen.getByText('What happened in App and Web cannot be read yet.')).toBeInTheDocument()
     expect(rows()).toHaveLength(6)
   })
 
