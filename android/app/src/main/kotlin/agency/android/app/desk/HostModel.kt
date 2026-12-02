@@ -2,6 +2,7 @@ package agency.android.app.desk
 
 import agency.android.app.admission.*
 import agency.android.app.enrollment.*
+import agency.android.app.decisions.*
 import agency.android.client.inbox.*
 import agency.android.client.node.*
 import agency.android.inbox.*
@@ -15,52 +16,88 @@ import kotlinx.coroutines.flow.*
 internal class HostModel(
     private val admission: Admission, private val enrollment: Enrollment,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val decisions: HostDecisionFactory? = null,
 ) : ViewModel() {
     private val current = MutableStateFlow(HostState())
     val state: StateFlow<HostState> = current.asStateFlow()
     private var session: Session? = null
     private var operation: Job? = null
+    private var decisionJobs: Job? = null
+    private var cleanup: Job? = null
+    private var retiredScopes: Set<KeyScope> = emptySet()
 
     fun connect(input: String) {
         disconnect()
         current.value = HostState(busy = true)
         operation = viewModelScope.launch {
             try {
+                cleanup?.join()
+                removeRetiredScopes()
                 val address = NodeAddress.parse(input)
                 val (node, snapshot) = withContext(io) {
                     val node = admission.open(address)
                     node to node.inbox()
                 }
-                session = Session(node, KeyScope(address.origin, snapshot.me.account.id))
+                val active = Session(node, KeyScope(address.origin, snapshot.me.account.id), snapshot.me.isGuest)
+                session = active
                 current.value = HostState(address.origin, read = InboxRead.Ready(snapshot), org = snapshot.me.orgs.firstOrNull()?.id)
                 readEnrollment()
+                openDecisions(active, snapshot)
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) { current.value = HostState(problem = hostProblem(error)) }
         }
     }
 
     fun disconnect() {
+        val oldOperation = operation
+        val oldDecisions = decisionJobs
+        val oldScope = session?.scope
         operation?.cancel()
         operation = null
+        decisionJobs?.cancel()
+        decisionJobs = null
         session = null
         current.value = HostState()
+        if (oldScope != null && decisions != null) {
+            retiredScopes = retiredScopes + oldScope
+            val previous = cleanup
+            cleanup = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                // Finish even if the Activity goes away; no old writer may recreate the removed file.
+                withContext(NonCancellable) {
+                    previous?.join()
+                    oldOperation?.join()
+                    oldDecisions?.join()
+                    try { removeRetiredScopes() }
+                    catch (error: Exception) { current.update { it.copy(problem = hostProblem(error)) } }
+                }
+            }
+        }
+    }
+
+    private suspend fun removeRetiredScopes() {
+        for (scope in retiredScopes) {
+            decisions?.forget(scope)
+            retiredScopes = retiredScopes - scope
+        }
     }
 
     fun refresh() {
         val active = session ?: return
         if (current.value.busy) return
-        current.update { it.copy(busy = true, read = InboxRead.Loading, enrollment = EnrollmentRead.Checking) }
+        current.update { it.copy(busy = true, problem = null, read = InboxRead.Loading, enrollment = EnrollmentRead.Checking) }
         operation = viewModelScope.launch {
             try {
                 val snapshot = withContext(io) { active.node.inbox() }
-                if (snapshot.me.account.id != active.scope.account) throw AccountChanged()
+                if (snapshot.me.account.id != active.scope.account || snapshot.me.isGuest != active.guest) throw AccountChanged()
                 val org = current.value.org?.takeIf { id -> snapshot.me.orgs.any { it.id == id } }
                     ?: snapshot.me.orgs.firstOrNull()?.id
                 current.update { it.copy(busy = false, read = InboxRead.Ready(snapshot), org = org) }
                 readEnrollment()
+                refreshDecisions(snapshot)
             } catch (error: CancellationException) { throw error }
             catch (_: AccountChanged) { disconnect(); current.value = HostState(problem = HostProblem.ACCOUNT_CHANGED) }
             catch (error: Exception) {
+                current.value.decisions?.unavailable()
                 val failure = error as? NodeFailure ?: NodeFailure(Failure.TRANSPORT)
                 current.update { it.copy(busy = false, read = InboxRead.Failed(failure), enrollment = EnrollmentRead.Unavailable) }
             }
@@ -109,6 +146,9 @@ internal class HostModel(
 
     fun listChanged(list: InboxListState) { current.update { it.copy(list = list) } }
     fun open(entry: InboxEntry) {
+        if (entry.change != null) current.value.decisions?.session?.let {
+            it.change(it.state.copy(selected = null, confirmation = null))
+        }
         current.update { it.copy(selected = entry.key, list = it.list.open(entry)) }
     }
     fun back() { current.update { it.copy(selected = null, list = it.list.copy(selected = null)) } }
@@ -118,5 +158,32 @@ internal class HostModel(
             conditions = it.list.conditions.copy(places = setOf("${key.org}/${key.team}")))) }
     }
 
-    private data class Session(val node: HomeNode, val scope: KeyScope)
+    private suspend fun openDecisions(active: Session, snapshot: InboxSnapshot) {
+        val factory = decisions ?: return
+        if (snapshot.me.isGuest) return
+        val job = SupervisorJob(viewModelScope.coroutineContext[Job])
+        decisionJobs = job
+        val host = factory.open(active.node, active.scope, CoroutineScope(viewModelScope.coroutineContext + job),
+            { session === active && job.isActive }, { error ->
+                if (session === active) {
+                    if (error is AccountChanged) { disconnect(); current.value = HostState(problem = HostProblem.ACCOUNT_CHANGED) }
+                    else current.update { it.copy(problem = hostProblem(error)) }
+                }
+            })
+        try {
+            host.restore()
+            current.update { it.copy(decisions = host) }
+            refreshDecisions(snapshot)
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { host.unavailable(); current.update { it.copy(problem = hostProblem(error)) } }
+    }
+
+    private suspend fun refreshDecisions(snapshot: InboxSnapshot) {
+        val host = current.value.decisions ?: return
+        try { host.refresh(snapshot) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { host.unavailable(); current.update { it.copy(problem = hostProblem(error)) } }
+    }
+
+    private data class Session(val node: HomeNode, val scope: KeyScope, val guest: Boolean)
 }

@@ -54,6 +54,19 @@ class HostModelTest {
         assertEquals(EnrollmentRead.Unavailable, model.state.value.enrollment)
     }
 
+    @Test fun aReadThatBecomesAGuestClearsTheOwnerSessionEvenWithTheSameAccountId() = runTest(dispatcher) {
+        model.connect("http://127.0.0.1:4700")
+        advanceUntilIdle()
+        val entry = node.snapshot.entries().first { it.request != null }
+        model.open(entry)
+        node.snapshot = node.snapshot.copy(me = node.snapshot.me.copy(isGuest = true))
+        model.refresh()
+        advanceUntilIdle()
+        assertEquals(HostProblem.ACCOUNT_CHANGED, model.state.value.problem)
+        assertNull(model.state.value.address)
+        assertNull(model.state.value.selected)
+    }
+
     @Test fun cancellationAfterAReadCannotRestoreADisconnectedAccount() = runTest(dispatcher) {
         node.onInbox = model::disconnect
         model.connect("http://127.0.0.1:4700")

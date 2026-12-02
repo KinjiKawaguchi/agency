@@ -41,6 +41,14 @@ internal class FakeNode : HomeNode {
     var onInbox: (() -> Unit)? = null
     var wrongRequest = false
     override fun inbox(): InboxSnapshot { reads++; onInbox?.invoke(); return snapshot }
+    var now = java.time.Instant.parse("2026-12-02T00:00:00Z")
+    var sent = emptyList<agency.android.client.node.SignedDecisionSubmission>()
+    var send: () -> agency.android.client.node.DecisionReply = { agency.android.client.node.DecisionReply(202, null) }
+    override fun decisionTime() = now
+    override fun sendDecision(submission: agency.android.client.node.SignedDecisionSubmission): agency.android.client.node.DecisionReply {
+        sent = sent + submission
+        return send()
+    }
     override fun devices() = devices
     override fun requestDevice(label: String, identity: PairingIdentity): DeviceRequest {
         beforeRequest?.invoke()
