@@ -44,7 +44,7 @@ function TokenReport({ view, days, report }: { view: TeamView; days: number; rep
         <Legend series={series} />
         <StackedColumns columns={columnsFor(report, series)} series={series} />
       </div>
-      <div className="card flush table-wrap">
+      <div className="card flush table-wrap pane-scroll">
         <table>
           <caption className="sr-only">{t.costs.tokens.byParticipant}</caption>
           <thead>

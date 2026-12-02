@@ -72,23 +72,19 @@ struct TeamEffortView: View {
 private struct AllocationRowView: View {
     let row: TeamEffortReport.AllocationRow
 
+    /// The org's intended share, a line through the track; it has no name above the bar, since the words below it say what it is.
+    private var marks: [GaugeBar.Mark] {
+        guard let intended = row.intended else { return [] }
+        return [GaugeBar.Mark(fraction: Double(intended) / 100, name: "")]
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Circle().fill(SeriesColor.slot(row.slot)).frame(width: 8, height: 8)
                 Text(row.label).font(.subheadline).wrapping()
             }
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.hairline)
-                    Capsule().fill(SeriesColor.slot(row.slot)).frame(width: proxy.size.width * row.share / 100)
-                    if let intended = row.intended {
-                        Rectangle().fill(Color.primary).frame(width: 2, height: 14)
-                            .offset(x: min(max(proxy.size.width * CGFloat(intended) / 100 - 1, 0), proxy.size.width - 2))
-                    }
-                }
-            }
-            .frame(height: 10)
+            GaugeBar(fraction: row.share / 100, fill: SeriesColor.slot(row.slot), marks: marks, start: JaFormat.percent(0), end: JaFormat.percent(100), spoken: "")
             .accessibilityHidden(true)
             Text(row.shareText).font(.footnote.weight(.semibold))
             if let intended = row.intendedText { Text(intended).font(.caption).foregroundStyle(.secondary).wrapping() }
@@ -144,15 +140,7 @@ struct WeeklyBudgetView: View {
 
         var body: some View {
             VStack(alignment: .leading, spacing: 4) {
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.hairline)
-                        Capsule().fill(fill).frame(width: proxy.size.width * meter.fraction)
-                    }
-                }
-                .frame(height: 10)
-                .accessibilityElement()
-                .accessibilityLabel(meter.spoken)
+                GaugeBar(fraction: meter.fraction, fill: fill, start: JaFormat.percent(0), end: JaFormat.percent(100), spoken: meter.spoken)
                 if let text = meter.stateText {
                     Text(text).font(.footnote).foregroundStyle(meter.state == .ok ? Color.secondary : fill).wrapping()
                 }

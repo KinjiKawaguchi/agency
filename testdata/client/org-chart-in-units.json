@@ -77,5 +77,6 @@
       "parent": "product"
     }
   ],
-  "version": 10
+  "version": 10,
+  "viewer": "alice"
 }

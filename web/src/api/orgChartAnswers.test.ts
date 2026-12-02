@@ -12,6 +12,14 @@ describe('reading the org chart the node answers', () => {
     expect(chart.units.find((unit) => unit.id === 'studio')?.waiting).toBeUndefined()
     expect(chart.members.find((member) => member.id === 'carol')?.team, 'the team whose view says what they are doing').toBe('web')
     expect(chart.members.find((member) => member.id === 'alice')?.team).toBeUndefined()
+    expect(chart.viewer, 'the member the reader is').toBe('bob')
+  })
+
+  it('reads a chart that names no viewer, which an older node does, as one with none', () => {
+    const answer = copy()
+    delete answer.viewer
+    expect(readOrgChart(answer).viewer).toBeUndefined()
+    expect('viewer' in readOrgChart(answer)).toBe(false)
   })
 
   it('refuses an answer it cannot draw, whole: a half-drawn chart would say what the org does not', () => {
@@ -28,6 +36,9 @@ describe('reading the org chart the node answers', () => {
     refuse((chart) => chart.units.push({ ...chart.units[0] }), 'a unit twice')
     refuse((chart) => (chart.units[1]!.head = 'nobody'), 'a unit head who is no member')
     refuse((chart) => (chart.head = 'nobody'), 'an org head who is no member')
+    refuse((chart) => (chart.viewer = 'nobody'), 'a viewer who is no member')
+    refuse((chart) => (chart.viewer = 'dev-lead'), 'a viewer who is an agent')
+    refuse((chart) => (chart.viewer = ''), 'a viewer that is no id')
     refuse((chart) => chart.members.push({ ...chart.members[0] }), 'a member twice')
     refuse((chart) => (chart.members[1]!.reportsTo = 'nobody'), 'a member who reports to no one there is')
     refuse((chart) => (chart.members[1]!.reportsTo = chart.members[1]!.id), 'a member who reports to themselves')
