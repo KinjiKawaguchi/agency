@@ -8,7 +8,10 @@
 #
 # - testdata/vectors.json: each top-level entry must keep its value. An entry that is a list (`canonical`)
 #   is compared item by item, so an item added at the end passes, and one changed, moved or removed fails.
-# - testdata/releases/: a file that exists on the base branch must be there, unchanged.
+# - testdata/releases/: a file that exists on the base branch must be there, unchanged. The one removal that
+#   needs no line is a release's drop (docs/releasing.md): every file of a `vX.Y.Z` directory is gone, no
+#   older `vX.Y.Z` directory is left, and at least $kept_releases such directories are left. A removal of
+#   any other kind needs its line.
 # - A correction of a vector's own mistake is allowed by a line `<entry>: <reason>` in
 #   testdata/vectors-changed.txt (`#` starts a comment). Only a line that the pull request adds counts, so
 #   a correction allows that one change and not every later one. A file under testdata/releases/ is named by
@@ -21,6 +24,8 @@ head_ref="${2:-HEAD}"
 vectors=testdata/vectors.json
 releases=testdata/releases
 corrections=testdata/vectors-changed.txt
+# The release snapshots that the policy of docs/releasing.md keeps: the release just made and the two before it.
+kept_releases=3
 
 base="$(git merge-base "$base_ref" "$head_ref")" || {
   echo "Cannot find the merge base of $base_ref and $head_ref; check out the full history (fetch-depth: 0)." >&2
@@ -59,16 +64,45 @@ vector_changes() {
     | [$what, $entry.id, $entry.label] | @tsv'
 }
 
+# The `vX.Y.Z` directories of testdata/releases/ at a ref, oldest first by version number (v0.10.0 is newer
+# than v0.9.0).
+release_tags() {
+  git ls-tree -d --name-only "$1" -- "$releases/" \
+    | sed -n "s#^$releases/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\$#\1#p" \
+    | sort -t. -k1,1n -k2,2n -k3,3n | sed 's/^/v/'
+}
+
+# The release directories that a pull request drops without a line: the oldest ones of the base branch, as many as
+# are gone whole, while at least $kept_releases directories are left on the head.
+dropped_releases() {
+  [ "$(release_tags "$head_ref" | wc -l)" -ge "$kept_releases" ] || return 0
+  release_tags "$base" | while IFS= read -r tag; do
+    [ -z "$(git ls-tree -r --name-only "$head_ref" -- "$releases/$tag/")" ] || break
+    printf '%s\n' "$tag"
+  done
+}
+
 # Files under testdata/releases/ of the base branch that are gone or different: `<removed|changed>TAB<path>`.
 release_changes() {
+  local dropped
+  dropped="$(dropped_releases)"
   git ls-tree -r --name-only "$base" -- "$releases" | while IFS= read -r path; do
     if ! exists "$head_ref" "$path"; then
+      local tag="${path#"$releases"/}"
+      tag="${tag%%/*}"
+      if printf '%s\n' "$dropped" | grep -qxF -- "$tag"; then
+        continue
+      fi
       printf 'removed\t%s\t\n' "$path"
     elif [ "$(git rev-parse "$base:$path")" != "$(git rev-parse "$head_ref:$path")" ]; then
       printf 'changed\t%s\t\n' "$path"
     fi
   done
 }
+
+dropped_releases | while IFS= read -r tag; do
+  echo "$releases/$tag was dropped whole: the oldest release snapshot, with at least $kept_releases left."
+done
 
 bad_lines="$(malformed_corrections)"
 if [ -n "$bad_lines" ]; then
@@ -99,6 +133,8 @@ Existing test vectors and the files under $releases/ never change: a change to w
 would make signatures that exist already stop being valid (docs/compatibility.md, "Signed data").
 Add new vectors at the end instead. If the vector itself was a mistake, say so in $corrections
 with a line '<entry>: <reason>' (the entry as named above), and the pull request's reviewers decide.
+A release's drop needs no line when it takes every file of the oldest $releases/vX.Y.Z directory (and of each
+older one) and leaves at least $kept_releases of them; any other removal needs its line.
 EOF
   exit 1
 fi
