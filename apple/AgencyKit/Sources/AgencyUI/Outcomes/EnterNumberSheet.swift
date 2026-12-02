@@ -65,6 +65,7 @@ struct EnterNumberSheet: View {
         }
         .coveredWhenInactive()
         .presentationDetents([.medium, .large])
+        .roundSheet()
     }
 
     @ViewBuilder

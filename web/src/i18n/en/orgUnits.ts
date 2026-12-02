@@ -13,6 +13,8 @@ export const orgUnits = {
   also: 'Also here',
   loading: 'Reading the units.',
   empty: { title: 'Nothing yet', text: 'Units appear here once the org has them.' },
+  chooseOrg: 'Org',
+  oldNode: { title: 'The org screen is not available', text: 'The home node is too old to show it. Update the node, and it will show.' },
   what: 'the units',
   page: {
     tabsLabel: (name: string) => `Pages of ${name}`,

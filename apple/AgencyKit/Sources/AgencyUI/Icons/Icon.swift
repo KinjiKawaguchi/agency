@@ -60,7 +60,7 @@ struct Icon: View {
         ZStack {
             ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
                 if let fill = part.fillOpacity {
-                    IconShape(shape: part.shape).fill(.foreground.opacity(part.fillOpacity == 0.13 ? (softFill ?? fill) : fill))
+                    IconShape(shape: part.shape).fill(.foreground.opacity(part.fillOpacity == IconSheet.softFill ? (softFill ?? fill) : fill))
                 }
                 if part.strokes {
                     IconShape(shape: part.shape).stroke(
@@ -80,6 +80,8 @@ struct Icon: View {
 /// Only for an action that can be undone or says itself; deciding, signing and deleting stay word buttons.
 struct IconButton: View {
     let name: IconName
+    /// What VoiceOver reads and the pointer shows when it is not the icon's own word: a button that does one of two things says the one it does now.
+    var word: String?
     let action: () -> Void
 
     var body: some View {
@@ -89,8 +91,8 @@ struct IconButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Ja.Icon.word(name))
-        .help(Ja.Icon.word(name))
+        .accessibilityLabel(word ?? Ja.Icon.word(name))
+        .help(word ?? Ja.Icon.word(name))
     }
 }
 

@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.Color
 /** The web's hold colour for a warning the reader can resolve. */
 internal val LocalInboxWarningColor = staticCompositionLocalOf { Color(0xFFA8690A) }
 
+/** A white embedded page needs a stronger boundary against the dark surface. */
+internal val LocalInboxMockBorderColor = staticCompositionLocalOf { Color(0xFFDCDFE5) }
+
 /** The inbox uses the web's neutral surfaces and signature accent. */
 @Composable
 fun InboxTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
@@ -29,7 +32,10 @@ fun InboxTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
         outline = if (dark) Color(0xFF3A3E48) else Color(0xFFC3C8D1),
         outlineVariant = if (dark) Color(0xFF262930) else Color(0xFFDCDFE5),
     )
-    CompositionLocalProvider(LocalInboxWarningColor provides if (dark) Color(0xFFE0A23C) else Color(0xFFA8690A)) {
+    CompositionLocalProvider(
+        LocalInboxWarningColor provides if (dark) Color(0xFFE0A23C) else Color(0xFFA8690A),
+        LocalInboxMockBorderColor provides if (dark) colors.outline else colors.outlineVariant,
+    ) {
         MaterialTheme(colorScheme = colors) { Surface(color = colors.background, content = content) }
     }
 }

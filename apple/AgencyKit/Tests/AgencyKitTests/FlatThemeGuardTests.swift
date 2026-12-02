@@ -21,28 +21,30 @@ struct FlatThemeGuardTests {
 
     /// What the style has to say, each with why.
     static let required: [(code: String, why: String)] = [
-        ("static let corner: CGFloat = 4", "one small radius for controls and light fills"),
-        ("static let tagCorner: CGFloat = 3", "a tag has small corners"),
+        ("static let controlCorner = Capsule()", "what is pressed or typed on one line is fully round"),
+        ("static let panelCorner: CGFloat = 20", "what holds more has 20 point corners"),
+        ("static let rowCorner: CGFloat = 4", "the selected row keeps its own small rounding"),
+        ("static let barCorner: CGFloat = 2", "a bar keeps its own small rounding"),
         ("static let ruleWidth: CGFloat = 3", "a notice and the selected row have a thin rule"),
         ("static let underline: CGFloat = 2", "the tab that is shown has a 2 point underline"),
         ("static let gaugeFrame = Color.primary.opacity(0.45)", "the frame of a gauge's track is darker than a hairline"),
         ("func card() -> some View {", "a section"),
         ("func card(selected: Bool) -> some View {", "a row that can be the open one"),
         ("func notice(_ color: Color) -> some View {", "a notice is a rule"),
-        ("in: RoundedRectangle(cornerRadius: Theme.tagCorner)", "a tag is not a pill"),
+        ("in: Theme.controlCorner)", "a tag is round as a control is"),
         ("overlay(alignment: .top) { Theme.hairline.frame(height: 1) }", "a section is told by a hairline above it"),
         ("overlay(alignment: .leading) { color.frame(width: Theme.ruleWidth) }", "a notice has its rule at the left"),
-        ("if selected { Color.accentColor.frame(width: Theme.ruleWidth) .clipShape(UnevenRoundedRectangle(topLeadingRadius: Theme.corner, bottomLeadingRadius: Theme.corner)) }", "the selected row has a rule at its left, rounded as its fill is"),
+        ("if selected { Color.accentColor.frame(width: Theme.ruleWidth) .clipShape(UnevenRoundedRectangle(topLeadingRadius: Theme.rowCorner, bottomLeadingRadius: Theme.rowCorner)) }", "the selected row has a rule at its left, rounded as its fill is"),
     ]
 
     /// What the shared style never says: a pill, a shadow, a frame or a fill around a section.
     static let forbidden: [(code: String, why: String)] = [
-        ("Capsule(", "no pill"),
+        ("Theme.tagCorner", "no radius of the old two"),
         (".shadow(", "no shadow"),
         (".stroke(", "no frame"),
         ("Theme.card,", "a section has no fill"),
-        ("cornerRadius: 12", "one small radius"),
-        ("cornerRadius: 10", "one small radius"),
+        ("cornerRadius: 12", "a radius is one of the tokens"),
+        ("cornerRadius: 10", "a radius is one of the tokens"),
     ]
 
     /// The views that say a notice, each of which says it as a rule and draws no box of its own.
@@ -137,9 +139,9 @@ struct FlatThemeGuardTests {
 
     @Test("the guard names what is missing and what is present, and nothing else")
     func guardWorks() {
-        #expect(Self.missing("static let corner: CGFloat = 4", of: [Self.required[0], Self.required[1]]) == ["a tag has small corners"])
+        #expect(Self.missing("static let controlCorner = Capsule()", of: [Self.required[0], Self.required[1]]) == ["what holds more has 20 point corners"])
         #expect(Self.missing("", of: []).isEmpty)
-        #expect(Self.present("x.background(color, in: Capsule())", of: Self.forbidden) == ["no pill"])
+        #expect(Self.present("x.background(color, in: RoundedRectangle(cornerRadius: Theme.tagCorner))", of: Self.forbidden) == ["no radius of the old two"])
         #expect(Self.present("x.padding(8)", of: Self.forbidden).isEmpty)
     }
 }

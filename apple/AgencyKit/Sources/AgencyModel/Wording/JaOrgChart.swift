@@ -1,7 +1,7 @@
 import Foundation
 
 extension Ja {
-    /// The org chart, from the web client's Japanese (`org` in `ja/org.ts`).
+    /// The words of the org chart.
     public enum OrgChart {
         public static let title = "組織図"
         public static let allTitle = "あなたのすべての組織"

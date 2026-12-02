@@ -95,8 +95,8 @@ struct SettingsList: View {
                             SettingsRowView(row: row, value: values.text(of: row), isSelected: row == selected) { open(row) }
                         }
                     }
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
                 }
             }
         }

@@ -1,7 +1,7 @@
 import Foundation
 
 extension Ja.OrgChart {
-    /// The words of the chart of people and agents in units, the web's (`web/src/i18n/ja/chart.ts`). A unit has no name of its own in Japanese:
+    /// The words of the chart of people and agents in units. A unit has no name of its own in Japanese:
     /// its area says 部署 or チーム by whether a team runs it, and shows its label. The head is named by where it is drawn: 部長 of a unit,
     /// リーダー of a team, 組織の長 of the org.
     public enum People {

@@ -340,6 +340,7 @@ struct RemovalConfirmation: View {
         }
         .padding(Theme.gutter)
         .presentationDetents([.medium, .large])
+        .roundSheet()
     }
 }
 #endif

@@ -21,14 +21,17 @@ export function fingerprintOf(text: string): string {
 }
 
 interface MockFrameProps {
+  /** The part's own title: what the mock is of, said in words where it cannot be drawn. */
   title: string | undefined
+  /** Who made the mock: its heading says whose it is, and the frame is named by it. */
+  author: string
   html: string
   fallback: string
 }
 
 type Drawing = 'waiting' | 'ready' | 'refused'
 
-function Relay({ title, html, fallback }: MockFrameProps) {
+function Relay({ title, author, html, fallback }: MockFrameProps) {
   const { t } = useI18n()
   const text = t.desk.inbox.explanation
   const frame = useRef<HTMLIFrameElement>(null)
@@ -49,15 +52,15 @@ function Relay({ title, html, fallback }: MockFrameProps) {
       window.clearTimeout(timer)
     }
   }, [html, fallback])
-  if (drawing === 'refused') return <MockWords title={title} fallback={fallback} />
+  if (drawing === 'refused') return <MockWords title={title} author={author} fallback={fallback} />
   return (
     <div className="inbox-exp-part is-wide inbox-exp-mock-part">
-      {title === undefined ? null : <p className="inbox-exp-title">{title}</p>}
+      <p className="inbox-exp-title">{text.mock(author)}</p>
       {drawing === 'waiting' ? <p className="muted" role="status">{text.mockDrawing}</p> : null}
       <iframe
         ref={frame}
         className={`inbox-exp-mock${drawing === 'ready' ? '' : ' is-waiting'}`}
-        title={title ?? text.mock}
+        title={text.mock(author)}
         src={RELAY_PATH}
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
@@ -67,11 +70,12 @@ function Relay({ title, html, fallback }: MockFrameProps) {
 }
 
 /** What the mock says in words, for a mock that cannot be drawn. */
-export function MockWords({ title, fallback }: { title: string | undefined; fallback: string }) {
+export function MockWords({ title, author, fallback }: { title: string | undefined; author: string; fallback: string }) {
   const { t } = useI18n()
   return (
     <div className="inbox-exp-part is-wide">
-      {title === undefined ? null : <p className="inbox-exp-title">{title}</p>}
+      <p className="inbox-exp-title">{t.desk.inbox.explanation.mock(author)}</p>
+      {title === undefined ? null : <p className="inbox-post-text"><b>{title}</b></p>}
       <p className="muted">{t.desk.inbox.explanation.mockNotDrawn}</p>
       <p className="inbox-post-text">{fallback}</p>
     </div>

@@ -20,7 +20,9 @@ enum Snapshot {
     }
 
     static func render<Content: View>(_ content: Content, scheme: ColorScheme = .light, width: CGFloat = phoneWidth) -> Result {
+        // The window's root carries the round buttons in the apps (`RootView`, `MacRootView`), so a rendering has them too.
         let framed = content
+            .roundControls()
             .padding(16)
             .frame(width: width, alignment: .topLeading)
             .background(scheme == .dark ? Color(white: 0.08) : Color.white)
