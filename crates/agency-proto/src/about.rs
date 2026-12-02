@@ -248,9 +248,10 @@ capabilities! {
     Prioritize "prioritize" Feature r#"A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op (see "Setting a ticket's priority" in protocol.md). A client signs one only toward a node that lists it: its home node, and for a team on another node that node, which the home node answers for the client (it gives that team's tickets without `prioritizeWith` and names the team in `prioritizeUnavailable` of the tickets answer, while the team's node was read lately without the capability). A node does not keep one for a team on a node that lacks it."#;
     PushDevice "pushDevice" Feature r#"`device` in a push registration (an APNs token or a Web Push subscription), and a registration dropped with the device it names."#;
     ReadAudience "readAudience" Feature r#"A signed read that names the node it is made for: the `x-agency-audience` header and the `agency/v2/read` signed text (see "Signed reads" in protocol.md)."#;
-    RichRequests "richRequests" Feature r#"`explanation` on a request: a summary, the background and typed parts that the apps draw (see "Rich requests" in protocol.md). The node keeps and serves it with the team's view; a client that does not list it shows `context`, which holds the same content as plain text."#;
+    RichRequests "richRequests" Feature r#"`explanation` on a request: a summary, the background and typed parts that the apps draw (see "Rich requests" in protocol.md). The node keeps and serves it with the team's view; a client that does not list it shows `context`, which holds the same content as plain text. A part type added later, such as `mock`, needs no capability of its own: a node or an app that does not know it leaves the part out and keeps the rest, and its words are in `context`."#;
     TeamNodeNotices "teamNodeNotices" Feature r#"The push kind `teamNode`: a team's node that has not answered the owner's node for 24 hours, and the same node answering again (see "Push notifications" in protocol.md). A client registers `teamNode` in `events` only toward a node that lists it; an older node refuses it in `events` (400)."#;
     Tickets "tickets" Feature r#"A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it."#;
+    UnitBudgets "unitBudgets" SignedField r#"`units[].weeklyBudgetUsd`: the weekly budget of a unit that has no plan, in an org written in units (see "Org definition" in protocol.md), and how this week stands against the budgets of the units: `GET /api/orgs/<org>/budget`. The root's node sets one only when every node of the org lists it."#;
     UnitKeys "unitKeys" SignedField r#"A unit's own key: `root.delegations` (a unit, the account of the person who holds its key, the key, and quotas of units and agents) and `root.sequencer`, the key the root's node marks a unit-signed version with; the version a unit's key signs for the changes below its unit (`unit` and `sequence` beside its signature), see "A unit's own key" in protocol.md. The root's node sets a delegation or the sequencer key only when every node of the org lists it."#;
     UnitShape "unitShape" SignedField r#"The org definition written in units: `shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind` and `seats[].unit`, and the version that moves an org to it (see "Org definition" in protocol.md)."#;
     ViewUnchanged "viewUnchanged" Feature r#"A team's view read with a tag: the answer's `ETag`, and `304` with no body for a read whose `If-None-Match` is the tag of the answer (see "TeamView" in protocol.md). A reader sends the tag only to a node that lists it."#;
@@ -271,6 +272,12 @@ impl Capability {
         let mut used = BTreeSet::new();
         if definition.is_in_units() {
             used.insert(Capability::UnitShape);
+        }
+        if definition
+            .units()
+            .any(|unit| unit.weekly_budget_usd.is_some())
+        {
+            used.insert(Capability::UnitBudgets);
         }
         for plan in plans {
             used.insert(Capability::OrgPlan);
@@ -402,6 +409,7 @@ mod tests {
         ("units[].head", Capability::UnitShape),
         ("units[].team", Capability::UnitShape),
         ("units[].team.node", Capability::UnitShape),
+        ("units[].weeklyBudgetUsd", Capability::UnitBudgets),
         ("units[].plan", Capability::UnitShape),
         ("units[].plan.aims", Capability::UnitShape),
         ("units[].plan.aims[].epic", Capability::UnitShape),

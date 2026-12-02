@@ -6,10 +6,14 @@
   min-width: 0;
 }
 
+/* The page starts with the count line: the heading is for screen readers only. */
 .inbox-head h1 {
-  margin: 0 0 4px;
-  font-size: 26px;
-  line-height: 1.35;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .inbox-summary {
@@ -43,7 +47,7 @@
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--panel);
   color: var(--ink);
   font: inherit;
@@ -61,26 +65,26 @@
   height: 20px;
   margin-left: 6px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--on-accent);
   font-size: 12px;
 }
 
+/* The kinds are tabs: the one shown is underlined in the ink, the others in nothing, and a hairline under all. */
 .inbox-kinds {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius);
-  background: var(--raised);
+  border-bottom: 1px solid var(--border);
 }
 
 .inbox-kinds button {
   min-height: 40px;
+  margin-bottom: -1px;
   padding: 4px 2px;
   border: none;
-  border-radius: 6px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   background: none;
   color: var(--ink-2);
   font-size: 13px;
@@ -89,7 +93,7 @@
 }
 
 .inbox-kinds button[aria-pressed='true'] {
-  background: var(--panel);
+  border-bottom-color: var(--ink);
   color: var(--ink);
   font-weight: 700;
 }
@@ -102,10 +106,8 @@
 .inbox-filters {
   display: grid;
   gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
 }
 
 .inbox-fgroup {
@@ -131,7 +133,7 @@
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--ink);
   font: inherit;
@@ -152,7 +154,7 @@
   min-height: 40px;
   padding: 0 8px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--ink);
   font: inherit;
@@ -173,7 +175,7 @@
   min-height: 36px;
   padding: 0 10px 0 14px;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--accent-soft);
   color: var(--ink);
   font-size: 14px;
@@ -230,16 +232,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A row of the list: a hairline above and space, no frame. The open one has a left rule and a light fill; the rule's room is kept in the others so that nothing moves. */
 .inbox-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: 100%;
-  margin-bottom: 8px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
+  padding: 14px 12px 14px 9px;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  background: none;
   color: inherit;
   text-align: left;
 }
@@ -249,8 +253,8 @@ button.inbox-card:hover {
 }
 
 .inbox-card.is-selected {
-  border-color: var(--ink);
-  box-shadow: inset 3px 0 0 var(--seal);
+  border-left-color: var(--accent);
+  background: var(--hover);
 }
 
 .inbox-card-top {
@@ -264,7 +268,7 @@ button.inbox-card:hover {
 .inbox-tag {
   padding: 0 8px;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   color: var(--ink-2);
   font-size: 12px;
   line-height: 1.7;
@@ -322,7 +326,7 @@ button.inbox-card:hover {
 .inbox-hit {
   display: block;
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-panel);
   background: var(--raised);
   color: var(--ink-2);
   font-size: 13px;
@@ -369,9 +373,7 @@ button.inbox-card:hover {
   align-items: center;
   gap: 10px;
   padding: 36px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
+  border-top: 1px solid var(--border);
   color: var(--ink-2);
   text-align: center;
 }
@@ -401,15 +403,14 @@ button.inbox-card:hover {
   stroke-linejoin: round;
 }
 
+/* A notice is a thin left rule in its colour. */
 .inbox-failed {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding: 14px 16px;
-  border: 1px solid var(--hold);
-  border-radius: var(--radius);
-  background: var(--panel);
+  padding: 4px 0 4px 12px;
+  border-left: 3px solid var(--hold);
 }
 
 .inbox .recent {

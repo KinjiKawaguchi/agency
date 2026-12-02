@@ -18,7 +18,7 @@ teams stay named. Answers for different weeks have a separate notice naming the
 teams; they are neither added nor described as unread. The child breakdown uses
 that same total as every bar's frame.
 A team's plan is not a budget assigned to a unit: unit budgets and allocation
-remain outside this component until the node supplies them.
+are the remaining work in #1519.
 
 Subscriptions come from the owner-only progress answer's funding overview. Only
 nodes running teams in this subtree are shown. Thresholds belong only to the home

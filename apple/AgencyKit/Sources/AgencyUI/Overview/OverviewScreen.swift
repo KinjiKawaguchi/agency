@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The overview tab: every org and team the account sees, and what funds the work.
+/// The team overview, a page of the organization entry: every org and team the account sees, and what funds the work.
 public struct OverviewScreen: View {
     private let store: OverviewStore
     private let onOpenDesk: () -> Void
@@ -19,23 +19,20 @@ public struct OverviewScreen: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.spacing) {
-                    banner
-                    if !store.orgs.isEmpty || store.hasAnswered {
-                        OverviewContent(
-                            sections: store.sections, waiting: store.waiting, funding: store.fundingSummaries(now: Date()),
-                            cost: store.weekCost(of:), now: Date(), onOpenDesk: onOpenDesk,
-                            onTryAgain: { Task { await store.refresh() } }
-                        )
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.spacing) {
+                banner
+                if !store.orgs.isEmpty || store.hasAnswered {
+                    OverviewContent(
+                        sections: store.sections, waiting: store.waiting, funding: store.fundingSummaries(now: Date()),
+                        cost: store.weekCost(of:), now: Date(), onOpenDesk: onOpenDesk,
+                        onTryAgain: { Task { await store.refresh() } }
+                    )
                 }
-                .padding(Theme.gutter)
             }
-            .refreshable { await store.refresh() }
-            .navigationTitle(Ja.Overview.title)
+            .padding(Theme.gutter)
         }
+        .refreshable { await store.refresh() }
         .polling { await store.refresh() }
     }
 

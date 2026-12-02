@@ -69,3 +69,38 @@ run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Sm
 subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)
 
 subprocess.run([sys.executable, str(root / "ci" / "inbox_mutants.py")], check=True)
+
+for name, deciding, replacement in [
+    ("message-leading", ".children(self.leading)", ""),
+    ("message-title", ".child(div().font_weight(FontWeight::SEMIBOLD).child(self.title))", ""),
+    ("message-description", ".children(self.description)", ""),
+    ("message-action", ".children(self.action)", ""),
+    ("message-order", ".flex_col()", ".flex_row()"),
+]:
+    run_case((name, "read_message.rs", deciding, replacement,
+              "slots_keep_their_order_and_deliver_the_callers_action"), "desktop-components")
+for name, deciding, replacement in [
+    ("placeholder-width", ".w(width)", ".w(px(1.))"),
+    ("placeholder-height", ".h(px(9.))", ".h(px(1.))"),
+]:
+    run_case((name, "read_message.rs", deciding, replacement,
+              "placeholder_keeps_the_requested_width_and_value_height"), "desktop-components")
+
+for name, deciding, replacement in [
+    ("filter-search", ".child(self.search)", ""),
+    ("filter-trigger", ".child(self.trigger)", ""),
+    ("filter-choices", ".children(self.choices)", ""),
+    ("filter-conditions", ".children(self.conditions)", ""),
+    ("filter-summary", ".children(self.summary)", ""),
+    ("filter-order", ".flex_col()", ".flex_row()"),
+]:
+    run_case((name, "filter_bar.rs", deciding, replacement,
+              "filter_slots_keep_their_order_and_call_the_supplied_action"), "desktop-components")
+run_case(("filter-search-width", "filter_bar.rs", ".flex_1()", "",
+          "filter_search_fills_the_space_left_by_the_trigger"), "desktop-components")
+for name, deciding, replacement in [
+    ("filter-open-action", "this.filters_open = !this.filters_open;", ""),
+    ("filter-remove-query", 'input.set_value("", window, cx)', 'input.set_value("unchanged", window, cx)'),
+]:
+    run_case((name, "ui/filter_bar.rs", deciding, replacement,
+              "filter_controls_keep_the_search_entity_and_dispatch_actions"), "inbox-prototype")

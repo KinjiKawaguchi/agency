@@ -3,7 +3,7 @@ import AgencyModel
 import AgencyUI
 import SwiftUI
 
-/// The screen of a tab, the same on every platform.
+/// The screen of an entry, the same on every platform.
 struct ShellScreen: View {
     let tab: AppTab
     let model: ShellModel
@@ -14,22 +14,51 @@ struct ShellScreen: View {
         case .desk:
             DeskScreen(
                 store: session.desk, pairing: session.pairing, notice: model.notice, openItemID: Bindable(model.router).openItemID,
-                scope: Bindable(model.router).deskScope, onSignInAgain: signInAgain, onSettings: { model.showsSettings = true }
+                scope: Bindable(model.router).deskScope, onSignInAgain: signInAgain
             )
-        case .overview:
-            OverviewScreen(store: session.overview, onOpenDesk: { model.router.tab = .desk }, onSignInAgain: signInAgain)
+        case .talk:
+            TalkScreen(talk: talkKit, openConversation: Bindable(model.router).openConversation, onSignInAgain: signInAgain)
         case .organization:
             OrganizationScreen(
                 orgChart: session.orgChart, people: session.people, tickets: session.tickets, talk: talkKit, page: Bindable(model.router).organizationPage,
-                openConversation: Bindable(model.router).openConversation,
                 onOpenDesk: { model.router.tab = .desk }, onOpenTeamDesk: { model.router.openDesk(on: $0) },
-                onOpenOrgResults: { model.router.openResults(of: $0) }, onSignInAgain: signInAgain
+                onOpenOrgResults: { model.router.openResults(of: $0) }, onOpenConversation: { model.router.showConversation($0) }, onSignInAgain: signInAgain,
+                extraPage: { organizationPage($0) }
             )
+        case .settings:
+            SettingsEntry(
+                homeNode: model.homeNode,
+                nodes: model.nodes,
+                notifications: session.notifications,
+                confirmation: session.desk.confirmation,
+                widgets: session.widgets.preferences,
+                devices: session.devices,
+                nodeSpeed: session.evaluation.nodeSpeed,
+                nodeSendsPushKinds: session.nodeSendsPushKinds,
+                pushKinds: session.offeredPushKinds,
+                onSwitchHomeNode: model.switchHomeNode(to:),
+                onStopPush: model.stopPush(at:),
+                onChangeHomeNode: model.leave,
+                devicesRow: AnyView(DevicesRow(model: model, session: session)),
+                open: Binding(get: { model.router.settings ?? SettingsOpen() }, set: { model.router.settings = $0 })
+            )
+        }
+    }
+
+    /// The pages of the organization entry that hold their own stores: the team overview and the results, until each unit's page carries them.
+    private func organizationPage(_ page: OrganizationPage) -> AnyView {
+        switch page {
+        case .overview:
+            AnyView(OverviewScreen(store: session.overview, onOpenDesk: { model.router.tab = .desk }, onSignInAgain: signInAgain))
         case .results:
-            ResultsScreen(
-                costs: session.costs, evaluation: session.evaluation, outcomes: session.outcomes, orgToOpen: Bindable(model.router).resultsOrg,
-                onSignInAgain: signInAgain
+            AnyView(
+                ResultsScreen(
+                    costs: session.costs, evaluation: session.evaluation, outcomes: session.outcomes, orgToOpen: Bindable(model.router).resultsOrg,
+                    onSignInAgain: signInAgain
+                )
             )
+        case .orgChart, .tickets, .people:
+            AnyView(EmptyView())
         }
     }
 

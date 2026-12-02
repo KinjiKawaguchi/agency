@@ -12,6 +12,7 @@ import { devices } from './devices'
 import { devicesPage } from './devicesPage'
 import { settingsScreen } from './settingsScreen'
 import { orgUnits } from './orgUnits'
+import { unitState } from './unitState'
 import { desk } from './desk'
 import { members } from './members'
 import { history } from './history'
@@ -19,6 +20,7 @@ import { tickets } from './tickets'
 import { talk } from './talk'
 import { chart } from './chart'
 import { outcomes } from './outcomes'
+import { unitResults } from './unitResults'
 import { metrics } from './metrics'
 import { evaluation } from './evaluation'
 import { deviceCustody } from './deviceCustody'
@@ -42,6 +44,7 @@ export const ja: Messages = {
   devicesPage,
   settingsScreen,
   orgUnits,
+  unitState,
   desk,
   members,
   history,
@@ -49,6 +52,7 @@ export const ja: Messages = {
   talk,
   chart,
   outcomes,
+  unitResults,
   metrics,
   evaluation,
   deviceCustody,

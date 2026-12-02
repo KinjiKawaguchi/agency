@@ -91,6 +91,7 @@ fn route_group(template: &str) -> &'static str {
         "evaluation"
     } else if starts("/api/orgs/{org}/teams/{team}/usage")
         || starts("/api/orgs/{org}/teams/{team}/budget")
+        || template == "/api/orgs/{org}/budget"
         || starts("/api/funding")
     {
         "usage"

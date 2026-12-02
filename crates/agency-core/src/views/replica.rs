@@ -28,6 +28,10 @@ pub struct Replica {
     /// `known_parties`, which keeps only those this node's definition lists.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agent_parties: Vec<agency_proto::view::AgentParty>,
+    /// The team's participants that are people of the org, as the team's node named them; read through
+    /// `known_person_parties`, which keeps only those this node's definition puts in the team.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub person_parties: Vec<agency_proto::view::PersonParty>,
     /// How many reads in a row have failed; 0 once one succeeds. The next read waits as the outbox does
     /// (`outbox::BACKOFF_SECONDS`), counted from `tried_at`.
     #[serde(default, skip_serializing_if = "is_zero")]

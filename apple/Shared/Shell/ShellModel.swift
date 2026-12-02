@@ -13,11 +13,6 @@ final class ShellModel {
     private(set) var session: NativeSession?
     /// Which screen is open, and where a banner or a notification leads.
     let router = ShellRouter()
-    /// Whether the settings are open: the router holds which row is open in them, so that a banner or a tapped notification can open one.
-    var showsSettings: Bool {
-        get { router.settings != nil }
-        set { router.settings = newValue ? (router.settings ?? SettingsOpen()) : nil }
-    }
     /// Said once when a tapped notification belongs to a home node this device does not have.
     var linkNotice: String?
     /// Whether the account has been read once (with an answer or without), after which a node's id is as settled as it will be.
@@ -238,7 +233,7 @@ final class ShellModel {
             keyResetFailure = "\(error)"
             return false
         }
-        showsSettings = false
+        router.closeSettings()
         // This device is no longer trusted with the home node: nothing of its desk stays on a widget.
         session?.widgets.clear()
         // The same node and the same account: what the node said the viewer is stays, so that an owner's open screen is not closed to the desk
@@ -257,7 +252,7 @@ final class ShellModel {
 
     /// The sign-in, the widgets and this node's count on the icon belong to the node that is being left.
     func leave() {
-        showsSettings = false
+        router.closeSettings()
         session?.widgets.clear()
         flow?.forget()
         nodes.leave()
@@ -268,7 +263,7 @@ final class ShellModel {
     /// Goes to another home node. Its sign-in, key and choices are as they were; what this node showed on a widget is not the
     /// other node's. The icon keeps the sum over the nodes: this node's count stays in it until the node says another.
     func switchHomeNode(to node: HomeNodeURL) {
-        showsSettings = false
+        router.closeSettings()
         session?.widgets.clear()
         nodes.switchTo(node)
     }

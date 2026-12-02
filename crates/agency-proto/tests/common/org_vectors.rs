@@ -505,3 +505,34 @@ pub fn org_with_device_custody(root: &AccountKey, org: &SignedOrg) -> serde_json
     assert!(verify_successor(org, &signed).is_ok());
     serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
 }
+
+/// The version after `in_units`, with a weekly budget for a unit that has no plan: the department `dev` and the team
+/// `app` (the team `ios` has its plan's). How a unit's budget is signed.
+pub fn org_with_unit_budgets(root: &AccountKey, in_units: &SignedOrg) -> SignedOrg {
+    let mut body = OrgDefinition::successor_of(in_units, AT.into());
+    body.units_mut()[0].weekly_budget_usd = Some(500);
+    body.units_mut()[1].weekly_budget_usd = Some(300);
+    body.validate().unwrap();
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(in_units, &signed).is_ok());
+    signed
+}
+
+/// `org_with_unit_budgets` as a vector, and the version that is refused: the team `ios` has a plan and a budget of its
+/// own, so one unit would have two.
+pub fn unit_budget_vectors(
+    root: &AccountKey,
+    in_units: &SignedOrg,
+) -> (serde_json::Value, serde_json::Value) {
+    let as_vector = |doc: &SignedOrg| serde_json::json!({ "canonical": canonical_of(&doc.body).unwrap(), "signature": doc.signature, "digest": doc.digest() });
+    let with_budgets = org_with_unit_budgets(root, in_units);
+    let mut two = OrgDefinition::successor_of(in_units, AT.into());
+    two.units_mut()[2].weekly_budget_usd = Some(100);
+    assert!(
+        two.validate().is_err(),
+        "a unit with a plan and a budget of its own is invalid"
+    );
+    let refused = Signed::sign(Kind::Org, two, id("alice"), root).unwrap();
+    assert!(verify_successor(in_units, &refused).is_err());
+    (as_vector(&with_budgets), as_vector(&refused))
+}
