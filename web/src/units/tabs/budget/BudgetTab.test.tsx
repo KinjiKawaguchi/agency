@@ -251,3 +251,16 @@ it('puts the unset-budget sentence before the spend number', async () => {
   await screen.findByText('$100')
   expect(sentence.compareDocumentPosition(document.querySelector('.budget-number')!) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
 })
+
+it.each([100, 99, 100.0001])('keeps the node notice without a zero excess for spend %s', async spentUsd => {
+  const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, capUsd: 100, spentUsd, exceeded: true, state: 'over' as const } : row) }
+  show({ allocation, capabilities: ['budget', 'unitBudgets'] })
+  expect(await screen.findByText('予算を超えています')).toBeInTheDocument()
+  expect(screen.queryByText(/^超えた /)).toBeNull()
+})
+it.each([[100.4, '$0.4'], [125, '$25']])('shows a positive unrounded excess for spend %s', async (spentUsd, excess) => {
+  const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, capUsd: 100, spentUsd, exceeded: true, state: 'over' as const } : row) }
+  show({ allocation, capabilities: ['budget', 'unitBudgets'] })
+  expect(await screen.findByText(`超えた ${excess}`)).toBeInTheDocument()
+  expect(document.querySelector('.budget-number')).toHaveTextContent(`$${spentUsd}`)
+})

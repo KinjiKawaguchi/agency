@@ -14,9 +14,11 @@ export function UnitWeekly({ org, unit }: TabProps) {
   if (data.status === 'none') return null
   const row = data.data.units.find(one => one.unit === unit)
   if (row === undefined) throw new MalformedAnswer('missing unit budget')
-  const money = (amount: number) => `$${fmt.integer(Math.round(amount))}`
+  const money = (amount: number) => `$${fmt.integer(amount)}`
   const spent = money(row.spentUsd)
   const cap = row.capUsd === undefined ? undefined : money(row.capUsd)
+  const difference = row.capUsd === undefined ? undefined : row.spentUsd - row.capUsd
+  const excess = difference !== undefined && difference > 0 && money(difference) !== '$0' ? money(difference) : undefined
   return <section className="budget-section"><h3>{t.unitBudget.weekly}</h3>
     <p className="muted">{t.unitBudget.since(fmt.shortDate(data.data.weekStart))}</p>
     {cap === undefined ? <p className="muted">{t.unitBudget.noBudget}</p> : null}
@@ -26,7 +28,9 @@ export function UnitWeekly({ org, unit }: TabProps) {
       <Gauge value={row.spentUsd} end={Math.max(row.capUsd, row.spentUsd)} label={t.unitBudget.spentAgainst(cap, spent)} startLabel="$0"
         endLabel={row.spentUsd > row.capUsd ? t.unitBudget.spentTotal(spent) : t.unitBudget.capPercent(cap)}
         limit={{ at: row.capUsd, label: t.unitBudget.capPercent(cap), caution: row.state === 'over' }} />
-      {row.partial === true ? null : <p>{row.state === 'over' ? t.unitBudget.beyond(money(Math.max(0, row.spentUsd - row.capUsd))) : t.unitBudget.remaining(money(Math.max(0, row.capUsd - row.spentUsd)))}</p>}
+      {row.partial === true ? null : row.state === 'over'
+        ? (excess === undefined ? null : <p>{t.unitBudget.beyond(excess)}</p>)
+        : <p>{t.unitBudget.remaining(money(Math.max(0, row.capUsd - row.spentUsd)))}</p>}
       {row.state === 'over' ? <div className="budget-notice"><strong>{t.unitBudget.overSpend}</strong><p>{t.unitBudget.overSpendDetail(cap, spent)}</p></div> : null}
     </>}
   </section>

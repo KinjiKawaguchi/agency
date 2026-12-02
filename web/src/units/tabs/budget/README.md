@@ -28,7 +28,10 @@ the parent's cap. A zero cap has no defined percentage. An all-unset split shows
 no numeric scale. A left-line excess notice tells without blocking. Each part
 has its own loading, failure and quiet 403/404 handling, with no further polling
 after refusal. The unset-budget sentence precedes spend. Partial unit spend is
-marked incomplete and never has an exact remaining amount.
+marked incomplete and never has an exact remaining amount. The node's `over`
+notice remains at the cap; the excess line appears only for a positive unrounded
+difference that the money formatter can display as nonzero. Unit amounts keep
+fractional dollars, so $100.4 against $100 shows an excess of $0.4.
 Set/edit actions follow the held, root-signed change API (#1679) in a later slice;
 this read-only component never creates or signs a budget change.
 
@@ -62,12 +65,5 @@ visibility slot consumes `useBudgetAccess`):
 - Org reader, wide [light](../../../../review/unit-budget-access/member-wide-light.png) / [dark](../../../../review/unit-budget-access/member-wide-dark.png), phone [light](../../../../review/unit-budget-access/member-phone-light.png) / [dark](../../../../review/unit-budget-access/member-phone-dark.png).
 - Subscriptions only, wide [light](../../../../review/unit-budget-access/funding-wide-light.png) / [dark](../../../../review/unit-budget-access/funding-wide-dark.png), phone [light](../../../../review/unit-budget-access/funding-phone-light.png) / [dark](../../../../review/unit-budget-access/funding-phone-dark.png).
 
-Allocation captures use the real app and unit shell with fictional API answers:
-
-- within: [phone light](../../../../review/unit-budget-allocation/within-phone-light.png), [phone dark](../../../../review/unit-budget-allocation/within-phone-dark.png), [wide light](../../../../review/unit-budget-allocation/within-wide-light.png), [wide dark](../../../../review/unit-budget-allocation/within-wide-dark.png).
-
-- over: [phone light](../../../../review/unit-budget-allocation/over-phone-light.png), [phone dark](../../../../review/unit-budget-allocation/over-phone-dark.png), [wide light](../../../../review/unit-budget-allocation/over-wide-light.png), [wide dark](../../../../review/unit-budget-allocation/over-wide-dark.png).
-
-- empty: [phone light](../../../../review/unit-budget-allocation/empty-phone-light.png), [phone dark](../../../../review/unit-budget-allocation/empty-phone-dark.png), [wide light](../../../../review/unit-budget-allocation/empty-wide-light.png), [wide dark](../../../../review/unit-budget-allocation/empty-wide-dark.png).
-
-- uncapped: [phone light](../../../../review/unit-budget-allocation/uncapped-phone-light.png), [phone dark](../../../../review/unit-budget-allocation/uncapped-phone-dark.png), [wide light](../../../../review/unit-budget-allocation/uncapped-wide-light.png), [wide dark](../../../../review/unit-budget-allocation/uncapped-wide-dark.png).
+Allocation captures of the four states at phone and wide widths, in light and
+dark themes, are attached to PR #1689.
