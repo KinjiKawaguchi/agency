@@ -69,6 +69,138 @@ describe('the agents one can talk to', () => {
   })
 })
 
+describe('the head of the list of agents', () => {
+  const openList = async (locale: 'en' | 'ja' = 'en') => {
+    const user = userEvent.setup()
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale })
+    await screen.findByRole('list', { name: locale === 'en' ? 'Agents' : 'エージェント' })
+    return user
+  }
+  const shownNames = () => within(screen.getByRole('list', { name: 'Agents' })).getAllByRole('listitem').map((row) => within(row).getByText(/^(Lead|SWE 1|Designer)$/).textContent)
+
+  it('counts the agents and the conversations that wait for a reply as an icon and a number, each with its words', async () => {
+    await openList()
+    expect(screen.getByText('3 agents')).toBeInTheDocument()
+    expect(screen.getByText('1 conversation is waiting for a reply')).toBeInTheDocument()
+    const counts = document.querySelector('.talk-counts') as HTMLElement
+    expect([...counts.querySelectorAll('li')].map((one) => one.querySelector('[aria-hidden="true"]:not(svg)')?.textContent)).toEqual(['3', '1'])
+    expect(counts.querySelectorAll('svg.icon')).toHaveLength(2)
+  })
+
+  it('has the search and the filter as icon buttons that name themselves, and no field until the search is opened', async () => {
+    const user = await openList()
+    const search = screen.getByRole('button', { name: 'Search' })
+    expect(search).toHaveAttribute('title', 'Search')
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute('title', 'Filter')
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(search).toHaveAttribute('aria-expanded', 'false')
+    await user.click(search)
+    expect(search).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveAttribute('placeholder', 'Names and teams')
+    const filter = screen.getByRole('button', { name: 'Filter' })
+    expect(filter).toHaveAttribute('aria-expanded', 'false')
+    await user.click(filter)
+    expect(filter).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('keeps what was typed narrowing the list when the field is closed, says so as a chip that comes off, and marks the search as on', async () => {
+    const user = await openList()
+    const search = screen.getByRole('button', { name: 'Search' })
+    expect(search).not.toHaveClass('is-on')
+    await user.click(search)
+    await user.type(screen.getByRole('searchbox'), ' design ')
+    expect(search).toHaveClass('is-on')
+    // The field shows the words while it is open: no second copy of them as a chip.
+    expect(screen.queryByText('“design”')).not.toBeInTheDocument()
+    await user.click(search)
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(shownNames()).toEqual(['Designer'])
+    expect(screen.getByText('“design”')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Remove the search design' }))
+    expect(shownNames()).toEqual(['Lead', 'SWE 1', 'Designer'])
+    expect(search).not.toHaveClass('is-on')
+    expect(screen.queryByText('“design”')).not.toBeInTheDocument()
+  })
+
+  it('narrows the loaded list by a name or a team as it is typed, and the numbers follow what is shown', async () => {
+    const user = await openList()
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.type(screen.getByRole('searchbox'), 'app')
+    expect(shownNames()).toEqual(['Lead', 'SWE 1'])
+    expect(screen.getByText('2 agents')).toBeInTheDocument()
+    await user.clear(screen.getByRole('searchbox'))
+    await user.type(screen.getByRole('searchbox'), 'design')
+    expect(shownNames()).toEqual(['Designer'])
+    expect(screen.getByText('1 agent')).toBeInTheDocument()
+    expect(screen.getByText('0 conversations are waiting for a reply')).toBeInTheDocument()
+  })
+
+  it('says that no agent matches, never that none takes messages, when the words match none', async () => {
+    const user = await openList()
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.type(screen.getByRole('searchbox'), 'zzz')
+    expect(screen.getByText('No agent matches.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Agents' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/No agent of your teams takes messages yet/)).not.toBeInTheDocument()
+    expect(screen.getByText('0 agents')).toBeInTheDocument()
+  })
+
+  it('chooses teams from the filter, shows each chosen team as a chip that comes off, and marks the filter as on', async () => {
+    const user = await openList()
+    const filter = screen.getByRole('button', { name: 'Filter' })
+    expect(filter).not.toHaveClass('is-on')
+    await user.click(filter)
+    const choices = screen.getByRole('group', { name: 'Teams' })
+    await user.click(within(choices).getByRole('button', { name: 'Web' }))
+    expect(shownNames()).toEqual(['Designer'])
+    expect(filter).toHaveClass('is-on')
+    // The choices show what is chosen while they are open; the chip stands for it once they are closed.
+    expect(screen.queryByRole('button', { name: 'Remove the team filter Web' })).not.toBeInTheDocument()
+    await user.click(filter)
+    await user.click(screen.getByRole('button', { name: 'Remove the team filter Web' }))
+    expect(shownNames()).toEqual(['Lead', 'SWE 1', 'Designer'])
+    expect(filter).not.toHaveClass('is-on')
+    expect(screen.queryByRole('button', { name: 'Remove the team filter Web' })).not.toBeInTheDocument()
+  })
+
+  it('does not call the node again to filter', async () => {
+    const asked: string[] = []
+    const node = createTestNode({ conversations: true })
+    const client = createApiClient(async (request) => {
+      asked.push(new URL(request.url, 'http://mock.local').pathname)
+      return node.handle(request)
+    })
+    const user = userEvent.setup()
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    await screen.findByRole('list', { name: 'Agents' })
+    const before = asked.filter((path) => path === '/api/conversations').length
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.type(screen.getByRole('searchbox'), 'lead')
+    expect(shownNames()).toEqual(['Lead'])
+    expect(asked.filter((path) => path === '/api/conversations').length).toBe(before)
+  })
+
+  it('says it in Japanese: 名前とチーム, the counts in the owner’s words', async () => {
+    const user = await openList('ja')
+    expect(screen.getByText('3 体')).toBeInTheDocument()
+    expect(screen.getByText('返信を待っている会話 1 件')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '検索' }))
+    expect(screen.getByRole('searchbox', { name: '検索' })).toHaveAttribute('placeholder', '名前とチーム')
+    await user.type(screen.getByRole('searchbox'), 'zzz')
+    expect(screen.getByText('あてはまるエージェントはいません。')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '検索' }))
+    expect(screen.getByText('「zzz」')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '検索「zzz」を外す' })).toBeInTheDocument()
+  })
+
+  it('has no head, and no count of 0, while the list is not read or is empty', async () => {
+    const none = answering(() => json({ agents: [], unavailable: [] }))
+    renderApp({ path: '/talk', node: none.node, client: none.client, enrolled: true })
+    expect(await screen.findByText(/No agent of your teams takes messages yet/)).toBeInTheDocument()
+    expect(document.querySelector('.talk-bar')).toBeNull()
+  })
+})
+
 describe('who is offered the page', () => {
   it('has a menu entry when the node lists the capability and answers the list', async () => {
     renderApp({ path: '/desk', node: createTestNode({ conversations: true }), enrolled: true })

@@ -11,6 +11,17 @@ export const talk = {
   talkTo: 'Talk to',
   talkToNamed: (label: string) => `Talk to ${label}`,
   awaitingReply: 'Waiting for a reply',
+  // The head of the list: the search and the team choices are icon buttons (the words of the icons name them), what is counted is an icon and a number.
+  head: {
+    searchHint: 'Names and teams',
+    teams: 'Teams',
+    agents: (count: number, shown: string) => `${shown} ${count === 1 ? 'agent' : 'agents'}`,
+    waiting: (count: number, shown: string) => `${shown} ${count === 1 ? 'conversation is' : 'conversations are'} waiting for a reply`,
+    noMatch: 'No agent matches.',
+query: (words: string) => `“${words}”`,
+    removeQuery: (words: string) => `Remove the search ${words}`,
+    removeTeam: (label: string) => `Remove the team filter ${label}`,
+  },
   last: (kind: 'message' | 'reply', when: string) => (kind === 'message' ? `You wrote ${when}` : `It replied ${when}`),
   noConversation: 'Nothing written yet',
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
