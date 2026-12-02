@@ -1,0 +1,50 @@
+import Foundation
+
+extension Ja {
+    /// The word of each icon: what the pointer shows over it and what VoiceOver reads (the icon sheet's `<title>`, which the web says too). It is never on the screen as text.
+    public enum Icon {
+        public static func word(_ name: IconName) -> String {
+            switch name {
+            case .search: "検索"
+            case .filter: "絞り込み"
+            case .sort: "並べ替え"
+            case .add: "追加"
+            case .close: "閉じる"
+            case .back: "戻る"
+            case .open: "開く"
+            case .more: "そのほか"
+            case .send: "送信"
+            case .mic: "音声で書く"
+            case .chat: "話しかける"
+            case .inbox: "インボックス"
+            case .org: "組織"
+            case .settings: "設定"
+            case .edit: "編集"
+            case .remove: "外す"
+            case .refresh: "読み直す"
+            case .copy: "写す"
+            case .link: "別の画面で開く"
+            case .bell: "通知"
+            case .check: "済み"
+            case .lock: "保留"
+            case .person: "人"
+            case .agent: "エージェント"
+            case .clock: "待っている"
+            case .plug: "プラグイン"
+            case .seal: "決める"
+            case .comment: "コメントする"
+            case .resend: "再送信"
+            case .discard: "破棄"
+            }
+        }
+
+        /// The word of a state mark: said on a person's or an agent's own screen, never in a list or a tree.
+        public static func word(_ mark: StateMarkName) -> String {
+            switch mark {
+            case .working: "作業中"
+            case .idle: "待機中"
+            case .away: "起動していません"
+            }
+        }
+    }
+}
