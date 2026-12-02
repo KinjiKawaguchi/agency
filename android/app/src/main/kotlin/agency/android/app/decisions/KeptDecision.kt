@@ -55,6 +55,11 @@ internal data class KeptDecision(
             signer, at, SignedDecisionSubmission(document, title, choiceLabel))
     }
 
+    fun expired(now: Instant): Boolean = outboxGuard {
+        val at = Instant.parse(keptJson.parseToJsonElement(document).jsonObject.getValue("body").jsonObject.string("at"))
+        phase == KeptPhase.EXPIRED || Duration.between(at, now).seconds > 7L * 24 * 60 * 60
+    }
+
     fun completed(result: DecisionResult): KeptDecision = when (result) {
         is DecisionResult.Retryable -> copy(phase = if (result.kind == RetryKind.SIGN_IN) KeptPhase.SIGN_IN else KeptPhase.QUEUED,
             status = result.reason?.status, reason = result.reason?.text)
@@ -108,7 +113,8 @@ private fun JsonObject.string(name: String): String = getValue(name).jsonPrimiti
     it.content
 }
 
-internal class OutboxUnavailable : Exception("Saved decisions are not available.")
+internal open class OutboxUnavailable : Exception("Kept decisions are not available.")
+internal class DecisionNotKept : OutboxUnavailable()
 internal inline fun <T> outboxGuard(block: () -> T): T = try { block() }
 catch (_: Exception) { throw OutboxUnavailable() }
 catch (_: LinkageError) { throw OutboxUnavailable() }

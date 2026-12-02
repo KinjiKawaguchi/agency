@@ -6,6 +6,7 @@ import agency.android.app.enrollment.KeyUnavailable
 import agency.android.app.signing.DecisionSigningUnavailable
 import agency.android.app.decisions.HostDecisions
 import agency.android.app.decisions.OutboxUnavailable
+import agency.android.app.decisions.DecisionNotKept
 import agency.android.client.inbox.RequestKey
 import agency.android.client.node.*
 import agency.android.client.pairing.PairingStatus
@@ -13,10 +14,11 @@ import agency.android.inbox.*
 import agency.android.inbox.item.ItemDraft
 
 internal enum class HostProblem {
-    ADDRESS, SIGN_IN, CONNECTION, UPDATE_APP, UPDATE_NODE, HARDWARE, ENROLLMENT, ACCOUNT_CHANGED, LABEL, SAVED_DECISIONS,
+    ADDRESS, SIGN_IN, CONNECTION, UPDATE_APP, UPDATE_NODE, HARDWARE, ENROLLMENT, ACCOUNT_CHANGED, LABEL, SAVED_DECISIONS, DECISION_NOT_KEPT,
 }
 
 internal fun hostProblem(error: Exception): HostProblem = when (error) {
+    is DecisionNotKept -> HostProblem.DECISION_NOT_KEPT
     is OutboxUnavailable -> HostProblem.SAVED_DECISIONS
     is AdmissionUnavailable -> HostProblem.SIGN_IN
     is DecisionSigningUnavailable -> HostProblem.HARDWARE

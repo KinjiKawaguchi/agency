@@ -79,21 +79,26 @@ android/gradlew -p android -Pcompose=true :app:testReleaseUnitTest \
 `HostDecisions` connects the reusable inbox flow to the existing biometric signer
 and `DecisionOutbox`. It injects signing, authorization and transport callbacks.
 A controller belongs to one admitted home node,
-account and connection session. It saves a verified signed document before the
+account and connection session. It keeps a verified signed document before the
 first POST, and retries that exact document with its original time and log notes.
 The current write token is obtained separately for each attempt.
 
 `FileDecisionStore` uses the app's private, backup-excluded directory. It writes
 one bounded file per canonical home/account through a temporary file, file sync,
 atomic replacement and directory sync. A read error is not an empty queue. Records
-retain the original request, choice, comment and draft for the recent-decisions
-screen after a restart. Rust verifies each retained signature and its exact
-canonical document before restoration; account, route, command and response must
+retain the signed document, public key, full original request (including its
+context and document), choice, comment, draft and log notes for the recent-decisions
+screen after a restart. These files contain readable request and response text;
+app-private storage and backup exclusion do not encrypt that text separately.
+Rust verifies each retained signature and its exact canonical document before restoration; account, route, command and response must
 also match. Private keys and admission credentials never enter these records.
 
-The node taking a decision removes its record. Final refusals, unexpected answers
-and expired decisions remain available for explicit discard. No envelope more
-than seven days old is sent, and restoration never renews its time. Both the
+The node taking a decision removes its record. Reads and writes prune expired
+entries and every entry whose original signature time is more than seven days
+old, including final refusals and unexpected answers. Empty files are deleted;
+pruning never renews a timestamp. Recent rows can remain in memory for explicit
+discard after their durable record expires. No envelope more than seven days old
+is sent, and restoration never renews its time. Both the
 provider-key 401 sign-in response and an Access redirect retain the signed
 decision until the host verifies a fresh sign-in for the same home/account.
 Redirects are never followed. Submission and discard are serialized; discard
@@ -101,8 +106,13 @@ completes only after the durable record is removed and late callbacks can no
 longer sign or send it. A persistence failure stops that controller from sending.
 
 The host keeps its decision session across activity recreation and cancels its
-jobs when the home node or account changes. Reconnecting restores only that
-home/account's records; a fresh admitted read resumes sign-in holds. Every attempt
+jobs when the home node or account changes. Explicit disconnect and an observed
+account change wait for those jobs to finish, then delete the old home/account's
+file and sync the directory. Cleanup failure blocks a new connection until cleanup
+succeeds. A fresh admitted pairing read also removes decisions whose exact signer
+is no longer approved for their org (or for which no local signing identity remains); a failed read
+never counts as removal. A fresh admitted read resumes sign-in holds after a
+process restart; explicit disconnect instead removes the records. Every attempt
 rechecks the account, org and exact approved signer. An unreachable node keeps
 the decision for explicit retry; final refusal shows the node's reader text and
 has no retry. There is no background sender.
@@ -113,7 +123,9 @@ inbox confirmation is disabled. Cancelling that prompt sends nothing and restore
 the original draft. Its rendering and scrolling on actual hardware still need a
 device check. The injected host tests verify the full comment, including its end,
 reaches the platform builder. Durable discard finishes before the request returns
-to the list. Storage failures retain the row and stop that controller.
+to the list. Storage failures retain the row and stop that controller. Only failure
+to keep the initial signed document says it was not sent; a read, deletion or later update
+failure makes no delivery claim.
 
 ## Verification
 

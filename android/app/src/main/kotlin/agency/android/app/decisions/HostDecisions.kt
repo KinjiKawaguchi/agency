@@ -19,6 +19,8 @@ internal class HostDecisionFactory(
     private val confirmBefore: () -> Boolean, private val saveConfirmation: (Boolean) -> Unit,
     private val clock: Clock = Clock.systemUTC(), private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    suspend fun forget(scope: KeyScope) = withContext(io) { store.remove(scope) }
+
     fun open(node: HomeNode, scope: KeyScope, jobs: CoroutineScope, current: () -> Boolean,
         onProblem: (Exception) -> Unit): HostDecisions = HostDecisions(node, scope, jobs, store, deviceKeys,
             signingKeys, authentication, confirmBefore(), saveConfirmation, current, onProblem, clock, io)
@@ -53,7 +55,9 @@ internal class HostDecisions(
         requireCurrent()
         if (snapshot.me.account.id != scope.account || snapshot.me.isGuest) throw AccountChanged()
         contexts = readContexts(snapshot)
+        val removed = outbox.removeUnpaired(contexts)
         requireCurrent()
+        session.change(session.state.copy(recent = session.state.recent.filterNot { it.command.id in removed }))
         readyOrgs = contexts.keys.toSet()
         val waiting = session.state.recent.filter { it.command.response.key.org in readyOrgs &&
             (it.result as? DecisionResult.Retryable)?.kind == RetryKind.SIGN_IN }

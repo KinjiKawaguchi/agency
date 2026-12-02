@@ -23,5 +23,6 @@
     <string name="problem_enrollment">追加申請の情報が、このアプリの鍵と一致しません。承認しないでください。</string>
     <string name="problem_account">アカウントまたは組織が変わりました。接続し直してください。</string>
     <string name="problem_label">このアプリの名前は、不可視文字を含まない1〜80文字にしてください。</string>
-    <string name="problem_saved_decisions">保存した決定を読み書きできませんでした。接続し直して、もう一度お試しください。</string>
+    <string name="problem_saved_decisions">このアプリに残した決定を読み書きできませんでした。もう一度お試しください。</string>
+    <string name="problem_decision_not_kept">このアプリに決定を残せなかったため、送っていません。もう一度お試しください。</string>
 </resources>

@@ -5,6 +5,7 @@ import android.content.Context
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
+import java.time.Clock
 import java.io.FileOutputStream
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -15,6 +16,7 @@ import java.nio.file.attribute.BasicFileAttributes
 import kotlinx.serialization.Serializable
 
 internal interface DecisionStore {
+    fun remove(scope: KeyScope)
     fun read(scope: KeyScope): List<KeptDecision>
     fun write(scope: KeyScope, entries: List<KeptDecision>)
     fun update(scope: KeyScope, change: (List<KeptDecision>) -> List<KeptDecision>)
@@ -31,6 +33,7 @@ private const val MAX_OUTBOX_BYTES = 4 * 1024 * 1024
 /** One atomic file per canonical home/account. A failed read is never an empty queue. */
 internal class FileDecisionStore(private val directory: File,
     private val syncFile: (FileOutputStream) -> Unit = { it.fd.sync() },
+    private val clock: Clock = Clock.systemUTC(),
     private val syncDirectory: (File) -> Unit = ::syncDecisionDirectory) : DecisionStore {
     override fun read(scope: KeyScope): List<KeptDecision> = synchronized(lock) { outboxGuard {
         val file = file(scope)
@@ -41,12 +44,16 @@ internal class FileDecisionStore(private val directory: File,
         val saved = keptJson.decodeFromString<OutboxFile>(bytes.decodeToString(throwOnInvalidSequence = true))
         require(saved.version == 1)
         checkEntries(scope, saved.entries)
-        saved.entries
+        val retained = saved.entries.filterNot { it.expired(clock.instant()) }
+        if (retained != saved.entries) write(scope, retained)
+        retained
     } }
 
     override fun write(scope: KeyScope, entries: List<KeptDecision>) = synchronized(lock) { outboxGuard {
         checkEntries(scope, entries)
-        val bytes = keptJson.encodeToString(OutboxFile(entries = entries)).toByteArray(Charsets.UTF_8)
+        val retained = entries.filterNot { it.expired(clock.instant()) }
+        if (retained.isEmpty()) return@outboxGuard remove(scope)
+        val bytes = keptJson.encodeToString(OutboxFile(entries = retained)).toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_OUTBOX_BYTES)
         if (!directory.exists()) {
             require(directory.mkdirs())
@@ -59,6 +66,11 @@ internal class FileDecisionStore(private val directory: File,
             Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             syncDirectory(directory)
         } finally { temporary.delete() }
+    } }
+
+    override fun remove(scope: KeyScope) = synchronized(lock) { outboxGuard {
+        Files.deleteIfExists(file(scope).toPath())
+        if (directory.exists()) syncDirectory(directory)
     } }
 
     override fun update(scope: KeyScope, change: (List<KeptDecision>) -> List<KeptDecision>) = synchronized(lock) {

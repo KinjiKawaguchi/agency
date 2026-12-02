@@ -23,12 +23,16 @@ internal class HostModel(
     private var session: Session? = null
     private var operation: Job? = null
     private var decisionJobs: Job? = null
+    private var cleanup: Job? = null
+    private var retiredScopes: Set<KeyScope> = emptySet()
 
     fun connect(input: String) {
         disconnect()
         current.value = HostState(busy = true)
         operation = viewModelScope.launch {
             try {
+                cleanup?.join()
+                removeRetiredScopes()
                 val address = NodeAddress.parse(input)
                 val (node, snapshot) = withContext(io) {
                     val node = admission.open(address)
@@ -45,12 +49,36 @@ internal class HostModel(
     }
 
     fun disconnect() {
+        val oldOperation = operation
+        val oldDecisions = decisionJobs
+        val oldScope = session?.scope
         operation?.cancel()
         operation = null
         decisionJobs?.cancel()
         decisionJobs = null
         session = null
         current.value = HostState()
+        if (oldScope != null && decisions != null) {
+            retiredScopes = retiredScopes + oldScope
+            val previous = cleanup
+            cleanup = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                // Finish even if the Activity goes away; no old writer may recreate the removed file.
+                withContext(NonCancellable) {
+                    previous?.join()
+                    oldOperation?.join()
+                    oldDecisions?.join()
+                    try { removeRetiredScopes() }
+                    catch (error: Exception) { current.update { it.copy(problem = hostProblem(error)) } }
+                }
+            }
+        }
+    }
+
+    private suspend fun removeRetiredScopes() {
+        for (scope in retiredScopes) {
+            decisions?.forget(scope)
+            retiredScopes = retiredScopes - scope
+        }
     }
 
     fun refresh() {

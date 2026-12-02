@@ -29,7 +29,7 @@ class DecisionStoreTest {
         assertTrue(store.read(fixture.scope.copy(origin = "http://127.0.0.1:4701")).isEmpty())
         store.write(fixture.scope, emptyList())
         assertTrue(store(directory).read(fixture.scope).isEmpty())
-        assertEquals(1, directory.listFiles()!!.size)
+        assertEquals(0, directory.listFiles()!!.size)
     }
 
     @Test fun invalidSignaturesAndChangedScopeOrResponseAreNeverRestored() {
@@ -54,7 +54,7 @@ class DecisionStoreTest {
         val store = store(directory)
         val outcomes = listOf(DecisionResult.Retryable(fixture.at, kind = RetryKind.SIGN_IN),
             DecisionResult.Refused(DecisionReason.fromNode("already decided", 409)),
-            DecisionResult.Unexpected(418), DecisionResult.Expired)
+            DecisionResult.Unexpected(418))
         for (result in outcomes) {
             store.write(fixture.scope, listOf(fixture.kept.completed(result)))
             val actual = store(directory).read(fixture.scope).single().checked(fixture.scope, "restored", fixture.at).recent.result
@@ -96,16 +96,16 @@ class DecisionStoreTest {
         }
         assertTrue(store.read(fixture.scope).isEmpty())
         store.write(fixture.scope, listOf(fixture.kept))
-        val failingSync = FileDecisionStore(directory, syncFile = { throw IllegalStateException("cannot sync") }) { }
-        assertThrows(OutboxUnavailable::class.java) { failingSync.write(fixture.scope, emptyList()) }
+        val failingSync = FileDecisionStore(directory, syncFile = { throw IllegalStateException("cannot sync") }, clock = fixture.clock) { }
+        assertThrows(OutboxUnavailable::class.java) { failingSync.write(fixture.scope, listOf(fixture.kept)) }
         assertEquals(fixture.document, store.read(fixture.scope).single().document)
-        val broken = FileDecisionStore(directory) { throw IllegalStateException("private filesystem detail") }
+        val broken = FileDecisionStore(directory, clock = fixture.clock) { throw IllegalStateException("private filesystem detail") }
         val failure = assertThrows(OutboxUnavailable::class.java) { broken.write(fixture.scope, emptyList()) }
         assertFalse(failure.toString().contains("private"))
         assertNull(failure.cause)
     }
 
-    private fun store(directory: File): FileDecisionStore = FileDecisionStore(directory) {
+    private fun store(directory: File): FileDecisionStore = FileDecisionStore(directory, clock = fixture.clock) {
         FileChannel.open(it.toPath(), StandardOpenOption.READ).use { channel -> channel.force(true) }
     }
 }

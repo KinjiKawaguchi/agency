@@ -77,6 +77,7 @@ internal fun ProblemText(problem: HostProblem) {
         HostProblem.HARDWARE -> R.string.problem_hardware
         HostProblem.ENROLLMENT -> R.string.problem_enrollment
         HostProblem.ACCOUNT_CHANGED -> R.string.problem_account
+        HostProblem.DECISION_NOT_KEPT -> R.string.problem_decision_not_kept
         HostProblem.SAVED_DECISIONS -> R.string.problem_saved_decisions
         HostProblem.LABEL -> R.string.problem_label
     }

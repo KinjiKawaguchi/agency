@@ -199,6 +199,20 @@ class DecisionOutboxTest {
         }
     }
 
+    @Test fun onlyAnInitialRetentionFailureCanClaimTheDecisionWasNotSent() = runTest(dispatcher) {
+        store.fail = true
+        try { controller().submit(fixture.recent); fail("Write failure must stop delivery") }
+        catch (failure: OutboxUnavailable) { assertTrue(failure is DecisionNotKept) }
+        assertTrue(sent.isEmpty())
+        store.fail = false
+        try {
+            controller(send = { sent = sent + it.kept.document; store.fail = true; DecisionReply(202, null) })
+                .submit(fixture.recent)
+            fail("Completion write failure must be reported")
+        } catch (failure: OutboxUnavailable) { assertFalse(failure is DecisionNotKept) }
+        assertEquals(1, sent.size)
+    }
+
     private fun controller(session: String = fixture.session, storage: DecisionStore = store,
         authorized: suspend (CheckedDecision) -> Boolean = { true },
         sign: suspend (RecentDecision) -> SignedDecisionMaterial = { signs++; SignedDecisionMaterial(fixture.document, fixture.publicKey) },

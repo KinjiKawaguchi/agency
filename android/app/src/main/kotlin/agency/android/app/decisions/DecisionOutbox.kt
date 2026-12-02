@@ -1,6 +1,7 @@
 package agency.android.app.decisions
 
 import agency.android.app.enrollment.KeyScope
+import agency.android.app.signing.SigningContext
 import agency.android.client.node.*
 import agency.android.inbox.decision.*
 import java.time.Clock
@@ -56,6 +57,19 @@ internal class DecisionOutbox(
         result
     }
 
+    /** A fresh admitted pairing list is authoritative; unavailable reads must not call this. */
+    suspend fun removeUnpaired(contexts: Map<String, SigningContext>): Set<String> = gate.withLock {
+        requireCurrent()
+        val removed = read().map { it.checked(scope, session, clock.instant()) }.filter { entry ->
+            val context = contexts[entry.recent.response.key.org]
+            context == null || context.deviceId != entry.signer || context.publicKey != entry.kept.publicKey
+        }.map { it.kept.commandId }.toSet()
+        if (removed.isNotEmpty()) update { entries -> entries.filterNot { it.commandId in removed } }
+        discarded = discarded + removed
+        finished = finished - removed
+        removed
+    }
+
     /** Completion means the durable record is gone; stale callbacks can never sign it again. */
     suspend fun discard(command: DecisionCommand) = gate.withLock {
         requireCommand(command)
@@ -72,10 +86,12 @@ internal class DecisionOutbox(
         val kept = KeptDecision.signed(entry, signed.document, signed.publicKey)
         val checked = kept.checked(scope, session, clock.instant())
         // Persistence is a precondition of delivery, including the first attempt.
-        update { entries ->
-            require(entries.none { it.commandId == kept.commandId })
-            entries + kept
-        }
+        try {
+            update { entries ->
+                require(entries.none { it.commandId == kept.commandId })
+                entries + kept
+            }
+        } catch (_: OutboxUnavailable) { throw DecisionNotKept() }
         requireCurrent()
         return checked
     }
