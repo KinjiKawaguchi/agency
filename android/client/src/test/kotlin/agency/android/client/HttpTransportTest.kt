@@ -12,6 +12,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HttpTransportTest {
+    @Test fun decisionRedirectsPreserveSignInWithoutFollowingTheLocation() {
+        for (redirectSession in listOf(false, true)) withNode { server, client ->
+            val redirected = AtomicInteger()
+            val token = UUID.randomUUID().toString()
+            server.createContext("/api/session") { call ->
+                if (redirectSession) {
+                    call.responseHeaders.add("Location", "/redirected")
+                    call.reply(302, "sign-in page")
+                } else call.reply(200, """{"writeToken":"$token"}""")
+            }
+            server.createContext("/api/orgs/acme/teams/app/envelopes") { call ->
+                call.responseHeaders.add("Location", "/redirected")
+                call.reply(302, "sign-in page")
+            }
+            server.createContext("/redirected") { call -> redirected.incrementAndGet(); call.reply(200, "") }
+            server.start()
+            val submission = SignedDecisionSubmission("""{"body":{"kind":"answer","org":"acme","team":"app"}}""")
+            val reply = client.sendDecision(submission)
+            assertEquals(302, reply.status)
+            assertNull(reply.reason)
+            assertEquals(0, redirected.get())
+        }
+    }
+
     @Test fun enrollmentPostsTheVerifiedIdentityAndTheCurrentWriteToken() {
         withNode { server, client ->
             val request = decode<DeviceList>(fixture("device-list-p256")).requests.single().copy(custody = "hardware")

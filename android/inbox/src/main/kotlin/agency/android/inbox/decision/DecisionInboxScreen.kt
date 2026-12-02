@@ -22,16 +22,19 @@ data class DecisionInboxRead(val scope: DecisionScope, val read: InboxRead)
 /** Reusable flow, not application wiring. ready must include the host's current signing/admission checks. */
 @Composable
 fun DecisionInboxScreen(session: DecisionSession, source: DecisionInboxRead, ready: Boolean, onRetry: () -> Unit,
-    onRootChange: (InboxEntry) -> Unit, modifier: Modifier = Modifier) {
+    onRootChange: (InboxEntry) -> Unit, modifier: Modifier = Modifier, canSign: (RequestKey) -> Boolean = { ready },
+    extraSelection: (@Composable () -> Unit)? = null, onRequestOpen: () -> Unit = {}) {
     key(session.state.session) {
+        ObserveDecisionExpiry(session)
         val read = if (source.scope == session.state.scope) source.read else InboxRead.Loading
-        DecisionInboxContent(session, read, ready, onRetry, onRootChange, modifier)
+        DecisionInboxContent(session, read, ready, onRetry, onRootChange, modifier, canSign, extraSelection, onRequestOpen)
     }
 }
 
 @Composable
 private fun DecisionInboxContent(session: DecisionSession, read: InboxRead, ready: Boolean, onRetry: () -> Unit,
-    onRootChange: (InboxEntry) -> Unit, modifier: Modifier) {
+    onRootChange: (InboxEntry) -> Unit, modifier: Modifier, canSign: (RequestKey) -> Boolean,
+    extraSelection: (@Composable () -> Unit)?, onRequestOpen: () -> Unit) {
     val state = session.state
     val snapshot = (read as? InboxRead.Ready)?.snapshot
     val validScope = snapshot?.me?.account?.id == state.scope.account
@@ -44,15 +47,15 @@ private fun DecisionInboxContent(session: DecisionSession, read: InboxRead, read
     }
     val recent = RecentDecisionGroup(if (validScope) state.recent else emptyList(), ready && validScope,
         { session.retry(it, ready && validScope) }, { session.discard(it) })
-    InboxLayoutScreen(item != null, list = {
+    InboxLayoutScreen(item != null || extraSelection != null, list = {
         InboxScreen(read, list, { list = it }, onRetry, { entry ->
             if (entry.change != null) onRootChange(entry)
             else if (validScope) entry.request?.let { request ->
-                snapshot.requestItem(RequestKey(entry.org, checkNotNull(entry.team), request.id))?.let { session.change(session.state.open(it)) }
+                snapshot.requestItem(RequestKey(entry.org, checkNotNull(entry.team), request.id))?.let { onRequestOpen(); session.change(session.state.open(it)) }
             }
         }, recent = recent)
-    }, item = { layout -> item?.let { current ->
-        DecisionItem(session, current, ready && validScope, words, layout, onRetry,
+    }, item = { layout -> if (extraSelection != null) extraSelection() else item?.let { current ->
+        DecisionItem(session, current, ready && validScope && canSign(current.key), words, layout, onRetry,
             { list = list.copy(conditions = list.conditions.copy(places = setOf("${current.key.org}/${current.key.team}"))) })
     } }, modifier = modifier)
 }

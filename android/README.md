@@ -144,19 +144,18 @@ these redirects. The session calls the injected `onSignInRequired`; the host run
 its sign-in handoff, preserving the session and retained envelope. After verifying
 fresh admission for the same node/account, call `resumeAfterSignIn(scope, ready)`
 to send the same command again. Ordinary retry is blocked while sign-in waits;
-completion for another scope, failed admission, and expired envelopes cannot send. A 2xx response still needs its decision state decoded
-by the host; it can report a refusal. Unknown statuses and unexpected exceptions
+completion for another scope, failed admission, and expired envelopes cannot send. The Android host treats a 2xx response as taken by the home node, including background delivery to another team. Unknown statuses and unexpected exceptions
 stop submission without exposing exception details.
 
 Only ordinary retryable rows offer Send again. Sign-in rows explain the wait. Refusals show the node's reader-facing
 reason, passed through `DecisionReason.fromNode` (500 code points, display-safe,
 with the status retained); do not pass response bodies or diagnostic exceptions.
 Unknown reasons remain the node's words, as on the web. The host must supply
-`onDiscard(command)` when it retains envelopes: before returning, remove that
+the suspend `onDiscard(command)` when it retains envelopes: before returning, remove that
 command's retained envelope and cancel any host-level retries, including retries
 waiting for sign-in. Serialize this with the host's sender so discarded commands
 cannot be submitted later. `DecisionSession.discard` calls it once before removing
-the row and restoring the draft; use this method for discard actions. If cleanup
+the row and restoring the draft; use this method for discard actions. Retry and duplicate discard are blocked while cleanup is suspended. If cleanup
 fails, throw: the row stays available for another discard, and no fresh decision
 is enabled. Discard does not revoke an envelope the node has already received.
 The UI moves a request to recent decisions before invoking the callback. Results from another attempt,
@@ -172,9 +171,14 @@ list conditions; failures remain visible as on the web. An accepted request can
 return when the node lists it with a new post; pending and failed decisions still
 hide it. Text exceeding 4,000 Unicode code points cannot be submitted.
 `ready` must include the host's current signing/admission checks. This module keeps
-only in-memory UI state;
-biometric signing, durable envelope retention, authoritative history loading and
-application-host integration remain separate. Production sending stays disabled.
+only in-memory UI state. The [application host](app/README.md) provides biometric
+signing, durable retention and submission; authoritative history loading remains
+separate. Release admission stays disabled. An application can construct a
+`DecisionSession` with its retained coroutine scope and verified restored flow.
+`DecisionInboxScreen` also accepts an extra selection slot and an open callback
+so root-signature instructions share its list without resetting decision state.
+Only before retaining or sending anything may a host throw `DecisionNotSent` to
+restore the draft after a cancelled or failed signing operation.
 
 The host retains an `ItemDraft` for each request and supplies `canSend` after its
 device and explanation checks. Choosing and writing update that draft; pressing an action emits an
