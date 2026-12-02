@@ -50,7 +50,7 @@ class DisconnectInteractionTest {
             compose.runOnIdle { model.connect(f.scope.origin) }
             compose.onNodeWithText("ホームノードを変更").performClick()
             compose.onNodeWithText("ホームノードを変更しますか？").assertIsDisplayed()
-            compose.onNodeWithText("ホームノードが受け取ったことを確認できていない決定が 1 件あります。接続を解除すると、このアプリに残した決定を破棄し、これ以上送りません。ホームノードがすでに受け取った決定は、取り消せません。").assertIsDisplayed()
+            compose.onNodeWithText("ホームノードが受け取ったことを確認できていない決定が 1 件あります。ホームノードを変更すると、このアプリに残した決定を破棄し、これ以上送りません。ホームノードがすでに受け取った決定は、取り消せません。").assertIsDisplayed()
             compose.onNodeWithText("決定を破棄してホームノードを変更").assertIsDisplayed()
             capture("disconnect-$name")
             compose.onNodeWithText("やめる").performClick()
@@ -63,7 +63,7 @@ class DisconnectInteractionTest {
 
     @Test fun unreadablePhone() {
         compose.setContent { InboxTheme { DisconnectDialog(DisconnectPrompt.Confirm(DisconnectSnapshot(null)), {}, {}) } }
-        compose.onNodeWithText("このアプリに残した決定の数を確認できませんでした。接続を解除すると、残した決定を破棄し、これ以上送りません。ホームノードがすでに受け取った決定は、取り消せません。").assertIsDisplayed()
+        compose.onNodeWithText("このアプリに残した決定の数を確認できませんでした。ホームノードを変更すると、残した決定を破棄し、これ以上送りません。ホームノードがすでに受け取った決定は、取り消せません。").assertIsDisplayed()
         compose.onNodeWithText("決定を破棄してホームノードを変更").assertIsDisplayed()
         capture("disconnect-unreadable-phone-light")
     }
@@ -73,9 +73,9 @@ class DisconnectInteractionTest {
         compose.setContent { InboxTheme {
             DisconnectDialog(DisconnectPrompt.Confirm(DisconnectSnapshot((1..count).map { it.toString() }.toSet())), {}, {})
         } }
-        compose.onNode(hasText("The home node has not confirmed taking 1 decision.", substring = true)).assertIsDisplayed()
+        compose.onNodeWithText("The home node has not confirmed taking 1 decision. Changing the home node discards the decisions kept in this app, and this app will not send them again. Decisions the home node has already taken cannot be recalled.").assertIsDisplayed()
         compose.runOnIdle { count = 2 }
-        compose.onNode(hasText("The home node has not confirmed taking 2 decisions.", substring = true)).assertIsDisplayed()
+        compose.onNodeWithText("The home node has not confirmed taking 2 decisions. Changing the home node discards the decisions kept in this app, and this app will not send them again. Decisions the home node has already taken cannot be recalled.").assertIsDisplayed()
         capture("disconnect-phone-en")
     }
 
