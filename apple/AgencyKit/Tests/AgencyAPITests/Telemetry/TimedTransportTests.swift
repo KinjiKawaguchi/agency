@@ -43,16 +43,25 @@ struct TimedTransportTests {
         }
     }
 
+    /// The whole milliseconds of a duration, counted as the transport counts them.
+    private func milliseconds(_ duration: Duration) -> Int {
+        Int(duration.components.seconds * 1_000 + duration.components.attoseconds / 1_000_000_000_000_000)
+    }
+
+    /// The sample is what the call took, so it is at least the wait and at most what the caller measured around the whole call. A fixed ceiling in seconds
+    /// would measure the machine instead (a wait of 120 milliseconds has taken more than 3 seconds to return on a loaded Mac); the caller's own clock cannot be
+    /// beaten by the call inside it, and a sample in the wrong unit (microseconds, seconds) is outside the two.
     @Test("the time is the whole milliseconds the call took")
     func milliseconds() async throws {
+        let clock = ContinuousClock()
         let (transport, seen) = timed(Slow(wait: .milliseconds(120)))
-        _ = try await transport.send(view)
+        let around = try await clock.measure { _ = try await transport.send(view) }
         let ms = try #require(seen.all.first?.ms)
-        #expect(ms >= 100 && ms < 3_000, Comment(rawValue: "\(ms)"))
+        #expect(ms >= 100 && ms <= milliseconds(around), Comment(rawValue: "\(ms) of \(milliseconds(around))"))
         let (longer, longerSeen) = timed(Slow(wait: .milliseconds(1_250)))
-        _ = try await longer.send(view)
+        let aroundLonger = try await clock.measure { _ = try await longer.send(view) }
         let seconds = try #require(longerSeen.all.first?.ms)
-        #expect(seconds >= 1_250 && seconds < 4_000, "whole seconds count too: \(seconds)")
+        #expect(seconds >= 1_250 && seconds <= milliseconds(aroundLonger), "whole seconds count too: \(seconds) of \(milliseconds(aroundLonger))")
     }
 
     @Test("a call that got no answer is a network failure, and its error goes on to the caller")
