@@ -96,7 +96,7 @@ jobs:
     needs: [release-please, cargo-lock]
     if: needs.release-please.outputs.prs != ''
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 45
     permissions:
       actions: write
       contents: read
@@ -124,9 +124,10 @@ jobs:
               continue
             fi
             sha="$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha)" || { echo "could not read the newest commit of $branch" >&2; failed=1; continue; }
-            # The run of that commit is made within seconds of the push; wait for it.
+            # The run of that commit is made within seconds of the push when GitHub is quick, and minutes after it (up to a quarter of an hour, and listed later than that) when it
+            # is not: wait for it, 20 minutes at most for each branch.
             run=""
-            for _ in $(seq 1 24); do
+            for _ in $(seq 1 240); do
               run="$(newest_run "$branch" "$sha")" || run=""
               [ -n "$run" ] && break
               sleep "${POLL_SECONDS:-5}"

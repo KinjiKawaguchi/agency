@@ -110,8 +110,11 @@ run "[{\"headBranchName\":\"$node\"}]"
 runs_of "$node" "$(held 11)"
 run "[{\"headBranchName\":\"$node\"}]" FAKE_LATE=5
 { [ "$status" -eq 0 ] && grep -q "actions/runs/11/approve" "$work/log"; } || fail "the run is made a few seconds after the push: the job waits for it: $status $output"
-run "[{\"headBranchName\":\"$node\"}]" FAKE_LATE=100
+run "[{\"headBranchName\":\"$node\"}]" FAKE_LATE=200
+{ [ "$status" -eq 0 ] && grep -q "actions/runs/11/approve" "$work/log"; } || fail "the run is listed a quarter of an hour after the push (GitHub, when slow): the job still waits for it: $status $output"
+run "[{\"headBranchName\":\"$node\"}]" FAKE_LATE=100000
 [ "$status" -ne 0 ] || fail "no run for the commit must fail the job, not pass quietly"
+[ "$(grep -c "actions/workflows/ci.yml/runs" "$work/log")" -eq 240 ] || fail "the job asks 240 times for a run that never comes, then gives up: $(grep -c "actions/workflows/ci.yml/runs" "$work/log")"
 run "[{\"headBranchName\":\"$node\"},{\"headBranchName\":\"$desktop\"}]" FAKE_FAIL=11
 { [ "$status" -ne 0 ] && grep -q "actions/runs/22/approve" "$work/log"; } || fail "an approval that fails must fail the job, and the next branch is still tried: $status $(cat "$work/log")"
 run "[{\"headBranchName\":\"$node\"},{\"headBranchName\":\"$desktop\"}]" FAKE_NO_REF="$node"
