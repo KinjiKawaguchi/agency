@@ -278,15 +278,71 @@ for answer in HashMismatch UnknownError NotTrusted valid; do
 done
 verify FAKE_SIGNATURE= -- "$work/app-x64.exe"
 expect "no answer fails" "$status" 1
-verify FAKE_SUBJECT="CN=Someone, O=Someone Else, C=US" -- "$work/app-x64.exe" --signer "SignPath Foundation"
+app="$work/app-x64.exe"
+sp=(--signer "SignPath Foundation")
+verify FAKE_SUBJECT=$'CN=Someone\nO=Someone Else\nC=US' -- "$app" "${sp[@]}"
 expect "a signature by someone else fails" "$status" 1
 mentions "it says who signed" "Someone Else" "$output"
-verify FAKE_SUBJECT="CN=O=SignPath Foundation, O=Other, C=US" -- "$work/app-x64.exe" --signer "SignPath Foundation"
+verify FAKE_SUBJECT=$'CN=O=SignPath Foundation\nO=Other\nC=US' -- "$app" "${sp[@]}"
 expect "a certificate whose name only holds the words fails" "$status" 1
-verify FAKE_SUBJECT="CN=SignPath Foundation Fake, O=SignPath Foundation Fake" -- "$work/app-x64.exe" --signer "SignPath Foundation"
+verify FAKE_SUBJECT=$'CN=SignPath Foundation Fake\nO=SignPath Foundation Fake' -- "$app" "${sp[@]}"
 expect "an organization that only starts with the name fails" "$status" 1
-verify FAKE_SUBJECT= -- "$work/app-x64.exe" --signer "SignPath Foundation"
+verify FAKE_SUBJECT= -- "$app" "${sp[@]}"
 expect "no subject fails" "$status" 1
+# A value that holds the words of another attribute is one line, quoted or broken over lines: it is not that attribute.
+verify FAKE_SUBJECT=$'CN="Evil, O=SignPath Foundation, Ltd"\nO=Evil Corp' -- "$app" "${sp[@]}"
+expect "a quoted name that holds ', O=SignPath Foundation,' fails" "$status" 1
+verify FAKE_SUBJECT=$'CN="x\nO=SignPath Foundation\nL=y"\nO=Evil Corp' -- "$app" "${sp[@]}"
+expect "a quoted name with a line break that holds O=SignPath Foundation fails" "$status" 1
+verify FAKE_SUBJECT=$'O=SignPath Foundation\nCN="a"' -- "$app" "${sp[@]}"
+expect "a quote in the name is refused even when the organization is right" "$status" 1
+mentions "it says why" "not a plain attribute" "$output"
+verify FAKE_SUBJECT=$'O=SignPath Foundation\nCN=a\\b' -- "$app" "${sp[@]}"
+expect "a backslash in the name is refused even when the organization is right" "$status" 1
+verify FAKE_SUBJECT=$'O=SignPath Foundation\nnot an attribute' -- "$app" "${sp[@]}"
+expect "a line that is not an attribute is refused even when the organization is right" "$status" 1
+verify FAKE_SUBJECT=$'O=SignPath Foundation\nO=Evil Corp' -- "$app" "${sp[@]}"
+expect "an organization among others passes: the subject names it on a line of its own" "$status" 0
+# The issuer.
+verify -- "$app" "${sp[@]}" --issuer "Test Authority"
+expect "a certificate from the issuer passes" "$status" 0
+mentions "it says who issued" "issued by Test Authority" "$output"
+verify FAKE_ISSUER=$'CN=Other CA\nO=Other CA' -- "$app" "${sp[@]}" --issuer "Test Authority"
+expect "a certificate from another issuer fails" "$status" 1
+mentions "it says who issued" "Other CA" "$output"
+verify FAKE_ISSUER=$'CN="x, O=Test Authority"\nO=Other CA' -- "$app" --issuer "Test Authority"
+expect "a quoted issuer name that holds the words fails" "$status" 1
+verify FAKE_ISSUER=$'CN=Test Authority Fake\nO=Test Authority Fake' -- "$app" --issuer "Test Authority"
+expect "an issuer that only starts with the name fails" "$status" 1
+verify FAKE_ISSUER=$'O=Test Authority\nCN="a"' -- "$app" --issuer "Test Authority"
+expect "a quote in the issuer's name is refused" "$status" 1
+verify FAKE_SUBJECT=$'O=Someone Else' -- "$app" "${sp[@]}" --issuer "Test Authority"
+expect "the issuer being right does not make up for the signer" "$status" 1
+verify FAKE_ISSUER=$'O=Test Authority' FAKE_SUBJECT=$'O=SignPath Foundation' -- "$app" --issuer "Test Authority"
+expect "the issuer alone is checked when only it is asked for" "$status" 0
+# The time stamp.
+for stamp in False false ""; do
+  verify FAKE_TIMESTAMP="$stamp" -- "$app"
+  expect "a signature with no time stamp ('$stamp') fails" "$status" 1
+  verify FAKE_TIMESTAMP="$stamp" -- "$app" "${sp[@]}"
+  expect "a signature by the signer with no time stamp ('$stamp') fails" "$status" 1
+done
+mentions "it says why" "without a timestamp" "$output"
+# The file's version resource.
+verify -- "$app" --product-name Agency --product-version 0.0.0
+expect "a file with the product name and version passes" "$status" 0
+verify FAKE_PRODUCT_NAME=Other -- "$app" --product-name Agency
+expect "another product name fails" "$status" 1
+mentions "it says what it found" "'Other'" "$output"
+verify FAKE_PRODUCT_NAME="Agency Fake" -- "$app" --product-name Agency
+expect "a product name that only starts with the name fails" "$status" 1
+verify FAKE_PRODUCT_VERSION=0.0.1 -- "$app" --product-version 0.0.0
+expect "another product version fails" "$status" 1
+mentions "it says what it found" "'0.0.1'" "$output"
+verify FAKE_PRODUCT_VERSION=0.0.01 -- "$app" --product-version 0.0.0
+expect "a product version that only starts with the version fails" "$status" 1
+verify FAKE_PRODUCT_NAME=Other FAKE_PRODUCT_VERSION=9 -- "$app"
+expect "the product is not checked when it is not asked for" "$status" 0
 verify -- "$work/missing.exe"
 expect "a file that is not there is a usage error" "$status" 2
 verify -- "$work/app-x64.exe" --signer
@@ -295,6 +351,14 @@ verify -- "$work/app-x64.exe" --signer ""
 expect "--signer with an empty name is a usage error" "$status" 2
 verify -- "$work/app-x64.exe" --other x
 expect "another flag is a usage error" "$status" 2
+for flag in --issuer --product-name --product-version; do
+  verify -- "$work/app-x64.exe" "$flag"
+  expect "$flag without a value is a usage error" "$status" 2
+  verify -- "$work/app-x64.exe" "$flag" ""
+  expect "$flag with an empty value is a usage error" "$status" 2
+done
+verify --
+expect "no file is a usage error" "$status" 2
 # No PowerShell on PATH: the check fails, it is not skipped.
 mkdir -p "$work/bin"
 for tool in sed tr grep; do ln -sf "$(command -v "$tool")" "$work/bin/$tool"; done

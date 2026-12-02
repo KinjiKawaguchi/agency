@@ -59,3 +59,12 @@ jobs:
         run: |
           temp="$(cygpath -u "$RUNNER_TEMP")"
           desktop/release/windows/smoke-windows.sh "$temp"/dist/agency-desktop-*-x64-setup.exe
+      # What the script's own tests (on a stand-in for PowerShell) cannot say: that the real PowerShell gives the name of a
+      # certificate one attribute to a line and says whether a signature is time-stamped. pwsh.exe is signed by Microsoft.
+      - name: Check a signature check on a file Microsoft signed
+        run: |
+          pwsh="$(command -v pwsh)"
+          check=desktop/release/windows/verify-signature.sh
+          "$check" "$pwsh" --signer 'Microsoft Corporation' --issuer 'Microsoft Corporation' --product-name PowerShell
+          if "$check" "$pwsh" --signer 'Microsoft'; then echo "a part of the organization's name passed" >&2; exit 1; fi
+          if "$check" "$pwsh" --product-name Agency; then echo "another product name passed" >&2; exit 1; fi

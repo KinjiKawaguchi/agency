@@ -1,6 +1,17 @@
 #!/bin/bash
-# A stand-in for Windows PowerShell, which verify-signature.sh asks for the status of a file's signature and the subject of
-# the certificate that signed it: it answers FAKE_SIGNATURE (Valid when it is not set) and FAKE_SUBJECT (SignPath
-# Foundation's when it is not set) on two lines, and fails when it is not given the file in INSTALLER.
+# A stand-in for Windows PowerShell, which verify-signature.sh asks for the status of a file's signature, whether it is
+# time-stamped, the file's product name and version, and the subject and issuer of the certificate that signed it (one
+# attribute to a line). It answers from FAKE_SIGNATURE (Valid when not set), FAKE_TIMESTAMP (True), FAKE_PRODUCT_NAME
+# (Agency), FAKE_PRODUCT_VERSION (0.0.0), FAKE_SUBJECT (SignPath Foundation's) and FAKE_ISSUER (a test authority's), and
+# fails when it is not given the file in INSTALLER.
 [ -f "${INSTALLER:-}" ] || { echo "powershell: INSTALLER is not a file" >&2; exit 1; }
-printf '%s\r\n%s\r\n' "${FAKE_SIGNATURE-Valid}" "${FAKE_SUBJECT-CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US}"
+{
+  printf 'status=%s\n' "${FAKE_SIGNATURE-Valid}"
+  printf 'timestamp=%s\n' "${FAKE_TIMESTAMP-True}"
+  printf 'product-name=%s\n' "${FAKE_PRODUCT_NAME-Agency}"
+  printf 'product-version=%s\n' "${FAKE_PRODUCT_VERSION-0.0.0}"
+  printf '%s\n' '--subject'
+  printf '%s\n' "${FAKE_SUBJECT-$'CN=SignPath Foundation\nO=SignPath Foundation\nL=Lewes\nS=Delaware\nC=US'}"
+  printf '%s\n' '--issuer'
+  printf '%s\n' "${FAKE_ISSUER-$'CN=Test Authority\nO=Test Authority\nC=US'}"
+} | sed 's/$/\r/'

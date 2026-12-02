@@ -297,8 +297,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The installer as a person gets it: a signed one has its signature checked first (valid, and made by the signer the
-  # project is approved under); then it is installed for the current user without an administrator, the app is started from
+  # The installer as a person gets it: a signed one has its signature checked first (valid, time-stamped, made by the signer the
+  # project is approved under, and with the product name and version SignPath checked); then it is installed for the current user without an administrator, the app is started from
   # the install (--smoke), the installer is run again over it (an upgrade), and the app is uninstalled. The hosted Windows
   # runner has a desktop session and draws in software (Direct3D 11 on the Basic Render Driver).
   smoke-windows:
@@ -319,7 +319,11 @@ jobs:
           path: dist
       - name: Check the signature
         if: needs.sign-windows.outputs.mode == 'signpath'
-        run: desktop/release/windows/verify-signature.sh dist/agency-desktop-*-x64-setup.exe --signer 'SignPath Foundation'
+        run: |
+          installer="$(ls dist/agency-desktop-*-x64-setup.exe)"
+          version="${installer#dist/agency-desktop-}"
+          version="${version%-x64-setup.exe}"
+          desktop/release/windows/verify-signature.sh "$installer" --signer 'SignPath Foundation' --product-name Agency --product-version "$version"
       - name: Install, start, upgrade and uninstall
         run: desktop/release/windows/smoke-windows.sh dist/agency-desktop-*-x64-setup.exe
 
