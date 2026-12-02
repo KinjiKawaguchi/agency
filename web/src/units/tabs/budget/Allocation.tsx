@@ -44,7 +44,7 @@ function AllocationView({ org, split }: { org: string; split: Split }) {
     <h3>{t.unitBudget.allocation}</h3>
     <AllocationSummary split={split} />
     {rows.map(row => <div className="budget-row allocation-row" key={row.unit.id}>
-      <Link to="/units/{-$unit}" params={{ unit: row.unit.id }} search={{ org, tab: 'budget' }}>{row.unit.label}</Link>
+      <Link to="/org/{-$org}/{-$unit}" params={{ org, unit: row.unit.id }} search={{ tab: 'budget' }}>{row.unit.label}</Link>
       {row.budget.capUsd === undefined ? <><span className="gauge allocation-unset" aria-hidden="true" /><span>{t.unitBudget.notSet}</span></> : <>
         <Gauge label={`${row.unit.label}: ${money(row.budget.capUsd)}`} value={row.budget.capUsd} end={end} startLabel="$0" endLabel={edge} />
         <span>{money(row.budget.capUsd)}</span>
