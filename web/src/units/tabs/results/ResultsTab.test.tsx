@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient, type FetchLike } from '../../../api/client'
 import { ApiProvider } from '../../../api/context'
 import type { KpiSeries, Outcomes } from '../../../api/outcomesApi'
+import { createQueryClient } from '../../../app/queryClient'
 import { I18nProvider } from '../../../i18n'
 import type { Locale } from '../../../i18n/locale'
 import ResultsTab from './ResultsTab'
@@ -18,9 +19,8 @@ const answer = (series: KpiSeries[] = [measured, missing], org = 'acme'): Outcom
 })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-function show(fetcher: FetchLike = () => Promise.resolve(json(answer())), locale: Locale = 'en') {
+function show(fetcher: FetchLike = () => Promise.resolve(json(answer())), locale: Locale = 'en', queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })) {
   const client = createApiClient(fetcher)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   const view = (org: string) => <QueryClientProvider client={queryClient}><ApiProvider client={client}><I18nProvider initial={locale}><ResultsTab org={org} /></I18nProvider></ApiProvider></QueryClientProvider>
   const result = render(view('acme'))
   return { queryClient, ...result, changeOrg: (org: string) => result.rerender(view(org)) }
@@ -130,13 +130,14 @@ it('reports a refresh failure instead of silently presenting retained numbers as
 })
 
 it('does not retain the previous org failure after changing orgs', async () => {
-  const fetcher = vi.fn<FetchLike>().mockImplementation((request) => Promise.resolve(request.url.includes('/acme/') ? json({ error: 'Only the owner reads these numbers.' }, 403) : json(answer([{ ...measured, kpi: { ...measured.kpi, label: 'Other org numbers' } }], 'other'))))
-  const { changeOrg } = show(fetcher)
-  expect(await screen.findByRole('alert')).toHaveTextContent('Only the owner reads these numbers.')
+  const fetcher = vi.fn<FetchLike>().mockImplementation((request) => Promise.resolve(request.url.includes('/acme/') ? json({ error: 'The node is restarting.' }, 500) : json(answer([{ ...measured, kpi: { ...measured.kpi, label: 'Other org numbers' } }], 'other'))))
+  const { changeOrg, queryClient } = show(fetcher)
+  expect(await screen.findByRole('alert')).toHaveTextContent('The node is restarting.')
+  queryClient.setQueryData(['outcomes', 'other', 90], answer([{ ...measured, kpi: { ...measured.kpi, label: 'Other org numbers' } }], 'other'))
   changeOrg('other')
   await kpi('Other org numbers')
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  expect(fetcher.mock.calls.at(-1)?.[0].url).toContain('/api/orgs/other/outcomes?days=90')
+  expect(fetcher).toHaveBeenCalledTimes(1)
 })
 
 it('removes one org numbers while the next org is still loading', async () => {
@@ -156,4 +157,80 @@ it('uses the approved Japanese scope sentence and the mock missing-number words'
   await kpi()
   expect(screen.getByText('組織全体の数字です。単位ごとの数字は、まだありません。')).toHaveClass('muted', 'unit-results-scope')
   expect(screen.getByText('数字は、まだ入っていません。')).toBeInTheDocument()
+})
+
+
+it('scales the trend above its largest number without clipping it to the ceiling', async () => {
+  const series = { ...measured, points: [{ date: '2026-11-22', value: 7 }, { date: '2026-11-24', value: 3 }] }
+  show(() => Promise.resolve(json(answer([series]))))
+  await kpi()
+  expect([...document.querySelectorAll('.ev-axis span')].map((tick) => tick.textContent)).toEqual(['10', '5', '0'])
+  expect(document.querySelector('.ev-line')).toHaveAttribute('d', 'M16.67 30.00M83.33 70.00')
+})
+
+it.each([
+  ['en', ['¥2M', '¥1M', '¥0']],
+  ['ja', ['￥200万', '￥100万', '￥0']],
+] as const)('labels the axis in the KPI currency and compact locale format (%s)', async (locale, ticks) => {
+  const money = { ...measured, kpi: { ...measured.kpi, unit: 'money' as const, currency: 'JPY' }, points: [{ date: '2026-11-24', value: 1350000 }] }
+  show(() => Promise.resolve(json(answer([money]))), locale)
+  await kpi()
+  expect([...document.querySelectorAll('.ev-axis span')].map((tick) => tick.textContent)).toEqual(ticks)
+})
+
+it.each([403, 404])('shows nothing and never polls after an initial %s refusal', async (status) => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const queryClient = createQueryClient([0])
+  try {
+    const fetcher = vi.fn<FetchLike>().mockResolvedValue(json({ error: 'not yours' }, status))
+    const { container, changeOrg } = show(fetcher, 'en', queryClient)
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
+    await act(() => vi.advanceTimersByTimeAsync(90_000))
+    expect(container).toBeEmptyDOMElement()
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    fetcher.mockImplementation(() => Promise.resolve(json(answer([measured], 'other'))))
+    changeOrg('other')
+    await kpi()
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(fetcher.mock.calls.at(-1)?.[0].url).toContain('/api/orgs/other/outcomes?days=90')
+  } finally {
+    queryClient.clear()
+    vi.useRealTimers()
+  }
+})
+
+it.each([403, 404])('removes retained numbers and stops polling when a refresh returns %s', async (status) => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const queryClient = createQueryClient([0])
+  try {
+    const fetcher = vi.fn<FetchLike>().mockResolvedValueOnce(json(answer())).mockImplementation(() => Promise.resolve(json({ error: 'not yours' }, status)))
+    const { container } = show(fetcher, 'en', queryClient)
+    await kpi()
+    await act(async () => { await queryClient.refetchQueries({ queryKey: ['outcomes'] }) })
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
+    await act(() => vi.advanceTimersByTimeAsync(90_000))
+    expect(container).toBeEmptyDOMElement()
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  } finally {
+    queryClient.clear()
+    vi.useRealTimers()
+  }
+})
+
+it.each([403, 404])('stops the failure retry when its next answer is %s', async (status) => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const queryClient = createQueryClient([])
+  try {
+    const fetcher = vi.fn<FetchLike>().mockResolvedValueOnce(json({ error: 'The node is restarting.' }, 500)).mockImplementation(() => Promise.resolve(json({ error: 'not yours' }, status)))
+    const { container } = show(fetcher, 'en', queryClient)
+    expect(await screen.findByRole('alert')).toHaveTextContent('The node is restarting.')
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
+    await act(() => vi.advanceTimersByTimeAsync(90_000))
+    expect(container).toBeEmptyDOMElement()
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  } finally {
+    queryClient.clear()
+    vi.useRealTimers()
+  }
 })

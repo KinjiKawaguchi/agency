@@ -1,7 +1,8 @@
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useApi } from '../../../api/context'
 import { outcomesQuery } from '../../../api/queries'
 import { useI18n } from '../../../i18n'
+import { isNotTheOwner } from '../../../outcomes/useOutcomesAccess'
 import { Region } from '../../../shared/Region'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { ResultsKpi } from './ResultsKpi'
@@ -11,7 +12,12 @@ import './results.css'
 
 /** The Client API provides org-wide KPIs; a unit does not assign or filter them. */
 export default function ResultsTab({ org }: { org: string }) {
+  const api = useApi()
   const { t } = useI18n()
+  const read = useQuery(outcomesQuery(api, org, 90))
+  // Keep access refusal outside Region, including a refusal returned by its retry.
+  if (isNotTheOwner(read.error)) return null
+  if (read.isPending) return <section className="unit-results"><ResultsLoading /></section>
   return (
     <section className="unit-results">
       <Region key={org} what={t.unitResults.title} skeleton={<ResultsLoading />}>
