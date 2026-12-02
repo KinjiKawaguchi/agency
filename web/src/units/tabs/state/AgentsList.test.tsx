@@ -35,54 +35,26 @@ describe('the agents of a unit by state', () => {
     expect(names()).toEqual(['Agent b', 'Agent d', 'Agent c', 'Agent a'])
   })
 
-  const minutesAgo = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
-
-  it('tells each state by its mark, with the time since in the fewest words and the line the team gives, and no sentence', () => {
-    show(new Map([['a', reading('working', { since: minutesAgo(20), note: 'No next item' })], ['c', reading('idle', { since: minutesAgo(180) })], ['d', reading('away', { since: minutesAgo(5) })]]), { unit: 'mid' })
-    const working = rowOf('Agent a')
-    const mark = within(working).getByRole('img', { name: 'Working' })
-    expect(mark).toHaveClass('is-working')
-    expect(within(working).getByText(/20 min/)).toBeInTheDocument()
-    expect(within(working).getByText('No next item')).toBeInTheDocument()
-    expect(within(rowOf('Agent c')).getByRole('img', { name: 'Idle' })).toHaveClass('is-idle')
-    expect(within(rowOf('Agent c')).getByText(/3 hr/)).toBeInTheDocument()
-    // Not running is a dashed ring and no time, and the word is the mark's name only.
-    expect(within(rowOf('Agent d')).getByRole('img', { name: 'Not running' })).toHaveClass('is-away')
-    expect(rowOf('Agent d').textContent).not.toMatch(/min/)
-    // The row says no word of the state: the mark's own name is on the mark, as its title and for a screen reader.
-    for (const body of Array.from(document.querySelectorAll('.us-agent-body'))) expect(body.textContent).not.toMatch(/Working|Idle|Not running|since/)
-  })
-
-  it('draws the agent of a row that is not running at half strength, and the other agents as they are', () => {
-    show(new Map([['a', reading('away')], ['c', reading('working')]]), { unit: 'mid' })
-    expect(rowOf('Agent a').querySelector('.participant-mark')).toHaveClass('is-away')
-    expect(rowOf('Agent c').querySelector('.participant-mark')).not.toHaveClass('is-away')
-  })
-
-  it('puts what the page gives at the end of the row of each agent, by its id', () => {
-    render(
-      <I18nProvider initial="en">
-        <AgentsList chart={chart} unit="mid" readings={new Map()} isReading={false} trailing={(member) => <a href={`#talk-${member}`}>talk {member}</a>} />
-      </I18nProvider>,
-    )
-    expect(within(rowOf('Agent a')).getByRole('link', { name: 'talk a' })).toBeInTheDocument()
-    expect(within(rowOf('Agent c')).getByRole('link', { name: 'talk c' })).toBeInTheDocument()
+  it('says each state in the words of the talk screen, with since when and the line the team gives', () => {
+    show(new Map([['a', reading('working', { since: '2026-11-24T09:05:00Z', note: 'No next item' })]]), { unit: 'mid' })
+    const row = rowOf('Agent a')
+    expect(within(row).getByText('Working')).toBeInTheDocument()
+    expect(row.textContent).toMatch(/since \d/)
+    expect(within(row).getByText('No next item')).toBeInTheDocument()
   })
 
   it('says a state it cannot read, for an agent the teams gave none and for one whose state is unknown, and never idle', () => {
     show(new Map([['c', reading('unknown')]]), { unit: 'mid' })
     expect(within(rowOf('Agent a')).getByText('Its state cannot be read')).toBeInTheDocument()
     expect(within(rowOf('Agent c')).getByText('Its state cannot be read')).toBeInTheDocument()
-    expect(screen.queryByRole('img', { name: 'Idle' })).not.toBeInTheDocument()
-    // No mark is drawn for a state that is not known: the agent's own icon, and the words that say so.
-    expect(rowOf('Agent c').querySelector('.state-mark')).toBeNull()
+    expect(screen.queryByText('Idle')).not.toBeInTheDocument()
   })
 
   it('is a placeholder for an agent with no reading while the teams are read, and not for one that has it', () => {
     show(new Map([['a', reading('idle')]]), { unit: 'mid', isReading: true })
     expect(rowOf('Agent c').querySelector('.skeleton')).not.toBeNull()
     expect(screen.queryByText('Its state cannot be read')).not.toBeInTheDocument()
-    expect(within(rowOf('Agent a')).getByRole('img', { name: 'Idle' })).toBeInTheDocument()
+    expect(within(rowOf('Agent a')).getByText('Idle')).toBeInTheDocument()
   })
 
   it('says no agent gives a state for a unit with none', () => {
@@ -95,7 +67,7 @@ describe('the agents of a unit by state', () => {
   it('says it in Japanese', () => {
     show(new Map([['a', reading('away')]]), { unit: 'mid', locale: 'ja' })
     expect(screen.getByText('エージェント')).toBeInTheDocument()
-    expect(within(rowOf('Agent a')).getByRole('img', { name: '起動していません' })).toBeInTheDocument()
+    expect(within(rowOf('Agent a')).getByText('起動していません')).toBeInTheDocument()
     expect(within(rowOf('Agent c')).getByText('状態は読めません')).toBeInTheDocument()
   })
 })

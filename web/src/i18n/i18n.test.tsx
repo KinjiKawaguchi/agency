@@ -32,19 +32,6 @@ describe('message catalogs', () => {
 describe('formatters', () => {
   const now = Date.parse('2026-01-10T12:00:00Z')
 
-  it('writes how long ago in the fewest words, in the locale, for a row with no room for a sentence', () => {
-    const en = createFormatters('en', () => now)
-    const ja = createFormatters('ja', () => now)
-    const ago = (minutes: number): string => new Date(now - minutes * 60_000).toISOString()
-    expect(en.short(ago(0.5), 'now')).toBe('now')
-    expect(en.short(ago(20), 'now')).toBe('20 min')
-    expect(ja.short(ago(20), 'いま')).toBe('20 分')
-    expect(en.short(ago(180), 'now')).toBe('3 hr')
-    expect(ja.short(ago(180), 'いま')).toBe('3 時間')
-    expect(en.short(ago(60 * 24 * 5), 'now')).toBe('5 days')
-    expect(ja.short(ago(60 * 24 * 5), 'いま')).toBe('5 日')
-  })
-
   it('writes relative times in the locale', () => {
     expect(createFormatters('en', () => now).relative('2026-01-10T09:00:00Z', 'just now')).toBe('3 hours ago')
     expect(createFormatters('ja', () => now).relative('2026-01-10T09:00:00Z', 'たった今')).toBe('3 時間前')

@@ -4,7 +4,6 @@ import { useActivityStream } from '../../../live/useActivityStream'
 import { teamsUnder } from '../../subtree'
 import type { TabProps } from '..'
 import { useAgentStates } from '../../useAgentStates'
-import { TalkToOrgAgent } from '../../../talk/TalkTo'
 import { AgentsList } from './AgentsList'
 import { FlowFeed } from './FlowFeed'
 import './state.css'
@@ -33,7 +32,7 @@ export default function StateTab({ org, chart, unit }: TabProps) {
         </span>
       </div>
       <div className="us-grid">
-        <AgentsList chart={chart} unit={unit} readings={readings} isReading={isLoading} trailing={(member) => <TalkToOrgAgent org={chart.org} member={member} className="us-talk" isIcon />} />
+        <AgentsList chart={chart} unit={unit} readings={readings} isReading={isLoading} />
         <FlowFeed events={stream.events} teamLabels={teamLabels} isReading={isReading} unread={unread} />
       </div>
     </section>

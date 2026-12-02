@@ -20,9 +20,9 @@
 .us-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 28px; align-items: start; }
 @media (min-width: 1000px) { .us-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); } }
 .us-agents { margin: 0; padding: 0; list-style: none; }
-.us-agent { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
-.us-agent-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.us-agent { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.us-agent-body { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .us-name { font-weight: 700; overflow-wrap: anywhere; }
-.us-time { font-weight: 400; font-size: 14px; }
-.us-talk { margin-left: auto; }
+.us-state { font-size: 13px; }
+.us-state.is-working { color: var(--ok); font-weight: 600; }
 .us-note-line { font-size: 13px; overflow-wrap: anywhere; }
