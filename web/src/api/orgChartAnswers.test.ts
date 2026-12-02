@@ -95,3 +95,61 @@ describe('reading the org chart the node answers', () => {
     for (const shape of [1, 3, 4, undefined]) expect(isInUnits({ shape })).toBe(false)
   })
 })
+
+describe('reading the KPIs and targets of the org chart', () => {
+  const activation = { id: 'activation', label: 'Activation', kind: 'product', unit: 'percent', goodWhen: 'higher' }
+  const withTarget = (target: Raw = { kpi: 'activation', value: '41.5', by: '2027-03-31' }): ReturnType<typeof copy> => {
+    const chart = copy()
+    chart.kpis = [activation]
+    const app = chart.units.find((unit) => unit.id === 'app') as Raw
+    app.targets = [target]
+    return chart
+  }
+  const refuses = (chart: unknown, what: string): void => expect(() => readOrgChart(chart), what).toThrow('The node’s answer has a bad')
+
+  it('reads a unit’s target with the KPI it names, and leaves both out when the node does', () => {
+    const chart = readOrgChart(withTarget())
+    expect(chart.kpis).toEqual([activation])
+    expect(chart.units.find((unit) => unit.id === 'app')?.targets).toEqual([{ kpi: 'activation', value: '41.5', by: '2027-03-31' }])
+    expect(chart.units.find((unit) => unit.id === 'dev')?.targets, 'a unit with none has none, not an empty list').toBeUndefined()
+    const bare = readOrgChart(copy())
+    expect('kpis' in bare, 'a chart with no target lists no KPI').toBe(false)
+  })
+
+  it('reads a money KPI with its currency and refuses one without', () => {
+    const chart = withTarget()
+    const revenue: Raw = { id: 'activation', label: 'Revenue', kind: 'business', unit: 'money', currency: 'USD', goodWhen: 'higher' }
+    chart.kpis = [revenue]
+    expect(readOrgChart(chart).kpis?.[0]).toMatchObject({ unit: 'money', currency: 'USD' })
+    delete revenue.currency
+    refuses(chart, 'money with no currency')
+  })
+
+  it('refuses a target it cannot draw as the org stated it, whole', () => {
+    for (const value of ['41.50', '+3', '1e3', '.5', ' 41.5', '-0', '01', '1.1234567', '1234567890123456', '', 41.5]) refuses(withTarget({ kpi: 'activation', value, by: '2027-03-31' }), `value ${String(value)}`)
+    for (const by of ['2027-02-30', '2027-3-31', '2027-03-31T00:00:00Z', '', 20270331]) refuses(withTarget({ kpi: 'activation', value: '41.5', by }), `deadline ${String(by)}`)
+    refuses(withTarget({ kpi: 'churn', value: '3', by: '2027-03-31' }), 'a KPI the chart does not list')
+    const twice = withTarget()
+    ;(twice.units.find((unit) => unit.id === 'app') as Raw).targets = [{ kpi: 'activation', value: '1', by: '2027-03-31' }, { kpi: 'activation', value: '2', by: '2027-06-30' }]
+    refuses(twice, 'two targets for one KPI in a unit')
+    const kpiTwice = withTarget()
+    kpiTwice.kpis = [activation, activation]
+    refuses(kpiTwice, 'a KPI listed twice')
+    const odd = withTarget()
+    odd.kpis = [{ ...activation, unit: 'lumens' }]
+    refuses(odd, 'a KPI unit this client does not know')
+  })
+
+  it('keeps the figures the protocol allows, as the text they are', () => {
+    for (const value of ['0', '-3', '41.5', '-0.000001', '999999999999999', '12.34']) {
+      const chart = readOrgChart(withTarget({ kpi: 'activation', value, by: '2027-03-31' }))
+      expect(chart.units.find((unit) => unit.id === 'app')?.targets?.[0]?.value, value).toBe(value)
+    }
+  })
+
+  it('makes a KPI’s label printable, since it is text from the org’s own definition', () => {
+    const chart = withTarget()
+    chart.kpis = [{ ...activation, label: 'Acti\u202evation' }]
+    expect(readOrgChart(chart).kpis?.[0]?.label).not.toContain('\u202e')
+  })
+})

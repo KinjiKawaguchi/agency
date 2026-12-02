@@ -61,8 +61,8 @@ struct GaugeBar: View {
             }
         }
         .padding(1)
-        .clipShape(RoundedRectangle(cornerRadius: 2))
-        .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Theme.gaugeFrame, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.barCorner))
+        .overlay(RoundedRectangle(cornerRadius: Theme.barCorner).strokeBorder(Theme.gaugeFrame, lineWidth: 1))
         .overlay(alignment: .leading) {
             ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
                 mark.color

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { OrgChart } from '../api/clientApi'
 import { useI18n } from '../i18n'
-import { useFolding } from '../orgchart/foldState'
+import { useFolding } from './foldState'
 import type { PersonState } from '../api/teamview'
 import { Face } from '../people/Face'
 import { TalkToOrgAgent } from '../talk/TalkTo'

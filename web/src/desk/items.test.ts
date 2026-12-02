@@ -2,7 +2,7 @@ import type { TeamSnapshot } from '../api/clientApi'
 import { toTeam } from '../api/teams'
 import { sampleTeamView } from '../api/teamview'
 import { teamOf, withRequestFor } from '../test/views'
-import { blockedPeople, canDecide, openItems, resolveSelection, situationOf, stepSelection } from './items'
+import { blockedPeople, canDecide, openItems, resolveSelection, situationOf, stepSelection, waitingPerTeam } from './items'
 
 const views = [teamOf(sampleTeamView)]
 
@@ -126,5 +126,16 @@ describe('selection', () => {
     expect(stepSelection(items, items[0]?.key, -1)).toBe(items[0]?.key)
     expect(stepSelection(items, items[0]?.key, 1)).toBe(items[1]?.key)
     expect(stepSelection(items, items[2]?.key, 1)).toBe(items[2]?.key)
+  })
+})
+
+describe('waitingPerTeam', () => {
+  it('counts what the node lists as the viewer’s in each team of the org, and leaves out a team with none and a team of another org', () => {
+    const none = teamOf(sampleTeamView, 'owner', [])
+    const some = teamOf(sampleTeamView)
+    const elsewhere = teamOf({ ...sampleTeamView, org: 'lab' })
+    expect(some.mine.size).toBeGreaterThan(0)
+    expect(waitingPerTeam([none, some, elsewhere], sampleTeamView.org).map(({ team, count }) => [team, count])).toEqual([[some, some.mine.size]])
+    expect(waitingPerTeam([none], sampleTeamView.org)).toEqual([])
   })
 })

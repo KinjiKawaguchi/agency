@@ -68,7 +68,10 @@ private fun PartView(part: Part, author: String, words: InboxWords) {
             is Part.Delta -> DeltaView(part, words)
             is Part.Table -> TableView(part, words)
             is Part.Bars -> BarsView(part)
-            is Part.Mock -> MockView(part)
+            is Part.Mock -> {
+                PartHeading(words.text("explanation.mockBy", "author" to author))
+                MockView(part)
+            }
             is Part.Checklist -> ChecklistView(part, words)
             is Part.Caution -> {
                 PartHeading(words.text("explanation.caution", "author" to author))

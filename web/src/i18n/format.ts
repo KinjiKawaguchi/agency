@@ -7,6 +7,8 @@ const DAY = 24 * HOUR
 export interface Formatters {
   /** "3 hours ago", "in 2 days". Falls back to `justNow` under a minute. */
   relative: (iso: string, justNow: string) => string
+  /** How long ago, in the fewest words: "20 min", "3 hr", "2 days" (ja "20 分"); `justNow` under a minute. For a row that has no room for a sentence. */
+  short: (iso: string, justNow: string) => string
   /** "Nov 25, 2:02 PM" */
   dateTime: (iso: string) => string
   /** "2:02 PM" */
@@ -23,15 +25,19 @@ export interface Formatters {
   percent: (value: number) => string
   /** "Nov 25" from `YYYY-MM-DD` */
   shortDate: (date: string) => string
+  /** "Mar 31, 2027" from `YYYY-MM-DD`: a day with its year, for a date that may be far off */
+  calendarDate: (date: string) => string
 }
 
 export function createFormatters(locale: Locale, now: () => number = Date.now): Formatters {
+  const shortFormat = (unit: 'minute' | 'hour' | 'day') => new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' })
   const relativeFormat = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
   const dateTimeFormat = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
   const clockFormat = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' })
   const dayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' })
   const numberFormat = new Intl.NumberFormat(locale)
   const shortDateFormat = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+  const calendarDateFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 
   return {
     relative: (iso, justNow) => {
@@ -42,6 +48,13 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
       if (size < 2 * DAY) return relativeFormat.format(Math.round(delta / HOUR), 'hour')
       return relativeFormat.format(Math.round(delta / DAY), 'day')
     },
+    short: (iso, justNow) => {
+      const size = Math.abs(Date.parse(iso) - now())
+      if (size < MINUTE) return justNow
+      if (size < HOUR) return shortFormat('minute').format(Math.round(size / MINUTE))
+      if (size < 2 * DAY) return shortFormat('hour').format(Math.round(size / HOUR))
+      return shortFormat('day').format(Math.round(size / DAY))
+    },
     dateTime: (iso) => dateTimeFormat.format(new Date(iso)),
     clock: (iso) => clockFormat.format(new Date(iso)),
     day: (iso) => dayFormat.format(new Date(iso)),
@@ -51,5 +64,6 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
       value >= 1e9 ? `${(value / 1e9).toFixed(2)}B` : value >= 1e6 ? `${(value / 1e6).toFixed(1)}M` : value >= 1e3 ? `${(value / 1e3).toFixed(1)}K` : String(Math.round(value)),
     percent: (value) => `${Math.round(value)}%`,
     shortDate: (date) => shortDateFormat.format(new Date(`${date}T00:00:00Z`)),
+    calendarDate: (date) => calendarDateFormat.format(new Date(`${date}T00:00:00Z`)),
   }
 }

@@ -100,8 +100,8 @@ struct ChartAreaView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(area.depth.isMultiple(of: 2) ? 0.03 : 0.05), in: RoundedRectangle(cornerRadius: Theme.corner))
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: text.isTeam ? [] : [4, 3])))
+        .background(Color.primary.opacity(area.depth.isMultiple(of: 2) ? 0.03 : 0.05), in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: text.isTeam ? [] : [4, 3])))
     }
 
     /// The header: the chevron folds the unit, and the rest roots the chart at it.
@@ -177,8 +177,8 @@ struct ChartNodeView: View {
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .opacity(node.isCopy ? 0.85 : 1)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: node.isCopy ? [3, 2] : [])))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: node.isCopy ? [3, 2] : [])))
         .background(GeometryReader { geometry in
             Color.clear.preference(key: ChartFrames.self, value: [ChartDrawing.card(node.id): geometry.frame(in: .named(ChartFrames.space))])
         })

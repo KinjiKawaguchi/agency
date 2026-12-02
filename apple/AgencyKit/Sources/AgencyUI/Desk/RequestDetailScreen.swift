@@ -149,6 +149,7 @@ struct RequestDetailScreen: View {
             }
         }
         .presentationDetents([.large])
+        .roundSheet()
     }
 
     @ViewBuilder
@@ -167,6 +168,7 @@ struct RequestDetailScreen: View {
                 onCancel: { sheet = nil }
             )
             .presentationDetents([.medium, .large])
+            .roundSheet()
         }
     }
 

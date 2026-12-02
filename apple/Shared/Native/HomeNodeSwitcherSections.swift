@@ -1,5 +1,6 @@
 import AgencyKit
 import AgencyModel
+import AgencyUI
 import SwiftUI
 
 /// The current home node and the others this device knows, with the way to go to one, add one, and forget one.
@@ -136,6 +137,7 @@ struct AddHomeNodeSheet: View {
             }
         }
         .presentationDetents([.medium])
+        .roundSheet()
     }
 
     private func add() {

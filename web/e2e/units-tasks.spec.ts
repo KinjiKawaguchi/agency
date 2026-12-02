@@ -32,11 +32,11 @@ test.afterEach(() => {
 
 for (const theme of ['light', 'dark'] as const) {
   for (const width of WIDTHS) {
-    test(`draws the tasks and the projects of a unit in ${theme} at ${width.name} width`, async ({ page, request }) => {
-      await resetNode(request, { tickets: true, chart: 'sample' })
+    test(`draws the tasks, the projects, the board and the details of a unit in ${theme} at ${width.name} width`, async ({ page, request }) => {
+      await resetNode(request, { tickets: true, chart: 'sample', prioritize: true, activity: true })
       await page.route(/\/api\/orgs\/[^/]+\/chart$/, (route) => route.fulfill({ json: CHART }))
       await page.setViewportSize({ width: width.width, height: width.height })
-      await page.goto(`/units/dev?org=acme&tab=tasks&theme=${theme}&lang=ja`)
+      await page.goto(`/org/acme/dev?tab=tasks&theme=${theme}&lang=ja`)
       const list = page.getByRole('region', { name: 'タスク' })
       await expect(list.getByRole('button', { name: /^タスク \d+$/ })).toBeVisible()
       await expect(list.getByRole('button', { name: /^[▾▸]?作業中、\d+$/ })).toBeVisible()
@@ -48,6 +48,25 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(list.getByRole('meter')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await page.screenshot({ path: `${DIRECTORY}/unit-tasks-projects-${theme}-${width.name}.png`, animations: 'disabled' })
+
+      await list.getByRole('button', { name: /^プロジェクト \d+$/ }).click()
+      await list.getByRole('button', { name: /Sign in with a passkey/ }).click()
+      await expect(list.getByRole('meter')).toBeVisible()
+      expect(await pageScrollsSideways(page)).toBe(false)
+      await page.screenshot({ path: `${DIRECTORY}/unit-tasks-project-detail-${theme}-${width.name}.png`, animations: 'disabled' })
+      await list.getByRole('button', { name: '‹ タスク' }).click()
+
+      await list.getByRole('button', { name: /^タスク \d+$/ }).click()
+      await list.getByRole('button', { name: 'ボード' }).click()
+      await expect(list.getByRole('group', { name: 'タスクのボード' })).toBeVisible()
+      expect(await pageScrollsSideways(page)).toBe(false)
+      await page.screenshot({ path: `${DIRECTORY}/unit-tasks-board-${theme}-${width.name}.png`, animations: 'disabled' })
+
+      await list.getByRole('button', { name: /app#13/ }).click()
+      await expect(list.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeVisible()
+      await expect(list.getByRole('combobox', { name: '優先度' })).toBeVisible()
+      expect(await pageScrollsSideways(page)).toBe(false)
+      await page.screenshot({ path: `${DIRECTORY}/unit-tasks-detail-${theme}-${width.name}.png`, animations: 'disabled' })
     })
   }
 }

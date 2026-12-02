@@ -32,8 +32,8 @@ public struct NewsBannerStack: View {
             }
             .padding(Theme.spacing)
             // A layer over the screens is told from them by its fill and a thin border, never a shadow.
-            .background(.background, in: RoundedRectangle(cornerRadius: Theme.corner))
-            .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
+            .background(.background, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+            .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
             .padding(.horizontal, Theme.gutter)
             .transition(.move(edge: .top).combined(with: .opacity))
         }

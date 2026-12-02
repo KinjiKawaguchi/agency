@@ -102,8 +102,8 @@ struct MessageRow: View {
         VStack(alignment: .trailing, spacing: 4) {
             Text(text).font(.body).multilineTextAlignment(.leading).wrapping()
                 .padding(10)
-                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(isFailed ? Theme.danger : Color.clear, lineWidth: 1))
+                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+                .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(isFailed ? Theme.danger : Color.clear, lineWidth: 1))
             if let line { Text(line).font(.caption).foregroundStyle(isFailed ? Theme.danger : .secondary).multilineTextAlignment(.trailing).wrapping() }
             Text(JaFormat.dateTime(time)).font(.caption2).foregroundStyle(.secondary)
             if let kept { keptButtons(kept) }
@@ -118,8 +118,8 @@ struct MessageRow: View {
             // Plain text: a reply is never read as HTML, no link in it is fetched or opened, and what hides or reorders text is already `?`.
             Text(verbatim: text).font(.body).foregroundStyle(isHeld ? .secondary : .primary).multilineTextAlignment(.leading).wrapping()
                 .padding(10)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.hairline))
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+                .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
             Text(JaFormat.dateTime(time)).font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
