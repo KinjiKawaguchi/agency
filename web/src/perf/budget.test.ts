@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ceilingUsed, chunkName, loadOf, overBudget, staticImports, withMargin, type Asset, type Budget } from './budget'
+import { ceilingUsed, chunkName, isOverLimit, loadOf, overBudget, staticImports, withMargin, type Asset, type Budget } from './budget'
 
 const asset = (file: string, gzip: number, isInitial = false, kind: Asset['kind'] = 'js', imports: string[] = []): Asset => ({ file, kind, isInitial, imports, raw: gzip * 3, gzip })
 const budget: Budget = { initialJsGzip: 100_000, initialCssGzip: 10_000, loadGzip: { Markdown: 50_000 }, loadDefaultGzip: 20_000, totalJsGzip: 160_000, firstDeskMs: { cold: 3000, warm: 1500 } }
@@ -123,5 +123,13 @@ describe('the budget file', () => {
       expect(lines.filter((line) => line.includes(`"${name}"`)), name).toHaveLength(1)
       expect(lines.some((line) => new RegExp(`^\\s+"${name}": \\d+,?$`).test(line)), name).toBe(true)
     }
+  })
+})
+
+describe('a chunk against its limit', () => {
+  it('is over it by one byte, and not at it or under it', () => {
+    expect(isOverLimit(100_001, 100_000)).toBe(true)
+    expect(isOverLimit(100_000, 100_000)).toBe(false)
+    expect(isOverLimit(99_999, 100_000)).toBe(false)
   })
 })
