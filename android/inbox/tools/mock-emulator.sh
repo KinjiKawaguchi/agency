@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Run only on a disposable Linux runner with KVM. All state and captures belong to the caller's output directory.
+set -euo pipefail
+sdk="${ANDROID_HOME:?}"
+output="${ANDROID_OUTPUT_DIR:?}/mock-runtime"
+mkdir -p "$output"
+export ANDROID_AVD_HOME="$output/avd"
+export ANDROID_EMULATOR_HOME="$output/emulator-state"
+export ANDROID_USER_HOME="$output/android-state"
+mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_EMULATOR_HOME" "$ANDROID_USER_HOME"
+export ADB_SERVER_SOCKET=tcp:localhost:4707
+serial=127.0.0.1:4731
+emulator_pid=
+adb() { "$sdk/platform-tools/adb" -P 4707 "$@"; }
+device() { timeout 60 "$sdk/platform-tools/adb" -P 4707 -s "$serial" "$@"; }
+cleanup() {
+  device logcat -d > "$output/logcat.txt" 2>&1 || true
+  device pull /sdcard/Android/data/agency.android.inbox.test/files/mock-captures "$output/captures" || true
+  if [[ -n "$emulator_pid" ]]; then
+    kill "$emulator_pid" 2>/dev/null || true
+    for _ in {1..20}; do kill -0 "$emulator_pid" 2>/dev/null || break; sleep 1; done
+    kill -KILL "$emulator_pid" 2>/dev/null || true
+    wait "$emulator_pid" 2>/dev/null || true
+  fi
+  adb kill-server || true
+}
+trap cleanup EXIT
+printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name mock \
+  --package 'system-images;android-35;google_apis;x86_64' --device pixel_6 > "$output/avd.log" 2>&1
+adb start-server
+"$sdk/emulator/emulator" @mock -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics \
+  -accel on -gpu swiftshader -cores 2 -memory 4096 -ports 4730,4731 \
+  -feature '-Vulkan,-GnssGrpcV1,-ModemSimulator,-NetsimWebUi,-NetsimCliUi' \
+  > "$output/emulator.log" 2>&1 &
+emulator_pid=$!
+booted=false
+for _ in {1..120}; do
+  kill -0 "$emulator_pid" 2>/dev/null || { echo 'Emulator exited'; exit 1; }
+  timeout 5 "$sdk/platform-tools/adb" -P 4707 connect "$serial" >/dev/null 2>&1 || true
+  if [[ "$(device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then booted=true; break; fi
+  sleep 2
+done
+[[ "$booted" == true ]] || { echo 'Emulator did not boot'; exit 1; }
+device install -r "$ANDROID_OUTPUT_DIR/gradle/inbox/outputs/apk/androidTest/debug/inbox-debug-androidTest.apk"
+device shell settings put global window_animation_scale 0
+device shell settings put global transition_animation_scale 0
+device shell settings put global animator_duration_scale 0
+run_test() {
+  local name="$1" method="$2" dark="$3"
+  device shell am instrument -w -r \
+    -e class "agency.android.inbox.item.explanation.MockRenderingTest#$method" \
+    -e dark "$dark" -e capture "$name" \
+    agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/$name.txt"
+  grep -q 'OK (1 test)' "$output/$name.txt"
+}
+for width in phone wide; do
+  if [[ "$width" == phone ]]; then size=780x1688; else size=1800x1800; fi
+  device shell wm size "$size"
+  device shell wm density 320
+  for theme in light dark; do
+    dark=false; [[ "$theme" == light ]] || dark=true
+    run_test "$width-$theme" drawsStaticHtmlInsideTheAuthorFrame "$dark"
+  done
+done
+run_test sandbox scriptsNetworkFormsLinksAndRefreshCannotEscape false
