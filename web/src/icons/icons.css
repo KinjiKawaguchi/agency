@@ -24,6 +24,7 @@
   border-radius: var(--radius-control);
   background: none;
   color: var(--ink-2);
+  text-decoration: none;
   cursor: pointer;
 }
 

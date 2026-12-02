@@ -125,6 +125,7 @@ impl Node {
             held_answers: crate::agent_tools::HeldAnswers::default(),
         };
         node.remember_own_origin()?;
+        crate::conversations::begin_reads(&node)?;
         Ok(node)
     }
 
