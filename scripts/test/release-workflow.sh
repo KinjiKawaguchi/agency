@@ -138,7 +138,7 @@ broken "the build does not fetch the tags" desktop-release.yml 's|^          fet
 broken "the sign job has no timeout" desktop-release.yml '/^  sign:/,$ s|^    timeout-minutes: 15|    # none|' "'sign' job of desktop-release.yml has no timeout-minutes"
 broken "the Debian package is not started" desktop-release.yml 's|/release/smoke-linux.sh deb|/release/true deb|' "does not start the installed Debian package"
 broken "the AppImage is not started" desktop-release.yml 's|/release/smoke-linux.sh appimage|/release/true appimage|' "does not start the AppImage"
-broken "signing does not wait for the smoke test" desktop-release.yml 's|needs: \[resolve, build, smoke\]|needs: [resolve, build]|' "does not wait for the 'smoke' job"
+broken "signing does not wait for the smoke test" desktop-release.yml 's|needs: \[resolve, build, smoke, |needs: [resolve, build, |' "does not wait for the 'smoke' job"
 broken "the desktop checksums are not written" desktop-release.yml 's|scripts/release/checksums.sh|true|' "'sign' job of desktop-release.yml does not write the checksums"
 broken "the desktop checksums are not signed" desktop-release.yml 's|cosign sign-blob|true|' "'sign' job of desktop-release.yml does not sign SHA256SUMS"
 broken "the desktop bundle has another name" desktop-release.yml 's|SHA256SUMS.sigstore.json|SHA256SUMS.sig|' "does not name the signature bundle"
@@ -147,8 +147,56 @@ broken "the desktop call is not made" release-please.yml 's|uses: ./.github/work
 broken "the desktop call has no id-token" release-please.yml '/^  desktop-builds:/,$ s|id-token: write|id-token: none|' "'desktop-builds' job of release-please.yml does not give id-token: write"
 broken "a desktop file is attached to a release" desktop-release.yml 's|^      - name: Sign the checksums|      - run: gh release upload desktop-v0.1.0 dist/x.deb\n      - name: Sign the checksums|' "attaches a file to a GitHub Release"
 broken "a desktop file is published by an action" desktop-release.yml 's|^      - name: Sign the checksums|      - uses: softprops/action-gh-release@v1\n      - name: Sign the checksums|' "uses an action that publishes a GitHub Release"
-broken "signing follows a failed smoke test" desktop-release.yml 's|^    needs: \[resolve, build, smoke\]|    if: always()\n    needs: [resolve, build, smoke]|' "runs a job whatever happened before it"
+broken "signing follows a failed smoke test" desktop-release.yml 's|^    needs: \[resolve, build, smoke, |    if: always()\n    needs: [resolve, build, smoke, |' "runs a job whatever happened before it"
 broken "a failed step does not fail the smoke job" desktop-release.yml 's|^      - name: Start the AppImage|      - continue-on-error: true\n        name: Start the AppImage|' "lets a step fail without failing the job"
+# The Windows installer.
+# shellcheck disable=SC2016  # ${{ }} is the text of the workflow
+for pair in build-windows:sign-windows sign-windows:smoke-windows smoke-windows:sign; do
+  job="${pair%%:*}"
+  next="${pair##*:}"
+  broken "the desktop $job job checks out another commit" desktop-release.yml "/^  $job:/,/^  $next:/ s|ref: \${{ needs.resolve.outputs.sha }}|ref: \${{ github.sha }}|" "'$job' job of desktop-release.yml does not check out the commit that resolve-ref.yml named"
+  broken "the desktop $job checkout keeps the token" desktop-release.yml "/^  $job:/,/^  $next:/ s|persist-credentials: false|persist-credentials: true|" "'desktop $job' job does not set persist-credentials: false"
+done
+broken "the Windows build does not wait for the crate check" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|needs: \[resolve, crate\]|needs: resolve|' "'build-windows' job of desktop-release.yml does not build only when the app crate is there"
+broken "the Windows build runs on Linux" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|runs-on: windows-2022|runs-on: ubuntu-24.04|' "'build-windows' job of desktop-release.yml does not run on a hosted Windows runner"
+broken "the Windows app is not built locked" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|cargo build --release --locked|cargo build --release|' "'build-windows' job of desktop-release.yml does not build the app with cargo build --release --locked"
+broken "the installer is not made" desktop-release.yml 's|desktop/release/windows/package-installer.sh|true|' "does not make the installer"
+broken "a release's installer is not made as a release" desktop-release.yml "/^  build-windows:/,/^  sign-windows:/ s|inputs.tag != '' \&\& '--release'|''|" "'build-windows' job of desktop-release.yml does not pass --release"
+broken "the Windows build does not fetch the tags" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|^          fetch-tags: true|          fetch-depth: 1|' "'build-windows' job of desktop-release.yml does not fetch the tags"
+broken "the Windows build runs its steps under another shell" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|shell: bash|shell: pwsh|' "'build-windows' job of desktop-release.yml does not name bash as its shell"
+broken "the Windows signing does not wait for the build" desktop-release.yml 's|needs: \[resolve, build-windows\]|needs: resolve|' "'sign-windows' job of desktop-release.yml does not wait for the 'build-windows' job"
+broken "the Windows signing has no timeout" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^    timeout-minutes: 330|    # none|' "'sign-windows' job of desktop-release.yml has no timeout-minutes"
+broken "every run names the signing Environment" desktop-release.yml "s#environment: \${{ inputs.tag != '' \&\& 'windows-signing' || 'windows-unsigned' }}#environment: windows-signing#" "does not take its Environment from the run"
+broken "a run of no tag can name the signing Environment" desktop-release.yml "s#environment: \${{ inputs.tag != '' \&\& 'windows-signing' || 'windows-unsigned' }}#environment: \${{ inputs.tag == '' \&\& 'windows-signing' || 'windows-unsigned' }}#" "does not take its Environment from the run"
+broken "every run reads the signing setting" desktop-release.yml "s#inputs.tag != '' \&\& vars.DESKTOP_WINDOWS_SIGNING || 'off'#vars.DESKTOP_WINDOWS_SIGNING#" "reads the signing setting in a run that is not of a tag"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the mode is not decided by the setup script" desktop-release.yml 's|run: desktop/release/signing-setup.sh >> "$GITHUB_OUTPUT"|run: echo mode=signpath >> "$GITHUB_OUTPUT"|' "does not decide whether to sign with desktop/release/signing-setup.sh"
+broken "the signing request is sent in every mode" desktop-release.yml "/^      - name: Sign the installer/,/uses: signpath/ s|if: steps.mode.outputs.mode == 'signpath'|if: always()|" "runs 1 steps only in the mode signpath"
+broken "the upload for signing is made in every mode" desktop-release.yml "/^      - name: Upload what SignPath signs/,/id: upload/ s|if: steps.mode.outputs.mode == 'signpath'|if: true|" "runs 1 steps only in the mode signpath"
+broken "the signing request waits only ten minutes" desktop-release.yml 's|wait-for-completion-timeout-in-seconds: 18000|wait-for-completion-timeout-in-seconds: 600|' "does not wait for the signing request as long as an approval can take"
+broken "the signing runs on Windows" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|runs-on: ubuntu-24.04|runs-on: windows-2022|' "'sign-windows' job of desktop-release.yml does not run on a GitHub-hosted Linux runner"
+broken "the signing action is not pinned by its commit" desktop-release.yml 's|signing-request@[0-9a-f]\{40\}|signing-request@v3|' "pins 0 of them by the full commit"
+broken "the signing action is pinned by a short commit" desktop-release.yml 's|signing-request@[0-9a-f]\{7\}[0-9a-f]*|signing-request@a2c5b60|' "pins 0 of them by the full commit"
+broken "a second SignPath action is used" desktop-release.yml 's|^      - name: Pass the installer on|      - uses: signpath/other-action@0000000000000000000000000000000000000000\n      - name: Pass the installer on|' "uses 2 SignPath actions"
+broken "the signing job has an id-token" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: read\n      id-token: write|' "'sign-windows' job of desktop-release.yml has id-token"
+broken "a job runs on a self-hosted runner" desktop-release.yml '/^  smoke-windows:/,/^  sign:/ s|runs-on: windows-2022|runs-on: [self-hosted, windows]|' "runs a job on a self-hosted runner"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the Windows build holds a SignPath setting" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|^    timeout-minutes: 60|    timeout-minutes: 60\n    env:\n      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}|' "'build-windows' job of desktop-release.yml names a SIGNPATH_ setting"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the Windows smoke job holds a SignPath setting" desktop-release.yml '/^  smoke-windows:/,/^  sign:/ s|^    timeout-minutes: 30|    timeout-minutes: 30\n    env:\n      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}|' "'smoke-windows' job of desktop-release.yml names a SIGNPATH_ setting"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the Linux sign job holds a SignPath setting" desktop-release.yml '/^  sign:/,$ s|^    timeout-minutes: 15|    timeout-minutes: 15\n    env:\n      SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}|' "'sign' job of desktop-release.yml names a SIGNPATH_ setting"
+broken "the Windows smoke does not wait for the signing" desktop-release.yml 's|needs: \[resolve, sign-windows\]|needs: resolve|' "'smoke-windows' job of desktop-release.yml does not wait for the 'sign-windows' job"
+broken "the Windows smoke runs on Linux" desktop-release.yml '/^  smoke-windows:/,/^  sign:/ s|runs-on: windows-2022|runs-on: ubuntu-24.04|' "'smoke-windows' job of desktop-release.yml does not run on a hosted Windows runner"
+broken "the Windows smoke starts the installer that was built" desktop-release.yml '/^  smoke-windows:/,/^  sign:/ s|name: candidate-windows|name: unverified-windows|' "does not start the installer that was passed on"
+broken "the installer is not started" desktop-release.yml 's|desktop/release/windows/smoke-windows.sh|true|' "does not install and start the installer"
+broken "a signed installer's signature is not checked" desktop-release.yml "/^      - name: Check the signature/,/run:/ s|if: needs.sign-windows.outputs.mode == 'signpath'|if: false|" "does not check a signed installer's signature"
+broken "the signature may be anyone's" desktop-release.yml "s|--signer 'SignPath Foundation'|--signer 'Someone'|" "does not require the signature to be SignPath Foundation's"
+broken "the release signs the installer that was built" desktop-release.yml '/^  sign:/,$ s|name: candidate-windows|name: unverified-windows|' "'sign' job of desktop-release.yml does not take the installer that was started"
+broken "the signing of the checksums does not wait for the Windows smoke test" desktop-release.yml 's|needs: \[resolve, build, smoke, build-windows, sign-windows, smoke-windows\]|needs: [resolve, build, smoke, build-windows, sign-windows]|' "'sign' job of desktop-release.yml does not wait for the 'smoke' job"
+broken "the signing of the checksums does not wait for the installer's signing" desktop-release.yml 's|needs: \[resolve, build, smoke, build-windows, sign-windows, smoke-windows\]|needs: [resolve, build, smoke]|' "'sign' job of desktop-release.yml does not wait for the 'smoke' job"
+fresh_root; sed -i 's|^  sign-windows:|  # id-token: write is not wanted here, nor self-hosted, nor SIGNPATH_ANYTHING\n  sign-windows:|;s|^      - name: Pass the installer on|      # runs-on: self-hosted would be refused; id-token: write too\n      - name: Pass the installer on|' "$work/root/.github/workflows/desktop-release.yml"; run
+[ "$status" -eq 0 ] || fail "comments that name id-token, self-hosted and a SIGNPATH_ setting fail the check: $output"
 fresh_root; sed -i 's|^      - name: Sign the checksums|      # gh release upload would attach it\n      - name: Sign the checksums|' "$work/root/.github/workflows/desktop-release.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that names gh release in the desktop workflow fails the check: $output"
 

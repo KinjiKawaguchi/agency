@@ -70,6 +70,9 @@ desktop_crate="$(job_block "$desktop_workflow" crate)"
 desktop_build="$(job_block "$desktop_workflow" build)"
 desktop_smoke="$(job_block "$desktop_workflow" smoke)"
 desktop_sign="$(job_block "$desktop_workflow" sign)"
+desktop_build_windows="$(job_block "$desktop_workflow" build-windows)"
+desktop_sign_windows="$(job_block "$desktop_workflow" sign-windows)"
+desktop_smoke_windows="$(job_block "$desktop_workflow" smoke-windows)"
 desktop_call="$(job_block "$caller" desktop-builds)"
 
 require "the 'linux' job of release.yml does not build in an Ubuntu 22.04 container, which keeps the binary to the glibc that docs/install.md promises." "$linux" "image: ubuntu:22.04@sha256:"
@@ -139,9 +142,12 @@ require_no_kept_token "desktop crate" "$desktop_crate"
 require_no_kept_token "desktop build" "$desktop_build"
 require_no_kept_token "desktop smoke" "$desktop_smoke"
 require_no_kept_token "desktop sign" "$desktop_sign"
+require_no_kept_token "desktop build-windows" "$desktop_build_windows"
+require_no_kept_token "desktop sign-windows" "$desktop_sign_windows"
+require_no_kept_token "desktop smoke-windows" "$desktop_smoke_windows"
 require "the 'resolve' job of desktop-release.yml does not call resolve-ref.yml." "$desktop_resolve" "uses: ./.github/workflows/resolve-ref.yml"
 # shellcheck disable=SC2016  # the text of the workflow
-for job in crate build smoke sign; do
+for job in crate build smoke sign build-windows sign-windows smoke-windows; do
   require "the '$job' job of desktop-release.yml does not check out the commit that resolve-ref.yml named." "$(job_block "$desktop_workflow" "$job")" 'ref: ${{ needs.resolve.outputs.sha }}'
 done
 # shellcheck disable=SC2016  # the text of the workflow
@@ -166,13 +172,60 @@ require "the 'build' job of desktop-release.yml does not fetch the tags with its
 require "the 'sign' job of desktop-release.yml has no timeout-minutes." "$desktop_sign" "timeout-minutes:"
 require "the 'smoke' job of desktop-release.yml does not start the installed Debian package (smoke-linux.sh deb)." "$desktop_smoke" "/release/smoke-linux.sh deb"
 require "the 'smoke' job of desktop-release.yml does not start the AppImage (smoke-linux.sh appimage)." "$desktop_smoke" "/release/smoke-linux.sh appimage"
-require "the 'sign' job of desktop-release.yml does not wait for the 'smoke' job (needs), so the release could be signed before its packages have been started." "$desktop_sign" "needs: [resolve, build, smoke]"
+require "the 'sign' job of desktop-release.yml does not wait for the 'smoke' job (needs), so the release could be signed before its packages have been started." "$desktop_sign" "needs: [resolve, build, smoke, build-windows, sign-windows, smoke-windows]"
 require "the 'sign' job of desktop-release.yml does not write the checksums (scripts/release/checksums.sh)." "$desktop_sign" "scripts/release/checksums.sh"
 require "the 'sign' job of desktop-release.yml does not sign SHA256SUMS (cosign sign-blob)." "$desktop_sign" "cosign sign-blob"
 require "the 'sign' job of desktop-release.yml does not name the signature bundle SHA256SUMS.sigstore.json." "$desktop_sign" "--bundle dist/SHA256SUMS.sigstore.json"
 require "the 'sign' job of desktop-release.yml has no id-token: write, which keyless signing needs." "$desktop_sign" "id-token: write"
 require "the 'desktop-builds' job of release-please.yml does not call desktop-release.yml." "$desktop_call" "uses: ./.github/workflows/desktop-release.yml"
 require "the 'desktop-builds' job of release-please.yml does not give id-token: write to the workflow it calls; the call would be refused at the first release." "$desktop_call" "id-token: write"
+# The Windows installer: built from the commit of the tag, signed only when the owner has turned signing on and only in a
+# run of a tag, started after a real install before the checksums are signed.
+require "the 'build-windows' job of desktop-release.yml does not build only when the app crate is there, and it must wait for the 'crate' job." "$desktop_build_windows" "needs: [resolve, crate]"
+require "the 'build-windows' job of desktop-release.yml does not run on a hosted Windows runner." "$desktop_build_windows" "runs-on: windows-2022"
+require "the 'build-windows' job of desktop-release.yml does not build the app with cargo build --release --locked -p agency-desktop." "$desktop_build_windows" "cargo build --release --locked -p agency-desktop"
+require "the 'build-windows' job of desktop-release.yml does not make the installer (desktop/release/windows/package-installer.sh)." "$desktop_build_windows" "desktop/release/windows/package-installer.sh"
+require "the 'build-windows' job of desktop-release.yml does not pass --release to the packaging of a release, which is what ties the installer to its tag." "$desktop_build_windows" "inputs.tag != '' && '--release'"
+require "the 'build-windows' job of desktop-release.yml does not fetch the tags with its checkout (fetch-tags: true): the packaging of a release finds the tag of the commit, which a checkout of one commit does not fetch." "$desktop_build_windows" "fetch-tags: true"
+require "the 'build-windows' job of desktop-release.yml does not name bash as its shell: the scripts are bash scripts." "$desktop_build_windows" "shell: bash"
+require "the 'sign-windows' job of desktop-release.yml does not wait for the 'build-windows' job (needs)." "$desktop_sign_windows" "needs: [resolve, build-windows]"
+require "the 'sign-windows' job of desktop-release.yml has no timeout-minutes: a signing request waits for an approval for hours." "$desktop_sign_windows" "timeout-minutes:"
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'sign-windows' job of desktop-release.yml does not take its Environment from the run: only the run of a tag may name the Environment 'windows-signing' that holds the SignPath token, so that a pull request's run can never read it." "$desktop_sign_windows" "environment: \${{ inputs.tag != '' && 'windows-signing' || 'windows-unsigned' }}"
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'sign-windows' job of desktop-release.yml reads the signing setting in a run that is not of a tag: only the run of a tag may sign." "$desktop_sign_windows" "DESKTOP_WINDOWS_SIGNING: \${{ inputs.tag != '' && vars.DESKTOP_WINDOWS_SIGNING || 'off' }}"
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'sign-windows' job of desktop-release.yml does not decide whether to sign with desktop/release/signing-setup.sh, which names the settings that are missing and refuses a value that is not a mode." "$desktop_sign_windows" 'desktop/release/signing-setup.sh >> "$GITHUB_OUTPUT"'
+signpath_only="$(printf '%s\n' "$desktop_sign_windows" | grep -c "if: steps.mode.outputs.mode == 'signpath'" || true)"
+if [ "$signpath_only" -ne 2 ]; then
+  echo "the 'sign-windows' job of desktop-release.yml runs $signpath_only steps only in the mode signpath: both the upload of what is signed and the signing request must, so that an installer is sent for signing only when the owner turned signing on." >&2
+  failures=$((failures + 1))
+fi
+require "the 'sign-windows' job of desktop-release.yml does not wait for the signing request as long as an approval can take (wait-for-completion-timeout-in-seconds: 18000)." "$desktop_sign_windows" "wait-for-completion-timeout-in-seconds: 18000"
+require "the 'sign-windows' job of desktop-release.yml does not run on a GitHub-hosted Linux runner: SignPath Foundation needs every job up to the signing request to run on GitHub-hosted runners." "$desktop_sign_windows" "runs-on: ubuntu-24.04"
+signpath_uses="$(grep -v '^[[:space:]]*#' "$desktop_workflow" | grep -c 'uses: signpath/' || true)"
+signpath_pinned="$(printf '%s\n' "$desktop_sign_windows" | grep -v '^[[:space:]]*#' | grep -c 'uses: signpath/github-action-submit-signing-request@[0-9a-f]\{40\}\( \|$\)' || true)"
+if [ "$signpath_uses" -ne 1 ] || [ "$signpath_pinned" -ne 1 ]; then
+  echo "desktop-release.yml uses $signpath_uses SignPath actions and pins $signpath_pinned of them by the full commit: it must use signpath/github-action-submit-signing-request once, in the 'sign-windows' job, pinned by its commit, since it gets the SignPath token." >&2
+  failures=$((failures + 1))
+fi
+forbid "the 'sign-windows' job of desktop-release.yml has id-token: nothing in it signs with the workflow's identity." <(printf '%s\n' "$desktop_sign_windows") "id-token"
+forbid "desktop-release.yml runs a job on a self-hosted runner: SignPath Foundation signs only a build whose jobs ran on GitHub-hosted runners, and a self-hosted one would hold the release's files." "$desktop_workflow" "self-hosted"
+# The token and the settings are the signing job's alone: the jobs that build and start the app never see them.
+for job in resolve crate build smoke sign build-windows smoke-windows; do
+  if job_block "$desktop_workflow" "$job" | grep -v '^[[:space:]]*#' | grep -q 'SIGNPATH_'; then
+    echo "the '$job' job of desktop-release.yml names a SIGNPATH_ setting: the token and the settings are the 'sign-windows' job's alone." >&2
+    failures=$((failures + 1))
+  fi
+done
+require "the 'smoke-windows' job of desktop-release.yml does not wait for the 'sign-windows' job (needs): it must start the installer that goes on to the release, signed or not." "$desktop_smoke_windows" "needs: [resolve, sign-windows]"
+require "the 'smoke-windows' job of desktop-release.yml does not run on a hosted Windows runner." "$desktop_smoke_windows" "runs-on: windows-2022"
+require "the 'smoke-windows' job of desktop-release.yml does not start the installer that was passed on (candidate-windows)." "$desktop_smoke_windows" "name: candidate-windows"
+require "the 'smoke-windows' job of desktop-release.yml does not install and start the installer (desktop/release/windows/smoke-windows.sh)." "$desktop_smoke_windows" "desktop/release/windows/smoke-windows.sh"
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'smoke-windows' job of desktop-release.yml does not check a signed installer's signature before it starts it (desktop/release/windows/verify-signature.sh)." "$desktop_smoke_windows" "if: needs.sign-windows.outputs.mode == 'signpath'"
+require "the 'smoke-windows' job of desktop-release.yml does not require the signature to be SignPath Foundation's." "$desktop_smoke_windows" "--signer 'SignPath Foundation'"
+require "the 'sign' job of desktop-release.yml does not take the installer that was started (candidate-windows) into the files it signs." "$desktop_sign" "name: candidate-windows"
 forbid "desktop-release.yml attaches a file to a GitHub Release (gh release): the desktop files stay workflow artifacts until the owner decides to publish." "$desktop_workflow" "gh release"
 forbid "desktop-release.yml uses an action that publishes a GitHub Release: the desktop files stay workflow artifacts until the owner decides to publish." "$desktop_workflow" "action-gh-release"
 forbid "desktop-release.yml runs a job whatever happened before it (always()): the signing could follow a build that did not start." "$desktop_workflow" "always()"

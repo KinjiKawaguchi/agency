@@ -5,8 +5,9 @@ name: desktop-release
 # workflow artifacts, and a public release is the owner's decision (docs/releasing.md). It is called by
 # release-please.yml with the tag of a desktop release (a tag made with the workflow's own token starts no workflow);
 # run it by hand from the Actions tab for a build of the current commit; a pull request that changes this file or the
-# scripts it runs runs it too, up to the signing, which needs a tag. The Windows installer joins this workflow in its own
-# change.
+# scripts it runs runs it too, up to the signing, which needs a tag. The Windows installer is built, optionally signed
+# (SignPath Foundation, once the owner has turned it on), and started after a real install on a hosted Windows runner,
+# in jobs beside the Linux ones; the checksums cover all three files.
 on:
   workflow_dispatch:
     inputs:
@@ -168,8 +169,162 @@ jobs:
             ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b \
             /release/smoke-linux.sh appimage "/dist/$(basename "$image")" "/dist/$(basename "$deb")"
 
+  # The Windows installer (Inno Setup: per person, no administrator), built unsigned from the same commit. The app is built
+  # with the C runtime linked in (desktop/.cargo/config.toml), so the installer carries nothing but the app.
+  build-windows:
+    needs: [resolve, crate]
+    if: needs.crate.outputs.present == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The packaging of a release finds the tag of the commit, as for the Linux packages.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          fetch-tags: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+      - name: Build the release binary
+        working-directory: desktop
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}\desktop-release-cargo
+          CARGO_INCREMENTAL: '0'
+        run: cargo build --release --locked -p agency-desktop
+      # Inno Setup 6 is on the hosted Windows runners. Git Bash reads a path with / in it, and RUNNER_TEMP has the
+      # backslashes of Windows.
+      - name: Make the installer
+        env:
+          RELEASE_FLAG: ${{ inputs.tag != '' && '--release' || '' }}
+        run: |
+          args=()
+          [ -z "$RELEASE_FLAG" ] || args+=(--release)
+          temp="$(cygpath -u "$RUNNER_TEMP")"
+          desktop/release/windows/package-installer.sh "$temp/desktop-release-cargo/release/agency-desktop.exe" dist "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unverified-windows
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # Signs the installer, or passes it on unsigned. Whether it is signed is the owner's setting (docs/releasing.md, "The
+  # Windows installer"): until SignPath Foundation has approved the project it is not, and nothing here needs a secret. Only
+  # the run of a tag (a release, or one built again by hand) reads the setting and the Environment that holds the
+  # SignPath token; a pull request's run, and the run of a commit, name an Environment that holds nothing and are never
+  # signed. The Environment 'windows-signing' is limited to main, so that a branch that names it in this file gets nothing.
+  # Signing runs on a GitHub-hosted runner, as SignPath requires, and has no id-token: nothing here signs with the
+  # workflow's identity. The installer is signed, not the files inside it: the program files are the app, which the
+  # installer carries as it was built.
+  sign-windows:
+    needs: [resolve, build-windows]
+    runs-on: ubuntu-24.04
+    # SignPath Foundation approves a signing request by hand: the wait is up to five hours.
+    timeout-minutes: 330
+    environment: ${{ inputs.tag != '' && 'windows-signing' || 'windows-unsigned' }}
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - name: Decide whether the installer is signed
+        id: mode
+        env:
+          DESKTOP_WINDOWS_SIGNING: ${{ inputs.tag != '' && vars.DESKTOP_WINDOWS_SIGNING || 'off' }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+        run: desktop/release/signing-setup.sh >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unverified-windows
+          path: unsigned
+      - name: Name the installer's version
+        id: installer
+        run: |
+          shopt -s nullglob
+          files=(unsigned/agency-desktop-*-x64-setup.exe)
+          [ "${#files[@]}" -eq 1 ] || { echo "wanted one installer in the build, found ${#files[@]}" >&2; exit 1; }
+          version="${files[0]#unsigned/agency-desktop-}"
+          echo "version=${version%-x64-setup.exe}" >> "$GITHUB_OUTPUT"
+      - name: Upload what SignPath signs
+        if: steps.mode.outputs.mode == 'signpath'
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signpath-input
+          path: unsigned/agency-desktop-*-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+      - name: Sign the installer
+        if: steps.mode.outputs.mode == 'signpath'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.installer.outputs.version) }}
+          wait-for-completion-timeout-in-seconds: 18000
+          output-artifact-directory: signed
+      # What goes on is one installer, signed or not; a signed run that gave back anything else fails here.
+      - name: Pass the installer on
+        env:
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          shopt -s nullglob
+          if [ "$MODE" = signpath ]; then from=signed; else from=unsigned; fi
+          files=("$from"/agency-desktop-*-x64-setup.exe)
+          [ "${#files[@]}" -eq 1 ] || { echo "wanted one installer in $from, found ${#files[@]}" >&2; exit 1; }
+          mkdir candidate
+          cp "${files[0]}" candidate/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-windows
+          path: candidate/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # The installer as a person gets it: a signed one has its signature checked first (valid, and made by the signer the
+  # project is approved under); then it is installed for the current user without an administrator, the app is started from
+  # the install (--smoke), the installer is run again over it (an upgrade), and the app is uninstalled. The hosted Windows
+  # runner has a desktop session and draws in software (Direct3D 11 on the Basic Render Driver).
+  smoke-windows:
+    needs: [resolve, sign-windows]
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-windows
+          path: dist
+      - name: Check the signature
+        if: needs.sign-windows.outputs.mode == 'signpath'
+        run: desktop/release/windows/verify-signature.sh dist/agency-desktop-*-x64-setup.exe --signer 'SignPath Foundation'
+      - name: Install, start, upgrade and uninstall
+        run: desktop/release/windows/smoke-windows.sh dist/agency-desktop-*-x64-setup.exe
+
   sign:
-    needs: [resolve, build, smoke]
+    needs: [resolve, build, smoke, build-windows, sign-windows, smoke-windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -183,6 +338,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: unverified-${{ needs.build.outputs.name }}
+          path: dist
+      # The installer that was started (signed, when it is signed), not the one that was built.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-windows
           path: dist
       - if: inputs.tag != ''
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
