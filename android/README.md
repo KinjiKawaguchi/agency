@@ -35,10 +35,44 @@ and exercises it on a hosted 16 KB Android runtime.
   the key. Signing uses that membership's id, including an owner-chosen device id.
   Device labels use the node's Unicode whitespace trimming, 1–80 code point limit
   and hidden-character rules; invalid labels fail locally with a specific message.
-- The module neither obtains nor persists admission credentials. Production
-  Android sign-in is separate from enrollment; it does not reuse Apple's app
-  handoff. Tests use a disposable loopback fixture node and public pairing data.
+- The module does not persist admission credentials. The sign-in exchange below
+  is separate from enrollment. Tests use a disposable loopback fixture node and public pairing data.
   Software key generation and a production fallback are absent.
+
+## Sign-in code exchange
+
+`SignInExchange` implements the code/verifier part of [App sign-in](../docs/protocol.md#app-sign-in).
+The platform caller must verify the selected HTTPS host's App Link for this app
+before `begin` and supply that check as `isVerifiedAppLink`. A matching hostname
+or a declared intent filter alone is not verification. No custom-scheme fallback
+is offered. Browser launch, verified host configuration, protected credential
+persistence and production admission wiring are separate; release admission still
+refuses connections.
+
+Each attempt makes two independent 256-bit random values, keeps the verifier in
+memory and sends only its SHA-256 challenge, state and `via=link` to the browser.
+The callback must have the original origin, exact `/app/callback` path, no query
+or user information, and exactly one code and matching state in its fragment.
+Only one callback can redeem; invalid callbacks cannot cancel a valid attempt.
+Redemption posts just code and verifier to that origin's `/app/redeem`, without
+admission headers, a write token, redirects or automatic retries. Any failure
+consumes the attempt; start a new sign-in. Unknown ordinary response fields are
+ignored, but the credential must be a nonempty printable ASCII header value of
+at most 16,384 characters. The node, not the app, verifies the JWT's identity.
+
+Call blocking `complete` on the I/O dispatcher. `cancel`, a replacement attempt,
+and the ten-minute browser-interaction deadline prevent an in-flight completion
+from returning a credential. This local deadline is separate from the node's
+60-second code lifetime. Pending data is cleared on completion, cancellation,
+replacement or observed expiry; the host must cancel when leaving sign-in and
+must not persist attempts. Diagnostic strings and failures omit secret values.
+Never log callback URLs, redemption bodies or `SignInCredential.token`.
+
+The result binds the credential to its original `NodeAddress`. Before keeping it
+or admitting a session, the host must still check that the selected home node and
+sign-in operation are current, then read the admitted account. Resume a kept
+decision only for the same node/account after fresh admission and signing checks.
+Cancellation cannot retract a result already delivered to the host.
 
 ## Authenticated decision signing
 

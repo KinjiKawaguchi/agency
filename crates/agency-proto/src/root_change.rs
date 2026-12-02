@@ -45,6 +45,18 @@ pub struct RootChangeRef {
     /// The device's id (`addDevice`, `removeDevice`), so a client knows the device it approved is held.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device: Option<Id>,
+    /// The team an aim is of (`setAim`, `clearAim`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<Id>,
+    /// The project an aim is of, as the team's plan has it (`setAim`, `clearAim`): printable text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epic: Option<String>,
+    /// The KPI an aim is at, or that it is taken off (`setAim`, `clearAim`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kpi: Option<Id>,
+    /// The KPI a `setAim` moves the aim away from, when it changes one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<Id>,
     /// What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
     pub what: String,
     pub received_at: String,
@@ -60,6 +72,37 @@ pub enum RootChangeKind {
     /// A seat becomes a member the root's node hosts, with the device of the person who claimed it: `member` is the
     /// seat's id, `label` the device's label, and `device` its id.
     ClaimSeat,
+    /// The owner's app states that a team's plan aims a project at a KPI (docs/protocol.md, "An aim, from the
+    /// owner's client"): `member` is the owner, and `team`, `epic`, `kpi` (and `replaces`) say what.
+    SetAim,
+    /// The owner's app takes an aim out of a team's plan.
+    ClearAim,
+}
+
+/// The body of `POST /api/orgs/<org>/teams/<team>/aims` and `…/aims/clear`: a project's aim, as the team's plan
+/// has it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export, optional_fields)]
+pub struct AimInput {
+    /// The project: an item reference. A `setAim` takes only one under an envelope target's rule.
+    pub epic: String,
+    /// The KPI of the org the project aims at, or the aim to take out.
+    pub kpi: Id,
+    /// Only for stating an aim: the KPI the project's aim is moved away from, in the same version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<Id>,
+}
+
+/// The answer to an aim change the root's key signed at once: the version that carries it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AimChanged {
+    pub org: Id,
+    pub team: Id,
+    #[ts(type = "number")]
+    pub version: u64,
 }
 
 /// What the owner is told while a change waits for the root key's node.

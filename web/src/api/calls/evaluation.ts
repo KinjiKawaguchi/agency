@@ -1,4 +1,3 @@
-import { readEffort, readEvaluation } from '../evaluationAnswers'
 import type { Effort, Evaluation } from '../evaluationApi'
 import { at } from '../routes'
 import { checked, type Transport } from './transport'
@@ -10,7 +9,14 @@ export interface EvaluationCalls {
   effort: (org: string, days: number) => Promise<Effort>
 }
 
+// The readers of a screen that loads on demand are fetched with it, not with the script every page loads: nothing reads an answer before the screen is asked for.
 export const evaluationCalls = ({ get }: Transport): EvaluationCalls => ({
-  evaluation: (org, days) => get<unknown>(at('GET /api/orgs/{org}/evaluation', { org }, { days })).then(checked(readEvaluation)),
-  effort: (org, days) => get<unknown>(at('GET /api/orgs/{org}/effort', { org }, { days })).then(checked(readEffort)),
+  evaluation: async (org, days) => {
+    const raw = await get<unknown>(at('GET /api/orgs/{org}/evaluation', { org }, { days }))
+    return checked((await import('../evaluationAnswers')).readEvaluation)(raw)
+  },
+  effort: async (org, days) => {
+    const raw = await get<unknown>(at('GET /api/orgs/{org}/effort', { org }, { days }))
+    return checked((await import('../evaluationAnswers')).readEffort)(raw)
+  },
 })

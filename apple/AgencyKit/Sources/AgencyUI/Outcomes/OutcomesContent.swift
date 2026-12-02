@@ -27,12 +27,7 @@ struct OutcomesContent: View {
     }
 
     private var period: some View {
-        HStack(spacing: 8) {
-            ForEach(OutcomesStore.periods, id: \.self) { period in
-                Button(Ja.Outcomes.period(period)) { onChoose?(period) }
-                    .buttonStyle(PeriodStyle(isSelected: period == days))
-            }
-        }
+        UnderlineTabs(items: OutcomesStore.periods, title: Ja.Outcomes.period, label: Ja.Costs.period, selection: Binding(get: { days }, set: { onChoose?($0) }))
     }
 }
 

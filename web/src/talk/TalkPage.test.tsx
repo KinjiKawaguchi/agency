@@ -58,7 +58,7 @@ describe('the agents one can talk to', () => {
     const user = userEvent.setup()
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
     await user.click(await screen.findByRole('link', { name: 'Open the conversation with Lead' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Conversation with Lead' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
   })
 
   it('shows the failure of a read, not an empty list', async () => {
@@ -75,17 +75,17 @@ describe('who is offered the page', () => {
     await waitFor(() => expect(talkTab()).toBeInTheDocument())
   })
 
-  it('has none on a node without the capability, and the page says so', async () => {
+  it('keeps the menu entry on a node without the capability, and the page says why', async () => {
     renderApp({ path: '/talk', node: createTestNode({}), enrolled: true })
     expect(await screen.findByText('This node does not offer conversations with agents.')).toBeInTheDocument()
-    expect(talkTab()).not.toBeInTheDocument()
+    expect(talkTab()).toBeInTheDocument()
   })
 
-  it('has none for someone the node refuses (403), and shows nothing of it', async () => {
+  it('keeps the entry for someone the node refuses (403), and shows nothing of it', async () => {
     const { node, client } = answering(() => json({ error: 'not yours' }, 403))
     renderApp({ path: '/talk', node, client, enrolled: true })
     expect(await screen.findByText('This node does not offer conversations with agents.')).toBeInTheDocument()
-    expect(talkTab()).not.toBeInTheDocument()
+    expect(talkTab()).toBeInTheDocument()
   })
 
   it('is not offered to a member the node hosts, and the node is not even asked for the list', async () => {

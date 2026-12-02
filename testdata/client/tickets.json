@@ -3,6 +3,7 @@
   "org": "acme",
   "teams": [
     {
+      "createWith": "app",
       "epics": [
         {
           "assignee": "lead",
@@ -46,6 +47,7 @@
               "title": "Explain passkeys on the help page"
             }
           ],
+          "createWith": "app#10",
           "effectivePriority": "high",
           "prioritizeWith": "app#10",
           "priority": "high",

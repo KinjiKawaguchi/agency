@@ -146,6 +146,10 @@ fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.
 # The release pull requests get their checks from a run of ci.yml on their branches.
 broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
 broken "ci.yml is not run on the release branches" release-please.yml 's|gh workflow run ci.yml --ref|gh workflow list --ref|' "does not run ci.yml on the release branches"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "ci.yml is dispatched on the bare name of the branch" release-please.yml 's|--ref "refs/heads/\$branch"|--ref "$branch"|' "does not run ci.yml on the release branches by the full name"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "release-please's output is written into the script" release-please.yml 's|printf .%s. "\$PULL_REQUESTS"|printf "%s" "${{ needs.release-please.outputs.prs }}"|' "holds a \${{ }} expression"
 broken "the checks do not wait for the lock file" release-please.yml 's|needs: \[release-please, cargo-lock\]|needs: release-please|' "does not wait for 'cargo-lock'"
 broken "the checks job cannot start a workflow" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: read|' "has no actions: write"
 broken "the checks job can write contents" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      contents: write|' "permissions other than exactly 'actions: write'"
@@ -304,6 +308,44 @@ broken "the checks job can write packages" release-snapshot.yml '/^  checks:/,$ 
 broken "the guard counts every run of ci.yml, held ones included" release-snapshot.yml 's| --event workflow_dispatch||' "does not count only the runs made by workflow_dispatch"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the dispatch names a bare branch" release-snapshot.yml 's|--ref "refs/heads/$BRANCH"|--ref "$BRANCH"|' "by its full ref"
+
+# A check never pipes into `grep -q`: grep stops at its first match, the writer is cut off by SIGPIPE, and under pipefail the
+# pipeline fails. For `forbid` and `lacks` that reads as "not found" (a forbidden line near the top of a long file passed);
+# for `require` as "missing" (a spurious red). The cut-off is a race, so each case runs eight times.
+pad() { seq 1 120000 | sed "s/^/$1/"; }
+pad_after() { # <workflow> <line the padding follows (a regular expression)> <the first padding line> <the padding's prefix>
+  { printf '%s\n' "$3"; pad "$4"; } > "$work/padding"
+  sed -i "/$2/r $work/padding" "$work/root/.github/workflows/$1"
+}
+for attempt in 1 2 3 4 5 6 7 8; do
+  # forbid: a forbidden line at the top of a long file.
+  fresh_root
+  sed -i '1i x-pad: gh release upload t x' "$work/root/.github/workflows/desktop-release.yml"
+  pad '  pad-&: x' >> "$work/root/.github/workflows/desktop-release.yml"
+  run
+  [ "$status" -eq 1 ] || fail "a forbidden line at the top of a long file passed (attempt $attempt): $output"
+  case "$output" in *"attaches a file to a GitHub Release"*) ;; *) fail "a forbidden line at the top of a long file is not named (attempt $attempt): $output" ;; esac
+
+  # require: the text it wants (workflow_dispatch: in ci.yml) is near the top of a long text, and the check passes.
+  fresh_root
+  pad '# pad &' >> "$work/root/.github/workflows/ci.yml"
+  run
+  [ "$status" -eq 0 ] || fail "a long ci.yml fails the check (attempt $attempt): $output"
+
+  # lacks: a forbidden line near the top of a long job block.
+  fresh_root
+  pad_after release-please.yml '^  checks:' '    x-pad: actions/checkout' '    pad-&: x'
+  run
+  [ "$status" -eq 1 ] || fail "a forbidden line near the top of a long job passed (attempt $attempt): $output"
+  case "$output" in *"'checks' job of release-please.yml checks out the repository"*) ;; *) fail "a forbidden line near the top of a long job is not named (attempt $attempt): $output" ;; esac
+
+  # The SIGNPATH_ names, in a long job that must hold none.
+  fresh_root
+  pad_after desktop-release.yml '^  build-windows:' '    x-pad: SIGNPATH_TOKEN' '    pad-&: x'
+  run
+  [ "$status" -eq 1 ] || fail "a SIGNPATH_ name near the top of a long job passed (attempt $attempt): $output"
+  case "$output" in *"'build-windows' job of desktop-release.yml names a SIGNPATH_ setting"*) ;; *) fail "a SIGNPATH_ name near the top of a long job is not named (attempt $attempt): $output" ;; esac
+done
 
 fresh_root; rm "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 2 ] || fail "a repository with no release workflow gave $status, not 2"

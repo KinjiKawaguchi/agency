@@ -3,7 +3,6 @@ import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect,
 import { stateOfStep, useSteps, type StepOptions } from './steps'
 import { PERIODS } from '../evaluation/periods'
 import { DeskPage } from '../desk/DeskPage'
-import { ClaimPage } from '../claim/ClaimPage'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
 import { Notices } from '../notifications/Notices'
@@ -23,10 +22,12 @@ const EvaluationPage = lazyPage(() => import('../evaluation/EvaluationPage').the
 const OutcomesPage = lazyPage(() => import('../outcomes/OutcomesPage').then((page) => ({ default: page.OutcomesPage })))
 const MembersPage = lazyPage(() => import('../members/MembersPage').then((page) => ({ default: page.MembersPage })))
 const HistoryPage = lazyPage(() => import('../history/HistoryPage').then((page) => ({ default: page.HistoryPage })))
+const UnitsPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
 const TicketsPage = lazyPage(() => import('../tickets/TicketsPage').then((page) => ({ default: page.TicketsPage })))
 const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
 const ConversationPage = lazyPage(() => import('../talk/ConversationPage').then((page) => ({ default: page.ConversationPage })))
 const LivePage = lazyPage(() => import('../live/LivePage').then((page) => ({ default: page.LivePage })))
+const ClaimPage = lazyPage(() => import('../claim/ClaimPage').then((page) => ({ default: page.ClaimPage })))
 
 /** The claim page is a person's first page, before there is anything of the app for them: it has none of the app's bar and notices. */
 const isClaimPath = (path: string): boolean => path === '/claim' || path.startsWith('/claim/')
@@ -116,6 +117,17 @@ const orgRoute = createRoute({
   component: function OrgRoute() {
     const { org, unit, team } = orgRoute.useSearch()
     return <OrgChartPage org={org} unit={unit} team={team} />
+  },
+})
+// The address's org and tab are read as the page reads them (units/UnitsPage.tsx), which is loaded with the page and not with the first script.
+const unitsSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown } => search
+// One route for the list and for a unit's page, so that opening a unit does not draw the list again (its place in the list is kept).
+const unitsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/units/{-$unit}',
+  validateSearch: unitsSearch,
+  component: function UnitsRoute() {
+    return <UnitsPage {...unitsRoute.useSearch()} unit={unitsRoute.useParams().unit} />
   },
 })
 const costsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/costs', component: CostsPage })
@@ -217,7 +229,7 @@ const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devi
 const claimRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim', component: ClaimPage })
 const claimContinueRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim/continue', component: ClaimPage })
 
-const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, overviewRoute, peopleRoute, orgRoute, membersRoute, historyRoute, ticketsRoute, talkRoute, conversationRoute, costsRoute, evaluationRoute, liveRoute, outcomesRoute, devicesRoute])
+const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, overviewRoute, peopleRoute, orgRoute, unitsRoute, membersRoute, historyRoute, ticketsRoute, talkRoute, conversationRoute, costsRoute, evaluationRoute, liveRoute, outcomesRoute, devicesRoute])
 
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history === undefined ? {} : { history }) })

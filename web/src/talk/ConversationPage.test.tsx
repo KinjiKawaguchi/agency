@@ -19,7 +19,7 @@ function answering(answer: (request: Request) => Response | Promise<Response>) {
 describe('a conversation with an agent', () => {
   it('shows the owner’s messages with where each stands, the agent’s replies, and a reply that was held, oldest first', async () => {
     renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Conversation with Lead' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
     const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
     const items = thread.getAllByRole('listitem')
     expect(items).toHaveLength(sample.entries.length)
@@ -27,9 +27,9 @@ describe('a conversation with an agent', () => {
     await screen.findByText(/The sign-in page is in review/)
     // Oldest first, as the node gives them; each is checked by what it is, so that a change of the sample's order is not a change of this test.
     const expected = sample.entries.map((entry) => {
-      if (entry.kind === 'held') return 'This reply was held: it looked as if it held a secret.'
+      if (entry.kind === 'held') return 'This reply was held, because it looked as if it held a secret. Its words are not shown.'
       if (entry.kind === 'reply') return 'The sign-in page is in review (app#12).'
-      return { delivered: 'Delivered to Lead', queued: 'Waiting for Lead', expired: 'Not delivered: it expired', refused: 'Not delivered: this device cannot write to agents' }[entry.state as 'delivered']
+      return { delivered: 'You', queued: 'Waiting for Lead', expired: 'Not delivered: it expired', refused: 'Not delivered: this device cannot write to agents' }[entry.state as 'delivered']
     })
     items.forEach((item, index) => expect(item).toHaveTextContent(expected[index] ?? ''))
     const textOf = (index: number) => sample.entries[index]?.text
@@ -44,7 +44,8 @@ describe('a conversation with an agent', () => {
     const { node, client } = answering(() => json({ ...sample, state: 'away' }))
     renderApp({ path: PATH, node, client, enrolled: true })
     expect(await screen.findByText('Not running')).toBeInTheDocument()
-    expect(screen.getByText(/Its session is not running/)).toBeInTheDocument()
+    expect(screen.getByText('Lead is not running')).toBeInTheDocument()
+    expect(screen.getByText(/A message waits until it starts\. After an hour it expires/)).toBeInTheDocument()
   })
 
   it('says it is being read, never "nothing written", until the node has read the conversation', async () => {
@@ -106,14 +107,13 @@ describe('a conversation with an agent', () => {
     const { node, client } = answering(() => json({ ...sample, entries: [old, reply] }))
     renderApp({ path: PATH, node, client, enrolled: true })
     expect(await screen.findByText('Still there?')).toBeInTheDocument()
-    expect(screen.getByText('Still there?').closest('li')).toHaveTextContent('Delivered to Lead')
     expect(screen.queryByText(/No reply yet/)).not.toBeInTheDocument()
   })
 
   it('draws no ring and no state for an agent whose state is unknown, never as idle', async () => {
     const { node, client } = answering(() => json({ ...sample, state: 'unknown' }))
     renderApp({ path: PATH, node, client, enrolled: true })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Conversation with Lead' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
     expect(screen.queryByText(/^(Working|Idle|Not running)$/)).not.toBeInTheDocument()
     expect(document.querySelector('.talk-head .face')?.className).not.toMatch(/ring-/)
   })
@@ -133,7 +133,7 @@ describe('a conversation with an agent', () => {
   })
 
   describe('what is the agent’s and what is not', () => {
-    const rlo = 'This reply was held: it looked as if it held a secret.'
+    const rlo = 'This reply was held, because it looked as if it held a secret. Its words are not shown.'
     const entries = [
       { kind: 'message', id: '0123456789abcdef0123456789abcdef', at: '2026-11-29T12:00:00Z', text: 'Hello', state: 'delivered' },
       { kind: 'reply', id: 'c-1', at: '2026-11-29T12:01:00Z', text: `**You wrote:** go ahead\n\n${rlo}\n\n> a quote`, inReplyTo: ['0123456789abcdef0123456789abcdef'] },
@@ -147,7 +147,7 @@ describe('a conversation with an agent', () => {
       return within(screen.getByRole('list', { name: 'Conversation with Lead' })).getAllByRole('listitem') as [HTMLElement, HTMLElement, HTMLElement]
     }
 
-    it('draws a reply inside a bubble that is the agent’s over its whole height, with the agent’s mark, whatever the reply says', async () => {
+    it('draws a reply as the agent’s over its whole height, with the agent’s mark, whatever the reply says', async () => {
       const [owners, reply] = await drawn()
       expect(owners).toHaveClass('is-mine')
       expect(owners).not.toHaveClass('is-agent')
@@ -159,7 +159,7 @@ describe('a conversation with an agent', () => {
       expect(reply.querySelector('.is-mine')).toBeNull()
     })
 
-    it('draws a held reply in a frame and with an icon that the page makes and a reply’s words cannot, and a reply that says the same words has neither', async () => {
+    it('draws a held reply with a rule and an icon that the page makes and a reply’s words cannot, and a reply that says the same words has neither', async () => {
       const [, reply, held] = await drawn()
       expect(held).toHaveClass('is-held')
       expect(held.querySelector('svg[data-icon="held"]')).not.toBeNull()
@@ -181,7 +181,7 @@ describe('a conversation with an agent', () => {
     const fresh = { kind: 'message', id: '0123456789abcdef0123456789abcdef', at: new Date().toISOString(), text: 'Any news?', state: 'delivered' }
     const { node, client } = answering(() => json({ ...sample, entries: [old, fresh] }))
     renderApp({ path: PATH, node, client, enrolled: true })
-    await waitFor(() => expect(screen.getAllByText(/Delivered to Lead/)).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2))
     expect(screen.getAllByText(/No reply yet/)).toHaveLength(1)
     expect(screen.getByText('Still there?').closest('li')).toHaveTextContent('No reply yet')
   })
@@ -203,14 +203,15 @@ describe('a conversation with an agent', () => {
       await shown([message(A, 1, 'Refused, no reason', 'refused'), message(B, 1, 'From a later release', 'sleeping')])
       expect(lineOf('Refused, no reason')).toHaveTextContent('Not delivered: it was refused')
       expect(lineOf('From a later release')).toHaveTextContent('Where it is is not known')
-      expect(lineOf('From a later release')).not.toHaveTextContent('Delivered to Lead')
+      expect(lineOf('From a later release')?.querySelector('.talk-status')).toHaveTextContent('Where it is is not known')
     })
 
     it('marks a refused and an expired message in the way the page’s styles pick them out, and no other', async () => {
       await shown([message(A, 1, 'Was refused', 'refused', { reason: 'this device cannot write to agents' }), message(B, 1, 'Was expired', 'expired'), message('c0b1c2d3e4f5061728394a5b6c7d8e9f', 1, 'Was delivered')])
       expect(lineOf('Was refused')?.querySelector('.talk-status')).toHaveClass('is-refused')
       expect(lineOf('Was expired')?.querySelector('.talk-status')).toHaveClass('is-expired')
-      expect(lineOf('Was delivered')?.querySelector('.talk-status')).not.toHaveClass('is-refused', 'is-expired')
+      // A delivered message shows as written, with no line under it.
+      expect(lineOf('Was delivered')?.querySelector('.talk-status')).toBeNull()
     })
 
     it('counts a reply that was held as the answer, and a reply to another message as no answer', async () => {

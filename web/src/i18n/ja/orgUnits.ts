@@ -1,0 +1,27 @@
+// 組織画面の単位の木。言葉は、オーナーのモック v24 と docs/glossary.md（単位）に従う。
+import type { Messages } from '../en'
+
+export const orgUnits: Messages['orgUnits'] = {
+  title: '単位',
+  treeLabel: '単位の木',
+  count: (units, members) => `単位 ${units} つ、メンバー ${members} 人`,
+  above: '上の単位',
+  moreAbove: (hidden) => `… ほか ${hidden} 段上まで`,
+  showMore: (shown, rest) => `さらに ${shown} 件を表示（残り ${rest}）`,
+  fold: (name) => `${name}をたたむ`,
+  unfold: (name) => `${name}を開く`,
+  level: (level) => `${level} 段目`,
+  head: '責任者',
+  also: '兼務',
+  loading: '単位を読み込み中です。',
+  empty: { title: 'まだ何もありません', text: '組織に単位ができると、ここに表示されます。' },
+  what: '単位',
+  page: {
+    tabsLabel: (name) => `${name}のページ`,
+    back: '単位',
+    head: (name) => `責任者: ${name}`,
+    notFound: { title: 'この単位はありません', text: '組織にこの単位がありません。' },
+    choose: '単位を選んでください。',
+    tabs: { state: '状態', tasks: 'タスク', budget: '予算', goal: '目標', results: '成果' },
+  },
+}

@@ -183,6 +183,25 @@ fn a_held_reply_is_kept_without_text_and_an_unknown_kind_is_dropped() {
 }
 
 #[test]
+fn a_held_reply_leaves_the_team_waiting_for_the_answer_written_again() {
+    let mut records = vec![message("owner", "lead", 1, MessageState::Delivered, 5)];
+    for n in 1..=agency_proto::agent_tools::limits::HELD_ANSWERS {
+        assert_eq!(cadence(&records, now()), Cadence::Waiting, "{n} held");
+        let held = ConversationEntry {
+            id: format!("h-{n}"),
+            in_reply_to: vec![mid(1)],
+            ..entry(ConversationEntryKind::Held, "owner", "lead")
+        };
+        records = merge_runtime(records, &[held], now()).records;
+    }
+    assert_eq!(
+        cadence(&records, now()),
+        Cadence::Recent,
+        "a message that takes no more answers is waited for no longer"
+    );
+}
+
+#[test]
 fn a_team_waits_for_a_reply_for_thirty_minutes_then_is_read_every_minute_for_a_week() {
     let waiting = vec![message("owner", "lead", 1, MessageState::Delivered, 29)];
     assert_eq!(cadence(&waiting, now()), Cadence::Waiting);

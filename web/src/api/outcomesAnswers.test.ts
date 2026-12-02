@@ -1,4 +1,4 @@
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 import { readOutcomes, readReadings } from './outcomesAnswers'
 import { sampleOutcomes, sampleReadings } from './outcomesSamples'
 

@@ -32,15 +32,28 @@ extension Ja {
         public static func conversationWith(_ label: String) -> String { "\(label)との会話" }
         public static let reading = "会話を読み取っています…"
         public static let nothingWritten = "まだ何も書かれていません。"
-        public static let away = "メンバーが起動していません。メッセージは起動するまで待ちますが、長引くと期限が切れます。"
-        public static let held = "この返信は保留されました。秘密が含まれているように見えたためです。"
+        /// The head of the notice of an agent that is not running, and the notice under it.
+        public static func awayTitle(_ label: String) -> String { "\(label)は起動していません" }
+        public static let away = "送ったメッセージは、動き出すまで待ちます。1 時間たつと期限切れになり、あとから届くことはありません。"
+        /// Above the box while the node says a reply is awaited.
+        public static func waitingFor(_ label: String) -> String { "\(label)の返信を待っています" }
+        /// The fold at the top of a long conversation: the earlier entries, and the way to the first of them.
+        public static func earlier(_ count: Int) -> String { "前の \(JaFormat.integer(count)) 件を見る" }
+        public static let toFirst = "最初の書き込みへ"
+        /// The link from a conversation to the agent's place on the org screen.
+        public static let seeInOrg = "組織で見る"
+        /// Who an entry of the owner's says it is from, and an agent's reply.
+        public static let youWrote = "あなた"
+        public static func replyFrom(_ label: String) -> String { label }
+        public static let held = "この返信は止めました。秘密のような文字列が入っていたためです。中身は出しません。"
         public static let noReplyYet = "返信はまだありません"
         public static let readFailed = "会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。"
 
-        /// Where a message the node took is, in the glossary's words: the node's state, never the client's leg.
+        /// Where a message the node took is, in the glossary's words: the node's state, never the client's leg. A delivered message says nothing: it shows as written.
         public enum Message {
-            public static func queued(_ agent: String) -> String { "\(agent)に届けています" }
-            public static func delivered(_ agent: String) -> String { "\(agent)に届きました" }
+            public static func queued(_ agent: String) -> String { "\(agent)に届くのを待っています" }
+            /// A message waiting for an agent that is not running: it expires after an hour if the agent does not start.
+            public static func queuedAway(_ agent: String) -> String { "\(agent)に届くのを待っています。動き出す前に 1 時間たつと、期限切れになります。" }
             public static let expired = "届きませんでした(期限切れ)"
             public static func refused(_ reason: String?) -> String {
                 reason.map { "届きませんでした: \($0)" } ?? "届きませんでした(受け付けられませんでした)"
@@ -67,7 +80,9 @@ extension Ja {
             public static let noKey = "このアプリには署名する鍵がないため、メッセージを送れません。"
             public static let characters = "文字"
             public static func field(_ agent: String) -> String { "\(agent)へのメッセージ" }
-            public static let send = "送信"
+            public static func placeholder(_ agent: String) -> String { "\(agent)に伝えたいことや、頼みたいことを書きます" }
+            public static let keys = "Cmd または Ctrl と Enter で送ります"
+            public static let send = "送る"
             public static let tooLong = "メッセージは 4,000 文字までです。"
             public static let hidden = "このメッセージには送れない文字があります。制御文字、または文字の表示を隠したり並べ替えたりする文字です。"
             public static let signInEnded = "サインインが切れています。サインインし直すと、続きを送ります。"

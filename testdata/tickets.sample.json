@@ -2,6 +2,7 @@
   "org": "acme",
   "team": "app",
   "generatedAt": "2026-11-24T12:00:00Z",
+  "createWith": "app",
   "epics": [
     {
       "ref": "app#10",
@@ -13,6 +14,7 @@
       "effectivePriority": "high",
       "prioritizeWith": "app#10",
       "pullRequests": [],
+      "createWith": "app#10",
       "children": [
         {
           "ref": "app#12",

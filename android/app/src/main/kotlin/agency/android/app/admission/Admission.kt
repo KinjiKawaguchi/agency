@@ -6,7 +6,9 @@ import agency.android.client.pairing.*
 
 /** Admission supplies a node session; enrollment never obtains admission credentials. */
 internal fun interface Admission {
-    fun open(address: NodeAddress): HomeNode
+    suspend fun open(address: NodeAddress): HomeNode
+    suspend fun forget(address: NodeAddress) {}
+    fun acceptCallback(intent: android.content.Intent): Boolean = false
 }
 
 internal interface HomeNode {

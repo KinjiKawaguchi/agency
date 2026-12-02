@@ -24,6 +24,19 @@ struct FileMessageOutboxStorage: MessageOutboxStorage {
     /// Removes what is kept for the home node at `host` (it is forgotten).
     static func forget(host: String) {
         try? FileManager.default.removeItem(at: url(host: host))
+        try? FileManager.default.removeItem(at: url(host: host).appendingPathExtension("corrupt"))
+    }
+
+    /// What is kept, read without changing anything: a file that cannot be decoded throws, where `load()` keeps it aside and says there is nothing. For counting what
+    /// forgetting would discard, where "nothing" must not be said of a file that holds something.
+    func readWithoutMoving() throws -> [PendingMessage] {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return []
+        }
+        return try Self.decoder.decode([PendingMessage].self, from: data)
     }
 
     /// Only "there is no file" is nothing kept. A file that exists and cannot be read now throws: the outbox then keeps nothing new, because writing

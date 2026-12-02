@@ -19,7 +19,7 @@ test('for anyone but the owner there is no page, no menu entry, and no complaint
   await page.goto('/outcomes')
   await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
   await page.goto('/costs')
-  await expect(page.getByRole('navigation', { name: 'Results pages' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Organization pages' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Outcomes' })).toHaveCount(0)
 })
 

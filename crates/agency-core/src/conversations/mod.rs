@@ -3,6 +3,7 @@
 //! what became of it with the agent's replies, for each member, team and agent: the last `MOST_PER_CONVERSATION` entries
 //! and at most `KEPT_DAYS` days. No log line, metric or error carries a message's or a reply's text.
 mod accept;
+mod answered;
 mod client_reads;
 mod feed;
 mod keep;
@@ -13,6 +14,7 @@ mod team_node_read;
 
 pub(crate) use accept::check_agent;
 pub use accept::{accept_message, MESSAGES_PER_HOUR};
+pub use answered::{ends_the_wait, has_reply, held_answers, is_answered};
 pub(crate) use keep::{apply_here, refused_here, settled};
 pub use keep::{keep_message, Kept, MOST_WAITING_PER_TEAM};
 

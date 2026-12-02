@@ -14,7 +14,7 @@ use agency_proto::org::{printable, TeamPlace};
 use agency_proto::view::AgentParty;
 use agency_proto::view::PersonStatus;
 use agency_proto::OrgDefinition;
-use agency_proto::{clock, Custody, Id, Timestamp};
+use agency_proto::{clock, Custody, EnvelopeId, Id, Timestamp};
 
 /// What a team gives the account's reads.
 enum TeamRead {
@@ -198,7 +198,8 @@ fn last_entry(records: &[&ConversationRecord]) -> Option<LastEntry> {
     })
 }
 
-/// A message that waits or was delivered, with no reply kept after it.
+/// A message that waits or was delivered, with no answer kept after it: a held reply ends the wait only once its
+/// messages take no more answers (`ends_the_wait`).
 fn is_awaiting_reply(records: &[&ConversationRecord]) -> bool {
     let waits = |record: &&&ConversationRecord| {
         matches!(
@@ -209,14 +210,10 @@ fn is_awaiting_reply(records: &[&ConversationRecord]) -> bool {
             }
         )
     };
-    let is_reply = |record: &&&ConversationRecord| {
-        matches!(
-            record.entry,
-            RecordEntry::Reply { .. } | RecordEntry::Held { .. }
-        )
-    };
     let last_message = records.iter().rposition(|record| waits(&record));
-    let last_reply = records.iter().rposition(|record| is_reply(&record));
+    let last_reply = records
+        .iter()
+        .rposition(|record| super::ends_the_wait(records.iter().copied(), &record.entry));
     last_message.is_some_and(|message| last_reply.is_none_or(|reply| reply < message))
 }
 
@@ -264,11 +261,32 @@ pub async fn conversation(
         state: agent.map(|person| person.state),
         read_at: read_at.and_then(|at| Timestamp::parse(&at).ok()),
         is_awaiting_reply: is_awaiting_reply(&theirs),
-        entries: theirs.iter().filter_map(|record| item_of(record)).collect(),
+        entries: items_of(&theirs),
     })
 }
 
-fn item_of(record: &ConversationRecord) -> Option<ConversationItem> {
+/// The entries a client reads of one conversation, oldest first: each with the entries before it.
+fn items_of(theirs: &[&ConversationRecord]) -> Vec<ConversationItem> {
+    theirs
+        .iter()
+        .enumerate()
+        .filter_map(|(at, record)| item_of(record, &theirs[..at]))
+        .collect()
+}
+
+/// Whether a reply answers a message that a held reply `earlier` in its conversation answered: it was written again.
+fn is_written_again(in_reply_to: &[EnvelopeId], earlier: &[&ConversationRecord]) -> bool {
+    earlier.iter().any(|record| {
+        matches!(&record.entry, RecordEntry::Held { in_reply_to: held, .. }
+            if held.iter().any(|id| in_reply_to.contains(id)))
+    })
+}
+
+/// The entry a client reads of `record`, with the entries `earlier` in its conversation.
+fn item_of(
+    record: &ConversationRecord,
+    earlier: &[&ConversationRecord],
+) -> Option<ConversationItem> {
     let at = Timestamp::parse(&record.at).ok()?;
     Some(match &record.entry {
         RecordEntry::Message {
@@ -292,6 +310,7 @@ fn item_of(record: &ConversationRecord) -> Option<ConversationItem> {
             at,
             text: text.clone(),
             in_reply_to: in_reply_to.clone(),
+            is_written_again: is_written_again(in_reply_to, earlier),
         },
         RecordEntry::Held { id, in_reply_to } => ConversationItem::Held {
             id: id.clone(),
@@ -350,5 +369,51 @@ mod tests {
             agent("globex", "lead", "lead"),
         ]);
         assert_eq!(named(&two_orgs), [Some("lead"), Some("lead")]);
+    }
+
+    #[test]
+    fn a_reply_is_written_again_only_after_a_held_answer_to_one_of_its_messages() {
+        let (one, other) = (
+            EnvelopeId::from_bytes([1; 16]),
+            EnvelopeId::from_bytes([2; 16]),
+        );
+        let held = ConversationRecord {
+            member: Id::parse("alice").unwrap(),
+            participant: "lead".into(),
+            at: "2026-12-02T10:00:00Z".into(),
+            taken_at: "2026-12-02T10:00:00Z".into(),
+            entry: RecordEntry::Held {
+                id: "h-1".into(),
+                in_reply_to: vec![one.clone()],
+            },
+            seq: 1,
+        };
+        assert!(is_written_again(std::slice::from_ref(&one), &[&held]));
+        assert!(is_written_again(&[other.clone(), one.clone()], &[&held]));
+        assert!(!is_written_again(std::slice::from_ref(&other), &[&held]));
+        assert!(!is_written_again(&[other], &[]));
+
+        // Only a held answer before the reply marks it.
+        let reply = ConversationRecord {
+            entry: RecordEntry::Reply {
+                id: "r-1".into(),
+                text: "Yes.".into(),
+                in_reply_to: vec![one],
+            },
+            ..held.clone()
+        };
+        let marks = |records: &[&ConversationRecord]| -> Vec<bool> {
+            items_of(records)
+                .into_iter()
+                .filter_map(|item| match item {
+                    ConversationItem::Reply {
+                        is_written_again, ..
+                    } => Some(is_written_again),
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(marks(&[&held, &reply]), [true]);
+        assert_eq!(marks(&[&reply, &held]), [false]);
     }
 }

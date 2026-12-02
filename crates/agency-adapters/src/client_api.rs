@@ -34,6 +34,7 @@ use std::sync::{Arc, Mutex};
 mod account;
 mod admission;
 mod agent_tools;
+mod aims;
 pub mod api_version;
 mod applied_decisions;
 mod chart;
@@ -155,7 +156,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 19] = [
+const PARTS: [&[Route]; 20] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -175,6 +176,7 @@ const PARTS: [&[Route]; 19] = [
     funding::ROUTES,
     progress::ROUTES,
     agent_tools::ROUTES,
+    aims::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -245,6 +247,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(funding::routes())
         .merge(progress::routes())
         .merge(agent_tools::routes())
+        .merge(aims::routes())
         .merge(test_routes())
         // After routing, for every route above: a local agent's write reaches only a route that declares it.
         .route_layer(middleware::from_fn(admission::confirm_local_agent))

@@ -29,9 +29,12 @@ failures=0
 job_block() {
   awk -v job="$2" '$0 == "  " job ":" { inside = 1; next } inside && /^  [A-Za-z_-]+:/ { exit } inside' "$1"
 }
+# A check never pipes into `grep -q`: grep stops at its first match, and the writer, cut off by SIGPIPE, makes the
+# pipeline fail under pipefail, which reads as "not found" (a forbidden line near the top of a long file passed). It reads
+# the text from a here-string instead, which no one cuts off.
 # require <description> <job block> <fixed text>: counts a failure when the job does not hold the text.
 require() {
-  if ! printf '%s\n' "$2" | grep -qF -- "$3"; then
+  if ! grep -qF -- "$3" <<<"$2"; then
     echo "$1" >&2
     failures=$((failures + 1))
   fi
@@ -39,7 +42,7 @@ require() {
 
 # forbid <description> <file> <fixed text>: counts a failure when a line of the file that is not a comment holds the text.
 forbid() {
-  if grep -v '^[[:space:]]*#' "$2" | grep -qF -- "$3"; then
+  if grep -qF -- "$3" <<<"$(grep -v '^[[:space:]]*#' "$2")"; then
     echo "$1" >&2
     failures=$((failures + 1))
   fi
@@ -47,7 +50,7 @@ forbid() {
 
 # lacks <description> <job block> <fixed text>: counts a failure when a line of the job that is not a comment holds the text.
 lacks() {
-  if printf '%s\n' "$2" | grep -v '^[[:space:]]*#' | grep -qF -- "$3"; then
+  if grep -qF -- "$3" <<<"$(printf '%s\n' "$2" | grep -v '^[[:space:]]*#')"; then
     echo "$1" >&2
     failures=$((failures + 1))
   fi
@@ -187,7 +190,14 @@ require "the 'gate' job of android-release.yml does not wait for the 'resolve' j
 # The release pull requests are opened by the workflow's own token, whose pull_request runs are held for approval, so ci.yml (all of the
 # required checks) is run on each release branch by workflow_dispatch, after the lock file is committed, by a job that can only run workflows.
 require "ci.yml does not listen to workflow_dispatch, so the release pull requests, opened with a token whose runs are held for approval, would show no checks." "$(cat "$ci_workflow")" "workflow_dispatch:"
-require "the 'checks' job of release-please.yml does not run ci.yml on the release branches (gh workflow run ci.yml --ref): a release pull request would show no checks." "$checks_job" "gh workflow run ci.yml --ref"
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not run ci.yml on the release branches by the full name of the branch (gh workflow run ci.yml --ref \"refs/heads/\$branch\"): a release pull request would show no checks, or a tag of the same name would be taken for the branch." "$checks_job" 'gh workflow run ci.yml --ref "refs/heads/$branch"'
+# The script of the job reads what release-please said from the environment, never from an expression written into it: a ${{ }} in the script is
+# replaced before the shell reads it, so a value with a quote or a $( ) in it would run as shell with the job's token.
+checks_run="$(printf '%s\n' "$checks_job" | awk '/^        run: \|/ { grab = 1; next } grab && /^          / { print; next } grab { exit }')"
+[ -n "$checks_run" ] || { echo "the 'checks' job of release-please.yml has no run script to read" >&2; failures=$((failures + 1)); }
+# shellcheck disable=SC2016  # the text of the workflow
+lacks "the script of the 'checks' job of release-please.yml holds a \${{ }} expression: a value from release-please would be put into the shell script, and must come through env instead." "$checks_run" '${{'
 require "the 'checks' job of release-please.yml does not wait for 'cargo-lock': the checks would run on a head that the lock file's commit then replaces." "$checks_job" "needs: [release-please, cargo-lock]"
 require "the 'checks' job of release-please.yml has no actions: write, which starting a workflow needs." "$checks_job" "actions: write"
 # The job's permissions are exactly actions: write (the lines of its permissions block; blank and comment-only lines inside a block mapping are
@@ -286,7 +296,7 @@ forbid "the 'sign-windows' job of desktop-release.yml has id-token: nothing in i
 forbid "desktop-release.yml runs a job on a self-hosted runner: SignPath Foundation signs only a build whose jobs ran on GitHub-hosted runners, and a self-hosted one would hold the release's files." "$desktop_workflow" "self-hosted"
 # The token and the settings are the signing job's alone: the jobs that build and start the app never see them.
 for job in resolve crate build smoke sign build-windows smoke-windows; do
-  if job_block "$desktop_workflow" "$job" | grep -v '^[[:space:]]*#' | grep -q 'SIGNPATH_'; then
+  if grep -q 'SIGNPATH_' <<<"$(job_block "$desktop_workflow" "$job" | grep -v '^[[:space:]]*#')"; then
     echo "the '$job' job of desktop-release.yml names a SIGNPATH_ setting: the token and the settings are the 'sign-windows' job's alone." >&2
     failures=$((failures + 1))
   fi

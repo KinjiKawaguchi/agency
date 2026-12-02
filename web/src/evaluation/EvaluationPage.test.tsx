@@ -258,10 +258,10 @@ describe('evaluation', () => {
     expect(screen.getByRole('link', { name: '評価' })).toBeInTheDocument()
   })
 
-  it('is in the menu of the Results pages, after the costs', async () => {
+  it('is in the menu of the organization, after the costs', async () => {
     renderApp({ path: '/evaluation', evaluation: true })
-    const links = within(await screen.findByRole('navigation', { name: 'Results pages' })).getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['Costs', 'Evaluation', 'Live'])
+    const links = within(await screen.findByRole('navigation', { name: 'Organization pages' })).getAllByRole('link').map((link) => link.textContent)
+    expect(links).toEqual(['Org chart', 'Participants and work', 'Overview', 'Costs', 'Evaluation', 'Live'])
   })
 })
 

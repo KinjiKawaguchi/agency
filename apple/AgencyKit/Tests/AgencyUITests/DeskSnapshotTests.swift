@@ -148,7 +148,7 @@ struct DeskSnapshotTests {
         expectFits(Snapshot.capture("confirm-comment", comment), "the confirmation of a comment")
     }
 
-    @Test("a replaced explanation is said in a plain dashed frame above the box, whose buttons that send wait")
+    @Test("a replaced explanation is said in a notice (a rule at its left) above the box, whose buttons that send wait")
     func replacedExplanation() {
         let item = UIFixtures.item(Teams.p, in: UIFixtures.team())
         let option = item.request.options[0]

@@ -126,6 +126,6 @@ public struct SoftwareP256Signer: DeviceSigner {
     public var custody: DeviceKeyCustody { .file }
 
     public func sign(_ text: Data, reason: String) async throws -> Data {
-        LowSSignature.normalized(try P256.Signing.PrivateKey(rawRepresentation: rawPrivateKey).signature(for: text).rawRepresentation)
+        try LowSSignature.sign(text, with: P256.Signing.PrivateKey(rawRepresentation: rawPrivateKey))
     }
 }
