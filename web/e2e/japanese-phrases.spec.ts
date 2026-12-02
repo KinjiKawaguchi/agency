@@ -98,3 +98,18 @@ test('leaves English as it is', async ({ page, request }) => {
   expect(style.body).toBe('normal')
   expect(style.heading).not.toBe('balance')
 })
+
+test('keeps the cells of a table and what is nested in code to the browser’s breaking, not only the table and the code themselves', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true })
+  await page.goto('/talk?lang=ja')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  const kept = await page.evaluate(() => {
+    const sample = document.createElement('div')
+    sample.innerHTML = '<table><tbody><tr><th>名前</th><td><span>エージェント</span></td></tr></tbody></table><pre><code><span>コメントしたり</span></code></pre><p><span>決めたり</span></p>'
+    document.body.appendChild(sample)
+    const wordBreak = (selector: string): string[] => [...sample.querySelectorAll(selector)].map((element) => getComputedStyle(element).wordBreak)
+    return { inside: wordBreak('th, td, td span, code span'), prose: wordBreak('p, p span') }
+  })
+  expect(kept.inside).toEqual(['normal', 'normal', 'normal', 'normal'])
+  expect(kept.prose).toEqual(['auto-phrase', 'auto-phrase'])
+})

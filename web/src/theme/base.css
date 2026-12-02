@@ -26,7 +26,7 @@ p {
 
 /*
  * Japanese text breaks between its phrases and not inside one (「決めた/り」, 「エージェ/ント」 are not lines), and a heading breaks into lines of a like length. The page's `lang` is
- * the language of its words, so this is one rule for every screen. Code, a field and a table keep the browser's own breaking: what they hold is not running prose.
+ * the language of its words, so this is one rule for every screen. Code, a field and a table, and everything inside them, keep the browser's own breaking: what they hold is not running prose. (`:lang(ja)` matches every element of the page itself, so a rule for the table alone would not reach its cells.)
  * A browser that does not break by phrase leaves its own breaking as it is.
  */
 :lang(ja) {
@@ -37,7 +37,8 @@ p {
   text-wrap: balance;
 }
 
-:lang(ja) :is(code, pre, kbd, samp, input, textarea, select, table) {
+:lang(ja) :is(code, pre, kbd, samp, input, textarea, select, table),
+:lang(ja) :is(code, pre, kbd, samp, input, textarea, select, table) * {
   word-break: normal;
 }
 
