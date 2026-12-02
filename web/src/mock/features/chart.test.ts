@@ -49,3 +49,13 @@ describe('the charts the mock node serves', () => {
     expect(chartOf('lab', 'noShape')?.members).toEqual(chartOf('lab', 'sample')?.members)
   })
 })
+
+describe('the chart with targets that the mock node serves', () => {
+  it('lists the KPIs its targets name and no other, in a chart the reader accepts, and leaves the sample without them', () => {
+    const chart = readOrgChart(chartOf('acme', 'goals'))
+    const named = new Set(chart.units.flatMap((unit) => unit.targets ?? []).map((target) => target.kpi))
+    expect(new Set((chart.kpis ?? []).map((kpi) => kpi.id))).toEqual(named)
+    expect(readOrgChart(chartOf('acme', 'sample')).kpis, 'the sample is the node’s own, which has none').toBeUndefined()
+    expect(chartOf('lab', 'goals')?.kpis, 'another org has none').toBeUndefined()
+  })
+})
