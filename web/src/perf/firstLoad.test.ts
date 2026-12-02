@@ -9,8 +9,6 @@ import { dirname, join, normalize, relative } from 'node:path'
 const SCREEN_FOLDERS = ['overview', 'people', 'org', 'orgchart', 'costs', 'evaluation', 'outcomes', 'members', 'history', 'live', 'metrics', 'tickets']
 const ALLOWED = [
   'evaluation/periods.ts',
-  'history/useHistoryAccess.ts',
-  'members/useMembersAccess.ts',
   'outcomes/useOutcomesAccess.ts',
   'people/Face.tsx',
   'people/identity.ts',

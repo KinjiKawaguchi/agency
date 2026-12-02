@@ -1,12 +1,14 @@
 import type { GroupId, SettingsRow } from '../row'
 import { browsersRow } from './browsers'
 import { confirmRow } from './confirm'
+import { historyRow } from './history'
 import { lookRow } from './look'
+import { membersRow } from './members'
 import { nodeRow } from './node'
 import { noticesRow } from './notices'
 import { speedRow } from './speed'
 
 /** The rows of the settings in the order the groups list them. A row is added here, and nowhere else of the screen. */
-export const ROWS: readonly SettingsRow[] = [browsersRow, confirmRow, nodeRow, speedRow, noticesRow, lookRow]
+export const ROWS: readonly SettingsRow[] = [browsersRow, confirmRow, nodeRow, speedRow, membersRow, historyRow, noticesRow, lookRow]
 
-export const GROUPS: readonly GroupId[] = ['security', 'connections', 'notices', 'look']
+export const GROUPS: readonly GroupId[] = ['security', 'connections', 'org', 'notices', 'look']
