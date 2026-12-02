@@ -7,6 +7,7 @@ import { decisionsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { printable } from '../shared/printable'
 import type { OutboxEntry } from '../outbox/entry'
+import { nextTryIn } from '../outbox/nextTry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { isInPlaces, needleOf, type Conditions } from './inbox/conditions'
 import { GroupHead } from './inbox/GroupHead'
@@ -73,6 +74,7 @@ function KeptRow({ entry, teamLabel }: { entry: OutboxEntry; teamLabel: string }
   const text = t.desk.inbox.decided
   const outbox = useOutbox()
   const isFailed = entry.phase === 'failed'
+  const retryLine = (when: string | null): string => (when === null ? text.retryingNow : text.retryingAt(when))
   const title = printable(entry.itemTitle)
   return (
     <li className={`decided is-kept${isFailed ? ' is-failed' : ''}`}>
@@ -84,6 +86,7 @@ function KeptRow({ entry, teamLabel }: { entry: OutboxEntry; teamLabel: string }
         <b>{entry.chosenLabel === undefined ? text.commentOnly : t.desk.recent.chose(entry.chosenLabel)}</b>
         {entry.text === '' ? null : ` ${entry.text}`}
       </p>
+      {entry.phase === 'retrying' ? <p className="decided-detail">{retryLine(nextTryIn(entry, t, fmt.relative))}</p> : null}
       {isFailed ? (
         <>
           <p className="decided-detail">{text.refusedLead}</p>
