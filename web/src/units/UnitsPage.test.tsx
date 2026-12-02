@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
@@ -7,25 +7,105 @@ import { createTestNode } from '../test/testDevice'
 describe('the units page', () => {
   it('draws the tree of the org’s units with their count, and opens the page of one in the address', async () => {
     const user = userEvent.setup()
-    const { history } = renderApp({ path: '/units', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    const { history } = renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
     const tree = await screen.findByRole('group', { name: 'Tree of units' })
     const first = tree.querySelector('.unit-node') as HTMLElement
     expect(screen.getByText(/^\d+ units?, \d+ members?$/)).toBeInTheDocument()
     await user.click(first)
-    await waitFor(() => expect(history.location.pathname).toMatch(/^\/units\/[^/]+$/))
+    await waitFor(() => expect(history.location.pathname).toMatch(/^\/org\/acme\/[^/]+$/))
     expect(within(tree).getByRole('button', { current: true })).toHaveTextContent(first.textContent ?? '')
   })
 
   it('takes an org the address leaves empty for none named, and draws the account’s first', async () => {
-    renderApp({ path: '/units?org=', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    renderApp({ path: '/org?org=', node: createTestNode({ chart: 'sample' }), enrolled: true })
     expect(await screen.findByRole('group', { name: 'Tree of units' })).toBeInTheDocument()
   })
 
   it('says the same in Japanese, with the owner’s words', async () => {
-    renderApp({ path: '/units', locale: 'ja', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    renderApp({ path: '/org', locale: 'ja', node: createTestNode({ chart: 'sample' }), enrolled: true })
     expect(await screen.findByRole('group', { name: '単位の木' })).toBeInTheDocument()
     expect(screen.getByText(/^単位 \d+ つ、メンバー \d+ 人$/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: '単位' })).toBeInTheDocument()
+  })
+})
+
+describe('the addresses of the org screen', () => {
+  const open = (path: string, options: Parameters<typeof createTestNode>[0] = { chart: 'sample' }) => renderApp({ path, node: createTestNode(options), enrolled: true })
+
+  it('opens the org the address names, and the unit under it, with the unit’s row selected', async () => {
+    open('/org/acme/dev')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Development' })).toBeInTheDocument()
+    expect(within(await screen.findByRole('group', { name: 'Tree of units' })).getByRole('button', { current: true })).toHaveTextContent('Development')
+  })
+
+  it.each([
+    ['an old address with the org and the unit', '/org?org=acme&unit=dev', '/org/acme/dev', ''],
+    ['an old address that names a team, which is the unit of the same id', '/org?org=acme&team=app', '/org/acme/app', ''],
+    ['an old address that names no org: the first one’s', '/org?unit=dev', '/org/acme/dev', ''],
+    ['an address of the interim page, with its tab', '/units/dev?org=acme&tab=budget', '/org/acme/dev', 'tab=budget'],
+    ['an address of the interim page that names no org', '/units/dev', '/org/acme/dev', ''],
+    ['an old address of an org only', '/org?org=acme', '/org/acme', ''],
+    ['an address of the interim page that opens a person', '/units/dev?org=acme&person=carol', '/org/acme/dev', 'person=carol'],
+  ])('sends %s to the page of the unit', async (_name, from, to, search) => {
+    const { history } = open(from)
+    await screen.findByRole('group', { name: 'Tree of units' })
+    await waitFor(() => expect(history.location.pathname).toBe(to))
+    expect(history.location.search).not.toContain('unit=')
+    expect(history.location.search).not.toContain('team=')
+    expect(history.location.search).not.toContain('org=')
+    if (search !== '') expect(history.location.search).toContain(search)
+  })
+
+  it('takes the unit of the path over the one an old search names, and leaves a search of an org’s page that names a unit alone', async () => {
+    const first = open('/org/acme/dev?org=acme&unit=app')
+    await screen.findByRole('group', { name: 'Tree of units' })
+    await waitFor(() => expect(first.history.location.pathname).toBe('/org/acme/dev'))
+    cleanup()
+    const second = open('/org/acme?unit=dev')
+    await screen.findByRole('group', { name: 'Tree of units' })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(second.history.location.pathname).toBe('/org/acme')
+  })
+
+  it('has no select of orgs for an account with one, and one, a temporary one, for an account with several', async () => {
+    const user = userEvent.setup()
+    open('/org/acme')
+    await screen.findByRole('group', { name: 'Tree of units' })
+    expect(screen.queryByRole('combobox', { name: 'Org' })).not.toBeInTheDocument()
+    cleanup()
+    const { history } = open('/org/acme', { chart: 'sample', moreOrgs: true })
+    const select = await screen.findByRole('combobox', { name: 'Org' })
+    expect(within(select).getAllByRole('option').length).toBeGreaterThan(1)
+    expect(select).toHaveValue('acme')
+    await user.selectOptions(select, within(select).getAllByRole('option').find((option) => (option as HTMLOptionElement).value !== 'acme') as HTMLElement)
+    await waitFor(() => expect(history.location.pathname).not.toBe('/org/acme'))
+    expect(history.location.pathname).toMatch(/^\/org\/[^/]+$/)
+  })
+
+  it('says in the tree’s place that the node is too old, when it does not list the org chart, and reads no chart', async () => {
+    const node = createTestNode({})
+    const asked: string[] = []
+    const client = createApiClient(async (request) => {
+      asked.push(new URL(request.url, 'http://mock.local').pathname)
+      return node.handle(request)
+    })
+    renderApp({ path: '/org', node, client, enrolled: true })
+    expect(await screen.findByText('The org screen is not available')).toBeInTheDocument()
+    expect(screen.getByText('The home node is too old to show it. Update the node, and it will show.')).toBeInTheDocument()
+    expect(asked.some((path) => path.endsWith('/chart'))).toBe(false)
+  })
+
+  it('says it in Japanese', async () => {
+    renderApp({ path: '/org', locale: 'ja', node: createTestNode({}), enrolled: true })
+    expect(await screen.findByText('ホームノードが古いため、組織の画面を出せません。ノードを更新すると出ます。')).toBeInTheDocument()
+  })
+
+  it('is a failed read where the tree would be, not the old node’s sentence, when the chart is refused', async () => {
+    const node = createTestNode({ chart: 'sample' })
+    const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/chart') ? new Response(JSON.stringify({ error: 'Not for this account.' }), { status: 403, headers: { 'content-type': 'application/json' } }) : node.handle(request)))
+    renderApp({ path: '/org', node, client, enrolled: true })
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByText('The org screen is not available')).not.toBeInTheDocument()
   })
 })
 
@@ -35,7 +115,7 @@ describe('the people and agents under the units', () => {
   const rowOf = async (label: string): Promise<HTMLElement> => (await screen.findAllByText(label))[0]?.closest('[data-person]') as HTMLElement
 
   it('draws each under its unit, says which is the head of it, and offers talk only on the agent the node lists', async () => {
-    renderApp({ path: '/units', node: node(), enrolled: true })
+    renderApp({ path: '/org', node: node(), enrolled: true })
     const lead = await rowOf('App lead')
     expect(within(lead).getByText('Head')).toBeInTheDocument()
     expect(await within(lead).findByRole('link', { name: 'Talk to App lead' })).toHaveAttribute('href', '/talk/acme/app/lead')
@@ -44,7 +124,7 @@ describe('the people and agents under the units', () => {
   })
 
   it('marks the one who heads several units in each of them, and only there', async () => {
-    renderApp({ path: '/units', node: node(), enrolled: true })
+    renderApp({ path: '/org', node: node(), enrolled: true })
     await rowOf('App lead')
     const rows = (await screen.findAllByText('Also here')).map((tag) => tag.closest('[data-person]') as HTMLElement)
     expect(rows.length).toBeGreaterThan(0)
@@ -53,12 +133,12 @@ describe('the people and agents under the units', () => {
   })
 
   it('asks no list of conversations of a node that does not offer them, and shows no talk', async () => {
-    renderApp({ path: '/units', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
     expect(within(await rowOf('App lead')).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('says 責任者 and 兼務 in Japanese', async () => {
-    renderApp({ path: '/units', locale: 'ja', node: node(), enrolled: true })
+    renderApp({ path: '/org', locale: 'ja', node: node(), enrolled: true })
     expect(within(await rowOf('App lead')).getByText('責任者')).toBeInTheDocument()
   })
 })
@@ -79,7 +159,7 @@ describe('the state of the agents under the units', () => {
 
   it('puts the state of the participant the node says is the agent on its row, and none on an agent the node names no participant for', async () => {
     const { node, client } = nodeWith([{ name: 'lead', id: 'app-lead' }, { name: 'frontend', id: 'dev-lead' }])
-    renderApp({ path: '/units', node, client, enrolled: true })
+    renderApp({ path: '/org', node, client, enrolled: true })
     expect(await within(await rowOf('App lead')).findByRole('img', { name: 'Working' })).toBeInTheDocument()
     expect(await within(await rowOf('Development lead')).findByRole('img', { name: 'Idle' })).toBeInTheDocument()
     expect(within(await rowOf('Carol')).queryByRole('img')).not.toBeInTheDocument()
@@ -98,7 +178,7 @@ describe('the state of the agents under the units', () => {
       const view = { ...snapshot.view, people: [{ ...person, state: 'away' }, ...snapshot.view.people.slice(1)] }
       return new Response(JSON.stringify({ ...snapshot, view, agentParties: [{ name: person.id, id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
     })
-    renderApp({ path: '/units', node, client, enrolled: true })
+    renderApp({ path: '/org', node, client, enrolled: true })
     expect(await within(await rowOf('App lead')).findByRole('img', { name: 'Working' })).toBeInTheDocument()
     // Let every team be read before saying it stayed so.
     await new Promise((resolve) => setTimeout(resolve, 300))
@@ -107,7 +187,7 @@ describe('the state of the agents under the units', () => {
 
   it('draws no state when the node gave no join, however the labels read', async () => {
     const { node, client } = nodeWith(undefined)
-    renderApp({ path: '/units', node, client, enrolled: true })
+    renderApp({ path: '/org', node, client, enrolled: true })
     const row = await rowOf('App lead')
     await waitFor(() => expect(row.querySelector('.is-loading')).toBeNull())
     expect(within(row).queryByRole('img')).not.toBeInTheDocument()

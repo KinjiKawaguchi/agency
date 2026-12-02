@@ -32,8 +32,8 @@ function show(options: { allocation?: UnitBudgets; allocationStatus?: number; pa
     throw new Error(`Unexpected fixture call: ${path}`)
   })
   const root = createRootRoute()
-  const route = createRoute({ getParentRoute: () => root, path: '/units/{-$unit}', component: () => <BudgetTab org="acme" chart={budgetChart} unit="design" /> })
-  const history = createMemoryHistory({ initialEntries: ['/units'] })
+  const route = createRoute({ getParentRoute: () => root, path: '/org/{-$org}/{-$unit}', component: () => <BudgetTab org="acme" chart={budgetChart} unit="design" /> })
+  const history = createMemoryHistory({ initialEntries: ['/org/acme'] })
   const router = createRouter({ routeTree: root.addChildren([route]), history })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<I18nProvider initial={options.locale ?? 'ja'}><ApiProvider client={api}><QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider></ApiProvider></I18nProvider>)
@@ -47,7 +47,7 @@ describe('the budget tab', () => {
     expect(screen.getByText('この単位の週次予算は、まだ決まっていません。')).toBeInTheDocument()
     expect(screen.getByText(/11月30日 から/)).toBeInTheDocument()
     expect(screen.getByText('使った金額の内訳')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '調査' })).toHaveAttribute('href', '/units/research?org=acme&tab=budget')
+    expect(screen.getByRole('link', { name: '調査' })).toHaveAttribute('href', '/org/acme/research?tab=budget')
     const home = (await screen.findByRole('heading', { name: '制作チームの契約' })).closest('article')!
     const remote = screen.getByRole('heading', { name: '調査チームの契約' }).closest('article')!
     expect(within(home).getByRole('meter', { name: '枠の 86% を使用、しきい値は 80%' })).toBeInTheDocument()

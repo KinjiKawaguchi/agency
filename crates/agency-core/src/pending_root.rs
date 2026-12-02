@@ -99,13 +99,7 @@ impl PendingRootChange {
             RootChange::Join { .. } | RootChange::ClaimSeat { .. } | RootChange::Owner(_) => None,
         };
         if let RootChange::Owner(change) = &self.change {
-            return change.words(|kpi| {
-                current
-                    .kpis
-                    .iter()
-                    .find(|one| &one.id == kpi)
-                    .map_or_else(|| kpi.to_string(), |one| one.label.clone())
-            });
+            return change.words(Some(current));
         }
         match (custody, code) {
             (Some(custody), Some(code)) => {
@@ -140,7 +134,7 @@ impl PendingRootChange {
                 "host seat {seat} ({seat_label}) as a member, with device {} ({})",
                 device.label, device.id
             ),
-            RootChange::Owner(change) => change.words(Id::to_string),
+            RootChange::Owner(change) => change.words(None),
         }
     }
 
@@ -203,6 +197,9 @@ impl PendingRootChange {
             epic: desk.epic,
             kpi: desk.kpi,
             replaces: desk.replaces,
+            unit: desk.unit,
+            value: desk.value,
+            by: desk.by,
             what: self.what(),
             received_at: self.received_at.clone(),
         }
@@ -241,9 +238,9 @@ pub const MOST_PER_PROMPT: usize = 3;
 /// are not counted here.
 pub const MOST_HELD_PER_ACCOUNT: usize = 5;
 
-/// The most aim changes held at once in one org. They have a limit of their own, so that a local process that the node
-/// serves as its owner can fill the places for aims and not the `MOST_HELD_PER_ACCOUNT` that a join or a device change
-/// needs.
+/// The most changes the owner's app asked for (aims, targets) held at once in one org, together. They have a limit of
+/// their own, so that a local process that the node serves as its owner can fill these places and not the
+/// `MOST_HELD_PER_ACCOUNT` that a join or a device change needs.
 pub const MOST_HELD_AIMS_PER_ORG: usize = 10;
 
 /// Whether the root's node must hold a change for the owner instead of signing it now: its root key asks
@@ -265,7 +262,7 @@ pub(crate) fn hold(node: &Node, org: &Id, change: RootChange) -> Result<RootAnsw
         if held_aims >= MOST_HELD_AIMS_PER_ORG {
             return Err(Error::new(
                 ErrorKind::Conflict,
-                "too many aim changes wait for the owner's signature",
+                "too many changes from the owner's app wait for the owner's signature",
             ));
         }
     } else {

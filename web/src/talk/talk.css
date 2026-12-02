@@ -58,4 +58,17 @@ body:has(.talk-chat) > div > main.page { flex: 1; width: 100%; display: flex; fl
 .talk-send { background: var(--accent); color: var(--on-accent); }
 .talk-send:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
 .icon-button.is-listening { background: var(--accent-soft); color: var(--ink); }
-@media (max-width: 719px) { .talk-custody { color: var(--ink-2); }
+.talk-custody { color: var(--ink-2); }
+
+/* The head of the list of agents: icon buttons to search and to choose teams, what is counted as an icon and a number, the chosen teams as chips that come off. */
+.talk-bar { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+.talk-tools { display: flex; align-items: center; gap: 0.25rem; }
+.talk-tools .icon-button.is-on { color: var(--ink); background: var(--hover); }
+.talk-counts { display: flex; align-items: center; gap: 1rem; margin: 0 0 0 auto; padding: 0; list-style: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.talk-counts li { display: inline-flex; align-items: center; gap: 0.25rem; }
+.talk-search { width: 100%; box-sizing: border-box; min-height: 40px; padding: 0 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--panel); color: inherit; font: inherit; }
+.talk-choices, .talk-applied { display: flex; flex-wrap: wrap; gap: 6px; }
+.talk-choice, .talk-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--raised); color: var(--ink); font: inherit; font-size: 14px; }
+.talk-choice[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.talk-chip { border-color: transparent; background: var(--accent-soft); padding-right: 8px; }
+.talk-chip .icon { width: 16px; height: 16px; }
