@@ -1,7 +1,8 @@
 # Android client
 
-The [application host](app/README.md) connects to a development home node, reads
-the native Compose inbox and enrolls a hardware device key. Production Android
+The debug [application host](app/README.md) connects to a development home node,
+reads the native Compose inbox and enrolls a hardware device key. Release builds
+refuse connections until production sign-in is available. Production Android
 sign-in and decision sending follow separately. The Kotlin Client API module
 provides the HTTP boundary; signing is described in
 [the Android signing note](../docs/android-signing.md).
@@ -146,6 +147,9 @@ The host retains an `ItemDraft` for each request and supplies `canSend` after it
 device and explanation checks. Choosing and writing update that draft; pressing an action emits an
 `ItemResponse` for later confirmation and sending, with the exact `answerWith`.
 Comments omit the selected option; questions also accept text without an option.
+Comments are trimmed with the node's Unicode whitespace rules before counting and
+submission. Over 4,000 Unicode scalars, the shared box shows the excess in the
+warning colour and holds both actions; the original draft stays editable.
 Unknown request/action kinds and requests outside `mine` remain inert. The back,
 team-filter and failed-read retry callbacks return to the host. Moving to another
 request resets the reading position, folds and document, and cannot reuse its draft.

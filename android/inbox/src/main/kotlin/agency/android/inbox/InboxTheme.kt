@@ -3,7 +3,12 @@ package agency.android.inbox
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+
+/** The web's hold colour for a warning the reader can resolve. */
+internal val LocalInboxWarningColor = staticCompositionLocalOf { Color(0xFFA8690A) }
 
 /** The inbox uses the web's neutral surfaces and signature accent. */
 @Composable
@@ -24,5 +29,7 @@ fun InboxTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
         outline = if (dark) Color(0xFF3A3E48) else Color(0xFFC3C8D1),
         outlineVariant = if (dark) Color(0xFF262930) else Color(0xFFDCDFE5),
     )
-    MaterialTheme(colorScheme = colors) { Surface(color = colors.background, content = content) }
+    CompositionLocalProvider(LocalInboxWarningColor provides if (dark) Color(0xFFE0A23C) else Color(0xFFA8690A)) {
+        MaterialTheme(colorScheme = colors) { Surface(color = colors.background, content = content) }
+    }
 }

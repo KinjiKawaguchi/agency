@@ -20,6 +20,7 @@ const keys = [
   'explanation.effectWorse', 'explanation.deltaTo', 'explanation.done', 'explanation.todo',
 ]
 const templates = {
+  'box.overLimit': ['{most}', '{over}'],
   'confirm.chose': ['{choice}'], 'confirm.note': ['{text}'],
   'decided.resendFor': ['{title}'], 'decided.discardFor': ['{title}'],
   'explanation.caution': ['{author}'],

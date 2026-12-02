@@ -31,6 +31,10 @@ pub struct MemoryRuntimeState {
     /// The epics the view shows.
     pub epics: Vec<EpicForecast>,
     pub applied: Vec<RuntimeDecision>,
+    /// Whether `decide` moves an answered request out of its decider's view (the turn becomes the team's), as the reference runtime
+    /// does. Off, it only records the decision and the request keeps waiting; a test of what the node does about a second decision
+    /// on an answered request turns it on, since then the node's addressee check is the only guard.
+    pub moves_turn_on_decide: bool,
     /// The priorities it was asked to set, in order: the ticket's target, the choice, and `by`. It takes
     /// every one; `unprioritizable` makes it refuse.
     pub prioritized: Vec<(String, PriorityChoice, Id)>,
@@ -514,9 +518,10 @@ impl TeamRuntime for MemoryRuntime {
             state.applied.push(decision);
             return Ok(());
         }
+        let moves_turn = state.moves_turn_on_decide;
         let waiting = match decision.kind {
-            EnvelopeKind::Answer => &state.requests,
-            EnvelopeKind::Judge => &state.pending,
+            EnvelopeKind::Answer => &mut state.requests,
+            EnvelopeKind::Judge => &mut state.pending,
             EnvelopeKind::Prioritize => {
                 return Err(RuntimeError {
                     status: 400,
@@ -524,11 +529,16 @@ impl TeamRuntime for MemoryRuntime {
                 })
             }
         };
-        if !waiting.iter().any(|(id, _)| id == &decision.target) {
+        let Some(position) = waiting.iter().position(|(id, _)| id == &decision.target) else {
             return Err(RuntimeError {
                 status: 404,
                 message: format!("no such request: {}", decision.target),
             });
+        };
+        // With `moves_turn_on_decide`, an answered request no longer waits for its decider: a second decision on it finds nothing
+        // waiting (the node's addressee check is the guard; this runtime would take a second answer).
+        if moves_turn {
+            waiting.remove(position);
         }
         state.applied.push(decision);
         Ok(())

@@ -18,7 +18,7 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 fresh_root() {
   rm -rf "$work/root"
   mkdir -p "$work/root/.github/workflows"
-  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/android-play-internal.yml .github/workflows/resolve-ref.yml .github/workflows/desktop-release.yml "$work/root/.github/workflows/"
+  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/android-play-internal.yml .github/workflows/resolve-ref.yml .github/workflows/ci.yml .github/workflows/desktop-release.yml "$work/root/.github/workflows/"
 }
 run() { status=0; output="$("$check_script" "$work/root" 2>&1)" || status=$?; }
 
@@ -140,6 +140,24 @@ broken "the Android gate does not wait for resolve" android-release.yml 's|needs
 fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.tag \|\| github.sha }} would take a branch first\n      - name: Trust the checkout|' "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that holds the old ref fails the check: $output"
 }
+
+# The release pull requests get their checks from a run of ci.yml on their branches.
+broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
+broken "ci.yml is not run on the release branches" release-please.yml 's|gh workflow run ci.yml --ref|gh workflow list --ref|' "does not run ci.yml on the release branches"
+broken "the checks do not wait for the lock file" release-please.yml 's|needs: \[release-please, cargo-lock\]|needs: release-please|' "does not wait for 'cargo-lock'"
+broken "the checks job cannot start a workflow" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: read|' "has no actions: write"
+broken "the checks job can write contents" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      contents: write|' "permissions other than exactly 'actions: write'"
+broken "the checks job can write pull requests" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      pull-requests: write|' "permissions other than exactly 'actions: write'"
+broken "the checks job can ask for a token" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      id-token: write|' "permissions other than exactly 'actions: write'"
+broken "the checks job can write statuses" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      statuses: write|' "permissions other than exactly 'actions: write'"
+broken "a blank line hides a scope after it" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n\n      statuses: write|' "permissions other than exactly 'actions: write'"
+broken "a comment line indented less hides a scope after it" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n# a comment\n      statuses: write|' "permissions other than exactly 'actions: write'"
+broken "a scope before a blank line and a comment" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      contents: write\n\n    # note|' "permissions other than exactly 'actions: write'"
+broken "the checks job has no permissions block (the workflow's own: contents and pull requests write)" release-please.yml '/^  checks:/,/^  builds:/ {/^    permissions:/d;/^      actions: write/d}' "permissions other than exactly 'actions: write'"
+broken "the branch name is not checked" release-please.yml '/^  checks:/,/^  builds:/ s|grep -qE .\^release-please--branches--main(--components--\[a-z\]+)?\$.|true|' "does not check the branch name"
+broken "the checks job checks out the repository" release-please.yml '/^  checks:/,/^  builds:/ s|^    steps:|    steps:\n      - uses: actions/checkout@v7|' "checks out the repository"
+fresh_root; sed -i 's|^  checks:|  # actions/checkout would be wrong here (a comment)\n  checks:|' "$work/root/.github/workflows/release-please.yml"; run
+[ "$status" -eq 0 ] || fail "a comment that names a checkout fails the check: $output"
 
 # The desktop release.
 broken "the desktop workflow does not resolve the commit" desktop-release.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of desktop-release.yml does not call resolve-ref.yml"
