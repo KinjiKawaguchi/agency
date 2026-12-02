@@ -6,15 +6,17 @@ import { createApiClient } from '../../../api/client'
 import { ApiProvider } from '../../../api/context'
 import { I18nProvider } from '../../../i18n'
 import { budgetChart, budgetFunding, teamBudget } from '../../../test/unitBudget'
+import type { UnitBudgets } from '../../../api/clientApi'
 import { POLL_MS } from '../../../api/queries'
 import BudgetTab from './BudgetTab'
 
-function show(options: { partial?: boolean; zero?: boolean; fundingStatus?: number; accessStatus?: number; fundingOutcome?: () => number | undefined; budgetStatus?: number; deniedChild?: boolean; differentWeek?: boolean; locale?: 'en' | 'ja'; capabilities?: string[]; wait?: Promise<void>; fail?: () => boolean } = {}) {
+function show(options: { allocation?: UnitBudgets; allocationStatus?: number; partial?: boolean; zero?: boolean; fundingStatus?: number; accessStatus?: number; fundingOutcome?: () => number | undefined; budgetStatus?: number; deniedChild?: boolean; differentWeek?: boolean; locale?: 'en' | 'ja'; capabilities?: string[]; wait?: Promise<void>; fail?: () => boolean } = {}) {
   const calls: string[] = []
   const api = createApiClient(async request => {
     const path = new URL(request.url).pathname
     calls.push(path)
     if (path === '/api/about') return Response.json({ capabilities: options.capabilities ?? ['budget', 'orgProgress'] })
+    if (path === '/api/orgs/acme/budget') return options.allocationStatus === undefined ? Response.json(options.allocation) : Response.json({ error: 'fixture allocation failure' }, { status: options.allocationStatus })
     if (path.endsWith('/budget')) {
       if (options.budgetStatus !== undefined && (!options.deniedChild || path.includes('/lab/'))) return Response.json({ error: 'fixture budget refusal' }, { status: options.budgetStatus })
       await options.wait
@@ -201,4 +203,64 @@ describe('the budget tab', () => {
     expect(calls.filter(path => path.endsWith('/progress'))).toHaveLength(1)
   })
 
+})
+
+const allocations: UnitBudgets = {
+  org: 'acme', weekStart: '2026-11-30', generatedAt: '2026-12-01T00:00:00Z', total: { spentUsd: 100 },
+  units: [{ unit: 'design', capUsd: 200, spentUsd: 100, state: 'ok', givenUsd: 150 },
+    { unit: 'product', capUsd: 150, spentUsd: 30, state: 'ok' }, { unit: 'research', spentUsd: 60 }],
+}
+it('orders weekly spend, allocation, breakdown and subscriptions with separate access', async () => {
+  show({ allocation: allocations, capabilities: ['budget', 'unitBudgets', 'orgProgress'] })
+  await screen.findByRole('heading', { name: '制作チームの契約' })
+  expect(screen.getAllByRole('heading', { level: 3 }).map(one => one.textContent)).toEqual(['週次予算と使った金額', '予算の配分', '使った金額の内訳', '契約'])
+  expect(screen.getByText('予算 $200')).toBeInTheDocument()
+  expect(screen.queryByText('この単位の週次予算は、まだ決まっていません。')).toBeNull()
+  expect(screen.queryByRole('button', { name: /予算を決める|編集/ })).toBeNull()
+})
+it.each([403, 404])('keeps readable allocation when spend and subscriptions are refused (%s)', async status => {
+  show({ allocation: allocations, capabilities: ['budget', 'unitBudgets', 'orgProgress'], budgetStatus: status, accessStatus: status })
+  expect(await screen.findByText('75%')).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('heading', { name: '週次予算と使った金額' })).toBeNull())
+  expect(screen.queryByRole('heading', { name: '使った金額の内訳' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: '契約' })).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+it('keeps the spend breakdown and subscriptions after the unit-budget read fails', async () => {
+  show({ allocationStatus: 503, capabilities: ['budget', 'unitBudgets', 'orgProgress'] })
+  expect(await screen.findByRole('heading', { name: '制作チームの契約' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: '使った金額の内訳' })).toBeInTheDocument()
+  expect(screen.getAllByRole('alert').every(one => one.textContent?.includes('fixture allocation failure'))).toBe(true)
+})
+it('marks partial unit spend and never calls the remaining amount exact', async () => {
+  const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, partial: true } : row) }
+  show({ allocation, capabilities: ['budget', 'unitBudgets'] })
+  expect(await screen.findByText('読めた金額だけを表示しています。')).toBeInTheDocument()
+  expect(document.querySelector('.budget-number')).toHaveTextContent('$100')
+  expect(screen.queryByText('残り $100')).toBeNull()
+})
+it('uses the node spend state rather than deriving it from money', async () => {
+  const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, state: 'over' as const } : row) }
+  show({ allocation, capabilities: ['budget', 'unitBudgets'] })
+  expect(await screen.findByText('予算を超えています')).toBeInTheDocument()
+})
+
+it('puts the unset-budget sentence before the spend number', async () => {
+  show()
+  const sentence = await screen.findByText('この単位の週次予算は、まだ決まっていません。')
+  await screen.findByText('$100')
+  expect(sentence.compareDocumentPosition(document.querySelector('.budget-number')!) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+})
+
+it.each([100, 99, 100.0001])('keeps the node notice without a zero excess for spend %s', async spentUsd => {
+  const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, capUsd: 100, spentUsd, exceeded: true, state: 'over' as const } : row) }
+  show({ allocation, capabilities: ['budget', 'unitBudgets'] })
+  expect(await screen.findByText('予算を超えています')).toBeInTheDocument()
+  expect(screen.queryByText(/^超えた /)).toBeNull()
+})
+it.each([[100.4, '$0.4'], [125, '$25']])('shows a positive unrounded excess for spend %s', async (spentUsd, excess) => {
+  const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, capUsd: 100, spentUsd, exceeded: true, state: 'over' as const } : row) }
+  show({ allocation, capabilities: ['budget', 'unitBudgets'] })
+  expect(await screen.findByText(`超えた ${excess}`)).toBeInTheDocument()
+  expect(document.querySelector('.budget-number')).toHaveTextContent(`$${spentUsd}`)
 })
