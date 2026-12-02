@@ -2,7 +2,7 @@
 // spend with a cap: the state is the node's word. A spend that is missing or not a number refuses the whole answer (a bare 0 would say
 // the team spent nothing), and so does a state that is not one of the three.
 import type { BudgetPart, BudgetState, BudgetStatus, OrgBudget } from './clientApi'
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 
 const STATES: ReadonlySet<string> = new Set<BudgetState>(['ok', 'warning', 'over'])
 

@@ -28,8 +28,7 @@ struct RecoveryBanner: View {
                 Text(inWords).font(.subheadline).wrapping()
             }
         }
-        .card()
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.warning, lineWidth: 2))
+        .notice(Theme.warning)
         .accessibilityElement(children: .combine)
     }
 }
