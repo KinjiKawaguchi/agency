@@ -184,6 +184,10 @@ async fn a_team_on_another_node_the_agents_mcp_answer_comes_home_to_the_owner() 
         (Some("reply"), Some("It is, since noon.")),
         "{conversation}"
     );
+    assert!(
+        entries[1].get("isWrittenAgain").is_none(),
+        "a first answer carries no mark: {conversation}"
+    );
     assert_eq!(conversation["isAwaitingReply"], false);
     assert_eq!(replies_for(&alice.node).len(), 1);
 }
@@ -266,6 +270,10 @@ async fn an_agent_whose_answer_was_held_writes_it_again_and_the_owner_reads_the_
         "{conversation}"
     );
     assert_eq!(conversation["isAwaitingReply"], false);
+    assert_eq!(
+        conversation["entries"][2]["isWrittenAgain"], true,
+        "the owner reads that the reply was written again after a held answer (RED-118): {conversation}"
+    );
     let inbox: Value = serde_json::from_str(&tool(&lead, "my_requests", json!({})).await).unwrap();
     assert_eq!(inbox["messages"][0]["isAnswered"], true, "{inbox}");
 
