@@ -82,13 +82,29 @@ struct FlatStyleSnapshotTests {
         }
     }
 
-    @Test("a tag has small square corners, not the ends of a pill")
-    func tagIsNotAPill() {
+    @Test("a tag is round as a control is: the end of it is a half circle, not a corner")
+    func tagIsRound() {
         for scheme in Self.schemes {
             let result = Snapshot.capture("flat-tag", Tag(text: "Kind", color: .red), scheme: scheme)
             let pixels = Pixels(result)
+            let middle = 16 + (result.size.height - 32) / 2
             #expect(pixels.isBackground(16.25, 16.25), "the very corner is rounded off (\(scheme))")
-            #expect(pixels.isDrawn(18, 18), "and the corner is square enough that a point 2 in is inside (\(scheme)); a pill's is not")
+            #expect(pixels.isBackground(18, 18), "and a point 2 in from both sides is still outside the curve, which a 3 point corner would not leave (\(scheme))")
+            #expect(pixels.isDrawn(17, middle), "while the end of it, halfway down, is filled (\(scheme))")
+        }
+    }
+
+    @Test("a panel has 20 point corners: a point 4 in from both sides of its corner is still outside the curve, and its straight edge is drawn")
+    func panelIsRounded() {
+        for scheme in Self.schemes {
+            let panel = Text("A panel that holds more than one line of the words it was given, so that it is tall enough to have a straight edge between its corners")
+                .padding(Theme.spacing).frame(maxWidth: .infinity)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+                .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
+            let result = Snapshot.capture("flat-panel", panel, scheme: scheme)
+            let pixels = Pixels(result)
+            #expect(pixels.isBackground(16.5 + 4, 16.5 + 4), "the corner is curved (\(scheme))")
+            #expect(pixels.isDrawn(16.0, result.size.height / 2) && pixels.isDrawn(200, 16.0), "and the edge between the corners is drawn (\(scheme))")
         }
     }
 

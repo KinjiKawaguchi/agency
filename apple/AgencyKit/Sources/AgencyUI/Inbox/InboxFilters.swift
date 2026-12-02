@@ -16,19 +16,19 @@ struct InboxSearchRow: View {
             field
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
-                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
+                .background(Theme.card, in: Theme.controlCorner)
+                .overlay(Theme.controlCorner.stroke(Theme.hairline))
             Button { isFilterOpen.toggle() } label: {
                 HStack(spacing: 6) {
                     Text(Ja.Inbox.filterButton)
                     if chosenCount > 0 {
                         Text("\(chosenCount)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
-                            .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20).background(Color.accentColor, in: RoundedRectangle(cornerRadius: Theme.corner))
+                            .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20).background(Color.accentColor, in: Theme.controlCorner)
                     }
                 }
                 .frame(minHeight: 44)
                 .padding(.horizontal, 12)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
+                .background(Theme.card, in: Theme.controlCorner)
             }
             .buttonStyle(.plain)
             .disabled(!isEnabled)
@@ -89,8 +89,8 @@ struct InboxFilterPanel: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 36)
                 .foregroundStyle(isOn ? Color.white : Color.primary)
-                .background(isOn ? Color.accentColor : Color.clear, in: RoundedRectangle(cornerRadius: Theme.corner))
-                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(isOn ? Color.accentColor : Theme.hairline))
+                .background(isOn ? Color.accentColor : Color.clear, in: Theme.controlCorner)
+                .overlay(Theme.controlCorner.stroke(isOn ? Color.accentColor : Theme.hairline))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -139,7 +139,7 @@ struct InboxConditionRow: View {
             .font(.subheadline)
             .padding(.leading, 14).padding(.trailing, 10)
             .frame(minHeight: 36)
-            .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: Theme.corner))
+            .background(Color.accentColor.opacity(0.14), in: Theme.controlCorner)
             .foregroundStyle(Color.accentColor)
         }
         .buttonStyle(.plain)
