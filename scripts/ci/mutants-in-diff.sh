@@ -7,7 +7,6 @@
 #   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
 #   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 30)
 #   MUTANTS_TEST_SECONDS  how long the tests of one mutant may take before it counts as a timeout (default 900)
-#   MUTANTS_JOBS     mutants built and tested at once (default 2)
 #   MUTANTS_DIFF     a diff to read instead of the pull request's own
 #   MUTANTS_WORK     where the run writes (default target/mutants-run)
 set -euo pipefail
@@ -31,11 +30,13 @@ if [ ! -s "${diff_file}" ]; then
   exit 0
 fi
 
-# 124 is the time limit: the run is stopped with an interrupt, which cargo-mutants answers by writing what it has found so far.
+# It mutates the checkout itself, one mutant at a time (and puts the file back): a copy of the tree and its build for each of several mutants
+# at once filled the runner's disk. 124 is the time limit: the run is stopped with an interrupt, which cargo-mutants answers by writing
+# what it has found so far. Its own statuses: 0 all caught, 2 a mutant survived, 3 a mutant timed out, 4 the unmutated tests fail.
 set +e
 timeout --signal=INT --kill-after=2m "${MUTANTS_MINUTES:-30}m" \
   cargo mutants --in-diff "${diff_file}" --shard "${shard}" --no-shuffle \
-  --jobs "${MUTANTS_JOBS:-2}" --timeout "${MUTANTS_TEST_SECONDS:-900}" \
+  --in-place --timeout "${MUTANTS_TEST_SECONDS:-900}" \
   --cargo-arg=--locked --output "${work}"
 status=$?
 set -e
@@ -57,7 +58,9 @@ timeouts="$(named Timeout)"
   printf '%s\n\n%s of %s mutants judged (%s)' "${title}" "${judged}" "${planned}" "${counts}"
   [ "${status}" -eq 124 ] && printf ', **the run was stopped after %s minutes**' "${MUTANTS_MINUTES:-30}"
   printf '.\n\n'
-  if [ -z "${survivors}" ] && [ -z "${timeouts}" ]; then
+  if [ "${status}" -ne 0 ] && [ "${status}" -ne 2 ] && [ "${status}" -ne 3 ] && [ "${status}" -ne 124 ]; then
+    printf '**cargo-mutants stopped on an error (exit %s), so this is not a complete answer.**\n\n' "${status}"
+  elif [ "${status}" -eq 0 ]; then
     printf 'Every mutant that compiled was caught by a test.\n'
   fi
   if [ -n "${survivors}" ]; then
@@ -68,6 +71,8 @@ timeouts="$(named Timeout)"
   fi
 } | say
 
+# A run that broke is red even when it only reports: nobody should read an empty list as a clean one.
+case "${status}" in 0 | 2 | 3 | 124) ;; *) exit 1 ;; esac
 if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ]; }; then
   exit 1
 fi
