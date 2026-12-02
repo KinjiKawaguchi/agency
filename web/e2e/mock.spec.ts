@@ -60,9 +60,9 @@ async function withMock(page: Page, html = mockHtml()): Promise<void> {
 
 const open = async (page: Page, theme: 'light' | 'dark' = 'light') => {
   await page.goto(`/desk?theme=${theme}&item=${REQUEST}`)
-  const relay = page.locator('iframe[title="The list screen"]')
+  const relay = page.locator('iframe[title="Lead’s mock"]')
   await expect(relay).toBeVisible()
-  return { relay, nested: page.frameLocator('iframe[title="The list screen"]').frameLocator('iframe') }
+  return { relay, nested: page.frameLocator('iframe[title="Lead’s mock"]').frameLocator('iframe') }
 }
 
 test.describe('the mock of a request', () => {
@@ -139,7 +139,7 @@ test.describe('the mock of a request', () => {
     await page.goto(`/desk?item=${REQUEST}`)
     await expect(page.getByText('The mock could not be drawn here. What it shows:')).toBeVisible({ timeout: 10_000 })
     await expect(page.getByText('A list of two rows and a button.')).toBeVisible()
-    await expect(page.locator('iframe[title="The list screen"]')).toHaveCount(0)
+    await expect(page.locator('iframe[title="Lead’s mock"]')).toHaveCount(0)
   })
 
   for (const theme of ['light', 'dark'] as const) {
@@ -150,7 +150,7 @@ test.describe('the mock of a request', () => {
         await page.setViewportSize({ width, height })
         const { nested } = await open(page, theme)
         await expect(nested.locator('#box')).toBeVisible()
-        await page.locator('iframe[title="The list screen"]').scrollIntoViewIfNeeded()
+        await page.locator('iframe[title="Lead’s mock"]').scrollIntoViewIfNeeded()
         // The frame is painted by a process of its own: the screenshot waits for it.
         await page.waitForTimeout(600)
         await page.screenshot({ path: `${DIRECTORY}/mock-${theme}-${name}.png`, animations: 'disabled' })

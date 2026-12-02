@@ -12,6 +12,7 @@ export const inbox = {
   others: 'Waiting for another member’s reply',
   filters: {
     places: 'Organizations and teams (any number)',
+    withCount: (word: string, count: number) => `${word} (${count})`,
     orgAll: (org: string) => `${org} (all)`,
     froms: 'Raised by',
     sort: 'Order',
@@ -129,7 +130,7 @@ export const inbox = {
     ifNobodyDecides: 'If nobody decides',
     terms: 'Words',
     caution: (author: string) => `${author}’s caution`,
-    mock: 'Mock',
+    mock: (author: string) => `${author}’s mock`,
     mockDrawing: 'Drawing the mock…',
     mockNotDrawn: 'The mock could not be drawn here. What it shows:',
     source: 'Source',

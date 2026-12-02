@@ -106,7 +106,8 @@ pub struct KpiSet {
     good_when: Option<Better>,
 }
 
-/// Takes a KPI out of the definition; refused while a team's plan aims at it (on the root key's node)
+/// Takes a KPI out of the definition; refused while a team's plan aims at it or a unit has a target for it (on the root
+/// key's node)
 #[derive(Args)]
 pub struct KpiRemove {
     #[arg(long)]

@@ -250,6 +250,9 @@ public final class ConversationStore {
         return trimmed.isEmpty ? nil : MessageBody.problem(in: trimmed)
     }
 
+    /// The words come near the limit: from here the composer counts them against it, and before it says nothing.
+    public var isNearCharacterLimit: Bool { characterCount >= Self.characterLimit * 9 / 10 }
+
     public var canSend: Bool {
         signer != nil && !isSigning && !MessageBody.trimmed(draft).isEmpty && textProblem == nil
     }

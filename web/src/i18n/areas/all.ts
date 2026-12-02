@@ -2,8 +2,6 @@
 import './core'
 import './overview'
 import './people'
-import './org'
-import './chart'
 import './costs'
 import './members'
 import './history'

@@ -7,7 +7,7 @@ import { POLL_MS } from '../../../api/queries'
 import { budgetChart, budgetFunding, teamBudget } from '../../../test/unitBudget'
 import { useBudgetAccess } from './useBudgetAccess'
 
-function probe(options: { budget?: number; owner?: number; funding?: number; capabilities?: readonly string[]; waitBudget?: Promise<void>; waitFunding?: Promise<void> } = {}) {
+function probe(options: { allocation?: number; budget?: number; owner?: number; funding?: number; capabilities?: readonly string[]; waitBudget?: Promise<void>; waitFunding?: Promise<void> } = {}) {
   const calls: string[] = []
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const api = createApiClient(async request => {
@@ -20,6 +20,7 @@ function probe(options: { budget?: number; owner?: number; funding?: number; cap
       await options.waitFunding
       return answer(budgetFunding, path.includes('/other/') ? 404 : options.funding)
     }
+    if (path === '/api/orgs/acme/budget') return answer({ org: 'acme', weekStart: '2026-11-30', generatedAt: '2026-12-01T00:00:00Z', total: { spentUsd: 0 }, units: [] }, options.allocation)
     if (path.endsWith('/budget')) {
       await options.waitBudget
       return answer(teamBudget(10), path.includes('/other/') || path.includes('/lab/') ? 403 : options.budget)
@@ -101,4 +102,11 @@ describe('budget tab access per part', () => {
     client.clear()
   })
 
+})
+
+it.each([['available', undefined], ['none', 403], ['none', 404], ['unknown', 503]] as const)('includes allocation access: %s (%s)', async (expected, allocation) => {
+  const { result, rerender, client } = probe({ capabilities: ['unitBudgets'], allocation })
+  rerender({ org: 'acme', chart: budgetChart, unit: 'design' })
+  await waitFor(() => expect(result.current).toBe(expected))
+  client.clear()
 })
