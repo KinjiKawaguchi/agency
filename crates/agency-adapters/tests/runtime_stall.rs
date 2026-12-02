@@ -399,3 +399,72 @@ async fn what_is_not_a_stall_is_not_run_again() {
         "one run for the second ask, none more for a failure that is no stall"
     );
 }
+
+/// The key is a secret of the node: a record that a process of the same account planted could answer for a write that never ran
+/// only if it knew the key in advance (the harness's review). So the node draws each key at random, with at least 128
+/// bits, and writes it to no log and to no answer it gives.
+#[tokio::test]
+async fn a_write_id_is_drawn_at_random_with_128_bits_and_reaches_no_log_and_no_answer() {
+    use std::sync::{Arc, Mutex};
+    let lines: Arc<Mutex<Vec<String>>> = Arc::default();
+    let kept = lines.clone();
+    let runtime = CommandRuntime::with_log(Box::new(move |line| {
+        kept.lock().unwrap().push(line.to_owned())
+    }))
+    .stalling(StallPolicy {
+        first: Duration::from_millis(300),
+        wait: Duration::from_millis(100),
+        look: Duration::from_millis(300),
+        again: Duration::from_millis(300),
+        later: Duration::from_millis(100),
+    });
+    let fake = idempotent_runtime();
+    // Every run stalls and then fails, so that everything the node could log or answer is produced.
+    fake.delay("ask", "5");
+    let mut answers = vec![];
+    for _ in 0..4 {
+        let error = runtime
+            .ask(&fake.team("app"), "backend", question())
+            .await
+            .unwrap_err();
+        answers.push(error.message);
+    }
+    fake.answer("ask", r#"{"error":{"status":500,"message":"broke"}}"#, 1);
+    fake.delay("ask", "0");
+    for _ in 0..2 {
+        let error = runtime
+            .ask(&fake.team("app"), "backend", question())
+            .await
+            .unwrap_err();
+        answers.push(error.message);
+    }
+    let sent = fake.inputs("ask");
+    let keys: Vec<&str> = sent
+        .iter()
+        .map(|one| one["writeId"].as_str().unwrap())
+        .collect();
+    let mut once: Vec<&str> = keys.clone();
+    once.sort_unstable();
+    once.dedup();
+    // Four writes whose two runs share a key, and two more that were sent once: six keys, none the same as another's.
+    assert_eq!(once.len(), 6, "{keys:?}");
+    for key in &keys {
+        assert!(is_write_id(key));
+        assert!(
+            key.len() >= 32 && key.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "128 bits of hexadecimal at least: {key}"
+        );
+    }
+    assert!(
+        keys.iter().any(|key| *key != "0".repeat(32)),
+        "not a constant"
+    );
+    let said = lines.lock().unwrap().join("\n");
+    assert!(!said.is_empty(), "the node logged the failures, so the log was looked at");
+    for key in &keys {
+        assert!(!said.contains(key), "a log line holds a key: {said}");
+        for answer in &answers {
+            assert!(!answer.contains(key), "an answer holds a key: {answer}");
+        }
+    }
+}

@@ -142,7 +142,7 @@ impl CommandRuntime {
         tokio::time::sleep(policy.wait).await;
         match self.look(team, written, began, policy.look).await {
             Look::Taken(value) => return taken(value),
-            Look::Unknown => return Err(unknown(written)),
+            Look::Unknown => return Err(unknown(written, &policy)),
             Look::NotTaken => {}
         }
         if is_idempotent {
@@ -336,8 +336,8 @@ fn may_still_land(written: &Written, policy: &StallPolicy, was_sent_again: bool)
 }
 
 /// The runtime did not answer, and what it has could not be read: the write may have been taken.
-fn unknown(written: &Written) -> RuntimeError {
-    let mut error = stalled(std::time::Duration::from_secs(20));
+fn unknown(written: &Written, policy: &StallPolicy) -> RuntimeError {
+    let mut error = stalled(policy.first);
     error.message = format!(
         "{}, and then could not say whether it took the {}: the machine the team runs on is busy; look at what the team has before you do it again, so that it is not done twice",
         error.message,
