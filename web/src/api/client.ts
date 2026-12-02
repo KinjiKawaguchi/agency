@@ -37,7 +37,12 @@ export interface CoreCalls {
   decideSigned: (org: string, team: string, input: SignedDecisionInput) => Promise<DecisionResult>
 }
 
-export type ApiClient = CoreCalls & FeatureCalls
+type ClientCalls = CoreCalls & FeatureCalls
+
+export type ApiClient = ClientCalls & {
+  /** Binds a lazy feature's calls to this client's sign-in, token and timing without loading the feature on every page. */
+  calls: <T>(feature: (transport: Transport) => T) => T
+}
 
 /** The client's own calls and the features' share no name: one that did would be replaced by the other without a word, and a call that signs a decision is not to be. A name in both stops the compile here. */
 const callsDoNotOverlap: [keyof CoreCalls & keyof FeatureCalls] extends [never] ? true : never = true
@@ -203,7 +208,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
   const remove = (target: Target<`DELETE ${string}`>): Promise<unknown> => submit<unknown>('DELETE', target, undefined)
 
   const transport: Transport = { get, post, remove }
-  return failingAsCalls({
+  return { ...failingAsCalls({
     // The features first: a call of the client's own (the sign-in, the decisions) is never replaced by a feature's of the same name.
     ...featureCalls(transport),
     onSession: (listener) => {
@@ -221,14 +226,14 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
       const input: SignedDecisionInput = { envelope, ...(title === undefined ? {} : { title: forLog(title) }), ...label }
       return post<DecisionResult>(at('POST /api/orgs/{org}/teams/{team}/envelopes', { org, team }), input)
     },
-  })
+  }), calls: feature => feature(transport) }
 }
 
 /**
  * The client with each call that throws before it asks (a route `at` refuses, such as one with a `..` from a node's answer) failing as a
  * call fails, with a rejected promise, so that a caller that waits for it or catches it sees the failure, never an exception thrown at it.
  */
-function failingAsCalls(calls: ApiClient): ApiClient {
+function failingAsCalls(calls: ClientCalls): ClientCalls {
   const wrapped = Object.entries(calls).map(([name, call]) => [
     name,
     (...args: unknown[]): unknown => {
@@ -239,5 +244,5 @@ function failingAsCalls(calls: ApiClient): ApiClient {
       }
     },
   ])
-  return Object.fromEntries(wrapped) as ApiClient
+  return Object.fromEntries(wrapped) as ClientCalls
 }

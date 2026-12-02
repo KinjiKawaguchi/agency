@@ -53,6 +53,10 @@ internal class OutboxFixture {
 internal class MemoryDecisionStore : DecisionStore {
     var entries = emptyList<KeptDecision>()
     var fail = false
+    override fun removeHome(origin: String) {
+        if (fail) throw OutboxUnavailable()
+        entries = entries.filterNot { it.scope.origin == origin }
+    }
     override fun remove(scope: KeyScope) = write(scope, emptyList())
     override fun read(scope: KeyScope) = entries.filter { it.scope == scope }
     override fun write(scope: KeyScope, entries: List<KeptDecision>) {
