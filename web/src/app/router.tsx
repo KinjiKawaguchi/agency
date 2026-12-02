@@ -3,7 +3,6 @@ import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect,
 import { stateOfStep, useSteps, type StepOptions } from './steps'
 import { PERIODS } from '../evaluation/periods'
 import { DeskPage } from '../desk/DeskPage'
-import { ClaimPage } from '../claim/ClaimPage'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
 import { Notices } from '../notifications/Notices'
@@ -28,6 +27,7 @@ const TicketsPage = lazyPage(() => import('../tickets/TicketsPage').then((page) 
 const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
 const ConversationPage = lazyPage(() => import('../talk/ConversationPage').then((page) => ({ default: page.ConversationPage })))
 const LivePage = lazyPage(() => import('../live/LivePage').then((page) => ({ default: page.LivePage })))
+const ClaimPage = lazyPage(() => import('../claim/ClaimPage').then((page) => ({ default: page.ClaimPage })))
 
 /** The claim page is a person's first page, before there is anything of the app for them: it has none of the app's bar and notices. */
 const isClaimPath = (path: string): boolean => path === '/claim' || path.startsWith('/claim/')
@@ -119,16 +119,15 @@ const orgRoute = createRoute({
     return <OrgChartPage org={org} unit={unit} team={team} />
   },
 })
+// The address's org and tab are read as the page reads them (units/UnitsPage.tsx), which is loaded with the page and not with the first script.
+const unitsSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown } => search
+// One route for the list and for a unit's page, so that opening a unit does not draw the list again (its place in the list is kept).
 const unitsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/units',
-  validateSearch: (search: Record<string, unknown>): { org?: string; unit?: string } => ({
-    ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
-    ...(nonEmpty(search.unit) === undefined ? {} : { unit: nonEmpty(search.unit) }),
-  }),
+  path: '/units/{-$unit}',
+  validateSearch: unitsSearch,
   component: function UnitsRoute() {
-    const { org, unit } = unitsRoute.useSearch()
-    return <UnitsPage org={org} unit={unit} />
+    return <UnitsPage {...unitsRoute.useSearch()} unit={unitsRoute.useParams().unit} />
   },
 })
 const costsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/costs', component: CostsPage })

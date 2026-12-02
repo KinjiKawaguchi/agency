@@ -1,6 +1,6 @@
 import sample from '../../../testdata/budget.sample.json' with { type: 'json' }
 import { readBudget } from './budgetAnswers'
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 
 const answer = { weekStart: '2026-11-23', team: { capUsd: 200, spentUsd: 163.2, state: 'warning' }, org: { capUsd: 500, spentUsd: 311, state: 'ok', partial: true } }
 

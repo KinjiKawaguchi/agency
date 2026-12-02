@@ -158,6 +158,9 @@ struct WebWords {
                     } else if current == "{" {
                         // A word made by a function with statements is not read: it is code.
                         try skipBalanced(open: "{", close: "}")
+                    } else if let name = identifier() {
+                        // A word that is its parameter as it is (`(label) => label`): the hole is the whole of it.
+                        found[here.joined(separator: ".")] = Entry(parameters: parameters, template: "${\(name)}")
                     } else {
                         found[here.joined(separator: ".")] = Entry(parameters: parameters, template: try literal())
                     }

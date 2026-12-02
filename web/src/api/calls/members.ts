@@ -1,5 +1,4 @@
 import type { OrgMembers } from '../../../../bindings/OrgMembers'
-import { readMembers } from '../membersAnswers'
 import { at } from '../routes'
 import { checked, type Transport } from './transport'
 
@@ -15,6 +14,10 @@ export interface MembersCalls {
   orgMembers: (org: string) => Promise<OrgMembers>
 }
 
+// The readers of a screen that loads on demand are fetched with it, not with the script every page loads: nothing reads an answer before the screen is asked for.
 export const membersCalls = ({ get }: Transport): MembersCalls => ({
-  orgMembers: (org) => get<unknown>(at('GET /api/orgs/{org}/members', { org })).then(checked(readMembers)),
+  orgMembers: async (org) => {
+    const raw = await get<unknown>(at('GET /api/orgs/{org}/members', { org }))
+    return checked((await import('../membersAnswers')).readMembers)(raw)
+  },
 })
