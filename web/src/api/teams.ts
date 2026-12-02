@@ -13,6 +13,8 @@ export interface Team {
   waitingOnViewer: ReadonlySet<string>
   /** For each request addressed to a seat or an external party that the viewer answers for: the label of whom it is for (the node's `relayedFor`). */
   relayedFor: ReadonlyMap<string, string>
+  /** Which participant of the team is which agent of the org: the runtime's name for it (a view's person `id`) to the org agent's id, as the home node says (never matched by label). */
+  agentParties: ReadonlyMap<string, string>
 }
 
 export const toTeam = (snapshot: TeamSnapshot): Team => ({
@@ -22,6 +24,8 @@ export const toTeam = (snapshot: TeamSnapshot): Team => ({
   mine: new Set(snapshot.mine),
   waitingOnViewer: new Set(snapshot.waitingOnViewer ?? [] /* stand-in-ok(optional): the node leaves the list out when it is empty, in an answer that has come */),
   // A label with nothing in it is no one to say a request is for.
+  // stand-in-ok(optional): the node leaves the list out when no participant is an agent of the org, and for a guest, in an answer that has come.
+  agentParties: new Map((snapshot.agentParties ?? []).map((party) => [party.name, party.id])),
   relayedFor: new Map(Object.entries(snapshot.relayedFor ?? {} /* stand-in-ok(optional): the node leaves it out when no request is for a seat the viewer answers for, in an answer that has come */).filter(([, label]) => label.trim() !== '')),
 })
 

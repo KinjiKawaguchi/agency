@@ -60,6 +60,7 @@ Files are grouped by feature: `api/`, `desk/`, `people/`, `markdown/`, `i18n/`, 
 `npm run build` weighs what the browser downloads (gzip) and fails when it is over `budget.json`. The budget holds what a person waits for, which is what one page loads, so a feature that adds a screen does not move it:
 
 - `initialJsGzip` and `initialCssGzip`: what every page loads before anything is drawn. Strict: a change that makes it heavier says so here, in the same pull request.
+  The rule for a pull request (decided 2026-12-02): a new screen or tab loads lazily (route-level splitting), so it never counts against the first script. Code that every page truly needs may raise `initialJsGzip` by at most 2 kB per pull request, with the reason and the measured before and after in the pull request body and with the reviewer agreeing. If two pull requests race at the limit, the second rebases and moves its code to the lazy side.
 - `loadGzip` and `loadDefaultGzip`: what loading one lazy chunk takes, which is the chunk and the lazy chunks it imports (`npm run build` prints the number in its last column), by the chunk's name; `loadDefaultGzip` for one that is not named. A new screen is held to its own limit and never to the weight of the other screens. Name a chunk only when its weight is meant to be more (`Markdown`).
 - `totalJsGzip`: a ceiling on all the script, with room on purpose, so that no feature has to move it. It is looked at when a release is made (`docs/releasing.md`); the build notes when the script is past 90% of it.
 

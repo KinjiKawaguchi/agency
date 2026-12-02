@@ -1,3 +1,4 @@
+import Crypto
 import Foundation
 
 /// The form a P-256 signature is sent in: 64 raw bytes (`r` then `s`) with `s` at most half the curve's order.
@@ -17,9 +18,22 @@ public enum LowSSignature {
         0xBC, 0xE6, 0xFA, 0xAD, 0xA7, 0x17, 0x9E, 0x84, 0xF3, 0xB9, 0xCA, 0xC2, 0xFC, 0x63, 0x25, 0x51,
     ]
 
+    /// The signature of `text` by `key`, as 64 raw bytes with a low `s`. This is the one place the app makes a P-256 signature: every signer calls it, and
+    /// `LowSSignatureGuardTests` fails for a `.signature(for:` anywhere else.
+    public static func sign(_ text: Data, with key: P256.Signing.PrivateKey) throws -> Data {
+        normalized(try key.signature(for: text).rawRepresentation)
+    }
+
+    #if canImport(CryptoKit)
+    /// The same for a key of the Secure Enclave, which CryptoKit has and swift-crypto does not.
+    public static func sign(_ text: Data, with key: SecureEnclave.P256.Signing.PrivateKey) throws -> Data {
+        normalized(try key.signature(for: text).rawRepresentation)
+    }
+    #endif
+
     /// `raw` with `s` made low: `s > floor(n / 2)` becomes `n - s`, and `floor(n / 2)` itself stays. A value that is not 64 bytes is returned
     /// as it is (CryptoKit never makes one), and a node refuses it.
-    public static func normalized(_ raw: Data) -> Data {
+    static func normalized(_ raw: Data) -> Data {
         guard raw.count == 64 else { return raw }
         let bytes = [UInt8](raw)
         let s = Array(bytes[32...])
