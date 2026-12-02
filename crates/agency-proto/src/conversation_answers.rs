@@ -118,6 +118,11 @@ pub enum ConversationItem {
         at: Timestamp,
         text: String,
         in_reply_to: Vec<EnvelopeId>,
+        /// Written again after a held answer to one of its messages (agency#1544, RED-118): the agent knew its first
+        /// answer was held, so the owner reads this one with that in mind. Left out when false.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[ts(optional, type = "boolean")]
+        is_written_again: bool,
     },
     /// A reply that looked as if it held a secret: its text was never kept, and a client says so in its own words.
     #[serde(rename_all = "camelCase")]

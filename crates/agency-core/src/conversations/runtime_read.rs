@@ -45,19 +45,11 @@ pub fn cadence(records: &[ConversationRecord], now: OffsetDateTime) -> Cadence {
     let taken_since = |record: &ConversationRecord, since: OffsetDateTime| {
         clock::parse(&record.taken_at).is_some_and(|at| at > since)
     };
-    let is_answered = |id| {
-        records.iter().any(|record| match &record.entry {
-            RecordEntry::Reply { in_reply_to, .. } | RecordEntry::Held { in_reply_to, .. } => {
-                in_reply_to.contains(id)
-            }
-            RecordEntry::Message { .. } => false,
-        })
-    };
     let waits = records.iter().any(|record| match &record.entry {
         RecordEntry::Message { id, state, .. } => {
             matches!(state, MessageState::Queued | MessageState::Delivered)
                 && taken_since(record, now - Duration::minutes(WAITING_MINUTES))
-                && !is_answered(id)
+                && !super::is_answered(records, id)
         }
         _ => false,
     });
