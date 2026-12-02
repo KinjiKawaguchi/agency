@@ -3,7 +3,9 @@
 //! conversation never marked counts only what the node took after it began keeping marks.
 mod common;
 
-use agency_core::conversations::{store, ConversationRecord, MessageState, RecordEntry};
+use agency_core::conversations::{
+    store, with_state, ConversationRecord, MessageState, RecordEntry,
+};
 use agency_proto::EnvelopeId;
 use common::talk::ready;
 use common::{body, get, id, post, Running, TOKEN};
@@ -229,5 +231,63 @@ async fn a_guest_moves_no_mark_and_a_write_needs_the_token() {
     assert!(
         status == StatusCode::FORBIDDEN || status == StatusCode::UNAUTHORIZED,
         "no write token: {status}"
+    );
+}
+
+#[tokio::test]
+async fn a_message_whose_state_changes_is_numbered_anew_and_a_mark_through_it_leaves_the_replies_after_it_unread(
+) {
+    let (alice, _, _) = ready().await;
+    let queued = RecordEntry::Message {
+        id: EnvelopeId::from_bytes([9; 16]),
+        text: "Where are we?".into(),
+        state: MessageState::Queued,
+        reason: None,
+    };
+    keep(&alice, vec![queued, reply("r-2")]);
+    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    let expired = with_state(
+        kept,
+        &EnvelopeId::from_bytes([9; 16]),
+        MessageState::Expired,
+        None,
+    );
+    store(&alice.node, &id("acme"), &id("app"), expired).unwrap();
+    let records = alice.node.store().conversation(&id("acme"), &id("app"));
+    let seq_of = |wanted: &str| {
+        records
+            .iter()
+            .find(|one| match &one.entry {
+                RecordEntry::Message { .. } => wanted == "message",
+                RecordEntry::Reply { .. } => wanted == "reply",
+                RecordEntry::Held { .. } => false,
+            })
+            .unwrap()
+            .seq
+    };
+    assert!(
+        seq_of("message") > seq_of("reply"),
+        "the state change numbered the message past the reply kept after it"
+    );
+    let message = EnvelopeId::from_bytes([9; 16]);
+    assert_eq!(
+        mark(&alice, message.as_str()).await.1,
+        json!({ "unread": 1 })
+    );
+    assert_eq!(
+        mark(&alice, "r-2").await.1,
+        json!({ "unread": 0 }),
+        "a later mark through the reply still moves"
+    );
+}
+
+#[tokio::test]
+async fn a_mark_through_a_message_reads_the_replies_held_back_before_it_too() {
+    let (alice, _, _) = ready().await;
+    keep(&alice, vec![held("h-1"), message(), reply("r-2")]);
+    let message = EnvelopeId::from_bytes([9; 16]);
+    assert_eq!(
+        mark(&alice, message.as_str()).await.1,
+        json!({ "unread": 1 })
     );
 }

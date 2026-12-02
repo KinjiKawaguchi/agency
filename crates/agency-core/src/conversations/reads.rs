@@ -17,7 +17,8 @@ use std::collections::BTreeMap;
 pub struct ReadMark {
     /// The id of the entry the reader had read.
     pub id: String,
-    /// The entry's place in the team's order of changes.
+    /// The place in the team's order of changes up to which the replies are read: that of the newest reply at or before
+    /// the entry.
     pub seq: u64,
 }
 
@@ -82,6 +83,24 @@ fn id_of(entry: &RecordEntry) -> &str {
     }
 }
 
+/// The place in the team's order of changes that a mark through the entry at `position` stands for: the highest of the
+/// replies (held ones included) at or before it in the conversation's order, and 0 when there is none. A message's own
+/// number is not used: a change of its state gives it a new one, past the replies kept after it, and a mark there would
+/// count those replies as read. A reply is never renumbered, so this point stays where it is.
+fn reply_seq_through(theirs: &[&ConversationRecord], position: usize) -> u64 {
+    theirs[..=position]
+        .iter()
+        .filter(|record| {
+            matches!(
+                record.entry,
+                RecordEntry::Reply { .. } | RecordEntry::Held { .. }
+            )
+        })
+        .map(|record| record.seq)
+        .max()
+        .unwrap_or(0)
+}
+
 /// Moves the read mark of a conversation to the entry `through`, when that is forward of the mark kept, and answers the
 /// conversation's `unread`. An entry the conversation does not hold is not found.
 pub fn mark_read(node: &Node, org: &Id, team: &Id, talk_with: &str, through: &str) -> Result<u32> {
@@ -94,26 +113,24 @@ pub fn mark_read(node: &Node, org: &Id, team: &Id, talk_with: &str, through: &st
         .ok_or_else(unknown)?;
     let records = node.store().conversation(org, team);
     let theirs = of_conversation(&records, &me, talk_with);
-    let entry = theirs
+    let position = theirs
         .iter()
-        .find(|record| id_of(&record.entry) == through)
+        .position(|record| id_of(&record.entry) == through)
         .ok_or_else(unknown)?;
+    let seq = reply_seq_through(&theirs, position);
     let _intake = node.intake();
     let mut reads = node
         .store()
         .conversation_reads()
         .ok_or_else(|| Error::new(ErrorKind::Unavailable, "the node keeps no read marks yet"))?;
     let key = key(org, team, talk_with);
-    let is_forward = reads
-        .marks
-        .get(&key)
-        .is_none_or(|mark| entry.seq > mark.seq);
+    let is_forward = reads.marks.get(&key).is_none_or(|mark| seq > mark.seq);
     if is_forward {
         reads.marks.insert(
             key,
             ReadMark {
                 id: through.to_owned(),
-                seq: entry.seq,
+                seq,
             },
         );
         node.store().save_conversation_reads(&reads)?;
