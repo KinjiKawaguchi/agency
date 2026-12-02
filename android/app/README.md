@@ -247,10 +247,15 @@ An invalid file within the selected home's namespace still refuses cleanup.
 
 The flat home/account-hash files are migrated to the home namespace when their
 known account is read or written. Home recovery also removes identifiable,
-validated flat files of that home. Before removal, a durable, empty per-home
-retirement marker disables all flat-file restoration for that home. A damaged
-flat file whose home cannot be identified is left untouched; it cannot block a
-different home's recovery or revive a discarded decision, even after restart.
+validated flat files of that home. Before removal, the app durably writes an
+empty per-home `retiring` marker.
+It deletes the home's named outboxes and attributable flat files, syncing the
+removals, then atomically renames the marker to `retired` and syncs the directory.
+Reads, writes, removals and home recovery finish any pending retirement before
+using the store, including after process loss. The completed marker disables
+all flat-file restoration for that home. A damaged flat file whose home cannot
+be identified, or whose entries fail validation, is left untouched; it cannot
+block recovery or revive a discarded decision, even after restart.
 When its account is known, that home's retired flat file is deleted. Other homes
 retain their own migration and recovery state. Markers contain no request text,
 account, credential or signed document.

@@ -6,6 +6,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 /** Home identity remains available even when an outbox's contents cannot be decoded. */
@@ -38,14 +39,24 @@ internal class DecisionFiles(private val directory: File,
         if (Files.deleteIfExists(legacy(scope).toPath())) syncDirectory(directory)
     }
 
-    fun retireLegacy(origin: String) {
-        val target = marker(origin)
+    private fun pending(origin: String) = File(directory, outboxHomePrefix(origin) + "retiring")
+
+    fun isRetiring(origin: String) = Files.exists(pending(origin).toPath(), LinkOption.NOFOLLOW_LINKS)
+
+    fun beginRetirement(origin: String) {
+        val target = pending(origin)
         if (!directory.exists()) {
             require(directory.mkdirs())
             syncDirectory(checkNotNull(directory.parentFile))
         }
         require(!Files.isSymbolicLink(target.toPath()))
         FileOutputStream(target).use(syncFile)
+        syncDirectory(directory)
+    }
+
+    fun completeRetirement(origin: String) {
+        Files.move(pending(origin).toPath(), marker(origin).toPath(),
+            StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         syncDirectory(directory)
     }
 }

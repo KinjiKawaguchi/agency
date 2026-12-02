@@ -40,6 +40,7 @@ internal class FileDecisionStore(private val directory: File,
     private val paths = DecisionFiles(directory, syncFile, syncDirectory)
 
     override fun read(scope: KeyScope): List<KeptDecision> = synchronized(lock) { outboxGuard {
+        finishRetirement(scope.origin)
         val file = paths.source(scope)
         val attributes = try { Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS) }
         catch (_: NoSuchFileException) { return@outboxGuard emptyList() }
@@ -54,6 +55,7 @@ internal class FileDecisionStore(private val directory: File,
     } }
 
     override fun write(scope: KeyScope, entries: List<KeptDecision>) = synchronized(lock) { outboxGuard {
+        finishRetirement(scope.origin)
         checkEntries(scope, entries)
         val retained = entries.filterNot { it.expired(clock.instant()) }
         if (retained.isEmpty()) return@outboxGuard remove(scope)
@@ -74,6 +76,7 @@ internal class FileDecisionStore(private val directory: File,
     } }
 
     override fun remove(scope: KeyScope) = synchronized(lock) { outboxGuard {
+        finishRetirement(scope.origin)
         paths.removeLegacy(scope)
         Files.deleteIfExists(paths.current(scope).toPath())
         if (directory.exists()) syncDirectory(directory)
@@ -81,21 +84,35 @@ internal class FileDecisionStore(private val directory: File,
 
     /** Validate only this home's namespace; an unrelated damaged file cannot block recovery. */
     override fun removeHome(origin: String) = synchronized(lock) { outboxGuard {
+        finishRetirement(origin)
         val prefix = outboxHomePrefix(origin)
-        val files = if (directory.exists()) checkNotNull(directory.listFiles()).toList() else emptyList()
-        val matching = files.filter { it.name.startsWith(prefix) && it.name.endsWith(".json") }.map { file ->
+        homeFiles().filter { it.name.startsWith(prefix) && it.name.endsWith(".json") }.forEach { file ->
             val saved = readOutbox(file)
             val scope = checkNotNull(saved.entries.firstOrNull()?.scope)
             require(scope.origin == origin && file.name == outboxFileName(scope))
             checkEntries(scope, saved.entries)
-            scope
         }
-        val legacy = files.filter { it.name.startsWith("agency.device.") && it.name.endsWith(".json") }
-            .mapNotNull { legacyScope(it, origin) }
-        // Persist before removing anything: unknown legacy files must never be restored after discard.
-        paths.retireLegacy(origin)
-        (matching + legacy).distinct().forEach(::remove)
+        paths.beginRetirement(origin)
+        finishRetirement(origin)
     } }
+
+    /** The durable intent covers every account at this home, even after process loss. */
+    private fun finishRetirement(origin: String) {
+        if (!paths.isRetiring(origin)) return
+        val prefix = outboxHomePrefix(origin)
+        val files = homeFiles()
+        val current = files.filter { it.name.startsWith(prefix) && it.name.endsWith(".json") }
+        val legacy = files.filter { it.name.startsWith("agency.device.") && it.name.endsWith(".json") }
+            .mapNotNull { legacyScope(it, origin) }.map(paths::legacy)
+        for (file in current + legacy) {
+            Files.deleteIfExists(file.toPath())
+            syncDirectory(directory)
+        }
+        paths.completeRetirement(origin)
+    }
+
+    private fun homeFiles(): List<File> =
+        if (directory.exists()) checkNotNull(directory.listFiles()).toList() else emptyList()
 
     private fun readOutbox(file: File): OutboxFile {
         val attributes = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
@@ -116,8 +133,10 @@ internal class FileDecisionStore(private val directory: File,
             KeyScope(origin, entry.getValue("account").jsonPrimitive.content)
         } catch (_: Exception) { return null }
         if (file.name != scope.alias + ".json") return null
-        checkEntries(scope, readOutbox(file).entries)
-        return scope
+        return try {
+            checkEntries(scope, readOutbox(file).entries)
+            scope
+        } catch (_: Exception) { null }
     }
 
     override fun update(scope: KeyScope, change: (List<KeptDecision>) -> List<KeptDecision>) = synchronized(lock) {
