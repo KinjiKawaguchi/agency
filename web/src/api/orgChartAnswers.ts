@@ -6,6 +6,7 @@
 import { printable } from '../shared/printable'
 import type { ChartMember, ChartUnit, OrgChart } from './clientApi'
 import { MalformedAnswer } from './malformedAnswer'
+import { readKpis, readTargets } from './orgChartGoals'
 
 type Raw = Record<string, unknown>
 
@@ -23,13 +24,14 @@ const count = (value: unknown, what: string): number => {
   return value
 }
 
-function unitOf(raw: unknown): ChartUnit {
+function unitOf(raw: unknown, kpis: OrgChart['kpis']): ChartUnit {
   const given = asObject(raw)
   const holds = asObject(given.holds)
   const parent = optionalText(given.parent, 'unit parent')
   const head = optionalText(given.head, 'unit head')
   const team = given.team === undefined ? undefined : text(asObject(given.team).node, 'team node')
   const lead = given.runtimeLead === undefined ? undefined : asObject(given.runtimeLead)
+  const targets = readTargets(given.targets, kpis)
   const party = lead === undefined ? undefined : optionalText(lead.party, 'runtime lead party')
   return {
     id: text(given.id, 'unit id'),
@@ -39,6 +41,7 @@ function unitOf(raw: unknown): ChartUnit {
     ...(team === undefined ? {} : { team: { node: team } }),
     holds: { people: count(holds.people, 'people held'), agents: count(holds.agents, 'agents held') },
     ...(given.waiting === undefined ? {} : { waiting: count(given.waiting, 'waiting') }),
+    ...(targets === undefined || targets.length === 0 ? {} : { targets }),
     ...(lead === undefined ? {} : { runtimeLead: { name: printable(text(lead.name, 'runtime lead')), ...(party === undefined ? {} : { party }) } }),
   }
 }
@@ -86,7 +89,8 @@ export function readOrgChart(raw: unknown): OrgChart {
   const shape = given.shape
   // A shape is a whole number from 1: one this client does not know (3 and later) is read and is not in units; anything that is not a shape at all is a failure.
   if (shape !== undefined && (typeof shape !== 'number' || !Number.isInteger(shape) || shape < 1)) throw new MalformedAnswer('shape')
-  const units = given.units.map(unitOf)
+  const kpis = readKpis(given.kpis)
+  const units = given.units.map((unit) => unitOf(unit, kpis))
   const members = given.members.map(memberOf)
   const head = optionalText(given.head, 'org head')
   const viewer = optionalText(given.viewer, 'viewer')
@@ -108,5 +112,5 @@ export function readOrgChart(raw: unknown): OrgChart {
   if (head !== undefined && !memberIds.has(head)) throw new MalformedAnswer('org head')
   // The viewer is the member the reader is, and a member who is a person: the node never names an agent, so one that does is not drawn as the owner.
   if (viewer !== undefined && members.find((member) => member.id === viewer)?.kind !== 'person') throw new MalformedAnswer('viewer')
-  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(shape === undefined ? {} : { shape }), ...(head === undefined ? {} : { head }), ...(viewer === undefined ? {} : { viewer }), units, members }
+  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(shape === undefined ? {} : { shape }), ...(head === undefined ? {} : { head }), ...(viewer === undefined ? {} : { viewer }), ...(kpis === undefined || kpis.length === 0 ? {} : { kpis }), units, members }
 }
