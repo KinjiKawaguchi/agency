@@ -35,8 +35,10 @@ struct MockSandboxGuardTests {
         ("MockTakeOutRunner.swift", "arguments: [\"page\": page, \"policy\": MockSandbox.policy]", "the author's page is given as a string argument and is never loaded as a page there"),
         ("MockFrame.swift", "let cleaned = await MockTakeOut.run(page) { try await runner.pass($0) }", "the page is drawn only from the take-out"),
         ("MockFrame.swift", ".accessibilityLabel(fallback)", "VoiceOver reads the fallback in place of the page"),
+        ("MockFrame.swift", "static var corner: CGFloat { 20 }", "the frame has the corners of a panel (the owner's 20 point rule)"),
         ("MockFrame.swift", "if case .page(let cleaned) = state, let rules {", "the page is drawn only from what the take-out gave, and only with the rules"),
-        ("MockFrame.swift", ".stroke(Theme.hairline, lineWidth: 1)", "the frame has a visible border"),
+        ("MockFrame.swift", ".stroke(Self.border, lineWidth: 1)", "the frame has a visible border"),
+        ("MockFrame.swift", "static var border: Color { Color.primary.opacity(0.4) }", "dark enough to be seen in the dark scheme too"),
     ]
 
     /// What these views never say: a script that runs in the page, a message back from it, a request of the app's own, a base URL, a link opened, a page without the rules.

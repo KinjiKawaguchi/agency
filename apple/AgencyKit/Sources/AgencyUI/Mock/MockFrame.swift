@@ -28,18 +28,13 @@ struct MockFrame: View {
     }
 
     private var frame: some View {
-        ZStack {
+        MockFrameBox(fallback: fallback) {
             if case .page(let cleaned) = state, let rules {
                 MockPageView(page: cleaned, rules: rules, onEvent: { state = state.after($0) })
             } else {
-                ScrollView { Text(verbatim: fallback).font(.subheadline).foregroundStyle(.secondary).wrapping().padding(Theme.spacing) }
+                MockFallbackText(text: fallback)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.corner))
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline, lineWidth: 1))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(fallback)
     }
 
     /// Takes the page apart and draws what is left; any failure, and a page that did not settle, is the words.
@@ -53,6 +48,35 @@ struct MockFrame: View {
         let runner = MockTakeOutRunner(rules: list)
         let cleaned = await MockTakeOut.run(page) { try await runner.pass($0) }
         state = state.after(.takenOut(cleaned))
+    }
+}
+
+/// The frame of the author's page: a height the screen sets that nothing in it changes, a visible border (dark enough to be seen in the dark scheme), the corners of a panel (20
+/// points, the owner's rule of agency#1655, which becomes `Theme.panelCorner` with it), and the fallback as its label in place of the page for VoiceOver.
+struct MockFrameBox<Content: View>: View {
+    let fallback: String
+    @ViewBuilder let content: () -> Content
+
+    static var corner: CGFloat { 20 }
+    static var height: CGFloat { MockFrame.height }
+    static var border: Color { Color.primary.opacity(0.4) }
+
+    var body: some View {
+        ZStack { content() }
+            .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height)
+            .clipShape(RoundedRectangle(cornerRadius: Self.corner))
+            .overlay(RoundedRectangle(cornerRadius: Self.corner).stroke(Self.border, lineWidth: 1))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(fallback)
+    }
+}
+
+/// The author's words about the page, in the frame, scrolling inside it when they are longer than it is.
+struct MockFallbackText: View {
+    let text: String
+
+    var body: some View {
+        ScrollView { Text(verbatim: text).font(.subheadline).foregroundStyle(.secondary).wrapping().padding(Theme.spacing) }
     }
 }
 #endif
