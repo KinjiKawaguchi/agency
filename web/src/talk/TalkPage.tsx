@@ -21,7 +21,7 @@ export function TalkPage() {
   if (access.status === 'none') return <p className="empty">{t.talk.unavailable}</p>
   return (
     <>
-      <h1 className="page-title">{t.talk.title}</h1>
+      <h1 className="page-title talk-title">{t.talk.title}</h1>
       <p className="muted talk-lead">{t.talk.lead}</p>
       <Agents />
     </>

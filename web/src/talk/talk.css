@@ -1,3 +1,5 @@
+/* The title of the list of agents breaks into lines of a like length, between its phrases and not inside one, so that no single character stands alone on the last line (a Japanese title of 13 characters did at a phone's width). A browser that does not break by phrase still balances the lines. */
+.talk-title { text-wrap: balance; word-break: auto-phrase; }
 .talk-lead { margin-bottom: 1rem; }
 .talk-list { list-style: none; margin: 0; padding: 0; }
 .talk-row + .talk-row { border-top: 1px solid var(--border); }
