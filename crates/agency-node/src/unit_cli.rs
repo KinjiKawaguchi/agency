@@ -458,6 +458,23 @@ mod tests {
     use agency_proto::Id;
 
     #[test]
+    fn a_unit_budget_is_a_unit_and_whole_dollars() {
+        let (unit, usd) = parse_budget("web=300").unwrap();
+        assert_eq!((unit.as_str(), usd), ("web", Some(300)));
+        for bad in [
+            "web",
+            "web=",
+            "web=1.5",
+            "web=-1",
+            "web=abc",
+            "=5",
+            "web=5000000000",
+        ] {
+            assert!(parse_budget(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
     fn a_runtimes_lead_that_the_org_does_not_name_is_said_with_how_to_fix_it() {
         let lines = lead_lines(&chart("", "lead"));
         assert_eq!(
