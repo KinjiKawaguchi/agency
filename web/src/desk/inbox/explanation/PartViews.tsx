@@ -1,4 +1,5 @@
 import { useI18n } from '../../../i18n'
+import { MockFrame } from './MockFrame'
 import type { BarModel, DeltaRowModel, PartModel } from './model'
 
 // The parts of an explanation, drawn as the author's own text inside the body of the request: plain text and plain lists, never a control, never a link, and never in the app's own
@@ -122,6 +123,8 @@ export function PartView({ part, author, isAlone }: { part: PartModel; author: s
           </ul>
         </div>
       )
+    case 'mock':
+      return <MockFrame title={part.title} html={part.html} fallback={part.fallback} />
     case 'caution':
       return (
         <div className="inbox-exp-part is-wide inbox-exp-caution">
