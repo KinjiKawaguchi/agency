@@ -62,7 +62,7 @@ export function TeamEffortView({ org, label, effort, plan, days }: Props) {
       </div>
       <details className="ev-details">
         <summary>{text.table.show}</summary>
-        <div className="ev-table-wrap">
+        <div className="ev-table-wrap pane-scroll">
           <table>
             <caption className="sr-only">{text.table.caption(label)}</caption>
             <thead>

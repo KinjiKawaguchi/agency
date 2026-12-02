@@ -120,7 +120,7 @@ export function UnitTree({ org, chart, selected, onSelect, agentStates }: Props)
     view.scrollTop += target.getBoundingClientRect().top - view.getBoundingClientRect().top - stackHeight(tree, id, false)
   }
   return (
-    <div className="unit-tree" ref={scroller} style={{ '--ind': `${INDENT}px` } as CSSProperties}>
+    <div className="unit-tree pane-scroll" ref={scroller} style={{ '--ind': `${INDENT}px` } as CSSProperties}>
       <div className="unit-stack-slot">
       <div className="unit-stack" ref={stackBox} role="group" aria-label={text.above}>
         {hiddenUpTo === undefined ? null : (

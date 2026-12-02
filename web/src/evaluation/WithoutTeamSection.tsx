@@ -22,7 +22,7 @@ export function WithoutTeamSection({ withoutTeam }: { withoutTeam: OrgWithoutTea
     <section className="ev-team" aria-label={text.title}>
       <h2 className="sub-head">{text.title}</h2>
       <p className="muted">{text.lead}</p>
-      <div className="ev-table-wrap">
+      <div className="ev-table-wrap pane-scroll">
         <table>
           <thead>
             <tr>

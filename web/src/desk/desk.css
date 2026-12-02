@@ -82,17 +82,16 @@
 .decided-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   margin: 0 0 6px;
   padding: 0;
   list-style: none;
 }
 
+/* A decision: a hairline above and space, no frame; one that has not been sent has a thin rule at its left in its colour. */
 .decided {
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
+  padding: 10px 0 10px 11px;
+  border-top: 1px solid var(--border);
+  border-left: 3px solid transparent;
 }
 
 .decided-top {
@@ -155,11 +154,11 @@
 }
 
 .decided.state-queued {
-  border-color: var(--hold);
+  border-left-color: var(--hold);
 }
 
 .decided.state-refused {
-  border-color: var(--seal);
+  border-left-color: var(--seal);
 }
 
 .decided-meta {
@@ -176,10 +175,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  padding: 12px 14px;
-  border: 1px solid var(--hold);
-  border-radius: var(--radius);
-  background: var(--raised);
+  padding: 4px 0 4px 12px;
+  border-left: 3px solid var(--hold);
   font-weight: 600;
 }
 
