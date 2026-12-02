@@ -128,10 +128,17 @@ describe('writing to an agent', () => {
   it('takes any 2xx as taken, also an outcome this page does not know', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true })
-    const client = createApiClient(async (request) => (isSend(request) ? json({ outcome: 'teleported' }, 200) : node.handle(request)))
+    let sends = 0
+    const client = createApiClient(async (request) => {
+      if (!isSend(request)) return node.handle(request)
+      sends += 1
+      return json({ outcome: 'teleported' }, 200)
+    })
     renderApp({ path: PATH, node, client, enrolled: true })
     await user.type(await field(), 'Hello there')
     await sendNow(user)
+    // The tray is empty before the message is signed and kept, and again once it is taken: wait for the send itself, or the next lines can run before the message has left the field.
+    await waitFor(() => expect(sends).toBe(1))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument())
     expect(await field()).toHaveValue('')
     expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument()
