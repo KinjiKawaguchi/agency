@@ -15,6 +15,9 @@ struct UnitTreeGuardTests {
 
     static let required: [(file: String, code: String, why: String)] = [
         ("UnitsPage.swift", "let rows = UnitLayout.rows(", "the rows are the model's: the slide, the stack and the 20 at a time are tested there"),
+        ("UnitsPage.swift", "of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]],", "the rows are of what the viewer folded and asked to see more of, kept by org"),
+        ("UnitsPage.swift", "if !now.insert(unit).inserted { now.remove(unit) }", "a unit that is folded is opened by the same tap"),
+        ("UnitsPage.swift", "now[unit, default: UnitLayout.page] += UnitLayout.page", "each ask for more adds one page of children"),
         ("UnitsPage.swift", "let states = store.memberStates(of: org)", "a member's state is what the teams of the org say"),
         ("UnitsPage.swift", "isReadingStates: store.isReadingStates(of: org)", "a dot not there yet is a placeholder while the teams are read"),
         ("UnitsPage.swift", "access: { _ in .none }", "the page of a unit offers no tab until the slice of that tab makes it available (agency#1578)"),
@@ -22,7 +25,7 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "case .failed(let reason): FailedRegion(what: Ja.OrgUnits.what,", "a failed read says so in its own region"),
         ("UnitsPage.swift", "static let splitFrom: CGFloat = 720", "the page stands beside the tree from 720 points"),
         ("UnitsPage.swift", "tree.navigationDestination(isPresented:", "on a phone the page is pushed over the tree"),
-        ("UnitTreeView.swift", "UnitLayout.shift(depth: reading?.depth ?? 0, indent: Double(Self.indent))", "the tree slides left by the model's shift for the row being read"),
+        ("UnitTreeView.swift", "shift = CGFloat(UnitLayout.shift(depth: row.depth, indent: Double(Self.indent)))", "the tree slides left by the model's shift for the row being read"),
         ("UnitTreeView.swift", "UnitLayout.stack(of: path(of: reading.unit, isOnItsUnitsWay: reading.isOnItsUnitsWay))", "the units above the row at the top are the model's stack"),
         ("UnitTreeView.swift", "let first = UnitLayout.firstVisible(", "the row at the top is the model's first visible one"),
         ("UnitTreeView.swift", "Ja.OrgUnits.moreAbove(above.hidden)", "the levels above the stack are counted"),

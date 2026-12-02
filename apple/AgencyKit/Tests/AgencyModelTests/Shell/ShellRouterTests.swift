@@ -217,7 +217,7 @@ struct ShellRouterTests {
         }
         #expect(AppTab.allCases == [.desk, .talk, .organization, .settings])
         #expect(AppTab.allCases.map(\.title) == ["インボックス", "会話", "組織", "設定"])
-        #expect(OrganizationPage.allCases.map(\.title) == [Ja.Tabs.orgChart, Ja.Tabs.tickets, Ja.Tabs.people, Ja.Tabs.overview, Ja.Tabs.results])
+        #expect(OrganizationPage.allCases.map(\.title) == [Ja.Tabs.orgChart, Ja.OrgUnits.title, Ja.Tabs.tickets, Ja.Tabs.people, Ja.Tabs.overview, Ja.Tabs.results])
     }
 
     @Test("the settings entry is the settings: it opens on the list, closes to the inbox, and forgets the row that was open")

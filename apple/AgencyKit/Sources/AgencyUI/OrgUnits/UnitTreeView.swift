@@ -24,6 +24,8 @@ struct UnitTreeView: View {
 
     /// The row at the top of the list as of the last measure: its unit, and whether the unit is on the row's own way.
     @State private var reading: Reading?
+    /// How far the tree has slid left for the row at the top: the model's shift for its depth.
+    @State private var shift: CGFloat = 0
     @ScaledMetric(relativeTo: .caption) private var stackLine: CGFloat = 20
 
     private struct Reading: Equatable {
@@ -58,8 +60,6 @@ struct UnitTreeView: View {
             }
         }
     }
-
-    private var shift: CGFloat { CGFloat(UnitLayout.shift(depth: reading?.depth ?? 0, indent: Double(Self.indent))) }
 
     /// The rows, as wide as the screen plus how far the tree has slid, so that what stands at the right edge (a talk bubble) is not pushed out of sight by the slide.
     private func canvas(width: CGFloat) -> some View {
@@ -140,15 +140,18 @@ struct UnitTreeView: View {
 
     /// Finds the first row that has not scrolled out under the stack, among the rows that are drawn, and keeps its unit and depth.
     private func read(_ frames: [Int: RowFrame]) {
-        let drawn = frames.keys.sorted().filter { rows.indices.contains($0) }
+        let drawn = frames.sorted { $0.key < $1.key }.filter { rows.indices.contains($0.key) }
         let first = UnitLayout.firstVisible(
-            count: drawn.count, bottomOf: { Double(frames[drawn[$0]]?.maxY ?? 0) },
-            edgeOf: { Double(stackHeight(for: rows[drawn[$0]]) + 2) }
+            count: drawn.count, bottomOf: { Double(drawn[$0].value.maxY) },
+            edgeOf: { Double(stackHeight(for: rows[drawn[$0].key]) + 2) }
         )
         guard let first else { return }
-        let row = rows[drawn[first]]
+        let row = rows[drawn[first].key]
         let next = Reading(unit: row.unit, isOnItsUnitsWay: row.isOnItsUnitsWay, depth: row.depth)
-        if reading != next { reading = next }
+        if reading != next {
+            reading = next
+            shift = CGFloat(UnitLayout.shift(depth: row.depth, indent: Double(Self.indent)))
+        }
     }
 }
 

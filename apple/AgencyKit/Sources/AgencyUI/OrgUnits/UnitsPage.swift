@@ -63,12 +63,8 @@ struct UnitsPage: View {
         let tree = UnitTree(units: chart.units)
         let states = store.memberStates(of: org)
         let rows = UnitLayout.rows(
-            of: tree, folded: folded[org] ?? [], limits: limits[org] ?? [:],
-            members: { place in
-                place == UnitMembers.orgPlace
-                    ? UnitMembers.members(ofOrgIn: chart, states: states, talkAgent: { talkAgent($0, org: org) })
-                    : tree.units[place].map { UnitMembers.members(of: $0, in: chart, states: states, talkAgent: { talkAgent($0, org: org) }) } ?? []
-            }
+            of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]],
+            members: { members(of: $0, in: chart, tree: tree, states: states, org: org) }
         )
         return VStack(alignment: .leading, spacing: 8) {
             Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count)).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
@@ -109,26 +105,30 @@ struct UnitsPage: View {
         }
     }
 
+    /// The people and agents of a place: the org's own, or a unit's; a place the chart does not have has none to draw.
+    private func members(of place: String, in chart: OrgChartAnswer, tree: UnitTree, states: MemberStates, org: String) -> [UnitMember] {
+        let talkAgent: (String) -> TalkableAgent? = { member in talk?.agents.first { $0.org == org && $0.orgAgent == member } }
+        if place == UnitMembers.orgPlace { return UnitMembers.members(ofOrgIn: chart, states: states, talkAgent: talkAgent) }
+        guard let unit = tree.units[place] else { return [] }
+        return UnitMembers.members(of: unit, in: chart, states: states, talkAgent: talkAgent)
+    }
+
     private func head(of unit: ChartUnit?, in chart: OrgChartAnswer) -> ChartMember? {
         guard let id = unit?.head else { return nil }
         return chart.members.first { $0.id == id }
     }
 
-    private func talkAgent(_ member: String, org: String) -> TalkableAgent? {
-        talk?.agents.first { $0.org == org && $0.orgAgent == member }
-    }
-
     private func open(_ agent: TalkableAgent) { talk?.open(TalkTarget(agent)) }
 
     private func toggle(_ unit: String, in org: String) {
-        var now = folded[org] ?? []
+        var now = folded[org, default: []]
         if !now.insert(unit).inserted { now.remove(unit) }
         folded[org] = now
     }
 
     private func more(_ unit: String, in org: String) {
-        var now = limits[org] ?? [:]
-        now[unit] = (now[unit] ?? UnitLayout.page) + UnitLayout.page
+        var now = limits[org, default: [:]]
+        now[unit, default: UnitLayout.page] += UnitLayout.page
         limits[org] = now
     }
 
