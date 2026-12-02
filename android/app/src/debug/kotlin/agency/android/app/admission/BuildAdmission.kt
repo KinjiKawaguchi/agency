@@ -19,6 +19,8 @@ internal class DevelopmentAdmission(private val release: AppRelease) : Admission
 
 private class ClientHomeNode(private val client: NodeClient) : HomeNode {
     override fun inbox() = client.inbox()
+    override fun decisionTime() = client.decisionTime()
+    override fun sendDecision(submission: SignedDecisionSubmission) = client.sendDecision(submission)
     override fun devices() = client.devices()
     override fun requestDevice(label: String, identity: PairingIdentity) = client.requestHardwareDevice(label, identity)
 }

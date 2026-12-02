@@ -11,7 +11,7 @@ class SigningConfirmationTest {
         val item = fixture.item.copy(request = fixture.item.request.copy(title = "Request\u202e title",
             options = listOf(RequestOption("no", "Decline", false), RequestOption("yes", "App\u0000rove", true))))
         val decision = fixture.decision.copy(item = item)
-        assertEquals(SigningConfirmation("Request? title", "App?rove"), decision.confirmation())
+        assertEquals(SigningConfirmation("Request? title", "App?rove", "Yes"), decision.confirmation())
         assertNull(decision.copy(response = decision.response.copy(choice = null)).confirmation().choice)
     }
 

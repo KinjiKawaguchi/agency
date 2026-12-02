@@ -6,6 +6,7 @@ import agency.android.app.enrollment.PairingCard
 import agency.android.client.inbox.RequestKey
 import agency.android.inbox.*
 import agency.android.inbox.item.*
+import agency.android.inbox.decision.*
 import agency.android.inbox.layout.InboxLayoutScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -33,7 +34,14 @@ private fun ConnectedDesk(state: HostState, model: HostModel) {
     val item = entry?.request?.let { request ->
         entry.team?.let { snapshot.requestItem(RequestKey(entry.org, it, request.id)) }
     }
-    BackHandler(enabled = state.selected != null, onBack = model::back)
+    val decisions = state.decisions
+    val rootSelection: (@Composable () -> Unit)? = entry?.takeIf { it.change != null }?.let { root ->
+        { RootChangeScreen(root, model::back) }
+    }
+    BackHandler(enabled = state.selected != null || decisions?.session?.state?.selected != null) {
+        if (state.selected != null) model.back()
+        else decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
+    }
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = model::disconnect) { Text(stringResource(R.string.change_node)) }
@@ -41,7 +49,13 @@ private fun ConnectedDesk(state: HostState, model: HostModel) {
         }
         if (snapshot != null) PairingCard(state.enrollment, snapshot.me.orgs, state.org, state.busy,
             model::selectOrg, model::requestDevice, model::refresh)
-        InboxLayoutScreen(hasSelection = entry != null, modifier = Modifier.weight(1f), list = { layout ->
+        state.problem?.let { ProblemText(it) }
+        if (decisions != null) {
+            DecisionInboxScreen(decisions.session, DecisionInboxRead(decisions.session.state.scope, state.read),
+                ready = !state.busy, onRetry = model::refresh, onRootChange = model::open,
+                modifier = Modifier.weight(1f), canSign = { it.org in decisions.readyOrgs },
+                extraSelection = rootSelection, onRequestOpen = model::back)
+        } else InboxLayoutScreen(hasSelection = entry != null, modifier = Modifier.weight(1f), list = { layout ->
             InboxScreen(state.read, state.list, model::listChanged, model::refresh, model::open, showExcerpt = layout.isSplit)
         }, item = { layout ->
             if (item != null) InboxItemScreen(item, state.drafts[item.key] ?: ItemDraft(item.key), canSend = false,
@@ -63,6 +77,8 @@ internal fun ProblemText(problem: HostProblem) {
         HostProblem.HARDWARE -> R.string.problem_hardware
         HostProblem.ENROLLMENT -> R.string.problem_enrollment
         HostProblem.ACCOUNT_CHANGED -> R.string.problem_account
+        HostProblem.DECISION_NOT_KEPT -> R.string.problem_decision_not_kept
+        HostProblem.SAVED_DECISIONS -> R.string.problem_saved_decisions
         HostProblem.LABEL -> R.string.problem_label
     }
     Text(stringResource(message), color = MaterialTheme.colorScheme.error)

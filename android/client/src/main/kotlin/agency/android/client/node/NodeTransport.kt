@@ -24,7 +24,8 @@ internal class HttpNodeTransport(private val address: NodeAddress) : NodeTranspo
             connection.setRequestProperty("Accept", "application/json")
             if (body != null) write(connection, body)
             val status = connection.responseCode
-            requireNode(status !in 300..399, Failure.NOT_ADMITTED)
+            // Keep the sign-in outcome, without following or reading the redirect's body.
+            if (status in 300..399) return NodeResponse(status, "")
             val stream = if (status < 400) connection.inputStream else connection.errorStream
             return NodeResponse(status, stream?.use(::readBounded) ?: "")
         } catch (failure: NodeFailure) {

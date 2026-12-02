@@ -44,17 +44,17 @@ strong biometric authentication for every use. Unsupported hardware leaves the
 inbox readable. The Rust facade validates the public point and derives its
 identity; the private key never leaves Keystore.
 
-The app stores only a creation reservation and the checked public key in private
+For enrollment the app stores a creation reservation and the checked public key in private
 preferences, with cloud backup and device transfer excluded. A missing, changed,
 untracked or interrupted key cannot silently be replaced. Recovery from an interrupted creation is not
 automatic. It needs an explicit device reset/re-enrollment flow before production
 sign-in ships. The existing key is reused when a request is retried.
 
 A sent request is still waiting. Only the selected org's device membership makes
-it approved, and the node's assigned device id is retained. The host currently
-keeps decision sending disabled. The exact `answerWith.target` readiness guard
-allows 1–120 ASCII letters, digits, dots, underscores, hashes or hyphens; a future
-signer must apply the same guard immediately before preparing a signature.
+it approved, and the node's assigned device id is retained. The host enables
+signing only for approved orgs. The exact `answerWith.target` readiness guard
+allows 1–120 ASCII letters, digits, dots, underscores, hashes or hyphens and is
+checked again against a fresh request before signing.
 
 ## App admission by build variant
 
@@ -74,6 +74,59 @@ android/gradlew -p android -Pcompose=true :app:testReleaseUnitTest \
   --tests agency.android.app.admission.ReleaseAdmissionTest
 ```
 
+## Retained decision boundary
+
+`HostDecisions` connects the reusable inbox flow to the existing biometric signer
+and `DecisionOutbox`. It injects signing, authorization and transport callbacks.
+A controller belongs to one admitted home node,
+account and connection session. It keeps a verified signed document before the
+first POST, and retries that exact document with its original time and log notes.
+The current write token is obtained separately for each attempt.
+
+`FileDecisionStore` uses the app's private, backup-excluded directory. It writes
+one bounded file per canonical home/account through a temporary file, file sync,
+atomic replacement and directory sync. A read error is not an empty queue. Records
+retain the signed document, public key, full original request (including its
+context and document), choice, comment, draft and log notes for the recent-decisions
+screen after a restart. These files contain readable request and response text;
+app-private storage and backup exclusion do not encrypt that text separately.
+Rust verifies each retained signature and its exact canonical document before restoration; account, route, command and response must
+also match. Private keys and admission credentials never enter these records.
+
+The node taking a decision removes its record. Reads and writes prune expired
+entries and every entry whose original signature time is more than seven days
+old, including final refusals and unexpected answers. Empty files are deleted;
+pruning never renews a timestamp. Recent rows can remain in memory for explicit
+discard after their durable record expires. No envelope more than seven days old
+is sent, and restoration never renews its time. Both the
+provider-key 401 sign-in response and an Access redirect retain the signed
+decision until the host verifies a fresh sign-in for the same home/account.
+Redirects are never followed. Submission and discard are serialized; discard
+completes only after the durable record is removed and late callbacks can no
+longer sign or send it. A persistence failure stops that controller from sending.
+
+The host keeps its decision session across activity recreation and cancels its
+jobs when the home node or account changes. Explicit disconnect and an observed
+account change wait for those jobs to finish, then delete the old home/account's
+file and sync the directory. Cleanup failure blocks a new connection until cleanup
+succeeds. A fresh admitted pairing read also removes decisions whose exact signer
+is no longer approved for their org (or for which no local signing identity remains); a failed read
+never counts as removal. A fresh admitted read resumes sign-in holds after a
+process restart; explicit disconnect instead removes the records. Every attempt
+rechecks the account, org and exact approved signer. An unreachable node keeps
+the decision for explicit retry; final refusal shows the node's reader text and
+has no retry. There is no background sender.
+
+The biometric prompt receives the frozen request title, option and complete
+trimmed comment from the same response that is signed, including when optional
+inbox confirmation is disabled. Cancelling that prompt sends nothing and restores
+the original draft. Its rendering and scrolling on actual hardware still need a
+device check. The injected host tests verify the full comment, including its end,
+reaches the platform builder. Durable discard finishes before the request returns
+to the list. Storage failures retain the row and stop that controller. Only failure
+to keep the initial signed document says it was not sent; a read, deletion or later update
+failure makes no delivery claim.
+
 ## Verification
 
 Run `:client:test :inbox:testDebugUnitTest :app:testDebugUnitTest` and the release
@@ -92,3 +145,9 @@ Review captures from the host interaction tests: [setup](screenshots/setup.png),
 [unpaired inbox](screenshots/inbox-unpaired.png) and
 [waiting for approval](screenshots/pairing-waiting.png). They use public fixtures;
 the generated captures are written to the disposable app output directory.
+
+Decision host captures use the reusable screens: [phone confirmation](screenshots/decision-confirm-phone-light.png),
+[phone sign-in hold](screenshots/decision-sign-in-phone-light.png),
+[phone refusal](screenshots/decision-refused-phone-light.png), and
+[wide refusal](screenshots/decision-refused-wide-light.png), with matching dark captures.
+Confirmation captures show the dialog content; the others show the host window.
