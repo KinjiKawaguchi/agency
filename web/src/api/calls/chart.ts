@@ -1,5 +1,4 @@
 import type { OrgChart } from '../../../../bindings/OrgChart'
-import { readOrgChart } from '../orgChartAnswers'
 import { at } from '../routes'
 import { checked, type Transport } from './transport'
 
@@ -16,6 +15,10 @@ export interface ChartCalls {
   orgChart: (org: string) => Promise<OrgChart>
 }
 
+// The readers of a screen that loads on demand are fetched with it, not with the script every page loads: nothing reads an answer before the screen is asked for.
 export const chartCalls = ({ get }: Transport): ChartCalls => ({
-  orgChart: (org) => get<unknown>(at('GET /api/orgs/{org}/chart', { org })).then(checked(readOrgChart)),
+  orgChart: async (org) => {
+    const raw = await get<unknown>(at('GET /api/orgs/{org}/chart', { org }))
+    return checked((await import('../orgChartAnswers')).readOrgChart)(raw)
+  },
 })

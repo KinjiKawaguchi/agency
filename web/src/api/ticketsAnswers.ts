@@ -4,7 +4,7 @@
 // a screen draws it beside other text.
 import type { Priority } from './clientApi'
 import type { WorkStatus } from './teamview'
-import { MalformedAnswer } from './evaluationAnswers'
+import { MalformedAnswer } from './malformedAnswer'
 import { printable } from '../shared/printable'
 
 type Raw = Record<string, unknown>

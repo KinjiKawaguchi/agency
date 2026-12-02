@@ -3,7 +3,6 @@ import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect,
 import { stateOfStep, useSteps, type StepOptions } from './steps'
 import { PERIODS } from '../evaluation/periods'
 import { DeskPage } from '../desk/DeskPage'
-import { ClaimPage } from '../claim/ClaimPage'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
 import { Notices } from '../notifications/Notices'
@@ -28,6 +27,7 @@ const TicketsPage = lazyPage(() => import('../tickets/TicketsPage').then((page) 
 const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
 const ConversationPage = lazyPage(() => import('../talk/ConversationPage').then((page) => ({ default: page.ConversationPage })))
 const LivePage = lazyPage(() => import('../live/LivePage').then((page) => ({ default: page.LivePage })))
+const ClaimPage = lazyPage(() => import('../claim/ClaimPage').then((page) => ({ default: page.ClaimPage })))
 
 /** The claim page is a person's first page, before there is anything of the app for them: it has none of the app's bar and notices. */
 const isClaimPath = (path: string): boolean => path === '/claim' || path.startsWith('/claim/')

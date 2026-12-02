@@ -56,6 +56,11 @@ describe('what the script every page loads holds', () => {
     expect(loaded.filter((file) => /Page\.tsx$/.test(file) && SCREEN_FOLDERS.includes(file.split('/')[0] ?? ''))).toEqual([])
   })
 
+  it('does not hold the readers of the answers of a screen that loads on demand, nor the claim page: each is fetched with what asks for it', () => {
+    const lazy = ['api/evaluationAnswers.ts', 'api/metricsAnswers.ts', 'api/orgChartAnswers.ts', 'api/outcomesAnswers.ts', 'api/ticketsAnswers.ts', 'claim/ClaimPage.tsx', 'claim/useClaim.ts']
+    expect(loaded.filter((file) => lazy.includes(file))).toEqual([])
+  })
+
   it('does hold the frame, so that the walk reaches it (a walk that finds nothing would pass)', () => {
     expect(loaded).toEqual(expect.arrayContaining(['app/router.tsx', 'i18n/index.tsx', 'people/Face.tsx']))
   })
