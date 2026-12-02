@@ -4,7 +4,7 @@
   "loadGzip": {
     "Markdown": 54000,
     "SettingsPage": 26000,
-    "BudgetTab": 26000,
+    "BudgetTab": 25000,
     "TasksTab": 30000,
     "NewTaskSheet": 27000
   },
