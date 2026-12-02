@@ -24,6 +24,7 @@ struct FileMessageOutboxStorage: MessageOutboxStorage {
     /// Removes what is kept for the home node at `host` (it is forgotten).
     static func forget(host: String) {
         try? FileManager.default.removeItem(at: url(host: host))
+        try? FileManager.default.removeItem(at: url(host: host).appendingPathExtension("corrupt"))
     }
 
     /// Only "there is no file" is nothing kept. A file that exists and cannot be read now throws: the outbox then keeps nothing new, because writing

@@ -1,13 +1,11 @@
 package agency.android.app
 
-import agency.android.app.admission.buildAdmission
 import agency.android.app.desk.HostModel
 import agency.android.app.desk.HostScreen
 import agency.android.app.enrollment.Enrollment
 import agency.android.app.enrollment.androidDeviceKeys
 import agency.android.app.decisions.*
 import agency.android.app.signing.*
-import agency.android.client.node.AppRelease
 import agency.android.inbox.InboxTheme
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -29,7 +27,7 @@ class MainActivity : ComponentActivity() {
                 val decisions = HostDecisionFactory(androidDecisionStore(context), keys, androidSigningKeys(context),
                     AndroidDecisionAuthentication(context), { preferences.getBoolean("confirm-before", true) },
                     { preferences.edit().putBoolean("confirm-before", it).apply() })
-                HostModel(buildAdmission(AppRelease(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString())),
+                HostModel((application as AgencyApplication).admission,
                     Enrollment(keys), decisions = decisions)
             }
         }

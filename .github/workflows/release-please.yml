@@ -112,7 +112,8 @@ jobs:
               failed=1
               continue
             fi
-            if gh workflow run ci.yml --ref "$branch"; then
+            # The full name of the branch, so that a tag of the same name can never be taken for it.
+            if gh workflow run ci.yml --ref "refs/heads/$branch"; then
               echo "ci.yml is running on $branch"
             else
               echo "ci.yml could not be run on $branch" >&2
