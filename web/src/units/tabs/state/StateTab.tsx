@@ -19,7 +19,7 @@ export default function StateTab({ org, chart, unit }: TabProps) {
   const stream = useActivityStream(teams)
   const { readings, isLoading } = useAgentStates(org)
   const teamLabels = useMemo(() => new Map(teams.map((team) => [`${team.org}/${team.team}`, team.label])), [teams])
-  const labelOf = (key: string): string => teamLabels.get(key) ?? key /* stand-in-ok(routing): a team the stream names is one of the unit's, which has its label */
+  const labelOf = (key: string): string => teamLabels.get(key) ?? key
   const unread = [...new Set([...stream.failing, ...stream.unreported, ...stream.neverRead])].map(labelOf)
   const isReading = stream.pending.length > 0
   return (

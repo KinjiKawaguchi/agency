@@ -84,7 +84,7 @@ export function FlowFeed({ events, teamLabels, isReading, unread }: Props) {
                 {fmt.clock(event.at)}
               </time>
               <div className="us-body">
-                {isMany ? <span className="us-tag">{teamLabels.get(`${org}/${team}`) ?? team /* stand-in-ok(routing): the label of a team the stream names, which is one of the unit's */}</span> : null}
+                {isMany ? <span className="us-tag">{teamLabels.get(`${org}/${team}`) ?? team}</span> : null}
                 <Line event={event} />
               </div>
             </li>
