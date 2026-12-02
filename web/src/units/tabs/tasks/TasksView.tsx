@@ -81,7 +81,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
   const backTo = previous?.kind === 'project' ? t.unitTasks.detail.project : previousTask === undefined ? t.unitTasks.detail.back : previousTask.ticket.ref
   return (
     <div className="ut">
-      <div hidden={opened !== undefined}>
+      <div hidden={taskOpened !== undefined || projectOpened !== undefined}>
         {missing.length === 0 ? null : (
           <div className="ut-missing" role="status">
             <p>{t.unitTasks.teamsMissing}</p>
@@ -169,6 +169,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
       )}
       {projectOpened === undefined ? null : (
         <ProjectDetail
+          org={answer.org}
           project={projectOpened}
           tasks={tasks}
           teamName={label(projectOpened.team)}

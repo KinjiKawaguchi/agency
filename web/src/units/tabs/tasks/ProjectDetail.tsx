@@ -1,12 +1,14 @@
 import { useI18n } from '../../../i18n'
 import { Gauge } from '../../../shared/Gauge'
 import { DetailShell, Property } from './DetailShell'
-import { PriorityIcon, StateIcon, priorityWord } from './icons'
+import { StateIcon } from './icons'
+import { PriorityRow } from './PriorityRow'
 import { TaskList } from './TaskList'
 import { progressOf, shortTitle, tasksOfProject, type Project, type Task } from './taskModel'
 import '../../../i18n/areas/unitTasks'
 
 interface ProjectDetailProps {
+  org: string
   project: Project
   /** Every task of the unit: those of the project are drawn in groups by state. */
   tasks: readonly Task[]
@@ -21,7 +23,7 @@ interface ProjectDetailProps {
 }
 
 /** The detail of a project: how far it is, the tasks of it by state, and its properties. Its aim has no place yet, and says so. */
-export function ProjectDetail({ project, tasks, teamName, teamNameOf, selected, backTo, onOpenTask, onClose }: ProjectDetailProps) {
+export function ProjectDetail({ org, project, tasks, teamName, teamNameOf, selected, backTo, onOpenTask, onClose }: ProjectDetailProps) {
   const { t, fmt } = useI18n()
   const text = t.unitTasks.detail
   const { epic } = project
@@ -48,7 +50,7 @@ export function ProjectDetail({ project, tasks, teamName, teamNameOf, selected, 
             <StateIcon state={epic.status} /> {t.unitTasks.states[epic.status]}
           </Property>
           <Property name={text.priority}>
-            <PriorityIcon priority={epic.effectivePriority} /> {t.unitTasks.priorities[priorityWord(epic.effectivePriority)]}
+            <PriorityRow org={org} team={project.team} ticket={epic} />
           </Property>
           <Property name={text.lead}>
             <span className="ut-tag">{epic.assignee ?? t.unitTasks.row.unassigned}</span>

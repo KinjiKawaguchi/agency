@@ -88,17 +88,19 @@ function TaskEvents({ org, team, reference }: { org: string; team: string; refer
           <p className="muted" role="status">{text.activityUnavailable}</p>
         )
       ) : (
-        <EventList events={eventsOf(events.data, reference)} fmt={fmt} />
+        <EventList events={eventsOf(events.data.events, reference)} isCut={events.data.isCut} fmt={fmt} />
       )}
     </section>
   )
 }
 
-function EventList({ events, fmt }: { events: ReturnType<typeof eventsOf>; fmt: ReturnType<typeof useI18n>['fmt'] }) {
+function EventList({ events, isCut, fmt }: { events: ReturnType<typeof eventsOf>; isCut: boolean; fmt: ReturnType<typeof useI18n>['fmt'] }) {
   const { t } = useI18n()
   const text = t.unitTasks.detail
-  if (events.length === 0) return <p className="muted">{text.noActivity}</p>
+  // A cut answer (the node gives the oldest first, up to a limit) is not read as nothing having happened: the newest may be among what was left out.
+  if (events.length === 0) return <p className="muted">{isCut ? text.activityCut : text.noActivity}</p>
   return (
+    <>
     <ul>
       {events.map((event) => (
         <li key={event.id}>
@@ -113,5 +115,7 @@ function EventList({ events, fmt }: { events: ReturnType<typeof eventsOf>; fmt: 
         </li>
       ))}
     </ul>
+    {isCut ? <p className="muted">{text.activityCut}</p> : null}
+    </>
   )
 }

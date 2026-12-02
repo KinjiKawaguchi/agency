@@ -17,7 +17,7 @@ const PICKS = ['highest', 'high', 'medium', 'low', 'deferred'] as const
 export function PriorityRow({ org, team, ticket }: { org: string; team: string; ticket: ShownTicket }) {
   const { t } = useI18n()
   const text = t.unitTasks
-  const { isAvailable, isSigning, choose } = usePrioritySender({ org, team }, ticket)
+  const { isAvailable, isKnown, isSigning, choose } = usePrioritySender({ org, team }, ticket)
   const word = text.priorities[priorityWord(ticket.effectivePriority)]
   const current = priorityWord(ticket.effectivePriority)
   return (
@@ -38,7 +38,7 @@ export function PriorityRow({ org, team, ticket }: { org: string; team: string; 
       ) : (
         <>
           <PriorityIcon priority={ticket.effectivePriority} /> {word}
-          <span className="muted ut-note">{text.detail.cannotChange}</span>
+          {isKnown ? <span className="muted ut-note">{text.detail.cannotChange}</span> : null}
         </>
       )}
       {sourceOf(ticket) === 'epic' ? <span className="muted ut-note">{text.detail.effectiveFromProject(word)}</span> : null}

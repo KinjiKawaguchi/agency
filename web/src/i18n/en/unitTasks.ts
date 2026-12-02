@@ -42,6 +42,7 @@ export const unitTasks = {
     textOnBoard: 'Its text is on the board (a GitHub issue).',
     activity: 'Activity',
     noActivity: 'Nothing has happened in the last 6 hours.',
+    activityCut: 'The last 6 hours hold more than the node gives at once, so the newest may be missing here.',
     activityUnavailable: 'The activity could not be read.',
     event: {
       itemAdded: (who: string | undefined) => (who === undefined ? 'Added.' : `Added, for ${who}.`),

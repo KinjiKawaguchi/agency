@@ -26,12 +26,15 @@ export function eventsOfProject(events: readonly ActivityEvent[], ref: string): 
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
 
-/** What happened in a team in the last `EVENTS_HOURS` hours, read once for the team (the details of its tasks share it). */
+/** What happened in a team in the last `EVENTS_HOURS` hours, read once for the team (the details of its tasks share it), and whether the node cut the answer (it gives the oldest first, up to a limit, so the newest may be missing). */
 export function useTeamEvents(org: string, team: string) {
   const api = useApi()
   return useQuery({
     queryKey: ['task-events', org, team],
-    queryFn: async ({ signal }) => (await api.activity(org, team, new Date(Date.now() - EVENTS_HOURS * 3_600_000).toISOString(), signal)).events,
+    queryFn: async ({ signal }) => {
+      const answer = await api.activity(org, team, new Date(Date.now() - EVENTS_HOURS * 3_600_000).toISOString(), signal)
+      return { events: answer.events, isCut: answer.truncated }
+    },
     staleTime: 30_000,
   })
 }

@@ -25,7 +25,7 @@ export function failureOfSigning(t: ReturnType<typeof useI18n>['t'], failure: un
  * nothing is offered for a ticket whose runtime did not say it can write one, and no target is made up. The pick is signed by this device and kept like any
  * decision (the sending tray); the ticket shows the new value when the node's answer says it, never before.
  */
-export function usePrioritySender(scope: TicketScope, ticket: ShownTicket): { isAvailable: boolean; isSigning: boolean; choose: (choice: PriorityChoice, label: string) => Promise<void> } {
+export function usePrioritySender(scope: TicketScope, ticket: ShownTicket): { isAvailable: boolean; isKnown: boolean; isSigning: boolean; choose: (choice: PriorityChoice, label: string) => Promise<void> } {
   const { t } = useI18n()
   const api = useApi()
   const about = useQuery(aboutQuery(api))
@@ -35,6 +35,8 @@ export function usePrioritySender(scope: TicketScope, ticket: ShownTicket): { is
   const [isSigning, setIsSigning] = useState(false)
   const target = ticket.prioritizeWith
   const isAvailable = target !== undefined && about.data?.capabilities.includes('prioritize') === true
+  // Whether it is known that the priority cannot be set from here: a task the board gave no place for never can be, and for any other it is the node's answer about its capabilities that says; until that has come (or when it cannot be read) nothing is known.
+  const isKnown = target === undefined || about.data !== undefined
   const choose = async (choice: PriorityChoice, label: string): Promise<void> => {
     if (target === undefined) return
     setIsSigning(true)
@@ -63,5 +65,5 @@ export function usePrioritySender(scope: TicketScope, ticket: ShownTicket): { is
       setIsSigning(false)
     }
   }
-  return { isAvailable, isSigning, choose }
+  return { isAvailable, isKnown, isSigning, choose }
 }

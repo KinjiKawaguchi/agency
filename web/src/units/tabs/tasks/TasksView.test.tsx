@@ -1,5 +1,5 @@
 import sample from '../../../../../testdata/client/tickets.json' with { type: 'json' }
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ActivityEvent } from '../../../api/activityApi'
 import { createApiClient } from '../../../api/client'
@@ -18,20 +18,23 @@ const answer = readTickets(sample)
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 /** The tab's view on a node that answers the team's activity with `events` (or fails to), and takes priorities when `options` says so. */
-function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer, locale: 'en' | 'ja' = 'en', events: readonly ActivityEvent[] | 'fails' = [], options: Parameters<typeof createTestNode>[0] = {}) {
+function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer, locale: 'en' | 'ja' = 'en', events: readonly ActivityEvent[] | 'fails' = [], options: Parameters<typeof createTestNode>[0] = {}, node: { aboutIs?: 'never' | 'fails'; isCut?: boolean } = {}) {
   window.localStorage.clear()
-  const node = createTestNode({ moreOrgs: false, ...options })
-  const client = createApiClient(async (request) =>
-    new URL(request.url).pathname.endsWith('/activity') ? (events === 'fails' ? json({ error: 'The activity could not be read.' }, 503) : json({ org: 'acme', team: 'app', generatedAt: new Date().toISOString(), truncated: false, events })) : node.handle(request),
+  const test = createTestNode({ moreOrgs: false, ...options })
+  const client = createApiClient(async (request) => {
+    const path = new URL(request.url).pathname
+    if (path === '/api/about' && node.aboutIs === 'never') return new Promise<Response>(() => undefined)
+    if (path === '/api/about' && node.aboutIs === 'fails') return json({ error: 'The node is down.' }, 503)
+    if (path.endsWith('/activity')) return events === 'fails' ? json({ error: 'The activity could not be read.' }, 503) : json({ org: 'acme', team: 'app', generatedAt: new Date().toISOString(), truncated: node.isCut === true, events })
+    return test.handle(request)
+  })
+  const view = (answerNow: OrgTicketsAnswer) => (
+    <TabProviders client={client} locale={locale}>
+      <TasksView chart={chart} unit={unitId} answer={answerNow} />
+    </TabProviders>
   )
-  return {
-    node,
-    ...render(
-      <TabProviders client={client} locale={locale}>
-        <TasksView chart={chart} unit={unitId} answer={given} />
-      </TabProviders>,
-    ),
-  }
+  const rendered = render(view(given))
+  return { node: test, ...rendered, again: (answerNow: OrgTicketsAnswer) => rendered.rerender(view(answerNow)) }
 }
 
 const oneTeam = chartOf(unit('top'), unit('app', 'top', true))
@@ -531,5 +534,107 @@ describe('the priority of a task in its detail', () => {
     const choice = await priority('性質').findByRole('combobox', { name: '優先度' })
     expect(within(choice).getAllByRole('option').map((option) => option.textContent)).toEqual(['最優先', '高', '中', '低', '後回し'])
     expect(screen.getByText('いま効いているのは、プロジェクトの「高」')).toBeInTheDocument()
+  })
+})
+
+describe('what the node has not said yet', () => {
+  const properties = () => within(screen.getByRole('complementary', { name: 'Properties' }))
+
+  it('does not say that the priority cannot be changed while the node has not said what it takes, or when it cannot be read', async () => {
+    const user = userEvent.setup()
+    for (const aboutIs of ['never', 'fails'] as const) {
+      show(oneTeam, 'top', answer, 'en', [], { prioritize: true }, { aboutIs })
+      await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+      await properties().findByText('High')
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      expect(screen.queryByText('(This board cannot change it from here.)')).not.toBeInTheDocument()
+      expect(properties().queryByRole('combobox', { name: 'Priority' })).not.toBeInTheDocument()
+      cleanup()
+    }
+  })
+
+  it('says it where the board gave the task no place for a priority, whatever the node says', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { prioritize: true })
+    await user.click(rowsOf(section('Tasks that are backlog'))[0] as HTMLElement)
+    expect(await screen.findByText('(This board cannot change it from here.)')).toBeInTheDocument()
+  })
+
+  it('does not take a cut answer of the activity for nothing having happened', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], {}, { isCut: true })
+    await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+    expect(await screen.findByText('The last 6 hours hold more than the node gives at once, so the newest may be missing here.')).toBeInTheDocument()
+    expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
+  })
+
+  it('says a cut answer beside the events it did give', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', EVENTS, {}, { isCut: true })
+    await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+    expect(await screen.findByText(/asked for a passkey|Opened a pull request|opened/i)).toBeInTheDocument()
+    expect(screen.getByText('The last 6 hours hold more than the node gives at once, so the newest may be missing here.')).toBeInTheDocument()
+  })
+
+  it('says nothing has happened only for an answer that is whole', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [])
+    await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+    expect(await screen.findByText('Nothing has happened in the last 6 hours.')).toBeInTheDocument()
+    expect(screen.queryByText(/hold more than the node gives/)).not.toBeInTheDocument()
+  })
+
+  it('is back at the list when the task that is open is no longer in the answer, with the team that is missing named', async () => {
+    const user = userEvent.setup()
+    const view = show(oneTeam, 'top')
+    await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+    expect(await screen.findByRole('complementary', { name: 'Properties' })).toBeInTheDocument()
+    view.again({ ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer' }] })
+    expect(await screen.findByText('Unit app: the team’s node did not answer')).toBeVisible()
+    expect(screen.queryByRole('complementary', { name: 'Properties' })).not.toBeInTheDocument()
+  })
+
+  it('does not say that the project’s priority counts for a task that has one of its own', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { prioritize: true })
+    await user.click(rowsOf(section('Tasks that are backlog'))[1] as HTMLElement)
+    expect(await screen.findByRole('combobox', { name: 'Priority' })).toHaveValue('deferred')
+    expect(screen.queryByText(/What counts now is the project/)).not.toBeInTheDocument()
+  })
+
+  it('draws no team line on a card of a board of one team', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top')
+    await user.click(screen.getByRole('button', { name: 'Board' }))
+    expect(within(board()).queryByText('Unit app')).not.toBeInTheDocument()
+  })
+})
+
+describe('the priority of a project in its detail', () => {
+  const openProject = async (options: Parameters<typeof createTestNode>[0], node: { aboutIs?: 'never' | 'fails' } = {}) => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], options, node)
+    await user.click(screen.getByRole('button', { name: 'Projects 1' }))
+    await user.click(screen.getByRole('button', { name: /Sign in with a passkey/ }))
+    return within(await screen.findByRole('complementary', { name: 'Properties' }))
+  }
+
+  it('is a choice where the board gave the project a target and the node takes priorities', async () => {
+    const properties = await openProject({ prioritize: true })
+    expect(await properties.findByRole('combobox', { name: 'Priority' })).toHaveValue('high')
+  })
+
+  it('is the icon, the word and the sentence that it cannot be changed from here, once the node has said it does not take priorities', async () => {
+    const properties = await openProject({})
+    expect(await properties.findByText('(This board cannot change it from here.)')).toBeInTheDocument()
+    expect(properties.getByText('High')).toBeInTheDocument()
+    expect(properties.queryByRole('combobox', { name: 'Priority' })).not.toBeInTheDocument()
+  })
+
+  it('says nothing of it while the node has not answered what it takes', async () => {
+    const properties = await openProject({ prioritize: true }, { aboutIs: 'never' })
+    await properties.findByText('High')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(screen.queryByText('(This board cannot change it from here.)')).not.toBeInTheDocument()
   })
 })
