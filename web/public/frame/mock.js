@@ -44,13 +44,22 @@
     return '<!doctype html>' + doc.documentElement.outerHTML
   }
 
+  // How many times a mock is cleaned at most (the same number in every client): the first cleaning and two more.
+  var PASSES = 3
+
   /**
    * The cleaned mock, when cleaning it again changes nothing: parsing, serializing and parsing again (as the nested frame does) can build markup the first pass did not see, at the edges of the
-   * SVG, MathML and noscript namespaces, so what is drawn is only what is the same after one more pass. Nothing when it is not.
+   * SVG, MathML and noscript namespaces, so what is drawn is only what is the same after one more pass. At most `PASSES` cleanings are made; a page that is still being changed by the last one
+   * does not settle, and nothing is returned for it: its words are drawn and not the page.
    */
-  function stable(html) {
-    var once = cleaned(html)
-    return cleaned(once) === once ? once : undefined
+  function settled(html) {
+    var current = cleaned(html)
+    for (var pass = 1; pass < PASSES; pass += 1) {
+      var next = cleaned(current)
+      if (next === current) return current
+      current = next
+    }
+    return undefined
   }
 
   /** The words of the mock instead of it, as plain text. */
@@ -71,7 +80,7 @@
     if (page === null || typeof page !== 'object' || typeof page.html !== 'string' || typeof page.fallback !== 'string') return
     var drawing
     try {
-      drawing = stable(page.html)
+      drawing = settled(page.html)
     } catch (error) {
       return fallBack(page.fallback, null)
     }

@@ -145,25 +145,65 @@ describe('the relay page of the mock frame', () => {
     expect(doc.getElementById('s')?.textContent).toBe('s')
   })
 
-  it('draws only what is the same after one more cleaning, and the words when it is not', () => {
-    // A parser whose second reading of the cleaned mock differs (as a reparse at the edge of a namespace can): the first reading is real, the later ones add an element.
+  /** A parser that reads the mock as the browser does for the first `settlesAfter` readings, and from then on gives each reading one more element, so that the text keeps changing. */
+  function parserThatChangesFrom(settlesAfter: number): { parser: typeof DOMParser; readings: () => number } {
     let readings = 0
-    class Unstable extends DOMParser {
+    class Changing extends DOMParser {
       override parseFromString(text: string, type: DOMParserSupportedType): Document {
         const doc = super.parseFromString(text, type)
         readings += 1
-        if (readings > 1) doc.body.append(doc.createElement('p'))
+        if (readings > settlesAfter) doc.body.append(doc.createElement('p'))
         return doc
       }
     }
-    const page = run(Unstable)
+    return { parser: Changing, readings: () => readings }
+  }
+
+  it('draws only what is the same after one more cleaning, and the words for a page that never settles, after at most three cleanings', () => {
+    // Every reading after the first adds an element, so no cleaning is ever the same as the one before it.
+    const { parser, readings } = parserThatChangesFrom(1)
+    const page = run(parser)
     page.deliver(mock('<p>x</p>', 'In words.'))
     expect(page.frame()).toBeNull()
     expect(document.querySelector('p')?.textContent).toBe('In words.')
-    // A stable mock is drawn, and the reading is of the first cleaning and of the one that checks it.
-    const stable = run()
+    expect(readings()).toBe(3)
+    // A stable mock is drawn, after two cleanings: the first and the one that shows nothing changes.
+    const quiet = parserThatChangesFrom(Number.POSITIVE_INFINITY)
+    const stable = run(quiet.parser)
     stable.deliver(mock('<p>x</p>'))
     expect(stable.frame()).not.toBeNull()
+    expect(quiet.readings()).toBe(2)
+  })
+
+  it('draws a page that settles on the third cleaning, and not one that settles on the fourth', () => {
+    // The first reading is of the author's page; the next two still change it; the third reading matches the second, so three cleanings are enough.
+    const third = parserThatChangesFrom(0)
+    class SettlesThird extends third.parser {
+      override parseFromString(text: string, type: DOMParserSupportedType): Document {
+        const doc = DOMParser.prototype.parseFromString.call(this, text, type) as Document
+        count += 1
+        if (count === 2) doc.body.append(doc.createElement('p'))
+        return doc
+      }
+    }
+    let count = 0
+    const page = run(SettlesThird)
+    page.deliver(mock('<p>x</p>'))
+    expect(page.frame()).not.toBeNull()
+    expect(count).toBe(3)
+    count = 0
+    class SettlesFourth extends third.parser {
+      override parseFromString(text: string, type: DOMParserSupportedType): Document {
+        const doc = DOMParser.prototype.parseFromString.call(this, text, type) as Document
+        count += 1
+        if (count === 2 || count === 3) doc.body.append(doc.createElement('p'))
+        return doc
+      }
+    }
+    const late = run(SettlesFourth)
+    late.deliver(mock('<p>x</p>', 'In words.'))
+    expect(late.frame()).toBeNull()
+    expect(count).toBe(3)
   })
 
   it('keeps the author’s styles and a data: image, which are what a mock is made of', () => {
