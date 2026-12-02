@@ -54,16 +54,12 @@
   border-top: none;
 }
 
-.settings-row[aria-current='true'] {
-  border-radius: var(--radius-control);
-  background: var(--accent-soft);
-}
-
 .settings-row:hover {
   background: var(--hover);
 }
 
-.settings-row[aria-current='true']:hover {
+.settings-row[aria-current='true'] {
+  border-radius: var(--radius-control);
   background: var(--accent-soft);
 }
 
