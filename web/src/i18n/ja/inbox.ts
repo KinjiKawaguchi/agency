@@ -127,7 +127,7 @@ export const inbox: Messages['desk']['inbox'] = {
     ifNobodyDecides: '決めないと',
     terms: '言葉',
     caution: (author) => `${author} の注意`,
-    mock: 'モック',
+    mock: (author) => `${author} のモック`,
     mockDrawing: 'モックを表示しています…',
     mockNotDrawn: 'ここではモックを表示できませんでした。内容は次のとおりです。',
     source: '出典',
