@@ -163,5 +163,19 @@ struct UnitsPageCaptureTests {
             #expect(isDrawn(none, x: 360...700, y: 10...120), "the words that ask for a unit are drawn (\(scheme))")
         }
     }
+
+    @Test("the state tab lists the agents under the unit, with the states the teams gave and with the words that say none was read")
+    func stateTab() async {
+        let with = await store(people, states: true)
+        let without = await store(people, states: false)
+        for scheme in [ColorScheme.light, .dark] {
+            let beside = capture("units-state-tab", page(with, selected: "product"), scheme: scheme, width: 760, height: 640)
+            #expect(isDrawn(beside, x: 380...740, y: 170...300), "the agents of the unit are listed beside the tree (\(scheme))")
+            let pushed = capture("units-state-tab-pushed", page(with, selected: "product", inStack: true), scheme: scheme, width: 390, height: 640)
+            #expect(isDrawn(pushed, x: 10...380, y: 170...300), "the agents are listed on a phone (\(scheme))")
+            let unread = capture("units-state-tab-unread", page(without, selected: "product"), scheme: scheme, width: 760, height: 640)
+            #expect(isDrawn(unread, x: 380...740, y: 170...300), "an agent no team named says its state cannot be read (\(scheme))")
+        }
+    }
 }
 #endif

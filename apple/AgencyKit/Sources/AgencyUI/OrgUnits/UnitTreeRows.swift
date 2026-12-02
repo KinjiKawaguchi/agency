@@ -3,17 +3,6 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-extension UnitMember.State {
-    /// The mark that tells it: working a filled dot, idle a ring, away a dashed ring.
-    var mark: StateMarkName {
-        switch self {
-        case .working: .working
-        case .idle: .idle
-        case .away: .away
-        }
-    }
-}
-
 /// A person or an agent under a unit: their icon with the state dot the team's view gives them (none when it did not give one, and never idle in its place), their name,
 /// 「責任者」 when they head the place and 「兼務」 when they are drawn here only because they head it, and, for an agent the node says may be written to, the talk bubble.
 struct UnitMemberRow: View {
