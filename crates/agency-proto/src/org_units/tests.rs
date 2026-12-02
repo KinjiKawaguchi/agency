@@ -588,3 +588,12 @@ fn a_node_needs_unit_budgets_only_for_a_definition_that_has_one() {
     let used = Capability::used_by(&org);
     assert!(used.contains(&Capability::UnitBudgets) && used.contains(&Capability::UnitShape));
 }
+
+#[test]
+fn a_unit_with_no_budget_serves_no_key_for_it_and_never_a_null() {
+    let unit = OrgUnit::new(id("dev"), "Development");
+    let none = serde_json::to_value(&unit).unwrap();
+    assert!(none.get("weeklyBudgetUsd").is_none(), "{none}");
+    let some = serde_json::to_value(unit.with_weekly_budget_usd(Some(500))).unwrap();
+    assert_eq!(some["weeklyBudgetUsd"], 500);
+}
