@@ -1,3 +1,4 @@
+import { unitBudgetEditor } from './unitBudgetEditor'
 import { unitBudget } from './unitBudget'
 // The Japanese catalog: the same `Messages` as the English one, one module per area.
 import type { Messages } from '../en'
@@ -32,6 +33,7 @@ import { icons } from './icons'
 
 export const ja: Messages = {
   unitBudget,
+  unitBudgetEditor,
   icons,
   app,
   nav,

@@ -1,3 +1,4 @@
+import { unitBudgetEditor } from './unitBudgetEditor'
 import { unitBudget } from './unitBudget'
 // Every user-visible string lives in this catalog, one module per area of the app. Other locales implement the same `Messages` type,
 // so a missing or mistyped key is a compile error.
@@ -35,6 +36,7 @@ export type { Around } from './around'
 
 export const en = {
   unitBudget,
+  unitBudgetEditor,
   icons,
   app,
   nav,

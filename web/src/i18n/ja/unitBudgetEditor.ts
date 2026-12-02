@@ -1,0 +1,22 @@
+import type { Messages } from '../en'
+export const unitBudgetEditor: Messages['unitBudgetEditor'] = {
+  setBudget: '予算を決める',
+  editBudget: '編集',
+  budgetSheetTitle: unit => `${unit}の週次予算`,
+  budgetInput: '1 週間の予算（米ドル、整数）',
+  budgetInvalid: '0 以上の整数（米ドル）で入れてください。',
+  budgetRoot: 'いちばん上の単位です。',
+  budgetParentUnset: parent => `上の単位（${parent}）の予算は、まだ決まっていません。`,
+  budgetParent: (parent, cap, others) => `上の単位（${parent}）の予算は ${cap}、ほかの単位に ${others} 配っています。`,
+  budgetDraftOver: (total, cap) => `この値だと、配った合計が ${total} になり、上の単位の予算 ${cap} を超えます。変更は依頼できます。`,
+  requestBudgetChange: '変更を依頼する',
+  cancelBudgetChange: 'やめる',
+  removeBudget: '予算を外す',
+  waitingSignature: '署名を待っています',
+  budgetSetting: amount => `週次予算を ${amount} にする変更が、組織の鍵の署名を待っています。`,
+  budgetRemoving: '週次予算を外す変更が、組織の鍵の署名を待っています。',
+  budgetStays: amount => `署名されるまで、今の ${amount} のままです。`,
+  budgetStaysUnset: '署名されるまで、この単位の週次予算は決まっていません。',
+  budgetInInbox: 'インボックスの「署名が必要」に出ています。',
+  budgetRefused: reason => `ノードが受け付けませんでした: ${reason}`,
+}

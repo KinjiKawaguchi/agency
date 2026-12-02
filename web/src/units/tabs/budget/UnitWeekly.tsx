@@ -4,11 +4,13 @@ import type { TabProps } from '..'
 import { useApi } from '../../../api/context'
 import { MalformedAnswer } from '../../../api/malformedAnswer'
 import { useI18n } from '../../../i18n'
+import { BudgetActions } from './BudgetActions'
 import { Gauge } from '../../../shared/Gauge'
 import { unitBudgetsQuery } from './unitBudgets'
 
 /** The unit frame and its state are distinct from the sum of team plans. */
-export function UnitWeekly({ org, unit }: TabProps) {
+export function UnitWeekly(props: TabProps) {
+  const { org, unit } = props
   const { data } = useSuspenseQuery(unitBudgetsQuery(useApi(), org))
   const { t, fmt } = useI18n()
   if (data.status === 'none') return null
@@ -19,7 +21,7 @@ export function UnitWeekly({ org, unit }: TabProps) {
   const cap = row.capUsd === undefined ? undefined : money(row.capUsd)
   const difference = row.capUsd === undefined ? undefined : row.spentUsd - row.capUsd
   const excess = difference !== undefined && difference > 0 && money(difference) !== '$0' ? money(difference) : undefined
-  return <section className="budget-section"><h3>{t.unitBudget.weekly}</h3>
+  return <section className="budget-section"><div className="budget-heading"><h3>{t.unitBudget.weekly}</h3><BudgetActions {...props} budgets={data.data} /></div>
     <p className="muted">{t.unitBudget.since(fmt.shortDate(data.data.weekStart))}</p>
     {cap === undefined ? <p className="muted">{t.unitBudget.noBudget}</p> : null}
     {row.partial === true ? <p>{t.unitBudget.partial}</p> : null}

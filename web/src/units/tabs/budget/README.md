@@ -32,8 +32,6 @@ marked incomplete and never has an exact remaining amount. The node's `over`
 notice remains at the cap; the excess line appears only for a positive unrounded
 difference that the money formatter can display as nonzero. Unit amounts keep
 fractional dollars, so $100.4 against $100 shows an excess of $0.4.
-Set/edit actions follow the held, root-signed change API (#1679) in a later slice;
-this read-only component never creates or signs a budget change.
 
 Subscriptions come from the owner-only progress answer's funding overview. Only
 nodes running teams in this subtree are shown. Thresholds belong only to the home
@@ -69,3 +67,20 @@ Allocation captures of the four states at phone and wide widths, in light and
 dark themes, are attached to PR #1689.
 
 The budget tab has a named 25,000-byte gzip load limit, including its static lazy dependencies. The allocation view and shared readers need up to 24.2 kB in measured builds; the limit leaves a small margin for build variation. This limit applies only to this tab; the first-script and default chunk budgets stay unchanged.
+
+
+The owner on the org's root node can ask to set, edit or remove a unit's budget
+when the node advertises `unitBudgetChanges`. The editor and its words load only
+for that reader; the sheet and write reader load when opened. The sheet validates
+whole nonnegative dollars, shows the parent's current budget and the other
+children's allocation, and permits an over-allocation. A refusal stays in the
+sheet with the entered value. A 403 or 404 disables further submission there.
+The writes use the shared transport's sign-in and write token, with no automatic
+mutation retry. The response reader checks the org, unit, version and held handle.
+
+A held answer changes no displayed budget: the card names the requested change
+and current value, and reads `me.rootChanges` for completion (including after
+reopening the page). These budget kinds appear in the inbox's Needs a signature
+group using the node's description. When the held change leaves the list, or the
+key signs at once, the budget and chart are read again. No notice claims a change
+was made before the node answers it.
