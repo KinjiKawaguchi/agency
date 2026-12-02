@@ -105,7 +105,7 @@ export function OrgChartViewer({ resetKey, fileName, extra, children }: Props) {
           <button type="button" className="btn small" disabled={isBusy} title={t.org.view.svgHint} onClick={() => void save('svg')}>SVG</button>
         </div>
       </div>
-      <div ref={frame} className="oc-frame oc-wide">
+      <div ref={frame} className="oc-frame oc-wide pane-scroll">
         <div className="oc-fit" style={isScaled ? { width: natural.width * scale, height: natural.height * scale } : undefined}>
           <div ref={chart} className="oc-scaled" style={isScaled ? { transform: `scale(${scale})` } : undefined}>
             {children}
