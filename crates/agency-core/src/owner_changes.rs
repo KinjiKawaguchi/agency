@@ -251,4 +251,25 @@ mod quoted_tests {
             "a kind it does not know is refused, never taken as another"
         );
     }
+
+    /// A project's name to take out may be any text an aim has: the desk shows it printable, as the prompt does.
+    #[test]
+    fn the_desk_shows_a_projects_name_printable() {
+        use crate::pending_root::{PendingRootChange, RootChange};
+        let id = |raw: &str| agency_proto::Id::parse(raw).unwrap();
+        let held = PendingRootChange {
+            id: "h1".into(),
+            org: id("acme"),
+            received_at: "2026-12-02T10:00:00Z".into(),
+            order: 1,
+            change: RootChange::Owner(super::OwnerChange::ClearAim {
+                by: id("alice"),
+                team: id("app"),
+                epic: "app\u{202e}#10\nnext".into(),
+                kpi: id("activation"),
+            }),
+            signed_version: None,
+        };
+        assert_eq!(held.as_ref_for_desk().epic.as_deref(), Some("app?#10?next"));
+    }
 }
