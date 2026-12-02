@@ -104,11 +104,22 @@ jobs:
         run: |
           branches="$(printf '%s' "$PULL_REQUESTS" | jq -r '.[].headBranchName')"
           [ -n "$branches" ] || { echo "no release pull request in $PULL_REQUESTS" >&2; exit 1; }
+          # Every branch is tried, and the job fails at the end if any could not be: one failing dispatch does not leave the others without checks.
+          failed=0
           for branch in $branches; do
-            printf '%s' "$branch" | grep -qE '^release-please--branches--main(--components--[a-z]+)?$' || { echo "$branch is not the branch of a release pull request" >&2; exit 1; }
-            gh workflow run ci.yml --ref "$branch"
-            echo "ci.yml is running on $branch"
+            if ! printf '%s' "$branch" | grep -qE '^release-please--branches--main(--components--[a-z]+)?$'; then
+              echo "$branch is not the branch of a release pull request" >&2
+              failed=1
+              continue
+            fi
+            if gh workflow run ci.yml --ref "$branch"; then
+              echo "ci.yml is running on $branch"
+            else
+              echo "ci.yml could not be run on $branch" >&2
+              failed=1
+            fi
           done
+          exit "$failed"
 
   # A tag made with the workflow's own token starts no other workflow, so the builds are called from here.
   builds:

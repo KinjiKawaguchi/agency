@@ -149,9 +149,14 @@ require "ci.yml does not listen to workflow_dispatch, so the release pull reques
 require "the 'checks' job of release-please.yml does not run ci.yml on the release branches (gh workflow run ci.yml --ref): a release pull request would show no checks." "$checks_job" "gh workflow run ci.yml --ref"
 require "the 'checks' job of release-please.yml does not wait for 'cargo-lock': the checks would run on a head that the lock file's commit then replaces." "$checks_job" "needs: [release-please, cargo-lock]"
 require "the 'checks' job of release-please.yml has no actions: write, which starting a workflow needs." "$checks_job" "actions: write"
-lacks "the 'checks' job of release-please.yml holds more than actions: write (contents, pull-requests or id-token): it only starts a workflow." "$checks_job" "contents:"
-lacks "the 'checks' job of release-please.yml holds more than actions: write (contents, pull-requests or id-token): it only starts a workflow." "$checks_job" "pull-requests:"
-lacks "the 'checks' job of release-please.yml holds more than actions: write (contents, pull-requests or id-token): it only starts a workflow." "$checks_job" "id-token:"
+# The job's permissions are exactly actions: write (the lines of its permissions block, comments and blank lines aside), not a list of what is refused.
+checks_permissions="$(printf '%s\n' "$checks_job" | awk '/^    permissions:/ { inside = 1; next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d')"
+if [ "$checks_permissions" != "actions: write" ]; then
+  echo "the 'checks' job of release-please.yml has permissions other than exactly 'actions: write' (found: $(printf '%s' "$checks_permissions" | tr '\n' ';')): it only starts a workflow." >&2
+  failures=$((failures + 1))
+fi
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not check the branch name against the release branches' pattern before it dispatches." "$checks_job" "grep -qE '^release-please--branches--main(--components--[a-z]+)?\$'"
 lacks "the 'checks' job of release-please.yml checks out the repository: it has no need of it, and holds a write token." "$checks_job" "actions/checkout"
 # The desktop release: the packages are started after a real install before the checksums are signed, from the commit that
 # resolve-ref.yml named, and nothing goes to a GitHub Release.
