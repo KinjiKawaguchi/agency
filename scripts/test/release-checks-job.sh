@@ -24,7 +24,7 @@ cat > "$work/bin/gh" <<'GH'
 # workflow run ci.yml --ref <branch>: noted; fails for a branch named in FAKE_FAIL.
 [ "$1 $2" = "workflow run" ] || { echo "gh stand-in: unexpected $*" >&2; exit 64; }
 echo "$*" >> "$FAKE_LOG"
-case " ${FAKE_FAIL:-} " in *" $5 "*) echo "gh: HTTP 500" >&2; exit 1 ;; esac
+case " ${FAKE_FAIL:-} " in *" ${5#refs/heads/} "*) echo "gh: HTTP 500" >&2; exit 1 ;; esac
 GH
 chmod +x "$work/bin/gh"
 
@@ -40,17 +40,17 @@ desktop="release-please--branches--main--components--desktop"
 
 run "[{\"headBranchName\":\"$node\"},{\"headBranchName\":\"$desktop\"}]"
 [ "$status" -eq 0 ] || fail "two release branches: wanted success, got $status: $output"
-[ "$(cat "$work/log")" = "workflow run ci.yml --ref $node
-workflow run ci.yml --ref $desktop" ] || fail "each release branch gets a dispatch of ci.yml: $(cat "$work/log")"
+[ "$(cat "$work/log")" = "workflow run ci.yml --ref refs/heads/$node
+workflow run ci.yml --ref refs/heads/$desktop" ] || fail "each release branch gets a dispatch of ci.yml: $(cat "$work/log")"
 run "[{\"headBranchName\":\"release-please--branches--main\"}]"
 [ "$status" -eq 0 ] && [ -n "$(cat "$work/log")" ] || fail "the branch of a single-package release is a release branch: $status $output"
 run "[{\"headBranchName\":\"$node\"},{\"headBranchName\":\"$desktop\"}]" "FAKE_FAIL=$node"
 [ "$status" -ne 0 ] || fail "a dispatch that fails must fail the job"
-case "$(cat "$work/log")" in *"--ref $desktop"*) ;; *) fail "a failing dispatch keeps the next branch from being tried: $(cat "$work/log")" ;; esac
+case "$(cat "$work/log")" in *"--ref refs/heads/$desktop"*) ;; *) fail "a failing dispatch keeps the next branch from being tried: $(cat "$work/log")" ;; esac
 run "[{\"headBranchName\":\"main\"},{\"headBranchName\":\"$node\"}]"
 [ "$status" -ne 0 ] || fail "a branch that is not a release branch must fail the job"
-case "$(cat "$work/log")" in *"--ref main"*) fail "ci.yml was run on a branch that is not a release branch" ;; esac
-case "$(cat "$work/log")" in *"--ref $node"*) ;; *) fail "a bad branch keeps the release branch after it from being tried" ;; esac
+case "$(cat "$work/log")" in *"--ref refs/heads/main"*) fail "ci.yml was run on a branch that is not a release branch" ;; esac
+case "$(cat "$work/log")" in *"--ref refs/heads/$node"*) ;; *) fail "a bad branch keeps the release branch after it from being tried" ;; esac
 for bad in "release-please--branches--main--components--Agency" "release-please--branches--main--components--a;b" "x-release-please--branches--main" "release-please--branches--main--components--"; do
   run "[{\"headBranchName\":\"$bad\"}]"
   { [ "$status" -ne 0 ] && [ -z "$(cat "$work/log")" ]; } || fail "'$bad' is taken for a release branch: $status $(cat "$work/log")"
