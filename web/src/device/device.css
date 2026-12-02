@@ -1,14 +1,17 @@
 .device-card {
   max-width: 640px;
   margin-top: 20px;
-  padding: 18px 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
+  padding: 18px 0 0;
+  border-top: 1px solid var(--border);
 }
 
 .device-card .sub-head {
   margin-top: 0;
+}
+
+.settings-detail > .device-card:first-of-type {
+  padding-top: 0;
+  border-top: none;
 }
 
 .device-lead {
@@ -83,9 +86,7 @@
 
 .device-request {
   padding: 4px 14px 14px;
-  border: 1px solid var(--hold);
-  border-radius: var(--radius);
-  background: var(--raised);
+  border-left: 3px solid var(--hold);
 }
 
 .device-request-head {
@@ -110,7 +111,7 @@
 
 .device-here {
   padding: 0 8px;
-  border-radius: var(--radius);
+  border-radius: 3px;
   background: var(--ok-soft);
   color: var(--ok);
   font-size: 11.5px;
@@ -246,9 +247,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--hold);
-  border-radius: var(--radius);
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--hold);
   max-width: 60ch;
 }
 
@@ -260,6 +260,40 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* The confirmation preference is the settings screen's one switch: a square knob, not a pill. */
+.device-card .inbox-skip input[role='switch'] {
+  appearance: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 2px 0 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--raised);
+  transition: background-color 120ms ease;
+}
+
+.device-card .inbox-skip input[role='switch']::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--panel);
+  transition: transform 120ms ease;
+}
+
+.device-card .inbox-skip input[role='switch']:checked {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+
+.device-card .inbox-skip input[role='switch']:checked::after {
+  transform: translateX(14px);
 }
 
 .destination-list {
