@@ -6,6 +6,7 @@ pub mod about;
 pub mod activity;
 pub mod agent_messages;
 pub mod agent_tools;
+pub mod aims;
 pub mod app_floor;
 pub mod applied_decisions;
 pub mod audit;
