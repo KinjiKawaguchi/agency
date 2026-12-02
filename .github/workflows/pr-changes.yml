@@ -12,10 +12,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  report:
+  pr-changes:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Report-only rollout: even an analysis or runner failure must not block the train.
+    # The report check is advisory in the ruleset and merge daemon; findings remain visible.
     continue-on-error: true
     steps:
       - continue-on-error: true
@@ -28,8 +28,14 @@ jobs:
         run: python3 -m unittest discover -s scripts/test -p 'test_pr_changes.py'
       - name: Report recent reversals and unlabelled areas
         if: always()
-        continue-on-error: true
-        run: >-
-          python3 scripts/ci/pr_changes.py
-          --event "$GITHUB_EVENT_PATH"
-          --summary "$GITHUB_STEP_SUMMARY"
+        run: |
+          status=0
+          python3 scripts/ci/pr_changes.py \
+            --event "$GITHUB_EVENT_PATH" \
+            --summary "$GITHUB_STEP_SUMMARY" || status=$?
+          if [ "$status" -eq 1 ]; then
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::warning::PR change analysis could not finish; this is not a reversal finding."
+          fi

@@ -2,8 +2,10 @@
 
 `pr-changes.yml` runs for every pull request and for title and label changes. It
 writes a step summary; it does not comment, change labels, or block the train.
-Both the job and its steps tolerate failure during the report-only rollout.
-Do not make it a required check yet. Reviewers assess the findings.
+A reversal makes the `pr-changes` check red in the PR checks list. The job remains
+advisory: it is not a required check, and the merge daemon lists `pr-changes` in
+`ADVISORY_CHECKS`. Keep that name in sync if the job is renamed. Checkout, test
+and tool errors are tolerated; reviewers assess the findings.
 
 The checker uses Python's standard library and Git objects, without checking out
 or executing either compared tree. The workflow itself runs the checkout's
@@ -37,7 +39,9 @@ label produces a scope warning. Unmapped paths also ask for scope review; neithe
 warning makes the checker fail. This cannot infer the intended scope from prose.
 
 The command exits 0 for no unexempted reversal, 1 for a reversal and 2 for an
-incomplete analysis. CI preserves the report even though it tolerates that exit.
+incomplete analysis. The report step propagates exit 1 and tolerates tool-error
+exits, including exit 2, with a warning. The summary keeps the analysis error
+distinct from a successful analysis with no findings.
 
 ## Run and replay
 

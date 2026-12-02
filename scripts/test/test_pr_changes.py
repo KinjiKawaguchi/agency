@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'ci' / 'pr_changes.py'
@@ -150,6 +151,42 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn('FAIL', summary.read_text())
         self.assertIn('web/value.txt', summary.read_text())
+
+    def workflow_report(self, head, base=None):
+        workflow = SCRIPT.parents[2] / '.github/workflows/pr-changes.yml'
+        self.assertIn('jobs:\n  pr-changes:\n', workflow.read_text())
+        step = workflow.read_text().split('      - name: Report recent reversals and unlabelled areas\n')[1]
+        self.assertNotIn('continue-on-error:', step)
+        command = textwrap.dedent(step.split('        run: |\n')[1])
+        script = self.repo / 'scripts/ci/pr_changes.py'
+        script.parent.mkdir(parents=True, exist_ok=True)
+        script.write_bytes(SCRIPT.read_bytes())
+        event, summary = self.repo / 'event.json', self.repo / 'summary.md'
+        event.write_text(json.dumps({'pull_request': {
+            'base': {'sha': base or self.base}, 'head': {'sha': head},
+            'title': 'fix: value', 'labels': [{'name': 'area:web'}]}}))
+        result = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', command],
+                                cwd=self.repo, capture_output=True, env={**os.environ,
+                                'GITHUB_EVENT_PATH': str(event), 'GITHUB_STEP_SUMMARY': str(summary)})
+        return result, summary.read_text()
+
+    def test_workflow_makes_reversal_red(self):
+        result, summary = self.workflow_report(self.commit({'web/value.txt': self.old}))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('FAIL', summary)
+
+    def test_workflow_tolerates_missing_history_without_calling_it_a_pass(self):
+        result, summary = self.workflow_report(self.base, base='a' * 40)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(b'::warning::', result.stdout)
+        self.assertIn('ERROR', summary)
+        self.assertNotIn('PASS', summary)
+
+    def test_workflow_passes_normal_change(self):
+        result, summary = self.workflow_report(self.commit({'web/value.txt': b'third value\n'}))
+        self.assertEqual(result.returncode, 0)
+        self.assertIn('PASS', summary)
+        self.assertNotIn(b'::warning::', result.stdout)
 
     def test_missing_history_reports_error_not_pass(self):
         result = subprocess.run([sys.executable, str(SCRIPT), '--repo', str(self.repo),
