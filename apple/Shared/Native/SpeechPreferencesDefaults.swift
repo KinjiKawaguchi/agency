@@ -1,11 +1,16 @@
 import AgencyModel
 import Foundation
 
-/// What the owner chose about voice, kept in this app's defaults on this device and never sent: the language, and for each language whether recognition by the
-/// platform maker's servers was accepted. No audio and no words are kept here.
+/// What the owner chose about voice, kept in this app's defaults on this device and never sent: whether voice input is on, the language, and for each language
+/// whether recognition by the platform maker's servers was accepted. No audio and no words are kept here.
 struct SpeechPreferencesDefaults: SpeechPreferences {
+    private static let onKey = "agency.voice.on"
     private static let languageKey = "agency.voice.language"
     private static func serversKey(_ language: SpeechLanguage) -> String { "agency.voice.servers.\(language.rawValue)" }
+
+    func isOn() -> Bool { UserDefaults.standard.bool(forKey: Self.onKey) }
+
+    func save(isOn: Bool) { UserDefaults.standard.set(isOn, forKey: Self.onKey) }
 
     func language() -> SpeechLanguage? {
         UserDefaults.standard.string(forKey: Self.languageKey).flatMap(SpeechLanguage.init(rawValue:))
