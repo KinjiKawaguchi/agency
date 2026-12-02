@@ -7,7 +7,7 @@
 .fund {
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--panel);
 }
 
@@ -63,7 +63,7 @@
 .fund-tag {
   margin-left: auto;
   padding: 0 9px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--raised);
   font-size: 12px;
   font-weight: 650;
@@ -88,7 +88,7 @@
   height: 10px;
   margin: 10px 0;
   overflow: hidden;
-  border-radius: 5px;
+  border-radius: var(--radius);
   background: var(--track);
 }
 
@@ -120,19 +120,6 @@
 }
 
 /* ── Token use ── */
-.period {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.btn.small {
-  height: 30px;
-  padding: 0 12px;
-}
-
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -145,7 +132,7 @@
   flex-direction: column;
   padding: 16px 18px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--panel);
 }
 
@@ -159,22 +146,6 @@
   font-size: 26px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.card {
-  margin-bottom: 16px;
-  padding: 18px 20px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
-}
-
-.card.flush {
-  padding: 0;
-}
-
-.card-head {
-  margin-bottom: 8px;
 }
 
 .legend {
@@ -266,7 +237,6 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--panel);
-  box-shadow: var(--shadow);
   font-size: 12.5px;
   transform: translateX(-50%);
   pointer-events: none;

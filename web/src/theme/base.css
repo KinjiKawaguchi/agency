@@ -106,7 +106,7 @@ button {
   padding: 0 6px;
   border: 1px solid var(--border-strong);
   border-bottom-width: 2px;
-  border-radius: 5px;
+  border-radius: 3px;
   background: var(--raised);
   color: var(--ink-2);
   font: 600 11px/1 var(--font);

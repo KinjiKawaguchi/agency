@@ -142,7 +142,7 @@
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--seal);
   color: var(--on-seal);
   font-size: 12px;
@@ -217,7 +217,7 @@
   padding: 0 10px;
   overflow: hidden;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius);
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 650;
@@ -236,7 +236,7 @@
   min-width: 17px;
   height: 17px;
   padding: 0 4px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: var(--seal);
   color: var(--on-seal);
   font-size: 11px;
