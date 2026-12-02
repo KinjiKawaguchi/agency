@@ -111,7 +111,7 @@ test('confirms a second device from the first, by comparing codes', async ({ pag
   }
 })
 
-test('tells the owner on another screen that a device asks to be added, and marks the avatar', async ({ page, request, browser }) => {
+test('tells the owner on another screen that a device asks to be added, and marks the settings entry', async ({ page, request, browser }) => {
   await confirmInTerminal(request, await askToBeAdded(page, 'Laptop'))
   await page.goto('/overview')
   await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
