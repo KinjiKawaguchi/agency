@@ -98,6 +98,9 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      # Playwright installs the browser's system packages with apt, and a fetch that fails once (the archive did not answer) failed the job.
+      - name: Make apt retry a failed fetch
+        run: echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
       - name: Install the headless browser
         working-directory: web
         run: npx playwright install --with-deps chromium-headless-shell
@@ -272,6 +275,9 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - if: steps.web.outputs.present == 'true'
+        name: Make apt retry a failed fetch
+        run: echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
       - if: steps.web.outputs.present == 'true'
         name: Install the headless browser
         working-directory: web
