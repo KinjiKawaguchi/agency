@@ -1,0 +1,254 @@
+//! Changes to the org's definition that the owner's app asks the root's node for (docs/protocol.md, "Pending root
+//! changes"): the same change a command makes on the root's node, held for the owner's `agency root-sign` when the root
+//! key asks for presence, and signed at once when it does not. The request is the owner's: the route that asks has
+//! admitted only the owner, so nothing here reads a device's signature. Each kind says how it changes a definition, how
+//! the presence prompt and the desk name it, and the checks of its own request; holding, signing again and the limit
+//! they share are the same for every kind.
+use crate::error::{Error, ErrorKind, Result};
+use crate::node::Node;
+use crate::pending_root::{hold, must_hold, waiting, RootChange};
+use agency_proto::org::printable;
+use agency_proto::root_change::{waiting_message, PendingRootAnswer, RootAnswer, RootChangeKind};
+use agency_proto::{Id, OrgDefinition};
+use serde::{Deserialize, Serialize};
+
+/// A change the owner's app asked for, as it is held. `by` is the owner who asked. It is kept under the same `kind`
+/// tag as every other held change, so a held change reads back as it was written.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum OwnerChange {
+    /// `team`'s plan aims `epic` at `kpi`, or, with `replaces`, the aim moves from that KPI to `kpi` (docs/protocol.md,
+    /// "An aim, from the owner's client").
+    SetAim {
+        by: Id,
+        team: Id,
+        epic: String,
+        kpi: Id,
+        replaces: Option<Id>,
+    },
+    /// The aim of `epic` at `kpi` is taken out of `team`'s plan.
+    ClearAim {
+        by: Id,
+        team: Id,
+        epic: String,
+        kpi: Id,
+    },
+}
+
+/// What the owner's desk shows of a held owner change beside its words (`RootChangeRef`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct DeskFields {
+    pub team: Option<Id>,
+    pub epic: Option<String>,
+    pub kpi: Option<Id>,
+    pub replaces: Option<Id>,
+}
+
+impl OwnerChange {
+    /// The owner who asked.
+    pub fn by(&self) -> &Id {
+        match self {
+            Self::SetAim { by, .. } | Self::ClearAim { by, .. } => by,
+        }
+    }
+
+    pub(crate) fn kind(&self) -> RootChangeKind {
+        match self {
+            Self::SetAim { .. } => RootChangeKind::SetAim,
+            Self::ClearAim { .. } => RootChangeKind::ClearAim,
+        }
+    }
+
+    /// Makes the change in `body`, with the checks the commands make.
+    pub(crate) fn apply(&self, body: &mut OrgDefinition) -> Result<()> {
+        match self {
+            Self::SetAim {
+                team,
+                epic,
+                kpi,
+                replaces,
+                ..
+            } => crate::kpis::put_aim(body, team, epic, kpi, replaces.as_ref()),
+            Self::ClearAim {
+                team, epic, kpi, ..
+            } => crate::kpis::drop_aim(body, team, epic, kpi).map_err(|error| {
+                // An aim that is not there is a state the change cannot take, as for a repeat.
+                if error.kind == ErrorKind::NotFound && body.team(team).is_some() {
+                    Error::new(ErrorKind::Conflict, error.message)
+                } else {
+                    error
+                }
+            }),
+        }
+    }
+
+    /// Whether the version it makes is checked against the nodes of the org at signing. Taking something out never
+    /// needs a field a node may not read.
+    pub(crate) fn may_need_a_capability(&self) -> bool {
+        match self {
+            Self::SetAim { .. } => true,
+            Self::ClearAim { .. } => false,
+        }
+    }
+
+    /// The words of the change, naming each KPI by its label as `label` gives it. A project and a label are text
+    /// someone wrote, so each is quoted, shown printable, and has its own quote and backslash escaped: it can never end
+    /// the quote and read as another change in a presence prompt (RED-116).
+    pub(crate) fn words(&self, label: impl Fn(&Id) -> String) -> String {
+        match self {
+            Self::SetAim {
+                team,
+                epic,
+                kpi,
+                replaces: None,
+                ..
+            } => format!(
+                "aim project {} of team {team} at {}",
+                quoted(epic),
+                quoted(&label(kpi))
+            ),
+            Self::SetAim {
+                team,
+                epic,
+                kpi,
+                replaces: Some(old),
+                ..
+            } => format!(
+                "change the aim of project {} of team {team} from {} to {}",
+                quoted(epic),
+                quoted(&label(old)),
+                quoted(&label(kpi))
+            ),
+            Self::ClearAim {
+                team, epic, kpi, ..
+            } => format!(
+                "take the aim {} off project {} of team {team}",
+                quoted(&label(kpi)),
+                quoted(epic)
+            ),
+        }
+    }
+
+    pub(crate) fn desk(&self) -> DeskFields {
+        match self {
+            Self::SetAim {
+                team,
+                epic,
+                kpi,
+                replaces,
+                ..
+            } => DeskFields {
+                team: Some(team.clone()),
+                epic: Some(printable(epic)),
+                kpi: Some(kpi.clone()),
+                replaces: replaces.clone(),
+            },
+            Self::ClearAim {
+                team, epic, kpi, ..
+            } => DeskFields {
+                team: Some(team.clone()),
+                epic: Some(printable(epic)),
+                kpi: Some(kpi.clone()),
+                replaces: None,
+            },
+        }
+    }
+
+    /// The version it makes after `doc`, checked again against what the org is now.
+    pub(crate) fn next_body(
+        &self,
+        node: &Node,
+        doc: &agency_proto::org::SignedOrg,
+    ) -> Result<OrgDefinition> {
+        let mut body = OrgDefinition::successor_of(doc, node.now_text());
+        self.apply(&mut body)?;
+        if self.may_need_a_capability() {
+            crate::capabilities::check_before_signing(node, &doc.body, &body)?;
+        }
+        Ok(body)
+    }
+}
+
+/// A text someone wrote, quoted for a prompt: made printable, with a quote and a backslash escaped.
+pub(crate) fn quoted(text: &str) -> String {
+    let shown = printable(text);
+    format!("\"{}\"", shown.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// The owner's request: refused on a node that does not hold the org's root key, then checked by `checks` (the kind's
+/// own refusals, against the definition now), made on a copy of the next version with the checks the commands make and
+/// against the nodes that must read it, then held for `agency root-sign` (`RootAnswer::Pending`) or, when the root key
+/// signs without asking, signed at once. The same request again while one waits answers the same handle.
+pub(crate) fn request(
+    node: &Node,
+    org: &Id,
+    change: OwnerChange,
+    checks: impl FnOnce(&OrgDefinition) -> Result<()>,
+) -> Result<RootAnswer> {
+    let current = crate::orgs::load(node, org).map_err(|_| Error::not_found("not found"))?;
+    if !crate::orgs::is_root(node, &current) {
+        return Err(Error::new(
+            ErrorKind::Conflict,
+            format!("this node does not hold the root key of {org}"),
+        ));
+    }
+    checks(&current.body)?;
+    let mut trial = OrgDefinition::successor_of(&current, node.now_text());
+    change.apply(&mut trial)?;
+    crate::capabilities::check_before_signing(node, &current.body, &trial)?;
+    if !must_hold(node, &current) {
+        let doc = crate::orgs::amend(node, org, |body| change.apply(body))?;
+        return Ok(RootAnswer::Signed(Box::new(doc)));
+    }
+    let held = RootChange::Owner(change);
+    let same = waiting(node)?
+        .into_iter()
+        .find(|one| &one.org == org && one.change == held);
+    match same {
+        Some(one) => Ok(RootAnswer::Pending(PendingRootAnswer {
+            pending: one.id,
+            message: waiting_message(),
+        })),
+        None => hold(node, org, held),
+    }
+}
+
+#[cfg(test)]
+mod quoted_tests {
+    use super::quoted;
+
+    #[test]
+    fn a_text_is_quoted_with_its_quote_and_backslash_escaped() {
+        assert_eq!(quoted("app#10"), r#""app#10""#);
+        assert_eq!(quoted(r#"a"b"#), r#""a\"b""#);
+        assert_eq!(quoted(r"a\b"), r#""a\\b""#);
+        assert_eq!(quoted(r#"\""#), r#""\\\"""#);
+    }
+
+    #[test]
+    fn every_character_that_hides_or_reorders_a_line_is_shown_as_a_question_mark() {
+        assert_eq!(quoted("a\nb\u{202e}c\u{200b}d"), r#""a?b?c?d""#);
+    }
+
+    /// A held change is a file of the node's store for up to seven days, so each owner change is written under the
+    /// `kind` tag of every held change and reads back to the same bytes, whatever release wrote it.
+    #[test]
+    fn a_held_owner_change_reads_back_to_the_bytes_it_was_written_in() {
+        use crate::pending_root::{PendingRootChange, RootChange};
+        let kept = [
+            r#"{"id":"h1","org":"acme","receivedAt":"2026-12-02T10:00:00Z","order":3,"change":{"kind":"setAim","by":"alice","team":"app","epic":"app#10","kpi":"activation","replaces":null}}"#,
+            r#"{"id":"h2","org":"acme","receivedAt":"2026-12-02T10:00:01Z","order":4,"change":{"kind":"setAim","by":"alice","team":"app","epic":"app#10","kpi":"retention","replaces":"activation"},"signedVersion":7}"#,
+            r#"{"id":"h3","org":"acme","receivedAt":"2026-12-02T10:00:02Z","order":5,"change":{"kind":"clearAim","by":"alice","team":"app","epic":"free text \"x\"","kpi":"activation"}}"#,
+        ];
+        for text in kept {
+            let held: PendingRootChange = serde_json::from_str(text).unwrap();
+            assert!(matches!(held.change, RootChange::Owner(_)), "{text}");
+            assert_eq!(serde_json::to_string(&held).unwrap(), text);
+        }
+        let unknown = r#"{"kind":"setNothing","by":"alice"}"#;
+        assert!(
+            serde_json::from_str::<RootChange>(unknown).is_err(),
+            "a kind it does not know is refused, never taken as another"
+        );
+    }
+}
