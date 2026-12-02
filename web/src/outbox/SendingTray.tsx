@@ -2,13 +2,13 @@ import { useI18n } from '../i18n'
 import { printable } from '../shared/printable'
 import type { OutboxEntry } from './entry'
 import { behaviorOf } from './kinds'
+import { nextTryIn } from './nextTry'
 import { useOutbox } from './OutboxProvider'
 import './tray.css'
 
 /** How many decisions are listed before the rest are counted. */
 const LISTED = 4
 
-const MINUTE = 60_000
 /** How much of a message the tray shows of what is being sent. */
 const SNIPPET_CHARACTERS = 80
 
@@ -21,8 +21,7 @@ function Entry({ entry }: { entry: OutboxEntry }) {
   const { t, fmt } = useI18n()
   const text = t.desk.tray
   const outbox = useOutbox()
-  const untilRetry = entry.nextAt === undefined ? 0 : Date.parse(entry.nextAt) - Date.now()
-  const retry = entry.nextAt === undefined || untilRetry <= 0 ? null : untilRetry < MINUTE ? t.desk.recent.underMinute : fmt.relative(entry.nextAt, t.time.justNow)
+  const retry = nextTryIn(entry, t, fmt.relative)
   const title = printable(entry.itemTitle)
   // A refusal that the page has words for is told in them; any other is shown as the node or the browser said it.
   const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason)
