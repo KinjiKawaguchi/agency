@@ -56,6 +56,11 @@ export const desk = {
       owner: 'Only the owner of the team sets a priority.',
       newer: 'A newer decision for this task was already applied.',
     },
+    // The words of the node's refusal of a new ticket.
+    ticketRefusals: {
+      harness: 'This team’s board does not take tasks from here.',
+      owner: 'Only the node’s administrator can make this task.',
+    },
   },
   recent: {
     chose: (choice: string) => `Chose “${choice}”.`,
@@ -66,6 +71,9 @@ export const desk = {
     priorityNames: { highest: 'Highest', high: 'High', medium: 'Medium', low: 'Low', deferred: 'Deferred' },
     prioritySet: (task: string, priority: string) => `Set the priority of ${task} to ${priority}.`,
     priorityCleared: (task: string) => `Cleared the priority of ${task}.`,
+    // A decision that makes a task: it answers no request, so the log says what was asked for.
+    newTicket: 'A new task.',
+    newTicketWith: (priority: string) => `A new task, priority ${priority}.`,
     unavailable: (reason: string) => `Recent decisions could not be loaded: ${reason}`,
   },
   paper: {

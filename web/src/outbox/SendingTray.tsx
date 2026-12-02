@@ -25,7 +25,9 @@ function Entry({ entry }: { entry: OutboxEntry }) {
   const title = printable(entry.itemTitle)
   // A refusal that the page has words for is told in them; any other is shown as the node or the browser said it.
   const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason)
-  const failedReason = refusal === undefined ? printable(entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */) : text.priorityRefusals[refusal]
+  const words: Readonly<Record<string, string>> = entry.kind === 'ticket' ? text.ticketRefusals : text.priorityRefusals
+  const refusalWords = refusal === undefined ? undefined : words[refusal]
+  const failedReason = refusalWords ?? printable(entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)
   // A decision the node refused would be refused again as it is: the row says the node refused it, with its reason, and offers only to discard it. A message keeps its words and its send again.
   const isRefusedDecision = entry.kind !== 'message' && entry.phase === 'failed'
   return (
@@ -61,7 +63,8 @@ function Entry({ entry }: { entry: OutboxEntry }) {
 export function SendingTray() {
   const { t } = useI18n()
   // A decision on a request is told in the inbox, among the recent decisions, and not here: this is for what has no request to leave (a ticket's priority, a message).
-  const entries = useOutbox().entries.filter((entry) => entry.kind !== 'answer')
+  // A new ticket is told only when it cannot go: its way is not told while it is on it, and the list of tasks shows it from the moment it is asked for.
+  const entries = useOutbox().entries.filter((entry) => entry.kind !== 'answer' && !(entry.kind === 'ticket' && entry.phase === 'sending'))
   if (entries.length === 0) return null
   const failed = entries.filter((entry) => entry.phase === 'failed')
   const hasMessages = entries.some((entry) => entry.kind === 'message')

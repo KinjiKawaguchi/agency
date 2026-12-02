@@ -12,12 +12,12 @@ export interface DecisionDraft {
 }
 
 /** What a kept entry is. What differs between the kinds (how it is sent, what discarding gives back, the words of a refusal) is in `kinds.ts`, one place for each kind. */
-export type EntryKind = 'answer' | 'priority' | 'message'
+export type EntryKind = 'answer' | 'priority' | 'ticket' | 'message'
 
-export const ENTRY_KINDS: readonly EntryKind[] = ['answer', 'priority', 'message']
+export const ENTRY_KINDS: readonly EntryKind[] = ['answer', 'priority', 'ticket', 'message']
 
-/** The kind of a decision kept without one: a `prioritize` envelope sets a ticket's priority, every other envelope answers a request. */
-export const kindOfEnvelope = (envelope: Signed<Envelope>): 'answer' | 'priority' => (envelope.body.kind === 'prioritize' ? 'priority' : 'answer')
+/** The kind of a decision kept without one: a `prioritize` envelope sets a ticket's priority, a `createTicket` makes a ticket, every other envelope answers a request. */
+export const kindOfEnvelope = (envelope: Signed<Envelope>): 'answer' | 'priority' | 'ticket' => (envelope.body.kind === 'prioritize' ? 'priority' : envelope.body.kind === 'createTicket' ? 'ticket' : 'answer')
 
 interface EntryBase {
   /** The signed document's id: the same for every try, and what the node knows it by. */
@@ -47,9 +47,9 @@ interface EntryBase {
   status?: number
 }
 
-/** A decision: an answer to a request, or a ticket's priority. */
+/** A decision: an answer to a request, a ticket's priority, or a new ticket. */
 export interface KeptDecision extends EntryBase {
-  kind: 'answer' | 'priority'
+  kind: 'answer' | 'priority' | 'ticket'
   envelope: Signed<Envelope>
 }
 
@@ -75,6 +75,9 @@ export const isMessageIn = (entry: OutboxEntry, org: string, team: string, talkW
 
 /** The key of a decision that sets a ticket's priority: `itemKey` of its entry, and what the log's entry of it is matched by. A request's key never starts with `priority:`. */
 export const priorityKey = (org: string, team: string, target: string): string => `priority:${org}:${team}:${target}`
+
+/** The key of a decision that makes a ticket: `itemKey` of its entry, and what the log's entry of it is matched by (the envelope's id, since no ticket exists yet to name). A request's key never starts with `ticket:`. */
+export const ticketKey = (org: string, team: string, id: string): string => `ticket:${org}:${team}:${id}`
 
 /** The wait before try number `attempts` + 1, in milliseconds: 5 seconds, 15 seconds, a minute, 5 minutes, and 5 minutes after that. */
 export const BACKOFF_MS: readonly number[] = [5_000, 15_000, 60_000, 300_000]

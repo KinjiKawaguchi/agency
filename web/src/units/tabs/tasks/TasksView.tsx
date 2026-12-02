@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import type { OrgChart } from '../../../api/clientApi'
 import type { OrgTicketsAnswer } from '../../../api/ticketsAnswers'
 import { useI18n } from '../../../i18n'
+import { useOutbox } from '../../../outbox/OutboxProvider'
+import { NEW_TICKET_PRIORITIES } from '../../../tickets/createTicket'
 import { treeOf } from '../../unitModel'
 import { answerOfUnit, tasksOfUnit, teamsOfUnit } from '../../unitTasks'
 import { ProjectDetail } from './ProjectDetail'
@@ -10,7 +12,7 @@ import { TaskBoard } from './TaskBoard'
 import { TaskDetail } from './TaskDetail'
 import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
-import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectsMatching, tasksMatching, type Filters } from './taskModel'
+import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectsMatching, shortTitle, tasksMatching, type Filters, type Task } from './taskModel'
 import '../../../theme/flat.css'
 import './tasks.css'
 import '../../../i18n/areas/unitTasks'
@@ -57,7 +59,27 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
   const label = (team: string): string => chart.units.find((one) => one.id === team)?.label ?? team
   // The team a task comes from is named only where tasks come from more than one team: in a unit of one team it would say the same on every row.
   const teamName = unitTasks.teams.length > 1 ? label : undefined
-  const shownTasks = useMemo(() => tasksMatching(tasks, filters), [tasks, filters])
+  // The tickets this browser has asked for and the node has not taken: drawn at once in the backlog, with a reference of their own, until the node's answer has the real one.
+  const kept = useOutbox().entries
+  const provisional = useMemo(
+    () =>
+      kept.flatMap((entry): Task[] => {
+        if (entry.kind !== 'ticket' || entry.org !== answer.org || !unitTasks.teams.some((one) => one.team === entry.team)) return []
+        const project = projects.find((one) => one.team === entry.team && one.epic.createWith === entry.envelope.body.target)
+        const priority = NEW_TICKET_PRIORITIES.find((one) => one === entry.draft.choice)
+        return [
+          {
+            key: `new:${entry.id}`,
+            team: entry.team,
+            isProvisional: true,
+            ticket: { ref: t.unitTasks.newTask.provisionalRef(entry.id.slice(0, 6)), title: entry.itemTitle, status: 'backlog', pullRequests: [], ...(priority === undefined ? {} : { effectivePriority: priority }) },
+            ...(project === undefined ? {} : { project: { key: project.key, title: shortTitle(project.epic.title) } }),
+          },
+        ]
+      }),
+    [kept, answer.org, unitTasks.teams, projects, t],
+  )
+  const shownTasks = useMemo(() => tasksMatching([...tasks, ...provisional], filters), [tasks, provisional, filters])
   const shownProjects = useMemo(() => projectsMatching(projects, filters), [projects, filters])
   const missing = unitTasks.unavailable
   // The assignee a link names is a choice even when none of the tasks has them (a person who holds nothing here): the list then says nothing matches, and the way out.
@@ -122,6 +144,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
                 projects={projects.map(({ key, epic }) => ({ key, title: epic.title }))}
                 view={view}
               />
+              <div className="ut-tools-end">
               {view === 'tasks' ? (
                 <div className="ut-layout">
                   <div className="ut-segment" role="group" aria-label={t.unitTasks.view.label}>
@@ -136,6 +159,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
                   ) : null}
                 </div>
               ) : null}
+              </div>
             </div>
             {shown === 0 && hasFilters(filters) ? (
               <div className="empty">
