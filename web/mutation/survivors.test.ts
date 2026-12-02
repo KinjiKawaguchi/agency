@@ -1,4 +1,4 @@
-import { counts, summary, survivorsOf, type MutantReport, type Report } from './survivors'
+import { counts, summary, survivorsOf, untestedSummary, type MutantReport, type Report } from './survivors'
 
 const mutant = (status: string, line: number, replacement: string, columns: [number, number] = [5, 12]): MutantReport => ({
   mutatorName: 'ConditionalExpression',
@@ -71,5 +71,20 @@ describe('what a mutation run found', () => {
   it('shows a back tick of the code as a quote, so that the line stays one Markdown span', () => {
     const ticks: Report = { files: { 'src/x.ts': { source: 'a`b`c', mutants: [mutant('Survived', 1, '`x`', [1, 6])] } } }
     expect(summary(ticks, { lines: 1, leftOut: 0 })).toContain("`src/x.ts:1` ConditionalExpression: `a'b'c` → `'x'`")
+  })
+})
+
+describe('when no test imports a changed file', () => {
+  it('names the files and says no mutant of them can be caught', () => {
+    expect(untestedSummary(['src/perf/band.ts'], { lines: 4, leftOut: 0 })).toBe(
+      "### Mutation testing of the web client's changed lines (report only)\n\nNo test runs any of the 4 changed lines: no test file imports the file, so no mutant of them can be caught.\n\n- `src/perf/band.ts`\n",
+    )
+  })
+
+  it('says “these files” for several, and how many changed lines it did not look at', () => {
+    const text = untestedSummary(['src/a.ts', 'src/b.ts'], { lines: 120, leftOut: 30 })
+    expect(text).toContain('no test file imports these files')
+    expect(text).toContain('**30 more changed lines were not looked at:** a run looks at the first 120.')
+    expect(text).toContain('- `src/a.ts`\n- `src/b.ts`\n')
   })
 })
