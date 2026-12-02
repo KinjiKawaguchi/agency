@@ -68,9 +68,11 @@ jobs:
           persist-credentials: false
       - name: Use disposable build outputs
         run: |
-          printf 'ANDROID_OUTPUT_DIR=%s/android-inbox\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          printf 'CARGO_TARGET_DIR=%s/android-inbox/cargo\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME" >> "$GITHUB_ENV"
+          {
+            printf 'ANDROID_OUTPUT_DIR=%s/android-inbox\n' "$RUNNER_TEMP"
+            printf 'CARGO_TARGET_DIR=%s/android-inbox/cargo\n' "$RUNNER_TEMP"
+            printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
+          } >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin

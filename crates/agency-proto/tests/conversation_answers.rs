@@ -237,4 +237,12 @@ fn a_read_mark_body_is_one_entry_id_and_nothing_else() {
         through: "a".repeat(ReadThrough::MOST_ID_CHARACTERS),
     };
     assert_eq!(longest.problem(), None);
+    for (length, refused) in [(200, false), (201, true)] {
+        let through = "a".repeat(length);
+        assert_eq!(
+            ReadThrough { through }.problem().is_some(),
+            refused,
+            "{length}"
+        );
+    }
 }

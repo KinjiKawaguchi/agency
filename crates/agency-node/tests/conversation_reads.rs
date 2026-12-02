@@ -291,3 +291,39 @@ async fn a_mark_through_a_message_reads_the_replies_held_back_before_it_too() {
         json!({ "unread": 1 })
     );
 }
+
+#[tokio::test]
+async fn the_node_starting_again_keeps_the_marks_and_the_time_it_began() {
+    let (alice, _, _) = ready().await;
+    keep(&alice, vec![reply("r-1"), reply("r-2"), reply("r-3")]);
+    assert_eq!(mark(&alice, "r-2").await.1, json!({ "unread": 1 }));
+    let kept = alice.node.store().conversation_reads().unwrap();
+    agency_core::conversations::begin_reads(&alice.node).unwrap();
+    assert_eq!(
+        alice.node.store().conversation_reads().unwrap(),
+        kept,
+        "a start keeps what an earlier one wrote"
+    );
+    assert_eq!(unread(&alice).await, 1);
+}
+
+#[tokio::test]
+async fn a_mark_is_kept_for_the_org_the_team_and_the_target() {
+    let (alice, _, _) = ready().await;
+    keep(&alice, vec![reply("r-1")]);
+    mark(&alice, "r-1").await;
+    let reads = alice.node.store().conversation_reads().unwrap();
+    assert_eq!(
+        reads.marks.keys().collect::<Vec<_>>(),
+        ["acme/app/lead"],
+        "two teams with the same target must not share a mark"
+    );
+}
+
+#[tokio::test]
+async fn a_reply_whose_time_cannot_be_read_counts_as_new() {
+    let (alice, _, _) = ready().await;
+    let odd = record("not a time", reply("r-1"));
+    store(&alice.node, &id("acme"), &id("app"), vec![odd]).unwrap();
+    assert_eq!(unread(&alice).await, 1);
+}

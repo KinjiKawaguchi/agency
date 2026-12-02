@@ -36,7 +36,7 @@ for (const theme of ['light', 'dark'] as const) {
       await resetNode(request, { tickets: true, chart: 'sample', prioritize: true, activity: true })
       await page.route(/\/api\/orgs\/[^/]+\/chart$/, (route) => route.fulfill({ json: CHART }))
       await page.setViewportSize({ width: width.width, height: width.height })
-      await page.goto(`/units/dev?org=acme&tab=tasks&theme=${theme}&lang=ja`)
+      await page.goto(`/org/acme/dev?tab=tasks&theme=${theme}&lang=ja`)
       const list = page.getByRole('region', { name: 'タスク' })
       await expect(list.getByRole('button', { name: /^タスク \d+$/ })).toBeVisible()
       await expect(list.getByRole('button', { name: /^[▾▸]?作業中、\d+$/ })).toBeVisible()

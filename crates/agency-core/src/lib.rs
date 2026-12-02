@@ -80,6 +80,7 @@ pub mod seats;
 pub mod ships;
 pub mod signed_decisions;
 pub mod talk_check;
+pub mod targets;
 pub(crate) mod team_moves;
 pub mod teams;
 pub(crate) mod ticket_creation;

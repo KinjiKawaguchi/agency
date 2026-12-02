@@ -23,7 +23,7 @@ export const nav: Messages['nav'] = {
   desk: 'インボックス',
   overview: 'チームの状況',
   people: 'メンバーの作業状況',
-  org: '組織図',
+  org: '単位',
   organization: '組織',
   section: (group) => `${group}のページ`,
   costs: '費用',
@@ -63,5 +63,5 @@ export const loading: Messages['loading'] = {
   retryIn: (seconds) => `${seconds} 秒後にもう一度試します。`,
   retrying: 'もう一度試しています…',
   tryAgain: 'もう一度試す',
-  what: { overview: 'チームの状況', orgChart: '組織図', people: 'メンバーの作業状況' },
+  what: { overview: 'チームの状況', people: 'メンバーの作業状況' },
 }

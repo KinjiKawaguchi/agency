@@ -97,13 +97,19 @@ describe('the inbox, narrowed by the filters', () => {
     await waitFor(() => expect(cardTitles().length).toBeGreaterThan(3))
     await user.click(screen.getByRole('button', { name: 'Filter' }))
     await user.click(screen.getByRole('button', { name: 'Notebook' }))
-    expect(screen.getByRole('button', { name: /^Filter1$/ })).toBeInTheDocument()
+    // The filter is an icon: darker while a condition holds, and it says how many in its name, since a colour is not read.
+    const narrowed = screen.getByRole('button', { name: 'Filter (1)' })
+    expect(narrowed).toHaveClass('is-on')
+    expect(narrowed).toHaveAttribute('title', 'Filter (1)')
+    expect(narrowed).toHaveTextContent('')
     expect(cardTitles()).toEqual(['Publish the notebook under the lab’s name?'])
     // A team that could not be read leaves the whole unknown: the count is of what was read, and no sentence says how many there are in all.
     expect(document.querySelector('.inbox-results')?.textContent).toBe('1 request matches.')
     expect(document.querySelector('.inbox-summary')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Remove Lab / Notebook' }))
     expect(screen.queryByRole('group', { name: 'Conditions applied' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
+    expect(screen.queryByRole('button', { name: /^Filter \(/ })).not.toBeInTheDocument()
     expect(cardTitles().length).toBeGreaterThan(1)
     // An org as a whole takes every team of it.
     await user.click(screen.getByRole('button', { name: 'Lab (all)' }))
@@ -120,6 +126,7 @@ describe('the inbox, narrowed by the filters', () => {
     await user.click(within(group).getByRole('button', { name: 'Lead' }))
     expect(cardTitles()).toEqual([PROPOSAL])
     await user.click(within(group).getByRole('button', { name: 'Backend' }))
+    expect(screen.getByRole('button', { name: 'Filter (2)' })).toHaveClass('is-on')
     expect(cardTitles().toSorted()).toEqual([PROPOSAL, QUESTION].toSorted())
     await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'database')
     expect(cardTitles()).toEqual([QUESTION])
@@ -135,7 +142,7 @@ describe('the inbox, narrowed by the filters', () => {
     await user.click(screen.getByRole('button', { name: 'Filter' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Order' }), 'Most participants waiting first')
     expect(screen.getByRole('button', { name: 'Remove Most participants waiting first' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Filter1$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter (1)' })).toHaveClass('is-on')
   })
 })
 

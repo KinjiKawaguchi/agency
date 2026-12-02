@@ -48,7 +48,7 @@ export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
       </header>
       <nav className="unit-tabs" aria-label={text.tabsLabel(shown.label)}>
         {UNIT_TABS.map((one) => (
-          <Link key={one} to="/units/{-$unit}" params={{ unit }} search={{ org, tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
+          <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
             {text.tabs[one]}
           </Link>
         ))}
@@ -61,7 +61,7 @@ export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
               chart={chart}
               unit={unit}
               assignee={assignee}
-              onAssignee={(next) => void navigate({ to: '/units/{-$unit}', params: { unit }, search: { org, tab, ...(next === undefined ? {} : { assignee: next }) }, replace: true })}
+              onAssignee={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit }, search: { tab, ...(next === undefined ? {} : { assignee: next }) }, replace: true })}
             />
           </Suspense>
         )}
@@ -74,7 +74,7 @@ export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
 function BackToUnits({ org }: { org: string }) {
   const { t } = useI18n()
   return (
-    <Link className="unit-back" to="/units/{-$unit}" params={{ unit: undefined }} search={{ org }}>
+    <Link className="unit-back" to="/org/{-$org}/{-$unit}" params={{ org, unit: undefined }}>
       ‹ {t.orgUnits.page.back}
     </Link>
   )

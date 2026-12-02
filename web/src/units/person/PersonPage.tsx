@@ -29,7 +29,7 @@ interface Props {
 /** The names an agent has in no team: the page of an agent no team names reads no events. */
 const NO_NAMES: ReadonlyMap<string, string> = new Map()
 
-const unitLink = (org: string, unit: string | undefined) => ({ to: '/units/{-$unit}', params: { unit }, search: { org } }) as const
+const unitLink = (org: string, unit: string | undefined) => ({ to: '/org/{-$org}/{-$unit}', params: { org, unit } }) as const
 
 /**
  * The page of a person or an agent, opened from the unit tree: what they are doing now (the state the team gives, and the one line of its runtime), their recent
@@ -199,7 +199,7 @@ function Places({ org, chart, member }: { org: string; chart: OrgChart; member: 
         const tags = [places.length > 1 ? (isMain ? text.where.main : text.where.also) : '', place.head === member.id ? text.where.head : ''].filter((tag) => tag !== '')
         return (
           <div key={place.id} className="person-place">
-            <Link {...unitLink(org, place.id)} params={{ unit: place.id }}>
+            <Link {...unitLink(org, place.id)}>
               {place.label}
             </Link>
             <span className="muted">{tags.join(' · ')}</span>
