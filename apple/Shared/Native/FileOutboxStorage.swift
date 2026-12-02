@@ -22,9 +22,22 @@ struct FileOutboxStorage: OutboxStorage {
         return directory.appendingPathComponent("agency", isDirectory: true).appendingPathComponent("outbox-\(safe).json")
     }
 
-    /// Removes what is kept for the home node at `host` (it is forgotten).
+    /// Removes what is kept for the home node at `host` (it is forgotten), and the file kept aside when it could not be read: that holds decisions too.
     static func forget(host: String) {
         try? FileManager.default.removeItem(at: url(host: host))
+        try? FileManager.default.removeItem(at: url(host: host).appendingPathExtension("corrupt"))
+    }
+
+    /// What is kept, read without changing anything: a file that cannot be decoded throws, where `load()` keeps it aside and says there is nothing. For counting what
+    /// forgetting would discard, where "nothing" must not be said of a file that holds something.
+    func readWithoutMoving() throws -> [PendingDecision] {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return []
+        }
+        return try JSONDecoder().decode([PendingDecision].self, from: data)
     }
 
     /// Only "there is no file" is an empty outbox. A file that exists and cannot be read now (protected until the first unlock, an I/O
