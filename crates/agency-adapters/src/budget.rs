@@ -5,9 +5,11 @@ use agency_core::effort::org_effort;
 use agency_core::error::Result;
 use agency_core::node::Node;
 use agency_core::progress_plan::{add_plans, definition_for_plans};
+use agency_core::unit_budgets::{definition_for_unit_budgets, unit_budgets};
 use agency_core::usage::team_usage;
 use agency_proto::budget::BudgetStatus;
 use agency_proto::progress::OrgProgress;
+use agency_proto::unit_budgets::UnitBudgets;
 use agency_proto::Date;
 use agency_proto::Id;
 use std::collections::{BTreeMap, BTreeSet};
@@ -74,4 +76,18 @@ pub async fn budget_status(node: &Node, org: &Id, team: &Id) -> Result<BudgetSta
     let spends = week_spends(node, org, teams, &start, &today).await;
     Ok(status(&definition, start, team, &spends)
         .expect("the team was found in the definition just read"))
+}
+
+/// How this week's spend stands against the budget of every unit and of the org, for the week of the node's time zone.
+/// Every team's usage is read together, each with its own wait: a team whose usage cannot be read makes the units above
+/// it `partial`, and is never counted as zero.
+pub async fn unit_budget_status(node: &Node, org: &Id) -> Result<UnitBudgets> {
+    let definition = definition_for_unit_budgets(node, org)?;
+    let (now, offset) = (node.now(), node.utc_offset());
+    let (start, today) = (week_start(now, offset), today(now, offset));
+    let teams: BTreeSet<Id> = definition.teams().map(|place| place.id).collect();
+    let spends = week_spends(node, org, teams, &start, &today).await;
+    let generated_at = agency_proto::Timestamp::parse(&node.now_text())
+        .expect("the node's clock is a valid protocol time");
+    Ok(unit_budgets(&definition, start, generated_at, &spends))
 }

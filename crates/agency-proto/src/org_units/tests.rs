@@ -531,3 +531,69 @@ fn an_org_in_units_is_shown_to_an_app_as_departments_and_teams_with_no_team_as_a
         "it is a valid definition of the old shape"
     );
 }
+
+#[test]
+fn a_unit_with_no_plan_may_have_a_weekly_budget_and_one_with_a_plan_may_not() {
+    use crate::org::{Allocation, TeamPlan};
+    let mut org = acme();
+    org.units[0].weekly_budget_usd = Some(500); // a department
+    org.units[2].weekly_budget_usd = Some(300); // a team with no plan
+    assert_eq!(org.validate(), Ok(()));
+    assert_eq!(org.unit_budget(&id("product")), Some(500));
+    assert_eq!(org.unit_budget(&id("app")), Some(300));
+    assert_eq!(org.unit_budget(&id("dev")), None, "a unit with none");
+    assert_eq!(org.unit_budget(&id("nowhere")), None);
+
+    // A team with a plan has the plan's, and its own budget beside it is refused: one unit never has two.
+    let plan = TeamPlan::new(
+        Allocation {
+            new_feature: 100,
+            improvement: 0,
+            maintenance: 0,
+            debt: 0,
+            incident: 0,
+        },
+        200,
+    );
+    org.units[3] = org.units[3].clone().with_plan(Some(plan));
+    assert_eq!(org.unit_budget(&id("ios")), Some(200), "the plan's");
+    assert_eq!(org.validate(), Ok(()));
+    org.units[3].weekly_budget_usd = Some(100);
+    let said = refused(&org);
+    assert!(said.contains("ios") && said.contains("plan"), "{said}");
+}
+
+#[test]
+fn the_budget_of_a_unit_is_left_out_of_the_canonical_json_when_there_is_none_and_written_when_there_is(
+) {
+    let mut org = acme();
+    assert!(!crate::canonical::canonical_of(&org)
+        .unwrap()
+        .contains("weeklyBudgetUsd"));
+    org.units[0].weekly_budget_usd = Some(500);
+    assert!(crate::canonical::canonical_of(&org)
+        .unwrap()
+        .contains("\"weeklyBudgetUsd\":500"));
+    let read: OrgDefinition =
+        serde_json::from_str(&crate::canonical::canonical_of(&org).unwrap()).unwrap();
+    assert_eq!(read.units[0].weekly_budget_usd, Some(500));
+}
+
+#[test]
+fn a_node_needs_unit_budgets_only_for_a_definition_that_has_one() {
+    use crate::about::Capability;
+    let mut org = acme();
+    assert!(!Capability::used_by(&org).contains(&Capability::UnitBudgets));
+    org.units[0].weekly_budget_usd = Some(500);
+    let used = Capability::used_by(&org);
+    assert!(used.contains(&Capability::UnitBudgets) && used.contains(&Capability::UnitShape));
+}
+
+#[test]
+fn a_unit_with_no_budget_serves_no_key_for_it_and_never_a_null() {
+    let unit = OrgUnit::new(id("dev"), "Development");
+    let none = serde_json::to_value(&unit).unwrap();
+    assert!(none.get("weeklyBudgetUsd").is_none(), "{none}");
+    let some = serde_json::to_value(unit.with_weekly_budget_usd(Some(500))).unwrap();
+    assert_eq!(some["weeklyBudgetUsd"], 500);
+}
