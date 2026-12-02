@@ -1,7 +1,8 @@
 import { useI18n } from '../../../i18n'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { DetailShell, Property } from './DetailShell'
-import { priorityWord, PriorityIcon, StateIcon } from './icons'
+import { StateIcon } from './icons'
+import { PriorityRow } from './PriorityRow'
 import { type Project, type Task } from './taskModel'
 import { eventsOf, useTeamEvents } from './useTaskEvents'
 import '../../../i18n/areas/unitTasks'
@@ -42,7 +43,7 @@ export function TaskDetail({ org, task, project, teamName, backTo, onOpenProject
             <StateIcon state={ticket.status} /> {t.unitTasks.states[ticket.status]}
           </Property>
           <Property name={text.priority}>
-            <PriorityIcon priority={ticket.effectivePriority} /> {t.unitTasks.priorities[priorityWord(ticket.effectivePriority)]}
+            <PriorityRow org={org} team={task.team} ticket={ticket} />
           </Property>
           <Property name={text.assignee}>
             <span className="ut-tag">{ticket.assignee ?? t.unitTasks.row.unassigned}</span>

@@ -1,15 +1,12 @@
 import sample from '../../../../../testdata/client/tickets.json' with { type: 'json' }
-import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ActivityEvent } from '../../../api/activityApi'
 import { createApiClient } from '../../../api/client'
 import type { OrgChart } from '../../../api/clientApi'
-import { ApiProvider } from '../../../api/context'
-import { createQueryClient } from '../../../app/queryClient'
-import { createMockNode } from '../../../mock/node'
+import { createTestNode } from '../../../test/testDevice'
+import { TabProviders } from './TabProviders'
 import { readTickets, type OrgTicketsAnswer, type ShownTicket } from '../../../api/ticketsAnswers'
-import { I18nProvider } from '../../../i18n'
 import { PAGE } from './taskModel'
 import { TasksView } from './TasksView'
 
@@ -20,22 +17,21 @@ const answer = readTickets(sample)
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-/** The tab's view on a node that answers the team's activity with `events` (or fails to). */
-function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer, locale: 'en' | 'ja' = 'en', events: readonly ActivityEvent[] | 'fails' = []) {
+/** The tab's view on a node that answers the team's activity with `events` (or fails to), and takes priorities when `options` says so. */
+function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer, locale: 'en' | 'ja' = 'en', events: readonly ActivityEvent[] | 'fails' = [], options: Parameters<typeof createTestNode>[0] = {}) {
   window.localStorage.clear()
-  const node = createMockNode({ moreOrgs: false })
+  const node = createTestNode({ moreOrgs: false, ...options })
   const client = createApiClient(async (request) =>
     new URL(request.url).pathname.endsWith('/activity') ? (events === 'fails' ? json({ error: 'The activity could not be read.' }, 503) : json({ org: 'acme', team: 'app', generatedAt: new Date().toISOString(), truncated: false, events })) : node.handle(request),
   )
-  return render(
-    <QueryClientProvider client={createQueryClient([0, 0])}>
-      <ApiProvider client={client}>
-        <I18nProvider initial={locale}>
-          <TasksView chart={chart} unit={unitId} answer={given} />
-        </I18nProvider>
-      </ApiProvider>
-    </QueryClientProvider>,
-  )
+  return {
+    node,
+    ...render(
+      <TabProviders client={client} locale={locale}>
+        <TasksView chart={chart} unit={unitId} answer={given} />
+      </TabProviders>,
+    ),
+  }
 }
 
 const oneTeam = chartOf(unit('top'), unit('app', 'top', true))
@@ -468,5 +464,72 @@ describe('the detail of a project', () => {
     await opened('ja')
     expect(screen.getByText('1 件完了'.replace('1 件完了', '完了 1 件、残り 2 件'))).toBeInTheDocument()
     expect(screen.getByText(/^まだありません。チームの方針（割合と週次予算）があると/)).toBeInTheDocument()
+  })
+})
+
+describe('the priority of a task in its detail', () => {
+  const priority = (name = 'Properties') => within(screen.getByRole('complementary', { name }))
+
+  it('is a choice of five, as it is now, where the board gave the task a target and the node takes priorities', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { prioritize: true })
+    await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+    const choice = await priority().findByRole('combobox', { name: 'Priority' })
+    expect(choice).toHaveValue('high')
+    expect(within(choice).getAllByRole('option').map((option) => option.textContent)).toEqual(['Highest', 'High', 'Medium', 'Low', 'Deferred'])
+  })
+
+  it('sends the pick as the decision the tasks screen sends, for the task’s own target and the team that reports it, and shows the old value until the node says the new', async () => {
+    const user = userEvent.setup()
+    const { node } = show(oneTeam, 'top', answer, 'en', [], { prioritize: true })
+    await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+    await user.selectOptions(await priority().findByRole('combobox', { name: 'Priority' }), 'low')
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]).toMatchObject({ org: 'acme', team: 'app', answerWith: { kind: 'prioritize', target: 'app#13' }, choice: 'low', choiceLabel: 'Low' })
+    expect(node.envelopes()[0]?.body).toMatchObject({ kind: 'prioritize', target: 'app#13', payload: { text: '', choice: 'low' } })
+    expect(priority().getByRole('combobox', { name: 'Priority' })).toHaveValue('high')
+  })
+
+  it('does not offer none: a task that has no priority shows None as what it is, not as a pick', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { prioritize: true })
+    await user.click(rowsOf(section('Tasks that are next'))[0] as HTMLElement)
+    const choice = await priority().findByRole('combobox', { name: 'Priority' })
+    expect(choice).toHaveValue('')
+    expect(within(choice).getAllByRole('option').map((option) => option.textContent)).toEqual(['None', 'Highest', 'High', 'Medium', 'Low', 'Deferred'])
+    expect(within(choice).getByRole('option', { name: 'None' })).toBeDisabled()
+  })
+
+  it('is an icon and a word with a sentence that says so, where the node does not take priorities', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], {})
+    await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+    expect(await screen.findByText('(This board cannot change it from here.)')).toBeInTheDocument()
+    expect(priority().queryByRole('combobox', { name: 'Priority' })).not.toBeInTheDocument()
+    expect(priority().getByRole('img', { name: 'Priority High' })).toBeInTheDocument()
+  })
+
+  it('is the same for a task the board gave no target for, even on a node that takes priorities', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { prioritize: true })
+    await user.click(rowsOf(section('Tasks that are backlog'))[0] as HTMLElement)
+    expect(await screen.findByText('(This board cannot change it from here.)')).toBeInTheDocument()
+    expect(priority().queryByRole('combobox', { name: 'Priority' })).not.toBeInTheDocument()
+  })
+
+  it('says that the project’s value is what counts when the task has none of its own', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { prioritize: true })
+    await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+    expect(await screen.findByText('What counts now is the project’s “High”.')).toBeInTheDocument()
+  })
+
+  it('says its words in Japanese', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'ja', [], { prioritize: true })
+    await user.click(rowsOf(section('作業中のタスク'))[0] as HTMLElement)
+    const choice = await priority('性質').findByRole('combobox', { name: '優先度' })
+    expect(within(choice).getAllByRole('option').map((option) => option.textContent)).toEqual(['最優先', '高', '中', '低', '後回し'])
+    expect(screen.getByText('いま効いているのは、プロジェクトの「高」')).toBeInTheDocument()
   })
 })
