@@ -1,3 +1,5 @@
+import { namesOf } from './list'
+
 // The page of a person or an agent. Its Japanese follows the owner's mock v30 and docs/glossary.md.
 export const unitPerson = {
   back: (unit: string) => `‹ ${unit}`,
@@ -16,7 +18,7 @@ export const unitPerson = {
       inbox: 'See them in the Inbox',
       unread: 'The requests waiting for your answer cannot be read yet.',
       partial: (perTeam: readonly string[]) => `Waiting for your answer: ${perTeam.join(', ')}.`,
-      teamsUnread: (teams: readonly string[]) => `${teams.join(', ')} cannot be read yet, so what waits there is not known.`,
+      teamsUnread: (teams: readonly string[]) => `${namesOf(teams)} cannot be read yet, so what waits there is not known.`,
     },
   },
   recent: { title: 'Recent activity', empty: 'Nothing has happened in the last 6 hours.', noTeam: 'No team under their unit reports activity.' },
