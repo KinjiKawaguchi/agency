@@ -12,4 +12,12 @@ export const orgUnits = {
   loading: 'Reading the units.',
   empty: { title: 'Nothing yet', text: 'Units appear here once the org has them.' },
   what: 'the units',
+  page: {
+    tabsLabel: (name: string) => `Pages of ${name}`,
+    back: 'Units',
+    head: (name: string) => `Head: ${name}`,
+    notFound: { title: 'No such unit', text: 'This unit is not in the org.' },
+    choose: 'Choose a unit.',
+    tabs: { state: 'State', tasks: 'Tasks', budget: 'Budget', goal: 'Goal', results: 'Results' },
+  },
 } as const

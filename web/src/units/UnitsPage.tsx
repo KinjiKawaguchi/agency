@@ -6,7 +6,9 @@ import { useI18n } from '../i18n'
 import { Region } from '../shared/Region'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { INDENT } from './unitModel'
+import { UnitPage } from './UnitPage'
 import { UnitTree } from './UnitTree'
+import { tabOf, type UnitTab } from './unitTabs'
 import './units.css'
 import '../i18n/areas/orgUnits'
 
@@ -15,6 +17,8 @@ interface Props {
   org: string | undefined
   /** The unit that is open. */
   unit: string | undefined
+  /** The tab the address names, if any. */
+  tab: string | undefined
 }
 
 /** The shape of the tree while it is read: only the count is a value, so only it is a bar; the rows are bars of the real shape, a level apart. */
@@ -35,7 +39,7 @@ function UnitsSkeleton() {
   )
 }
 
-function UnitsOfOrg({ org, unit }: { org: string; unit: string | undefined }) {
+function UnitsOfOrg({ org, unit, tab }: { org: string; unit: string | undefined; tab: UnitTab }) {
   const { t } = useI18n()
   const api = useApi()
   const navigate = useNavigate()
@@ -48,16 +52,23 @@ function UnitsOfOrg({ org, unit }: { org: string; unit: string | undefined }) {
       </div>
     )
   }
+  // Wide, the list and the page are side by side; on a phone one is shown at a time, the page once a unit is open.
   return (
-    <>
-      <p className="units-count">{t.orgUnits.count(chart.units.length, chart.members.length)}</p>
-      <UnitTree org={org} chart={chart} selected={unit} onSelect={(next) => void navigate({ to: '/units', search: { org, unit: next } })} />
-    </>
+    <div className="units-split" data-open={unit === undefined ? undefined : ''}>
+      <div className="units-list">
+        <p className="units-count">{t.orgUnits.count(chart.units.length, chart.members.length)}</p>
+        <UnitTree org={org} chart={chart} selected={unit} onSelect={(next) => void navigate({ to: '/units/{-$unit}', params: { unit: next }, search: { org, tab } })} />
+      </div>
+      <div className="units-detail">
+        {unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} />}
+      </div>
+    </div>
   )
 }
 
 /** The tree of units of an org, the left side of the org screen (the unit page is the right side, agency#1514). */
-export function UnitsPage({ org, unit }: Props) {
+export function UnitsPage({ org, unit, tab: named }: Props) {
+  const tab = tabOf(named)
   const { t } = useI18n()
   const api = useApi()
   const { data: me } = useSuspenseQuery(meQuery(api))
@@ -72,7 +83,7 @@ export function UnitsPage({ org, unit }: Props) {
             <p className="muted">{t.orgUnits.empty.text}</p>
           </div>
         ) : (
-          <UnitsOfOrg org={chosen} unit={unit} />
+          <UnitsOfOrg org={chosen} unit={unit} tab={tab} />
         )}
       </Region>
     </section>

@@ -119,16 +119,20 @@ const orgRoute = createRoute({
     return <OrgChartPage org={org} unit={unit} team={team} />
   },
 })
+// The tab is read as the page's own (units/unitTabs.ts), which is loaded with the page, not with the first script.
+const unitsSearch = (search: Record<string, unknown>): { org?: string; tab?: string } => ({
+  ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
+  ...(nonEmpty(search.tab) === undefined ? {} : { tab: nonEmpty(search.tab) }),
+})
+// One route for the list and for a unit's page, so that opening a unit does not draw the list again (its place in the list is kept).
 const unitsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/units',
-  validateSearch: (search: Record<string, unknown>): { org?: string; unit?: string } => ({
-    ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
-    ...(nonEmpty(search.unit) === undefined ? {} : { unit: nonEmpty(search.unit) }),
-  }),
+  path: '/units/{-$unit}',
+  validateSearch: unitsSearch,
   component: function UnitsRoute() {
-    const { org, unit } = unitsRoute.useSearch()
-    return <UnitsPage org={org} unit={unit} />
+    const { org, tab } = unitsRoute.useSearch()
+    const { unit } = unitsRoute.useParams()
+    return <UnitsPage org={org} unit={unit} tab={tab} />
   },
 })
 const costsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/costs', component: CostsPage })
