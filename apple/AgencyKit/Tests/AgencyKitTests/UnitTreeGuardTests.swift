@@ -26,7 +26,23 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "store.askForChartIfNeeded(of: one.id)", "an org chosen on this page is read, and the org chart page's own choice is not moved"),
         ("UnitsPage.swift", ".onChange(of: chosen == nil) { _, isGone in if isGone { selected = nil } }", "a unit that left the chart is no longer chosen"),
         ("UnitsPage.swift", "isReadingStates: store.isReadingStates(of: org)", "a dot not there yet is a placeholder while the teams are read"),
-        ("UnitsPage.swift", "case .state: .available case .tasks, .budget, .goal, .results: .none", "the page of a unit offers a tab only when its slice makes it available (agency#1578): the state tab now, no other"),
+        ("UnitsPage.swift", "case .state: .available case .tasks: tickets.access(of: org) case .budget, .goal, .results: .none", "the page of a unit offers a tab only when its slice makes it available (agency#1578): the state tab always, the tasks tab as the owner's read of the org's tickets says, no other yet"),
+        ("UnitsPage.swift", "if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets) }", "the tasks tab draws the unit's tasks from the owner's tickets"),
+        ("UnitTasksTab.swift", "case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer)", "what was read is drawn, even when the last read failed"),
+        ("UnitTasksTab.swift", "case (nil, let why?): FailedRegion(what: Ja.UnitTasks.what, why: why)", "an org whose read failed says so in the tab's own region"),
+        ("UnitTasksTab.swift", "case (nil, nil): UnitTasksSkeleton()", "the tab is bars while its first read is awaited"),
+        ("UnitTasksTab.swift", "let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))", "the tasks are those of the teams under the unit"),
+        ("UnitTasksTab.swift", "if !scoped.unavailable.isEmpty { missing(scoped.unavailable) }", "a team that did not answer is named, never counted as having none"),
+        ("UnitTasksTab.swift", "if scoped.unavailable.isEmpty { notice(Ja.UnitTasks.Empty.title, Ja.UnitTasks.Empty.text) }", "no tasks is said only when every team answered"),
+        ("UnitTasksTab.swift", "ForEach(UnitTaskList.groups(of: tasks)) { TaskGroupView(group: $0, teamName: teamName) }", "the tasks are listed by state, each group's highest priority first"),
+        ("UnitTasksTab.swift", "ProjectListView(projects: projects, teamName: teamName)", "the projects are their own list"),
+        ("UnitTasksTab.swift", "if (shown == .tasks ? tasks.isEmpty : projects.isEmpty) && filters.isNarrowing {", "a narrowing that matches nothing says so and gives the way back; an empty unit says it has none"),
+        ("UnitTaskRows.swift", "_isOpen = State(initialValue: group.state != .done)", "the finished tasks start folded: what is still to do comes first"),
+        ("UnitTaskRows.swift", "ForEach(Array(group.tasks.prefix(page.visible).enumerated()), id: \\.element.key)", "a group shows a page of its rows at a time"),
+        ("UnitTaskRows.swift", "{ asked += UnitTaskItems.page }", "each ask for more adds one page of rows"),
+        ("UnitTaskRows.swift", "ForEach(UnitTaskList.rows(of: projects)) { project in", "the projects are by state, then priority"),
+        ("UnitTaskRows.swift", "let (done, total) = UnitTaskItems.progress(of: project)", "a project shows how many of its tasks are done, out of all of them"),
+        ("UnitTasksTab.swift", "let teamName: ((String) -> String)? = scoped.teams.count > 1 ?", "the team is named on a row only where tasks come from more than one team"),
         ("UnitsPage.swift", "UnitStateTab(rows: UnitAgentList.rows(of: UnitSubtree.agentsUnder(unit.id, in: chart, tree: tree), states: states),", "the state tab lists the agents under the unit, with what the teams say"),
         ("UnitsPage.swift", "case .loading, nil: UnitsLoadingView()", "the tree is loading until the node answers, never empty"),
         ("UnitsPage.swift", "case .failed(let reason): FailedRegion(what: Ja.OrgUnits.what,", "a failed read says so in its own region"),
@@ -58,7 +74,7 @@ struct UnitTreeGuardTests {
 
     @Test("no state stands in for one the node did not give, and no zero for a count the node did not")
     func noStandIns() throws {
-        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitStateTab.swift"] {
+        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitStateTab.swift", "UnitTasksTab.swift", "UnitTaskRows.swift", "TaskIcons.swift"] {
             let code = try Self.code(file)
             // The geometry of the tree's scrolling is not a value of the node, so `UnitTreeView` may default a measure to 0.
             let banned = ["?? .idle", "?? .working", "?? .away"] + (file == "UnitTreeView.swift" ? [] : ["?? 0", "|| 0"])

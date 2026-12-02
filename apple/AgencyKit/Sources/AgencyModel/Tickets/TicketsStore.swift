@@ -122,6 +122,16 @@ public final class TicketsStore {
         contents[org.id] ?? TicketsScreenContent(org)
     }
 
+    /// Whether the viewer has the tasks of `org`, as the owner's read of it says: the tab of a unit needs it. A read still going, or a first one that failed, is not an answer: the tab
+    /// is kept (`.loading`, `.unknown`). Once a read has finished, an org that is not among the ones read is one the owner may not read (403, 404, or a node with no capability
+    /// `tickets`), and the tab is not offered. An org that was read has its tab, and one whose read failed says so in the tab's frame.
+    public func access(of org: String) -> TabAccess {
+        if let read = orgs.first(where: { $0.id == org }) { return read.answer == nil ? .unknown : .available }
+        if hasAnswered { return .none }
+        if case .failed = loading { return .unknown }
+        return .loading
+    }
+
     // MARK: Reading
 
     public func refresh() async {
