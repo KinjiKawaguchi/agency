@@ -34,9 +34,9 @@ export const unitTasks: Messages['unitTasks'] = {
   progress: (done, total) => `${done} / ${total}`,
   progressOf: (title) => `${title}の完了したタスク`,
   empty: { title: 'この単位には、タスクがありません', text: 'チームのボードにタスクができると、ここに並びます。' },
-  noTeam: { title: 'この単位を動かすチームがありません', text: 'タスクはチームのボードから来ますが、この単位とその下の単位を動かすチームがありません。' },
+  noTeam: { title: 'この単位には、チームがありません', text: 'チームができると、そのボードのタスクが、ここに並びます。' },
   noMatch: { text: '条件に合うタスクはありません。', remove: '条件を外す' },
-  teamsMissing: 'これらのチームのタスクは、ここにありません:',
+  teamsMissing: '次のチームのタスクはここにありません:',
   missing: (team, reason) => `${team}: ${reason}`,
-  notNamed: 'タスクがあるかどうかを、ノードが答えていません',
+  notNamed: 'ノードの答えに、このチームがありませんでした',
 }

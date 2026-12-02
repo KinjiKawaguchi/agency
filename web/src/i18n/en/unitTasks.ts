@@ -32,9 +32,9 @@ export const unitTasks = {
   progress: (done: string, total: string) => `${done} of ${total}`,
   progressOf: (title: string) => `Tasks done in ${title}`,
   empty: { title: 'This unit has no tasks', text: 'Tasks appear here once a team’s board has them.' },
-  noTeam: { title: 'No team runs this unit', text: 'Tasks come from the board of a team, and no team runs this unit or the units under it.' },
+  noTeam: { title: 'This unit has no team', text: 'Once the unit has a team, the tasks on its board will appear here.' },
   noMatch: { text: 'No task matches the filters.', remove: 'Remove the filters' },
   teamsMissing: 'These teams’ tasks are not here:',
   missing: (team: string, reason: string) => `${team}: ${reason}`,
-  notNamed: 'the node did not say whether it has tasks',
+  notNamed: 'The node’s answer did not include this team.',
 } as const

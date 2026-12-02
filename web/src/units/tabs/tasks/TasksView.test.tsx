@@ -182,9 +182,9 @@ describe('a unit with nothing to show', () => {
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
   })
 
-  it('says that no team runs a unit that none runs, and does not call it an empty board', () => {
+  it('says that a unit has no team, in the owner’s sentence, and does not call it an empty board', () => {
     show(chartOf(unit('top'), unit('lone')), 'lone')
-    expect(screen.getByText('No team runs this unit')).toBeInTheDocument()
+    expect(screen.getByText('This unit has no team')).toBeInTheDocument()
     expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
   })
@@ -200,9 +200,9 @@ describe('a unit with nothing to show', () => {
   it('names a team that the answer names neither way as missing, with a sentence of its own, and never as an empty unit', () => {
     show(oneTeam, 'top', { ...answer, teams: [], unavailable: [] })
     expect(screen.getByText('These teams’ tasks are not here:')).toBeInTheDocument()
-    expect(screen.getByText('Unit app: the node did not say whether it has tasks')).toBeInTheDocument()
+    expect(screen.getByText('Unit app: The node’s answer did not include this team.')).toBeInTheDocument()
     expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
-    expect(screen.queryByText('No team runs this unit')).not.toBeInTheDocument()
+    expect(screen.queryByText('This unit has no team')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
   })
 
@@ -233,8 +233,10 @@ describe('in Japanese', () => {
 
   it('says that a team is missing, and that no team runs a unit', () => {
     show(oneTeam, 'top', { ...answer, teams: [], unavailable: [] }, 'ja')
-    expect(screen.getByText('Unit app: タスクがあるかどうかを、ノードが答えていません')).toBeInTheDocument()
+    expect(screen.getByText('次のチームのタスクはここにありません:')).toBeInTheDocument()
+    expect(screen.getByText('Unit app: ノードの答えに、このチームがありませんでした')).toBeInTheDocument()
     show(chartOf(unit('lone')), 'lone', answer, 'ja')
-    expect(screen.getByText('この単位を動かすチームがありません')).toBeInTheDocument()
+    expect(screen.getByText('この単位には、チームがありません')).toBeInTheDocument()
+    expect(screen.getByText('チームができると、そのボードのタスクが、ここに並びます。')).toBeInTheDocument()
   })
 })
