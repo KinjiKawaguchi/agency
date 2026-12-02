@@ -446,6 +446,34 @@ async fn a_runtimes_refusal_reaches_the_agent_and_a_failure_says_nothing_of_the_
     );
 }
 
+/// A runtime that was not answering in time (the machine it runs on stalls) is told to the agent in the node's own words,
+/// which say how long the node waited and whether the request was taken; any other runtime's 503 is still "cannot take it
+/// now", with nothing of what the runtime said.
+#[tokio::test]
+async fn a_stalled_runtime_is_told_plainly_and_any_other_503_is_not() {
+    let (alice, memory) = team().await;
+    let plain = "the team runtime did not answer within 20 seconds, nor again within 10 seconds after a wait of 2 seconds: the machine the team runs on is busy, and the request was not taken; ask again in a minute";
+    memory.lock().unwrap().refuses_agent_op = Some(RuntimeError {
+        status: 503,
+        message: plain.into(),
+    });
+    let (status, said) = ask(&alice, "backend", question("Q")).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{said}");
+    assert_eq!(said["error"], plain);
+
+    memory.lock().unwrap().refuses_agent_op = Some(RuntimeError {
+        status: 503,
+        message: "cannot start the team runtime: /secret/path".into(),
+    });
+    let (status, said) = ask(&alice, "backend", question("Q")).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let said = said["error"].as_str().unwrap();
+    assert!(
+        said.contains("cannot take it now") && !said.contains("/secret/path"),
+        "{said}"
+    );
+}
+
 #[tokio::test]
 async fn the_directory_is_read_for_an_agent_of_the_team() {
     let (alice, _) = team().await;

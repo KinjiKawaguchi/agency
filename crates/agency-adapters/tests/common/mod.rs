@@ -24,7 +24,13 @@ op=$(printf '%s' "$input" | sed -n 's/.*"op":"\([a-zA-Z]*\)".*/\1/p')
 printf '%s' "$input" > "$FAKE_DIR/last-$op.json"
 echo "$op" >> "$FAKE_DIR/calls"
 answer=$(cat "$FAKE_DIR/$op.json")
-sleep "$(cat "$FAKE_DIR/$op.delay" 2>/dev/null || echo 0)"
+if [ -f "$FAKE_DIR/$op.delay-once" ]; then
+  wait_for=$(cat "$FAKE_DIR/$op.delay-once"); rm -f "$FAKE_DIR/$op.delay-once"
+else
+  wait_for=$(cat "$FAKE_DIR/$op.delay" 2>/dev/null || echo 0)
+fi
+sleep "$wait_for"
+echo "$op" >> "$FAKE_DIR/done"
 printf '%s' "$answer"
 exit "$(cat "$FAKE_DIR/$op.exit" 2>/dev/null || echo 0)"
 "#;
@@ -52,6 +58,23 @@ impl Fake {
     /// Makes the runtime take `seconds` (a number, maybe fractional) to answer `op`.
     pub fn delay(&self, op: &str, seconds: &str) {
         fs::write(self.dir.path().join(format!("{op}.delay")), seconds).unwrap();
+    }
+
+    /// Makes the runtime take `seconds` to answer the next run of `op` only (a run that is killed first never finishes).
+    pub fn delay_once(&self, op: &str, seconds: &str) {
+        fs::write(self.dir.path().join(format!("{op}.delay-once")), seconds).unwrap();
+    }
+
+    /// How many runs of `op` were started, and how many finished (a killed run is started and never finished).
+    pub fn started(&self, op: &str) -> usize {
+        self.read("calls")
+            .lines()
+            .filter(|line| *line == op)
+            .count()
+    }
+
+    pub fn finished(&self, op: &str) -> usize {
+        self.read("done").lines().filter(|line| *line == op).count()
     }
 
     pub fn answer(&self, op: &str, response: &str, exit: u8) {

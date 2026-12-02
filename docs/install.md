@@ -890,7 +890,7 @@ The node's answers, in the browser or with `curl`, say what went wrong in their 
 | Answer | Meaning |
 |---|---|
 | `503` `cannot start the team runtime: No such file or directory` | The team's runtime command is not at the path in `config.json` (`teams[].runtime.command`). |
-| `503` `the team runtime did not answer within 20 seconds` | The runtime hangs, or is too slow. |
+| `503` `the team runtime did not answer within 20 seconds` | The runtime hangs, or is too slow, or the machine is busy: every team on it fails at once for as long as it is. An agent's write (`ask`, `reply`, `close`, `talkReply`) is looked for after 2 seconds and run once more when it is not there, and the agent is told whether it was taken. |
 | `503` `the team runtime did not write an agency-runtime/1 response (…): …` | The runtime failed; the end of the answer is what it wrote to stderr. Often a tool missing from the `PATH` of the launchd agent or the systemd unit. |
 | `421` `wrong host` | The page was opened at an address other than `127.0.0.1:<port>` or `localhost:<port>`. |
 | `403` `the Client API is local only` | A request from another machine reached the node without Cloudflare. |

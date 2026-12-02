@@ -40,7 +40,17 @@ use std::time::{Duration, Instant};
 
 /// How long one run of a team's runtime command is waited for.
 pub const TIMEOUT: Duration = Duration::from_secs(20);
-const TIMEOUT_MESSAGE: &str = "the team runtime did not answer within 20 seconds";
+
+/// The message of a run that was not answered within `timeout`.
+fn stalled(timeout: Duration) -> RuntimeError {
+    let seconds = timeout.as_secs_f64();
+    let said = if seconds.fract() == 0.0 {
+        format!("{seconds:.0}")
+    } else {
+        format!("{seconds}")
+    };
+    unavailable(format!("{} {said} seconds", RuntimeError::STALL_PREFIX))
+}
 
 fn unavailable(message: impl Into<String>) -> RuntimeError {
     RuntimeError {
@@ -53,6 +63,15 @@ fn unavailable(message: impl Into<String>) -> RuntimeError {
 async fn call<T: DeserializeOwned>(
     runtime: &RuntimeCommand,
     request: &RuntimeRequest,
+) -> Result<T, RuntimeError> {
+    call_within(runtime, request, TIMEOUT).await
+}
+
+/// `call`, waiting at most `timeout` for the run.
+async fn call_within<T: DeserializeOwned>(
+    runtime: &RuntimeCommand,
+    request: &RuntimeRequest,
+    timeout: Duration,
 ) -> Result<T, RuntimeError> {
     use tokio::io::AsyncWriteExt;
     let (program, args) = runtime
@@ -77,9 +96,9 @@ async fn call<T: DeserializeOwned>(
             .await
             .map_err(|error| unavailable(format!("cannot write to the team runtime: {error}")))?;
     }
-    let output = tokio::time::timeout(TIMEOUT, child.wait_with_output())
+    let output = tokio::time::timeout(timeout, child.wait_with_output())
         .await
-        .map_err(|_| unavailable(TIMEOUT_MESSAGE))?
+        .map_err(|_| stalled(timeout))?
         .map_err(|error| unavailable(format!("the team runtime failed: {error}")))?;
     match serde_json::from_slice::<RuntimeResponse<T>>(&output.stdout) {
         Ok(RuntimeResponse::Result(result)) => Ok(result),
@@ -200,6 +219,31 @@ struct Inner {
     recorder: Option<Recorder>,
     /// Where the release each runtime says it is, in `describe`, is noted for `agency status`.
     releases: Option<ReleaseLog>,
+    /// How an agent's write is waited for, and tried again when the runtime does not answer (`agent_ops`).
+    stall: StallPolicy,
+}
+
+/// How an agent's write (`ask`, `reply`, `close`, `talkReply`) is waited for when the machine the runtime runs on stalls:
+/// the first run for `first`; then, after `wait`, one look at what the runtime has (for at most `look`) to see whether the
+/// write was taken after all, and only when it was not, one more run for `again`, and a last look. The whole is under
+/// the 45 seconds a tool of an agent waits for the node.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StallPolicy {
+    pub first: Duration,
+    pub wait: Duration,
+    pub look: Duration,
+    pub again: Duration,
+}
+
+impl Default for StallPolicy {
+    fn default() -> Self {
+        Self {
+            first: TIMEOUT,
+            wait: Duration::from_secs(2),
+            look: Duration::from_secs(5),
+            again: Duration::from_secs(10),
+        }
+    }
 }
 
 /// Runs each hosted team's command. Remembers the description of each team that described
@@ -234,6 +278,7 @@ impl CommandRuntime {
             log,
             recorder: None,
             releases: None,
+            stall: StallPolicy::default(),
         };
         Self {
             inner: Arc::new(inner),
@@ -250,6 +295,12 @@ impl CommandRuntime {
     /// did not answer in time, `error` otherwise.
     pub fn recording(mut self, recorder: Recorder) -> Self {
         self.configuring().recorder = Some(recorder);
+        self
+    }
+
+    /// How an agent's write is waited for and tried again when the runtime stalls (`StallPolicy::default` unless set).
+    pub fn stalling(mut self, policy: StallPolicy) -> Self {
+        self.configuring().stall = policy;
         self
     }
 
@@ -313,7 +364,7 @@ impl Inner {
         };
         let status = match result {
             Ok(_) => "ok",
-            Err(error) if error.message == TIMEOUT_MESSAGE => "timeout",
+            Err(error) if error.is_stall() => "timeout",
             Err(error) if error.status >= 500 => "error",
             Err(_) => "ok",
         };
@@ -333,11 +384,21 @@ impl Inner {
 
     /// One run of the team's view, checked.
     async fn run_view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.run_view_within(team, TIMEOUT).await
+    }
+
+    /// `run_view`, waiting at most `timeout` for the run.
+    async fn run_view_within(
+        &self,
+        team: &HostedTeam,
+        timeout: Duration,
+    ) -> Result<TeamView, RuntimeError> {
         let result = async {
             self.ensure_described(team).await?;
-            let view: TeamView = call(
+            let view: TeamView = call_within(
                 &team.runtime,
                 &request(team, RuntimeCall::View { team_turn: true }),
+                timeout,
             )
             .await?;
             let (view, left_out) = check_view(view, &team.org, &team.team)
@@ -541,6 +602,7 @@ fn window_run(inner: &Arc<Inner>, team: &HostedTeam, start: clock::OffsetDateTim
 }
 
 mod agent_ops;
+use agent_ops::Written;
 
 #[async_trait]
 impl TeamRuntime for CommandRuntime {
@@ -709,11 +771,17 @@ impl TeamRuntime for CommandRuntime {
 
     /// Called only if the runtime listed `ask` in `describe`; otherwise 404 without running the command.
     async fn ask(&self, team: &HostedTeam, from: &str, ask: Ask) -> Result<Asked, RuntimeError> {
+        let written = Written::Ask {
+            from: from.to_owned(),
+            title: ask.title.clone(),
+            context: ask.context.clone(),
+        };
         let call_with = RuntimeCall::Ask {
             from: from.to_owned(),
             ask,
         };
-        self.agent_write(team, ASK_OP, call_with).await
+        self.agent_write(team, ASK_OP, call_with, Some(written))
+            .await
     }
 
     /// Called only if the runtime listed `reply` in `describe`; otherwise 404 without running the command.
@@ -723,12 +791,17 @@ impl TeamRuntime for CommandRuntime {
         from: &str,
         reply: AgentReply,
     ) -> Result<(), RuntimeError> {
+        let written = Written::Reply {
+            request: reply.request.clone(),
+            from: from.to_owned(),
+            text: reply.text.clone(),
+        };
         let call_with = RuntimeCall::Reply {
             request: reply.request,
             from: from.to_owned(),
             text: reply.text,
         };
-        self.agent_write::<Decided>(team, REPLY_OP, call_with)
+        self.agent_write::<Decided>(team, REPLY_OP, call_with, Some(written))
             .await
             .map(|_| ())
     }
@@ -740,12 +813,15 @@ impl TeamRuntime for CommandRuntime {
         from: &str,
         close: AgentClose,
     ) -> Result<(), RuntimeError> {
+        let written = Written::Close {
+            request: close.request.clone(),
+        };
         let call_with = RuntimeCall::Close {
             request: close.request,
             from: from.to_owned(),
             note: close.note,
         };
-        self.agent_write::<Decided>(team, CLOSE_OP, call_with)
+        self.agent_write::<Decided>(team, CLOSE_OP, call_with, Some(written))
             .await
             .map(|_| ())
     }
@@ -757,12 +833,17 @@ impl TeamRuntime for CommandRuntime {
         from: &str,
         reply: AgentTalkReply,
     ) -> Result<TalkReplied, RuntimeError> {
+        let written = Written::TalkReply {
+            in_reply_to: reply.in_reply_to.clone(),
+            text: reply.text.clone(),
+        };
         let call_with = RuntimeCall::TalkReply {
             in_reply_to: reply.in_reply_to,
             from: from.to_owned(),
             text: reply.text,
         };
-        self.agent_write(team, TALK_REPLY_OP, call_with).await
+        self.agent_write(team, TALK_REPLY_OP, call_with, Some(written))
+            .await
     }
 
     /// Called only if the runtime listed `agentMessage` in `describe`; otherwise 404 without running the command.
@@ -772,7 +853,8 @@ impl TeamRuntime for CommandRuntime {
         message: RuntimeMessageFromAgent,
     ) -> Result<(), RuntimeError> {
         let call_with = RuntimeCall::AgentMessage(Box::new(message));
-        self.agent_write::<Decided>(team, AGENT_MESSAGE_OP, call_with)
+        // A message to another agent is queued and told again by the node, so it is never run twice by a retry here.
+        self.agent_write::<Decided>(team, AGENT_MESSAGE_OP, call_with, None)
             .await
             .map(|_| ())
     }

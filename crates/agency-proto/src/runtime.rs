@@ -276,8 +276,18 @@ pub struct RuntimeError {
 }
 
 impl RuntimeError {
+    /// What the message of a call that was not answered in time begins with: the machine the runtime runs on may be
+    /// busy, which is not the runtime refusing the call.
+    pub const STALL_PREFIX: &'static str = "the team runtime did not answer within";
+
     /// 400 and 404 are refusals: the same decision will never succeed, so it is not retried.
     pub fn is_refusal(&self) -> bool {
         matches!(self.status, 400 | 404)
+    }
+
+    /// Whether the runtime was not answering in time (503, and a message that begins with `STALL_PREFIX`), as it does
+    /// when the whole machine stalls: a runtime that answered, even with a refusal, is not one.
+    pub fn is_stall(&self) -> bool {
+        self.status == 503 && self.message.starts_with(Self::STALL_PREFIX)
     }
 }
