@@ -32,6 +32,7 @@ export function useAgentStates(org: string): AgentStates & { readings: ReadonlyM
       const agent = team.agentParties.get(person.id)
       if (agent === undefined) continue
       states.set(agent, person.state)
+      // stand-in-ok(optional): an agent seen for the first time has no names yet, and a name is added to the ones already there
       readings.set(agent, { state: person.state, since: person.since, note: person.status, names: [...(readings.get(agent)?.names ?? []), person.id] })
     }
   }

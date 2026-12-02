@@ -14,7 +14,7 @@ export function recentOf(events: readonly TaggedEvent[], names: ReadonlySet<stri
   const isTheirs = ({ event }: TaggedEvent): boolean => {
     switch (event.kind) {
       case 'message':
-        return names.has(event.from) || names.has(event.to)
+        return names.has(event.from) || names.has(event.to) // shown-ok(lookup): the names whose events are kept, never drawn as they are
       case 'itemAdded':
         return event.assignee !== undefined && names.has(event.assignee)
       case 'prOpened':

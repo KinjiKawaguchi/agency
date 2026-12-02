@@ -54,7 +54,7 @@ export function PersonPage({ org, chart, unit, member: id }: Props) {
   }
   const isAgent = member.kind === 'agent'
   const reading = readings.get(member.id)
-  const names = new Set(reading?.names ?? [])
+  const names = new Set(reading?.names ?? []) // stand-in-ok(optional): an agent the teams do not name has no names to match, and so no events
   const recent = recentOf(stream.events, names, new Set(), Date.now())
   const labels = new Map(teams.map((team) => [`${team.org}/${team.team}`, team.label]))
   const places = chart.units.filter((one) => one.id === member.unit || member.heads.includes(one.id))
@@ -102,7 +102,7 @@ export function PersonPage({ org, chart, unit, member: id }: Props) {
                     {fmt.clock(event.at)}
                   </time>
                   <div className="us-body">
-                    {labels.size > 1 ? <span className="us-tag">{labels.get(`${eventOrg}/${team}`) ?? team /* stand-in-ok(routing): the label of a team the stream names, which is one of the page's */}</span> : null}
+                    {labels.size > 1 ? <span className="us-tag">{labels.get(`${eventOrg}/${team}`) ?? team}</span> : null}
                     <Line event={event} />
                   </div>
                 </li>
