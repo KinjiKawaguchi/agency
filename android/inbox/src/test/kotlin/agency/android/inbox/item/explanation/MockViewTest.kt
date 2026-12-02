@@ -1,12 +1,20 @@
 package agency.android.inbox.item.explanation
 
 import agency.android.client.inbox.explanation.Part
+import agency.android.client.inbox.explanation.readExplanation
 import agency.android.inbox.InboxTheme
+import agency.android.inbox.InboxWords
 import android.webkit.WebView
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -20,6 +28,29 @@ import org.robolectric.annotation.Config
 class MockViewTest {
     @get:Rule val compose = createComposeRule()
     private val part = Part.Mock("A mock", "<h1>A mock</h1>", "The design in words.")
+
+    @Test fun aLargePageKeepsTheSummaryBackgroundAndFiguresVisible() {
+        val raw = """{"summary":"Choose a layout","background":{
+            "about":"Two layouts are ready.","whyNow":"The review is today.",
+            "ifNobodyDecides":"The current layout stays."},"parts":[
+            {"type":"bars","title":"Review time","items":[{"label":"Compact","value":12}],"unit":" min"},
+            {"type":"mock","title":"A mock","html":"<p>${"x".repeat(30_001)}</p>",
+            "fallback":"The design in words."}]}"""
+        assertTrue(raw.codePointCount(0, raw.length) > 30_000)
+        val explanation = requireNotNull(readExplanation(Json.parseToJsonElement(raw), "Choose a layout"))
+        compose.setContent { InboxTheme {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ExplanationView(explanation, "Alex", InboxWords.forLanguage("en"), false)
+                }
+            }
+        } }
+        for (text in listOf("Choose a layout", "Two layouts are ready.", "The review is today.",
+            "The current layout stays.", "Review time", "Compact", "12 min"))
+            compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Compact: 12 min").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("mock-fallback").performScrollTo().assertIsDisplayed()
+    }
 
     @Test fun noWebViewDrawsTheFallbackInsideABoundedFrame() {
         compose.setContent { InboxTheme { MockView(part) { _, _, _ -> null } } }

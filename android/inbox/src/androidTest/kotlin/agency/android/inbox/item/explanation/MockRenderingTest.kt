@@ -8,6 +8,8 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -71,6 +73,12 @@ class MockRenderingTest {
                 drawn = hasTealCard(bitmap)
                 if (drawn) save(bitmap)
                 bitmap.recycle()
+            }
+            if (!drawn) {
+                val bitmap = instrumentation.uiAutomation.takeScreenshot()
+                save(bitmap)
+                bitmap.recycle()
+                instrumentation.runOnMainSync { reportViews(activity.window.decorView) }
             }
             assertTrue("The real WebView must draw the inline CSS card", drawn)
         } finally { instrumentation.runOnMainSync { activity.finish() } }
@@ -140,6 +148,13 @@ class MockRenderingTest {
         for (y in 0 until bitmap.height step 4) for (x in 0 until bitmap.width step 4)
             if (bitmap.getPixel(x, y) and 0xFFFFFF == 0x17A398) pixels++
         return pixels > 300
+    }
+
+    private fun reportViews(view: View) {
+        val detail = if (view is WebView) " url=${view.url} progress=${view.progress}" else ""
+        android.util.Log.i("MockRenderingTest", "${view.javaClass.simpleName}: " +
+            "${view.width}x${view.height} shown=${view.isShown}$detail")
+        if (view is ViewGroup) for (index in 0 until view.childCount) reportViews(view.getChildAt(index))
     }
 
     private fun save(bitmap: Bitmap) {

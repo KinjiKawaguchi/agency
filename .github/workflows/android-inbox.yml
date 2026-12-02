@@ -157,4 +157,7 @@ jobs:
           name: android-mock-webview
           if-no-files-found: error
           retention-days: 7
-          path: ${{ env.ANDROID_OUTPUT_DIR }}/mock-runtime/**
+          path: |
+            ${{ env.ANDROID_OUTPUT_DIR }}/mock-runtime/*.txt
+            ${{ env.ANDROID_OUTPUT_DIR }}/mock-runtime/*.log
+            ${{ env.ANDROID_OUTPUT_DIR }}/mock-runtime/captures/**
