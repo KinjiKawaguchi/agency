@@ -10,6 +10,7 @@ import { costs } from './costs'
 import { devices } from './devices'
 import { devicesPage } from './devicesPage'
 import { settingsScreen } from './settingsScreen'
+import { orgUnits } from './orgUnits'
 import { desk } from './desk'
 import { members } from './members'
 import { history } from './history'
@@ -38,6 +39,7 @@ export const ja: Messages = {
   devices,
   devicesPage,
   settingsScreen,
+  orgUnits,
   desk,
   members,
   history,
