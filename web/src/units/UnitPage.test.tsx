@@ -25,6 +25,13 @@ describe('the page of a unit', () => {
     await waitFor(() => expect(history.location.search).toContain('tab=state'))
   })
 
+  it('leaves the budget tab out where the node gives neither the spend nor the funding', async () => {
+    const { history } = renderApp({ path: '/units/dev?tab=budget', node: createTestNode({ chart: 'sample', tickets: true, outcomes: true }), enrolled: true })
+    const links = within(await tabs()).getAllByRole('link').map((link) => link.textContent)
+    expect(links).toEqual(['State', 'Tasks', 'Goal', 'Results'])
+    await waitFor(() => expect(history.location.search).toContain('tab=state'))
+  })
+
   it('shows the tab the address names, and a tab chosen goes into the address and keeps the unit', async () => {
     const user = userEvent.setup()
     const { history } = open('/units/dev?tab=budget')
