@@ -201,6 +201,8 @@ async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<Option<Resul
         to: message.to.clone(),
         is_refused: false,
         is_handed: false,
+        at: Some(message.at.clone()),
+        text_sha256: Some(message.text_sha256()),
     };
     node.store().save_agent_messages_taken(
         &message.org,

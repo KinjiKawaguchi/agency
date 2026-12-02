@@ -106,7 +106,7 @@ You need: a node and a harness that both list the `agentMessages` capability, th
 
 ## Turn it off again
 
-- **At the harness (the quick way).** Set `runtime.talk.enabled` to `false`, or remove the section. At the next call the harness no longer offers messages, the team's agents drop out of **Talk**, and nothing more is delivered. A message already stored stays on that machine; delete its `talk/` directory under the team's state directory if the messages and replies must not stay.
-- **At the node.** Set the team's `talk.custody` to a list the node refuses (an empty one) and restart: every message to that team is refused, and `agency status` says so. Remove the setting to return to hardware only.
+- **At the harness (the quick way).** Set `runtime.talk.enabled` to `false`, or remove the section. At the next call the harness no longer offers messages, the team's agents drop out of **Talk**, and nothing more is delivered: neither your messages nor the messages other teams' agents write to its agents. This is the only way to stop the agents' messages. A message already stored stays on that machine; delete its `talk/` directory under the team's state directory if the messages and replies must not stay.
+- **At the node.** Set the team's `talk.custody` to a list the node refuses (an empty one) and restart: every message you write to that team is refused, and `agency status` says so. It does not stop the messages other teams' agents write to its agents, which carry no device's signature: only the harness's switch stops those. Remove the setting to return to hardware only.
 
 Write down which of the two you use, and try it once before the first real message.

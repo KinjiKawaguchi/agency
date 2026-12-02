@@ -1,6 +1,7 @@
 //! `agency`: the CLI of Agency's node. Creates a node and orgs, invites, joins, adds devices, decides, and serves.
 //! Each area's subcommands and handlers are in their own module; this file parses the command line and hands
 //! each command to its module.
+mod agent_message_record_cli;
 mod audit_cli;
 mod budget_cli;
 mod claim_cli;
@@ -134,6 +135,8 @@ enum Command {
     },
     Budget(budget_cli::Budget),
     Mcp(mcp_cli::Mcp),
+    /// Prints this node's record of an agent message it took for one of its teams (its sender, addressee, time and the SHA-256 of its text), as JSON, for the team's runtime to check a message against; reads no key and needs no running node
+    AgentMessageRecord(agent_message_record_cli::AgentMessageRecordArgs),
     /// Prints the node's log (logs/node.jsonl and the closed files), oldest first, filtered; reads no key and needs no running node
     Logs(logs_cli::LogsArgs),
     /// Prints the node's own measurements (how long routes and calls take) as a table, from the files in the data directory; reads no key and needs no running node
@@ -185,6 +188,9 @@ async fn run(cli: Cli) -> Result<()> {
     if let Command::PlanSuggest(args) = cli.command {
         return plan_suggest_cli::run(&data, args).await;
     }
+    if let Command::AgentMessageRecord(args) = &cli.command {
+        return agent_message_record_cli::run(&data, args);
+    }
     if let Command::Logs(args) = &cli.command {
         return logs_cli::run(&data, args);
     }
@@ -203,6 +209,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Init(_)
         | Command::Funding { .. }
         | Command::Logs(_)
+        | Command::AgentMessageRecord(_)
         | Command::Metrics(_)
         | Command::Progress(_)
         | Command::PlanSuggest(_)

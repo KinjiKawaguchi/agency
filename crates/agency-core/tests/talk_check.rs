@@ -318,10 +318,20 @@ fn the_way_back_and_the_live_rounds_are_steps_by_hand_never_passed() {
 }
 
 #[test]
-fn an_empty_custody_is_said_to_be_the_way_back() {
+fn an_empty_custody_is_said_to_stop_the_owners_messages_and_not_agent_messages() {
     let off = custody(&team().with_talk_custody(vec![]));
     assert_eq!(off.outcome, Outcome::Failed);
-    assert!(off.says.contains("the way back"), "{}", off.says);
+    assert!(
+        off.says
+            .contains("the owner's messages to this team are off"),
+        "{}",
+        off.says
+    );
+    assert!(
+        off.says.contains("only runtime.talk.enabled false"),
+        "{}",
+        off.says
+    );
 }
 
 #[test]
