@@ -14,7 +14,7 @@
 .us-time { flex: none; width: 4.5em; font-size: 12px; font-variant-numeric: tabular-nums; }
 .us-body { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
 .us-text { display: block; color: var(--ink-2); font-size: 13px; }
-.us-tag { margin-right: 6px; padding: 0 6px; border-radius: 3px; background: var(--hover); color: var(--ink-2); font-size: 11px; }
+.us-tag { margin-right: 6px; padding: 0 6px; border-radius: var(--radius-control); background: var(--hover); color: var(--ink-2); font-size: 11px; }
 .us-note { margin: 8px 0 0; font-size: 13px; }
 
 .us-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 28px; align-items: start; }
