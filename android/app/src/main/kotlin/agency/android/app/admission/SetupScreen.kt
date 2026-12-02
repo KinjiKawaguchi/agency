@@ -21,12 +21,13 @@ import androidx.compose.ui.unit.dp
 
 /** The native setup form: title, home address, problem and connect action. */
 @Composable
-internal fun SetupScreen(busy: Boolean, problem: HostProblem?, onConnect: (String) -> Unit) {
+internal fun SetupScreen(busy: Boolean, problem: HostProblem?, onConnect: (String) -> Unit, recovery: (@Composable () -> Unit)? = null) {
     var address by rememberSaveable { mutableStateOf("") }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Agency", style = MaterialTheme.typography.headlineLarge)
+            if (recovery != null) { recovery(); return@Column }
             Text(stringResource(R.string.setup_prompt), color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(address, { address = it }, enabled = !busy, singleLine = true,
                 label = { Text(stringResource(R.string.home_address)) },
