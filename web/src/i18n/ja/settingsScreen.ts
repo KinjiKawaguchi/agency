@@ -1,10 +1,10 @@
-// 設定の画面: 4 つの区切りの 1 行ずつの一覧と、開いた 1 行。言葉はオーナーの言葉の表（docs/glossary.md）に従う。
+// 設定の画面: 5 つの区切りの 1 行ずつの一覧と、開いた 1 行。言葉はオーナーの言葉の表（docs/glossary.md）に従う。
 import type { Messages } from '../en'
 
 export const settingsScreen: Messages['settingsScreen'] = {
   title: '設定',
   loading: '読み込み中です。',
-  groups: { security: 'セキュリティ', connections: 'つながり', notices: '通知', look: '表示' },
+  groups: { security: 'セキュリティ', connections: 'つながり', org: '組織', notices: '通知', look: '表示' },
   rows: {
     browsers: '署名に使うブラウザとアプリ',
     confirm: '決める前の確認',
@@ -23,6 +23,7 @@ export const settingsScreen: Messages['settingsScreen'] = {
   },
   values: {
     count: (count) => `${count} つ`,
+    people: (count) => `人 ${count}`,
     connected: 'つながっています',
     on: 'オン',
     off: 'オフ',

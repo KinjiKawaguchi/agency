@@ -1,8 +1,8 @@
-// The settings screen: four groups of rows, and the row that is open. Its words follow the owner's table (docs/glossary.md).
+// The settings screen: five groups of rows, and the row that is open. Its words follow the owner's table (docs/glossary.md).
 export const settingsScreen = {
   title: 'Settings',
   loading: 'Reading the settings.',
-  groups: { security: 'Security', connections: 'Connections', notices: 'Notifications', look: 'Display' },
+  groups: { security: 'Security', connections: 'Connections', org: 'Organization', notices: 'Notifications', look: 'Display' },
   rows: {
     browsers: 'Browsers and apps that sign',
     confirm: 'Confirm before deciding',
@@ -22,6 +22,7 @@ export const settingsScreen = {
   },
   values: {
     count: (count: number) => `${count}`,
+    people: (count: number) => `People ${count}`,
     connected: 'Connected',
     on: 'On',
     off: 'Off',

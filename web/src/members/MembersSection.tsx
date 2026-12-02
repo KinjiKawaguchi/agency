@@ -9,14 +9,14 @@ import { useMembersAccess } from './useMembersAccess'
 import './members.css'
 import '../i18n/areas/members'
 
-interface PageProps {
+interface SectionProps {
   /** The org to show; the first the owner can read when absent or unknown. */
   org: string | undefined
   onChange: (org: string) => void
 }
 
-/** What the node says of an org's people, for its owner: members and their devices, open seats, external parties, and what waits for the root key. */
-export function MembersPage({ org, onChange }: PageProps) {
+/** What the node says of an org's people, for its owner: members and their devices, open seats, external parties, and what waits for the root key. The settings row names it. */
+export function MembersSection({ org, onChange }: SectionProps) {
   const { t } = useI18n()
   const api = useApi()
   const access = useMembersAccess()
@@ -28,8 +28,6 @@ export function MembersPage({ org, onChange }: PageProps) {
   const labels = new Map((me.data?.orgs ?? [] /* stand-in-ok(routing): names for the orgs of the picker; an org with no name here is listed by its id */).map((one) => [one.id, one.label]))
   return (
     <>
-      <h1 className="page-title">{t.members.title}</h1>
-      <p className="muted mb-lead">{t.members.lead}</p>
       {chosen === undefined ? null : (
         <>
           {access.orgs.length > 1 ? (

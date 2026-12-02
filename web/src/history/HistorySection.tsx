@@ -9,14 +9,14 @@ import { useHistoryAccess } from './useHistoryAccess'
 import './history.css'
 import '../i18n/areas/history'
 
-interface PageProps {
+interface SectionProps {
   /** The org to show; the first the owner can read when absent or unknown. */
   org: string | undefined
   onChange: (org: string) => void
 }
 
-/** What the node says of an org's history, for its owner: each version it keeps, oldest first, with who signed it, when, and what it changed. */
-export function HistoryPage({ org, onChange }: PageProps) {
+/** What the node says of an org's history, for its owner: each version it keeps, oldest first, with who signed it, when, and what it changed. The settings row names it. */
+export function HistorySection({ org, onChange }: SectionProps) {
   const { t } = useI18n()
   const api = useApi()
   const access = useHistoryAccess()
@@ -28,8 +28,6 @@ export function HistoryPage({ org, onChange }: PageProps) {
   const labels = new Map((me.data?.orgs ?? [] /* stand-in-ok(routing): names for the orgs of the picker; an org with no name here is listed by its id */).map((one) => [one.id, one.label]))
   return (
     <>
-      <h1 className="page-title">{t.history.title}</h1>
-      <p className="muted hs-lead">{t.history.lead}</p>
       {chosen === undefined ? null : (
         <>
           {access.orgs.length > 1 ? (
