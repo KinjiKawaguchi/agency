@@ -56,10 +56,10 @@
 
   --font: system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  /* The one small radius of every control and bar; nothing is rounder, apart from a face and a dot. */
-  --radius: 4px;
-  /* A sheet that rises over the page: the one corner that is larger. */
-  --radius-sheet: 8px;
+  /* Fully round: buttons, icon buttons, chips, tags, counts, one-line fields and selects, and bars. Nothing of one of these wraps to a second line. */
+  --radius-control: 999px;
+  /* What holds more than a line: panels, cards, tiles, framed notices, sheets, tooltips, blocks of code, and fields of several lines. */
+  --radius-panel: 20px;
   --page-width: 1280px;
   --gutter: 24px;
 }
