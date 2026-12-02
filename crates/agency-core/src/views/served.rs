@@ -106,6 +106,11 @@ pub async fn hosted_view(
     let agent_parties = definition.map_or_else(Vec::new, |definition| {
         super::parties::agent_parties(definition, &hosted)
     });
+    // A guest answerer's view is cut to what it answers: who the org's people are is not part of it.
+    let person_parties = match (reader.role, definition) {
+        (Role::Member, Some(definition)) => super::parties::person_parties(definition, &hosted),
+        _ => vec![],
+    };
     Ok(FederatedView {
         view,
         viewer: viewer_name(&hosted, &reader.id),
@@ -113,6 +118,7 @@ pub async fn hosted_view(
         may_message,
         takes_custody,
         agent_parties,
+        person_parties,
     })
 }
 

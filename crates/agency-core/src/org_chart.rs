@@ -152,6 +152,7 @@ fn members_of(body: &OrgDefinition, units: &[Unit]) -> Vec<ChartMember> {
             unit: body.unit_of(person),
             reports_to: body.reports_to(&person.id),
             heads: heads(&person.id),
+            team: body.team_of(&person.id),
         });
     let agents = body.agents().iter().map(|agent| ChartMember {
         id: agent.id.clone(),
@@ -160,6 +161,7 @@ fn members_of(body: &OrgDefinition, units: &[Unit]) -> Vec<ChartMember> {
         unit: agent.unit.clone(),
         reports_to: body.reports_to(&agent.id),
         heads: heads(&agent.id),
+        team: body.team_of(&agent.id),
     });
     people.chain(agents).collect()
 }
