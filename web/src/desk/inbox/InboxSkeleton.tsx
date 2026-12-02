@@ -30,7 +30,7 @@ export function InboxSkeleton() {
       <span className="sr-only">{text.loading}</span>
       <div className="inbox">
         <header className="inbox-head">
-          <h1 className="sr-only">{text.title}</h1>
+          <h1>{text.title}</h1>
           <Summary requests={null} waiting={null} />
         </header>
         <div className="inbox-search">
