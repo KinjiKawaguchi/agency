@@ -593,6 +593,8 @@ fn taken_for(from_team: &str, to: &str, taken_at: &str, n: usize) -> Vec<TakenRe
             to: to.into(),
             is_refused: false,
             is_handed: true,
+            at: None,
+            text_sha256: None,
         })
         .collect()
 }

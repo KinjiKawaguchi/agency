@@ -230,7 +230,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
     {
         logger.warn(
             "talk",
-            &format!("messages to its agents are off: {problem}"),
+            &format!("the owner's messages to its agents are off: {problem}"),
         );
     }
     let recorder = Recorder::new(data_dir.join("metrics"), clock.clone());

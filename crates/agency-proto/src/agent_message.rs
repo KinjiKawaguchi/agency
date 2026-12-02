@@ -85,6 +85,12 @@ impl MessageFromAgent {
     pub fn expires_at(&self) -> Option<time::OffsetDateTime> {
         expires_after(&self.at)
     }
+
+    /// The SHA-256 of `text`'s UTF-8 bytes as they are, as lowercase hex: what the addressee's node keeps of the text in
+    /// its record of the message, for the runtime to check a message against before it hands it to the agent.
+    pub fn text_sha256(&self) -> String {
+        crate::digest::sha256_hex(self.text.as_bytes())
+    }
 }
 
 /// The input of `agentMessage`: the message as the addressee's team's node read it back from the sender's team's

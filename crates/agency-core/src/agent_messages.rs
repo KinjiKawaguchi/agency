@@ -64,8 +64,9 @@ pub enum SentState {
     Expired,
 }
 
-/// An agent message this node took for an agent of one of its teams. Its text is not kept here: the runtime has it, and
-/// the copy for the root (`copies`) keeps it.
+/// An agent message this node took for an agent of one of its teams. Its text is not kept here, only its hash: the
+/// runtime has the text, and the copy for the root (`copies`) keeps it. The runtime reads the record
+/// (`agency agent-message-record`) to check that a message it holds is the one this node handed it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TakenRecord {
@@ -80,6 +81,12 @@ pub struct TakenRecord {
     /// `duplicate`: the runtime may yet fail and the id be let go, and a sender told `duplicate` would never tell it again.
     #[serde(default = "handed")]
     pub is_handed: bool,
+    /// The message's own `at`, as the sender's node wrote it. Left out in a record kept before it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
+    /// `MessageFromAgent::text_sha256` of the message. Left out in a record kept before it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_sha256: Option<String>,
 }
 
 /// A record kept before `is_handed` was: its runtime took it, or it was refused.

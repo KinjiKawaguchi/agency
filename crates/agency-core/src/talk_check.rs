@@ -114,14 +114,14 @@ pub fn custody(hosted: &HostedTeam) -> Check {
         );
     };
     if talk.custody.is_empty() {
-        let says = "is empty, which is the way back: messages to this team are off until it lists hardware";
+        let says = "is empty: the owner's messages to this team are off until it lists hardware (agent messages are not: only runtime.talk.enabled false in the harness stops them)";
         return Check::new(what, Outcome::Failed, says);
     }
     if let Err(why) = hosted.talk_custody() {
         return Check::new(
             what,
             Outcome::Failed,
-            format!("{why}; messages to this team are off until it is mended"),
+            format!("{why}; the owner's messages to this team are off until it is mended"),
         );
     }
     if talk.custody != [Custody::Hardware] {
@@ -140,7 +140,7 @@ pub fn kill_switch(hosted: &HostedTeam) -> Check {
         "the way back",
         Outcome::ByHand,
         format!(
-            "set runtime.talk.enabled to false in the harness (it then drops the ops, and the node strips talkWith), or set teams {}/{} talk.custody to [] in this node's config.json and restart it; try one once before the first real message",
+            "set runtime.talk.enabled to false in the harness: it then drops the ops and offers no talkWith, which stops the owner's messages and agent messages alike, with no restart. teams {}/{} talk.custody set to [] in this node's config.json (and a restart) stops only the owner's messages, never agent messages. Try the harness's way once before the first real message",
             hosted.org, hosted.team
         ),
     )
