@@ -60,6 +60,8 @@ struct TalkWordsTieTests {
         "composer.count", "composer.notSent", "composer.sending", "composer.messageTo",
         "composer.custodyFile", "composer.custodyBrowser", "composer.custodyOff", "composer.custodyTakes", "composer.custodyNames.hardware", "composer.custodyNames.browser", "composer.custodyNames.file", "composer.cannotAdd", "composer.cannotUnsupported",
         "keptState.retrying", "keptState.failed",
+        // The head of the list (search, team choices, what is counted) is the web's first; the iPhone's comes with the talk list's follow-up.
+        "head.searchHint", "head.teams", "head.agents", "head.waiting", "head.noMatch", "head.query", "head.removeQuery", "head.removeTeam",
     ]
 
     @Test("each word of the conversation is the web's, read from the web's file")
