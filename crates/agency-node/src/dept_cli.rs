@@ -5,7 +5,7 @@ use agency_core::departments::{self, Change};
 use agency_core::Node;
 use agency_proto::org::{Allocation, Department, SignedOrg, TeamPlan};
 use agency_proto::Id;
-use anyhow::Result;
+use anyhow::{bail, Context, Result};
 use clap::Args;
 
 pub(crate) fn id(raw: &str) -> Result<Id> {
@@ -168,28 +168,38 @@ pub fn department_lines(body: &agency_proto::OrgDefinition) -> Vec<String> {
 }
 
 /// Sets what the org intends for a team: the percent of its effort for each kind of work (adding up to
-/// 100) and its weekly budget in whole US dollars; or with --none clears it (on the root key's node)
+/// 100) and its weekly budget in whole US dollars; or with --none clears it (on the root key's node). For
+/// several teams at once, `--plan` (once for each team) or `--from` sets them all in one version, with one
+/// signature: all of them or none
 #[derive(Args)]
 pub struct TeamPlanArgs {
     #[arg(long)]
     org: String,
-    #[arg(long)]
-    team: String,
-    #[arg(long, required_unless_present = "none", conflicts_with = "none")]
+    #[arg(long, required_unless_present_any = ["plan", "from"], conflicts_with_all = ["plan", "from"])]
+    team: Option<String>,
+    #[arg(long, required_unless_present_any = ["none", "plan", "from"], conflicts_with_all = ["none", "plan", "from"])]
     new_feature: Option<u32>,
-    #[arg(long, required_unless_present = "none")]
+    #[arg(long, required_unless_present_any = ["none", "plan", "from"], conflicts_with_all = ["plan", "from"])]
     improvement: Option<u32>,
-    #[arg(long, required_unless_present = "none")]
+    #[arg(long, required_unless_present_any = ["none", "plan", "from"], conflicts_with_all = ["plan", "from"])]
     maintenance: Option<u32>,
-    #[arg(long, required_unless_present = "none")]
+    #[arg(long, required_unless_present_any = ["none", "plan", "from"], conflicts_with_all = ["plan", "from"])]
     debt: Option<u32>,
-    #[arg(long, required_unless_present = "none")]
+    #[arg(long, required_unless_present_any = ["none", "plan", "from"], conflicts_with_all = ["plan", "from"])]
     incident: Option<u32>,
     /// The weekly spend the org intends, in whole US dollars at API prices (at most 1000000)
-    #[arg(long, required_unless_present = "none")]
+    #[arg(long, required_unless_present_any = ["none", "plan", "from"], conflicts_with_all = ["plan", "from"])]
     weekly_budget_usd: Option<u32>,
-    #[arg(long)]
+    #[arg(long, conflicts_with_all = ["plan", "from"])]
     none: bool,
+    /// The plan of one team, `<team>=<new feature>/<improvement>/<maintenance>/<debt>/<incident>/<weekly budget>`
+    /// (percents, then whole US dollars), once for each team: `agency plan-suggest` prints them
+    #[arg(long = "plan", value_name = "PLAN", conflicts_with = "from")]
+    plan: Vec<String>,
+    /// The plans of several teams from a file (`-` for the standard input) in the JSON that `agency plan-suggest
+    /// --json` prints: a team with no plan in it is left as it is
+    #[arg(long, value_name = "FILE")]
+    from: Option<String>,
 }
 
 fn plan_of(args: &TeamPlanArgs) -> Option<TeamPlan> {
@@ -206,12 +216,78 @@ fn plan_of(args: &TeamPlanArgs) -> Option<TeamPlan> {
     })
 }
 
+/// The plans of several teams as the arguments give them: each `--plan`, or the plans in the `--from` file.
+fn plans_of(args: &TeamPlanArgs) -> Result<Vec<(Id, TeamPlan)>> {
+    if let Some(from) = &args.from {
+        let text = if from == "-" {
+            std::io::read_to_string(std::io::stdin()).context("cannot read the standard input")?
+        } else {
+            std::fs::read_to_string(from).with_context(|| format!("cannot read {from}"))?
+        };
+        let file: agency_node::plan_suggest::SuggestedPlans = serde_json::from_str(&text)
+            .context("not the JSON that `agency plan-suggest --json` prints")?;
+        if file.org.as_str() != args.org {
+            bail!(
+                "the plans are for org {}, and --org says {}",
+                file.org,
+                args.org
+            );
+        }
+        return Ok(file
+            .teams
+            .into_iter()
+            .filter_map(|one| Some((one.team, one.plan?)))
+            .collect());
+    }
+    args.plan
+        .iter()
+        .map(|one| agency_node::plan_suggest::parse_plan(one).map_err(anyhow::Error::msg))
+        .collect()
+}
+
 pub fn team_plan(node: &Node, args: TeamPlanArgs) -> Result<()> {
+    if args.from.is_some() || !args.plan.is_empty() {
+        let plans = plans_of(&args)?;
+        if plans.is_empty() {
+            bail!("there is no plan to set: no team in the input has one");
+        }
+        let count = plans.len();
+        let (doc, set) = departments::plan_teams(
+            node,
+            &id(&args.org)?,
+            plans
+                .into_iter()
+                .map(|(team, plan)| (team, Some(plan)))
+                .collect(),
+        )?;
+        let names = |teams: &[Id]| {
+            teams
+                .iter()
+                .map(Id::to_string)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let mut what = format!(
+            "Set the plans of {} of {count} teams of org {}: {}",
+            set.changed.len(),
+            args.org,
+            names(&set.changed)
+        );
+        if !set.unchanged.is_empty() {
+            what.push_str(&format!("; already as asked: {}", names(&set.unchanged)));
+        }
+        report(what, &doc);
+        return Ok(());
+    }
+    let team = args
+        .team
+        .clone()
+        .expect("clap: --team without --plan or --from");
     let plan = if args.none { None } else { plan_of(&args) };
-    let doc = departments::plan_team(node, &id(&args.org)?, &id(&args.team)?, plan)?;
+    let doc = departments::plan_team(node, &id(&args.org)?, &id(&team)?, plan)?;
     let what = if args.none { "no plan" } else { "a plan" };
     report(
-        format!("Team {} of org {} now has {what}", args.team, args.org),
+        format!("Team {team} of org {} now has {what}", args.org),
         &doc,
     );
     Ok(())

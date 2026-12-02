@@ -4,7 +4,7 @@
 use agency_adapters::files::DataDir;
 use agency_core::ports::ConfigStore;
 use agency_node::mcp::{LoopbackNode, NodeCalls};
-use agency_node::plan_suggest::render;
+use agency_node::plan_suggest::{render, suggested_plans};
 use agency_proto::effort::Effort;
 use agency_proto::org::printable;
 use anyhow::{bail, ensure, Context, Result};
@@ -23,6 +23,9 @@ pub struct PlanSuggest {
     /// How much more than the average the weekly budget is, in percent (default 25)
     #[arg(long, default_value_t = 25, value_parser = clap::value_parser!(u32).range(0..=1000))]
     margin_percent: u32,
+    /// Print the plans as JSON, which `agency team-plan --from -` reads, instead of the table
+    #[arg(long)]
+    json: bool,
 }
 
 pub async fn run(data: &DataDir, args: PlanSuggest) -> Result<()> {
@@ -47,6 +50,11 @@ pub async fn run(data: &DataDir, args: PlanSuggest) -> Result<()> {
     }
     let effort: Effort = serde_json::from_value(answer.body)
         .context("the node's answer is not an effort; is it an older node?")?;
+    if args.json {
+        let plans = suggested_plans(&org, &effort, args.margin_percent);
+        println!("{}", serde_json::to_string_pretty(&plans)?);
+        return Ok(());
+    }
     print!("{}", render(org.as_str(), &effort, args.margin_percent));
     Ok(())
 }
