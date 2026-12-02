@@ -143,15 +143,20 @@ fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.
 [ "$status" -eq 0 ] || fail "a comment that holds the old ref fails the check: $output"
 }
 
-# The release pull requests get their checks from a run of ci.yml on their branches.
+# The release pull requests get their checks from the held run of ci.yml of their branches, which the 'checks' job approves.
 broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
-broken "ci.yml is not run on the release branches" release-please.yml 's|gh workflow run ci.yml --ref|gh workflow list --ref|' "does not run ci.yml on the release branches"
 # shellcheck disable=SC2016  # the text of the workflow
-broken "ci.yml is dispatched on the bare name of the branch" release-please.yml 's|--ref "refs/heads/\$branch"|--ref "$branch"|' "does not run ci.yml on the release branches by the full name"
+broken "the held run is not approved" release-please.yml 's|actions/runs/\$run_id/approve|actions/runs/$run_id/other|' "does not approve the held ci.yml run"
+broken "ci.yml is dispatched again, which the ruleset does not count" release-please.yml '/^  checks:/,/^  builds:/ s|^          exit "\$failed"|          gh workflow run ci.yml\n          exit "$failed"|' "dispatches ci.yml"
+broken "a run of another event is approved" release-please.yml 's|event=pull_request|event=push|' "does not look for the run of the pull_request event"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "a run of an older commit is approved" release-please.yml 's|&head_sha=\$2||' "does not look for the run of the pull_request event"
+broken "a run of a fork is approved" release-please.yml 's|select(.head_repository.full_name == env.GH_REPO)|select(true)|' "does not keep to the runs of this repository"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "release-please's output is written into the script" release-please.yml 's|printf .%s. "\$PULL_REQUESTS"|printf "%s" "${{ needs.release-please.outputs.prs }}"|' "holds a \${{ }} expression"
 broken "the checks do not wait for the lock file" release-please.yml 's|needs: \[release-please, cargo-lock\]|needs: release-please|' "does not wait for 'cargo-lock'"
-broken "the checks job cannot start a workflow" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: read|' "has no actions: write"
+broken "the checks job cannot approve a run" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: read|' "permissions other than exactly 'actions: write'"
+broken "the checks job cannot read the branch" release-please.yml '/^  checks:/,/^  builds:/ {/^      contents: read/d}' "permissions other than exactly 'actions: write'"
 broken "the checks job can write contents" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      contents: write|' "permissions other than exactly 'actions: write'"
 broken "the checks job can write pull requests" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      pull-requests: write|' "permissions other than exactly 'actions: write'"
 broken "the checks job can ask for a token" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: write\n      id-token: write|' "permissions other than exactly 'actions: write'"

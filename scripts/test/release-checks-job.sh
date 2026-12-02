@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Runs the script of the 'checks' job of release-please.yml (taken from the workflow file as it is) with a stand-in for gh and jq's input:
-# every release branch gets a dispatch of ci.yml, a branch that is not a release branch gets none and fails the job, and one dispatch that
-# fails does not keep the others from being tried (the job fails at the end).
+# Runs the script of the 'checks' job of release-please.yml (taken from the workflow file as it is) with a stand-in for gh: the held ci.yml run
+# (the pull_request event, action_required) of each release branch's newest commit is approved, a run that is not held is left alone, a run of
+# another repository or of another commit is never approved, a branch that is not a release branch is not touched, and one failure does not keep
+# the others from being tried (the job fails at the end).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 workflow=.github/workflows/release-please.yml
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/bin"
+mkdir -p "$work/bin" "$work/runs"
 
 # The job's run script: the lines after `run: |` of its step, up to the next line at a lower indent.
 awk '
@@ -21,36 +22,78 @@ awk '
 
 cat > "$work/bin/gh" <<'GH'
 #!/bin/bash
-# workflow run ci.yml --ref <branch>: noted; fails for a branch named in FAKE_FAIL.
-[ "$1 $2" = "workflow run" ] || { echo "gh stand-in: unexpected $*" >&2; exit 64; }
-echo "$*" >> "$FAKE_LOG"
-case " ${FAKE_FAIL:-} " in *" ${5#refs/heads/} "*) echo "gh: HTTP 500" >&2; exit 1 ;; esac
+# api repos/o/r/git/ref/heads/<branch> --jq .object.sha: the newest commit, "sha-<branch>" (none for a branch in FAKE_NO_REF).
+# api repos/o/r/actions/workflows/ci.yml/runs?...: the file runs/<branch>.json of the test, as the API answers, after FAKE_LATE calls.
+# api -X POST repos/o/r/actions/runs/<id>/approve: noted; fails for an id in FAKE_FAIL.
+[ "$1" = api ] || { echo "gh stand-in: unexpected $*" >&2; exit 64; }
+case "$*" in
+  *"-X POST "*"/approve") echo "$*" >> "$FAKE_LOG"
+    id="${*%/approve}"; id="${id##*/}"
+    case " ${FAKE_FAIL:-} " in *" $id "*) echo "gh: HTTP 403" >&2; exit 1 ;; esac ;;
+  *"/git/ref/heads/"*) branch="${2##*/}"
+    case " ${FAKE_NO_REF:-} " in *" $branch "*) echo "gh: HTTP 404" >&2; exit 1 ;; esac
+    echo "sha-$branch" ;;
+  *"/actions/workflows/ci.yml/runs?"*) echo "$*" >> "$FAKE_LOG"
+    branch="${2#*branch=}"; branch="${branch%%&*}"
+    count="$FAKE_DIR/count-$branch"; echo x >> "$count"
+    if [ -f "$FAKE_DIR/runs/$branch.json" ] && [ "$(wc -l < "$count")" -gt "${FAKE_LATE:-0}" ]; then cat "$FAKE_DIR/runs/$branch.json"; else echo '{"workflow_runs":[]}'; fi ;;
+  *) echo "gh stand-in: unexpected $*" >&2; exit 64 ;;
+esac
 GH
 chmod +x "$work/bin/gh"
 
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
-run() { # <PULL_REQUESTS json> [FAKE_FAIL=branches]
+run() { # <PULL_REQUESTS json> [NAME=value ...]
   : > "$work/log"
+  rm -f "$work"/count-*
   status=0
-  output="$(env PATH="$work/bin:$PATH" FAKE_LOG="$work/log" GH_TOKEN=x GH_REPO=o/r PULL_REQUESTS="$1" "${@:2}" bash -e "$work/job.sh" 2>&1)" || status=$?
+  output="$(env PATH="$work/bin:$PATH" FAKE_LOG="$work/log" FAKE_DIR="$work" POLL_SECONDS=0 GH_TOKEN=x GH_REPO=o/r PULL_REQUESTS="$1" "${@:2}" bash -eo pipefail "$work/job.sh" 2>&1)" || status=$?
 }
+approved() { grep -c -- "-X POST" "$work/log" || true; }
 node="release-please--branches--main--components--agency"
 desktop="release-please--branches--main--components--desktop"
+both="[{\"headBranchName\":\"$node\"},{\"headBranchName\":\"$desktop\"}]"
 
-run "[{\"headBranchName\":\"$node\"},{\"headBranchName\":\"$desktop\"}]"
-[ "$status" -eq 0 ] || fail "two release branches: wanted success, got $status: $output"
-[ "$(cat "$work/log")" = "workflow run ci.yml --ref refs/heads/$node
-workflow run ci.yml --ref refs/heads/$desktop" ] || fail "each release branch gets a dispatch of ci.yml: $(cat "$work/log")"
+printf '{"workflow_runs":[{"id":11,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$node.json"
+printf '{"workflow_runs":[{"id":22,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$desktop.json"
+run "$both"
+[ "$status" -eq 0 ] || fail "two held runs: wanted success, got $status: $output"
+grep -q "actions/runs/11/approve" "$work/log" && grep -q "actions/runs/22/approve" "$work/log" || fail "each held run is approved: $(cat "$work/log")"
+grep -q "head_sha=sha-$node" "$work/log" || fail "the run is looked for by the branch's newest commit: $(cat "$work/log")"
+grep -q "event=pull_request" "$work/log" || fail "only a run of the pull_request event is looked for: $(cat "$work/log")"
+cp "$work/runs/$node.json" "$work/runs/release-please--branches--main.json"
 run "[{\"headBranchName\":\"release-please--branches--main\"}]"
-[ "$status" -eq 0 ] && [ -n "$(cat "$work/log")" ] || fail "the branch of a single-package release is a release branch: $status $output"
-run "[{\"headBranchName\":\"$node\"},{\"headBranchName\":\"$desktop\"}]" "FAKE_FAIL=$node"
-[ "$status" -ne 0 ] || fail "a dispatch that fails must fail the job"
-case "$(cat "$work/log")" in *"--ref refs/heads/$desktop"*) ;; *) fail "a failing dispatch keeps the next branch from being tried: $(cat "$work/log")" ;; esac
-run "[{\"headBranchName\":\"main\"},{\"headBranchName\":\"$node\"}]"
-[ "$status" -ne 0 ] || fail "a branch that is not a release branch must fail the job"
-case "$(cat "$work/log")" in *"--ref refs/heads/main"*) fail "ci.yml was run on a branch that is not a release branch" ;; esac
-case "$(cat "$work/log")" in *"--ref refs/heads/$node"*) ;; *) fail "a bad branch keeps the release branch after it from being tried" ;; esac
+[ "$status" -eq 0 ] || fail "the branch of a single-package release is a release branch: $status $output"
+
+printf '{"workflow_runs":[{"id":11,"status":"in_progress","conclusion":null,"created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$node.json"
+run "[{\"headBranchName\":\"$node\"}]"
+{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run that is not held is left alone: $status $(cat "$work/log")"
+
+printf '{"workflow_runs":[{"id":11,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}},{"id":12,"status":"completed","conclusion":"success","created_at":"2026-12-02T12:05:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$node.json"
+run "[{\"headBranchName\":\"$node\"}]"
+[ "$(approved)" -eq 0 ] || fail "an older held run is approved although the newest run is not held: $(cat "$work/log")"
+printf '{"workflow_runs":[{"id":12,"status":"completed","conclusion":"success","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}},{"id":11,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:05:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$node.json"
+run "[{\"headBranchName\":\"$node\"}]"
+grep -q "actions/runs/11/approve" "$work/log" || fail "the newest run, held, is not approved: $(cat "$work/log")"
+
+printf '{"workflow_runs":[{"id":33,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"fork/r"}}]}' > "$work/runs/$node.json"
+run "[{\"headBranchName\":\"$node\"}]"
+{ [ "$status" -ne 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run from another repository is approved: $status $(cat "$work/log")"
+
+printf '{"workflow_runs":[{"id":11,"status":"completed","conclusion":"action_required","created_at":"2026-12-02T12:00:00Z","head_repository":{"full_name":"o/r"}}]}' > "$work/runs/$node.json"
+run "[{\"headBranchName\":\"$node\"}]" FAKE_LATE=5
+{ [ "$status" -eq 0 ] && grep -q "actions/runs/11/approve" "$work/log"; } || fail "the run is made a few seconds after the push: the job waits for it: $status $output"
+run "[{\"headBranchName\":\"$node\"}]" FAKE_LATE=100
+[ "$status" -ne 0 ] || fail "no run for the commit must fail the job, not pass quietly"
+run "[{\"headBranchName\":\"$node\"},{\"headBranchName\":\"$desktop\"}]" FAKE_FAIL=11
+{ [ "$status" -ne 0 ] && grep -q "actions/runs/22/approve" "$work/log"; } || fail "an approval that fails must fail the job, and the next branch is still tried: $status $(cat "$work/log")"
+run "[{\"headBranchName\":\"$node\"},{\"headBranchName\":\"$desktop\"}]" FAKE_NO_REF="$node"
+{ [ "$status" -ne 0 ] && grep -q "actions/runs/22/approve" "$work/log" && ! grep -q "actions/runs/11/approve" "$work/log"; } || fail "a branch that cannot be read fails the job and keeps the next one from nothing: $status $(cat "$work/log")"
+
+run "[{\"headBranchName\":\"main\"},{\"headBranchName\":\"$desktop\"}]"
+{ [ "$status" -ne 0 ] && grep -q "actions/runs/22/approve" "$work/log"; } || fail "a branch that is not a release branch fails the job and keeps the release branch after it from being tried: $status $(cat "$work/log")"
+case "$(cat "$work/log")" in *"branch=main&"*) fail "a run was looked for on a branch that is not a release branch" ;; esac
 for bad in "release-please--branches--main--components--Agency" "release-please--branches--main--components--a;b" "x-release-please--branches--main" "release-please--branches--main--components--"; do
   run "[{\"headBranchName\":\"$bad\"}]"
   { [ "$status" -ne 0 ] && [ -z "$(cat "$work/log")" ]; } || fail "'$bad' is taken for a release branch: $status $(cat "$work/log")"
