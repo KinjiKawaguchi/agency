@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { en } from '../../i18n/en'
 import { createApiClient } from '../../api/client'
 import { renderApp } from '../../test/render'
 import { createTestNode } from '../../test/testDevice'
@@ -64,6 +65,60 @@ describe('the page of a person or an agent', () => {
     open('/units/product?person=alice')
     expect(await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
   })
+
+  it('says on the viewer’s own page how many requests wait for their answer, in which teams, with the way to the inbox, and not on another person’s page', async () => {
+    open('/units/studio?person=bob')
+    const now = (await screen.findByText('Requests for you')).closest('section') as HTMLElement
+    expect(screen.queryByText('What they are doing now')).not.toBeInTheDocument()
+    await waitFor(() => expect(now.textContent).toContain('3 requests are waiting for your answer (3 in App).'))
+    expect(within(now).getByRole('link', { name: 'See them in the Inbox' })).toHaveAttribute('href', '/desk')
+    expect(now.textContent).not.toContain('A person’s state is shown only')
+  })
+
+  it('says none waiting on the viewer’s own page when the teams have no request for them', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true, nothingWaiting: true })
+    renderApp({ path: '/units/studio?person=bob', node, client: createApiClient(node.handle), enrolled: true })
+    expect(await screen.findByText('No requests are waiting for your answer.')).toBeInTheDocument()
+  })
+
+  it('reads as a count in each team, never as a team named after its number', () => {
+    const waiting = en.unitPerson.now.waiting
+    expect(waiting.some(4, [waiting.team('App', 3), waiting.team('Web', 1)])).toBe('4 requests are waiting for your answer (3 in App, 1 in Web).')
+    expect(waiting.some(1, [waiting.team('App', 1)])).toBe('1 request is waiting for your answer (1 in App).')
+  })
+
+  it('says it in Japanese on the viewer’s own page', async () => {
+    open('/units/studio?person=bob', 'ja')
+    const now = (await screen.findByText('あなた宛てのリクエスト')).closest('section') as HTMLElement
+    await waitFor(() => expect(now.textContent).toMatch(/あなたの返事を待っているリクエストが \d+ 件あります（.+ \d+ 件）。/))
+    expect(within(now).getByRole('link', { name: 'インボックスで見る' })).toBeInTheDocument()
+  })
+
+  it('names the team of the org that cannot be read, and never says none for it', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
+    const client = createApiClient(async (request) => (isView(request) ? new Response(JSON.stringify({ error: 'down' }), { status: 500, headers: { 'content-type': 'application/json' } }) : node.handle(request)))
+    renderApp({ path: '/units/studio?person=bob', node, client, enrolled: true })
+    expect(await screen.findByText('App cannot be read yet, so what waits there is not known.', undefined, { timeout: 10000 })).toBeInTheDocument()
+    expect(screen.queryByText('No requests are waiting for your answer.')).not.toBeInTheDocument()
+  }, 15000)
+
+  it('says nothing of a count while a team’s view has not answered: a loading bar, never the sentence for none', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
+    const client = createApiClient(async (request) => (isView(request) ? new Promise<Response>(() => {}) : node.handle(request)))
+    renderApp({ path: '/units/studio?person=bob', node, client, enrolled: true })
+    const now = (await screen.findByText('Requests for you')).closest('section') as HTMLElement
+    await waitFor(() => expect(now.querySelector('[aria-busy="true"]')).not.toBeNull())
+    expect(now.textContent).not.toContain('No requests are waiting')
+    expect(now.textContent).not.toContain('waiting for your answer')
+  })
+
+  it('keeps this org’s count when a team of another org cannot be read', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true, moreOrgs: true })
+    renderApp({ path: '/units/studio?person=bob', node, client: createApiClient(node.handle), enrolled: true })
+    const now = (await screen.findByText('Requests for you')).closest('section') as HTMLElement
+    await waitFor(() => expect(now.textContent).toContain('3 requests are waiting for your answer (3 in App).'), { timeout: 10000 })
+    expect(now.textContent).not.toContain('cannot be read')
+  }, 15000)
 
   it('says there is no such member for a name the org does not have', async () => {
     open('/units/app?person=nobody')
