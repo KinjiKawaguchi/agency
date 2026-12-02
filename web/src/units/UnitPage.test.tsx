@@ -83,8 +83,8 @@ describe('the page of a unit', () => {
     } finally {
       delete TAB_VIEWS.tasks
     }
-    open('/org/acme/dev?tab=budget')
-    expect(await screen.findByRole('region', { name: 'Budget' })).toBeEmptyDOMElement()
+    open('/org/acme/dev?tab=goal')
+    expect(await screen.findByRole('region', { name: 'Goal' })).toBeEmptyDOMElement()
   })
 })
 

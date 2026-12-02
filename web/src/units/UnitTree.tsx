@@ -45,6 +45,10 @@ interface Props {
   /** The unit that is open, if any. */
   selected: string | undefined
   onSelect: (unit: string) => void
+  /** Opens the page of a person or an agent, from the unit it was shown under (none for one the org put in no unit). */
+  onOpenPerson: (member: string, unit: string | undefined) => void
+  /** The member whose page is open, if any. */
+  openedPerson?: string | undefined
   /** What the teams say each agent is doing, as the node joined them to the agents of the org. */
   agentStates: AgentStates
 }
@@ -54,7 +58,7 @@ interface Props {
  * tree slides left with it, so that the row being read stays near the left edge, and the units above it that slid out of sight stay on top, a few
  * of them, with a count of the levels they hide. Many children of one unit come a page at a time.
  */
-export function UnitTree({ org, chart, selected, onSelect, agentStates }: Props) {
+export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedPerson, agentStates }: Props) {
   const { t } = useI18n()
   const text = t.orgUnits
   const tree = useMemo(() => treeOf(chart), [chart])
@@ -120,7 +124,7 @@ export function UnitTree({ org, chart, selected, onSelect, agentStates }: Props)
     view.scrollTop += target.getBoundingClientRect().top - view.getBoundingClientRect().top - stackHeight(tree, id, false)
   }
   return (
-    <div className="unit-tree" ref={scroller} style={{ '--ind': `${INDENT}px` } as CSSProperties}>
+    <div className="unit-tree pane-scroll" ref={scroller} style={{ '--ind': `${INDENT}px` } as CSSProperties}>
       <div className="unit-stack-slot">
       <div className="unit-stack" ref={stackBox} role="group" aria-label={text.above}>
         {hiddenUpTo === undefined ? null : (
@@ -159,7 +163,9 @@ export function UnitTree({ org, chart, selected, onSelect, agentStates }: Props)
                 <span className="unit-person">
                   <Face label={member.label} kind={member.kind === 'agent' ? 'agent' : 'human'} size="sm" />
                   {member.kind === 'agent' ? <AgentDot state={agentStates.states.get(member.id)} isLoading={agentStates.isLoading} /> : null}
-                  <span className="unit-name">{member.label}</span>
+                  <button type="button" className="unit-name unit-person-name" aria-current={openedPerson === member.id ? 'true' : undefined} onClick={() => onOpenPerson(member.id, row.unit)}>
+                    {member.label}
+                  </button>
                   {row.card.role === undefined ? null : <span className="unit-tag">{text.head}</span>}
                   {row.card.isCopy ? <span className="unit-tag">{text.also}</span> : null}
                 </span>

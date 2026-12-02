@@ -32,4 +32,7 @@
     <plurals name="disconnect_decisions">
         <item quantity="other">ホームノードが受け取ったことを確認できていない決定が %1$d 件あります。ホームノードを変更すると、このアプリに残した決定を破棄し、これ以上送りません。ホームノードがすでに受け取った決定は、取り消せません。</item>
     </plurals>
+    <string name="problem_kept_sign_in">このアプリに残したサインイン情報を使えません。画面のロックを解除して、もう一度読み込んでください。それでも使えない場合は、接続を切ってから、もう一度サインインしてください。</string>
+    <string name="disconnecting">接続を切っています…</string>
+    <string name="disconnect_action">接続を切る</string>
 </resources>

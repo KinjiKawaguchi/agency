@@ -19,8 +19,6 @@ const PeoplePage = lazyPage(() => import('../people/PeoplePage').then((page) => 
 const CostsPage = lazyPage(() => import('../costs/CostsPage').then((page) => ({ default: page.CostsPage })))
 const EvaluationPage = lazyPage(() => import('../evaluation/EvaluationPage').then((page) => ({ default: page.EvaluationPage })))
 const OutcomesPage = lazyPage(() => import('../outcomes/OutcomesPage').then((page) => ({ default: page.OutcomesPage })))
-const MembersPage = lazyPage(() => import('../members/MembersPage').then((page) => ({ default: page.MembersPage })))
-const HistoryPage = lazyPage(() => import('../history/HistoryPage').then((page) => ({ default: page.HistoryPage })))
 const OrgPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
 const TicketsPage = lazyPage(() => import('../tickets/TicketsPage').then((page) => ({ default: page.TicketsPage })))
 const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
@@ -106,12 +104,13 @@ const peopleRoute = createRoute({ getParentRoute: () => rootRoute, path: '/peopl
 const nonEmpty = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
 // The address names the org and the unit (`/org/<org>/<unit>`), and the tab is a search parameter; both are read as the page reads them (units/UnitsPage.tsx), which is loaded with the page and not with the first script. `unit`, `team` and `org` as search parameters are the old chart's: an address that has them is sent to the unit's page.
-const orgSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown; unit?: unknown; team?: unknown } => search
+const orgSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown; person?: unknown; unit?: unknown; team?: unknown } => search
 
 /** The page address of an old address's org and unit: the unit of a team of the old chart is the unit of the same id. */
-const addressOf = (search: { org?: unknown; tab?: unknown; unit?: unknown; team?: unknown }, unit: string | undefined): { params: { org?: string; unit?: string }; search: { tab?: string } } => {
+const addressOf = (search: { org?: unknown; tab?: unknown; person?: unknown; unit?: unknown; team?: unknown }, unit: string | undefined): { params: { org?: string; unit?: string }; search: { tab?: string; person?: string } } => {
   const tab = nonEmpty(search.tab)
-  return { params: { org: nonEmpty(search.org), unit: unit ?? nonEmpty(search.unit) ?? nonEmpty(search.team) }, search: tab === undefined ? {} : { tab } }
+  const person = nonEmpty(search.person)
+  return { params: { org: nonEmpty(search.org), unit: unit ?? nonEmpty(search.unit) ?? nonEmpty(search.team) }, search: { ...(tab === undefined ? {} : { tab }), ...(person === undefined ? {} : { person }) } }
 }
 
 // One route for the list and for a unit's page, so that opening a unit does not draw the list again (its place in the list is kept).
@@ -125,9 +124,9 @@ const orgRoute = createRoute({
     throw redirect({ to: '/org/{-$org}/{-$unit}', ...addressOf(search, params.unit), replace: true })
   },
   component: function OrgRoute() {
-    const { tab, unit: legacyUnit, team: legacyTeam } = orgRoute.useSearch()
+    const { tab, person, unit: legacyUnit, team: legacyTeam } = orgRoute.useSearch()
     const { org, unit } = orgRoute.useParams()
-    return <OrgPage org={org} unit={unit} tab={tab} legacyUnit={nonEmpty(legacyUnit) ?? nonEmpty(legacyTeam)} />
+    return <OrgPage org={org} unit={unit} tab={tab} person={person} legacyUnit={nonEmpty(legacyUnit) ?? nonEmpty(legacyTeam)} />
   },
 })
 // /units/<unit>?org= is an address of the org screen that is kept: it opens the same page.
@@ -172,28 +171,6 @@ const outcomesRoute = createRoute({
   },
 })
 
-const membersRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/members',
-  validateSearch: (search: Record<string, unknown>): { org?: string } => (nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
-  component: function MembersRoute() {
-    const { org } = membersRoute.useSearch()
-    const navigate = membersRoute.useNavigate()
-    return <MembersPage org={org} onChange={(next) => void navigate({ search: { org: next }, replace: true })} />
-  },
-})
-
-const historyRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/history',
-  validateSearch: (search: Record<string, unknown>): { org?: string } => (nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
-  component: function HistoryRoute() {
-    const { org } = historyRoute.useSearch()
-    const navigate = historyRoute.useNavigate()
-    return <HistoryPage org={org} onChange={(next) => void navigate({ search: { org: next }, replace: true })} />
-  },
-})
-
 const ticketsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/tickets',
@@ -221,20 +198,38 @@ const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: '/live', 
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
-  validateSearch: (search: Record<string, unknown>): { item?: string } => ({ ...(typeof search.item === 'string' && search.item !== '' ? { item: search.item } : {}) }),
+  validateSearch: (search: Record<string, unknown>): { item?: string; org?: string } => ({
+    ...(typeof search.item === 'string' && search.item !== '' ? { item: search.item } : {}),
+    ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
+  }),
   component: function SettingsRoute() {
-    const { item } = settingsRoute.useSearch()
+    const { item, org } = settingsRoute.useSearch()
     const navigate = settingsRoute.useNavigate()
     const steps = useSteps()
     const select = (row: string | undefined, options?: StepOptions): void => {
       if (row === undefined && steps.isStep) return steps.back()
       void navigate({ search: row === undefined ? {} : { item: row }, replace: options?.isStep !== true, ...stateOfStep(options) })
     }
-    return <SettingsPage selected={item} onSelect={select} />
+    return <SettingsPage org={org} selected={item} onSelect={select} />
   },
 })
 /** The screen of the devices is the settings row of the browsers and apps that sign: the old address leads there. */
 const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devices', component: () => <Navigate to="/settings" search={{ item: 'browsers' }} replace /> })
+/** The members and the change history are rows of the organization section of the settings: the old addresses lead there. */
+const oldAddressOfOrgRow = (path: '/members' | '/history', item: 'members' | 'history') => {
+  const route = createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    validateSearch: (search: Record<string, unknown>): { org?: string } => (nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
+    component: function OldAddress() {
+      const { org } = route.useSearch()
+      return <Navigate to="/settings" search={{ item, ...(org === undefined ? {} : { org }) }} replace />
+    },
+  })
+  return route
+}
+const membersRoute = oldAddressOfOrgRow('/members', 'members')
+const historyRoute = oldAddressOfOrgRow('/history', 'history')
 
 // `/claim/continue` is where the public landing page sends the person after the sign-in; `/claim` itself is the landing page,
 // which the node serves as a static file, and which this route stands in for where the node does not (a dev server).

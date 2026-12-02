@@ -1,3 +1,4 @@
+import { unitBudget } from './unitBudget'
 // Every user-visible string lives in this catalog, one module per area of the app. Other locales implement the same `Messages` type,
 // so a missing or mistyped key is a compile error.
 import type { Around } from './around'
@@ -11,21 +12,27 @@ import { devices } from './devices'
 import { devicesPage } from './devicesPage'
 import { settingsScreen } from './settingsScreen'
 import { orgUnits } from './orgUnits'
+import { unitState } from './unitState'
+import { unitPerson } from './unitPerson'
 import { desk } from './desk'
 import { members } from './members'
 import { history } from './history'
 import { tickets } from './tickets'
 import { talk } from './talk'
 import { outcomes } from './outcomes'
+import { unitResults } from './unitResults'
 import { metrics } from './metrics'
 import { evaluation } from './evaluation'
 import { deviceCustody } from './deviceCustody'
 import { live } from './live'
 import { install } from './install'
+import { icons } from './icons'
 
 export type { Around } from './around'
 
 export const en = {
+  unitBudget,
+  icons,
   app,
   nav,
   settings,
@@ -40,12 +47,15 @@ export const en = {
   devicesPage,
   settingsScreen,
   orgUnits,
+  unitState,
+  unitPerson,
   desk,
   members,
   history,
   tickets,
   talk,
   outcomes,
+  unitResults,
   metrics,
   evaluation,
   deviceCustody,

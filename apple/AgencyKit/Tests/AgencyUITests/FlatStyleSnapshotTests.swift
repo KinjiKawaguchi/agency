@@ -10,43 +10,6 @@ import Testing
 @MainActor
 @Suite("Flat style renderings", .serialized)
 struct FlatStyleSnapshotTests {
-    private struct Pixels {
-        let bitmap: NSBitmapImageRep
-        let size: CGSize
-
-        init(_ result: Snapshot.Result) {
-            bitmap = NSBitmapImageRep(data: result.png) ?? NSBitmapImageRep()
-            size = result.size
-        }
-
-        /// The color at a point of the picture, as red, green and blue in 0 to 1.
-        func at(_ x: CGFloat, _ y: CGFloat) -> [CGFloat] {
-            let color = bitmap.colorAt(x: Int(x * 2), y: Int(y * 2))?.usingColorSpace(.sRGB) ?? .magenta
-            return [color.redComponent, color.greenComponent, color.blueComponent]
-        }
-
-        /// The page's own color, which nothing is drawn over at the corner.
-        var background: [CGFloat] { at(1, 1) }
-
-        func isBackground(_ x: CGFloat, _ y: CGFloat) -> Bool { distance(at(x, y), background) < 0.02 }
-        func isDrawn(_ x: CGFloat, _ y: CGFloat) -> Bool { !isBackground(x, y) }
-
-        /// The left edge, in points, of the first red glyph pixel in a band of rows: where a red text begins.
-        func leftEdgeOfRed(rows: ClosedRange<Int>) -> CGFloat? {
-            var x: CGFloat = 0
-            while x < size.width {
-                for row in rows {
-                    let color = at(x, CGFloat(row))
-                    if color[0] > 0.7 && color[1] < 0.4 && color[2] < 0.4 { return x }
-                }
-                x += 0.5
-            }
-            return nil
-        }
-
-        private func distance(_ a: [CGFloat], _ b: [CGFloat]) -> CGFloat { zip(a, b).map { abs($0 - $1) }.reduce(0, +) }
-    }
-
     private static let schemes: [ColorScheme] = [.light, .dark]
 
     @Test("a section is a hairline above it, with no frame, no fill and no line below")
@@ -99,6 +62,23 @@ struct FlatStyleSnapshotTests {
             #expect(pixels.isBackground(centers[0], 16 + 38.5) && pixels.isBackground(centers[2], 16 + 38.5), "the others are not (\(scheme))")
             #expect(centers.allSatisfy { pixels.isDrawn($0, 16 + 39.6) }, "one hairline under all (\(scheme))")
             #expect(centers.allSatisfy { pixels.isBackground($0, 16 + 8) }, "no fill and no tray behind a tab (\(scheme))")
+        }
+    }
+
+    @Test("five long words that do not fit in equal shares are not drawn as a row of equal shares: the row scrolls")
+    func tabsThatDoNotFit() {
+        // Five words in 358 points: an equal share is 72, and 「メンバーの作業状況」 is about 135 wide, so the equal row does not fit and `ViewThatFits` takes the row that
+        // scrolls. This offscreen rendering draws nothing of a `ScrollView`, so the row that scrolls is told here by there being nothing of the tabs in the picture, where
+        // an equal row (squeezed, or wider than the picture) would have words and an underline in it; how the scrolled row is laid out is for a screen to show. The control is
+        // the three short words above, which do fit and are drawn.
+        let words = ["成果", "メンバーの作業状況", "チームの状況", "組織図", "タスク"]
+        for scheme in Self.schemes {
+            for shown in [0, 1, 4] {
+                let pixels = Pixels(Snapshot.capture("flat-tabs-long-\(shown)", UnderlineTabs(items: words, title: { $0 }, selection: .constant(words[shown])), scheme: scheme))
+                let drawn = stride(from: CGFloat(16), through: 373, by: 1).contains { x in stride(from: CGFloat(16), through: 54, by: 1).contains { pixels.isDrawn(x, $0) } }
+                #expect(!drawn, "no tab of an equal row is drawn (\(scheme), \(words[shown]) shown)")
+                #expect(pixels.isDrawn(200, 16 + 39.6), "the hairline is under the whole row all the same (\(scheme))")
+            }
         }
     }
 

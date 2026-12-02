@@ -7,7 +7,7 @@ use crate::departments::held_by;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::amend;
-use agency_proto::org::{is_node_origin, SignedOrg};
+use agency_proto::org::{is_node_origin, SignedOrg, MAX_WEEKLY_BUDGET_USD};
 use agency_proto::org_units::{Agent, OrgUnit};
 use agency_proto::{Id, OrgDefinition};
 
@@ -142,6 +142,80 @@ pub fn change(node: &Node, org: &Id, id: &Id, change: UnitChange) -> Result<Sign
         body.units_mut()[at] = unit;
         Ok(())
     })
+}
+
+/// What `set_budgets` did: the units whose budget changed, and the ones that already had the budget asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BudgetsSet {
+    pub changed: Vec<Id>,
+    pub unchanged: Vec<Id>,
+}
+
+/// Sets the weekly budgets of several units in **one version**, signed once (`None` takes a unit's budget away), as
+/// `departments::plan_teams` does for plans: every budget is checked before any is set, and a unit that does not
+/// exist, one named twice, one with a plan (its budget is its plan's: change the plan) or a budget above the most a
+/// plan states refuses all of them. A unit that already has the budget asked for is left as it is and named in
+/// `unchanged`; when none changes, it is a conflict. What the units below were given is never checked against the
+/// unit's own: it is told by the budget route and never refused.
+pub fn set_budgets(
+    node: &Node,
+    org: &Id,
+    budgets: Vec<(Id, Option<u32>)>,
+) -> Result<(SignedOrg, BudgetsSet)> {
+    if budgets.is_empty() {
+        return Err(Error::bad_request("no unit to set a budget for"));
+    }
+    let mut named = std::collections::BTreeSet::new();
+    for (unit, budget) in &budgets {
+        if !named.insert(unit.clone()) {
+            return Err(Error::bad_request(format!("unit {unit} is named twice")));
+        }
+        if budget.is_some_and(|usd| usd > MAX_WEEKLY_BUDGET_USD) {
+            return Err(Error::bad_request(format!(
+                "the weekly budget of unit {unit} is above the most a plan states, {MAX_WEEKLY_BUDGET_USD} USD"
+            )));
+        }
+    }
+    let mut set = BudgetsSet {
+        changed: vec![],
+        unchanged: vec![],
+    };
+    let doc = amend(node, org, |body| {
+        require_units(body)?;
+        for (id, budget) in budgets {
+            let has_plan = body
+                .units()
+                .find(|one| one.id == id)
+                .ok_or_else(|| not_found("unit", &id, org))?
+                .team
+                .is_some_and(|team| team.plan.is_some());
+            if has_plan {
+                return Err(Error::bad_request(format!(
+                    "unit {id} has a plan: its budget is its plan's, set with `team-plan`"
+                )));
+            }
+            let at = body
+                .units_mut()
+                .iter()
+                .position(|one| one.id == id)
+                .ok_or_else(|| not_found("unit", &id, org))?;
+            if body.units_mut()[at].weekly_budget_usd == budget {
+                set.unchanged.push(id);
+                continue;
+            }
+            let unit = body.units_mut()[at].clone().with_weekly_budget_usd(budget);
+            body.units_mut()[at] = unit;
+            set.changed.push(id);
+        }
+        if set.changed.is_empty() {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                "every unit named already has that budget",
+            ));
+        }
+        Ok(())
+    })?;
+    Ok((doc, set))
 }
 
 /// Removes a unit that holds nothing: no unit, member, seat, agent or team in it. A team that still runs from this

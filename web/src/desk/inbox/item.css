@@ -5,9 +5,6 @@
   gap: 16px;
   min-width: 0;
   padding: 24px 28px 28px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
 }
 
 .inbox-item-head h2 {
@@ -25,7 +22,7 @@
 
 .inbox-kind {
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--ink-2);
   font-size: 12px;
@@ -54,30 +51,30 @@
   font-size: 13px;
 }
 
+/* The box to decide is a hairline above and space, no frame. */
 .inbox-box {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
+  padding: 14px 0 0;
+  border-top: 1px solid var(--border);
 }
 
 .inbox-options {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
+/* An option is a row with a hairline below; the chosen one has a left rule and a light fill, and the others keep the rule's room. */
 .inbox-option {
   display: flex;
   gap: 10px;
   align-items: flex-start;
   min-height: 48px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--panel);
+  padding: 12px 14px 12px 11px;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  background: none;
   cursor: pointer;
 }
 
@@ -87,9 +84,8 @@
 }
 
 .inbox-option.is-picked {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-left-color: var(--accent);
+  background: var(--hover);
 }
 
 .inbox-option-key {
@@ -98,7 +94,7 @@
   flex: none;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--on-accent);
   font-size: 12px;
@@ -119,7 +115,7 @@
 .inbox-rec {
   margin-left: 8px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: var(--ok-soft);
   color: var(--ok);
   font-size: 12px;
@@ -143,7 +139,7 @@
   min-height: 84px;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
   background: var(--raised);
   color: var(--ink);
   font: inherit;
@@ -174,16 +170,15 @@
 
 .inbox-others {
   margin: 0;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  background: var(--raised);
+  padding: 4px 0 4px 12px;
+  border-left: 3px solid var(--hold);
   color: var(--ink-2);
 }
 
+/* The posts are told apart by hairlines, not boxes; the viewer's own has a thin rule at its left. */
 .inbox-thread {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -193,20 +188,18 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--raised);
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
 }
 
 .inbox-post.is-owner {
-  background: var(--accent-soft);
+  padding-left: 10px;
+  border-left: 2px solid var(--border-strong);
 }
 
 .inbox-post.is-first {
   gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  background: var(--panel);
+  padding: 14px 0 10px;
 }
 
 .inbox-who {
@@ -241,7 +234,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-panel);
   background: var(--raised);
   font-family: var(--mono);
   font-size: 13px;
@@ -262,9 +255,9 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  background: var(--raised);
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .inbox-skip {
@@ -285,7 +278,7 @@
   accent-color: var(--accent);
 }
 
-/* The note that the explanation was replaced: a dashed frame in the colors of the text, one button, and nothing of an alert. */
+/* The note that the explanation was replaced: a thin rule at its side in the colors of the text, one button, and nothing of an alert. */
 .inbox-exp-changed {
   display: flex;
   flex-wrap: wrap;
@@ -294,8 +287,7 @@
   justify-content: space-between;
   margin: 0;
   padding: 6px 6px 6px 12px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius);
+  border-left: 3px solid var(--border-strong);
   color: var(--ink);
   font-size: 14px;
 }

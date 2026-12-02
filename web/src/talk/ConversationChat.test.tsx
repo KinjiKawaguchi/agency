@@ -150,11 +150,12 @@ describe('a conversation read as a chat', () => {
     const { node, client } = answering(() => ({ ...sample, state: 'away', entries: [queued] }))
     renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
     const line = (await screen.findByText('待っています')).closest('li')?.querySelector('.talk-status')
-    expect(line).toHaveTextContent('Leadに届くのを待っています。動き出す前に 1 時間たつと、期限切れになります。')
+    expect(line).toHaveTextContent('Leadに届くのを待っています。起動する前に 1 時間たつと、期限切れになります。')
     expect(line?.textContent).not.toMatch(/\. /)
     // The state in the head and the notice under it are one word.
     expect(document.querySelector('.talk-state')).toHaveTextContent('起動していません')
-    expect(screen.getByText('Leadは起動していません')).toBeInTheDocument()
+    // The notice reads as the owner worded it: the title and the body together, each sentence with its stop.
+    expect(document.querySelector('.talk-away')).toHaveTextContent('Leadは起動していません。送ったメッセージは、起動するまで待ちます。1 時間たつと期限切れになり、あとから届くことはありません。')
   })
 
   it('puts the box to write in the dock at the foot of the page, after the thread, with the keys it sends by', async () => {

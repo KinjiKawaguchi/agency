@@ -43,6 +43,7 @@ export type PartModel =
   | { kind: 'table'; title: string | undefined; columns: string[]; rows: string[][]; recommended: number | undefined }
   | { kind: 'bars'; title: string | undefined; unit: string | undefined; items: BarModel[] }
   | { kind: 'checklist'; title: string | undefined; items: Array<{ text: string; isDone: boolean }> }
+  | { kind: 'mock'; title: string | undefined; html: string; fallback: string }
   | { kind: 'caution'; text: string }
   | { kind: 'source'; text: string }
 
@@ -107,6 +108,22 @@ function checklistOf(part: Dict): PartModel | undefined {
   return items.length === 0 ? undefined : { kind: 'checklist', title: lineOf(part['title']), items }
 }
 
+/** The most characters of a mock's HTML that is drawn (the node's limit, protocol.md "Mocks"); a longer one is told in words only. */
+export const MOCK_HTML_LIMIT = 60_000
+
+/**
+ * A mock: its HTML is kept as it was written (it is drawn by a sandbox that cleans it, never made printable here, which would change it), and its words are the fallback. A mock that has
+ * no HTML to draw, or too much, is told in its words as a text; one without words is left out.
+ */
+function mockOf(part: Dict): PartModel | undefined {
+  const fallback = textOf(part['fallback'])
+  if (fallback === undefined) return undefined
+  const title = lineOf(part['title'])
+  const html = part['html']
+  if (typeof html !== 'string' || html.trim() === '' || html.length > MOCK_HTML_LIMIT) return { kind: 'text', title, text: fallback }
+  return { kind: 'mock', title, html, fallback }
+}
+
 /** One part as it is drawn, or nothing when its type is not known here or it has nothing to draw. */
 function partOf(part: Dict): PartModel | undefined {
   const type = part['type']
@@ -122,6 +139,7 @@ function partOf(part: Dict): PartModel | undefined {
   if (type === 'table') return tableOf(part)
   if (type === 'bars') return barsOf(part)
   if (type === 'checklist') return checklistOf(part)
+  if (type === 'mock') return mockOf(part)
   return undefined
 }
 
@@ -146,7 +164,7 @@ export function modelOf(explanation: Explanation | undefined): ExplanationModel 
 }
 
 /** Whether a part is drawn across the whole width (text, a table, a caution, a source); the others are small and stand two to a row where the width allows. */
-const isWideKind = (part: PartModel): boolean => part.kind === 'text' || part.kind === 'table' || part.kind === 'caution' || part.kind === 'source'
+const isWideKind = (part: PartModel): boolean => part.kind === 'text' || part.kind === 'table' || part.kind === 'mock' || part.kind === 'caution' || part.kind === 'source'
 
 /** For each part, whether it is drawn across the whole width: a small part that stands alone between wide ones would leave half a row empty. */
 export function wideFlagsOf(parts: readonly PartModel[]): boolean[] {

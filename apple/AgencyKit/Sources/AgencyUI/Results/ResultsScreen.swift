@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The results tab: the costs and the evaluation, behind a switch at the top, as the web client groups them.
+/// The results, a page of the organization entry: the costs, the evaluation and the outcomes, behind a switch at the top, as the web client groups them.
 public struct ResultsScreen: View {
     private let costs: CostsStore
     private let evaluation: EvaluationStore
@@ -53,29 +53,23 @@ public struct ResultsScreen: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                UnderlineTabs(items: pages, title: \.title, label: Ja.Tabs.results, selection: Binding(get: { shownPage }, set: { page = $0 }))
-                    .padding(.horizontal, Theme.gutter)
-                switch shownPage {
-                case .costs: CostsPage(store: costs, onSignInAgain: onSignInAgain)
-                case .evaluation: EvaluationPage(store: evaluation, onSignInAgain: onSignInAgain)
-                case .outcomes: OutcomesPage(store: outcomes, onSignInAgain: onSignInAgain)
-                }
+        VStack(spacing: 0) {
+            UnderlineTabs(items: pages, title: \.title, label: Ja.Tabs.results, selection: Binding(get: { shownPage }, set: { page = $0 }))
+                .padding(.horizontal, Theme.gutter)
+            switch shownPage {
+            case .costs: CostsPage(store: costs, onSignInAgain: onSignInAgain)
+            case .evaluation: EvaluationPage(store: evaluation, onSignInAgain: onSignInAgain)
+            case .outcomes: OutcomesPage(store: outcomes, onSignInAgain: onSignInAgain)
             }
-            .navigationTitle(Ja.Tabs.results)
-            // Whether the page is offered is known only after the node has answered the owner.
-            .task { await outcomes.refresh() }
-            // The route is cleared at once and the read runs in a task of its own: clearing it inside `.task(id:)` would change the id and cancel the read half-way.
-            .onChange(of: orgToOpen, initial: true) { _, org in
-                guard let org else { return }
-                orgToOpen = nil
-                page = .evaluation
-                Task { await evaluation.open(org: org) }
-            }
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
+        }
+        // Whether the page is offered is known only after the node has answered the owner.
+        .task { await outcomes.refresh() }
+        // The route is cleared at once and the read runs in a task of its own: clearing it inside `.task(id:)` would change the id and cancel the read half-way.
+        .onChange(of: orgToOpen, initial: true) { _, org in
+            guard let org else { return }
+            orgToOpen = nil
+            page = .evaluation
+            Task { await evaluation.open(org: org) }
         }
     }
 }

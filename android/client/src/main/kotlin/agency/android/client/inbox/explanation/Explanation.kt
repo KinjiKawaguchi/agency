@@ -31,6 +31,7 @@ sealed interface Part {
     data class Checklist(val title: String?, val items: List<CheckItem>) : Part
     data class Caution(val text: String) : Part
     data class Source(val text: String) : Part
+    data class Mock(val title: String, val html: String, val fallback: String) : Part
 }
 
 /** Adjacent small parts share a row; every other part retains its place in the author's order. */
@@ -54,5 +55,6 @@ fun Explanation.searchTexts(): List<String> = listOf(summary, background.about, 
         is Part.Checklist -> listOfNotNull(part.title) + part.items.map { it.text }
         is Part.Caution -> listOf(part.text)
         is Part.Source -> listOf(part.text)
+        is Part.Mock -> listOf(part.title, part.fallback)
     }
 }

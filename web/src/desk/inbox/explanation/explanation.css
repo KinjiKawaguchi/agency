@@ -25,10 +25,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--raised);
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
 }
 
 .inbox-exp-background dl,
@@ -71,10 +69,8 @@
   gap: 8px;
   min-width: 0;
   margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
 }
 
 .inbox-exp-part.is-wide {
@@ -179,14 +175,14 @@
 .inbox-exp-track {
   height: 12px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--track);
 }
 
 .inbox-exp-track i {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--ink-2);
 }
 
@@ -218,7 +214,7 @@
   height: 18px;
   place-items: center;
   border: 1.5px solid var(--border-strong);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   font-size: 12px;
   line-height: 1;
 }
@@ -234,11 +230,10 @@
   font-size: 13px;
 }
 
-/* The author's own caution: set apart by a rule at its side, in the colors of the text around it. */
+/* The author's own caution: a part like the others, with the hairline above, and no frame or fill of its own. */
 .inbox-exp-caution {
-  border-left: 3px solid var(--ink-3);
-  border-radius: 4px 12px 12px 4px;
-  background: var(--raised);
+  border-radius: 0;
+  background: none;
 }
 
 .inbox-exp-source {
@@ -251,4 +246,27 @@
 
 .inbox-exp-source span {
   font-weight: 700;
+}
+
+/* The mock of a request: a frame of a fixed height with its own scroll, set by this screen and never by the mock. */
+.inbox-exp-mock {
+  display: block;
+  width: 100%;
+  height: 420px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+  background: #fff;
+}
+
+.inbox-exp-mock.is-waiting {
+  visibility: hidden;
+  height: 0;
+  border: 0;
+}
+
+@media (max-width: 719px) {
+  .inbox-exp-mock {
+    height: 340px;
+  }
 }

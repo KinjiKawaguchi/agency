@@ -16,6 +16,18 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class HostStorageWordsTest {
+    @Test fun unreadableSignInNamesUnlockRetryAndExplicitDisconnectInBothLanguages() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val expected = listOf(
+            Locale.JAPANESE to listOf("このアプリに残したサインイン情報を使えません。画面のロックを解除して、もう一度読み込んでください。それでも使えない場合は、接続を切ってから、もう一度サインインしてください。", "接続を切っています…", "接続を切る"),
+            Locale.ENGLISH to listOf("This app cannot use its kept sign-in. Unlock the screen and read it again. If it still cannot be used, disconnect and sign in again.", "Disconnecting…", "Disconnect"),
+        )
+        for ((locale, words) in expected) {
+            val localized = context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(locale) })
+            assertEquals(words, listOf(R.string.problem_kept_sign_in, R.string.disconnecting, R.string.disconnect_action).map(localized::getString))
+        }
+    }
+
     @Test fun initialRetentionUsesTheSharedIPhoneSentenceWithoutClaimingLaterFailuresWereNotSent() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val japanese = context.createConfigurationContext(Configuration(context.resources.configuration).apply {

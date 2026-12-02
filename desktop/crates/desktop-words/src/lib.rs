@@ -1,6 +1,7 @@
 //! App-owned inbox wording, checked against the web's English and Japanese sources.
 //! This crate has no GPUI, model or protocol dependency.
 mod labels;
+mod startup;
 mod templates;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

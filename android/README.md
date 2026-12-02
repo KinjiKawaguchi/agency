@@ -144,13 +144,44 @@ box and posts, newest first. Long feeds show six replies and a fold control, wit
 jump to the initial explanation at the bottom. A proposal's document opens within
 that first post. Posts use plain native text, including the context fallback;
 a node advertising `richRequests` also supplies the typed explanation catalog.
-Summary, background and all seven part types stay within the author's first post.
+Summary, background and every supported part stay within the author's first post.
 Unknown parts/effects are ignored; malformed or oversized optional explanations
 fall back to context without dropping the request. Empty content has no heading.
 Source text never becomes a link, and recommendations/effects remain the author's
 claims. Bar values keep unsigned integer precision; only their drawn lengths are
 clamped. Adjacent small parts share a row in split layouts. Explanation-only text
 also participates in search and first-post excerpts through one shared extraction.
+A `mock` part carries a title, a static HTML document (at most 60,000 Unicode
+scalars) and a text fallback. At most two mocks fit in an explanation; their pages
+are excluded from its 30,000-character limit, while titles and fallbacks count.
+`MockView` draws it inside the author's post in a
+320 dp bordered frame with independent scrolling. The fallback labels the frame
+for assistive technology; previews, unavailable WebView providers and failed loads
+show it as native text. Search uses the title and fallback, never the markup.
+The page has no app origin (`loadDataWithBaseURL` with null base/history), no
+JavaScript or bridge, no file/content access, no DOM/database storage and no network.
+The Java jsoup parser reads the string without fetching or executing it, removes
+navigation elements and attributes (including SVG links and animation), and preserves
+inline CSS, inline SVG and data images. The first elements of the parsed head supply the protocol CSP, with
+`form-action 'none'` and `base-uri 'none'`, plus DNS-prefetch-off before author markup.
+Parsing and cleaning repeat until the result is unchanged; markup that does not
+stabilize within three passes uses the native fallback.
+Navigation and external resources are refused. Interception permits only `data:`
+resources, including WebView's inline document load; navigating to them is refused.
+Permissions,
+new windows, downloads, file pickers and long-press actions cannot leave the frame.
+A changed part gets a fresh WebView; discarded or failed views are destroyed.
+No mock is rendered in decision confirmation or signing.
+
+`MockSandboxTest` and `MockViewTest` exercise settings, resource/navigation refusal,
+accessibility, fallback and disposal on the JVM. `MockRenderingTest` runs the actual
+WebView on a disposable Linux emulator, checks an inline CSS card appears, saves
+phone/wide light/dark captures, and checks a hostile page cannot contact a loopback
+server through scripts, images, CSS, frames, forms, links or refresh. Run
+`:inbox:assembleDebugAndroidTest`, then `android/inbox/tools/mock-emulator.sh` on a
+Linux runner with KVM and Android 35 Google APIs. The `mock-webview` CI job runs it;
+JVM previews alone do not verify HTML rendering.
+
 `DecisionInboxScreen` and `rememberDecisionSession` provide the reusable decision
 flow. State is scoped to the canonical home-node identity and authenticated account.
 Tag every read with its originating scope using `DecisionInboxRead`; stale reads

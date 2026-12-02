@@ -1,5 +1,3 @@
-import { useMembersAccess } from '../members/useMembersAccess'
-import { useHistoryAccess } from '../history/useHistoryAccess'
 import { useTicketsAccess } from '../tickets/useTicketsAccess'
 import { useOutcomesAccess } from '../outcomes/useOutcomesAccess'
 import { Link, useRouterState } from '@tanstack/react-router'
@@ -19,7 +17,7 @@ import { useTheme } from '../theme/useTheme'
 import type { Messages } from '../i18n/en'
 import './shell.css'
 
-type PagePath = '/desk' | '/overview' | '/org/{-$org}/{-$unit}' | '/tickets' | '/talk' | '/members' | '/history' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/settings'
+type PagePath = '/desk' | '/overview' | '/org/{-$org}/{-$unit}' | '/tickets' | '/talk' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/settings'
 
 interface Group {
   key: 'desk' | 'talk' | 'organization' | 'settings'
@@ -49,8 +47,6 @@ const GROUPS: readonly Group[] = [
     pages: [
       { to: '/org/{-$org}/{-$unit}', label: (t) => t.nav.org },
       { to: '/tickets', label: (t) => t.nav.tickets },
-      { to: '/members', label: (t) => t.nav.members },
-      { to: '/history', label: (t) => t.nav.history },
       { to: '/people', label: (t) => t.nav.people },
       { to: '/overview', label: (t) => t.nav.overview },
       { to: '/costs', label: (t) => t.nav.costs },
@@ -96,14 +92,10 @@ export function AppBar() {
   const nodeName = listed.length === 0 || isNativeApp() ? undefined : (nodes.self ?? window.location.host)
   const path = useRouterState({ select: (state) => state.location.pathname })
   const outcomes = useOutcomesAccess()
-  const members = useMembersAccess()
-  const history = useHistoryAccess()
   const tickets = useTicketsAccess()
   // An owner's page is in the menu only once the owner's read has answered: no entry while it is read, and none for anyone else.
   const isShown = (page: PagePath): boolean => {
     if (page === '/outcomes') return outcomes.status === 'available'
-    if (page === '/members') return members.status === 'available'
-    if (page === '/history') return history.status === 'available'
     if (page === '/tickets') return tickets.status === 'available'
     return true
   }

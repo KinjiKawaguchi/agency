@@ -66,7 +66,7 @@ button {
 .btn {
   height: 34px;
   padding: 0 14px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   border: 1px solid var(--border-strong);
   background: var(--panel);
   font-size: 13px;
@@ -153,5 +153,36 @@ button {
   textarea {
     /* Important, so that no control's own size can bring the zoom back. */
     font-size: max(16px, 1em) !important;
+  }
+}
+
+/* The thumb colour is local to each scroll area, including nested panes. */
+* {
+  --scroll-thumb: var(--border-strong);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+/* Initial-script panes use CSS aliases to avoid adding code to that script. */
+:is(.pane-scroll, .subnav, .tray, .desk-pile, .inbox-item, .inbox-act, .inbox-others, .inbox-cmd, .inbox-sheet, .inbox-exp-scroll, .md pre, .md-table) {
+  --scroll-thumb: transparent;
+  scrollbar-gutter: stable;
+}
+
+:root :is(:hover, :focus-within) {
+  --scroll-thumb: var(--border-strong);
+}
+
+/* Browsers without scrollbar-color use the same local thumb colour. */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-corner,
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+    border: 2px solid transparent;
+    border-radius: 4px;
+    background-clip: content-box;
   }
 }

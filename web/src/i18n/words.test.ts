@@ -28,7 +28,7 @@ describe('the words that load with the code that reads them', () => {
   })
 
   it('leave no area of the catalog without a place: the frame loads it, or a file that reads it does', () => {
-    const core = ['app', 'nav', 'settings', 'person', 'time', 'loading', 'desk', 'devices', 'notices', 'claim', 'install']
+    const core = ['app', 'nav', 'settings', 'person', 'time', 'loading', 'desk', 'devices', 'notices', 'claim', 'install', 'icons']
     expect(Object.keys(en).sort()).toEqual([...core, ...LAZY_AREAS].sort())
   })
 

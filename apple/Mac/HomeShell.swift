@@ -11,11 +11,6 @@ struct HomeShell: View {
                 Label(tab.title, systemImage: tab.symbol)
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 190, max: 260)
-            .toolbar {
-                ToolbarItem {
-                    Button(Ja.Desk.settings, systemImage: "gearshape") { model.showsSettings = true }
-                }
-            }
         } detail: {
             if let session = model.session {
                 ShellScreen(tab: model.router.tab, model: model, session: session)
