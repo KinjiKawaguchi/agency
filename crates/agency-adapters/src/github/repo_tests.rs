@@ -115,6 +115,19 @@ async fn reads_the_issues_the_open_requests_and_the_releases_of_one_repository()
 }
 
 #[tokio::test]
+async fn a_label_that_could_change_the_search_is_refused_before_any_read() {
+    let gh = Arc::new(Scripted::new());
+    let source = GithubDelivery::new(gh.clone());
+    for label in ["x\" repo:other/private", "a\\b", ""] {
+        let refused = source
+            .repo_facts(&site("acme/app", None), since(), label)
+            .await;
+        assert!(refused.is_err(), "{label:?}");
+    }
+    assert!(gh.calls().is_empty(), "no search was made with it");
+}
+
+#[tokio::test]
 async fn a_host_of_its_own_is_told_to_gh_and_a_bad_site_is_refused_before_any_read() {
     let gh = Arc::new(Scripted::new());
     let source = GithubDelivery::new(gh.clone());
