@@ -1,0 +1,115 @@
+import AgencyAPI
+import Foundation
+
+/// A person or an agent drawn under a unit of the tree, or under the org itself: who they are, whether they head the place, whether they are drawn there only because
+/// they head it, the state the teams' views give them, and the conversation with them.
+public struct UnitMember: Equatable, Sendable, Identifiable {
+    /// What the team's runtime says they are doing. A state it did not give is no state here: it is never drawn as idle.
+    public enum State: Equatable, Sendable { case working, idle, away }
+
+    public let member: ChartMember
+    /// They head this place (the unit's head, or the org's head under the org).
+    public let isLead: Bool
+    /// Drawn here because they head the place, not because they sit in it: the head of a unit that sits in another unit, or in none. The screen tags it 「兼務」.
+    public let isCopy: Bool
+    /// The unit they sit in, said on a copy; `nil` for a member who is not a copy and for one the org put in no unit.
+    public let sitsIn: ChartUnit?
+    /// `nil` when the teams' views do not say: no view was read, the node did not say which participant they are, or the state is one this app does not know.
+    public let state: State?
+    /// The conversation with an agent that `GET /api/conversations` lists, which a talk bubble opens; `nil` for everyone else.
+    public let talk: TalkableAgent?
+    /// A member heading two places is drawn in both, so the place is part of the identity.
+    public let place: String
+    public var id: String { "\(place)/\(member.id)" }
+}
+
+/// What the teams' views say each org agent and each org person is doing, by the join the node makes (`agentParties`, `personParties`): an agent by its id, a person by the team
+/// the node says their state is read from (`ChartMember.team`) and their id. A member the node does not link has no entry, so no state is drawn for them: unknown, never idle.
+public struct MemberStates: Equatable, Sendable {
+    public var agents: [String: UnitMember.State]
+    /// The team's id, then the person's id.
+    public var persons: [String: [String: UnitMember.State]]
+
+    public init(agents: [String: UnitMember.State] = [:], persons: [String: [String: UnitMember.State]] = [:]) {
+        self.agents = agents
+        self.persons = persons
+    }
+
+    /// The state of one member: an agent's by its id; a person's only from the view of the team the node names for them, so that a person named in another team's view is not
+    /// taken for them. `nil` for a member of a kind this app does not know.
+    public func state(of member: ChartMember) -> UnitMember.State? {
+        switch member.kind {
+        case .agent: agents[member.id]
+        case .person: member.team.flatMap { persons[$0]?[member.id] }
+        case .unknown: nil
+        }
+    }
+}
+
+/// The people and agents under a unit, and under the org itself: the place's head first (sitting there or not), then whoever sits there in the order the chart gave.
+public enum UnitMembers {
+    /// The place that is the org's own, for the people the org put in no unit and the org's head. It is no unit's id (the web's `ORG` is the same empty id), so a unit
+    /// called `org` is a unit like any other.
+    public static let orgPlace = ""
+
+    /// The people and agents of one unit.
+    /// - Parameters:
+    ///   - states: each org agent's and person's state, as `states(from:)` makes it from the teams' views.
+    ///   - talkAgent: the conversation of an org agent (`ChartMember.id`), as the list of conversations has it.
+    public static func members(of unit: ChartUnit, in chart: OrgChartAnswer, states: MemberStates, talkAgent: (String) -> TalkableAgent?) -> [UnitMember] {
+        place(unit.id, head: unit.head, in: chart, states: states, talkAgent: talkAgent)
+    }
+
+    /// The people and agents of the org itself: its head, then the members the org put in no unit.
+    public static func members(ofOrgIn chart: OrgChartAnswer, states: MemberStates, talkAgent: (String) -> TalkableAgent?) -> [UnitMember] {
+        place(orgPlace, head: chart.head, in: chart, states: states, talkAgent: talkAgent)
+    }
+
+    private static func place(
+        _ place: String, head headID: String?, in chart: OrgChartAnswer, states: MemberStates, talkAgent: (String) -> TalkableAgent?
+    ) -> [UnitMember] {
+        let units = Dictionary(chart.units.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        func card(_ member: ChartMember) -> UnitMember {
+            let isCopy = (member.unit ?? orgPlace) != place
+            return UnitMember(
+                member: member, isLead: member.id == headID, isCopy: isCopy, sitsIn: isCopy ? member.unit.flatMap { units[$0] } : nil,
+                state: states.state(of: member), talk: member.kind == .agent ? talkAgent(member.id) : nil, place: place
+            )
+        }
+        // The head is drawn first wherever they sit; then whoever sits in the place.
+        let head = headID.flatMap { id in chart.members.first { $0.id == id } }
+        let others = chart.members.filter { ($0.unit ?? orgPlace) == place && $0.id != headID }
+        return (head.map { [card($0)] } ?? []) + others.map(card)
+    }
+
+    /// The states of the org's agents and people from the teams' views: the participant the node names as the agent (`agentParties`) or as the person (`personParties`), and what
+    /// the runtime says of them. A member with no link, no participant in the view, or a state this app does not know has no entry.
+    public static func states(from snapshots: [TeamSnapshot]) -> MemberStates {
+        var states = MemberStates()
+        for snapshot in snapshots {
+            for party in snapshot.agentParties ?? [] {
+                guard let state = state(of: party, in: snapshot) else { continue }
+                states.agents[party.id] = state
+            }
+            for party in snapshot.personParties ?? [] {
+                guard let state = state(of: party, in: snapshot) else { continue }
+                states.persons[snapshot.view.team, default: [:]][party.id] = state
+            }
+        }
+        return states
+    }
+
+    private static func state(of party: TeamSnapshot.Party, in snapshot: TeamSnapshot) -> UnitMember.State? {
+        guard let participant = snapshot.view.people.first(where: { $0.id == party.name }) else { return nil }
+        return state(of: participant)
+    }
+
+    private static func state(of person: PersonStatus) -> UnitMember.State? {
+        switch person.state {
+        case .working: .working
+        case .idle: .idle
+        case .away: .away
+        case .unknown: nil
+        }
+    }
+}

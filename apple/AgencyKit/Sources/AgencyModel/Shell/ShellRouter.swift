@@ -18,8 +18,7 @@ public final class ShellRouter {
         }
     }
 
-    /// The settings, when they are open: the row that is open in them. The devices are the row 署名に使うブラウザとアプリ, which a banner or a tapped notification
-    /// opens.
+    /// The row that is open in the settings entry. The devices are the row 署名に使うブラウザとアプリ, which a banner or a tapped notification opens.
     public var settings: SettingsOpen?
 
     /// What the node says the viewer is: a member it hosts has the desk only.
@@ -27,7 +26,7 @@ public final class ShellRouter {
         didSet { settleStanding() }
     }
 
-    /// The screens of the tab bar and the sidebar.
+    /// The entries of the tab bar, the rail and the sidebar.
     public var availableTabs: [AppTab] { AppTab.tabs(for: standing) }
     public var organizationPage: OrganizationPage = .orgChart
     /// The team the desk is asked to show only, until the person clears it or goes to another screen. The desk says whether the account has it.
@@ -50,19 +49,25 @@ public final class ShellRouter {
     /// The kinds of news the open screen shows by itself, so they make no banner: the devices row of the settings lists a
     /// device that asks to be added.
     public var suppressedNewsKinds: Set<EventKind> {
-        settings?.row == .devices ? [.device] : []
+        tab == .settings && settings?.row == .devices ? [.device] : []
     }
 
-    /// The settings are open on the list. Going to them ends a tapped reply that waits for the standing, as going to a screen does.
+    /// The settings entry, on the list or on the row it was last open on. Going to it ends a tapped reply that waits for the standing, as going to a screen does.
     public func openSettings() {
-        endWaitingTap()
         settings = settings ?? SettingsOpen()
+        tab = .settings
     }
 
-    /// The settings are open on one row (a banner or a tapped notification leads there).
+    /// The settings entry, on one row (a banner or a tapped notification leads there).
     public func openSettings(row: SettingsRow) {
-        endWaitingTap()
         settings = SettingsOpen(row: row)
+        tab = .settings
+    }
+
+    /// The settings are left: the row that was open is forgotten and the inbox is shown, for a home node that is switched or left.
+    public func closeSettings() {
+        settings = nil
+        if tab == .settings { tab = .desk }
     }
 
     /// The desk, on one team (a link on the heading of a team of the chart).
@@ -71,14 +76,15 @@ public final class ShellRouter {
         deskScope = scope
     }
 
-    /// The results, on the evaluation of one org (a link on the heading of a team of the chart).
+    /// The results page of the organization entry, on the evaluation of one org (a link on the heading of a team of the chart).
     public func openResults(of org: String) {
-        // A viewer who does not have the results is taken to the desk, and no org is kept for a screen that will not ask for it.
-        guard availableTabs.contains(.results) else {
+        // A viewer who does not have the organization is taken to the desk, and no org is kept for a screen that will not ask for it.
+        guard availableTabs.contains(.organization) else {
             tab = .desk
             return
         }
-        tab = .results
+        organizationPage = .results
+        tab = .organization
         resultsOrg = org
     }
 
@@ -118,40 +124,42 @@ public final class ShellRouter {
         }
     }
 
-    /// The conversations page of the organization screen, with one conversation open when a tapped reply names it. Until the node has said what the
-    /// viewer is, the tap waits for it (the organization screen is not offered yet); a viewer who turns out not to have that screen is taken to the
-    /// desk, and nothing is kept for a screen that will not ask for it.
+    /// The conversation a "Talk to" on a card of the organization names: the talk entry, with that conversation open.
+    public func showConversation(_ conversation: ConversationRoute) {
+        openTalk(conversation: conversation)
+    }
+
+    /// The talk entry, with one conversation open when a tapped reply names it. Until the node has said what the viewer is, the tap waits for it (the talk entry
+    /// is not offered yet); a viewer who turns out not to have that entry is taken to the desk, and nothing is kept for a screen that will not ask for it.
     private func openTalk(conversation: ConversationRoute?) {
         if standing == .loading {
-            organizationPage = .talk
             openConversation = conversation
-            isOrganizationWaiting = true
+            isTalkWaiting = true
             return
         }
-        guard availableTabs.contains(.organization) else {
+        guard availableTabs.contains(.talk) else {
             tab = .desk
             return
         }
-        organizationPage = .talk
         openConversation = conversation
-        tab = .organization
+        tab = .talk
     }
 
     /// A tapped reply is waiting for the node to say what the viewer is.
-    @ObservationIgnored private var isOrganizationWaiting = false
+    @ObservationIgnored private var isTalkWaiting = false
 
     /// The viewer went to a screen while the tap waited: nothing is kept for a screen they did not ask for.
     private func endWaitingTap() {
-        guard isOrganizationWaiting else { return }
-        isOrganizationWaiting = false
+        guard isTalkWaiting else { return }
+        isTalkWaiting = false
         openConversation = nil
     }
 
     private func settleStanding() {
-        if isOrganizationWaiting, standing != .loading {
-            isOrganizationWaiting = false
-            if availableTabs.contains(.organization) {
-                tab = .organization
+        if isTalkWaiting, standing != .loading {
+            isTalkWaiting = false
+            if availableTabs.contains(.talk) {
+                tab = .talk
             } else {
                 openConversation = nil
                 tab = .desk

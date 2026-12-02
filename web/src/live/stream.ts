@@ -91,6 +91,8 @@ export class ActivityStream {
   private readonly feeds: ReadonlyMap<string, TeamFeed>
   private readonly failing = new Set<string>()
   private readonly unreported = new Set<string>()
+  /** The teams whose node refused the viewer the activity (403): the same answer comes at every read, so they are not asked again while the stream runs. */
+  private readonly refused = new Set<string>()
   /** The teams that have answered once, with events or with the node saying it does not report activity. */
   private readonly hasRead = new Set<string>()
   private isStopped = false
@@ -161,6 +163,7 @@ export class ActivityStream {
   private async round(feed: TeamFeed): Promise<void> {
     if (feed.isReading) return
     const name = key(feed.team)
+    if (this.refused.has(name)) return
     feed.rounds += 1
     // A team whose node does not report activity is asked again every few rounds, not every time.
     if (this.unreported.has(name) && feed.rounds % UNREPORTED_EVERY !== 0) return
@@ -209,7 +212,10 @@ export class ActivityStream {
         this.unreported.add(name)
         this.failing.delete(name)
         this.hasRead.add(name)
-      } else this.failing.add(name)
+      } else {
+        this.failing.add(name)
+        if (error instanceof ApiError && error.status === 403) this.refused.add(name)
+      }
     }
     return added
   }

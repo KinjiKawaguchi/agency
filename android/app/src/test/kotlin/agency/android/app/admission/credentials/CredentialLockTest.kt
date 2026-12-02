@@ -1,6 +1,14 @@
 package agency.android.app.admission.credentials
 
 import agency.android.client.node.NodeAddress
+import agency.android.app.*
+import agency.android.app.admission.*
+import agency.android.app.desk.*
+import agency.android.app.enrollment.Enrollment
+import agency.android.inbox.InboxRead
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.*
 import java.io.File
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
@@ -20,6 +28,89 @@ class CredentialLockTest {
     private fun store() = FileCredentialStore(directory, keys, syncDirectory = { directory ->
         FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) }
     })
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun hostRetryAfterUnlockUsesTheSameFileKeyAndAccount() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val store = store()
+        store.write(credential)
+        val file = directory.listFiles()!!.single()
+        val bytes = file.readBytes()
+        val originalKey = keys.backing.values.values.single()
+        val lifecycle = CredentialLifecycle(store)
+        val node = FakeNode()
+        var restored: KeptCredential? = null
+        val admission = object : Admission {
+            override suspend fun open(address: NodeAddress): HomeNode {
+                val lease = lifecycle.begin(address)
+                restored = lifecycle.saved(lease)
+                return node
+            }
+            override suspend fun forget(address: NodeAddress) { lifecycle.forget(address) }
+        }
+        val model = HostModel(admission, Enrollment(FakeKeys()), dispatcher)
+        try {
+            keys.locked = true
+            model.connect(address.origin)
+            advanceUntilIdle()
+            model.retryCredential()
+            advanceUntilIdle()
+            assertEquals(HostProblem.KEPT_SIGN_IN, model.state.value.problem)
+            assertArrayEquals(bytes, file.readBytes())
+            assertSame(originalKey, keys.backing.values.values.single())
+            keys.locked = false
+            model.retryCredential()
+            advanceUntilIdle()
+            assertTrue(model.state.value.read is InboxRead.Ready)
+            assertEquals("alice", restored!!.account)
+            assertEquals(credential.token, restored!!.token)
+            assertArrayEquals(bytes, file.readBytes())
+            assertEquals(1, keys.backing.created)
+            assertSame(originalKey, keys.backing.values.values.single())
+        } finally { model.disconnect(); advanceUntilIdle(); Dispatchers.resetMain() }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun missingKeyKeepsTheFileUntilTheOwnerConfirmsDisconnect() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val store = store()
+        store.write(credential)
+        val file = directory.listFiles()!!.single()
+        val bytes = file.readBytes()
+        val lifecycle = CredentialLifecycle(store)
+        val admission = object : Admission {
+            override suspend fun open(address: NodeAddress): HomeNode {
+                lifecycle.saved(lifecycle.begin(address))
+                return FakeNode()
+            }
+            override suspend fun forget(address: NodeAddress) { lifecycle.forget(address) }
+        }
+        val model = HostModel(admission, Enrollment(FakeKeys()), dispatcher)
+        try {
+            keys.backing.values = emptyMap()
+            model.connect(address.origin)
+            advanceUntilIdle()
+            model.retryCredential()
+            advanceUntilIdle()
+            assertEquals(HostProblem.KEPT_SIGN_IN, model.state.value.problem)
+            assertArrayEquals(bytes, file.readBytes())
+            assertEquals(1, keys.backing.created)
+            model.departure.request()
+            advanceUntilIdle()
+            assertNull((model.departure.state.value as DisconnectPrompt.Confirm).snapshot.count)
+            model.departure.cancel()
+            assertArrayEquals(bytes, file.readBytes())
+            model.departure.request()
+            advanceUntilIdle()
+            model.departure.confirm()
+            advanceUntilIdle()
+            assertFalse(file.exists())
+            assertNull(model.state.value.recoveryAddress)
+            assertEquals(1, keys.backing.created)
+        } finally { model.disconnect(); advanceUntilIdle(); Dispatchers.resetMain() }
+    }
 
     @Test fun unavailableKeyRefusesReadAndWriteWithoutReplacingTheCredential() {
         val store = store()

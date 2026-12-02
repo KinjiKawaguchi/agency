@@ -62,7 +62,7 @@ struct HomeNodeSwitcherSections: View {
 
     /// Opens the confirmation with what is kept for the node now, which is what the owner is then told.
     private func ask(_ entry: HomeNodeEntry) {
-        told = nodes.keptDecisions(forgetting: entry.url)
+        told = nodes.kept(forgetting: entry.url)
         forgetting = entry
     }
 
@@ -75,7 +75,7 @@ struct HomeNodeSwitcherSections: View {
             if isStopped {
                 forgetOrAskAgain(entry)
             } else {
-                told = nodes.keptDecisions(forgetting: entry.url)
+                told = nodes.kept(forgetting: entry.url)
                 cannotStopPush = entry
             }
         }

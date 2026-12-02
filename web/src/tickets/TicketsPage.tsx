@@ -10,12 +10,12 @@ import { Loading, Skeleton } from '../shared/Skeleton'
 import { EpicCard } from './EpicCard'
 import { epicsOf, grouped, looseOf, MOST_OPEN_SHOWN, splitDone, splitFinished, type Grouped, type Placed } from './order'
 import { TicketRow } from './TicketRow'
-import { useTicketsAccess } from './useTicketsAccess'
+import { useTicketsAccess, type TicketsAccess } from './useTicketsAccess'
 import './tickets.css'
 import '../i18n/areas/tickets'
 
 interface PageProps {
-  /** The org to show; the first the owner can read when absent, and when it is not one the owner can read, the page says so and shows that first one. */
+  /** The org to show; prefer one that answered when absent. Refused orgs stay quiet; failures belong to the selected org. */
   org: string | undefined
   onChange: (org: string) => void
 }
@@ -26,33 +26,44 @@ export function TicketsPage({ org, onChange }: PageProps) {
   const api = useApi()
   const access = useTicketsAccess()
   const me = useQuery(meQuery(api))
-  if (access.status === 'loading') return <Loading><Skeleton kind="short" /></Loading>
-  if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>
-  if (access.status === 'none') return <p className="empty">{t.tickets.unavailable}</p>
-  const chosen = access.orgs.find((one) => one === org) ?? access.orgs[0]
-  const labels = new Map((me.data?.orgs ?? [] /* stand-in-ok(routing): names for the orgs of the picker; an org with no name here is listed by its id */).map((one) => [one.id, one.label]))
+  if (access.byOrg.size === 0) {
+    if (access.status === 'loading') return <Loading><Skeleton kind="short" /></Loading>
+    if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>
+    return <p className="empty">{t.tickets.unavailable}</p>
+  }
+  const labels = new Map((me.data?.orgs ?? [] /* stand-in-ok(routing): names for orgs in the picker; use the id if a label is absent */).map((one) => [one.id, one.label]))
+  return <TicketsOrgs org={org} onChange={onChange} access={access} labels={labels} />
+}
+
+function TicketsOrgs({ org, onChange, access, labels }: PageProps & { access: TicketsAccess; labels: ReadonlyMap<string, string> }) {
+  const { t } = useI18n()
+  const shown = [...access.byOrg].filter(([, one]) => one.status !== 'none').map(([id]) => id)
+  const chosen = shown.find((one) => one === org) ?? shown.find((one) => access.byOrg.get(one)?.status === 'available') ?? shown[0]
+  if (chosen === undefined) return null
+  const selected = access.byOrg.get(chosen)!
   return (
     <>
       <h1 className="page-title">{t.tickets.title}</h1>
       <p className="muted tk-lead">{t.tickets.lead}</p>
-      {chosen === undefined ? null : (
-        <>
-          {org === undefined || chosen === org ? null : (
-            <p className="muted tk-unheld" role="status">{t.tickets.orgNotShown(printable(org), labels.get(chosen) ?? chosen)}</p>
-          )}
-          {access.orgs.length > 1 ? (
-            <label className="tk-org">
-              <span className="muted">{t.tickets.org}</span>
-              <select value={chosen} onChange={(event) => onChange(event.target.value)}>
-                {access.orgs.map((one) => (
-                  <option key={one} value={one}>{labels.get(one) ?? one}</option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <OrgTickets key={chosen} org={chosen} />
-        </>
+      {org === undefined || chosen === org || access.byOrg.get(org)?.status === 'none' ? null : (
+        <p className="muted tk-unheld" role="status">{t.tickets.orgNotShown(printable(org), labels.get(chosen) ?? chosen)}</p>
       )}
+      {shown.length > 1 ? (
+        <label className="tk-org">
+          <span className="muted">{t.tickets.org}</span>
+          <select value={chosen} onChange={(event) => onChange(event.target.value)}>
+            {shown.map((one) => (
+              <option key={one} value={one}>{labels.get(one) ?? one}</option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <section aria-label={labels.get(chosen) ?? chosen}>
+        <h2>{labels.get(chosen) ?? chosen}</h2>
+        {selected.status === 'unknown' ? <p className="empty" role="alert">{failureText(t, selected.error)}</p>
+          : selected.status === 'loading' ? <Loading><Skeleton kind="short" /></Loading>
+          : <OrgTickets key={chosen} org={chosen} />}
+      </section>
     </>
   )
 }

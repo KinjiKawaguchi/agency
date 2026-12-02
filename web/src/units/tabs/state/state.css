@@ -1,0 +1,28 @@
+/* The 状態 tab: a head with the live mark, and below it the columns of what is happening. Flat: columns are told apart by a hairline under their heading. */
+.us { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.us-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.us-head h3 { margin: 0; font-size: 17px; }
+.us-live { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-size: 13px; font-weight: 700; }
+.us-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: us-pulse 1.6s ease-in-out infinite; }
+@keyframes us-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .us-live i { animation: none; } }
+
+.us-col { min-width: 0; display: flex; flex-direction: column; }
+.us-h { padding-bottom: 6px; border-bottom: 1px solid var(--border); color: var(--ink-2); font-size: 13px; font-weight: 700; }
+.us-feed { margin: 0; padding: 0; list-style: none; }
+.us-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.us-time { flex: none; width: 4.5em; font-size: 12px; font-variant-numeric: tabular-nums; }
+.us-body { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+.us-text { display: block; color: var(--ink-2); font-size: 13px; }
+.us-tag { margin-right: 6px; padding: 0 6px; border-radius: var(--radius-control); background: var(--hover); color: var(--ink-2); font-size: 11px; }
+.us-note { margin: 8px 0 0; font-size: 13px; }
+
+.us-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 28px; align-items: start; }
+@media (min-width: 1000px) { .us-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); } }
+.us-agents { margin: 0; padding: 0; list-style: none; }
+.us-agent { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.us-agent-body { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.us-name { font-weight: 700; overflow-wrap: anywhere; }
+.us-state { font-size: 13px; }
+.us-state.is-working { color: var(--ok); font-weight: 600; }
+.us-note-line { font-size: 13px; overflow-wrap: anywhere; }

@@ -17,6 +17,9 @@ pub struct Unit {
     /// Who heads the unit: a person (an agent too, in a definition that has agents).
     pub head: Option<Id>,
     pub team: Option<TeamPlace>,
+    /// The unit's own weekly budget (`weeklyBudgetUsd` of a unit with no plan), in whole US dollars. A team with a
+    /// plan has its budget in the plan: read the unit's budget through `OrgDefinition::unit_budget`.
+    pub weekly_budget_usd: Option<u32>,
 }
 
 impl OrgDefinition {
@@ -98,6 +101,7 @@ impl OrgDefinition {
             parent: group.parent.clone(),
             head: group.head.clone(),
             team: None,
+            weekly_budget_usd: None,
         });
         let teams = self.teams.iter().map(|team| Unit {
             id: team.id.clone(),
@@ -105,6 +109,7 @@ impl OrgDefinition {
             parent: team.department.clone(),
             head: None,
             team: Some(team.clone()),
+            weekly_budget_usd: None,
         });
         let in_units = self.units.iter().map(|unit| Unit {
             id: unit.id.clone(),
@@ -116,8 +121,19 @@ impl OrgDefinition {
                     .with_department(unit.parent.clone())
                     .with_plan(unit.plan.clone())
             }),
+            weekly_budget_usd: unit.weekly_budget_usd,
         });
         groups.chain(teams).chain(in_units)
+    }
+
+    /// The weekly budget of a unit: its plan's when it has a plan (a team with a plan), its own otherwise
+    /// (`weeklyBudgetUsd`, only in a definition written in units). `None` for a unit that has none, or none of that id.
+    pub fn unit_budget(&self, id: &Id) -> Option<u32> {
+        let unit = self.units().find(|one| &one.id == id)?;
+        unit.team
+            .and_then(|team| team.plan)
+            .map(|plan| plan.weekly_budget_usd)
+            .or(unit.weekly_budget_usd)
     }
 
     /// Whether a unit of this id is there in a definition written in units, where a department and a team are one
@@ -221,6 +237,15 @@ impl OrgDefinition {
         Self { head, ..self }
     }
 
+    /// The targets of unit `unit` as the definition states them; none for a unit it does not have, and in a
+    /// definition written with departments and teams, which has no targets.
+    pub fn targets_of(&self, unit: &Id) -> &[crate::target::Target] {
+        self.units
+            .iter()
+            .find(|one| &one.id == unit)
+            .map_or(&[], |one| one.targets.as_slice())
+    }
+
     /// The units as written, in a definition written in units, for the commands that change them. Every reader
     /// goes through `units()`.
     pub fn units_mut(&mut self) -> &mut Vec<OrgUnit> {
@@ -306,6 +331,7 @@ impl OrgDefinition {
                 parent: group.parent,
                 head: group.head,
                 team: None,
+                weekly_budget_usd: None,
             })
         }
     }
@@ -438,6 +464,34 @@ impl OrgDefinition {
             at = unit.parent;
         }
         head
+    }
+
+    /// The team whose view says what `party` is doing: for a person the nearest unit at or above their own that has a
+    /// team (a person in a unit under a team is in that team), for an agent its own unit when that unit has a team.
+    /// None for a party in no unit, in units none of which has a team, and one the org does not have. A node account
+    /// that only hosts teams is no one's team member.
+    pub fn team_of(&self, party: &Id) -> Option<Id> {
+        let person = self
+            .people
+            .iter()
+            .find(|person| &person.id == party && person.kind.is_none());
+        let agent = self.agents.iter().find(|agent| &agent.id == party);
+        let (mut at, climbs) = match (person, agent) {
+            (Some(person), _) => (self.unit_of(person), true),
+            (None, Some(agent)) => (agent.unit.clone(), false),
+            (None, None) => return None,
+        };
+        for _ in 0..=(self.departments.len() + self.units.len()) {
+            let unit = at.as_ref().and_then(|id| self.holder(id))?;
+            if unit.team.is_some() {
+                return Some(unit.id);
+            }
+            if !climbs {
+                return None;
+            }
+            at = unit.parent;
+        }
+        None
     }
 }
 

@@ -27,6 +27,7 @@ internal class HostModel(
     private var retiredScopes: Set<KeyScope> = emptySet()
     private var pendingAddress: NodeAddress? = null
     private var retiredAdmissions: Set<String> = emptySet()
+    private var retiredHomeOutboxes: Set<String> = emptySet()
 
     val departure by lazy {
         DisconnectGuard(viewModelScope, ::inspectDeparture) { next ->
@@ -36,7 +37,8 @@ internal class HostModel(
     }
 
     private suspend fun inspectDeparture(complete: (DisconnectSnapshot) -> Unit) {
-        val active = session ?: return complete(DisconnectSnapshot(emptySet()))
+        val active = session ?: return complete(DisconnectSnapshot(
+            if (pendingAddress == null) emptySet() else null))
         val host = current.value.decisions
         val report: (Set<String>?) -> Unit = { ids ->
             if (session !== active) throw CancellationException()
@@ -47,9 +49,22 @@ internal class HostModel(
     }
 
     fun connect(input: String) {
-        if (session != null) { departure.request(input); return }
-        disconnect()
-        current.value = HostState(busy = true)
+        if (current.value.busy && !current.value.disconnecting) return
+        if (session != null || (pendingAddress != null && pendingAddress?.origin != input)) {
+            departure.request(input); return
+        }
+        openConnection(input)
+    }
+
+    /** Re-read the same credential without retiring its admission or pending decisions. */
+    fun retryCredential() {
+        if (current.value.busy || departure.state.value != null) return
+        if (session != null) refresh()
+        else pendingAddress?.let { openConnection(it.origin) }
+    }
+
+    private fun openConnection(input: String) {
+        current.value = HostState(busy = true, recoveryAddress = current.value.recoveryAddress)
         operation = viewModelScope.launch {
             try {
                 cleanup?.join()
@@ -66,7 +81,10 @@ internal class HostModel(
                 readEnrollment()
                 openDecisions(active, snapshot)
             } catch (error: CancellationException) { throw error }
-            catch (error: Exception) { current.value = HostState(problem = hostProblem(error)) }
+            catch (error: Exception) {
+                current.value = HostState(problem = hostProblem(error), recoveryAddress =
+                    pendingAddress?.origin?.takeIf { hostProblem(error) == HostProblem.KEPT_SIGN_IN || current.value.recoveryAddress != null })
+            }
         }
     }
 
@@ -85,8 +103,12 @@ internal class HostModel(
         current.value = HostState()
         if (oldAddress != null || (oldScope != null && decisions != null)) {
             if (oldScope != null && decisions != null) retiredScopes = retiredScopes + oldScope
-            if (oldAddress != null) retiredAdmissions = retiredAdmissions + oldAddress.origin
+            if (oldAddress != null) {
+                retiredAdmissions = retiredAdmissions + oldAddress.origin
+                if (oldScope == null && decisions != null) retiredHomeOutboxes = retiredHomeOutboxes + oldAddress.origin
+            }
             val previous = cleanup
+            current.value = HostState(busy = true, disconnecting = true)
             cleanup = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
                 // Finish even if the Activity goes away; no old writer may recreate the removed file.
                 withContext(NonCancellable) {
@@ -95,6 +117,7 @@ internal class HostModel(
                     oldDecisions?.join()
                     try { removeRetiredScopes() }
                     catch (error: Exception) { current.update { it.copy(problem = hostProblem(error)) } }
+                    finally { current.update { if (it.disconnecting) it.copy(busy = false, disconnecting = false) else it } }
                 }
             }
         }
@@ -104,6 +127,10 @@ internal class HostModel(
         for (origin in retiredAdmissions) {
             withContext(io) { admission.forget(NodeAddress.parse(origin)) }
             retiredAdmissions = retiredAdmissions - origin
+        }
+        for (origin in retiredHomeOutboxes) {
+            decisions?.forgetHome(origin)
+            retiredHomeOutboxes = retiredHomeOutboxes - origin
         }
         for (scope in retiredScopes) {
             decisions?.forget(scope)
@@ -121,7 +148,7 @@ internal class HostModel(
                 if (snapshot.me.account.id != active.scope.account || snapshot.me.isGuest != active.guest) throw AccountChanged()
                 val org = current.value.org?.takeIf { id -> snapshot.me.orgs.any { it.id == id } }
                     ?: snapshot.me.orgs.firstOrNull()?.id
-                current.update { it.copy(busy = false, read = InboxRead.Ready(snapshot), org = org) }
+                current.update { it.copy(busy = false, read = InboxRead.Ready(snapshot), org = org, recoveryAddress = null) }
                 readEnrollment()
                 refreshDecisions(snapshot)
             } catch (error: CancellationException) { throw error }
@@ -129,7 +156,9 @@ internal class HostModel(
             catch (error: Exception) {
                 current.value.decisions?.unavailable()
                 val failure = error as? NodeFailure ?: NodeFailure(Failure.TRANSPORT)
-                current.update { it.copy(busy = false, read = InboxRead.Failed(failure), enrollment = EnrollmentRead.Unavailable) }
+                current.update { previous -> previous.copy(busy = false, read = InboxRead.Failed(failure), enrollment = EnrollmentRead.Unavailable,
+                    problem = hostProblem(error), recoveryAddress = active.scope.origin.takeIf {
+                        hostProblem(error) == HostProblem.KEPT_SIGN_IN || previous.recoveryAddress != null }) }
             }
         }
     }

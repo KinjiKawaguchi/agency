@@ -492,3 +492,199 @@ fn no_change_a_units_key_may_make_uses_a_capability_the_version_before_did_not()
         assert_eq!(Capability::used_by(&next.body), before, "{name}");
     }
 }
+
+/// A version the root key signs after `prev`, as the root's node would write it.
+fn root_signed(prev: &SignedOrg, edit: impl FnOnce(&mut OrgDefinition)) -> SignedOrg {
+    let mut body = OrgDefinition::successor_of(prev, "2026-12-02T00:00:00Z".into());
+    edit(&mut body);
+    Signed::sign(Kind::Org, body, id("alice"), &root()).unwrap()
+}
+
+/// A weekly budget is the root's to give: a unit's key adds, changes and takes away none below its unit, whatever
+/// field it writes, while the units it adds, moves and removes without one stay as the list says.
+#[test]
+fn a_units_key_gives_no_weekly_budget_below_its_unit() {
+    let budget = |body: &mut OrgDefinition, unit: &str, usd: Option<u32>| {
+        let at = body.units().position(|one| one.id == id(unit)).unwrap();
+        let one = body.units_mut()[at].clone();
+        body.units_mut()[at] = one.with_weekly_budget_usd(usd);
+    };
+    // The root gives dev its own budget and web, a unit below it, one.
+    let with_web = unit_signed(&base(), add_web);
+    let given = root_signed(&with_web, |body| {
+        budget(body, "dev", Some(500));
+        budget(body, "web", Some(300));
+    });
+    assert_eq!(
+        verify_successor(&with_web, &given),
+        Ok(Succession::Root),
+        "the root gives budgets anywhere: the key's refusals below are what is under test"
+    );
+    let signed_by_key = |edit: &dyn Fn(&mut OrgDefinition)| {
+        let next = unit_signed(&given, |body| edit(body));
+        verify_successor(&given, &next)
+    };
+
+    let added = signed_by_key(&|body| {
+        body.units_mut().push(
+            OrgUnit::new(id("api"), "Api")
+                .with_parent(Some(id("dev")))
+                .with_weekly_budget_usd(Some(900)),
+        )
+    });
+    assert!(
+        added.unwrap_err().contains("weekly budget below"),
+        "a unit added with a budget"
+    );
+    let changed = signed_by_key(&|body| budget(body, "web", Some(1000)));
+    assert!(
+        changed.unwrap_err().contains("weekly budget below"),
+        "a budget changed"
+    );
+    let taken = signed_by_key(&|body| budget(body, "web", None));
+    assert!(
+        taken.unwrap_err().contains("weekly budget below"),
+        "a budget taken away"
+    );
+    let own = signed_by_key(&|body| budget(body, "dev", Some(900)));
+    assert!(
+        own.unwrap_err().contains("changes only what is below"),
+        "its own unit's, held with the rest"
+    );
+
+    // Removing a unit that has a budget takes it away too; a unit that has none is removed as before.
+    let removed = signed_by_key(&|body| body.units_mut().retain(|one| one.id != id("web")));
+    assert!(
+        removed.unwrap_err().contains("weekly budget below"),
+        "a unit with a budget removed"
+    );
+    let without = root_signed(&with_web, |body| budget(body, "dev", Some(500)));
+    let next = unit_signed(&without, |body| {
+        body.units_mut().retain(|one| one.id != id("web"))
+    });
+    assert_eq!(
+        verify_successor(&without, &next),
+        Ok(Succession::Unit { unit: id("dev") }),
+        "a unit with none removed"
+    );
+
+    // What it may still do: add a unit with none, and relabel one that has a budget.
+    for (name, edit) in [
+        (
+            "a unit added with no budget",
+            Box::new(|body: &mut OrgDefinition| {
+                body.units_mut()
+                    .push(OrgUnit::new(id("api"), "Api").with_parent(Some(id("dev"))))
+            }) as Edit,
+        ),
+        (
+            "a unit with a budget relabelled",
+            Box::new(|body: &mut OrgDefinition| {
+                let at = body.units().position(|one| one.id == id("web")).unwrap();
+                body.units_mut()[at].label = "Web app".into();
+            }),
+        ),
+    ] {
+        let next = unit_signed(&given, |body| edit(body));
+        assert_eq!(
+            verify_successor(&given, &next),
+            Ok(Succession::Unit { unit: id("dev") }),
+            "{name}"
+        );
+    }
+}
+
+/// `base()` with a KPI, a unit `web` under `dev` that is no team and has a target, and a target on the team `app`:
+/// signed by the root key, which alone sets targets.
+fn with_targets() -> SignedOrg {
+    use agency_proto::outcome::KpiUnit;
+    use agency_proto::target::{Target, TargetValue};
+    use agency_proto::timestamp::Date;
+    let target = |value: &str| {
+        Target::new(
+            id("activation"),
+            TargetValue::parse(value).unwrap(),
+            Date::parse("2027-03-31").unwrap(),
+        )
+    };
+    let mut body = OrgDefinition::successor_of(&base(), AT.into());
+    body.kpis = vec![common::org_vectors::kpi(
+        "activation",
+        "Activation",
+        KpiUnit::Percent,
+    )];
+    body.units_mut().push(
+        OrgUnit::new(id("web"), "Web")
+            .with_parent(Some(id("dev")))
+            .with_targets(vec![target("40")]),
+    );
+    let app = body
+        .units_mut()
+        .iter()
+        .position(|one| one.id == id("app"))
+        .unwrap();
+    body.units_mut()[app].targets = vec![target("41.5")];
+    let signed = Signed::sign(Kind::Org, body, id("alice"), &root()).unwrap();
+    assert_eq!(verify_successor(&base(), &signed), Ok(Succession::Root));
+    signed
+}
+
+#[test]
+fn a_units_key_changes_no_target_and_removes_no_unit_that_has_one() {
+    let before = with_targets();
+    let at =
+        |body: &OrgDefinition, unit: &str| body.units().position(|one| one.id == id(unit)).unwrap();
+    let changes: [(&str, Edit); 4] = [
+        (
+            "a target's value on a unit that is no team",
+            Box::new(move |body| {
+                let web = at(body, "web");
+                body.units_mut()[web].targets[0].value =
+                    agency_proto::target::TargetValue::parse("45").unwrap();
+            }),
+        ),
+        (
+            "a unit that has a target removed",
+            Box::new(move |body| body.units_mut().retain(|one| one.id != id("web"))),
+        ),
+        (
+            "a target added to a unit below",
+            Box::new(move |body| {
+                let web = at(body, "web");
+                let targets = body.units_mut()[web].targets.clone();
+                body.units_mut().push(
+                    OrgUnit::new(id("ops"), "Ops")
+                        .with_parent(Some(id("dev")))
+                        .with_targets(targets),
+                );
+            }),
+        ),
+        (
+            "a team's target taken out",
+            Box::new(move |body| {
+                let app = at(body, "app");
+                body.units_mut()[app].targets.clear();
+            }),
+        ),
+    ];
+    // A team unit below is kept whole by the residual already; the others are the targets' own rule.
+    for (what, change) in changes {
+        let next = unit_signed(&before, |body| change(body));
+        let refusal = verify_successor(&before, &next).unwrap_err();
+        let expected = if what.starts_with("a team's") {
+            "changes only what is below"
+        } else {
+            "changes no target"
+        };
+        assert!(refusal.contains(expected), "{what}: {refusal}");
+    }
+    let relabeled = unit_signed(&before, |body| {
+        let web = at(body, "web");
+        body.units_mut()[web].label = "Web front".into();
+    });
+    assert_eq!(
+        verify_successor(&before, &relabeled),
+        Ok(Succession::Unit { unit: id("dev") }),
+        "a unit that has targets is still relabeled by the key, its targets as they were"
+    );
+}

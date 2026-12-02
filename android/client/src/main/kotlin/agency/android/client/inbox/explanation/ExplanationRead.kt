@@ -7,16 +7,25 @@ import kotlinx.serialization.json.*
 /** A malformed optional explanation must not make a request, or its team's inbox, unreadable. */
 fun readExplanation(raw: JsonElement?, context: String): Explanation? = try {
     if (raw == null || raw is JsonNull) null else {
-        val encoded = raw.toString()
-        require(encoded.codePointCount(0, encoded.length) <= 30_000)
         val root = raw.jsonObject
+        val parts = root.array("parts", 20)
+        require(parts.count { it.jsonObject["type"] == JsonPrimitive("mock") } <= 2)
+        val encoded = withEmptyMockPages(root, parts).toString()
+        require(encoded.codePointCount(0, encoded.length) <= 30_000)
         val summary = root.text("summary", 300)
         require(context.trimStart(::isNodeWhitespace).startsWith(summary.trimStart(::isNodeWhitespace)))
         Explanation(summary, readBackground(root.getValue("background").jsonObject),
-            root.array("parts", 20).mapNotNull { readPart(it.jsonObject) }).takeIf { it.hasContent }
+            parts.mapNotNull { readPart(it.jsonObject) }).takeIf { it.hasContent }
     }
 } catch (_: IllegalArgumentException) { null }
 catch (_: NoSuchElementException) { null }
+
+/** Only mock pages are outside the whole limit; titles, fallbacks and all other data still count. */
+private fun withEmptyMockPages(root: JsonObject, parts: JsonArray): JsonObject =
+    JsonObject(root + ("parts" to JsonArray(parts.map { element ->
+        val part = element.jsonObject
+        if (part["type"] == JsonPrimitive("mock")) JsonObject(part + ("html" to JsonPrimitive(""))) else part
+    })))
 
 private fun readBackground(raw: JsonObject): Background = Background(
     raw.text("about", 1000, true), raw.text("whyNow", 1000, true), raw.text("ifNobodyDecides", 1000, true),
@@ -37,8 +46,17 @@ private fun readPart(raw: JsonObject): Part? {
         "checklist" -> readChecklist(raw)
         "caution" -> raw.text("text", 1000, true).takeIf(String::isNotBlank)?.let { Part.Caution(it) }
         "source" -> raw.text("text", 300).takeIf(String::isNotBlank)?.let { Part.Source(it) }
+        "mock" -> readMock(raw)
         else -> null
     }
+}
+
+private fun readMock(raw: JsonObject): Part.Mock {
+    val title = raw.text("title", 100)
+    val html = raw.getValue("html").checkedText(60_000, lines = true, tabs = true)
+    val fallback = raw.text("fallback", 1000, true)
+    require(listOf(title, html, fallback).none { it.trim(::isNodeWhitespace).isEmpty() })
+    return Part.Mock(title, html, fallback)
 }
 
 private fun readDelta(raw: JsonObject): Part? {
@@ -90,14 +108,15 @@ private fun JsonObject.title(): String? = optionalText("title", 100)?.takeIf(Str
 private fun JsonObject.optionalText(name: String, maximum: Int): String? = optional(name)?.checkedText(maximum)
 private fun JsonObject.text(name: String, maximum: Int, lines: Boolean = false): String = getValue(name).checkedText(maximum, lines)
 
-private fun JsonElement.checkedText(maximum: Int, lines: Boolean = false): String {
+private fun JsonElement.checkedText(maximum: Int, lines: Boolean = false, tabs: Boolean = false): String {
     val value = jsonPrimitive
     require(value.isString)
     return value.content.also { text ->
         require(text.codePointCount(0, text.length) <= maximum)
         val codes = text.codePoints().toArray()
         val hidden = hiddenIn(codes)
-        require(codes.indices.all { (lines && codes[it] == 10) || (!hidden[it] && codes[it] !in 0xD800..0xDFFF) })
+        require(codes.indices.all { (lines && codes[it] == 10) || (tabs && codes[it] == 9) ||
+            (!hidden[it] && codes[it] !in 0xD800..0xDFFF) })
     }
 }
 

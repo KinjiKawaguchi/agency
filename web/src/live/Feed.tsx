@@ -48,7 +48,7 @@ export function Feed({ events, fresh, teamLabels, isReading, hasUnread }: Props)
   if (shown.length === 0 && isReading) return <Loading quiet><Skeleton kind="box" /></Loading>
   if (shown.length === 0) return <p className={`muted lv-empty${hasUnread ? ' lv-unread' : ''}`}>{hasUnread ? t.live.feed.notRead : t.live.feed.empty}</p>
   return (
-    <ol className="lv-feed" aria-label={t.live.feed.title}>
+    <ol className="lv-feed pane-scroll" aria-label={t.live.feed.title}>
       {shown.map(({ org, team, event }) => {
         const line = describe(event)
         return (
