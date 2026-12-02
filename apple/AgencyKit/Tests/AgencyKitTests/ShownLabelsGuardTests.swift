@@ -22,7 +22,7 @@ struct ShownLabelsGuardTests {
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let device: String?":
             "what a held change names: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/TeamSnapshot.swift:TeamSnapshot.public let name: String":
-            "a participant's name in the team's runtime (`AgentParty.name`): it is only matched with `PersonStatus.id` to find which participant is an org agent, and never drawn",
+            "a participant's name in the team's runtime (`TeamSnapshot.Party.name`): it is only matched with `PersonStatus.id` to find which participant is an org agent or person, and never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Instant.swift:Instant.public let text: String":
             "a time as the node wrote it: it is read as a time, and an answer with one that cannot be read is refused",
         "AgencyKit/Sources/AgencyAPI/Wire/Metrics.swift:LatencySeries.public let status: String":

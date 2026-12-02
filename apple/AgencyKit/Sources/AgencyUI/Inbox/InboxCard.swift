@@ -13,7 +13,7 @@ struct PlaceTag: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 8)
             .padding(.vertical, 1)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.hairline))
+            .overlay(RoundedRectangle(cornerRadius: Theme.tagCorner).stroke(Theme.hairline))
             .lineLimit(1)
     }
 }
@@ -44,7 +44,7 @@ struct InboxCard: View {
             if let hit = InboxHit(of: item, words: words) {
                 Text(InboxHighlight.text(Ja.Inbox.hit(who: hit.who, excerpt: hit.excerpt), words: words))
                     .font(.footnote).lineLimit(3).padding(.horizontal, 8).padding(.vertical, 4).wrapping()
-                    .background(Theme.hairline.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                    .background(Theme.hairline.opacity(0.5), in: RoundedRectangle(cornerRadius: Theme.corner))
             }
             Text(line)
                 .font(.footnote)
