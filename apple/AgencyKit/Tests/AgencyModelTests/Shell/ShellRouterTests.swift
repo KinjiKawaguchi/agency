@@ -26,7 +26,7 @@ struct ShellRouterTests {
     @Test("a push for a held root change opens the desk, from any screen, and opens no request")
     func rootPush() throws {
         let router = ShellRouter(standing: .member)
-        router.tab = .results
+        router.tab = .organization
         router.open(try link(["type": "root", "org": "acme", "id": "h-1"]))
         #expect(router.tab == .desk && router.openItemID == nil)
     }
@@ -34,17 +34,17 @@ struct ShellRouterTests {
     @Test("a push for a team's node that is gone or back opens the desk, from any screen, and opens no request")
     func teamNodePush() throws {
         let router = ShellRouter(standing: .member)
-        router.tab = .results
+        router.tab = .organization
         router.open(try link(["type": "teamNode", "org": "acme", "team": "app", "teams": 2, "state": "gone"]))
         #expect(router.tab == .desk && router.openItemID == nil && router.openConversation == nil)
     }
 
-    @Test("a push for a reply shows the conversations page of the organization screen and names the conversation to open, and opens no request on the desk")
+    @Test("a push for a reply shows the talk entry and names the conversation to open, and opens no request on the desk")
     func replyPush() throws {
         let router = ShellRouter(standing: .member)
-        router.tab = .results
+        router.tab = .organization
         router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
-        #expect(router.tab == .organization && router.organizationPage == .talk, "from any screen, the conversations are where the reply is")
+        #expect(router.tab == .talk, "from any screen, the conversations are where the reply is")
         #expect(router.openConversation == ConversationRoute(org: "acme", team: "app", talkWith: "reviewer"))
         #expect(router.openItemID == nil, "a reply is not a request: it opens none on the desk")
     }
@@ -52,9 +52,9 @@ struct ShellRouterTests {
     @Test("a push for a reply that names no conversation shows the list of conversations, and names none")
     func replyListPush() throws {
         let router = ShellRouter(standing: .member)
-        router.tab = .results
+        router.tab = .organization
         router.open(try link(["type": "reply"]))
-        #expect(router.tab == .organization && router.organizationPage == .talk)
+        #expect(router.tab == .talk)
         #expect(router.openConversation == nil && router.openItemID == nil)
     }
 
@@ -68,7 +68,7 @@ struct ShellRouterTests {
         #expect(router.openConversation == nil, "the list is asked for: no earlier conversation opens over it")
     }
 
-    @Test("a viewer who does not have the organization screen is taken to the desk by a reply, and nothing is kept to open later")
+    @Test("a viewer who does not have the talk entry is taken to the desk by a reply, and nothing is kept to open later")
     func replyForAGuest() throws {
         let router = ShellRouter(standing: .guest(GuestRef(member: nil, org: nil)))
         router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
@@ -81,14 +81,14 @@ struct ShellRouterTests {
     func replyBeforeStanding() throws {
         let router = ShellRouter(standing: .loading)
         router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
-        #expect(router.tab == .desk, "the organization screen is not offered yet")
+        #expect(router.tab == .desk, "the talk entry is not offered yet")
         #expect(router.openConversation == ConversationRoute(org: "acme", team: "app", talkWith: "reviewer"), "the tap is kept")
         router.standing = .member
-        #expect(router.tab == .organization && router.organizationPage == .talk)
+        #expect(router.tab == .talk)
         #expect(router.openConversation == ConversationRoute(org: "acme", team: "app", talkWith: "reviewer"))
-        router.tab = .results
+        router.tab = .organization
         router.standing = .member
-        #expect(router.tab == .results, "it waited once: a later answer does not take the app back")
+        #expect(router.tab == .organization, "it waited once: a later answer does not take the app back")
     }
 
     @Test("a reply tapped before the node has answered is dropped when the viewer turns out to be a guest")
@@ -125,7 +125,7 @@ struct ShellRouterTests {
         router.open(try link(["type": "reply", "org": "acme", "team": "app", "talkWith": "reviewer"]))
         router.open(banner(.device, .devices))
         router.standing = .member
-        #expect(router.tab == .desk && router.settings?.row == .devices && router.openConversation == nil)
+        #expect(router.tab == .settings && router.settings?.row == .devices && router.openConversation == nil, "the banner took the viewer to the settings: the wait is over")
     }
 
     @Test("a screen the viewer turns out not to have is left for the desk when the node says what the viewer is")
@@ -147,7 +147,7 @@ struct ShellRouterTests {
     @Test("a banner for a request opens that request on the desk, from any screen")
     func requestBanner() {
         let router = ShellRouter(standing: .member)
-        router.tab = .results
+        router.tab = .organization
         router.open(banner(.request, .desk(itemID: "acme:app:r-1")))
         #expect(router.tab == .desk)
         #expect(router.openItemID == "acme:app:r-1")
@@ -157,7 +157,7 @@ struct ShellRouterTests {
     func decisionBanner() {
         let router = ShellRouter(standing: .member)
         router.openItemID = "acme:app:r-1"
-        router.tab = .results
+        router.tab = .organization
         router.open(banner(.decision, .desk(itemID: nil)))
         #expect(router.tab == .desk)
         #expect(router.openItemID == nil)
@@ -172,12 +172,12 @@ struct ShellRouterTests {
         #expect(router.organizationPage == .people)
     }
 
-    @Test("a banner for a device opens the devices row of the settings, over whatever screen is open")
+    @Test("a banner for a device opens the devices row of the settings entry, from whatever screen is open")
     func deviceBanner() {
         let router = ShellRouter(standing: .member)
-        router.tab = .results
+        router.tab = .organization
         router.open(banner(.device, .devices))
-        #expect(router.tab == .results && router.settings == SettingsOpen(row: .devices))
+        #expect(router.tab == .settings && router.settings == SettingsOpen(row: .devices))
     }
 
     @Test("a tapped notification for a request opens it; for a device, the devices screen; for a decision, the desk")
@@ -187,8 +187,7 @@ struct ShellRouterTests {
         #expect(router.tab == .desk)
         #expect(router.openItemID == "acme:app:r-7")
         router.open(try link(["type": "device"]))
-        #expect(router.settings == SettingsOpen(row: .devices), "the devices are a row of the settings")
-        router.tab = .results
+        #expect(router.tab == .settings && router.settings == SettingsOpen(row: .devices), "the devices are a row of the settings entry")
         router.open(try link(["type": "decision", "org": "acme", "team": "app", "id": "dc-1"]))
         #expect(router.tab == .desk)
     }
@@ -211,12 +210,42 @@ struct ShellRouterTests {
         }
     }
 
-    @Test("every tab has a title and a symbol")
+    @Test("every entry has a title and a symbol, the four are in the owner's order, and the organization holds the pages that are not entries")
     func tabs() {
         for tab in AppTab.allCases {
             #expect(!tab.title.isEmpty && !tab.symbol.isEmpty)
         }
-        #expect(OrganizationPage.allCases.map(\.title) == [Ja.Tabs.orgChart, Ja.Tabs.tickets, Ja.Tabs.people, Ja.Talk.menu])
+        #expect(AppTab.allCases == [.desk, .talk, .organization, .settings])
+        #expect(AppTab.allCases.map(\.title) == ["インボックス", "会話", "組織", "設定"])
+        #expect(OrganizationPage.allCases.map(\.title) == [Ja.Tabs.orgChart, Ja.Tabs.tickets, Ja.Tabs.people, Ja.Tabs.overview, Ja.Tabs.results])
+    }
+
+    @Test("the settings entry is the settings: it opens on the list, closes to the inbox, and forgets the row that was open")
+    func settingsEntry() {
+        let router = ShellRouter(standing: .member)
+        router.openSettings()
+        #expect(router.tab == .settings && router.settings == SettingsOpen())
+        router.openSettings(row: .node)
+        router.tab = .desk
+        router.openSettings()
+        #expect(router.settings == SettingsOpen(row: .node), "the row that was open is still open when the settings are shown again")
+        router.closeSettings()
+        #expect(router.tab == .desk && router.settings == nil)
+        router.openSettings(row: .confirm)
+        router.tab = .organization
+        router.closeSettings()
+        #expect(router.tab == .organization && router.settings == nil, "only the settings entry is left for the inbox")
+    }
+
+    @Test("a tap on the talk bubble of a card shows the conversation in the talk entry, and a viewer without the entry is taken to the desk")
+    func cardOpensConversation() {
+        let router = ShellRouter(standing: .member)
+        router.tab = .organization
+        router.showConversation(ConversationRoute(org: "acme", team: "app", talkWith: "reviewer"))
+        #expect(router.tab == .talk && router.openConversation == ConversationRoute(org: "acme", team: "app", talkWith: "reviewer"))
+        let guest = ShellRouter(standing: .guest(GuestRef(member: nil, org: nil)))
+        guest.showConversation(ConversationRoute(org: "acme", team: "app", talkWith: "reviewer"))
+        #expect(guest.tab == .desk && guest.openConversation == nil)
     }
 
     // MARK: The links on a team's heading in the chart
@@ -233,7 +262,7 @@ struct ShellRouterTests {
     func deskScopeEnds() throws {
         let router = ShellRouter(standing: .member)
         router.openDesk(on: TeamScope(org: "acme", team: "web"))
-        router.tab = .overview
+        router.tab = .talk
         #expect(router.deskScope == nil, "leaving the desk shows every team next time, as the web's address does")
         router.openDesk(on: TeamScope(org: "acme", team: "web"))
         router.open(try link(["org": "acme", "team": "app", "request": "r-1"]))
@@ -262,12 +291,12 @@ struct ShellRouterTests {
         #expect(router.resultsOrg == nil && router.tab == .desk)
     }
 
-    @Test("the results opened on an org: the tab and the org, and the org stays until the results have taken it")
+    @Test("the results opened on an org: the results page of the organization and the org, and the org stays until the results have taken it")
     func openResultsOnAnOrg() {
         let router = ShellRouter(standing: .member)
-        router.tab = .organization
+        router.tab = .desk
         router.openResults(of: "acme")
-        #expect(router.tab == .results && router.resultsOrg == "acme")
+        #expect(router.tab == .organization && router.organizationPage == .results && router.resultsOrg == "acme")
         router.tab = .desk
         #expect(router.resultsOrg == "acme", "going elsewhere first does not take it: the results screen does")
     }

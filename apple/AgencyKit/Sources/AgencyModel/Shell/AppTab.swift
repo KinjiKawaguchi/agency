@@ -1,24 +1,25 @@
 import Foundation
 
-/// The screens of the app, in the order the tab bar (iPhone) and the sidebar (Mac) list them.
+/// The entries of the app, in the order the tab bar (iPhone) and the sidebar or rail (iPad, Mac) list them: the inbox, the talk with agents, the organization and the settings.
+/// The team overview and the results are pages of the organization until the unit page carries them (`OrganizationPage`).
 public enum AppTab: CaseIterable, Hashable, Sendable {
-    case desk, overview, organization, results
+    case desk, talk, organization, settings
 
     public var title: String {
         switch self {
         case .desk: Ja.Tabs.desk
-        case .overview: Ja.Tabs.overview
+        case .talk: Ja.Tabs.talk
         case .organization: Ja.Tabs.organization
-        case .results: Ja.Tabs.results
+        case .settings: Ja.Tabs.settings
         }
     }
 
     public var symbol: String {
         switch self {
         case .desk: "tray.full"
-        case .overview: "square.grid.2x2"
+        case .talk: "bubble.left.and.bubble.right"
         case .organization: "rectangle.3.group"
-        case .results: "chart.line.uptrend.xyaxis"
+        case .settings: "gearshape"
         }
     }
 }

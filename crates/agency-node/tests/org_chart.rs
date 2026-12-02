@@ -314,6 +314,33 @@ async fn a_person_in_a_unit_under_a_team_is_in_that_team_and_one_above_it_is_in_
 }
 
 #[tokio::test]
+async fn the_org_s_head_in_a_unit_another_person_heads_reports_to_no_one_and_the_chart_is_drawn() {
+    let (alice, _) = alice().await;
+    let _bob = joined_bob(&alice).await;
+    // Alice is the root's person, so she heads the org; she sits in `product`, which bob heads.
+    put_org_in_units(
+        &alice,
+        json!([{ "id": "product", "label": "Product", "head": "bob" }]),
+        json!([]),
+        &[("alice", "product"), ("bob", "product")],
+        "product",
+    );
+    let chart = read_chart(&alice).await;
+    assert_eq!(chart.head, Some(id("alice")));
+    let member = |name: &str| chart.members.iter().find(|one| one.id == id(name)).unwrap();
+    assert_eq!(
+        member("alice").reports_to,
+        None,
+        "the org's head, wherever they sit"
+    );
+    assert_eq!(
+        member("bob").reports_to,
+        Some(id("alice")),
+        "the head of the unit reports to the org's head"
+    );
+}
+
+#[tokio::test]
 async fn the_viewer_is_the_member_the_account_is_never_the_head_nor_a_label_that_matches() {
     let (alice, _) = alice().await;
     let _bob = joined_bob(&alice).await;
