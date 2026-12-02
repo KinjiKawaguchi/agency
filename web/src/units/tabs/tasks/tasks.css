@@ -4,7 +4,7 @@
 .ut-switch .btn { display: inline-flex; align-items: center; gap: 6px; }
 .ut-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
 .ut-filters label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--ink-3); min-width: 0; }
-.ut-filters select { min-height: 32px; max-width: 16em; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--ink); font: inherit; font-size: 14px; }
+.ut-filters select { min-height: 32px; max-width: 16em; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--panel); color: var(--ink); font: inherit; font-size: 14px; }
 
 .ut-missing { color: var(--hold); font-size: 14px; border-left: 3px solid var(--hold); padding: 2px 0 2px 12px; }
 .ut-missing p, .ut-missing ul { margin: 0; }
@@ -25,8 +25,8 @@
 .ut-state-inProgress { color: var(--flow); }
 .ut-ref { flex: none; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
 .ut-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ut-tag { flex: none; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 12px; line-height: 1.7; color: var(--ink-2); }
-.ut-more { margin: 4px 0 8px 28px; min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: none; color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.ut-tag { flex: none; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-control); font-size: 12px; line-height: 1.7; color: var(--ink-2); }
+.ut-more { margin: 4px 0 8px 28px; min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: none; color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
 .ut-more:hover { background: var(--hover); }
 
 .ut-projects { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
