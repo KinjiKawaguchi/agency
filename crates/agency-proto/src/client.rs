@@ -267,6 +267,14 @@ pub struct TeamSnapshot {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<crate::view::AgentParty>>", optional)]
     pub agent_parties: Vec<crate::view::AgentParty>,
+    /// Which of the view's `people` are people of the org: each one's runtime name and the org person's id, ordered by
+    /// name (see `personParties` in "TeamView", docs/protocol.md). For a team on another node only the parties that this
+    /// node's own definition puts in the team (`ChartMember.team`). A person that more than one participant names is
+    /// left out with all of them. Left out when there is none, for a guest, and for a team whose node does not say it:
+    /// a client draws no state for a person who is not named here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<crate::view::PersonParty>>", optional)]
+    pub person_parties: Vec<crate::view::PersonParty>,
     pub source: SnapshotSource,
 }
 

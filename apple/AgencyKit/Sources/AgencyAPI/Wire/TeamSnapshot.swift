@@ -13,12 +13,27 @@ public struct TeamSnapshot: Decodable, Equatable, Sendable {
     /// For each of the viewer's requests that is addressed to a seat or an external party the viewer answers for: the request id and
     /// the label of whom it is for, as the org's definition has it. Absent when there is none. Clients show it and never work it out.
     @ShownValuesIfPresent public private(set) var relayedFor: [String: String]?
+    /// Which of the view's `people` are agents of the org: the participant's runtime name and the org agent's id. Absent when there is none, and for a guest.
+    public let agentParties: [AgentParty]?
     public let source: Source
     /// The account that read this snapshot (`Me.account.id`), put here by the one reader of teams (`TeamReader`); the node does not send it. A message of the thread is the reader's own
     /// when its `by` is this.
     public private(set) var reader: String?
 
-    private enum CodingKeys: String, CodingKey { case view, viewer, mine, waitingOnViewer, relayedFor, source }
+    private enum CodingKeys: String, CodingKey { case view, viewer, mine, waitingOnViewer, relayedFor, agentParties, source }
+
+    /// A participant of the team that is an agent of the org.
+    public struct AgentParty: Decodable, Equatable, Sendable {
+        /// The participant's name in the team's runtime (a `PersonStatus.id`).
+        public let name: String
+        /// The org agent's id (a `ChartMember.id`).
+        public let id: String
+
+        public init(name: String, id: String) {
+            self.name = name
+            self.id = id
+        }
+    }
 
     public enum Source: Decodable, Equatable, Sendable {
         case local

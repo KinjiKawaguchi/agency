@@ -4,9 +4,9 @@ import AgencyUI
 import AgencyWidget
 import SwiftUI
 
-/// The settings: a list of rows under four headings, and the screen of the row that is open (`SettingsScreen` arranges them by the width). What each screen holds is what only
+/// The settings entry: a list of rows under four headings, and the screen of the row that is open (`SettingsScreen` arranges them by the width). What each screen holds is what only
 /// the app has: the home nodes, the key, what it tells the owner, the widgets.
-struct SettingsSheet: View {
+struct SettingsEntry: View {
     let homeNode: HomeNodeURL
     let nodes: any HomeNodeSwitching
     let notifications: NotificationPreferencesStore
@@ -23,12 +23,11 @@ struct SettingsSheet: View {
     let devicesRow: AnyView
     /// Which row is open: the router's, so that a banner or a tapped notification opens the devices.
     @Binding var open: SettingsOpen
-    @Environment(\.dismiss) private var dismiss
     @State private var isStoppingPush = false
     @State private var cannotStopPush = false
 
     var body: some View {
-        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed), values: values, open: $open, onClose: { dismiss() }) { row in
+        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed), values: values, open: $open) { row in
             detail(row)
         }
         // The speed row says the median of the last day, as the web's does: the node is asked once the settings open.
@@ -39,7 +38,6 @@ struct SettingsSheet: View {
         } message: {
             Text(Ja.HomeNodes.stopFailed(homeNode.host))
         }
-        .presentationDetents([.large])
     }
 
     private func readSpeed() async {

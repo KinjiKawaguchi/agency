@@ -58,6 +58,8 @@
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   /* The one small radius of every control and bar; nothing is rounder, apart from a face and a dot. */
   --radius: 4px;
+  /* A sheet that rises over the page: the one corner that is larger. */
+  --radius-sheet: 8px;
   --page-width: 1280px;
   --gutter: 24px;
 }

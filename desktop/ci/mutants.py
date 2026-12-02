@@ -102,3 +102,19 @@ for name, file, deciding, replacement, test in [
      "startup_states_render_their_own_notice_and_checking_has_no_retry"),
 ]:
     run_case((name, file, deciding, replacement, test), "agency-desktop")
+
+for name, deciding, replacement in [
+    ("message-leading", ".children(self.leading)", ""),
+    ("message-title", ".child(div().font_weight(FontWeight::SEMIBOLD).child(self.title))", ""),
+    ("message-description", ".children(self.description)", ""),
+    ("message-action", ".children(self.action)", ""),
+    ("message-order", ".flex_col()", ".flex_row()"),
+]:
+    run_case((name, "read_message.rs", deciding, replacement,
+              "slots_keep_their_order_and_deliver_the_callers_action"), "desktop-components")
+for name, deciding, replacement in [
+    ("placeholder-width", ".w(width)", ".w(px(1.))"),
+    ("placeholder-height", ".h(px(9.))", ".h(px(1.))"),
+]:
+    run_case((name, "read_message.rs", deciding, replacement,
+              "placeholder_keeps_the_requested_width_and_value_height"), "desktop-components")
