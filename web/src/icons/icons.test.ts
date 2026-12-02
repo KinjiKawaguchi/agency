@@ -100,6 +100,11 @@ describe('the screens of the client', () => {
     expect(bare).toEqual([])
   })
 
+  it('never put a bare icon in a link either: a link that holds only an icon carries the word as its title and its name', () => {
+    const bare = code.filter(({ file }) => !file.startsWith('icons/')).flatMap(({ file, text }) => [...text.matchAll(/<(?:Link|a)\b[^>]*>\s*<Icon\b/g)].filter((found) => !/title=\{?/.test(found[0]) || !/aria-label=/.test(found[0])).map(() => file))
+    expect(bare).toEqual([])
+  })
+
   it('draw no icon of their own: the one inline SVG of a file is a chart, a graph or a picture that is not an icon', () => {
     // A ratchet: the files below draw an SVG of their own today (charts, graphs, an empty state's picture); a new file does not, and one that moves to an icon of the set leaves the list.
     const KNOWN = ['metrics/HourChart.tsx', 'units/tabs/results/ResultsTab.tsx', 'live/GraphView.tsx', 'talk/entries.tsx', 'orgchart/ReportLines.tsx', 'evaluation/TrendChart.tsx', 'desk/inbox/InboxList.tsx']
