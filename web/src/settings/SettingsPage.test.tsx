@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderApp } from '../test/render'
+import { currentQueryClient, renderApp } from '../test/render'
 import { createApiClient } from '../api/client'
 import { createMockNode } from '../mock/node'
 import { heldNode } from '../test/heldNode'
@@ -231,8 +231,11 @@ describe('a row whose reading is not there yet, or failed', () => {
     expect(alert).toHaveTextContent('Could not be read.')
     // The row's value is its own read of the same list, so it follows the block rather than coming with it.
     await waitFor(() => expect(screen.getByRole('button', { name: /^Browsers and apps that sign/ })).toHaveTextContent('Could not be read'), { timeout: 4000 })
+    // The alert found first can be gone from the page by now (the page draws it again as its reads end), and a click on a button that is no longer on the page does nothing:
+    // wait until no read is left, and click the alert that is there.
+    await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0))
     isFailing = false
-    await user.click(within(alert).getByRole('button', { name: 'Read again' }))
+    await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Read again' }))
     expect(await screen.findByLabelText('Pairing code of this device')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })

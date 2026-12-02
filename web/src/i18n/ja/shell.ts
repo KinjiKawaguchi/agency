@@ -34,7 +34,7 @@ export const nav: Messages['nav'] = {
   settings: '設定',
   members: '組織のメンバー',
   history: '組織の変更履歴',
-  tickets: 'チケット',
+  tickets: 'タスク',
   talk: '会話',
 }
 

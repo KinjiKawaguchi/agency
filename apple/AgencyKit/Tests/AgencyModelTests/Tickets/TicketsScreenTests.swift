@@ -16,7 +16,7 @@ struct TicketsScreenTests {
         #expect(screen.epicSections.map(\.title) == ["高"])
         let epic = try #require(screen.epicSections.first?.lines.first)
         #expect(epic.ticket.title == "Sign in with a passkey" && epic.ticket.priority == "高" && epic.progress == "3 件中 1 件完了")
-        #expect(epic.children.map(\.priority) == ["高(エピックから)", "高(エピックから)", "低"])
+        #expect(epic.children.map(\.priority) == ["高(プロジェクトから)", "高(プロジェクトから)", "低"])
         let held = epic.children[1]
         #expect(held.facts == ["進行中", "チーム App", "担当 bob", "5 ポイント"])
         #expect(held.pullRequests == ["acme/app#41 feat(web): ask for a passkey on the sign-in page"])
@@ -116,7 +116,7 @@ struct TicketsScreenTests {
         let screen = content(answer)
         #expect(screen.missing == ["site: the team's node did not answer"])
         #expect(screen.epicSections.flatMap(\.lines).map(\.ticket.ref) == ["app#10"])
-        #expect(screen.finishedTitle == "完了したエピック(1)" && screen.finished.map(\.ticket.ref) == ["app#1"])
+        #expect(screen.finishedTitle == "完了したプロジェクト(1)" && screen.finished.map(\.ticket.ref) == ["app#1"])
     }
 
     @Test("an org whose epics are all finished is not empty: the fold is there, and so is its count")
@@ -128,7 +128,7 @@ struct TicketsScreenTests {
             teams: [TeamTickets(org: "acme", team: "app", generatedAt: "2026-11-24T12:00:00Z", epics: [done, other], withoutEpic: [])], unavailable: []
         )
         let screen = content(answer)
-        #expect(!screen.isEmpty && screen.epicSections.isEmpty && screen.finishedTitle == "完了したエピック(2)")
+        #expect(!screen.isEmpty && screen.epicSections.isEmpty && screen.finishedTitle == "完了したプロジェクト(2)")
     }
 
     @Test("the tickets page is in the organization tab only once the node lets the owner read it, and a choice of it falls back to the chart")

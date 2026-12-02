@@ -92,7 +92,7 @@ struct SecureEnclaveSigner: DeviceSigner {
             let context = LAContext()
             context.localizedReason = reason
             let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: handle, authenticationContext: context)
-            return try texts.map { try key.signature(for: $0).rawRepresentation }
+            return try texts.map { LowSSignature.normalized(try key.signature(for: $0).rawRepresentation) }
         }.value
     }
 }

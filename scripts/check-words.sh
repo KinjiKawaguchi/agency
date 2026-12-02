@@ -15,7 +15,8 @@ shopt -s nullglob
 JAPANESE='拠点|コンピュータ|サーバ|ユーザ|ホスト|デバイス|端末|判断のお願い'
 # The names the glossary replaced (docs/glossary.md, "Do not use"): 参加者 is メンバー, AI エージェント is エージェント, ルートキー is 組織の鍵,
 # リード is リーダー, and so on. リードタイム and 席 in 離席 and 席を外す (being away) are other words, so they are blanked out first.
-JAPANESE="$JAPANESE|参加者|閲覧者|持ち主|オーナー|ルート鍵|回復用の|席|申請する人|外部の相談先|代理で答える|依頼|判断待ち|送り先|計画|週の予算|予算の状況|応答時間の予算|main が赤|全体の状況|成果の指標|AI エージェント|ルートキー|リード|チャット|秘書"
+# The owner's words of 2026-12-02: タスク, 子タスク and プロジェクト, where a Japanese screen or document once said チケット, 子チケット and エピック (the English names are not decided).
+JAPANESE="$JAPANESE|チケット|エピック|参加者|閲覧者|持ち主|オーナー|ルート鍵|回復用の|席|申請する人|外部の相談先|代理で答える|依頼|判断待ち|送り先|計画|週の予算|予算の状況|応答時間の予算|main が赤|全体の状況|成果の指標|AI エージェント|ルートキー|リード|チャット|秘書"
 # English: a computer is a machine, a server is a node, a user is an account, a human, or a member; a chat is a
 # conversation, and no agent is a secretary.
 ENGLISH='(^|[^A-Za-z])(computer|server|user|host|chat|secretar(y|ie))s?([^A-Za-z]|$)'
