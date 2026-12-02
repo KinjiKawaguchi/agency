@@ -85,6 +85,7 @@ pub(crate) mod team_moves;
 pub mod teams;
 pub(crate) mod ticket_creation;
 pub mod tickets;
+pub mod unit_budget_changes;
 pub mod unit_budgets;
 pub mod unit_changes;
 pub mod unit_delegations;
