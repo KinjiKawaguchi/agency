@@ -1,4 +1,3 @@
-import { unitResults } from './unitResults'
 // The Japanese catalog: the same `Messages` as the English one, one module per area.
 import type { Messages } from '../en'
 import { app, nav, settings, person, time, loading } from './shell'
@@ -19,6 +18,7 @@ import { tickets } from './tickets'
 import { talk } from './talk'
 import { chart } from './chart'
 import { outcomes } from './outcomes'
+import { unitResults } from './unitResults'
 import { metrics } from './metrics'
 import { evaluation } from './evaluation'
 import { deviceCustody } from './deviceCustody'

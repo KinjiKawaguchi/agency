@@ -6,12 +6,15 @@
 .unit-results-kpi h4 { margin: 0 0 12px; font-size: 15px; overflow-wrap: anywhere; }
 .unit-results-value { margin: 0; font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .unit-results-date { margin: 4px 0 18px; font-size: 12px; }
-.unit-results-empty { padding: 32px 0; }
+.unit-results-empty { display: flex; flex-direction: column; align-items: center; padding: 32px 0; text-align: center; }
+.unit-results-empty-icon { display: grid; place-items: center; width: 64px; height: 64px; }
 .unit-results-empty h4 { margin: 12px 0 8px; }
-.unit-results-empty p { max-width: 65ch; margin: 0; line-height: 1.8; }
+.unit-results-empty p { max-width: 22em; margin: 0; line-height: 1.8; }
 .unit-results-numbers { padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 .unit-results-numbers li { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 6px 0; }
 .unit-results-loading { display: grid; gap: 16px; }
+.unit-results-loading .skeleton.title { height: 41px; max-width: 100%; }
+.unit-results-loading .skeleton.box { height: 160px; }
 
 /* Compact currency labels must stay together, including Japanese units such as 万. */
 .unit-results .ev-axis { min-width: 6em; }

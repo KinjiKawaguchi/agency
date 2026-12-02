@@ -85,9 +85,12 @@ it('keeps each KPI currency instead of converting it to dollars', async () => {
   expect((await kpi()).getByText('¥1,350,000', { selector: '.unit-results-value' })).toBeInTheDocument()
 })
 
-it('shows the specified empty state only after the org says it has no KPIs', async () => {
-  show(() => Promise.resolve(json(answer([]))))
-  expect(await screen.findByRole('heading', { name: 'This unit has no results yet' })).toBeInTheDocument()
+it.each(['en', 'ja'] as const)('shows only the specified empty state when the org has no KPIs (%s)', async (locale) => {
+  show(() => Promise.resolve(json(answer([]))), locale)
+  const title = locale === 'en' ? 'This unit has no results yet' : 'この単位の成果は、まだありません'
+  expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+  expect(screen.getAllByRole('heading')).toHaveLength(1)
+  expect(document.querySelector('.unit-results-scope')).toBeNull()
   expect(screen.queryByRole('article')).not.toBeInTheDocument()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
