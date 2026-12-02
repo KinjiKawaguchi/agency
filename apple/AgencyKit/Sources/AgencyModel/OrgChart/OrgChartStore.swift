@@ -63,6 +63,8 @@ public final class OrgChartStore {
     /// The number of the latest read of each org's chart: an older read that finishes late says nothing.
     @ObservationIgnored var chartReads: [String: Int] = [:]
     @ObservationIgnored var chartTask: Task<Void, Never>?
+    /// The orgs whose chart the page of units asked for, which the org chart page may not draw: read at each refresh like the drawn ones.
+    @ObservationIgnored var chartsOfOtherPages: Set<String> = []
 
     public init(source: any OrgChartSource, retry: RetryPolicy = .standard) {
         self.source = source

@@ -31,7 +31,10 @@ extension OrgChartStore {
     /// Asks for the chart of an org that has not been asked for, as the page of units does when its own choice of org is one the org chart page does not draw. An org already asked for, or
     /// that the account does not have, is left as it is.
     public func askForChartIfNeeded(of org: String) {
-        guard orgs.contains(where: { $0.id == org }), chartStates[org] == nil else { return }
+        guard orgs.contains(where: { $0.id == org }) else { return }
+        // The org stays one this store reads at each refresh, so its chart is kept current and a read that failed is made again by "try again".
+        chartsOfOtherPages.insert(org)
+        guard chartStates[org] == nil else { return }
         chartStates[org] = .loading
         chartTask = Task { await readChart(of: org) }
     }
@@ -116,8 +119,11 @@ extension OrgChartStore {
         chartTask = Task { for id in ids { await readChart(of: id) } }
     }
 
+    /// The charts read at each refresh: the orgs the org chart page draws, and the orgs the page of units has asked for.
     func readDrawnChart() async {
-        for id in drawnOrgIDs { await readChart(of: id) }
+        let drawn = drawnOrgIDs
+        let others = orgs.map(\.id).filter { chartsOfOtherPages.contains($0) && !drawn.contains($0) }
+        for id in drawn + others { await readChart(of: id) }
     }
 
     /// Reads the chart of one org: the capability first, then the chart. An answer that is no longer the latest read of the org is dropped; a

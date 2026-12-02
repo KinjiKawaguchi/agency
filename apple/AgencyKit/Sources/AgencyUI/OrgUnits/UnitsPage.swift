@@ -144,6 +144,8 @@ struct UnitsPage: View {
         FlowLine(spacing: 8) {
             ForEach(store.orgs, id: \.id) { one in
                 Button(one.label) {
+                    // The same unit id in another org is another unit: nothing stays chosen across orgs.
+                    if one.id != id { selected = nil }
                     orgID = one.id
                     store.askForChartIfNeeded(of: one.id)
                 }

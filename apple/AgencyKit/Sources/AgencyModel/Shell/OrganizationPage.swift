@@ -16,8 +16,8 @@ public enum OrganizationPage: CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// The pages on offer: the tasks only once the node has let the owner read them (`TicketsStore.isAvailable`), and the tree of units only once the node's chart of the org has
-    /// come and is written in units (`OrgChartStore.hasUnits`), with nothing said otherwise.
+    /// The pages on offer: the tasks only once the node has let the owner read them (`TicketsStore.isAvailable`), and the tree of units only once the node's chart of some org
+    /// has been read and is written in units (`OrgChartStore.hasUnits`), with nothing said otherwise. An org chosen on the page that is not in units says so there.
     public static func pages(isTicketsAvailable: Bool, hasUnits: Bool = false) -> [OrganizationPage] {
         allCases.filter { page in
             switch page {

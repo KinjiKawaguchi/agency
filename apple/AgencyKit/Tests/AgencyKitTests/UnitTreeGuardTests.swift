@@ -21,6 +21,7 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "let grouped = UnitMembers.all(in: chart, states: store.memberStates(of: org),", "the members of every place are grouped once for the chart, not found again for each row"),
         ("UnitsPage.swift", "selected: chosen?.id, isReadingStates", "the tree marks the unit that is in the chart, not a stale choice"),
         ("UnitsPage.swift", "Binding(get: { unit != nil }, set: { if !$0 { selected = nil } })", "a page is pushed only for a unit that is in the chart"),
+        ("UnitsPage.swift", "if one.id != id { selected = nil }", "the same unit id in another org is another unit: nothing stays chosen across orgs"),
         ("UnitsPage.swift", "store.askForChartIfNeeded(of: one.id)", "an org chosen on this page is read, and the org chart page's own choice is not moved"),
         ("UnitsPage.swift", ".onChange(of: chosen == nil) { _, isGone in if isGone { selected = nil } }", "a unit that left the chart is no longer chosen"),
         ("UnitsPage.swift", "isReadingStates: store.isReadingStates(of: org)", "a dot not there yet is a placeholder while the teams are read"),
