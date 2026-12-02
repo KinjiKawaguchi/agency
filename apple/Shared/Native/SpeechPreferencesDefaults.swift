@@ -8,7 +8,8 @@ struct SpeechPreferencesDefaults: SpeechPreferences {
     private static let languageKey = "agency.voice.language"
     private static func serversKey(_ language: SpeechLanguage) -> String { "agency.voice.servers.\(language.rawValue)" }
 
-    func isOn() -> Bool { UserDefaults.standard.bool(forKey: Self.onKey) }
+    /// On unless the owner switched it off: nothing kept is on.
+    func isOn() -> Bool { UserDefaults.standard.object(forKey: Self.onKey) as? Bool ?? true }
 
     func save(isOn: Bool) { UserDefaults.standard.set(isOn, forKey: Self.onKey) }
 

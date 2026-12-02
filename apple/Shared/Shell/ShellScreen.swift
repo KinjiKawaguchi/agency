@@ -34,6 +34,7 @@ struct ShellScreen: View {
                 widgets: session.widgets.preferences,
                 devices: session.devices,
                 nodeSpeed: session.evaluation.nodeSpeed,
+                voice: session.voice,
                 nodeSendsPushKinds: session.nodeSendsPushKinds,
                 pushKinds: session.offeredPushKinds,
                 onSwitchHomeNode: model.switchHomeNode(to:),
@@ -66,7 +67,7 @@ struct ShellScreen: View {
     private var talkKit: TalkKit {
         let (client, outbox, signer, drafts) = (session.client, session.messageOutbox, session.messageSigner, session.talkDrafts)
         return TalkKit(
-            store: session.talk, outbox: outbox, deviceCustody: signer?.custody, voice: VoiceKit(input: PlatformSpeechInput.shared, preferences: SpeechPreferencesDefaults())
+            store: session.talk, outbox: outbox, deviceCustody: signer?.custody, voice: VoiceKit(input: PlatformSpeechInput.shared, settings: session.voice, openSettings: { [router = model.router] in router.openSettings(row: .voice) })
         ) { agent in
             ConversationStore(
                 org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,

@@ -40,6 +40,13 @@ public final class VoiceSettingsStore {
         }
     }
 
+    /// What the row says at its right end: off, on with the language, or that no language can be recognized here.
+    public var summary: SettingsVoice {
+        let isNoneRecognized = SpeechLanguage.allCases.allSatisfy { if case .unavailable = input.availability(of: $0) { true } else { false } }
+        if isNoneRecognized { return .unavailable }
+        return isOn ? .on(language) : .off
+    }
+
     /// Whether the microphone in the composer may listen now: voice is on, the language can be recognized, and a recognition by the servers has the owner's agreement.
     public var canListen: Bool {
         guard isOn else { return false }

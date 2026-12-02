@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the owner chose about voice, kept on the device (never sent): whether voice input is on, the language, and for each language whether recognition by the
-/// platform maker's servers was accepted. The audio is never kept; this is only the three choices. Voice input is off until the owner switches it on.
+/// platform maker's servers was accepted. The audio is never kept; this is only the three choices. Voice input is on until the owner switches it off, as on the web.
 public protocol SpeechPreferences: Sendable {
     func isOn() -> Bool
     func save(isOn: Bool)
@@ -18,7 +18,7 @@ public final class MemorySpeechPreferences: SpeechPreferences, @unchecked Sendab
     private var chosen: SpeechLanguage?
     private var accepted: Set<SpeechLanguage> = []
 
-    public init(isOn: Bool = false, language: SpeechLanguage? = nil, accepted: Set<SpeechLanguage> = []) {
+    public init(isOn: Bool = true, language: SpeechLanguage? = nil, accepted: Set<SpeechLanguage> = []) {
         on = isOn
         chosen = language
         self.accepted = accepted

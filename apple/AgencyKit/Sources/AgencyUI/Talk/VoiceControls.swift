@@ -9,37 +9,31 @@ import AppKit
 struct VoiceMicButton: View {
     let voice: VoiceInputStore
 
+    /// What the microphone does now: starts listening, stops it, or (voice off) shows the settings where it is switched on.
+    private var word: String {
+        if voice.isListening { return Ja.Talk.Voice.stop }
+        return voice.settings.isOn ? Ja.Talk.Voice.start : Ja.Talk.Voice.off
+    }
+
     var body: some View {
-        IconButton(name: .mic, word: voice.isListening ? Ja.Talk.Voice.stop : Ja.Talk.Voice.start) { Task { await voice.press() } }
-            .foregroundStyle(voice.isListening ? Theme.danger : Color.accentColor)
+        IconButton(name: .mic, word: word) { Task { await voice.press() } }
+            .foregroundStyle(voice.isListening ? Theme.danger : voice.settings.isOn ? Color.accentColor : Color.secondary)
     }
 }
 
-/// The language of the voice, and what it says while it listens, when it cannot, or when it needs the owner's word. The voice writes into the field and nothing
-/// else: there is no send here, and what is heard is shown apart from the draft until it is written into it.
+/// What the voice says while it listens and when it cannot. The language, the choice of voice on or off and the agreement to send the audio to the platform maker's
+/// servers are in the voice row of the settings, not here. The voice writes into the field and nothing else: there is no send here, and what is heard is shown apart
+/// from the draft until it is written into it.
 struct VoiceControls: View {
     @Bindable var voice: VoiceInputStore
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            languagePicker.font(.subheadline)
-            status
-        }
+        VStack(alignment: .leading, spacing: 6) { status }
         // Another app, the background, the window closing or leaving the page: it stops and lets the audio go.
         .onDisappear { voice.leave() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { voice.leave() } }
         .modifier(StopsWhenTheMacIsAway(voice: voice))
-    }
-
-    private var languagePicker: some View {
-        Picker(Ja.Talk.Voice.language, selection: Binding(get: { voice.language }, set: { voice.choose($0) })) {
-            ForEach(SpeechLanguage.allCases, id: \.self) { Text($0.name).tag($0) }
-        }
-        .pickerStyle(.menu)
-        .labelsHidden()
-        .accessibilityLabel(Ja.Talk.Voice.language)
-        .disabled(voice.isListening || voice.state == .stopping)
     }
 
     @ViewBuilder
@@ -51,15 +45,6 @@ struct VoiceControls: View {
             Text(Ja.Talk.Voice.listening).font(.footnote).foregroundStyle(.secondary).wrapping()
             if !voice.interim.isEmpty {
                 Text("\(Ja.Talk.Voice.heard) \(voice.interim)").font(.footnote).italic().foregroundStyle(.secondary).wrapping()
-            }
-        case .askingToUseServers:
-            VStack(alignment: .leading, spacing: 6) {
-                Text(Ja.Talk.Voice.consent).font(.footnote).wrapping()
-                HStack(spacing: 8) {
-                    Button(Ja.Talk.Voice.consentContinue) { voice.answerServers(accepting: true) }.buttonStyle(.borderedProminent)
-                    Button(Ja.Talk.Voice.consentCancel) { voice.answerServers(accepting: false) }.buttonStyle(.bordered)
-                }
-                .font(.subheadline)
             }
         case .denied:
             Text(Ja.Talk.Voice.denied).font(.footnote).foregroundStyle(.secondary).wrapping()

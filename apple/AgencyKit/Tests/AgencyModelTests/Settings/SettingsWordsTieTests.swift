@@ -10,12 +10,13 @@ struct SettingsWordsTieTests {
         typealias W = Ja.Settings
         return [
             ("title", [], W.title),
-            ("groups.security", [], W.security), ("groups.connections", [], W.connections), ("groups.notices", [], W.notifications), ("groups.look", [], W.display),
+            ("groups.security", [], W.security), ("groups.connections", [], W.connections), ("groups.notices", [], W.notifications), ("groups.look", [], W.display), ("groups.input", [], W.input),
             ("rows.browsers", [], W.title(of: .devices)), ("rows.confirm", [], W.title(of: .confirm)), ("rows.node", [], W.title(of: .node)),
-            ("rows.speed", [], W.title(of: .speed)), ("rows.notices", [], W.title(of: .notice)),
+            ("rows.speed", [], W.title(of: .speed)), ("rows.notices", [], W.title(of: .notice)), ("rows.voice", [], W.title(of: .voice)),
             ("about.browsers", [], W.lead(of: .devices)), ("about.confirm", [], W.lead(of: .confirm)), ("about.node", [], W.lead(of: .node)),
-            ("about.speed", [], W.lead(of: .speed)), ("about.notices", [], W.lead(of: .notice)),
-            ("values.count", ["3"], W.devicesCount(3)), ("values.on", [], W.on), ("values.off", [], W.off), ("values.unreadable", [], W.unreadable), ("values.notMeasured", [], W.notMeasured),
+            ("about.speed", [], W.lead(of: .speed)), ("about.notices", [], W.lead(of: .notice)), ("about.voice", [], W.lead(of: .voice)),
+            ("values.count", ["3"], W.devicesCount(3)), ("values.on", [], W.on), ("values.off", [], W.off), ("values.unreadable", [], W.unreadable), ("values.notMeasured", [], W.notMeasured), ("values.unavailable", [], W.unavailable),
+            ("voice.use", [], W.Voice.use), ("voice.language", [], W.Voice.language), ("voice.agree", [], W.Voice.agree), ("voice.agreed", [], W.Voice.agreed),
         ]
     }
 
@@ -26,6 +27,8 @@ struct SettingsWordsTieTests {
         "loading", "back", "failed.title", "failed.retry", "rows.look", "about.look",
         "node.address", "node.version", "node.state", "values.connected", "groups.org", "values.people",
         "rows.members", "rows.history", "about.members", "about.history",
+        // Where the audio is turned into words: the browser's service and the browser's own recognizer on the web, the system's recognizer here, so the sentences are this app's own.
+        "voice.unavailable", "voice.onDevice", "voice.note", "voice.checking", "voice.languages.ja-JP", "voice.languages.en-US",
     ]
 
     @Test("each word of the settings is the web's")

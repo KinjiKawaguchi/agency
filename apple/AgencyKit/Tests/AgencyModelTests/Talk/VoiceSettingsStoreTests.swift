@@ -16,22 +16,23 @@ private struct Places: SpeechInput {
 struct VoiceSettingsStoreTests {
     private let mixed = Places(places: [.japanese: .viaServers, .english: .onDevice])
 
-    @Test("voice input is off until the owner switches it on, and what is chosen is kept for the microphone to read")
-    func offThenOn() {
+    @Test("voice input is on until the owner switches it off, and what is chosen is kept for the microphone to read")
+    func onThenOff() {
         let preferences = MemorySpeechPreferences()
         let store = VoiceSettingsStore(input: mixed, preferences: preferences)
-        #expect(!store.isOn && !preferences.isOn() && !store.canListen)
-        store.setOn(true)
-        #expect(store.isOn && preferences.isOn())
+        #expect(store.isOn && preferences.isOn(), "nothing kept is on")
+        #expect(!store.canListen, "japanese goes by the servers and nothing is agreed yet")
         store.choose(.english)
-        #expect(store.language == .english && preferences.language() == .english)
+        #expect(store.language == .english && preferences.language() == .english && store.canListen)
         store.setOn(false)
-        #expect(!preferences.isOn() && !store.canListen, "switched off, the microphone may not listen whatever is agreed")
+        #expect(!store.isOn && !preferences.isOn() && !store.canListen, "switched off, the microphone may not listen whatever is agreed")
+        store.setOn(true)
+        #expect(preferences.isOn() && store.canListen)
     }
 
     @Test("a language recognized by the servers needs the owner's agreement, kept per language, before the microphone may listen")
     func agreement() {
-        let preferences = MemorySpeechPreferences(isOn: true)
+        let preferences = MemorySpeechPreferences()
         let store = VoiceSettingsStore(input: mixed, preferences: preferences)
         #expect(store.place == .viaServers(isAgreed: false) && !store.canListen, "japanese goes by the servers: not before an agreement")
         store.agree()
