@@ -142,7 +142,7 @@ pub async fn status(node: &Node, data: &DataDir) {
             agency_adapters::runtime_releases::say(&releases, &team.org, &team.team)
         );
         if let Some(problem) = team.talk_problem() {
-            println!("  Messages to its agents are off: {problem}");
+            println!("  The owner's messages to its agents are off: {problem}");
         }
     }
     warn_misplaced(node, |line| println!("{line}"));

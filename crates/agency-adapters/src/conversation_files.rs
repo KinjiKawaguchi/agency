@@ -50,6 +50,30 @@ impl DataDir {
             .join(org.as_str())
             .join(name)
     }
+
+    /// The records of the agent messages this node took for `team`: `agent-messages/<org>/<team>.taken.json`.
+    fn taken_records_path(&self, org: &Id, team: &Id) -> PathBuf {
+        self.agent_messages_path(org, &format!("{team}.taken.json"))
+    }
+
+    /// The record of the agent message `id` that this node took for `team`, for `agency agent-message-record`: `None`
+    /// when it keeps none, and why the file cannot be read otherwise, never `None` for a file it could not read.
+    pub fn agent_message_record(
+        &self,
+        org: &Id,
+        team: &Id,
+        id: &EnvelopeId,
+    ) -> std::result::Result<Option<TakenRecord>, String> {
+        let path = self.taken_records_path(org, team);
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(format!("cannot read {}: {error}", path.display())),
+        };
+        let records: Vec<TakenRecord> = serde_json::from_str(&text)
+            .map_err(|error| format!("{} is malformed: {error}", path.display()))?;
+        Ok(records.into_iter().find(|record| &record.id == id))
+    }
 }
 
 impl ConversationStore for DataDir {
@@ -104,7 +128,7 @@ impl ConversationStore for DataDir {
     }
 
     fn agent_messages_taken(&self, org: &Id, team: &Id) -> Vec<TakenRecord> {
-        read_json(&self.agent_messages_path(org, &format!("{team}.taken.json"))).unwrap_or_default()
+        read_json(&self.taken_records_path(org, team)).unwrap_or_default()
     }
 
     fn save_agent_messages_taken(
@@ -113,10 +137,7 @@ impl ConversationStore for DataDir {
         team: &Id,
         records: &[TakenRecord],
     ) -> Result<()> {
-        write_json(
-            &self.agent_messages_path(org, &format!("{team}.taken.json")),
-            records,
-        )
+        write_json(&self.taken_records_path(org, team), records)
     }
 
     fn agent_message_copies(&self, org: &Id) -> Vec<CopiedMessage> {

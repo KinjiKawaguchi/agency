@@ -119,3 +119,16 @@ fn the_runtime_is_called_with_the_op_it_lists() {
     assert_eq!(sent["message"]["fromTeam"], "web");
     assert_eq!(sent["expiresAt"], "2026-12-01T13:00:00Z");
 }
+
+#[test]
+fn the_text_hash_is_the_sha256_of_its_bytes_as_they_are_in_lowercase_hex() {
+    assert_eq!(
+        written("abc").text_sha256(),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_ne!(
+        written("abc ").text_sha256(),
+        written("abc").text_sha256(),
+        "nothing is trimmed or changed before the hash"
+    );
+}
