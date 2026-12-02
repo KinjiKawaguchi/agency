@@ -9,11 +9,7 @@
 .talk-missing { margin-bottom: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-panel); }
 .talk-cannot { margin: 0; }
 .talk-count.is-over, .talk-problem { color: var(--hold); }
-.talk-voice { display: flex; flex-direction: column; gap: 0.375rem; }
-.talk-voice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
-.talk-voice-status, .talk-voice p { margin: 0; }
 .talk-interim { margin: 0; font-style: italic; opacity: 0.7; }
-.talk-voice-note { padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-left: 4px solid var(--hold); border-radius: var(--radius-panel); display: flex; flex-direction: column; gap: 0.5rem; }
 
 /* The conversation reads as a chat: the oldest entry on top, the newest at the bottom, and the box to write fixed at the foot of the page. Flat: entries are told apart by a hairline, a notice by a rule at its left, never a box. */
 /* The page is as tall as the screen under the bar, so that a short conversation sits at the bottom, next to the box, and the box has no empty padding under it. */
@@ -51,14 +47,16 @@ body:has(.talk-chat) > div > main.page { flex: 1; width: 100%; display: flex; fl
 @keyframes talk-pulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .talk-waiting i { animation: none; } }
 .talk-composer { display: flex; flex-direction: column; gap: 0.5rem; }
-.talk-field { width: 100%; box-sizing: border-box; min-height: 5.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-panel); background: var(--panel); color: inherit; font: inherit; resize: vertical; }
+.talk-field { width: 100%; box-sizing: border-box; padding: 0.625rem 0.875rem; border: 1px solid var(--border-strong); border-radius: var(--radius-panel); background: var(--panel); color: inherit; font: inherit; }
 .talk-field[aria-invalid="true"] { border-color: var(--hold); }
-.talk-composer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
-.talk-keys { margin-right: auto; font-size: 0.9em; }
-@media (max-width: 719px) { .talk-keys { display: none; } .talk-count { margin-right: auto; } }
+.talk-composer-row { display: flex; align-items: flex-end; gap: 0.5rem; }
+.talk-composer-note { flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
+.talk-composer-note:empty { display: none; }
+.talk-field { flex: 1; min-width: 0; min-height: 44px; max-height: 10rem; resize: none; field-sizing: content; }
+.talk-send { background: var(--accent); color: var(--on-accent); }
+.talk-send:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+.icon-button.is-listening { background: var(--accent-soft); color: var(--ink); }
 .talk-custody { color: var(--ink-2); }
-.talk-voice-link { background: none; border-color: transparent; color: var(--ink-3); text-decoration: underline; padding-inline: 0.25rem; }
-.talk-voice-note { padding: 0.125rem 0 0.125rem 0.75rem; border: none; border-left: 3px solid var(--hold); display: flex; flex-direction: column; gap: 0.5rem; }
 
 /* The head of the list of agents: icon buttons to search and to choose teams, what is counted as an icon and a number, the chosen teams as chips that come off. */
 .talk-bar { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
