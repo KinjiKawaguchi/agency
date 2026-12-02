@@ -158,7 +158,7 @@ private struct TableGrid: View {
             GridRow {
                 ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
                     Text(verbatim: column).font(.footnote.weight(index == recommended ? .bold : .regular)).foregroundStyle(index == recommended ? Color.primary : .secondary)
-                        .padding(.horizontal, 4).background(index == recommended ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: Theme.tagCorner))
+                        .padding(.horizontal, 4).background(index == recommended ? Color.accentColor.opacity(0.14) : .clear, in: Theme.controlCorner)
                 }
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -189,8 +189,8 @@ private struct BarRows: View {
                     Text(verbatim: item.label).font(.footnote).foregroundStyle(.secondary).frame(width: labelWidth, alignment: .leading)
                     GeometryReader { track in
                         ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 2).fill(Theme.hairline.opacity(0.6))
-                            RoundedRectangle(cornerRadius: 2).fill(Color.accentColor).frame(width: track.size.width * ExplanationFigures.fill(value: item.value, max: max, items: items))
+                            RoundedRectangle(cornerRadius: Theme.barCorner).fill(Theme.hairline.opacity(0.6))
+                            RoundedRectangle(cornerRadius: Theme.barCorner).fill(Color.accentColor).frame(width: track.size.width * ExplanationFigures.fill(value: item.value, max: max, items: items))
                         }
                     }
                     .frame(height: 10)

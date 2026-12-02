@@ -38,8 +38,8 @@ struct Composer: View {
             // What is typed while Face ID is asked would be cleared with the words that were signed: the field waits, as the button does.
             .disabled(store.isSigning)
             .padding(4)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+            .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
             .overlay(alignment: .topLeading) {
                 if store.draft.isEmpty {
                     Text(Ja.Talk.Composer.placeholder(store.label)).font(.body).foregroundStyle(.secondary).padding(.horizontal, 9).padding(.vertical, 12)

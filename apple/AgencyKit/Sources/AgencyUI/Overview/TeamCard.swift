@@ -42,11 +42,11 @@ struct TeamCard: View {
         }
         .padding(Theme.spacing)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
         .overlay(alignment: .leading) {
-            Rectangle().fill(stripe).frame(width: 4).clipShape(RoundedRectangle(cornerRadius: 2)).padding(.vertical, 1)
+            Rectangle().fill(stripe).frame(width: 4).clipShape(RoundedRectangle(cornerRadius: Theme.barCorner)).padding(.vertical, 1)
         }
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: isFailed ? [4, 3] : [])))
+        .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: isFailed ? [4, 3] : [])))
         .accessibilityElement(children: .contain)
     }
 
