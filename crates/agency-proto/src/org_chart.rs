@@ -111,6 +111,12 @@ pub struct ChartMember {
     /// a screen decodes it as required.
     #[serde(default)]
     pub heads: Vec<Id>,
+    /// The team (`ChartUnit::id` of a unit that has a team) whose view says what they are doing: for a person the
+    /// nearest unit at or above their `unit` that has a team, for an agent its own `unit` when that unit has one. Left
+    /// out for a member in no team (a person in a department above the teams, or in no unit), for whom a client has no
+    /// state to draw: unknown, never idle. The node works it out so that a client climbs nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<Id>,
 }
 
 /// `GET /api/orgs/<org>/chart`.
@@ -230,6 +236,20 @@ impl OrgChart {
                     member.id, member.heads
                 ));
             }
+            if let Some(team) = &member.team {
+                if self.team_of(member, &unit_at) != Some(team) {
+                    return Err(format!(
+                        "{} is in team {team}, and the units say {:?}",
+                        member.id,
+                        self.team_of(member, &unit_at)
+                    ));
+                }
+            } else if let Some(team) = self.team_of(member, &unit_at) {
+                return Err(format!(
+                    "{} is in team {team} and does not say it",
+                    member.id
+                ));
+            }
             let expected = self.reports_to(member, &unit_at);
             if member.reports_to.as_ref() != expected {
                 return Err(format!(
@@ -239,6 +259,35 @@ impl OrgChart {
             }
         }
         self.check_totals(&unit_at)
+    }
+
+    /// The team of `member` by the rule of the design: for a person the nearest unit at or above theirs that has a
+    /// team, for an agent its own unit when that unit has one.
+    fn team_of(
+        &self,
+        member: &ChartMember,
+        unit_at: &std::collections::HashMap<&Id, usize>,
+    ) -> Option<&Id> {
+        let mut at = member
+            .unit
+            .as_ref()
+            .and_then(|unit| unit_at.get(unit))
+            .copied();
+        while let Some(index) = at {
+            let unit = &self.units[index];
+            if unit.team.is_some() {
+                return Some(&unit.id);
+            }
+            if member.kind == ChartMemberKind::Agent {
+                return None;
+            }
+            at = unit
+                .parent
+                .as_ref()
+                .and_then(|parent| unit_at.get(parent))
+                .copied();
+        }
+        None
     }
 
     /// Who `member` reports to by the rule of the design: the head of their unit, and for that unit's head the
@@ -505,10 +554,45 @@ mod tests {
             chart.members.iter().any(|one| one.unit.is_none()),
             "someone in no unit"
         );
+        assert_eq!(member("carol").team, Some(id("web")), "a person in a team");
+        assert_eq!(member("app-lead").team, Some(id("app")), "an agent in one");
+        assert_eq!(member("alice").team, None, "a person in a department");
+        assert_eq!(member("dev-lead").team, None, "an agent in a department");
+        assert_eq!(member("erin").team, None, "someone in no unit");
         assert_eq!(
             chart.viewer,
             Some(id("bob")),
             "the member the reader is, who is not the org's head"
+        );
+    }
+
+    #[test]
+    fn a_member_s_team_is_the_nearest_at_or_above_theirs_and_a_chart_that_says_otherwise_is_refused(
+    ) {
+        let broke = |edit: &dyn Fn(&mut OrgChart)| {
+            let mut chart = sample();
+            edit(&mut chart);
+            chart.check().unwrap_err()
+        };
+        let set = |chart: &mut OrgChart, name: &str, team: Option<&str>| {
+            let at = chart.members.iter().position(|one| one.id == id(name));
+            chart.members[at.unwrap()].team = team.map(id);
+        };
+        assert!(
+            broke(&|c| set(c, "carol", None)).contains("does not say it"),
+            "a person in a team who is told in none"
+        );
+        assert!(
+            broke(&|c| set(c, "carol", Some("labs"))).contains("is in team labs"),
+            "a person told in another team"
+        );
+        assert!(
+            broke(&|c| set(c, "alice", Some("app"))).contains("is in team app"),
+            "a person in a department told in a team"
+        );
+        assert!(
+            broke(&|c| set(c, "erin", Some("web"))).contains("is in team web"),
+            "a person in no unit told in a team"
         );
     }
 

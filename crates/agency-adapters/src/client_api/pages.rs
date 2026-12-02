@@ -10,6 +10,15 @@ const TOKEN_PLACEHOLDER: &str = "content=\"__AGENCY_TOKEN__\"";
 const PAGE_POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 /// The page may use the microphone (voice input for a message) and no page embedded in it may.
 const PERMISSIONS_POLICY: &str = "microphone=(self)";
+/// The page that draws an author's mock (`web/public/frame/mock.html`) is framed by the web client and nothing
+/// else, runs only its own script, and may fetch and navigate to nothing: what it draws is another
+/// author's page. The path names the file with its extension, because a path without one is a route of the
+/// web client and is answered with the page that carries the write token. The `sandbox` directive gives it an
+/// opaque origin even when a client frames it without the attribute: it only narrows.
+const MOCK_RELAY_PATH: &str = "frame/mock.html";
+const MOCK_RELAY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts";
+/// Every feature a page can ask for is named and given to no one (a bare `()` is not a header a browser reads).
+const MOCK_RELAY_PERMISSIONS_POLICY: &str = "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), usb=(), web-share=(), xr-spatial-tracking=()";
 const NOT_BUILT: &str = "<!doctype html><meta charset=\"utf-8\"><title>Agency</title><p>The web client is not built into this node. Run <code>npm run build</code> in <code>web/</code>, then rebuild the node.</p>";
 
 fn content_type(path: &str) -> &'static str {
@@ -29,14 +38,23 @@ fn content_type(path: &str) -> &'static str {
 }
 
 pub(crate) fn page_response(content_type: &str, body: Body) -> Response {
+    response_with(content_type, body, PAGE_POLICY, PERMISSIONS_POLICY)
+}
+
+fn response_with(
+    content_type: &str,
+    body: Body,
+    content_security_policy: &str,
+    permissions_policy: &str,
+) -> Response {
     let mut response = (StatusCode::OK, body).into_response();
     let headers = response.headers_mut();
     for (name, value) in [
         ("content-type", content_type),
-        ("content-security-policy", PAGE_POLICY),
+        ("content-security-policy", content_security_policy),
         ("x-content-type-options", "nosniff"),
         ("referrer-policy", "no-referrer"),
-        ("permissions-policy", PERMISSIONS_POLICY),
+        ("permissions-policy", permissions_policy),
         ("cache-control", "no-store"),
     ] {
         headers.insert(
@@ -45,6 +63,19 @@ pub(crate) fn page_response(content_type: &str, body: Body) -> Response {
         );
     }
     response
+}
+
+/// A built file under its own policy when it is the mock's relay, under the page's otherwise.
+fn file_response(path: &str, body: Body) -> Response {
+    if path == MOCK_RELAY_PATH {
+        return response_with(
+            content_type(path),
+            body,
+            MOCK_RELAY_POLICY,
+            MOCK_RELAY_PERMISSIONS_POLICY,
+        );
+    }
+    page_response(content_type(path), body)
 }
 
 /// `index.html` with the write token in place of the built page's placeholder meta tag.
@@ -92,7 +123,7 @@ pub(super) async fn page(State(api): Shared, uri: Uri) -> Response {
     let is_file =
         !path.is_empty() && path != "index.html" && !path.split('/').any(|part| part == "..");
     match api.assets.get(path).filter(|_| is_file) {
-        Some(bytes) => page_response(content_type(path), Body::from(bytes.into_owned())),
+        Some(bytes) => file_response(path, Body::from(bytes.into_owned())),
         None if path.starts_with("api/") || path == "api" => {
             refuse(StatusCode::NOT_FOUND, "no such route")
         }

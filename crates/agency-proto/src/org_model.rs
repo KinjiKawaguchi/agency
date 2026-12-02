@@ -465,6 +465,34 @@ impl OrgDefinition {
         }
         head
     }
+
+    /// The team whose view says what `party` is doing: for a person the nearest unit at or above their own that has a
+    /// team (a person in a unit under a team is in that team), for an agent its own unit when that unit has a team.
+    /// None for a party in no unit, in units none of which has a team, and one the org does not have. A node account
+    /// that only hosts teams is no one's team member.
+    pub fn team_of(&self, party: &Id) -> Option<Id> {
+        let person = self
+            .people
+            .iter()
+            .find(|person| &person.id == party && person.kind.is_none());
+        let agent = self.agents.iter().find(|agent| &agent.id == party);
+        let (mut at, climbs) = match (person, agent) {
+            (Some(person), _) => (self.unit_of(person), true),
+            (None, Some(agent)) => (agent.unit.clone(), false),
+            (None, None) => return None,
+        };
+        for _ in 0..=(self.departments.len() + self.units.len()) {
+            let unit = at.as_ref().and_then(|id| self.holder(id))?;
+            if unit.team.is_some() {
+                return Some(unit.id);
+            }
+            if !climbs {
+                return None;
+            }
+            at = unit.parent;
+        }
+        None
+    }
 }
 
 #[cfg(test)]

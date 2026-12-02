@@ -225,3 +225,45 @@ JVM tests exercise callback dispatch, Android verification state, cancellation,
 account checks, encrypted storage and outbox continuity through injected ports.
 Real browser delivery, domain association and Android Keystore encryption need a
 device check with a configured host and its signing certificate.
+
+## Recovering an unreadable kept sign-in
+
+An unavailable credential has its own recovery message on setup and in the inbox.
+Read again retries the same home without deleting the credential, replacing its
+key, or discarding waiting decisions. Unlocking can make the same key usable;
+a missing or permanently unusable key still refuses the read. The message does
+not claim which condition occurred.
+
+Disconnect remains explicit and uses the pending-decision confirmation. Before
+an admitted account can be read, the count is unknown, so the app warns that it
+cannot count the retained decisions. Confirming cancels and joins pending work,
+removes the credential and the home's retained outboxes, and shows Disconnecting
+until cleanup finishes. When the account is already admitted, cleanup stays
+scoped to that account, as does the displayed count. A failed cleanup blocks a
+new sign-in; canceling the confirmation preserves the credential and outboxes.
+Outbox ownership and file bounds are checked before home-level removal. Outbox names include a hash of the
+home origin, so unreadable files of another home do not block cleanup or sign-in.
+An invalid file within the selected home's namespace still refuses cleanup.
+
+The flat home/account-hash files are migrated to the home namespace when their
+known account is read or written. Home recovery also removes identifiable,
+validated flat files of that home. Before removal, the app durably writes an
+empty per-home `retiring` marker.
+It deletes the home's named outboxes and attributable flat files, syncing the
+removals, then atomically renames the marker to `retired` and syncs the directory.
+Reads, writes, removals and home recovery finish any pending retirement before
+using the store, including after process loss. The completed marker disables
+all flat-file restoration for that home. A damaged flat file whose home cannot
+be identified, or whose entries fail validation, is left untouched; it cannot
+block recovery or revive a discarded decision, even after restart.
+When its account is known, that home's retired flat file is deleted. Other homes
+retain their own migration and recovery state. Markers contain no request text,
+account, credential or signed document.
+
+Recovery captures: [phone](screenshots/credential-recovery-phone-light.png),
+[phone dark](screenshots/credential-recovery-phone-dark.png),
+[wide](screenshots/credential-recovery-wide-light.png),
+[wide dark](screenshots/credential-recovery-wide-dark.png), and
+[connected phone](screenshots/credential-recovery-connected-phone-light.png).
+The encrypted-file tests simulate unavailable and missing keys; they do not
+claim to test a physical device's lock enforcement.

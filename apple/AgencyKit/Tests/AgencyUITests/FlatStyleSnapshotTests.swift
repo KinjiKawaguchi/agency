@@ -65,6 +65,23 @@ struct FlatStyleSnapshotTests {
         }
     }
 
+    @Test("five long words that do not fit in equal shares are not drawn as a row of equal shares: the row scrolls")
+    func tabsThatDoNotFit() {
+        // Five words in 358 points: an equal share is 72, and 「メンバーの作業状況」 is about 135 wide, so the equal row does not fit and `ViewThatFits` takes the row that
+        // scrolls. This offscreen rendering draws nothing of a `ScrollView`, so the row that scrolls is told here by there being nothing of the tabs in the picture, where
+        // an equal row (squeezed, or wider than the picture) would have words and an underline in it; how the scrolled row is laid out is for a screen to show. The control is
+        // the three short words above, which do fit and are drawn.
+        let words = ["成果", "メンバーの作業状況", "チームの状況", "組織図", "タスク"]
+        for scheme in Self.schemes {
+            for shown in [0, 1, 4] {
+                let pixels = Pixels(Snapshot.capture("flat-tabs-long-\(shown)", UnderlineTabs(items: words, title: { $0 }, selection: .constant(words[shown])), scheme: scheme))
+                let drawn = stride(from: CGFloat(16), through: 373, by: 1).contains { x in stride(from: CGFloat(16), through: 54, by: 1).contains { pixels.isDrawn(x, $0) } }
+                #expect(!drawn, "no tab of an equal row is drawn (\(scheme), \(words[shown]) shown)")
+                #expect(pixels.isDrawn(200, 16 + 39.6), "the hairline is under the whole row all the same (\(scheme))")
+            }
+        }
+    }
+
     @Test("a tag has small square corners, not the ends of a pill")
     func tagIsNotAPill() {
         for scheme in Self.schemes {
