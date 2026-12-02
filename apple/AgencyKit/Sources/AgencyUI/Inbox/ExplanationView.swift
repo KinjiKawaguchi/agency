@@ -82,6 +82,18 @@ private struct PartBlock: View {
             block(Ja.InboxItem.explanationCaution(author: author)) { Text(verbatim: text).font(.subheadline).wrapping() }
         case .source(let text):
             Text(verbatim: text).font(.footnote).foregroundStyle(.secondary).wrapping()
+        case .mock(let title, let html, let fallback):
+            // A design's page the author made, in a frame of its own: where the app has no web view the words stand in its place.
+            block(Ja.InboxItem.explanationMock(author: author)) {
+                #if canImport(WebKit)
+                MockFrame(title: title, page: html, fallback: fallback)
+                #else
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: title).font(.subheadline.weight(.semibold)).wrapping()
+                    Text(verbatim: fallback).font(.subheadline).wrapping()
+                }
+                #endif
+            }
         }
     }
 

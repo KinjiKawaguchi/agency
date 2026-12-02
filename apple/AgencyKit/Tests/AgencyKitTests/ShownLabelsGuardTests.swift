@@ -60,6 +60,8 @@ struct ShownLabelsGuardTests {
     /// Strings inside the cases of an enum the node's words are read into (`case refused(message: String)`) are text too, and are shown where
     /// the enum is decoded or made: named here with where, since a `let` or `var` is all the scan above sees.
     private static let allowedPayloads: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case mock.title":
+            "the mock's title, shown where the part is decoded (`Shown`); its page is the author's as written and is drawn only in the sandbox of \"Mocks\", and its fallback is shown as text (`ShownText`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:KpiObservation.case connector.name":
             "the connector's name, shown where the source is decoded (`NodeLabel.shown`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Decisions.swift:DecisionState.case queued.lastError":

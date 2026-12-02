@@ -54,6 +54,16 @@ struct ExplanationWireTests {
         #expect(caution.hasPrefix("The usage limit") && source.hasPrefix("The board's forecast"))
     }
 
+    @Test("a background with no terms is read: they are an optional member, and none is none")
+    func termsAreOptional() throws {
+        let request = try explanation { explanation in
+            var background = explanation["background"] as! [String: Any]
+            background["terms"] = nil
+            explanation["background"] = background
+        }
+        #expect(request.explanation?.background.terms.isEmpty == true && request.explanation?.background.about.isEmpty == false)
+    }
+
     @Test("a request with no explanation is what it was, and keeps its context")
     func absent() throws {
         let request = try with { $0["explanation"] = nil }
@@ -159,5 +169,83 @@ struct ExplanationWireTests {
         goodTwo["id"] = "r-2"
         let requests = try [bad, goodTwo].map { try JSONSerialization.data(withJSONObject: $0) }.map { try JSONDecoder().decode(Request.self, from: $0) }
         #expect(requests[0].explanation == nil && requests[1].explanation != nil)
+    }
+
+    // MARK: A mock
+
+    private func mockSample(from file: String = #filePath) throws -> [String: Any] {
+        var url = URL(fileURLWithPath: file)
+        for _ in 0..<5 { url.deleteLastPathComponent() }
+        return try JSONSerialization.jsonObject(with: Data(contentsOf: url.appendingPathComponent("testdata/request-mock.sample.json"))) as! [String: Any]
+    }
+
+    private func mocks(_ pages: [(title: String, html: String, fallback: String)]) throws -> Explanation {
+        var json = try mockSample()
+        var explanation = json["explanation"] as! [String: Any]
+        explanation["parts"] = pages.map { ["type": "mock", "title": $0.title, "html": $0.html, "fallback": $0.fallback] }
+        json["explanation"] = explanation
+        return try #require(try request(json).explanation)
+    }
+
+    @Test("the shared mock sample is read: two mocks with their pages as written, then a caution")
+    func mockSampleRead() throws {
+        let explanation = try #require(try request(try mockSample()).explanation)
+        #expect(explanation.parts.count == 3)
+        guard case .mock(let title, let html, let fallback) = explanation.parts[0], case .mock(let second, _, _) = explanation.parts[1] else { Issue.record("parts 0 and 1 are mocks"); return }
+        #expect(title == "Layout A: email first" && second == "Layout B: passkey first")
+        #expect(html.hasPrefix("<!doctype html>\n<html>") && html.contains("\n.card { max-width: 320px;") && html.contains("data:image/png;base64,"), "the page keeps its newlines and every character")
+        #expect(fallback.hasPrefix("A card with the email field"))
+        guard case .caution = explanation.parts[2] else { Issue.record("part 2 is a caution"); return }
+    }
+
+    @Test("a page's characters are the author's: tabs and newlines stay, and nothing is made of it but the string")
+    func pageIsUntouched() throws {
+        let page = "<!doctype html>\n<p>\ttab, <b>bold</b> & more\u{202E}</p>"
+        let explanation = try mocks([("T", page, "F")])
+        guard case .mock(_, let html, _) = explanation.parts[0] else { Issue.record("a mock"); return }
+        #expect(html == page)
+    }
+
+    @Test("a third mock, an empty page and a page past 60,000 characters are drawn as their fallbacks, in a text part of the same title")
+    func limits() throws {
+        let explanation = try mocks([("A", "<p>a</p>", "fa"), ("B", "<p>b</p>", "fb"), ("C", "<p>c</p>", "fc"), ("D", " \n ", "fd"), ("E", String(repeating: "x", count: 60_001), "fe"), ("F", String(repeating: "x", count: 60_000), "ff")])
+        func kind(_ part: Explanation.Part) -> String {
+            switch part {
+            case .mock(let title, _, _): "mock \(title)"
+            case .text(let title, let text): "text \(title ?? "-") \(text)"
+            default: "other"
+            }
+        }
+        #expect(explanation.parts.map(kind) == ["mock A", "mock B", "text C fc", "text D fd", "text E fe", "text F ff"], "two pages at most: the third is a fallback, the empty and the long ones too")
+    }
+
+    @Test("a page of 60,000 characters is drawn, one of 60,001 and an empty one are their fallbacks, each alone")
+    func pageLimit() throws {
+        func first(_ html: String) throws -> Explanation.Part { try mocks([("T", html, "F")]).parts[0] }
+        if case .mock = try first(String(repeating: "x", count: 60_000)) {} else { Issue.record("a page of 60,000 characters is a mock") }
+        guard case .text(_, let over) = try first(String(repeating: "x", count: 60_001)) else { Issue.record("a page of 60,001 is a text"); return }
+        #expect(over == "F")
+        guard case .text = try first("") else { Issue.record("an empty page is a text"); return }
+        guard case .text = try first("\n\t ") else { Issue.record("a page of white space is a text"); return }
+    }
+
+    @Test("a mock that lacks a member, or a page that is not a string, makes the explanation not read: the request stays")
+    func notRead() throws {
+        var json = try mockSample()
+        var explanation = json["explanation"] as! [String: Any]
+        explanation["parts"] = [["type": "mock", "title": "T", "fallback": "F"]]
+        json["explanation"] = explanation
+        let read = try request(json)
+        #expect(read.explanation == nil && !read.context.isEmpty)
+        explanation["parts"] = [["type": "mock", "title": "T", "html": 3, "fallback": "F"]]
+        json["explanation"] = explanation
+        #expect(try request(json).explanation == nil)
+    }
+
+    @Test("the title is one line and the fallback may have lines: a hidden character is shown as a question mark")
+    func shownText() throws {
+        let explanation = try mocks([("one\nline", "<p>x</p>", "two\nlines")])
+        guard case .mock(let title, _, let fallback) = explanation.parts[0] else { Issue.record("a mock"); return }
+        #expect(title == "one?line" && fallback == "two\nlines")
     }
 }
