@@ -55,8 +55,11 @@ pub fn unshared(parties: Vec<AgentParty>) -> Vec<AgentParty> {
 /// team's owner when no entry names them, whose id is a person the org puts in this team (`OrgDefinition::team_of`),
 /// ordered by name, at most `limits::PEOPLE`.
 pub fn person_parties(definition: &OrgDefinition, hosted: &HostedTeam) -> Vec<PersonParty> {
-    let owner = (!hosted.people.values().any(|id| id == &hosted.owner))
-        .then(|| ("owner".to_owned(), hosted.owner.clone()));
+    // The owner is the participant `owner` unless the map names someone else by that name, or names the owner
+    // under another: one participant is never two persons, and one person is never two participants.
+    let owner = (!hosted.people.values().any(|id| id == &hosted.owner)
+        && !hosted.people.contains_key("owner"))
+    .then(|| ("owner".to_owned(), hosted.owner.clone()));
     let mut parties: Vec<PersonParty> = hosted
         .people
         .iter()
