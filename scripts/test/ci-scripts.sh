@@ -85,9 +85,9 @@ mutants caught
 expect "mutants that are all caught exit 0" "$status" 0
 summary_has "all caught" "3 of 3 mutants judged (3 caught, 0 survived, 0 timed out, 0 did not compile)"
 summary_has "all caught" "Every mutant that compiled was caught by a test."
-expect "cargo mutants is given the diff, the shard, the locked build and the output folder" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 0/1 --no-shuffle --jobs 2 --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
+expect "cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
 
-mutants missed MUTANTS_SHARD=2/4 MUTANTS_JOBS=3 MUTANTS_TEST_SECONDS=60
+mutants missed MUTANTS_SHARD=2/4 MUTANTS_TEST_SECONDS=60
 expect "a survivor is reported and the run still exits 0" "$status" 0
 summary_has "missed" "4 of 4 mutants judged (1 caught, 1 survived, 1 timed out, 1 did not compile)"
 # shellcheck disable=SC2016  # the backticks are for Markdown
@@ -96,8 +96,9 @@ summary_has "missed" '- `crates/agency-core/src/units.rs:121:5:replace_is_exceed
 summary_has "missed" '- `crates/agency-core/src/b.rs:7:3:replace_g_with_false`'
 summary_has "missed" "did not end in 60 seconds"
 summary_has "missed" "shard 2/4"
+case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run with a survivor says every mutant was caught: $(cat "$work/summary")" ;; esac
 case "$(cat "$work/summary")" in *"replace_f_with_true"*) fail "a caught mutant is listed: $(cat "$work/summary")" ;; esac
-expect "the shard, jobs and timeout are the ones asked for" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 2/4 --no-shuffle --jobs 3 --timeout 60 --cargo-arg=--locked --output $work/mutants-run"
+expect "the shard and timeout are the ones asked for" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 2/4 --no-shuffle --in-place --timeout 60 --cargo-arg=--locked --output $work/mutants-run"
 
 mutants missed MUTANTS_BLOCKING=1
 expect "asked to block, a survivor fails the run" "$status" 1
@@ -109,6 +110,13 @@ expect "a mutant that times out is not a survivor, and report only still exits 0
 mutants hung MUTANTS_BLOCKING=1
 expect "asked to block, a timeout fails the run as a survivor does" "$status" 1
 
+mutants broke
+expect "a run that broke on an error of its own is red even when it only reports" "$status" 1
+summary_has "broke" "cargo-mutants stopped on an error (exit 1), so this is not a complete answer."
+case "$(cat "$work/summary")" in *"Every mutant"*) fail "a broken run says every mutant was caught: $(cat "$work/summary")" ;; esac
+mutants hung
+case "$(cat "$work/summary")" in *"stopped on an error"*) fail "a timeout is called an error: $(cat "$work/summary")" ;; esac
+
 mutants nobase
 expect "a baseline that fails judges nothing and fails the run, so that it is seen" "$status" 1
 summary_has "no baseline" "No mutant was judged (cargo-mutants exit 4)."
@@ -117,6 +125,7 @@ mutants slow MUTANTS_MINUTES=0.02
 expect "a run that reaches its time limit still reports what it judged and exits 0" "$status" 0
 summary_has "time limit" "1 of 3 mutants judged"
 summary_has "time limit" "the run was stopped after 0.02 minutes"
+case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run stopped by its limit says every mutant was caught: $(cat "$work/summary")" ;; esac
 
 : > "$work/changes.diff"
 rm -rf "$work/state" "$work/summary"; mkdir -p "$work/state"
