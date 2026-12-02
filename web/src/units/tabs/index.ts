@@ -33,5 +33,5 @@ export type TabViews = Partial<Record<UnitTab, TabEntry>>
  * this file. A tab with no entry is an empty frame, for everyone.
  */
 export const TAB_VIEWS: TabViews = {
-  results: lazy(() => import('./results/ResultsTab')),
+  results: { view: lazy(() => import('./results/ResultsTab')) },
 }
