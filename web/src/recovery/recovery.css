@@ -5,7 +5,7 @@
   margin: 12px 0 20px;
   padding: 14px 16px;
   border: 2px solid var(--seal);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
   background: var(--seal-soft);
   color: var(--ink);
   font-size: 14.5px;

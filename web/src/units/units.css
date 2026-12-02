@@ -102,7 +102,7 @@ span.unit-fold { cursor: default; }
   min-height: 44px;
   padding: 0 8px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: none;
   color: var(--ink);
   font: inherit;
@@ -123,7 +123,7 @@ span.unit-fold { cursor: default; }
 .unit-dot.is-idle { border: 2px solid var(--ink-3); }
 .unit-dot.is-away { background: var(--idle); }
 .unit-dot.is-loading { background: var(--hover); }
-.unit-tag { flex: none; padding: 0 6px; border-radius: 3px; font-size: 11px; line-height: 1.7; background: var(--hover); color: var(--ink-2); }
+.unit-tag { flex: none; padding: 0 6px; border-radius: var(--radius-control); font-size: 11px; line-height: 1.7; background: var(--hover); color: var(--ink-2); }
 .unit-talk { flex: none; margin-right: 4px; font-size: 12px; color: var(--accent); }
 
 /* Wide, the list is beside the page, so the page needs no way back to it. */

@@ -1,7 +1,8 @@
 //! The typed explanation of a request (`Request.explanation`, agency#1181): a summary, the background a reader with no
 //! context needs, and parts from a closed catalog that the apps draw themselves. It is plain data: text, booleans and
 //! non-negative integers, no markup, no links, no images, and no floats, so its canonical JSON is the same on every
-//! client and node. See "Rich requests" in docs/protocol.md.
+//! client and node. The one exception is the page of a `mock` part, which the apps draw only in a sandbox. See "Rich
+//! requests" and "Mocks" in docs/protocol.md.
 use crate::org::{has_hidden, hidden_in};
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
@@ -39,13 +40,23 @@ pub mod limits {
     pub const BARS_DECIMALS: u8 = 3;
     pub const CHECKLIST_ITEMS: usize = 30;
     pub const CHECKLIST_TEXT: usize = 200;
+    /// The page of a `mock` part. It is not counted in `WHOLE`.
+    pub const MOCK_HTML: usize = 60_000;
+    /// At most this many `mock` parts in an explanation.
+    pub const MOCKS: usize = 2;
+    /// The pages of the mocks of one view together, in bytes of canonical JSON, so that a view with many stays well
+    /// within what a node takes from another (2 MiB): a view's mocks beyond it are left out, in the order of its
+    /// requests.
+    pub const MOCKS_IN_VIEW_BYTES: usize = 512 * 1024;
+    /// What a `mock` part shows, said in words.
+    pub const MOCK_FALLBACK: usize = 1_000;
     /// The whole explanation, as canonical JSON.
     pub const WHOLE: usize = 30_000;
 }
 
 /// The part types this release draws. A part of another type is dropped when a view is read, and refused when a
 /// request is filed.
-pub const PART_TYPES: [&str; 7] = [
+pub const PART_TYPES: [&str; 8] = [
     "text",
     "delta",
     "table",
@@ -53,6 +64,7 @@ pub const PART_TYPES: [&str; 7] = [
     "checklist",
     "caution",
     "source",
+    "mock",
 ];
 
 /// What a reader with no context needs to decide. `summary` and the three texts of the background are required
@@ -90,7 +102,8 @@ pub struct Term {
     pub meaning: String,
 }
 
-/// One part of an explanation, by `type`. Texts are plain: a client draws them as text, never as markup.
+/// One part of an explanation, by `type`. Texts are plain: a client draws them as text, never as markup. The one
+/// exception is a mock's `html`, which a client draws only in the sandbox of "Mocks" in protocol.md.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "camelCase")]
 #[ts(export, optional_fields)]
@@ -141,6 +154,14 @@ pub enum Part {
     Caution { text: String },
     /// Where the numbers or the claims come from.
     Source { text: String },
+    /// A static page that shows what a design would look like: an HTML document with its CSS inline and its images as
+    /// `data:` URIs. `fallback` says in words what it shows, for a reader that does not draw it, and is in the
+    /// request's plain text.
+    Mock {
+        title: String,
+        html: String,
+        fallback: String,
+    },
 }
 
 /// A row of a `delta` part. The values are display text (`±8.0%`, `$4`), since the unit differs by row.
@@ -317,10 +338,10 @@ impl Explanation {
     }
 
     /// The text that stands for the explanation where a reader knows no parts: the summary, then the three texts of the
-    /// background that are not empty, then the text of each `caution` part, then each term as `term: meaning`, one to a
-    /// line. It stops before the piece that would take it beyond `context_limit` characters, so the summary is always
-    /// there, and a caution comes before the terms but after the background: a background that fills the limit leaves
-    /// it out.
+    /// background that are not empty, then the text of each `caution` part, then the fallback of each `mock` part, then
+    /// each term as `term: meaning`, one to a line. It stops before the piece that would take it beyond `context_limit`
+    /// characters, so the summary is always there, and a caution comes before the terms but after the background: a
+    /// background that fills the limit leaves it out.
     pub fn plain_text(&self, context_limit: usize) -> String {
         let background = &self.background;
         let terms = background.terms.iter().flatten();
@@ -330,6 +351,10 @@ impl Explanation {
             .cloned()
             .chain(self.parts.iter().filter_map(|part| match part {
                 Part::Caution { text } => Some(text.clone()),
+                _ => None,
+            }))
+            .chain(self.parts.iter().filter_map(|part| match part {
+                Part::Mock { fallback, .. } => Some(fallback.clone()),
                 _ => None,
             }))
             .chain(terms.map(|term| format!("{}: {}", term.term, term.meaning)))
@@ -386,9 +411,68 @@ impl Explanation {
         }
         at_most("an explanation's parts", &self.parts, limits::PARTS)?;
         self.parts.iter().try_for_each(Part::check_limits)?;
-        let whole = crate::canonical::canonical_of(self)
+        self.check_mocks()?;
+        let whole = crate::canonical::canonical_of(&self.with_empty_pages())
             .map_err(|error| format!("an explanation does not encode: {error}"))?;
         within("an explanation", &whole, limits::WHOLE)
+    }
+
+    fn pages(&self) -> impl Iterator<Item = &String> {
+        self.parts.iter().filter_map(|part| match part {
+            Part::Mock { html, .. } => Some(html),
+            _ => None,
+        })
+    }
+
+    fn check_mocks(&self) -> Result<(), String> {
+        if self.pages().count() > limits::MOCKS {
+            return Err(format!(
+                "an explanation has more than {} mock parts",
+                limits::MOCKS
+            ));
+        }
+        Ok(())
+    }
+
+    /// The explanation with the page of each mock empty: what `WHOLE` counts.
+    fn with_empty_pages(&self) -> Self {
+        let parts = self
+            .parts
+            .iter()
+            .map(|part| match part {
+                Part::Mock {
+                    title, fallback, ..
+                } => Part::Mock {
+                    title: title.clone(),
+                    html: String::new(),
+                    fallback: fallback.clone(),
+                },
+                other => other.clone(),
+            })
+            .collect();
+        Self {
+            parts,
+            ..self.clone()
+        }
+    }
+
+    /// The bytes that the pages of its mocks take in canonical JSON, which a view counts against
+    /// `MOCKS_IN_VIEW_BYTES`.
+    pub fn mock_bytes(&self) -> usize {
+        self.pages()
+            .map(|html| crate::canonical::canonical_of(html).map_or(usize::MAX, |text| text.len()))
+            .fold(0, usize::saturating_add)
+    }
+
+    /// The explanation without its mock parts: their fallbacks stay in the request's `context`.
+    #[must_use]
+    pub fn without_mocks(self) -> Self {
+        let parts = self
+            .parts
+            .into_iter()
+            .filter(|part| !matches!(part, Part::Mock { .. }))
+            .collect();
+        Self { parts, ..self }
     }
 }
 
@@ -431,6 +515,11 @@ impl Part {
             }
             Part::Caution { text } => paragraph("a caution part", text, limits::CAUTION),
             Part::Source { text } => line("a source part", text, limits::SOURCE),
+            Part::Mock {
+                title,
+                html,
+                fallback,
+            } => check_mock(title, html, fallback),
         }
     }
 }
@@ -489,4 +578,19 @@ fn check_bars(
     unit.as_deref().map_or(Ok(()), |unit| {
         line("a bars part's unit", unit, limits::BARS_UNIT)
     })
+}
+
+/// A mock has a title, a page and a fallback, none of them empty. The page may hold newlines and tabs, as HTML does, and
+/// nothing else hidden; the node checks no more of it, since a client draws it only in its sandbox.
+fn check_mock(title: &str, html: &str, fallback: &str) -> Result<(), String> {
+    line("a mock part's title", title, limits::TITLE)?;
+    within("a mock part's html", html, limits::MOCK_HTML)?;
+    if hidden_in(html).iter().any(|c| !matches!(c, '\n' | '\t')) {
+        return Err("a mock part's html holds a control or hidden character".into());
+    }
+    paragraph("a mock part's fallback", fallback, limits::MOCK_FALLBACK)?;
+    if title.trim().is_empty() || html.trim().is_empty() || fallback.trim().is_empty() {
+        return Err("a mock part has an empty title, html or fallback".into());
+    }
+    Ok(())
 }
