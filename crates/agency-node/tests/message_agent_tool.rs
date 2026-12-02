@@ -239,6 +239,8 @@ async fn an_addressee_on_the_same_node_past_its_share_leaves_the_message_queued(
             to: "author".into(),
             is_refused: false,
             is_handed: true,
+            at: None,
+            text_sha256: None,
         })
         .collect();
     alice
@@ -296,6 +298,8 @@ async fn a_pass_tells_a_pair_whose_addressee_is_full_once() {
             to: "author".into(),
             is_refused: false,
             is_handed: true,
+            at: None,
+            text_sha256: None,
         })
         .collect();
     alice
@@ -388,6 +392,8 @@ async fn my_messages_lists_only_what_the_caller_took() {
         to: to.into(),
         is_refused,
         is_handed: !is_refused,
+        at: None,
+        text_sha256: None,
     };
     let records = [
         taken(61, "author", false),

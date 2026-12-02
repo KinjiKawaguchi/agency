@@ -14,11 +14,13 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
-# fresh_root: a copy of the workflow files, in $work/root.
+# fresh_root: a copy of the workflow files and of the snapshot's pull request script, in $work/root.
 fresh_root() {
   rm -rf "$work/root"
   mkdir -p "$work/root/.github/workflows"
-  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/android-play-internal.yml .github/workflows/resolve-ref.yml .github/workflows/ci.yml .github/workflows/desktop-release.yml "$work/root/.github/workflows/"
+  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/android-play-internal.yml .github/workflows/resolve-ref.yml .github/workflows/ci.yml .github/workflows/desktop-release.yml .github/workflows/release-snapshot.yml "$work/root/.github/workflows/"
+  mkdir -p "$work/root/scripts/release"
+  cp scripts/release/open-snapshot-pr.sh "$work/root/scripts/release/"
 }
 run() { status=0; output="$("$check_script" "$work/root" 2>&1)" || status=$?; }
 
@@ -187,7 +189,7 @@ broken "the build does not fetch the tags" desktop-release.yml 's|^          fet
 broken "the sign job has no timeout" desktop-release.yml '/^  sign:/,$ s|^    timeout-minutes: 15|    # none|' "'sign' job of desktop-release.yml has no timeout-minutes"
 broken "the Debian package is not started" desktop-release.yml 's|/release/smoke-linux.sh deb|/release/true deb|' "does not start the installed Debian package"
 broken "the AppImage is not started" desktop-release.yml 's|/release/smoke-linux.sh appimage|/release/true appimage|' "does not start the AppImage"
-broken "signing does not wait for the smoke test" desktop-release.yml 's|needs: \[resolve, build, smoke\]|needs: [resolve, build]|' "does not wait for the 'smoke' job"
+broken "signing does not wait for the smoke test" desktop-release.yml 's|needs: \[resolve, build, smoke, |needs: [resolve, build, |' "does not wait for the 'smoke' job"
 broken "the desktop checksums are not written" desktop-release.yml 's|scripts/release/checksums.sh|true|' "'sign' job of desktop-release.yml does not write the checksums"
 broken "the desktop checksums are not signed" desktop-release.yml 's|cosign sign-blob|true|' "'sign' job of desktop-release.yml does not sign SHA256SUMS"
 broken "the desktop bundle has another name" desktop-release.yml 's|SHA256SUMS.sigstore.json|SHA256SUMS.sig|' "does not name the signature bundle"
@@ -196,10 +198,112 @@ broken "the desktop call is not made" release-please.yml 's|uses: ./.github/work
 broken "the desktop call has no id-token" release-please.yml '/^  desktop-builds:/,$ s|id-token: write|id-token: none|' "'desktop-builds' job of release-please.yml does not give id-token: write"
 broken "a desktop file is attached to a release" desktop-release.yml 's|^      - name: Sign the checksums|      - run: gh release upload desktop-v0.1.0 dist/x.deb\n      - name: Sign the checksums|' "attaches a file to a GitHub Release"
 broken "a desktop file is published by an action" desktop-release.yml 's|^      - name: Sign the checksums|      - uses: softprops/action-gh-release@v1\n      - name: Sign the checksums|' "uses an action that publishes a GitHub Release"
-broken "signing follows a failed smoke test" desktop-release.yml 's|^    needs: \[resolve, build, smoke\]|    if: always()\n    needs: [resolve, build, smoke]|' "runs a job whatever happened before it"
+broken "signing follows a failed smoke test" desktop-release.yml 's|^    needs: \[resolve, build, smoke, |    if: always()\n    needs: [resolve, build, smoke, |' "runs a job whatever happened before it"
 broken "a failed step does not fail the smoke job" desktop-release.yml 's|^      - name: Start the AppImage|      - continue-on-error: true\n        name: Start the AppImage|' "lets a step fail without failing the job"
+# The Windows installer.
+# shellcheck disable=SC2016  # ${{ }} is the text of the workflow
+for pair in build-windows:sign-windows sign-windows:smoke-windows smoke-windows:sign; do
+  job="${pair%%:*}"
+  next="${pair##*:}"
+  broken "the desktop $job job checks out another commit" desktop-release.yml "/^  $job:/,/^  $next:/ s|ref: \${{ needs.resolve.outputs.sha }}|ref: \${{ github.sha }}|" "'$job' job of desktop-release.yml does not check out the commit that resolve-ref.yml named"
+  broken "the desktop $job checkout keeps the token" desktop-release.yml "/^  $job:/,/^  $next:/ s|persist-credentials: false|persist-credentials: true|" "'desktop $job' job does not set persist-credentials: false"
+done
+broken "the Windows build does not wait for the crate check" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|needs: \[resolve, crate\]|needs: resolve|' "'build-windows' job of desktop-release.yml does not build only when the app crate is there"
+broken "the Windows build runs on Linux" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|runs-on: windows-2022|runs-on: ubuntu-24.04|' "'build-windows' job of desktop-release.yml does not run on a hosted Windows runner"
+broken "the Windows app is not built locked" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|cargo build --release --locked|cargo build --release|' "'build-windows' job of desktop-release.yml does not build the app with cargo build --release --locked"
+broken "the installer is not made" desktop-release.yml 's|desktop/release/windows/package-installer.sh|true|' "does not make the installer"
+broken "a release's installer is not made as a release" desktop-release.yml "/^  build-windows:/,/^  sign-windows:/ s|inputs.tag != '' \&\& '--release'|''|" "'build-windows' job of desktop-release.yml does not pass --release"
+broken "the Windows build does not fetch the tags" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|^          fetch-tags: true|          fetch-depth: 1|' "'build-windows' job of desktop-release.yml does not fetch the tags"
+broken "the Windows build runs its steps under another shell" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|shell: bash|shell: pwsh|' "'build-windows' job of desktop-release.yml does not name bash as its shell"
+broken "the Windows signing does not wait for the build" desktop-release.yml 's|needs: \[resolve, build-windows\]|needs: resolve|' "'sign-windows' job of desktop-release.yml does not wait for the 'build-windows' job"
+broken "the Windows signing has no timeout" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^    timeout-minutes: 330|    # none|' "'sign-windows' job of desktop-release.yml has no timeout-minutes"
+broken "every run names the signing Environment" desktop-release.yml "s#environment: \${{ inputs.tag != '' \&\& 'windows-signing' || 'windows-unsigned' }}#environment: windows-signing#" "does not take its Environment from the run"
+broken "a run of no tag can name the signing Environment" desktop-release.yml "s#environment: \${{ inputs.tag != '' \&\& 'windows-signing' || 'windows-unsigned' }}#environment: \${{ inputs.tag == '' \&\& 'windows-signing' || 'windows-unsigned' }}#" "does not take its Environment from the run"
+broken "every run reads the signing setting" desktop-release.yml "s#inputs.tag != '' \&\& vars.DESKTOP_WINDOWS_SIGNING || 'off'#vars.DESKTOP_WINDOWS_SIGNING#" "reads the signing setting in a run that is not of a tag"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the mode is not decided by the setup script" desktop-release.yml 's|run: desktop/release/signing-setup.sh >> "$GITHUB_OUTPUT"|run: echo mode=signpath >> "$GITHUB_OUTPUT"|' "does not decide whether to sign with desktop/release/signing-setup.sh"
+broken "the signing request is sent in every mode" desktop-release.yml "/^      - name: Sign the installer/,/uses: signpath/ s|if: steps.mode.outputs.mode == 'signpath'|if: always()|" "runs 1 steps only in the mode signpath"
+broken "the upload for signing is made in every mode" desktop-release.yml "/^      - name: Upload what SignPath signs/,/id: upload/ s|if: steps.mode.outputs.mode == 'signpath'|if: true|" "runs 1 steps only in the mode signpath"
+broken "the signing request waits only ten minutes" desktop-release.yml 's|wait-for-completion-timeout-in-seconds: 18000|wait-for-completion-timeout-in-seconds: 600|' "does not wait for the signing request as long as an approval can take"
+broken "the signing runs on Windows" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|runs-on: ubuntu-24.04|runs-on: windows-2022|' "'sign-windows' job of desktop-release.yml does not run on a GitHub-hosted Linux runner"
+broken "the signing action is not pinned by its commit" desktop-release.yml 's|signing-request@[0-9a-f]\{40\}|signing-request@v3|' "pins 0 of them by the full commit"
+broken "the signing action is pinned by a short commit" desktop-release.yml 's|signing-request@[0-9a-f]\{7\}[0-9a-f]*|signing-request@a2c5b60|' "pins 0 of them by the full commit"
+broken "a second SignPath action is used" desktop-release.yml 's|^      - name: Pass the installer on|      - uses: signpath/other-action@0000000000000000000000000000000000000000\n      - name: Pass the installer on|' "uses 2 SignPath actions"
+broken "the signing job has an id-token" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: read\n      id-token: write|' "'sign-windows' job of desktop-release.yml has id-token"
+broken "a job runs on a self-hosted runner" desktop-release.yml '/^  smoke-windows:/,/^  sign:/ s|runs-on: windows-2022|runs-on: [self-hosted, windows]|' "runs a job on a self-hosted runner"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the Windows build holds a SignPath setting" desktop-release.yml '/^  build-windows:/,/^  sign-windows:/ s|^    timeout-minutes: 60|    timeout-minutes: 60\n    env:\n      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}|' "'build-windows' job of desktop-release.yml names a SIGNPATH_ setting"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the Windows smoke job holds a SignPath setting" desktop-release.yml '/^  smoke-windows:/,/^  sign:/ s|^    timeout-minutes: 30|    timeout-minutes: 30\n    env:\n      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}|' "'smoke-windows' job of desktop-release.yml names a SIGNPATH_ setting"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the Linux sign job holds a SignPath setting" desktop-release.yml '/^  sign:/,$ s|^    timeout-minutes: 15|    timeout-minutes: 15\n    env:\n      SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}|' "'sign' job of desktop-release.yml names a SIGNPATH_ setting"
+broken "the Windows smoke does not wait for the signing" desktop-release.yml 's|needs: \[resolve, sign-windows\]|needs: resolve|' "'smoke-windows' job of desktop-release.yml does not wait for the 'sign-windows' job"
+broken "the Windows smoke runs on Linux" desktop-release.yml '/^  smoke-windows:/,/^  sign:/ s|runs-on: windows-2022|runs-on: ubuntu-24.04|' "'smoke-windows' job of desktop-release.yml does not run on a hosted Windows runner"
+broken "the Windows smoke starts the installer that was built" desktop-release.yml '/^  smoke-windows:/,/^  sign:/ s|name: candidate-windows|name: unverified-windows|' "does not start the installer that was passed on"
+broken "the installer is not started" desktop-release.yml 's|desktop/release/windows/smoke-windows.sh|true|' "does not install and start the installer"
+broken "a signed installer's signature is not checked" desktop-release.yml "/^      - name: Check the signature/,/run:/ s|if: needs.sign-windows.outputs.mode == 'signpath'|if: false|" "does not check a signed installer's signature"
+broken "the signature may be anyone's" desktop-release.yml "s|--signer 'SignPath Foundation'|--signer 'Someone'|" "does not require the signature to be SignPath Foundation's"
+broken "the release signs the installer that was built" desktop-release.yml '/^  sign:/,$ s|name: candidate-windows|name: unverified-windows|' "'sign' job of desktop-release.yml does not take the installer that was started"
+broken "the signing of the checksums does not wait for the Windows smoke test" desktop-release.yml 's|needs: \[resolve, build, smoke, build-windows, sign-windows, smoke-windows\]|needs: [resolve, build, smoke, build-windows, sign-windows]|' "'sign' job of desktop-release.yml does not wait for the 'smoke' job"
+broken "the signing of the checksums does not wait for the installer's signing" desktop-release.yml 's|needs: \[resolve, build, smoke, build-windows, sign-windows, smoke-windows\]|needs: [resolve, build, smoke]|' "'sign' job of desktop-release.yml does not wait for the 'smoke' job"
+broken "the signing job writes to the repository" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: write|' "'sign-windows' job of desktop-release.yml has permissions other than exactly 'contents: read'"
+broken "the signing job also writes to pull requests" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: read\n      pull-requests: write|' "found: contents: read;pull-requests: write"
+broken "the signing job can write actions" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: read\n      actions: write|' "found: contents: read;actions: write"
+broken "the signing job has a scope after a blank line" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: read\n\n      statuses: write|' "found: contents: read;statuses: write"
+broken "the signing job has a scope after a comment" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: read\n      # more\n      statuses: write|' "found: contents: read;statuses: write"
+broken "the signing job has no permissions of its own" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ {/^    permissions:/d;/^      contents: read/d}' "has permissions other than exactly 'contents: read'"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the signing job passes on the unsigned installer" desktop-release.yml 's|if \[ "\$MODE" = signpath \]; then from=signed; else from=unsigned; fi|from=unsigned|' "does not take the signed file from SignPath's output"
+broken "the product name of the signed installer is not checked" desktop-release.yml 's| --product-name Agency||' "does not check the product name of the signed installer"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the product version of the signed installer is not checked" desktop-release.yml 's| --product-version "$version"||' "does not check the product version of the signed installer"
+fresh_root; sed -i 's|^  sign-windows:|  # id-token: write is not wanted here, nor self-hosted, nor SIGNPATH_ANYTHING\n  sign-windows:|;s|^      - name: Pass the installer on|      # runs-on: self-hosted would be refused; id-token: write too\n      - name: Pass the installer on|' "$work/root/.github/workflows/desktop-release.yml"; run
+[ "$status" -eq 0 ] || fail "comments that name id-token, self-hosted and a SIGNPATH_ setting fail the check: $output"
 fresh_root; sed -i 's|^      - name: Sign the checksums|      # gh release upload would attach it\n      - name: Sign the checksums|' "$work/root/.github/workflows/desktop-release.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that names gh release in the desktop workflow fails the check: $output"
+
+# The snapshot of a release is kept by a pull request that the release flow opens with fix-main.
+broken "the release flow does not call the snapshot workflow" release-please.yml 's|uses: ./.github/workflows/release-snapshot.yml|uses: ./.github/workflows/other.yml|' "'snapshot' job of release-please.yml does not call release-snapshot.yml"
+broken "the snapshot call has no contents: write" release-please.yml '/^  snapshot:/,/^  # The Android build/ s|contents: write|contents: read|' "does not give contents: write to the workflow it calls"
+broken "the snapshot call has no pull-requests: write" release-please.yml '/^  snapshot:/,/^  # The Android build/ s|pull-requests: write|pull-requests: read|' "does not give pull-requests: write to the workflow it calls"
+broken "the snapshot call has no actions: write" release-please.yml '/^  snapshot:/,/^  # The Android build/ s|actions: write|actions: read|' "does not give actions: write to the workflow it calls"
+broken "the checks job has no actions: write" release-snapshot.yml 's|      actions: write|      actions: read|' "'checks' job of release-snapshot.yml has no actions: write"
+broken "the snapshot job has an actions scope" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: write\n      actions: write|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the snapshot job starts a workflow" release-snapshot.yml 's|run: scripts/release/open-snapshot-pr.sh "$TAG"|run: gh workflow run ci.yml --ref main|' "starts a workflow (gh workflow run)"
+broken "the checks job has a contents scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      contents: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
+broken "the checks job has a pull-requests scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      pull-requests: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
+broken "the checks job checks out the repository" release-snapshot.yml '/^  checks:/,$ s|    steps:|    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1|' "checks out the repository"
+broken "the checks job does not wait for the snapshot" release-snapshot.yml '/^  checks:/,$ s|    needs: snapshot|    needs: resolve|' "'checks' job of release-snapshot.yml does not wait for the 'snapshot' job"
+broken "the checks job does not run ci.yml" release-snapshot.yml 's|gh workflow run ci.yml --ref|gh workflow list --ref|' "does not run ci.yml on the branch"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the snapshot job does not pass the branch on" release-snapshot.yml 's|      branch: ${{ steps.pull-request.outputs.branch }}|      branch: ""|' "does not pass the branch on"
+broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
+broken "the snapshot workflow does not resolve the commit" release-snapshot.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of release-snapshot.yml does not call resolve-ref.yml"
+broken "the snapshot is not made" release-snapshot.yml 's|scripts/release/snapshot-data.sh|true|' "does not keep the data of the release"
+broken "the pull request is not opened" release-snapshot.yml 's|scripts/release/open-snapshot-pr.sh|true|' "does not open the pull request"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the snapshot job runs from any branch" release-snapshot.yml "/^  snapshot:/,/^    steps:/ s|if: github.ref == 'refs/heads/main'|if: github.ref != ''|" "does not run only on main"
+broken "the snapshot job does not wait for resolve" release-snapshot.yml 's|^    needs: resolve|    needs: []|' "'snapshot' job of release-snapshot.yml does not wait for the 'resolve' job"
+broken "the snapshot checkout keeps the token" release-snapshot.yml 's|persist-credentials: false|persist-credentials: true|' "'snapshot' job does not set persist-credentials: false"
+broken "the snapshot workflow listens to merge_group" release-snapshot.yml 's|^  workflow_dispatch:|  merge_group:\n  workflow_dispatch:|' "release-snapshot.yml listens to merge_group"
+fresh_root; sed -i 's|^# This workflow writes a branch, so it must not listen to merge_group\.|# This workflow writes a branch, so it must not listen to merge_group (a comment).|' "$work/root/.github/workflows/release-snapshot.yml"; run
+[ "$status" -eq 0 ] || fail "a comment that names merge_group fails the check: $output"
+drop_the_output="s|echo \"branch=\$branch\" >> \"\$GITHUB_OUTPUT\"|true|"
+fresh_root; sed -i "$drop_the_output" "$work/root/scripts/release/open-snapshot-pr.sh"; run
+case "$output" in *"does not say the branch to the next job"*) ;; *) fail "a script that does not say the branch passes the check: $output" ;; esac
+fresh_root; sed -i 's|--label fix-main|--label other|' "$work/root/scripts/release/open-snapshot-pr.sh"; run
+[ "$status" -eq 1 ] || fail "a pull request without fix-main passes the check: $status $output"
+case "$output" in *"does not open the pull request with the label fix-main"*) ;; *) fail "the output does not name the missing label: $output" ;; esac
+# The two jobs hold exactly their scopes, whatever else a mapping can hold: a scope after a blank line, and one that is not about writing, still count.
+broken "a blank line hides a scope after it in the snapshot job" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: write\n\n      issues: write|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
+broken "the snapshot job can write statuses" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      contents: write|      contents: write\n      statuses: write|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
+broken "the snapshot job lacks pull-requests: write" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: read|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
+broken "a blank line hides a scope after it in the checks job" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n\n      statuses: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
+broken "the checks job can write packages" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      packages: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
+broken "the guard counts every run of ci.yml, held ones included" release-snapshot.yml 's| --event workflow_dispatch||' "does not count only the runs made by workflow_dispatch"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the dispatch names a bare branch" release-snapshot.yml 's|--ref "refs/heads/$BRANCH"|--ref "$BRANCH"|' "by its full ref"
 
 fresh_root; rm "$work/root/.github/workflows/release.yml"; run
 [ "$status" -eq 2 ] || fail "a repository with no release workflow gave $status, not 2"

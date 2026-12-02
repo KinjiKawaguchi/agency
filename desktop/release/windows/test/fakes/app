@@ -1,0 +1,6 @@
+#!/bin/bash
+# A stand-in for agency-desktop.exe: --smoke exits with FAKE_SMOKE_STATUS (0 when not set), or hangs for FAKE_SMOKE_HANGS.
+[ "${1:-}" = --smoke ] || exit 64
+echo "stand-in app: smoke"
+[ -z "${FAKE_SMOKE_HANGS:-}" ] || exec sleep 1000
+exit "${FAKE_SMOKE_STATUS:-0}"

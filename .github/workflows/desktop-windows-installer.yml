@@ -1,0 +1,70 @@
+name: desktop-windows-installer
+
+# The Windows installer of the desktop app, built and run on a hosted Windows runner with a stand-in for the app: the
+# real Inno Setup compiles desktop/release/windows/agency-desktop.iss, the installer it makes is run silently for the
+# current user, the stand-in is started from the install, the installer is run again over it, and the app is uninstalled.
+# What the packaging scripts' own tests cannot say (they run on stand-ins for the compiler and the installer) is said
+# here: that the compiler accepts the script, that the installer installs where it is told to, and that an upgrade and
+# an uninstall work. The release workflow (desktop-release.yml) runs the same two scripts on the real app.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/desktop-windows-installer.yml
+      - desktop/release/windows/**
+      - desktop/release/common.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+      # The installer carries the app's icon (desktop/packaging/agency-desktop.ico). Until the app has one, a stand-in of one
+      # pixel (an ICO file with a single 32-bit image) is made, and a run of the check with the app's own icon uses that.
+      - name: Make a stand-in icon when the app has none
+        run: |
+          [ -f desktop/packaging/agency-desktop.ico ] || {
+            mkdir -p desktop/packaging
+            printf '\x00\x00\x01\x00\x01\x00\x01\x01\x00\x00\x01\x00\x20\x00\x30\x00\x00\x00\x16\x00\x00\x00' > desktop/packaging/agency-desktop.ico
+            printf '\x28\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x01\x00\x20\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00' >> desktop/packaging/agency-desktop.ico
+            printf '\xff\x00\x00\xff\x00\x00\x00\x00' >> desktop/packaging/agency-desktop.ico
+          }
+          [ "$(wc -c < desktop/packaging/agency-desktop.ico)" -gt 0 ]
+      # Git Bash reads a path with / in it, and RUNNER_TEMP has the backslashes of Windows.
+      - name: Build the stand-in app
+        run: |
+          temp="$(cygpath -u "$RUNNER_TEMP")"
+          rustc -O --target x86_64-pc-windows-msvc -o "$temp/agency-desktop.exe" desktop/release/windows/test/standin-app.rs
+      - name: Build the installer
+        run: |
+          temp="$(cygpath -u "$RUNNER_TEMP")"
+          desktop/release/windows/package-installer.sh "$temp/agency-desktop.exe" "$temp/dist"
+      - name: Install, start, upgrade and uninstall
+        run: |
+          temp="$(cygpath -u "$RUNNER_TEMP")"
+          desktop/release/windows/smoke-windows.sh "$temp"/dist/agency-desktop-*-x64-setup.exe
+      # What the script's own tests (on a stand-in for PowerShell) cannot say: that the real PowerShell gives the name of a
+      # certificate one attribute to a line and says whether a signature is time-stamped. pwsh.exe is signed by Microsoft.
+      - name: Check a signature check on a file Microsoft signed
+        run: |
+          pwsh="$(command -v pwsh)"
+          check=desktop/release/windows/verify-signature.sh
+          "$check" "$pwsh" --signer 'Microsoft Corporation' --issuer 'Microsoft Corporation' --product-name PowerShell
+          if "$check" "$pwsh" --signer 'Microsoft'; then echo "a part of the organization's name passed" >&2; exit 1; fi
+          if "$check" "$pwsh" --product-name Agency; then echo "another product name passed" >&2; exit 1; fi

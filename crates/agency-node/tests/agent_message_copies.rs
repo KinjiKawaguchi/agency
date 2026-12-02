@@ -150,6 +150,8 @@ async fn a_message_its_addressee_has_not_taken_is_only_in_the_senders_copy() {
             to: "author".into(),
             is_refused: false,
             is_handed: true,
+            at: None,
+            text_sha256: None,
         })
         .collect();
     alice

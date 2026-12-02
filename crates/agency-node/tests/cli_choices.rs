@@ -342,7 +342,9 @@ fn status_names_a_team_whose_talk_setting_turned_its_messages_off() {
     );
     let said = text(&output.stdout);
     assert!(
-        said.contains("Messages to its agents are off: teams acme/app talk.custody lists file"),
+        said.contains(
+            "The owner's messages to its agents are off: teams acme/app talk.custody lists file"
+        ),
         "{said}"
     );
 }
