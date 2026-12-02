@@ -127,9 +127,7 @@ const unitsRoute = createRoute({
   path: '/units/{-$unit}',
   validateSearch: unitsSearch,
   component: function UnitsRoute() {
-    const { org, tab } = unitsRoute.useSearch()
-    const { unit } = unitsRoute.useParams()
-    return <UnitsPage org={org} unit={unit} tab={tab} />
+    return <UnitsPage {...unitsRoute.useSearch()} unit={unitsRoute.useParams().unit} />
   },
 })
 const costsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/costs', component: CostsPage })
