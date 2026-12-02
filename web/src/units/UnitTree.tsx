@@ -2,14 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import type { OrgChart } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { useFolding } from '../orgchart/foldState'
-import { PAGE, firstVisible, rowsOf, shiftOf, stackOf, treeOf } from './unitModel'
+import { INDENT, PAGE, firstVisible, rowsOf, shiftOf, stackOf, treeOf, type UnitTree as Tree } from './unitModel'
 import './units.css'
 import '../i18n/areas/orgUnits'
 
-/** How far each level steps to the right, in pixels; the same as `--ind` of units.css. */
-const INDENT = 16
 /** From this level on, a row says its level, since the steps no longer say it (the tree slides left as it is read). */
 const SAYS_LEVEL_FROM = 4
+
+/** A line of the stack: the 12px of units.css at its line height of 1.6, and the room under the last line. */
+const STACK_LINE = 19.2
+const STACK_BOTTOM = 5
+
+/** How tall the stack is when the row of `unit` is the first below it: a line for each ancestor shown and one for those that are hidden. */
+function stackHeight(tree: Tree, unit: string, isParent: boolean): number {
+  const { shown, hiddenUpTo } = stackOf(tree.pathOf(unit).slice(0, isParent ? undefined : -1))
+  const lines = shown.length + (hiddenUpTo === undefined ? 0 : 1)
+  return lines === 0 ? 0 : lines * STACK_LINE + STACK_BOTTOM
+}
 
 interface Props {
   org: string
@@ -35,21 +44,29 @@ export function UnitTree({ org, chart, selected, onSelect }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
   const stackBox = useRef<HTMLDivElement>(null)
-  // The unit whose ancestors are stacked on top: the one at the top of the list.
-  const [reading, setReading] = useState<string | undefined>(undefined)
+  // The row at the top of the list: its unit, and whether the unit is the row's own way (a "show more" row stands in its parent, whose way includes it).
+  const [reading, setReading] = useState<{ unit: string; isParent: boolean } | undefined>(undefined)
 
   const update = useCallback(() => {
     const view = scroller.current
     const slider = canvas.current
     if (view === null || slider === null) return
-    const edge = view.getBoundingClientRect().top + (stackBox.current?.offsetHeight ?? 0) + 2
+    const top = view.getBoundingClientRect().top
     const nodes = Array.from(slider.querySelectorAll<HTMLElement>('[data-row]'))
-    const index = firstVisible(nodes.map((node) => node.getBoundingClientRect().bottom), edge)
+    const stackHeightOf = (node: HTMLElement): number => stackHeight(tree, node.dataset.unit ?? '', node.dataset.more !== undefined)
+    const index = firstVisible(
+      nodes.length,
+      (at) => (nodes[at] as HTMLElement).getBoundingClientRect().bottom - top,
+      (at) => stackHeightOf(nodes[at] as HTMLElement) + 2,
+    )
     const first = index === undefined ? undefined : nodes[index]
     if (first === undefined) return
     slider.style.setProperty('--shift', `${shiftOf(Number(first.dataset.depth), INDENT)}px`)
-    setReading(first.dataset.unit)
-  }, [])
+    view.style.setProperty('--stack', `${stackBox.current?.offsetHeight ?? 0}px`)
+    const unit = first.dataset.unit ?? ''
+    const isParent = first.dataset.more !== undefined
+    setReading((now) => (now?.unit === unit && now.isParent === isParent ? now : { unit, isParent }))
+  }, [tree])
 
   useEffect(() => {
     const view = scroller.current
@@ -70,11 +87,18 @@ export function UnitTree({ org, chart, selected, onSelect }: Props) {
     }
   }, [update, rows])
 
-  const { hidden, shown, hiddenUpTo } = stackOf(reading === undefined ? [] : tree.pathOf(reading).slice(0, -1))
-  const scrollTo = (id: string): void => canvas.current?.querySelector(`[data-unit="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'start' })
+  const { hidden, shown, hiddenUpTo } = stackOf(reading === undefined ? [] : tree.pathOf(reading.unit).slice(0, reading.isParent ? undefined : -1))
+  // The target lands just below the stack it will have, which is of its own ancestors, not the one being shown now.
+  const scrollTo = (id: string): void => {
+    const view = scroller.current
+    const target = canvas.current?.querySelector<HTMLElement>(`[data-unit="${CSS.escape(id)}"]`)
+    if (view === null || target === null || target === undefined) return
+    view.scrollTop += target.getBoundingClientRect().top - view.getBoundingClientRect().top - stackHeight(tree, id, false)
+  }
   return (
-    <div className="unit-tree" ref={scroller}>
-      <div className="unit-stack" ref={stackBox} aria-label={text.above}>
+    <div className="unit-tree" ref={scroller} style={{ '--ind': `${INDENT}px` } as CSSProperties}>
+      <div className="unit-stack-slot">
+      <div className="unit-stack" ref={stackBox} role="group" aria-label={text.above}>
         {hiddenUpTo === undefined ? null : (
           <button type="button" className="unit-anc more" onClick={() => scrollTo(hiddenUpTo.id)}>
             {text.moreAbove(hidden)}
@@ -87,12 +111,13 @@ export function UnitTree({ org, chart, selected, onSelect }: Props) {
           </button>
         ))}
       </div>
+      </div>
       <div className="unit-canvas" ref={canvas} role="group" aria-label={text.treeLabel}>
         {rows.map((row) => {
           const style = { '--d': row.depth } as CSSProperties
           if (row.kind === 'more') {
             return (
-              <div key={`more-${row.parent}`} className="unit-row" style={style} data-row="" data-depth={row.depth} data-unit={row.parent}>
+              <div key={`more-${row.parent}`} className="unit-row" style={style} data-row="" data-more="" data-depth={row.depth} data-unit={row.parent}>
                 <span className="unit-fold" />
                 <button type="button" className="btn quiet" onClick={() => setLimits((now) => ({ ...now, [row.parent]: (now[row.parent] ?? PAGE) + PAGE }))}>
                   {text.showMore(Math.min(PAGE, row.rest), row.rest)}

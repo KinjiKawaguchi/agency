@@ -73,12 +73,19 @@ describe('where the tree slides and what stays on top', () => {
     expect(stackOf([])).toMatchObject({ hidden: 0, shown: [] })
   })
 
-  it('finds the first row below the edge', () => {
+  it('finds the first row that is clear of its own stack', () => {
     const bottoms = [30, 60, 90, 120]
-    expect(firstVisible(bottoms, 0)).toBe(0)
-    expect(firstVisible(bottoms, 30)).toBe(1)
-    expect(firstVisible(bottoms, 89)).toBe(2)
-    expect(firstVisible(bottoms, 120)).toBeUndefined()
-    expect(firstVisible([], 0)).toBeUndefined()
+    const first = (edge: number | ((index: number) => number), rows = bottoms) => firstVisible(rows.length, (index) => rows[index] as number, typeof edge === 'number' ? () => edge : edge)
+    expect(first(0)).toBe(0)
+    expect(first(30)).toBe(1)
+    expect(first(89)).toBe(2)
+    expect(first(120)).toBeUndefined()
+    expect(first(0, [])).toBeUndefined()
+    // A row with a tall stack of its own can be hidden under it while the one after it, with a short one, is not.
+    expect(first((index) => (index === 1 ? 70 : 2))).toBe(0)
+    expect(first((index) => (index === 0 ? 40 : index === 1 ? 70 : 2))).toBe(2)
+    const asked: number[] = []
+    firstVisible(1000, (index) => (asked.push(index), index * 30 + 30), () => 15000)
+    expect(asked.length).toBeLessThan(1000)
   })
 })

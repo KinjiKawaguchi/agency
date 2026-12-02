@@ -22,6 +22,20 @@ const tree = () => screen.getByRole('group', { name: 'Tree of units' })
 
 afterEach(() => vi.restoreAllMocks())
 
+/** No layout in jsdom: each row is 44px tall, in order, and the list is scrolled so that the row at `index` ends `below` pixels under the top. */
+async function scrolledTo(index: number, below = 90): Promise<void> {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const at = Array.from(document.querySelectorAll('[data-row]')).indexOf(this)
+    const bottom = at < 0 ? 0 : (at - index) * 44 + below
+    const top = at < 0 ? 0 : bottom - 44
+    return { top, bottom, left: 0, right: 0, width: 0, height: 44, x: 0, y: top, toJSON: () => ({}) }
+  })
+  await act(async () => {
+    screen.getByRole('group', { name: 'Tree of units' }).parentElement?.dispatchEvent(new Event('scroll'))
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+  })
+}
+
 describe('the tree of units', () => {
   const chart = chartOf(unit('a'), unit('b', 'a'), unit('c', 'a'), unit('d', 'b'), unit('e'))
 
@@ -70,22 +84,24 @@ describe('the tree of units', () => {
   it('slides the tree left and stacks the ancestors of the row being read, when the list is scrolled into a deep branch', async () => {
     const deep = chartOf(unit('u0'), ...Array.from({ length: 6 }, (_, index) => unit(`u${index + 1}`, `u${index}`)))
     show(deep)
-    // No layout in jsdom: each row is 30px tall, in order, and the list is scrolled so that u5 is the first row below the top.
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const rows = Array.from(document.querySelectorAll('[data-row]'))
-      const index = rows.indexOf(this)
-      const bottom = index < 0 ? 0 : (index - 5) * 30 + 20
-      const top = index < 0 ? 0 : bottom - 30
-      return { top, bottom, left: 0, right: 0, width: 0, height: 30, x: 0, y: top, toJSON: () => ({}) }
-    })
-    await act(async () => {
-      screen.getByRole('group', { name: 'Tree of units' }).parentElement?.dispatchEvent(new Event('scroll'))
-      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
-    })
+    await scrolledTo(5)
     await waitFor(() => expect(tree().style.getPropertyValue('--shift')).toBe('64px'))
     const above = screen.getByLabelText('Units above')
     // u5 is at level 5: its ancestors are u0 to u4; three stay on top and the two above them are counted.
     expect(within(above).getByRole('button', { name: '… 2 more levels up' })).toBeInTheDocument()
     expect(within(above).getAllByRole('button').map((button) => button.textContent)).toEqual(['… 2 more levels up', 'Unit u2', '└ Unit u3', '└ Unit u4'])
+  })
+
+  it('stacks the whole way down to a unit when its "show more" row is the first one, as it does for any child of it', async () => {
+    const many = chartOf(unit('top'), unit('mid', 'top'), ...Array.from({ length: 25 }, (_, index) => unit(`k${index}`, 'mid')))
+    show(many)
+    // top, mid, k0 to k19, then the row that asks for more; the row before it is still under the stack of its own two lines.
+    await scrolledTo(22, 84)
+    await waitFor(() => expect(within(screen.getByLabelText('Units above')).getAllByRole('button').map((button) => button.textContent)).toEqual(['Unit top', '└ Unit mid']))
+  })
+
+  it('offers only the units that are left, when fewer than a page are', async () => {
+    show(chartOf(unit('top'), ...Array.from({ length: 25 }, (_, index) => unit(`k${index}`, 'top'))))
+    expect(screen.getByRole('button', { name: 'Show 5 more (5 left)' })).toBeInTheDocument()
   })
 })

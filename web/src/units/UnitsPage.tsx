@@ -5,6 +5,7 @@ import { meQuery, orgChartQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Region } from '../shared/Region'
 import { Loading, Skeleton } from '../shared/Skeleton'
+import { INDENT } from './unitModel'
 import { UnitTree } from './UnitTree'
 import './units.css'
 import '../i18n/areas/orgUnits'
@@ -25,7 +26,7 @@ function UnitsSkeleton() {
         <Skeleton kind="short" />
       </p>
       {[0, 1, 2, 1, 2].map((depth, index) => (
-        <div key={index} style={{ paddingLeft: 8 + depth * 16, padding: '10px 0 10px ' + String(8 + depth * 16) + 'px' }}>
+        <div key={index} style={{ padding: `10px 0 10px ${8 + depth * INDENT}px` }}>
           <Skeleton kind="short" />
         </div>
       ))}

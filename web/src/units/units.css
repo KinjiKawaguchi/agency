@@ -4,8 +4,8 @@
 
 /* The tree scrolls inside its own frame, so that the units stacked on top stay on top. */
 .unit-tree {
-  --ind: 16px;
   --cap: 112px;
+  --stack: 0px;
   position: relative;
   min-width: 0;
   max-height: min(78vh, 900px);
@@ -13,12 +13,15 @@
   overflow-x: hidden;
   overscroll-behavior: contain;
   border-top: 1px solid var(--border);
+  /* A row scrolled or focused to the top edge comes to rest below the stack that is on top, not behind it. */
+  scroll-padding-top: var(--stack);
 }
 
+/* The stack lies over the rows without taking room from them: a slot of no height that sticks to the top, so that its coming and going moves nothing. */
+.unit-stack-slot { position: sticky; top: 0; z-index: 2; height: 0; }
 .unit-stack {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  position: absolute;
+  inset: 0 0 auto 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -30,6 +33,7 @@
 
 .unit-anc {
   border: none;
+  padding: 0;
   background: none;
   text-align: left;
   font: inherit;
@@ -46,7 +50,8 @@
 /* The canvas slides left as deeper rows are read; a row steps right by its depth, but never farther than the slide plus a cap, so a deep row stays on screen. */
 .unit-canvas { --shift: 0px; transform: translateX(calc(-1 * var(--shift))); transition: transform 0.22s ease-out; }
 .unit-row {
-  --x: min(calc(var(--d) * var(--ind)), calc(var(--shift) + var(--cap)));
+  /* Never left of the slide: a row shallower than the one being read sits at the left edge, not past it. */
+  --x: max(var(--shift), min(calc(var(--d) * var(--ind)), calc(var(--shift) + var(--cap))));
   display: flex;
   align-items: center;
   gap: 2px;

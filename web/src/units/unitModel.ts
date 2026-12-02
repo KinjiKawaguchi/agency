@@ -78,15 +78,23 @@ export function stackOf(path: readonly ChartUnit[]): { hidden: number; shown: re
   return { hidden, shown: path.slice(hidden), hiddenUpTo: hidden > 0 ? path[hidden - 1] : undefined }
 }
 
-/** The first row that has not scrolled out above `edge` (the bottom of the stack): its index, or none when every row has. */
-export function firstVisible(bottoms: readonly number[], edge: number): number | undefined {
-  // The rows are in order down the page, so their bottoms rise; a binary search finds the first below the edge.
+/**
+ * The first of `count` rows that has not scrolled out under the stack, which is of its own ancestors and so as tall as `stackOf(index)` says: its index, or
+ * none when every row has. `bottomOf` is asked only for the rows that are probed, since measuring a row costs a layout.
+ */
+export function firstVisible(count: number, bottomOf: (index: number) => number, edgeOf: (index: number) => number): number | undefined {
+  // The rows are in order down the page, so their bottoms rise: a binary search finds the first with any room below the top...
   let low = 0
-  let high = bottoms.length
+  let high = count
   while (low < high) {
     const middle = (low + high) >> 1
-    if ((bottoms[middle] ?? Number.POSITIVE_INFINITY) > edge) high = middle
+    if (bottomOf(middle) > 0) high = middle
     else low = middle + 1
   }
-  return low < bottoms.length ? low : undefined
+  // ...and from there the first that is clear of its own stack, which is within a few rows, since a stack is a few lines tall.
+  for (let index = low; index < count; index += 1) if (bottomOf(index) > edgeOf(index)) return index
+  return undefined
 }
+
+/** How far each level steps to the right, in pixels. */
+export const INDENT = 16
