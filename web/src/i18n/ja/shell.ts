@@ -31,8 +31,6 @@ export const nav: Messages['nav'] = {
   live: 'ライブ',
   outcomes: 'KPI',
   settings: '設定',
-  members: '組織のメンバー',
-  history: '組織の変更履歴',
   tickets: 'タスク',
   talk: '会話',
 }
