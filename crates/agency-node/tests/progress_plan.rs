@@ -127,6 +127,10 @@ async fn a_team_whose_effort_or_usage_is_not_known_is_left_out_of_the_numbers_an
         team.week_spend_usd.is_none() && team.budget_state.is_none(),
         "{team:?}"
     );
+    assert!(
+        team.cost_usd.is_none(),
+        "a team whose usage is not known has no cost, not a cost of 0: {team:?}"
+    );
     assert!(answer.cost_by_type.is_none());
     assert_eq!(answer.effort_unavailable.len(), 1);
     assert_eq!(answer.effort_unavailable[0].team, id("app"));

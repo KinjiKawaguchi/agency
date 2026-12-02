@@ -48,7 +48,8 @@ members: Array<MemberProgress>,
  */
 membersBusy: number, 
 /**
- * The period's cost: the teams' token costs added up.
+ * The period's cost: the token costs of the teams whose cost is known (`byTeam[].costUsd`), added up. A team
+ * whose cost is not known is not in it, and is named in `effortUnavailable`.
  */
 costUsd: number, ratios: Ratios, 
 /**
