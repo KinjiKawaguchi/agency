@@ -11,6 +11,8 @@ const MY_REQUESTS: &str = "my_requests";
 const REPLY: &str = "reply";
 const DIRECTORY: &str = "directory";
 const TALK_REPLY: &str = "talk_reply";
+/// What an agent is told when its answer was held (agency#1544): why, that the member did not see it, and what to do.
+const HELD_ANSWER: &str = "Your answer looked as if it held a secret, so it was held back and not shown to the member. Write it again without the secret, and answer the same message again with talk_reply.";
 const CLOSE_REQUEST: &str = "close_request";
 const MESSAGE_AGENT: &str = "message_agent";
 const MY_MESSAGES: &str = "my_messages";
@@ -156,7 +158,10 @@ fn close_request() -> Value {
 fn talk_reply() -> Value {
     json!({
         "name": TALK_REPLY,
-        "description": "Answer a message a member wrote to you in a conversation, by the message's id (see the messages in my_requests). Each message takes one answer. An answer that looks as if it holds a secret is held back and not shown, and the result says so.",
+        "description": format!(
+            "Answer a message a member wrote to you in a conversation, by the message's id (see the messages in my_requests). Each message takes one answer. An answer that looks as if it holds a secret is held back, is not shown, and is no answer: the result says so, and you write it again without the secret. A message takes at most {} held answers.",
+            agency_proto::agent_tools::limits::HELD_ANSWERS
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -368,8 +373,7 @@ async fn answer_message<N: NodeCalls>(node: &N, base: &str, given: Value) -> Res
     let sent = node.post(&format!("{base}/talk-reply"), body).await;
     Ok(answered(sent, |body| {
         if body.get("held").and_then(Value::as_bool) == Some(true) {
-            "Your answer looked as if it held a secret, so it was held back and not shown."
-                .to_owned()
+            HELD_ANSWER.to_owned()
         } else {
             "Answered.".to_owned()
         }

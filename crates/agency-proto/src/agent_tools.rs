@@ -35,6 +35,9 @@ pub mod limits {
     /// An agent's requests that wait for an answer at once: one more `ask` is refused (429) until one is
     /// answered, so that an agent that asks in a loop cannot fill the owner's inbox and phone.
     pub const WAITING_REQUESTS: usize = 20;
+    /// The held answers one message takes (agency#1544): a held answer is no answer, so the agent may write it again
+    /// without the secret; after this many the message takes no more answers, so that an agent cannot loop.
+    pub const HELD_ANSWERS: usize = 3;
 }
 
 /// What an agent asks: a question, or a proposal with options to choose from.

@@ -241,6 +241,10 @@ async fn talk_reply_sends_the_message_id_and_says_when_the_answer_was_held() {
     let (text, is_error) = text_of(&answer);
     assert!(!is_error);
     assert!(text.contains("held back"), "{text}");
+    assert!(
+        text.contains("Write it again without the secret, and answer the same message again"),
+        "{text}"
+    );
     let calls = server.node.calls();
     assert_eq!(
         calls[0].1,
