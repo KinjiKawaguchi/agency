@@ -20,6 +20,8 @@ enum Theme {
 
     static let card = Color.primary.opacity(0.06)
     static let hairline = Color.primary.opacity(0.14)
+    /// The frame of a gauge's track: darker than a hairline, so that the whole of the bar can be seen.
+    static let gaugeFrame = Color.primary.opacity(0.45)
     /// The light fill behind the selected row, a little of the accent.
     static let selectedFill = Color.accentColor.opacity(0.10)
     static let warning = Color.orange

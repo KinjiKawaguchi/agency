@@ -167,3 +167,25 @@ fn a_view_answer_names_at_most_two_hundred_agent_parties_with_names_within_the_l
         "a name beyond the limit"
     );
 }
+
+#[test]
+fn a_view_answer_names_at_most_two_hundred_person_parties_with_names_within_the_limits() {
+    use agency_proto::view::{FederatedView, PersonParty};
+    let text = include_str!("../../../testdata/teamview.sample.json");
+    let answer =
+        serde_json::json!({ "view": serde_json::from_str::<serde_json::Value>(text).unwrap() });
+    let mut read: FederatedView = serde_json::from_value(answer).unwrap();
+    let party = |name: String| PersonParty {
+        name,
+        id: agency_proto::Id::parse("bob").unwrap(),
+    };
+    read.person_parties = (0..200).map(|n| party(format!("p{n}"))).collect();
+    read.check_person_parties().unwrap();
+    read.person_parties.push(party("one-more".into()));
+    assert!(read.check_person_parties().is_err(), "201 entries");
+    read.person_parties = vec![party("x".repeat(201))];
+    assert!(
+        read.check_person_parties().is_err(),
+        "a name beyond the limit"
+    );
+}

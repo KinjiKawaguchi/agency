@@ -19,11 +19,11 @@ struct StandingTests {
         #expect(!Standing.member.isGuest && !Standing.unknown.isGuest && !Standing.loading.isGuest)
     }
 
-    @Test("a guest has the desk and the devices; so has a viewer not told yet; anyone else has every screen, and a failed read counts as anyone else")
+    @Test("a guest has the desk and the settings; so has a viewer not told yet; anyone else has every entry, and a failed read counts as anyone else")
     func tabs() {
         let guest = Standing.guest(GuestRef(member: nil, org: nil))
-        #expect(AppTab.tabs(for: guest) == [.desk])
-        #expect(AppTab.tabs(for: .loading) == [.desk], "the owner's screens are not offered for a moment, as on the web")
+        #expect(AppTab.tabs(for: guest) == [.desk, .settings])
+        #expect(AppTab.tabs(for: .loading) == [.desk, .settings], "the owner's screens are not offered for a moment, as on the web, and the settings are")
         #expect(AppTab.tabs(for: .member) == AppTab.allCases)
         #expect(AppTab.tabs(for: .unknown) == AppTab.allCases, "a failed read: the screens show their own failures")
     }
@@ -37,15 +37,17 @@ struct RouterStandingTests {
     @Test("a guest is taken from a screen they do not have to the desk, and cannot open one")
     func guestCannotOpenOwnerScreens() {
         let router = ShellRouter(standing: .member)
-        router.tab = .results
-        #expect(router.tab == .results)
+        router.tab = .talk
+        #expect(router.tab == .talk)
         router.standing = guest
         #expect(router.tab == .desk, "when the node says the viewer is a guest, an open owner screen closes")
         router.tab = .organization
         #expect(router.tab == .desk)
-        router.tab = .overview
+        router.tab = .talk
         #expect(router.tab == .desk)
-        #expect(router.availableTabs == [.desk])
+        router.tab = .settings
+        #expect(router.tab == .settings, "the settings are everyone's")
+        #expect(router.availableTabs == [.desk, .settings])
     }
 
     @Test("a tapped banner or notification that leads to an owner screen leads a guest to the desk")
@@ -55,7 +57,7 @@ struct RouterStandingTests {
         router.open(NewsBanner(kind: .request, text: "x", count: 1, destination: .people))
         #expect(router.tab == .desk)
         router.open(NewsBanner(kind: .device, text: "x", count: 1, destination: .devices))
-        #expect(router.tab == .desk && router.settings == SettingsOpen(row: .devices), "the devices are a row of the settings, which everyone has")
+        #expect(router.tab == .settings && router.settings == SettingsOpen(row: .devices), "the devices are a row of the settings, which everyone has")
         let member = ShellRouter(standing: .member)
         member.open(NewsBanner(kind: .request, text: "x", count: 1, destination: .people))
         #expect(member.tab == .organization && member.organizationPage == .people)

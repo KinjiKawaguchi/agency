@@ -19,8 +19,8 @@ function refusing(status: number, message: string) {
   return { node, client: createApiClient(async (request) => (isEnvelopes(request) ? json({ error: message }, status) : node.handle(request))) }
 }
 
-describe('setting a ticket’s priority from the screen of all the work', () => {
-  it('offers a picker only on a ticket that has a target to set it by, and only when the node takes priorities', async () => {
+describe('setting a task’s priority from the screen of all the work', () => {
+  it('offers a picker only on a task that has a target to set it by, and only when the node takes priorities', async () => {
     renderApp({ path: '/tickets', node: createTestNode({ tickets: true, prioritize: true }), enrolled: true })
     await picker(DATE_TICKET)
     const names = pickers()
@@ -34,7 +34,7 @@ describe('setting a ticket’s priority from the screen of all the work', () => 
     expect(pickers()).toHaveLength(0)
   })
 
-  it('signs the pick for the ticket’s own target, for the team that reports it, and sends it like a decision', async () => {
+  it('signs the pick for the task’s own target, for the team that reports it, and sends it like a decision', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ tickets: true, prioritize: true })
     renderApp({ path: '/tickets', node, enrolled: true })
@@ -58,8 +58,8 @@ describe('setting a ticket’s priority from the screen of all the work', () => 
   it.each([
     [404, 'not found', 'The team’s harness cannot take priorities yet.'],
     [403, 'only the owner of this team sets a priority', 'Only the owner of the team sets a priority.'],
-    [400, 'a newer decision for this item was already applied', 'A newer decision for this ticket was already applied.'],
-    [400, 'the team’s node runs release 0.2.0, which does not have a ticket’s priority being set; it needs an update', 'the team’s node runs release 0.2.0'],
+    [400, 'a newer decision for this item was already applied', 'A newer decision for this task was already applied.'],
+    [400, 'the team’s node runs release 0.2.0, which does not have a task’s priority being set; it needs an update', 'the team’s node runs release 0.2.0'],
   ])('tells a refusal with %s in the page’s words, or the node’s own when it has none', async (status, message, words) => {
     const user = userEvent.setup()
     const { node, client } = refusing(status, message)
@@ -99,7 +99,7 @@ describe('setting a ticket’s priority from the screen of all the work', () => 
     expect(node.envelopes()).toEqual([])
   })
 
-  it('reads the tickets again when the node has taken the decision, and again when what it kept has been applied', async () => {
+  it('reads the tasks again when the node has taken the decision, and again when what it kept has been applied', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ tickets: true, prioritize: true })
     let isKept = true
@@ -135,7 +135,7 @@ describe('setting a ticket’s priority from the screen of all the work', () => 
     expect(window.sessionStorage.getItem('agency.drafts') ?? '').not.toContain('priority:')
   })
 
-  describe('a decision queued at the node, when a ticket and a pending decision share a name', () => {
+  describe('a decision queued at the node, when a task and a pending decision share a name', () => {
     const PENDING = 'Drop support for the old export format?'
     const queued = (kind: string) => ({ id: 'q', org: 'acme', team: 'app', kind, target: 'app#14', text: '', choice: 'low', decidedAt: '2026-11-24T12:00:00Z', state: { kind: 'queued', attempts: 0, nextAt: '2026-11-24T12:05:00Z' } })
     const deskWithQueued = (kind: string) => {
