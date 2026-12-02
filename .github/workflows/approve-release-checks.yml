@@ -53,7 +53,7 @@ jobs:
             exit 0
           fi
           # The run as it is now, not as the event said: it may have been approved by hand in the meantime. The answer is checked, not trusted to a query.
-          state="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -r --arg sha "$SHA" --arg repo "$GH_REPO" 'select(.name == "ci" and .event == "pull_request" and .head_sha == $sha and .head_repository.full_name == $repo) | "\(.status) \(.conclusion)"')" || { echo "could not read the run $RUN_ID" >&2; exit 1; }
+          state="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -r --arg sha "$SHA" --arg repo "$GH_REPO" 'select(.name == "ci" and .path == ".github/workflows/ci.yml" and .event == "pull_request" and .head_sha == $sha and .head_repository.full_name == $repo) | "\(.status) \(.conclusion)"')" || { echo "could not read the run $RUN_ID" >&2; exit 1; }
           if [ "$state" != "completed action_required" ]; then
             echo "the ci.yml run $RUN_ID of $BRANCH is '${state:-not the run of this branch}': nothing to approve"
             exit 0

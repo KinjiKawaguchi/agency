@@ -54,12 +54,12 @@ run() {
   output="$(env PATH="$work/bin:$PATH" FAKE_LOG="$work/log" FAKE_DIR="$work" GH_TOKEN=x GH_REPO=o/r RUN_ID=11 BRANCH="$1" SHA="$2" "${@:3}" bash -eo pipefail "$work/job.sh" 2>&1)" || status=$?
 }
 approved() { wc -l < "$work/log.posts" | tr -d ' '; }
-# the_run <status> <conclusion|null> [name [event [commit [repository]]]]: what the API answers for the run 11.
+# the_run <status> <conclusion|null> [name [event [commit [repository [path]]]]]: what the API answers for the run 11.
 the_run() {
   local conclusion="\"$2\""
   [ "$2" = null ] && conclusion=null
-  printf '{"id":11,"name":"%s","status":"%s","conclusion":%s,"event":"%s","head_sha":"%s","head_repository":{"full_name":"%s"}}' \
-    "${3:-ci}" "$1" "$conclusion" "${4:-pull_request}" "${5:-sha-$node}" "${6:-o/r}" > "$work/runs/11.json"
+  printf '{"id":11,"name":"%s","path":"%s","status":"%s","conclusion":%s,"event":"%s","head_sha":"%s","head_repository":{"full_name":"%s"}}' \
+    "${3:-ci}" "${7:-.github/workflows/ci.yml}" "$1" "$conclusion" "${4:-pull_request}" "${5:-sha-$node}" "${6:-o/r}" > "$work/runs/11.json"
 }
 
 the_run completed action_required
@@ -92,6 +92,10 @@ run "$node" "sha-$node"
 the_run completed action_required sbom
 run "$node" "sha-$node"
 { [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run of another workflow is approved: $status $output"
+# The name of a workflow is not unique: another file can be named ci too, and its held run is not ci.yml's.
+the_run completed action_required ci pull_request "sha-$node" o/r .github/workflows/other.yml
+run "$node" "sha-$node"
+{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run named ci of another file is approved: $status $output"
 the_run completed action_required ci pull_request sha-older
 run "$node" "sha-$node"
 { [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "the answer is of another commit than the event said and it is approved: $status $output"

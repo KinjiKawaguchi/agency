@@ -197,6 +197,7 @@ broken "the approver does not read the branch's newest commit" approve-release-c
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the approver does not read the run again" approve-release-checks.yml 's|state="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID"|state="$(echo|' "does not read the run again"
 broken "the approver does not check the answer's event" approve-release-checks.yml 's|\.event == "pull_request" and ||' "does not check in the answer that the run is of the pull_request event"
+broken "the approver does not check the answer's file" approve-release-checks.yml 's| and \.path == "\.github/workflows/ci\.yml"||' "does not check in the answer that the run is of the file ci.yml"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the approver does not check the answer's commit" approve-release-checks.yml 's|\.head_sha == $sha and ||' "does not check in the answer that the run is of the commit"
 # shellcheck disable=SC2016  # the text of the workflow
