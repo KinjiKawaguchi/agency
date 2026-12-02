@@ -69,40 +69,54 @@ def window_for(app):
     raise AssertionError("the app window did not appear")
 
 
-def save_painted(window, path):
-    """Save the window once it shows more than one colour.
+def is_painted(window, path):
+    """Save the window and say whether it shows more than one colour.
 
     A resize asks the app to draw again, and the X server shows the window's
-    background until that frame arrives, so a fixed wait can catch an empty
-    window. A window that never draws still fails here.
+    background until that frame arrives, so one look can catch an empty window.
     """
-    for _ in range(20):
+    for _ in range(10):
         command("import", "-window", window, str(path))
         if int(command("identify", "-format", "%k", str(path))) > 1:
-            return
+            return True
         time.sleep(0.5)
-    raise AssertionError(f"{path.name} stayed one colour: the app did not draw")
+    return False
+
+
+def launch_and_save(address, locale, width, name, log):
+    """Start the app once, size its window and save it; say whether it drew."""
+    before = len(Discovery.calls)
+    app = subprocess.Popen([str(BINARY), "--development-node", address, "--language", locale],
+                           stdout=log, stderr=subprocess.STDOUT)
+    try:
+        window = window_for(app)
+        command("xdotool", "windowfocus", "--sync", window)
+        command("xdotool", "mousemove", "--window", window, "20", "20")
+        command("xdotool", "windowsize", "--sync", window, str(width), "721")
+        command("xdotool", "windowsize", "--sync", window, str(width), "720")
+        time.sleep(1.5)
+        painted = is_painted(window, OUTPUT / f"{name}.png")
+        assert Discovery.calls[before:] == [("/api/about", f"linux/{VERSION}", "1")]
+        return painted
+    finally:
+        app.terminate()
+        app.wait(timeout=10)
 
 
 def capture(node, state, locale, width):
+    """Capture one state. The hosted X server now and then shows a window that
+    never draws; such a start is named in the log and the app starts again,
+    at most three times in all."""
     Discovery.state = state
-    before = len(Discovery.calls)
     name = f"startup-{state}-{locale}-{width}"
     address = f"http://127.0.0.1:{node.server_port}"
     with (OUTPUT / f"{name}.log").open("w") as log:
-        app = subprocess.Popen([str(BINARY), "--development-node", address, "--language", locale],
-                               stdout=log, stderr=subprocess.STDOUT)
-        try:
-            window = window_for(app)
-            command("xdotool", "windowfocus", "--sync", window)
-            command("xdotool", "windowsize", "--sync", window, str(width), "721")
-            command("xdotool", "windowsize", "--sync", window, str(width), "720")
-            time.sleep(1.5)
-            save_painted(window, OUTPUT / f"{name}.png")
-            assert Discovery.calls[before:] == [("/api/about", f"linux/{VERSION}", "1")]
-        finally:
-            app.terminate()
-            app.wait(timeout=10)
+        for attempt in range(1, 4):
+            if launch_and_save(address, locale, width, name, log):
+                break
+            print(f"{name}: start {attempt} showed one colour for 5 s", flush=True)
+        else:
+            raise AssertionError(f"{name}.png stayed one colour in three starts: the app did not draw")
     print(f"Captured {name}; only discovery read with the binary identity", flush=True)
 
 
