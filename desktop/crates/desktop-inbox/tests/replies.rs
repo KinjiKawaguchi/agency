@@ -138,6 +138,7 @@ fn filters_clear_hidden_selection_and_reject_hidden_open_events() {
     );
     assert!(filtered.selected().is_none());
     assert!(filtered.open(&keys[0]).selected().is_none());
+    assert!(filtered.open(&keys[0]).clear_filters().selected().is_none());
     let cleared = filtered.clear_filters();
     assert!(cleared.selected().is_none());
     assert!(cleared.open(&keys[1]).close().selected().is_none());

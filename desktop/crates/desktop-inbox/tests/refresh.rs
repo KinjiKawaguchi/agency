@@ -39,10 +39,7 @@ fn failed_refresh_keeps_the_last_answer_and_selection() {
     ] {
         let failed = loading.finish_refresh(&token, Err(error), root_title);
         assert_eq!(failed.status(), ReadStatus::Failed(error));
-        assert!(
-            failed.data().is_some(),
-            "a failed refresh retains its last complete answer"
-        );
+        assert!(failed.data().is_some());
         assert_eq!(failed.visible().unwrap()[0].title(), "Kept title");
         assert_eq!(failed.data().unwrap().waiting_people(), 1);
         assert_eq!(&failed.selected().unwrap().key, &key);

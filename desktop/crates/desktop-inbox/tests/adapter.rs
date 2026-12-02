@@ -157,11 +157,12 @@ fn account_identity_is_canonical_and_never_comes_from_labels() {
         "https://home.example.com/?q=x",
         "https://home.example.com/#x",
         "https://name:password@example.com",
+        "https://alice@example.com",
         "http://example.com",
         "file:///example",
         " https://example.com",
     ] {
-        assert!(AccountKey::new(origin, "alice").is_err(), "{origin}");
+        assert!(AccountKey::new(origin, "alice").is_err());
     }
     for id in ["0", "alice-1", &"a".repeat(40)] {
         assert!(AccountKey::new("http://127.0.0.1:4700", id).is_ok());
@@ -196,5 +197,37 @@ fn filters_and_open_keys_from_another_home_node_match_nothing() {
             .unwrap()
             .len(),
         0
+    );
+}
+
+#[test]
+fn author_labels_come_from_the_matching_team() {
+    let teams = [("app", "First author"), ("other", "Second author")].map(|(id, label)| {
+        let source = team("acme", id, "Title", vec![]);
+        overlay(
+            &source,
+            json!({"view":overlay(&source["view"], json!({
+                "people":[{"id":"lead", "label":label}]
+            }))}),
+        )
+    });
+    let inbox = loaded(teams.into());
+    let rows = inbox.visible().unwrap();
+    assert_eq!(rows[0].author_label.as_deref(), Some("First author"));
+    assert_eq!(rows[1].author_label.as_deref(), Some("Second author"));
+    assert_ne!(rows[0].author, rows[1].author);
+}
+
+#[test]
+fn missing_author_labels_fall_back_to_the_runtime_name() {
+    let source = team("acme", "app", "Title", vec![]);
+    let changed = overlay(
+        &source,
+        json!({"view":overlay(&source["view"], json!({"people":[]}))}),
+    );
+    let inbox = loaded(vec![changed]);
+    assert_eq!(
+        inbox.visible().unwrap()[0].author_label.as_deref(),
+        Some("lead")
     );
 }
