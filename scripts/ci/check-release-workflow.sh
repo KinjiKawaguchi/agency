@@ -29,9 +29,12 @@ failures=0
 job_block() {
   awk -v job="$2" '$0 == "  " job ":" { inside = 1; next } inside && /^  [A-Za-z_-]+:/ { exit } inside' "$1"
 }
+# A check never pipes into `grep -q`: grep stops at its first match, and the writer, cut off by SIGPIPE, makes the
+# pipeline fail under pipefail, which reads as "not found" (a forbidden line near the top of a long file passed). It reads
+# the text from a here-string instead, which no one cuts off.
 # require <description> <job block> <fixed text>: counts a failure when the job does not hold the text.
 require() {
-  if ! printf '%s\n' "$2" | grep -qF -- "$3"; then
+  if ! grep -qF -- "$3" <<<"$2"; then
     echo "$1" >&2
     failures=$((failures + 1))
   fi
@@ -39,7 +42,7 @@ require() {
 
 # forbid <description> <file> <fixed text>: counts a failure when a line of the file that is not a comment holds the text.
 forbid() {
-  if grep -v '^[[:space:]]*#' "$2" | grep -qF -- "$3"; then
+  if grep -qF -- "$3" <<<"$(grep -v '^[[:space:]]*#' "$2")"; then
     echo "$1" >&2
     failures=$((failures + 1))
   fi
@@ -47,7 +50,7 @@ forbid() {
 
 # lacks <description> <job block> <fixed text>: counts a failure when a line of the job that is not a comment holds the text.
 lacks() {
-  if printf '%s\n' "$2" | grep -v '^[[:space:]]*#' | grep -qF -- "$3"; then
+  if grep -qF -- "$3" <<<"$(printf '%s\n' "$2" | grep -v '^[[:space:]]*#')"; then
     echo "$1" >&2
     failures=$((failures + 1))
   fi
@@ -286,7 +289,7 @@ forbid "the 'sign-windows' job of desktop-release.yml has id-token: nothing in i
 forbid "desktop-release.yml runs a job on a self-hosted runner: SignPath Foundation signs only a build whose jobs ran on GitHub-hosted runners, and a self-hosted one would hold the release's files." "$desktop_workflow" "self-hosted"
 # The token and the settings are the signing job's alone: the jobs that build and start the app never see them.
 for job in resolve crate build smoke sign build-windows smoke-windows; do
-  if job_block "$desktop_workflow" "$job" | grep -v '^[[:space:]]*#' | grep -q 'SIGNPATH_'; then
+  if grep -q 'SIGNPATH_' <<<"$(job_block "$desktop_workflow" "$job" | grep -v '^[[:space:]]*#')"; then
     echo "the '$job' job of desktop-release.yml names a SIGNPATH_ setting: the token and the settings are the 'sign-windows' job's alone." >&2
     failures=$((failures + 1))
   fi
