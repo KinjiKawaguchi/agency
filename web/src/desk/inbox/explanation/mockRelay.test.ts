@@ -38,13 +38,13 @@ afterAll(() => {
   else Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', original)
 })
 
-function run(): Run {
+function run(parser: typeof DOMParser = DOMParser): Run {
   document.body.innerHTML = ''
   srcdocs = []
   sandboxAtSrcdoc = []
   const parent = { postMessage: vi.fn() }
   const listeners: Array<(event: MessageEvent) => void> = []
-  new Function('parent', 'addEventListener', 'document', 'DOMParser', SOURCE)(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, DOMParser)
+  new Function('parent', 'addEventListener', 'document', 'DOMParser', SOURCE)(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, parser)
   return {
     frame: () => document.querySelector('iframe'),
     deliver: (data, from = parent) => listeners.forEach((listener) => listener({ data, source: from } as unknown as MessageEvent)),
@@ -136,6 +136,34 @@ describe('the relay page of the mock frame', () => {
     expect(doc.getElementById('h')?.hasAttribute('onmouseover')).toBe(false)
     // The words of the author's stay: what is left is a picture of the screen.
     expect(doc.body.textContent).toContain('go')
+  })
+
+  it('takes out the SVG animation that could give a link its address after the page is drawn', () => {
+    const doc = drawn('<svg><a id="s"><set attributeName="href" to="http://evil.test/"/><text>s</text></a></svg><svg><a id="m"><animate attributeName="href" values="http://evil.test/"/><animateMotion path="M0 0"/><animateTransform attributeName="transform" type="rotate" to="9"/><discard/><text>m</text></a></svg>')
+    for (const tag of ['set', 'animate', 'animateMotion', 'animateTransform', 'discard']) expect(doc.querySelectorAll(tag), tag).toHaveLength(0)
+    expect(doc.documentElement.outerHTML.toLowerCase()).not.toMatch(/attributename|evil\.test/)
+    expect(doc.getElementById('s')?.textContent).toBe('s')
+  })
+
+  it('draws only what is the same after one more cleaning, and the words when it is not', () => {
+    // A parser whose second reading of the cleaned mock differs (as a reparse at the edge of a namespace can): the first reading is real, the later ones add an element.
+    let readings = 0
+    class Unstable extends DOMParser {
+      override parseFromString(text: string, type: DOMParserSupportedType): Document {
+        const doc = super.parseFromString(text, type)
+        readings += 1
+        if (readings > 1) doc.body.append(doc.createElement('p'))
+        return doc
+      }
+    }
+    const page = run(Unstable)
+    page.deliver(mock('<p>x</p>', 'In words.'))
+    expect(page.frame()).toBeNull()
+    expect(document.querySelector('p')?.textContent).toBe('In words.')
+    // A stable mock is drawn, and the reading is of the first cleaning and of the one that checks it.
+    const stable = run()
+    stable.deliver(mock('<p>x</p>'))
+    expect(stable.frame()).not.toBeNull()
   })
 
   it('keeps the author’s styles and a data: image, which are what a mock is made of', () => {

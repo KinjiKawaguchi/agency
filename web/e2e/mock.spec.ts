@@ -44,6 +44,7 @@ const mockHtml = (): string => `<!doctype html><html><head>
 <a id="link" href="${outside}/link">a link</a> <a id="self" href="${outside}/self" target="_self">self</a> <a id="top" href="${outside}/top" target="_top">top</a>
 <form id="form" action="${outside}/form" method="post"><input name="x" value="y"><button id="submit">submit</button></form>
 <iframe src="${outside}/frame"></iframe><object data="${outside}/object"></object><embed src="${outside}/embed">
+<svg width="120" height="20"><a id="smil"><set attributeName="href" to="${outside}/smil-set"/><text x="0" y="14">set</text></a></svg> <svg width="120" height="20"><a id="anim"><animate attributeName="href" values="${outside}/smil-animate" dur="0.01s" fill="freeze"/><text x="0" y="14">animate</text></a></svg>
 <script>document.getElementById('box').textContent = 'script ran'; fetch('${outside}/script')</script>
 <div id="tall" class="tall">Tall</div></body></html>`
 
@@ -73,7 +74,7 @@ test.describe('the mock of a request', () => {
     await expect(nested.locator('#box')).toHaveCSS('margin-left', '7px')
     expect(await nested.locator('#pic').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1)
     // Click everything that could take the frame away or send something, then wait for anything that is late.
-    for (const id of ['#link', '#self', '#top', '#submit']) await nested.locator(id).click({ timeout: 2_000 }).catch(() => undefined)
+    for (const id of ['#link', '#self', '#top', '#submit', '#smil', '#anim']) await nested.locator(id).click({ timeout: 2_000 }).catch(() => undefined)
     await page.waitForTimeout(1_500)
     expect(hits).toEqual([])
     await expect(nested.locator('#box')).toHaveText('Mock')

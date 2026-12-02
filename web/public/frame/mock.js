@@ -9,8 +9,9 @@
 
   // What the nested document may do: draw with its own styles and data: images, and nothing else. Meta can carry no frame-ancestors or sandbox: the sandbox is the iframe's.
   var POLICY = ["default-src 'none'", "style-src 'unsafe-inline'", 'img-src data:', 'font-src data:', "form-action 'none'", "base-uri 'none'"].join('; ')
-  // Elements that fetch, navigate, submit or embed, and the ones that do any of it for the page: a link or a refresh would move the nested frame by itself.
-  var REMOVED = 'script,link,base,iframe,frame,frameset,object,embed,applet,form,meta[http-equiv],audio,video,source,track,portal'
+  // Elements that fetch, navigate, submit or embed, and the ones that do any of it for the page: a link or a refresh would move the nested frame by itself. SVG animation (`set`, `animate`)
+  // runs without a script and can give a link its address after the page is drawn, so it goes too.
+  var REMOVED = 'script,link,base,iframe,frame,frameset,object,embed,applet,form,meta[http-equiv],audio,video,source,track,portal,animate,animateMotion,animateTransform,set,discard'
   // Attributes that name an address, and `on...` handlers; `src` stays only on a data: image.
   var ADDRESSES = ['href', 'xlink:href', 'action', 'formaction', 'ping', 'srcset', 'poster', 'background', 'data', 'manifest', 'cite', 'longdesc', 'usemap', 'codebase']
   var isDone = false
@@ -43,6 +44,15 @@
     return '<!doctype html>' + doc.documentElement.outerHTML
   }
 
+  /**
+   * The cleaned mock, when cleaning it again changes nothing: parsing, serializing and parsing again (as the nested frame does) can build markup the first pass did not see, at the edges of the
+   * SVG, MathML and noscript namespaces, so what is drawn is only what is the same after one more pass. Nothing when it is not.
+   */
+  function stable(html) {
+    var once = cleaned(html)
+    return cleaned(once) === once ? once : undefined
+  }
+
   /** The words of the mock instead of it, as plain text. */
   function fallBack(words, frame) {
     if (frame !== null) frame.remove()
@@ -59,6 +69,13 @@
       return
     }
     if (page === null || typeof page !== 'object' || typeof page.html !== 'string' || typeof page.fallback !== 'string') return
+    var drawing
+    try {
+      drawing = stable(page.html)
+    } catch (error) {
+      return fallBack(page.fallback, null)
+    }
+    if (drawing === undefined) return fallBack(page.fallback, null)
     var frame = document.createElement('iframe')
     frame.setAttribute('sandbox', '')
     frame.setAttribute('referrerpolicy', 'no-referrer')
@@ -68,11 +85,7 @@
       loads += 1
       if (loads > 1) fallBack(page.fallback, frame)
     })
-    try {
-      frame.srcdoc = cleaned(page.html)
-    } catch (error) {
-      return fallBack(page.fallback, null)
-    }
+    frame.srcdoc = drawing
     document.body.appendChild(frame)
   }
 
