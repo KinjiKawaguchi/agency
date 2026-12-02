@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AdmissionTest {
-    private val admission = DevelopmentAdmission(AppRelease("0.0.1", "1"))
+    private val admission = buildAdmission(AppRelease("0.0.1", "1"))
 
     @Test fun permitsOnlyExplicitDisposableLoopbackPortsWithoutReadingThem() {
         for (host in listOf("127.0.0.1", "[::1]")) for (port in listOf(4700, 4799)) {

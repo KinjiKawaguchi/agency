@@ -3,9 +3,12 @@
 //! gives (`Evaluation`, from every node the org's teams run on, and `FundingOverview`), so that a screen and an agent
 //! that cites them agree. Counts and seconds are integers; costs are estimates at API prices in US dollars. An
 //! optional field is left out, never null.
+use crate::budget::{BudgetState, OrgBudget};
+use crate::effort::ByWorkType;
 use crate::evaluation::{MergedCounts, TeamUnavailable};
 use crate::funding_overview::FundingOverview;
 use crate::ids::Id;
+use crate::org::{Allocation, TeamPlan};
 use crate::timestamp::{Date, Timestamp};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -46,6 +49,22 @@ pub struct OrgProgress {
     /// What GitHub says of the repositories the node's `progress` setting names; left out when none is named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub github: Option<GithubProgress>,
+    /// The period's cost by work type, the teams' `costByType` added up (those whose effort is known only); left out
+    /// when no team's is. `unclassified` is what no work type was found for: work not merged yet, reverts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_by_type: Option<ByWorkType<f64>>,
+    /// Teams whose effort (the split by work type) could not be had, with the reason, as `Effort` lists them. Such a
+    /// team has no `costByType` or `share`: it is not zero.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<TeamUnavailable>>", optional)]
+    pub effort_unavailable: Vec<TeamUnavailable>,
+    /// The Monday-based week `weekSpendUsd` counts, in the node's time zone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week_start: Option<Date>,
+    /// The org's weekly budget against this week: the sum of the plans' budgets and the planned teams' spend, as
+    /// `GET /api/orgs/<org>/teams/<team>/budget` gives it; left out when no team has a plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget: Option<OrgBudget>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -69,6 +88,23 @@ pub struct TeamProgress {
     /// When the node read GitHub for the team's numbers, as in `TeamEvaluation`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_at: Option<Timestamp>,
+    /// What the org intends for the team (`teams[].plan` of the definition); left out when it states nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<TeamPlan>,
+    /// The team's cost by work type over the period, as `Effort` gives it (an estimate, as the cost is); left out
+    /// when the team's effort could not be had (see `effortUnavailable` of the org).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_by_type: Option<ByWorkType<f64>>,
+    /// The measured split: `costByType` without `unclassified`, in whole percents that add up to 100, to set beside the
+    /// plan's `allocation`. Left out when no cost was classified, so there is no split.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<Allocation>,
+    /// What the team spent this week (from `weekStart` of the org); left out when its usage could not be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week_spend_usd: Option<f64>,
+    /// Where `weekSpendUsd` stands against the plan's weekly budget; left out without a plan or without a spend.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget_state: Option<BudgetState>,
 }
 
 /// One member's period, as in `ParticipantEvaluation`.
