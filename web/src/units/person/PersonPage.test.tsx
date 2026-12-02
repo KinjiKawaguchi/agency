@@ -114,6 +114,24 @@ describe('the page of a person or an agent', () => {
       expect(await screen.findByText('抱えているタスク')).toBeInTheDocument()
     })
 
+    it('says in English that an agent holding none in progress, waiting for release or next holds nothing to list, while it is named by a team', async () => {
+      // The node's own answer gives `lead` no task: the epic is the project's and the tasks are others'.
+      openWith(ok(sampleTickets))
+      expect(await screen.findByText('No tasks in progress, waiting for release or next.', undefined, { timeout: 5000 })).toBeInTheDocument()
+    })
+
+    it('says it in Japanese with the states joined by 、, as the owner reads them', async () => {
+      const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
+      const client = createApiClient(async (request) => {
+        if (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets') return ok(sampleTickets)()
+        const answer = await node.handle(request)
+        if (!isView(request)) return answer
+        return new Response(JSON.stringify({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
+      })
+      renderApp({ path: '/units/app?person=app-lead', locale: 'ja', node, client, enrolled: true })
+      expect(await screen.findByText('作業中、リリース待ち、次にやるタスクは、ありません。', undefined, { timeout: 5000 })).toBeInTheDocument()
+    })
+
     it('draws no section at all for a viewer the node gives no tickets to: not "no tasks"', async () => {
       openWith(ok(held), {})
       await screen.findByText('What they are doing now')
