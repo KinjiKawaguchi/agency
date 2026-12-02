@@ -289,6 +289,25 @@ fn check_subtree_change(
         ));
     }
     let inside = subtree(next, unit);
+    // A weekly budget is the root's to give: the key of a unit adds, changes or takes away none below it (a unit it
+    // removes takes its budget with it, and a unit it adds has none). A team unit below is held by `residual`.
+    let budget_in = |definition: &OrgDefinition, id: &Id| {
+        definition
+            .units()
+            .find(|one| &one.id == id)
+            .and_then(|one| one.weekly_budget_usd)
+    };
+    if let Some(one) = next.units().find(|one| {
+        &one.id != unit
+            && one.team.is_none()
+            && inside.contains(&one.id)
+            && one.weekly_budget_usd != budget_in(now, &one.id)
+    }) {
+        return Err(format!(
+            "a version signed by the key of unit {unit} gives no weekly budget below that unit (unit {})",
+            one.id
+        ));
+    }
     let is_of_the_subtree = |id: &Id| {
         next.people.iter().any(|person| {
             &person.id == id && next.unit_of(person).is_some_and(|at| inside.contains(&at))

@@ -140,7 +140,7 @@ The root delegates a unit to a person, whose key then signs the changes below th
   - A definition with a delegation is written in units, has a sequencer key, delegates each unit once, and has no delegation inside another's subtree.
 - **A unit-signed version** names `unit` beside its signature. `signer` is the delegation's `account`, read from the version before, never from the version itself. The signature is the delegation's key over the `org-unit` text. The mark is the sequencer key of the version before over the `org-sequence` text, where `digest` is the version's digest without its mark. The version's own digest, which the next version's `prev` names, covers `unit` and the mark.
 - **What it may change**, all strictly below the unit (the unit itself never changes):
-  - units below that are not teams: added, removed, relabeled, moved within the subtree, and their heads, who are people or agents of the subtree;
+  - units below that are not teams: added, removed, relabeled, moved within the subtree, and their heads, who are people or agents of the subtree. **Their weekly budgets are the root's**: the key adds a unit with none, and gives, changes or takes away none (a unit it removes takes its budget with it);
   - a team unit below: moved within the subtree only, with the same `team` and `plan`;
   - agents in the subtree: added, removed, relabeled, moved within it;
   - the unit of a person already in the subtree, moved within it.
