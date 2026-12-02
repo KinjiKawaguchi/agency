@@ -5,21 +5,22 @@ import { historyQuery, meQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { VersionRow } from './VersionRow'
-import { useHistoryAccess } from './useHistoryAccess'
+import type { HistoryAccess } from './useHistoryAccess'
 import './history.css'
 import '../i18n/areas/history'
 
 interface SectionProps {
+  /** What the owner's read of the org's history has shown so far: the settings row reads it, for the list and for this. */
+  access: HistoryAccess
   /** The org to show; the first the owner can read when absent or unknown. */
   org: string | undefined
   onChange: (org: string) => void
 }
 
 /** What the node says of an org's history, for its owner: each version it keeps, oldest first, with who signed it, when, and what it changed. The settings row names it. */
-export function HistorySection({ org, onChange }: SectionProps) {
+export function HistorySection({ access, org, onChange }: SectionProps) {
   const { t } = useI18n()
   const api = useApi()
-  const access = useHistoryAccess()
   const me = useQuery(meQuery(api))
   if (access.status === 'loading') return <Loading><Skeleton kind="short" /></Loading>
   if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>

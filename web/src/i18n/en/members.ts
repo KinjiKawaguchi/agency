@@ -1,8 +1,6 @@
 // The members screen.
 
 export const members = {
-  title: 'Members',
-  lead: 'Who is in each org, their devices, the seats no one has taken yet, and what waits for the root key. It is read-only: people change through the root’s signed versions, with agency on the machine that holds the root key.',
   org: 'Organization',
   noOrgs: 'You are in no organization.',
   loading: 'Asking the node…',

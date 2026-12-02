@@ -25,6 +25,7 @@ struct SettingsWordsTieTests {
     private static let notInTheAppYet: Set<String> = [
         "loading", "back", "failed.title", "failed.retry", "rows.look", "about.look",
         "node.address", "node.version", "node.state", "values.connected", "groups.org", "values.people",
+        "rows.members", "rows.history", "about.members", "about.history",
     ]
 
     @Test("each word of the settings is the web's")

@@ -1,16 +1,18 @@
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '../../api/context'
+import { lazyPage } from '../../app/lazyPage'
 import { membersQuery } from '../../api/queries'
 import { useI18n } from '../../i18n'
-import { MembersSection } from '../../members/MembersSection'
 import { useMembersAccess } from '../../members/useMembersAccess'
 import { Skeleton } from '../../shared/Skeleton'
 import { ReadFailed } from '../ReadFailed'
 import type { SettingsRow } from '../row'
 import { useOwnerOffer, useReadAgain } from './ownerOffer'
-import '../../i18n/areas/members'
 import '../../i18n/areas/settingsScreen'
+
+/** The people of the org are fetched when the row is opened: the code of the settings is the part every row shares. */
+const MembersSection = lazyPage(() => import('../../members/MembersSection').then((section) => ({ default: section.MembersSection })))
 
 /** How many people the orgs the owner can read have, from the node's lists. */
 function Value() {
@@ -31,14 +33,14 @@ function Detail() {
   const access = useMembersAccess()
   const readAgain = useReadAgain()
   if (access.status === 'unknown') return <ReadFailed error={access.error} onRetry={readAgain} />
-  return <MembersSection org={org} onChange={setOrg} />
+  return <MembersSection access={access} org={org} onChange={setOrg} />
 }
 
 export const membersRow: SettingsRow = {
   id: 'members',
   group: 'org',
-  title: (t) => t.members.title,
-  about: (t) => t.members.lead,
+  title: (t) => t.settingsScreen.rows.members,
+  about: (t) => t.settingsScreen.about.members,
   useOffer: (context) => useOwnerOffer(context, useMembersAccess()),
   Value,
   Detail,

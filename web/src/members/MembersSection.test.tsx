@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -7,7 +7,14 @@ import { createTestNode } from '../test/testDevice'
 const membersRow = () => screen.queryByRole('button', { name: /^Members/ })
 const otherRow = () => screen.findByRole('button', { name: /^Browsers and apps/ })
 /** The section of the open row that the heading names: the open row's own heading is not in a section. */
-const section = async (name: string) => within((await screen.findAllByRole('heading', { level: 2, name })).map((heading) => heading.closest('section')).find((one) => one !== null) as HTMLElement)
+const section = async (name: string) =>
+  within(
+    await waitFor(() => {
+      const found = screen.getAllByRole('heading', { level: 2, name }).map((heading) => heading.closest('section')).find((one) => one !== null)
+      if (found === undefined) throw new Error(`no section named ${name} yet`)
+      return found
+    }),
+  )
 /** A node whose members answer is `answer`, whatever the sample says. */
 const answering = (answer: unknown) => {
   const node = createTestNode({ members: true })

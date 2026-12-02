@@ -2,8 +2,6 @@
 import type { Messages } from '../en'
 
 export const members: Messages['members'] = {
-  title: '組織のメンバー',
-  lead: '各組織にだれがいるか、そのブラウザとアプリ、まだ参加していない人、組織の鍵の署名を待つ変更を見ます。読むだけです。人の変更は、組織の鍵を持つ機械で agency から、ルートの署名つきの版として行います。',
   org: '組織',
   noOrgs: 'どの組織にも入っていません。',
   loading: 'ノードに問い合わせています…',
