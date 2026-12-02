@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+desktop-components = { path = "../desktop-components" }
 desktop-words = { path = "../desktop-words" }
 gpui.workspace = true
 gpui-component.workspace = true
