@@ -14,7 +14,7 @@ export const members = {
   hostedSignIn: { set: 'A sign-in is set', unset: 'No sign-in is set yet' },
   noDevices: 'No device yet.',
   device: (label: string, kind: string, added: string) => `${label}, ${kind}, added ${added}`,
-  keyKinds: { ed25519: 'phone or app key', p256: 'browser key' },
+  keyKinds: { ed25519: 'browser or CLI key', p256: 'phone or app key' },
   department: (id: string) => `Department ${id}`,
   seats: 'Open seats',
   noSeats: 'No seat is open.',

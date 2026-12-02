@@ -222,7 +222,7 @@ OrgParty      { id, label, department?, askAbout: string[], answeredBy: Id[] }
 - The members, the seats, and the external parties are in the order of the definition. `seats` are the ones no one has taken; a seat that was taken is gone and its member has it in `formerly`. `answeredBy` is as in the directory: the members who answer for the seat or the external party in order of preference, and for a seat with none, the team's owner does.
 - `members` are the people; an account that only hosts teams (`kind: node`, in an org written in units) is in `nodes` instead, which is left out when there are none.
 - `isHosted` is `true` for a member the root's node hosts (a guest). `hasSignIn` is there for such a member only and says whether this node has a sign-in set for them. **The address is in no answer.**
-- `devices` are the keys of the member's clients as the definition holds them, by `id`, `label`, the kind of key (a browser's is `p256`) and when it was added. A key is never in the answer.
+- `devices` are the keys of the member's clients as the definition holds them, by `id`, `label`, the kind of key (a browser's and the CLI's is `ed25519`, an Apple or Android app's, kept in hardware, is `p256`) and when it was added. A key is never in the answer.
 - `held` is what waits for this node's root key, as `/api/me` gives it to the owner (`RootChangeRef`, see "Pending root changes"), for this org only. It is present only on the root's node and left out when nothing waits.
 - Nothing is changed here: people change by the root's signed versions, as before. The capability `members` says a node has the route.
 - The sample is `testdata/client/org-members.json`.
