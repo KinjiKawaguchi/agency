@@ -292,14 +292,14 @@ struct PriorityWordsTests {
     @Test("the picks are the envelope's six words")
     func choices() {
         #expect(PriorityChoice.allCases.map(\.rawValue) == DecisionEnvelope.priorityChoices)
-        #expect(PriorityChoice.allCases.map(Ja.Tickets.menuEntry) == ["最優先", "高", "中", "低", "後回し", "外す（エピックに従う）"])
+        #expect(PriorityChoice.allCases.map(Ja.Tickets.menuEntry) == ["最優先", "高", "中", "低", "後回し", "外す（プロジェクトに従う）"])
     }
 
     @Test("a refusal of a priority is told in words of the app when it has them: 404, 403 and a newer decision")
     func refusals() {
         #expect(Ja.Tickets.refusal(status: 404, reason: "not found") == "このチームは、まだ優先度を受け付けません。")
         #expect(Ja.Tickets.refusal(status: 403, reason: "only the owner of this team sets a priority") == "優先度を決められるのは、チームの既定の回答者だけです。")
-        #expect(Ja.Tickets.refusal(status: 400, reason: "a newer decision for this item was already applied") == "このチケットには、より新しい決定がすでに適用されています。")
+        #expect(Ja.Tickets.refusal(status: 400, reason: "a newer decision for this item was already applied") == "このタスクには、より新しい決定がすでに適用されています。")
         #expect(Ja.Tickets.refusal(status: 400, reason: "the team's node runs release 0.2.0, which does not have a ticket's priority being set; it needs an update") == nil)
         #expect(Ja.Tickets.refusal(status: 400, reason: "malformed priority") == nil)
         #expect(Ja.Tickets.refusal(status: 409, reason: "a newer decision for this item was already applied") == nil)
@@ -392,6 +392,6 @@ struct PriorityWordsTests {
 
     @Test("the apps' own sentence for a pick that is still being sent says so")
     func alreadyKept() {
-        #expect(Ja.Tickets.alreadyKept == "このチケットの優先度は、まだ送っている途中です。")
+        #expect(Ja.Tickets.alreadyKept == "このタスクの優先度は、まだ送っている途中です。")
     }
 }
