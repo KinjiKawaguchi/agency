@@ -128,13 +128,17 @@ public struct ChartMember: Decodable, Equatable, Sendable, Identifiable {
     public let reportsTo: String?
     /// The units they head, in the order of the units.
     public let heads: [String]
+    /// The team whose view says what they are doing, as the node works it out: for a person the nearest unit at or above theirs that has a team, for an agent its own unit when
+    /// that has a team. `nil` for a member in no team, whose state is unknown and never idle.
+    public let team: String?
 
-    public init(id: String, label: String, kind: Kind, unit: String? = nil, reportsTo: String? = nil, heads: [String] = []) {
+    public init(id: String, label: String, kind: Kind, unit: String? = nil, reportsTo: String? = nil, heads: [String] = [], team: String? = nil) {
         self.id = id
         self.label = label
         self.kind = kind
         self.unit = unit
         self.reportsTo = reportsTo
         self.heads = heads
+        self.team = team
     }
 }
