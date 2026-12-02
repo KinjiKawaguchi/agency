@@ -5,6 +5,7 @@ import { ticketsQuery } from '../../../api/queries'
 import { useI18n } from '../../../i18n'
 import { Region } from '../../../shared/Region'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
+import { useTicketsAccess } from '../../../tickets/useTicketsAccess'
 import { TasksView } from './TasksView'
 import '../../../i18n/areas/unitTasks'
 
@@ -41,9 +42,17 @@ function TasksOfOrg({ org, chart, unit }: TasksTabProps) {
   return <TasksView chart={chart} unit={unit} answer={data} />
 }
 
-/** The タスク tab of a unit's page: the unit's tasks and projects, read from the owner's tickets of the org. */
+/**
+ * The タスク tab of a unit's page: the unit's tasks and projects, read from the owner's tickets of the org. The read is the owner's alone, so the tab is gated as
+ * the tasks screen is (`useTicketsAccess`): a guest, a node that does not list the capability `tickets`, and a viewer the node answers 403 or 404 get nothing
+ * drawn and nothing said, and the node is not asked again. A read that fails for any other reason (a node that is down) is the region's failure, with its retry.
+ */
 export default function TasksTab({ org, chart, unit }: TasksTabProps) {
   const { t } = useI18n()
+  const access = useTicketsAccess()
+  if (access.status === 'loading') return <TasksSkeleton />
+  if (access.status === 'none') return null
+  if (access.status === 'available' && !access.orgs.includes(org)) return null
   return (
     <Region what={t.unitTasks.what} skeleton={<TasksSkeleton />}>
       <TasksOfOrg org={org} chart={chart} unit={unit} />

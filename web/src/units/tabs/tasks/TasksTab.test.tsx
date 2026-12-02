@@ -1,12 +1,12 @@
 import sample from '../../../../../testdata/client/tickets.json' with { type: 'json' }
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import type { OrgChart } from '../../../api/clientApi'
 import { createApiClient } from '../../../api/client'
 import { ApiProvider } from '../../../api/context'
 import { createQueryClient } from '../../../app/queryClient'
 import { I18nProvider } from '../../../i18n'
-import { createTestNode } from '../../../test/testDevice'
+import { createMockNode } from '../../../mock/node'
 import TasksTab from './TasksTab'
 
 const chart: OrgChart = {
@@ -22,20 +22,32 @@ const chart: OrgChart = {
 }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-function tab(answer: (request: Request) => Response | Promise<Response>, locale: 'en' | 'ja' = 'en') {
+const isTickets = (request: Request): boolean => new URL(request.url).pathname.endsWith('/tickets')
+
+/** The tab on a node that lists the capability (or not, or hosts the viewer as a guest), answering the tickets read with `answer`; `asked` counts the reads. */
+function tab(answer: (request: Request) => Response | Promise<Response>, locale: 'en' | 'ja' = 'en', options: Parameters<typeof createMockNode>[0] = { tickets: true, moreOrgs: false }, org = 'acme') {
   window.localStorage.clear()
-  const node = createTestNode({ tickets: true })
-  const client = createApiClient(async (request) => (new URL(request.url).pathname.endsWith('/tickets') ? answer(request) : node.handle(request)))
-  return render(
+  const node = createMockNode(options)
+  const asked: Request[] = []
+  const client = createApiClient(async (request) => {
+    if (!isTickets(request)) return node.handle(request)
+    asked.push(request)
+    return answer(request)
+  })
+  const view = render(
     <QueryClientProvider client={createQueryClient([0, 0])}>
       <ApiProvider client={client}>
         <I18nProvider initial={locale}>
-          <TasksTab org="acme" chart={chart} unit="top" />
+          <TasksTab org={org} chart={chart} unit="top" />
         </I18nProvider>
       </ApiProvider>
     </QueryClientProvider>,
   )
+  return { ...view, asked }
 }
+
+/** Long enough for a read that would be made again to be made: nothing waits on a timer that short, so a request that is not repeated by now is not coming. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 200))
 
 describe('the タスク tab of a unit’s page', () => {
   it('reads the owner’s tickets of the org and draws the unit’s tasks', async () => {
@@ -45,12 +57,13 @@ describe('the タスク tab of a unit’s page', () => {
   })
 
   it('keeps the words it has while the answer is read, and bars where the values will be', async () => {
-    let release: (response: Response) => void = () => undefined
-    tab(() => new Promise<Response>((resolve) => (release = resolve)))
+    const waiting: Array<(response: Response) => void> = []
+    tab(() => new Promise<Response>((resolve) => waiting.push(resolve)))
     expect(await screen.findByText(/^Tasks/)).toBeInTheDocument()
     expect(screen.getByText('Reading the tasks.')).toBeInTheDocument()
     expect(screen.queryByText(/Tasks \d/)).not.toBeInTheDocument()
-    release(json(sample))
+    await waitFor(() => expect(waiting.length).toBeGreaterThan(0))
+    for (const release of waiting) release(json(sample))
     expect(await screen.findByText('Ask for a passkey on the sign-in page')).toBeInTheDocument()
   })
 
@@ -65,5 +78,45 @@ describe('the タスク tab of a unit’s page', () => {
   it('says the same in Japanese', async () => {
     tab(() => json(sample), 'ja')
     expect(await screen.findByRole('button', { name: 'タスク 4' })).toBeInTheDocument()
+  })
+
+  it('is nothing at all for a viewer the node answers 403, and the node is not asked again', async () => {
+    const view = tab(() => json({ error: 'Only the owner reads it.' }, 403))
+    await settle()
+    expect(view.container).toBeEmptyDOMElement()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+    expect(view.asked).toHaveLength(1)
+    await settle()
+    expect(view.asked).toHaveLength(1)
+  })
+
+  it('is nothing at all for an org the node says is not theirs (404)', async () => {
+    const view = tab(() => json({ error: 'Not found.' }, 404))
+    await settle()
+    expect(view.container).toBeEmptyDOMElement()
+    expect(view.asked).toHaveLength(1)
+  })
+
+  it('is nothing at all for a member the node hosts, and nothing is asked of the node', async () => {
+    const view = tab(() => json(sample), 'en', { tickets: true, moreOrgs: false, guest: { member: 'carol', label: 'Carol' } })
+    await settle()
+    expect(view.container).toBeEmptyDOMElement()
+    expect(view.asked).toHaveLength(0)
+  })
+
+  it('is nothing at all on a node that does not list the capability, and nothing is asked of it', async () => {
+    const view = tab(() => json(sample), 'en', { moreOrgs: false })
+    await settle()
+    expect(view.container).toBeEmptyDOMElement()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(view.asked).toHaveLength(0)
+  })
+
+  it('is nothing at all for an org that is not one the viewer reads, though the node answers for their own', async () => {
+    const view = tab(() => json(sample), 'en', { tickets: true, moreOrgs: false }, 'elsewhere')
+    await settle()
+    expect(view.container).toBeEmptyDOMElement()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
