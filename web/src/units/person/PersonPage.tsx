@@ -9,6 +9,7 @@ import { TalkToOrgAgent } from '../../talk/TalkTo'
 import { teamsUnder } from '../subtree'
 import { useAgentStates, type AgentReading } from '../useAgentStates'
 import { Line } from '../tabs/state/FlowFeed'
+import { WaitingOnYou } from './WaitingOnYou'
 import { Loading, Skeleton } from '../../shared/Skeleton'
 import { RECENT_WINDOW_MS, recentOf } from './recent'
 import '../tabs/state/state.css'
@@ -90,20 +91,22 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
           {reading === undefined || reading.note === '' ? null : <p className="muted">{reading.note}</p>}
         </div>
       </header>
-      {isAgent ? <AgentNow chart={chart} member={member} reading={reading} isStateAwaited={isStateAwaited} /> : <PersonNow />}
+      {isAgent ? <AgentNow chart={chart} member={member} reading={reading} isStateAwaited={isStateAwaited} /> : <PersonNow org={org} isViewer={chart.viewer === member.id} />}
       <Places org={org} chart={chart} member={member} />
     </>
   )
 }
 
-function PersonNow() {
+function PersonNow({ org, isViewer }: { org: string; isViewer: boolean }) {
   const { t } = useI18n()
+  // The viewer's own page talks to them about what waits for them, so it does not carry the third-person heading of the others'.
+  const title = isViewer ? t.unitPerson.now.waiting.title : t.unitPerson.now.title
   return (
-    <section className="person-now" aria-label={t.unitPerson.now.title}>
+    <section className="person-now" aria-label={title}>
       <div className="us-head">
-        <h3>{t.unitPerson.now.title}</h3>
+        <h3>{title}</h3>
       </div>
-      <p className="muted">{t.unitPerson.now.human}</p>
+      {isViewer ? <WaitingOnYou org={org} /> : <p className="muted">{t.unitPerson.now.human}</p>}
     </section>
   )
 }
