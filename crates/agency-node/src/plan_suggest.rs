@@ -1,9 +1,12 @@
 //! A plan for each team made from what the node measured: the split of the team's cost by work type over a period, and
 //! the weekly budget at the period's average plus a margin (`agency plan-suggest`). It only says what the plan would
-//! be; the root signs one with `agency team-plan`.
+//! be; the root signs them with `agency team-plan`, all in one version and with one signature.
+use agency_core::progress_plan::rounded_split;
 use agency_proto::effort::Effort;
-use agency_proto::org::{printable, MAX_WEEKLY_BUDGET_USD};
-use agency_proto::Id;
+use agency_proto::evaluation::TeamUnavailable;
+use agency_proto::org::{printable, Allocation, TeamPlan, MAX_WEEKLY_BUDGET_USD};
+use agency_proto::{Date, Id};
+use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 
 /// What a plan for one team would say.
@@ -15,36 +18,19 @@ pub struct TeamSuggestion {
     /// The share of that cost that no work type was found for (work not merged yet, reverts), in percent.
     pub unclassified_percent: f64,
     /// Whole percents for the five types, adding up to 100; none when no cost was classified, so there is no split.
-    pub allocation: Option<[u32; 5]>,
+    pub allocation: Option<Allocation>,
     /// The period's cost for a week.
     pub weekly_average_usd: f64,
     /// The average plus the margin, rounded up to whole dollars and held to the most a plan may say.
     pub weekly_budget_usd: u32,
 }
 
-/// `costs` as whole percents that add up to 100, by the largest remainder (a tie goes to the earlier type). Nothing
-/// when the costs add up to nothing.
-fn rounded_split(costs: [f64; 5]) -> Option<[u32; 5]> {
-    let total: f64 = costs.iter().sum();
-    if total <= 0.0 {
-        return None;
+impl TeamSuggestion {
+    /// The plan this suggestion would sign: none for a team with no split or no cost to budget.
+    pub fn plan(&self) -> Option<TeamPlan> {
+        let allocation = self.allocation.clone()?;
+        (self.weekly_budget_usd > 0).then(|| TeamPlan::new(allocation, self.weekly_budget_usd))
     }
-    let exact: Vec<f64> = costs.iter().map(|cost| cost / total * 100.0).collect();
-    let mut split: [u32; 5] = std::array::from_fn(|at| exact[at].floor() as u32);
-    let mut left = 100 - split.iter().sum::<u32>();
-    let mut by_remainder: Vec<usize> = (0..5).collect();
-    by_remainder.sort_by(|a, b| {
-        let (a_rest, b_rest) = (exact[*a].fract(), exact[*b].fract());
-        b_rest.total_cmp(&a_rest).then(a.cmp(b))
-    });
-    for at in by_remainder {
-        if left == 0 {
-            break;
-        }
-        split[at] += 1;
-        left -= 1;
-    }
-    Some(split)
 }
 
 /// The plan each team of `effort` would have: the split of its classified cost, and a weekly budget of the period's
@@ -85,8 +71,113 @@ pub fn suggest(effort: &Effort, margin_percent: u32) -> Vec<TeamSuggestion> {
         .collect()
 }
 
-/// The suggestions as a table for a person (and for a comment on an issue), then the commands that would sign each
-/// plan, then the teams that have no numbers.
+/// The plans in one command: `agency team-plan` with a `--plan` for each team, which sets them all in one version, with
+/// one signature. Each is `<team>=<new feature>/<improvement>/<maintenance>/<debt>/<incident>/<weekly budget>`.
+pub fn plans_command(org: &str, plans: &[(Id, TeamPlan)]) -> String {
+    let mut line = format!("agency team-plan --org {org}");
+    for (team, plan) in plans {
+        let split = &plan.allocation;
+        let _ = write!(
+            line,
+            " --plan {team}={}/{}/{}/{}/{}/{}",
+            split.new_feature,
+            split.improvement,
+            split.maintenance,
+            split.debt,
+            split.incident,
+            plan.weekly_budget_usd
+        );
+    }
+    line
+}
+
+/// One `--plan` of `agency team-plan`, written as `plans_command` writes it.
+pub fn parse_plan(text: &str) -> Result<(Id, TeamPlan), String> {
+    let (team, numbers) = text
+        .split_once('=')
+        .ok_or_else(|| format!("{text:?} is not <team>=<new feature>/<improvement>/<maintenance>/<debt>/<incident>/<weekly budget>"))?;
+    let team = Id::parse(team).map_err(|_| format!("{team:?} is not a team id"))?;
+    let numbers: Vec<u32> = numbers
+        .split('/')
+        .map(|one| {
+            one.parse::<u32>()
+                .map_err(|_| format!("{one:?} is not a whole number (in the plan of {team})"))
+        })
+        .collect::<Result<_, _>>()?;
+    let [new_feature, improvement, maintenance, debt, incident, weekly_budget_usd] = numbers[..]
+    else {
+        return Err(format!(
+            "the plan of {team} has {} numbers, not the six it takes: five percents and the weekly budget",
+            numbers.len()
+        ));
+    };
+    Ok((
+        team,
+        TeamPlan::new(
+            Allocation {
+                new_feature,
+                improvement,
+                maintenance,
+                debt,
+                incident,
+            },
+            weekly_budget_usd,
+        ),
+    ))
+}
+
+/// What `agency plan-suggest --json` prints, and what `agency team-plan --from` reads: the plan each team would have, and
+/// the numbers it is made of.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestedPlans {
+    pub org: Id,
+    pub days: u32,
+    pub margin_percent: u32,
+    pub from: Date,
+    pub until: Date,
+    pub teams: Vec<SuggestedTeam>,
+    /// The teams whose effort could not be had.
+    #[serde(default)]
+    pub unavailable: Vec<TeamUnavailable>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestedTeam {
+    pub team: Id,
+    pub cost_usd: f64,
+    pub unclassified_percent: f64,
+    pub weekly_average_usd: f64,
+    /// The plan this team would have; left out when no cost was classified, so there is no split to start from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<TeamPlan>,
+}
+
+/// The suggestions as the data `agency team-plan --from` reads.
+pub fn suggested_plans(org: &Id, effort: &Effort, margin_percent: u32) -> SuggestedPlans {
+    SuggestedPlans {
+        org: org.clone(),
+        days: effort.days,
+        margin_percent,
+        from: effort.from.clone(),
+        until: effort.until.clone(),
+        teams: suggest(effort, margin_percent)
+            .into_iter()
+            .map(|one| SuggestedTeam {
+                plan: one.plan(),
+                team: one.team,
+                cost_usd: one.cost_usd,
+                unclassified_percent: one.unclassified_percent,
+                weekly_average_usd: one.weekly_average_usd,
+            })
+            .collect(),
+        unavailable: effort.unavailable.clone(),
+    }
+}
+
+/// The suggestions as a table for a person (and for a comment on an issue), then the one command that would sign every
+/// plan together, then the teams that have no numbers.
 pub fn render(org: &str, effort: &Effort, margin_percent: u32) -> String {
     let suggestions = suggest(effort, margin_percent);
     let mut out = String::new();
@@ -103,9 +194,20 @@ pub fn render(org: &str, effort: &Effort, margin_percent: u32) -> String {
     );
     let _ = writeln!(out, "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
     for one in &suggestions {
-        let percents = one.allocation.map_or_else(
+        let percents = one.allocation.as_ref().map_or_else(
             || vec!["-".to_owned(); 5],
-            |split| split.iter().map(|percent| format!("{percent}%")).collect(),
+            |split| {
+                [
+                    split.new_feature,
+                    split.improvement,
+                    split.maintenance,
+                    split.debt,
+                    split.incident,
+                ]
+                .iter()
+                .map(|percent| format!("{percent}%"))
+                .collect()
+            },
         );
         let _ = writeln!(
             out,
@@ -118,25 +220,18 @@ pub fn render(org: &str, effort: &Effort, margin_percent: u32) -> String {
             one.weekly_budget_usd
         );
     }
-    let signable: Vec<&TeamSuggestion> = suggestions
+    let plans: Vec<(Id, TeamPlan)> = suggestions
         .iter()
-        .filter(|one| one.allocation.is_some() && one.weekly_budget_usd > 0)
+        .filter_map(|one| Some((one.team.clone(), one.plan()?)))
         .collect();
-    if !signable.is_empty() {
-        let _ = writeln!(out, "\nTo sign (the root's node):");
-    }
-    for one in signable {
-        let split = one.allocation.expect("filtered above");
+    if !plans.is_empty() {
         let _ = writeln!(
             out,
-            "agency team-plan --org {org} --team {} --new-feature {} --improvement {} --maintenance {} --debt {} --incident {} --weekly-budget-usd {}",
-            one.team, split[0], split[1], split[2], split[3], split[4], one.weekly_budget_usd
+            "\nTo sign all of them together, in one version with one signature (the root's node):\n{}",
+            plans_command(org, &plans)
         );
     }
-    for one in suggestions
-        .iter()
-        .filter(|one| one.allocation.is_none() || one.weekly_budget_usd == 0)
-    {
+    for one in suggestions.iter().filter(|one| one.plan().is_none()) {
         let _ = writeln!(
             out,
             "\n{}: no cost was classified in these days, so there is no split to start from",
@@ -199,31 +294,6 @@ mod tests {
     }
 
     #[test]
-    fn a_split_is_rounded_to_whole_percents_that_add_up_to_100() {
-        assert_eq!(
-            rounded_split([60.0, 10.0, 15.0, 10.0, 5.0]),
-            Some([60, 10, 15, 10, 5])
-        );
-        assert_eq!(
-            rounded_split([1.0, 1.0, 1.0, 0.0, 0.0]),
-            Some([34, 33, 33, 0, 0]),
-            "a tie in the remainders goes to the earlier type"
-        );
-        assert_eq!(
-            rounded_split([2.0, 0.0, 0.0, 1.0, 0.0]),
-            Some([67, 0, 0, 33, 0])
-        );
-        let odd = rounded_split([12.34, 56.78, 9.01, 0.5, 21.37]).unwrap();
-        assert_eq!(odd.iter().sum::<u32>(), 100);
-        assert_eq!(
-            odd,
-            [12, 57, 9, 1, 21],
-            "floors are 12, 56, 9, 0, 21; the two left go to the largest remainders, .78 and .5"
-        );
-        assert_eq!(rounded_split([0.0; 5]), None, "no cost, no split");
-    }
-
-    #[test]
     fn the_budget_is_the_weekly_average_plus_the_margin_rounded_up() {
         // 280 dollars in 28 days is 70 a week.
         let one = effort(28, vec![team("app", [140.0, 0.0, 70.0, 28.0, 14.0, 28.0])]);
@@ -258,7 +328,11 @@ mod tests {
     fn what_was_not_classified_is_spent_but_has_no_share_in_the_split() {
         let one = effort(28, vec![team("app", [50.0, 0.0, 50.0, 0.0, 0.0, 100.0])]);
         let plan = &suggest(&one, 0)[0];
-        assert_eq!(plan.allocation, Some([50, 0, 50, 0, 0]));
+        let split = plan.allocation.as_ref().unwrap();
+        assert_eq!(
+            (split.new_feature, split.maintenance, split.total()),
+            (50, 50, 100)
+        );
         assert_eq!(plan.unclassified_percent, 50.0);
         assert_eq!(
             plan.weekly_budget_usd, 50,
@@ -293,11 +367,12 @@ mod tests {
     }
 
     #[test]
-    fn the_table_names_each_team_and_the_commands_that_sign_it() {
+    fn the_table_names_each_team_and_the_one_command_that_signs_them_together() {
         let mut one = effort(
             28,
             vec![
                 team("app", [140.0, 0.0, 70.0, 28.0, 14.0, 28.0]),
+                team("web", [10.0, 10.0, 0.0, 0.0, 0.0, 0.0]),
                 team("quiet", [0.0, 0.0, 0.0, 0.0, 0.0, 12.0]),
             ],
         );
@@ -311,18 +386,71 @@ mod tests {
             text.contains("| app | $280.00 | 56% | 0% | 28% | 11% | 5% | 10% | $70.00 | $88 |"),
             "{text}"
         );
-        assert!(text.contains(
-            "agency team-plan --org acme --team app --new-feature 56 --improvement 0 --maintenance 28 --debt 11 --incident 5 --weekly-budget-usd 88"
-        ), "{text}");
+        let commands: Vec<&str> = text
+            .lines()
+            .filter(|line| line.starts_with("agency team-plan"))
+            .collect();
+        assert_eq!(
+            commands,
+            ["agency team-plan --org acme --plan app=56/0/28/11/5/88 --plan web=50/50/0/0/0/7"],
+            "one command for every team that has a plan, so one signature"
+        );
+        assert!(text.contains("one version with one signature"), "{text}");
         assert!(
             text.contains("| quiet | $12.00 | - | - | - | - | - | 100% |"),
             "{text}"
         );
         assert!(
-            !text.contains("--team quiet"),
-            "a team with no split has no line to sign"
+            !text.contains("quiet="),
+            "a team with no split is not in it"
         );
         assert!(text.contains("quiet: no cost was classified"), "{text}");
         assert!(text.contains("far: not measured: no ?numbers"), "{text}");
+    }
+
+    #[test]
+    fn a_plan_is_written_and_read_back_as_the_command_writes_it() {
+        let (team, plan) = parse_plan("app=56/0/28/11/5/88").unwrap();
+        assert_eq!(team, Id::parse("app").unwrap());
+        assert_eq!(plan.allocation.new_feature, 56);
+        assert_eq!(plan.allocation.incident, 5);
+        assert_eq!(plan.weekly_budget_usd, 88);
+        assert_eq!(
+            plans_command("acme", &[(team, plan)]),
+            "agency team-plan --org acme --plan app=56/0/28/11/5/88"
+        );
+        for bad in [
+            "app",
+            "app=1/2/3",
+            "app=1/2/3/4/5/6/7",
+            "app=a/0/0/0/0/0",
+            "App Z=1/1/1/1/1/1",
+            "=1/2/3/4/5/6",
+            "app=-1/0/0/0/0/0",
+        ] {
+            assert!(parse_plan(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_json_has_each_teams_plan_and_leaves_it_out_when_there_is_no_split() {
+        let one = effort(
+            28,
+            vec![
+                team("app", [140.0, 0.0, 70.0, 28.0, 14.0, 28.0]),
+                team("quiet", [0.0, 0.0, 0.0, 0.0, 0.0, 12.0]),
+            ],
+        );
+        let plans = suggested_plans(&Id::parse("acme").unwrap(), &one, 25);
+        let said = serde_json::to_value(&plans).unwrap();
+        assert_eq!(said["org"], "acme");
+        assert_eq!(said["teams"][0]["plan"]["weeklyBudgetUsd"], 88);
+        assert_eq!(said["teams"][0]["plan"]["allocation"]["newFeature"], 56);
+        assert!(said["teams"][1].get("plan").is_none(), "{said}");
+        let back: SuggestedPlans = serde_json::from_value(said).unwrap();
+        assert_eq!(
+            back, plans,
+            "what team-plan --from reads is what this prints"
+        );
     }
 }
