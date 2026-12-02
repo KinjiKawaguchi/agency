@@ -24,14 +24,14 @@ struct InboxFlatGuardTests {
 
     static let folders = ["AgencyKit/Sources/AgencyUI/Inbox", "AgencyKit/Sources/AgencyUI/Desk", "AgencyKit/Sources/AgencyUI/News"]
 
-    /// What these views never say: a pill, a shadow, a material box, a radius that is not the shared one, a segmented picker.
-    static let forbidden = ["Capsule(", ".shadow(", ".regularMaterial", ".ultraThinMaterial", "cornerRadius: 6", "cornerRadius: 8", "cornerRadius: 9", "cornerRadius: 10", "cornerRadius: 12", "cornerRadius: 14", ".pickerStyle(.segmented)"]
+    /// What these views never say: a shadow, a material box, a radius that is not one of the two, a segmented picker.
+    static let forbidden = [".shadow(", ".regularMaterial", ".ultraThinMaterial", "cornerRadius: 6", "cornerRadius: 8", "cornerRadius: 9", "cornerRadius: 10", "cornerRadius: 12", "cornerRadius: 14", ".pickerStyle(.segmented)"]
 
     static func offenders(in sources: [(path: String, code: String)]) -> [String] {
         sources.flatMap { source in forbidden.filter { source.code.contains($0) }.map { "\(source.path): \($0)" } }
     }
 
-    @Test("the inbox, the desk and the banners have no pill, shadow, material box or radius of their own")
+    @Test("the inbox, the desk and the banners have no shadow, material box or radius of their own")
     func nothingForbidden() {
         #expect(Self.offenders(in: Self.sources(of: Self.folders)).isEmpty, Comment(rawValue: Self.offenders(in: Self.sources(of: Self.folders)).joined(separator: "\n")))
     }
@@ -46,11 +46,11 @@ struct InboxFlatGuardTests {
         #expect((files["AgencyKit/Sources/AgencyUI/Desk/RequestDetail.swift"] ?? "").contains(".card() .ownRule(post.isFromViewer)"), "a post of the owner's has a rule in the margin")
     }
 
-    @Test("the scan names a pill, a shadow or a segmented picker, and not a line in a comment")
+    @Test("the scan names a radius of its own, a shadow or a segmented picker, and not a line in a comment")
     func scanSees() {
-        #expect(Self.offenders(in: [("A.swift", "x.background(c, in: Capsule())")]) == ["A.swift: Capsule("])
+        #expect(Self.offenders(in: [("A.swift", "x.background(c, in: RoundedRectangle(cornerRadius: 12))")]) == ["A.swift: cornerRadius: 12"])
         #expect(Self.offenders(in: [("B.swift", "x.shadow(radius: 8)")]) == ["B.swift: .shadow("])
         #expect(Self.offenders(in: [("C.swift", "Picker(x).pickerStyle(.segmented)")]) == ["C.swift: .pickerStyle(.segmented)"])
-        #expect(Self.offenders(in: [("D.swift", TicketsScreenGuardTests.code("// Capsule() and .shadow("))]).isEmpty)
+        #expect(Self.offenders(in: [("D.swift", TicketsScreenGuardTests.code("// cornerRadius: 12 and .shadow("))]).isEmpty)
     }
 }

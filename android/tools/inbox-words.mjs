@@ -60,6 +60,7 @@ for (const locale of ['en', 'ja']) {
   assert(refusedNoReason, `${locale}: review the paper.refused wording function`)
   const entries = [
     ...rootWords,
+    ['explanation.mockBy', locale === 'ja' ? `{author} の${inbox.explanation.mock}` : `{author}’s ${inbox.explanation.mock.toLowerCase()}`],
     ['decided.refusedNoReason', refusedNoReason + (locale === 'ja' ? '。' : '.')],
     ...Object.entries(decisionWords[locale]),
     ['decided.refused', desk.match(/refusedDetail: [^\n]+=> `([^`]+)`/)?.[1]?.replace('${reason}', '{reason}')],
