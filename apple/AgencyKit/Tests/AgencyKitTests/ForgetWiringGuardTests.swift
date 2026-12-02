@@ -18,9 +18,19 @@ struct ForgetWiringGuardTests {
     func store() throws {
         let code = Self.flat(try Self.code("Shared/HomeNodeStore.swift"))
         #expect(code.contains("func forget(_ node: HomeNodeURL, confirmed: KeptForForget) -> Bool { guard keptDecisions(forgetting: node) == confirmed else { return false }"))
-        #expect(code.contains("return KeptForForget(reading: { try FileOutboxStorage(host: node.host).load() })"))
+        #expect(code.contains("return KeptForForget(reading: { try FileOutboxStorage(host: node.host).readWithoutMoving() })"), "counting moves nothing aside")
         #expect(code.contains("guard next.forget(node) else { return .none }"))
         #expect(!code.contains("func forget(_ node: HomeNodeURL) {"), "no forget that skips the check")
+    }
+
+    @Test("counting reads the file without moving it, a file that cannot be decoded throws, and forgetting removes the file kept aside too")
+    func storages() throws {
+        let decisions = Self.flat(try Self.code("Shared/Native/FileOutboxStorage.swift"))
+        #expect(decisions.contains("func readWithoutMoving() throws -> [PendingDecision] { let data: Data do { data = try Data(contentsOf: url) } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { return [] } return try JSONDecoder().decode([PendingDecision].self, from: data) }"))
+        let aside = "static func forget(host: String) { try? FileManager.default.removeItem(at: url(host: host)) try? FileManager.default.removeItem(at: url(host: host).appendingPathExtension(\"corrupt\")) }"
+        #expect(decisions.contains(aside), "the decisions' file and the one kept aside")
+        let messages = Self.flat(try Self.code("Shared/Native/FileMessageOutboxStorage.swift"))
+        #expect(messages.contains(aside), "the messages' file and the one kept aside")
     }
 
     @Test("the protocol and the Mac's model have no forget without what the owner was told")

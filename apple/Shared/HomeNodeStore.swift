@@ -56,7 +56,7 @@ final class HomeNodeStore {
     func keptDecisions(forgetting node: HomeNodeURL) -> KeptForForget {
         var next = book
         guard next.forget(node) else { return .none }
-        return KeptForForget(reading: { try FileOutboxStorage(host: node.host).load() })
+        return KeptForForget(reading: { try FileOutboxStorage(host: node.host).readWithoutMoving() })
     }
 
     /// Forgets the node only when the kept decisions are still what the owner was told; `false` means nothing was deleted.
