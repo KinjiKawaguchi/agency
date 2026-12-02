@@ -17,7 +17,7 @@ const chart: OrgChart = {
   members: [agent('a', 'mid'), agent('b', 'top'), agent('c', 'mid'), agent('d', 'mid'), agent('x', 'other'), person('p', 'top'), agent('z', undefined)],
 }
 
-const reading = (state: AgentReading['state'], extra: Partial<AgentReading> = {}): AgentReading => ({ state, since: undefined, note: '', names: [], ...extra })
+const reading = (state: AgentReading['state'], extra: Partial<AgentReading> = {}): AgentReading => ({ state, since: undefined, note: '', teamNames: new Map(), ...extra })
 
 function show(readings: Map<string, AgentReading>, props: { isReading?: boolean; unit?: string; locale?: 'en' | 'ja' } = {}) {
   return render(

@@ -4,7 +4,7 @@ import { RECENT_SHOWN, RECENT_WINDOW_MS, recentOf } from './recent'
 const NOW = Date.parse('2026-11-24T12:00:00Z')
 const at = (minutesAgo: number): string => new Date(NOW - minutesAgo * 60_000).toISOString()
 const tag = (event: TaggedEvent['event']): TaggedEvent => ({ org: 'acme', team: 'app', event })
-const names = new Set(['lead'])
+const names = new Map([['acme/app', 'lead']])
 const none = new Set<string>()
 
 describe('the recent events of a person', () => {
@@ -39,8 +39,22 @@ describe('the recent events of a person', () => {
     expect(recentOf([old], names, none, NOW)).toEqual([])
   })
 
+  it('are only those of the team that gives the name: the same name in another team is someone else', () => {
+    const events = [
+      { org: 'acme', team: 'app', event: { id: 'a', at: at(1), kind: 'message' as const, from: 'lead', to: 'dev', summary: '' } },
+      { org: 'acme', team: 'site', event: { id: 'b', at: at(2), kind: 'message' as const, from: 'lead', to: 'dev', summary: '' } },
+      { org: 'acme', team: 'site', event: { id: 'c', at: at(3), kind: 'prOpened' as const, ref: 'R-1', title: 't', by: 'lead' } },
+    ]
+    expect(recentOf(events, names, none, NOW).map((one) => one.event.id)).toEqual(['a'])
+  })
+
+  it('include the moves of the tasks they hold from a team that gives them no name', () => {
+    const move = { org: 'acme', team: 'site', event: { id: 's', at: at(1), kind: 'statusChanged' as const, ref: 'R-1', title: 't', from: 'next' as const, to: 'inProgress' as const } }
+    expect(recentOf([move], names, new Set(['R-1']), NOW).map((one) => one.event.id)).toEqual(['s'])
+  })
+
   it('are none for a person with no runtime name', () => {
     const events = [tag({ id: 'm1', at: at(1), kind: 'message', from: 'lead', to: 'dev', summary: '' })]
-    expect(recentOf(events, new Set(), none, NOW)).toEqual([])
+    expect(recentOf(events, new Map(), none, NOW)).toEqual([])
   })
 })

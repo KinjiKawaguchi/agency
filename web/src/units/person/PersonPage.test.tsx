@@ -7,8 +7,8 @@ import { createTestNode } from '../../test/testDevice'
 const isView = (request: Request): boolean => new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/teams/app/view'
 
 /** The node, with `agentParties` put in the answer of the app team's view as the home node would give it. */
-function nodeWith(parties: readonly object[]) {
-  const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
+function nodeWith(parties: readonly object[], activityFailsWith?: number) {
+  const node = createTestNode({ chart: 'sample', activity: true, conversations: true, ...(activityFailsWith === undefined ? {} : { activityFailsWith }) })
   const client = createApiClient(async (request) => {
     const answer = await node.handle(request)
     if (!isView(request)) return answer
@@ -16,7 +16,8 @@ function nodeWith(parties: readonly object[]) {
   })
   return { node, client }
 }
-const open = (path: string, locale: 'en' | 'ja' = 'en') => renderApp({ path, locale, ...nodeWith([{ name: 'lead', id: 'app-lead' }]), enrolled: true })
+const open = (path: string, locale: 'en' | 'ja' = 'en', activityFailsWith?: number) =>
+  renderApp({ path, locale, ...nodeWith([{ name: 'lead', id: 'app-lead' }], activityFailsWith), enrolled: true })
 
 describe('the page of a person or an agent', () => {
   it('opens from the name in the tree, with the member’s name, kind and the state their team gives', async () => {
@@ -59,7 +60,7 @@ describe('the page of a person or an agent', () => {
 
   it('says a state it cannot read for an agent the node gives no participant for, and a person’s state is shown only when the runtime gives it', async () => {
     open('/units/dev?person=dev-lead')
-    expect(await screen.findByText('Its state cannot be read')).toBeInTheDocument()
+    expect(await screen.findByText('The team does not report its state.')).toBeInTheDocument()
     open('/units/product?person=alice')
     expect(await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
   })
@@ -75,5 +76,43 @@ describe('the page of a person or an agent', () => {
     expect(screen.getByText('最近の動き')).toBeInTheDocument()
     expect(screen.getByText('所属')).toBeInTheDocument()
     expect(screen.getByText('ライブ')).toBeInTheDocument()
+  })
+
+  it.each([503, 404, 403])('says what happened cannot be read when the teams answer %s for their activity, never that nothing happened', async (status) => {
+    open('/units/app?person=app-lead', 'en', status)
+    expect(await screen.findByText(/cannot be read yet/)).toBeInTheDocument()
+    expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
+  })
+
+  it('draws a bar for the feed while it is read, and neither "nothing happened" nor "cannot be read" before the answer', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
+    const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/activity') ? new Promise<Response>(() => undefined) : node.handle(request)))
+    renderApp({ path: '/units/app?person=app-lead', node, client, enrolled: true })
+    await screen.findByText('Recent activity')
+    expect(document.querySelector('.person-now [aria-busy="true"] .skeleton')).not.toBeNull()
+    expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/cannot be read yet/)).not.toBeInTheDocument()
+  })
+
+  it('draws a bar for the state in the head while the teams are read, and not "does not report its state"', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
+    const client = createApiClient((request) => (/\/teams\/[^/]+\/view$/.test(new URL(request.url, 'http://mock.local').pathname) ? new Promise<Response>(() => undefined) : node.handle(request)))
+    renderApp({ path: '/units/app?person=app-lead', node, client, enrolled: true })
+    await screen.findByRole('heading', { level: 2, name: /App lead/ })
+    await waitFor(() => expect(document.querySelector('.person-head .skeleton')).not.toBeNull())
+    expect(screen.queryByText('The team does not report its state.')).not.toBeInTheDocument()
+  })
+
+  it('has no recent activity and no live mark for a person, who has no events by a runtime name', async () => {
+    open('/units/product?person=alice')
+    await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')
+    expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
+    expect(screen.queryByText('Live')).not.toBeInTheDocument()
+  })
+
+  it('says no team reports activity for an agent that sits in a unit with no team under it', async () => {
+    open('/units/product?person=dev-lead')
+    await screen.findByText('Recent activity')
+    expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
   })
 })

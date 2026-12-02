@@ -7,9 +7,9 @@ export const unitPerson: Messages['unitPerson'] = {
   now: {
     title: 'いまやっていること',
     live: 'ライブ',
-    unreadable: '状態は読めません',
+    unreadable: 'チームは、状態を知らせていません。',
     human: '人の状態は、チームのランタイムが返すときだけ出ます。',
   },
-  recent: { title: '最近の動き', empty: '直近 6 時間の動きは、ありません。' },
+  recent: { title: '最近の動き', empty: '直近 6 時間の動きは、ありません。', noTeam: '所属の単位の下に、動きを知らせるチームがありません。' },
   where: { title: '所属', main: '主務', also: '兼務', head: '責任者' },
 }

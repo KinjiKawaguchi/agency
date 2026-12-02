@@ -1,4 +1,5 @@
 import { useTeams } from '../api/queries'
+import { teamKey } from '../api/teams'
 import type { PersonState } from '../api/teamview'
 
 /** What the teams of an org say each of its agents is doing: the org agent's id to the state of the participant the home node says it is. */
@@ -8,8 +9,11 @@ export interface AgentReading {
   since: string | undefined
   /** The one line the team's runtime gives (for example "no next item"); empty when it gives none. */
   note: string
-  /** The team runtimes' names for the agent (a view's person `id`), one for each team that has it as a participant: what events and messages call it. */
-  names: readonly string[]
+  /**
+   * The name each team's runtime has for the agent (a view's person `id`), by team (`org/team`): what that team's events and messages call it. A name is
+   * only the agent's within the team that gives it, since another team may call someone else by the same name.
+   */
+  teamNames: ReadonlyMap<string, string>
 }
 
 export interface AgentStates {
@@ -32,8 +36,9 @@ export function useAgentStates(org: string): AgentStates & { readings: ReadonlyM
       const agent = team.agentParties.get(person.id)
       if (agent === undefined) continue
       states.set(agent, person.state)
-      // stand-in-ok(optional): an agent seen for the first time has no names yet, and a name is added to the ones already there
-      readings.set(agent, { state: person.state, since: person.since, note: person.status, names: [...(readings.get(agent)?.names ?? []), person.id] })
+      // stand-in-ok(optional): an agent seen for the first time has no names yet, and the name of this team is added to the ones already there
+      const teamNames = new Map([...(readings.get(agent)?.teamNames ?? []), [teamKey(team), person.id]])
+      readings.set(agent, { state: person.state, since: person.since, note: person.status, teamNames })
     }
   }
   return { states, readings, isLoading }

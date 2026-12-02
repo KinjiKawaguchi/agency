@@ -6,9 +6,9 @@ export const unitPerson = {
   now: {
     title: 'What they are doing now',
     live: 'Live',
-    unreadable: 'Its state cannot be read',
+    unreadable: 'The team does not report its state.',
     human: 'A person’s state is shown only when the team’s runtime gives it.',
   },
-  recent: { title: 'Recent activity', empty: 'Nothing has happened in the last 6 hours.' },
+  recent: { title: 'Recent activity', empty: 'Nothing has happened in the last 6 hours.', noTeam: 'No team under their unit reports activity.' },
   where: { title: 'Where they are', main: 'Main', also: 'Also', head: 'Head' },
 } as const
