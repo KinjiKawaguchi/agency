@@ -11,6 +11,8 @@ internal fun interface Admission {
 
 internal interface HomeNode {
     fun inbox(): InboxSnapshot
+    fun decisionTime(): java.time.Instant
+    fun sendDecision(submission: SignedDecisionSubmission): DecisionReply
     fun devices(): DeviceList
     fun requestDevice(label: String, identity: PairingIdentity): DeviceRequest
 }

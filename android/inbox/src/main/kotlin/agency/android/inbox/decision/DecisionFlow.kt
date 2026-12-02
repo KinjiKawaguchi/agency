@@ -94,6 +94,13 @@ data class DecisionFlow(
         })
     }
 
+    /** A cancelled or failed signing operation returns to the same draft without claiming delivery. */
+    fun notSent(attempt: DecisionAttempt): DecisionFlow {
+        if (attempt.command.scope != scope || attempt.command.session != session) return this
+        val entry = recent.firstOrNull { it.attempt == attempt && it.phase == DecisionPhase.PENDING } ?: return this
+        return copy(recent = recent - entry, drafts = drafts + (entry.response.key to entry.draft), selected = entry.response.key)
+    }
+
     /** Expiry never signs again; discard restores the draft for a fresh owner action. */
     fun expire(now: Instant): DecisionFlow = copy(recent = recent.map { entry ->
         val at = entry.signedAt

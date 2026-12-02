@@ -34,6 +34,7 @@ internal class DecisionSigner(
             completed
         }
     } catch (cancelled: CancellationException) { throw cancelled }
+    catch (cancelled: DecisionSigningCancelled) { throw cancelled }
     catch (_: Exception) { throw DecisionSigningUnavailable() }
     catch (_: LinkageError) { throw DecisionSigningUnavailable() }
 
@@ -44,4 +45,6 @@ internal class DecisionSigner(
 }
 
 /** Do not expose platform exceptions, key aliases or signed text to logs or the screen. */
-internal class DecisionSigningUnavailable : Exception("The decision could not be signed. Nothing was sent.")
+internal open class DecisionSigningUnavailable : Exception("The decision could not be signed. Nothing was sent.")
+
+internal class DecisionSigningCancelled : DecisionSigningUnavailable()

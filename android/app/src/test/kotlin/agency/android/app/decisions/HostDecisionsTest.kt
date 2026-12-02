@@ -1,0 +1,181 @@
+package agency.android.app.decisions
+
+import agency.android.app.*
+import agency.android.app.enrollment.*
+import agency.android.app.signing.*
+import agency.android.client.inbox.*
+import agency.android.client.node.*
+import agency.android.client.pairing.*
+import agency.android.inbox.decision.*
+import agency.android.inbox.item.*
+import java.time.Clock
+import java.time.ZoneOffset
+import kotlinx.coroutines.*
+import kotlinx.coroutines.test.*
+import org.junit.Assert.*
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HostDecisionsTest {
+    private class Fixture {
+        val signing = SigningFixture()
+        val node = FakeNode().apply {
+            snapshot = snapshot.copy(teams = snapshot.teams.map { it.copy(view = it.view.copy(requests = listOf(signing.item.request)),
+                mine = listOf(signing.item.request.id)) })
+            devices = DeviceList(listOf(OrgDevices("acme", listOf(Device("approved-android", signing.publicKey, "Android app")))), emptyList())
+        }
+        val keys = FakeKeys().apply { existing = PairingIdentity(signing.publicKey, "local-id", "pairing-code") }
+        val store = MemoryDecisionStore()
+        var prompts = emptyList<SigningConfirmation>()
+        var authenticate: suspend () -> Boolean = { true }
+        var current = true
+        var problems = emptyList<Exception>()
+        fun host(jobs: CoroutineScope, dispatcher: CoroutineDispatcher) = HostDecisions(node, signing.context.scope, jobs,
+            store, keys, signing.keys, DecisionAuthentication { signature, prompt ->
+                prompts = prompts + prompt
+                if (authenticate()) signature else null
+            }, false, {}, { current }, { problems = problems + it }, Clock.fixed(node.now, ZoneOffset.UTC), dispatcher)
+        fun decide(host: HostDecisions) {
+            val item = checkNotNull(node.snapshot.requestItem(signing.item.key))
+            val draft = ItemDraft(item.key, "yes", "  My complete comment  ")
+            host.session.change(host.session.state.open(item).edit(item, draft))
+            host.session.apply(host.session.state.request(item, checkNotNull(item.response(draft)), true))
+        }
+    }
+
+    @Test fun signsOncePersistsBeforePostAndRetriesExactDocumentAfterRestart() = runTest {
+        val f = Fixture()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val first = f.host(backgroundScope, dispatcher)
+        first.restore(); first.refresh(f.node.snapshot)
+        assertEquals(setOf("acme"), first.readyOrgs)
+        f.node.send = {
+            assertEquals(1, f.store.entries.size)
+            throw NodeFailure(Failure.TRANSPORT)
+        }
+        f.decide(first); runCurrent()
+        assertEquals(1, f.prompts.size)
+        assertEquals("My complete comment", f.prompts.single().comment)
+        val original = f.store.entries.single().document
+        assertTrue(first.session.state.recent.single().result is DecisionResult.Retryable)
+        val second = f.host(backgroundScope, dispatcher)
+        second.restore(); second.refresh(f.node.snapshot)
+        assertNotEquals(first.session.state.session, second.session.state.session)
+        f.node.send = { assertEquals(original, f.store.entries.single().document); DecisionReply(202, null) }
+        second.session.retry(second.session.state.recent.single().command.id, true); runCurrent()
+        assertEquals(1, f.prompts.size)
+        assertEquals(2, f.node.sent.size)
+        assertTrue(f.store.entries.isEmpty())
+        assertEquals(DecisionResult.Accepted, second.session.state.recent.single().result)
+    }
+
+    @Test fun bothSignInPathsWaitForAFreshSameAccountReadAndKeepTheSignature() = runTest {
+        for (reply in listOf(DecisionReply(302, null), DecisionReply(401,
+            "sign in again: this sign-in was made with a key the provider does not publish"))) {
+            val f = Fixture()
+            val host = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
+            host.restore(); host.refresh(f.node.snapshot)
+            f.node.send = { reply }
+            f.decide(host); runCurrent()
+            val id = host.session.state.recent.single().command.id
+            assertEquals(RetryKind.SIGN_IN, (host.session.state.recent.single().result as DecisionResult.Retryable).kind)
+            host.session.retry(id, true); runCurrent()
+            assertEquals(1, f.node.sent.size)
+            val different = f.node.snapshot.copy(me = f.node.snapshot.me.copy(account = Account("other", "Other")))
+            try { host.refresh(different); fail("A different account resumed a decision") } catch (_: AccountChanged) { }
+            assertEquals(1, f.node.sent.size)
+            val original = f.store.entries.single().document
+            f.node.send = { assertEquals(original, f.store.entries.single().document); DecisionReply(202, null) }
+            host.refresh(f.node.snapshot); runCurrent()
+            assertEquals(2, f.node.sent.size)
+            assertEquals(1, f.prompts.size)
+        }
+    }
+
+    @Test fun refusalKeepsReaderReasonAndDiscardRemovesDurableDataBeforeReopening() = runTest {
+        val f = Fixture()
+        val host = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
+        host.restore(); host.refresh(f.node.snapshot)
+        f.node.send = { DecisionReply(409, "This request is closed.") }
+        f.decide(host); runCurrent()
+        val entry = host.session.state.recent.single()
+        assertEquals("This request is closed.", (entry.result as DecisionResult.Refused).reason.text)
+        host.session.retry(entry.command.id, true); runCurrent()
+        assertEquals(1, f.node.sent.size)
+        f.store.fail = true
+        host.session.discard(entry.command.id); runCurrent()
+        assertEquals(1, host.session.state.recent.size)
+        assertEquals(1, f.store.entries.size)
+        f.store.fail = false
+        // A storage failure stops this controller. A fresh connection can perform the durable discard.
+        val restored = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
+        restored.restore()
+        restored.session.discard(restored.session.state.recent.single().command.id); runCurrent()
+        assertTrue(f.store.entries.isEmpty())
+        assertTrue(restored.session.state.recent.isEmpty())
+        assertEquals(entry.draft, restored.session.state.draft(entry.item))
+    }
+
+    @Test fun cancelledAuthenticationSendsNothingAndRestoresTheOriginalDraft() = runTest {
+        val f = Fixture()
+        val host = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
+        host.restore(); host.refresh(f.node.snapshot)
+        f.authenticate = { false }
+        f.decide(host); runCurrent()
+        assertTrue(f.store.entries.isEmpty())
+        assertTrue(f.node.sent.isEmpty())
+        assertTrue(host.session.state.recent.isEmpty())
+        assertEquals(f.signing.item.key, host.session.state.selected)
+        assertEquals("  My complete comment  ", host.session.state.draft(f.signing.item).text)
+        assertTrue(f.problems.single() is DecisionSigningUnavailable)
+    }
+
+    @Test fun ownerCancellingThePromptDoesNotClaimHardwareFailureOrKeepARecord() = runTest {
+        val f = Fixture()
+        val host = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
+        host.restore(); host.refresh(f.node.snapshot)
+        f.authenticate = { throw DecisionSigningCancelled() }
+        f.decide(host); runCurrent()
+        assertTrue(f.store.entries.isEmpty()); assertTrue(f.node.sent.isEmpty())
+        assertTrue(host.session.state.recent.isEmpty()); assertTrue(f.problems.isEmpty())
+        assertEquals(setOf("acme"), host.readyOrgs)
+    }
+
+    @Test fun revokedSignerAndChangedAccountCannotSendARetainedDecision() = runTest {
+        for (change in listOf("signer", "account", "key", "id")) {
+            val f = Fixture()
+            val host = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
+            host.restore(); host.refresh(f.node.snapshot)
+            f.node.send = { throw NodeFailure(Failure.TRANSPORT) }
+            f.decide(host); runCurrent()
+            when (change) {
+                "signer" -> f.node.devices = DeviceList(emptyList(), emptyList())
+                "id" -> f.node.devices = f.node.devices.copy(orgs = listOf(OrgDevices("acme", listOf(Device("another-id", f.signing.publicKey, "Other")))))
+                "account" -> f.node.snapshot = f.node.snapshot.copy(me = f.node.snapshot.me.copy(account = Account("other", "Other")))
+                else -> f.keys.existing = f.keys.existing!!.copy(publicKey = "different")
+            }
+            host.session.retry(host.session.state.recent.single().command.id, true); runCurrent()
+            assertEquals(1, f.node.sent.size)
+            assertEquals(1, f.prompts.size)
+            assertEquals(1, f.store.entries.size)
+        }
+    }
+
+    @Test fun aChangedExplanationBeforeSigningAndDisconnectedPromptNeverSend() = runTest {
+        val f = Fixture()
+        val host = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
+        host.restore(); host.refresh(f.node.snapshot)
+        f.decide(host)
+        f.node.snapshot = f.node.snapshot.copy(teams = f.node.snapshot.teams.map { it.copy(view = it.view.copy(
+            requests = it.view.requests.map { request -> request.copy(context = "Changed explanation") })) })
+        runCurrent()
+        assertTrue(f.prompts.isEmpty()); assertTrue(f.store.entries.isEmpty()); assertTrue(f.node.sent.isEmpty())
+        val second = Fixture()
+        val disconnected = second.host(backgroundScope, StandardTestDispatcher(testScheduler))
+        disconnected.restore(); disconnected.refresh(second.node.snapshot)
+        second.authenticate = { second.current = false; true }
+        second.decide(disconnected); runCurrent()
+        assertEquals(1, second.prompts.size)
+        assertTrue(second.store.entries.isEmpty()); assertTrue(second.node.sent.isEmpty())
+    }
+}

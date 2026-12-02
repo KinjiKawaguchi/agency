@@ -84,6 +84,7 @@ class AndroidDecisionAuthenticationTest {
             }
             val failure = pending.await().exceptionOrNull()
             assertTrue(failure is DecisionSigningUnavailable)
+            assertEquals(reason == "negative", failure is DecisionSigningCancelled)
             assertEquals("The decision could not be signed. Nothing was sent.", failure?.message)
             assertTrue(call.cancellation.isCanceled)
             call.succeed(call.crypto)
@@ -107,12 +108,25 @@ class AndroidDecisionAuthenticationTest {
                 val expected = if (language == "ja") {
                     if (choice == null) "コメントだけを送ります。" else "「Approve」を選びました。"
                 } else if (choice == null) "Only a comment is sent." else "You chose “Approve”."
-                assertEquals(expected, call.prompt.description)
+                assertEquals(expected + if (language == "ja") "\n\n補足: Yes" else "\n\nNote: Yes", call.prompt.description)
                 call.succeed(call.crypto)
                 val body = Json.parseToJsonElement(pending.await()).jsonObject.getValue("body").jsonObject
                 assertEquals(choice, body.getValue("payload").jsonObject["choice"]?.jsonPrimitive?.content)
             }
         }
+    }
+
+    @Test fun promptIncludesTheEndOfALongFrozenComment() = runTest {
+        val fixture = SigningFixture()
+        val text = "x".repeat(3996) + " END"
+        val signer = DecisionSigner(fixture.keys, authentication()) { fixture.current }
+        val pending = async { signer.sign(fixture.decision.copy(response = fixture.decision.response.copy(text = text))) }
+        runCurrent()
+        val call = CapturedBiometricPrompt.last
+        assertEquals("You chose “Approve”.\n\nNote: $text", call.prompt.description)
+        call.succeed(call.crypto)
+        val body = Json.parseToJsonElement(pending.await()).jsonObject.getValue("body").jsonObject
+        assertEquals(text, body.getValue("payload").jsonObject.getValue("text").jsonPrimitive.content)
     }
 
     @Test fun absentCryptoObjectAndPlatformThrowCannotProduceADocument() = runTest {

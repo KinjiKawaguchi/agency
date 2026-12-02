@@ -14,7 +14,7 @@ data class ExplanationWatch(val seen: ExplanationStamp, val forceConfirmation: B
 internal fun RequestItem.explanationStamp() = ExplanationStamp(request.explanation, request.context, request.document)
 
 /** Replies and freshness metadata do not change what the confirmation says. */
-internal fun RequestItem.sameDecisionBasis(other: RequestItem): Boolean =
+fun RequestItem.sameDecisionBasis(other: RequestItem): Boolean =
     key == other.key && accountId == other.accountId && request.title == other.request.title &&
         request.kind == other.request.kind && request.answerWith == other.request.answerWith &&
         request.options == other.request.options && explanationStamp() == other.explanationStamp()
