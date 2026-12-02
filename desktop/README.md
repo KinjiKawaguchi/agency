@@ -6,6 +6,7 @@ This Cargo workspace holds the Agency desktop app and the parts it is built from
 |---|---|
 | [`agency-desktop`](#the-app) | The app the release builds package. It opens its window; the inbox and sign-in come next. |
 | [`desktop-client`](crates/desktop-client/README.md) | The Client API read boundary and the startup compatibility check. The app does not use it yet. |
+| [`desktop-words`](crates/desktop-words/README.md) | The inbox's English and Japanese words, generated from and checked against the web's. The prototype uses them (`PROTOTYPE_LOCALE=en` or `ja`). |
 | `inbox-model`, `inbox-prototype` | A **disposable prototype** of the approved inbox list on fictional data only. Delete these two crates and their CI steps to discard it; nothing else depends on them. |
 
 ## The app
@@ -66,7 +67,7 @@ Original code uses MIT OR Apache-2.0; dependencies keep their own licences. No u
 The data includes 60 requests, a long title, Unicode text and a 36-reply request.
 Detail is only a reading preview with the newest six replies and the first post; signing, decisions, comment entry, older-post expansion, recent decisions, persistence and network integration are outside this list prototype.
 It neither reads credentials nor connects to a node.
-The fixture's Reload and Read again actions restore the fictional data; they are not evidence of a working transport.
+The fixture's Read again actions (in the header and in the failure region) restore the fictional data; they are not evidence of a working transport.
 
 ## Verification and review
 
@@ -80,5 +81,5 @@ CI compilation, simulated input and screenshots do not establish native screen-r
 Those platform observations remain required before production; this prototype does not claim them.
 There are no locally recorded GPUI build/test results.
 
-For a CI display run, `PROTOTYPE_WIDTH` accepts 360–2,400, `PROTOTYPE_THEME=dark` selects dark mode, and `PROTOTYPE_STATE` selects `ready`, `loading`, `empty` or `failed`.
+For a CI display run, `PROTOTYPE_WIDTH` accepts 360–2,400, `PROTOTYPE_THEME=dark` selects dark mode, `PROTOTYPE_STATE` selects `ready`, `loading`, `empty` or `failed`, and `PROTOTYPE_LOCALE` selects `en` or `ja`.
 The defaults are 1,000 pixels, light mode and ready data.

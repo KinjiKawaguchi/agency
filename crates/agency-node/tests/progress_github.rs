@@ -4,6 +4,7 @@ mod common;
 
 use agency_core::about::NODE_VERSION;
 use agency_core::delivery::MergedPullRequest;
+use agency_core::funding_overview::MAX_RELEASE_CHARS;
 use agency_core::peer_about::PeerAbout;
 use agency_core::ports::{Behind, ClosedIssue, OpenRequest, ReleaseCut, RepoFacts};
 use agency_proto::about::About;
@@ -290,6 +291,61 @@ async fn the_release_repository_is_named_by_the_setting_and_each_node_is_measure
         "{far}"
     );
     assert!(far.get("behindCommits").is_none());
+}
+
+#[tokio::test]
+async fn the_release_another_node_names_is_shown_as_printable_text_and_cut() {
+    let (alice, _) = alice().await;
+    configure(&alice);
+    read_github(&alice);
+    alice
+        .node
+        .update_config(|config| {
+            config.progress = agency_core::config::ProgressConfig::new()
+                .with_repos(vec!["acme/app".into()])
+                .with_release_repo("acme/app");
+        })
+        .unwrap();
+    let origin = "https://lab.example";
+    agency_core::orgs::add_team(
+        &alice.node,
+        &id("acme"),
+        TeamPlace::new(id("lab"), "lab", origin),
+    )
+    .unwrap();
+    let said = format!("0.6.0\u{202e}{}", "9".repeat(60));
+    let mut kept = alice.node.store().peer_abouts(&id("acme"));
+    let now = alice.node.now_text();
+    kept.insert(
+        origin.to_owned(),
+        PeerAbout {
+            about: Some(About::of_release(said.clone())),
+            read_at: Some(now.clone()),
+            tried_at: now,
+            ..PeerAbout::default()
+        },
+    );
+    alice
+        .node
+        .store()
+        .save_peer_abouts(&id("acme"), &kept)
+        .unwrap();
+    let answer = progress(&alice).await;
+    let lab = answer["github"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["origin"] == origin)
+        .unwrap()
+        .clone();
+    let release = lab["release"].as_str().unwrap();
+    assert!(release.starts_with("0.6.0?"), "{release}");
+    assert!(!release.contains('\u{202e}'));
+    assert_eq!(release.chars().count(), MAX_RELEASE_CHARS);
+    assert!(
+        !answer.to_string().contains('\u{202e}'),
+        "nowhere in the JSON"
+    );
 }
 
 #[tokio::test]

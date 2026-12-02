@@ -47,7 +47,7 @@ Without `--dir`, `agency` keeps its data in `$AGENCY_DIR`, or in `~/.agency` whe
 
 ### A release build
 
-Instead of building from source, use a release build. Each release has builds for macOS on Apple silicon (`arm64`) and Intel (`x86_64`), and Linux on `x86_64` and `arm64` (`uname -m` says `x86_64` or, on Linux, `aarch64` for arm64). Linux builds need glibc 2.34 or later; Debian 12 or later and Ubuntu 22.04 or later can install the Debian package. [releasing.md](releasing.md) says how releases are made.
+Instead of building from source, use a release build. Each release has a build for macOS on Apple silicon (`arm64`) only, and builds for Linux on `x86_64` and `arm64` (`uname -m` says `x86_64` or, on Linux, `aarch64` for arm64). A Mac with an Intel processor has no release build: [build from source](#build-from-source). Linux builds need glibc 2.34 or later; Debian 12 or later and Ubuntu 22.04 or later can install the Debian package. [releasing.md](releasing.md) says how releases are made.
 
 #### Debian package (Linux)
 
@@ -565,6 +565,14 @@ What GitHub adds is read from the repositories of the teams this node hosts (the
 ```
 
 `repos` (at most 50, each `owner/name`; with `host` for a GitHub Enterprise Server) replaces the teams' repositories. `ownerRequestLabel` is the label of the issues the owner asked for (default `owner-request`; no comma). `releaseRepo` is where the nodes' releases are cut (tags `v<release>`); without it, the one repository of the review when there is exactly one, and no distance is told otherwise. The table then adds the issues closed (and the owner's requests closed and open, with the oldest open one), the releases cut, each repository's merged pull requests, and for each node of the org the commits its release is behind the default branch (and how many begin with `feat`; the feature count is left out when GitHub lists fewer than all of them). A repository that cannot be read is named and the others are counted. GitHub is read with the machine's `gh` login, read-only, each time the review is asked for, so it takes longer than the rest.
+
+### Starting a plan from what was measured
+
+```sh
+agency plan-suggest --org acme --days 28 --margin-percent 25
+```
+
+asks the running node (over loopback, as its owner) for the org's effort over the last days (default 28, at most 90) and prints, for each team, a table row and the plan it would have if it started from what was measured: the split of the team's cost by work type in whole percents that add up to 100 (the cost that no work type was found for, such as work not merged yet and reverts, is shown as its own share and is left out of the split), and a weekly budget, the period's cost for a week plus the margin (default 25 percent), rounded up to whole dollars. A team with no classified cost has no split and gets no line; a team whose numbers cannot be had is named with the reason, never shown as zero. Under the table are the `agency team-plan` lines that would sign each plan. The command prints only: nothing is signed or written, and the root's node signs a plan when you run the lines. The node must be running, it must be the owner's, and it needs the `effort` capability.
 
 ### Letting another node read the usage
 

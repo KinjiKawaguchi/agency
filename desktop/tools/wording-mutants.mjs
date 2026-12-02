@@ -1,0 +1,44 @@
+// Break each deciding line of the wording guard in turn, and require the named test to fail.
+// Every source is restored, whatever happens.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const guard = new URL('./inbox-words.mjs', import.meta.url)
+const tests = new URL('./inbox-words.test.mjs', import.meta.url)
+const output = new URL('../artifacts/', import.meta.url)
+const cases = [
+  ['stale', 'actual[file] !== expected[file]', 'false', 'a stale Rust file is named'],
+  ['dropped-value', 'assert(source.includes(slot(name)), `the wording drops ${name}`)', 'void name',
+    'a template that drops its value is refused'],
+  ['value-branch', 'assert.equal(filled(source, parameters, values), fn(...values), `the wording branches on ${values.join(\', \')}`)',
+    'void values', 'a template that branches on its value is refused'],
+  ['empty-text-sample', "'&str': ['Acme', '']", "'&str': ['Acme']", 'a template that branches on a text value is refused'],
+  ['grouped-sample', 'usize: [0, 1, 2, 101, 1234]', 'usize: [0, 1, 2, 101]', 'a count that groups its digits is refused'],
+  ['singular', '`if count == 1 {', '`if false {', 'a count keeps its singular apart from the plural'],
+  ['missing', 'assert(value !== undefined, `the web has no wording ${key}`)', 'void key', 'a missing web wording is refused'],
+  ['control', '/[\\u0000-\\u001f\\u007f]/u', '/(?!)/u', 'control characters and lone surrogates are refused'],
+  ['surrogate', "assert(value.isWellFormed(), 'a wording holds a lone surrogate')", 'void value',
+    'control characters and lone surrogates are refused'],
+  ['braces', "source.replaceAll('{', '{{').replaceAll('}', '}}')", 'source',
+    'braces in a wording stay literal text in the format string'],
+]
+
+mkdirSync(output, { recursive: true })
+const original = readFileSync(guard, 'utf8')
+try {
+  for (const [name, deciding, replacement, test] of cases) {
+    assert.equal(original.split(deciding).length, 2, `${name}: the deciding line changed`)
+    writeFileSync(guard, original.replace(deciding, () => replacement))
+    const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', fileURLToPath(tests)], { encoding: 'utf8' })
+    const log = `${run.stdout}${run.stderr}`
+    writeFileSync(new URL(`wording-mutant-${name}.txt`, output), log)
+    assert(run.status !== 0 && new RegExp(`^not ok \\d+ - ${test}$`, 'm').test(log),
+      `${name} survived: ${test}\n${log}`)
+    console.log(`KILLED ${name}: ${test}`)
+  }
+} finally {
+  writeFileSync(guard, original)
+}
+assert.equal(readFileSync(guard, 'utf8'), original)

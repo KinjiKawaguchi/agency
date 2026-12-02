@@ -51,6 +51,19 @@ run_case(("row-layout", "ui/grouped_list.rs",
           "gpui_component::Selectable::selected(Button::new(SharedString::from(id.clone())), self.state.selected.as_ref() == Some(&id))",
           "row_content_stays_inside_its_clickable_bounds"), "inbox-prototype")
 
+run_case(("result-count", "ui/filter_bar.rs", "ReadState::Ready(rows) if self.state.filters.count() > 0 =>",
+          "ReadState::Ready(rows) =>", "result_count_appears_only_while_conditions_apply"), "inbox-prototype")
+run_case(("japanese-failure", "labels.rs",
+          'Self::Japanese => "リクエストを読み込めませんでした",',
+          'Self::Japanese => "リクエストはありません",',
+          "locales_keep_loading_failure_and_empty_distinct"), "desktop-words")
+run_case(("post-plural", "templates.rs",
+          'Self::English => if count == 1 { "1 post".to_owned() }',
+          'Self::English => if false { "1 post".to_owned() }',
+          "counts_distinguish_zero_one_and_many_in_each_language"), "desktop-words")
+run_case(("literal-value", "templates.rs",
+          'format!("「{words}」")', 'format!("「{}」", words.replace("{what}", ""))',
+          "values_are_inserted_once_as_plain_text"), "desktop-words")
 run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Smoke),', '[_] => Ok(Self::Smoke),',
           "only_no_argument_or_smoke_starts_the_app"), "agency-desktop")
 subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)

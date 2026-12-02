@@ -4,19 +4,24 @@
 // The set (`testdata/label-hidden-chars.json`, which the node and the Apple apps read too): a control character (Unicode Cc), the line
 // and paragraph separators U+2028 and U+2029, the bidirectional controls, and the format characters (Cf) that are invisible or change
 // how a line is laid out: the soft hyphen, U+180E, U+2060 to U+206F, the zero-width space, the byte-order mark, U+FFF9 to U+FFFB and
-// the language tag U+E0001. The joiners U+200C and U+200D (Persian, Indic scripts, emoji), the emoji tag characters and the format
-// characters of a script's own text stay: none of them hides or reorders a line. The `u` flag reads U+E0001 as one character.
-const HIDDEN = /[\u0000-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB\u{E0001}]/gu
+// the language tag U+E0001, and the tag characters U+E0020 to U+E007F. The joiners U+200C and U+200D (Persian, Indic scripts, emoji) and the
+// format characters of a script's own text stay: none of them hides or reorders a line. The tag characters stay only in the three subdivision
+// flags that Unicode recommends (England, Scotland, Wales), each as its exact sequence (`keptSequences` of the shared file): a text is read
+// with those passed over whole, so a tag character next to a flag, or in it, is hidden too. The `u` flag reads a code point above U+FFFF as one character.
+const KEPT_FLAGS = '(\u{1F3F4}(?:\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}|\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}|\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073})\u{E007F})'
+const hiddenSet = (without: string): RegExp => new RegExp(`${KEPT_FLAGS}|[${without}]`, 'gu')
+const markUnlessKept = (_all: string, kept: string | undefined): string => kept ?? '?'
+const HIDDEN = hiddenSet(String.raw`\u0000-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB\u{E0001}\u{E0020}-\u{E007F}`)
 
 /** The text with each hidden character as `?`. */
-export const printable = (text: string): string => text.replace(HIDDEN, '?')
+export const printable = (text: string): string => text.replace(HIDDEN, markUnlessKept)
 
 // Text that an agent or a person wrote (a title, a note, a summary) has line breaks and tabs, which are controls too and cannot reorder
 // a line the way the rest of the set can: the same set, without U+0009, U+000A, and U+000D.
-const HIDDEN_IN_TEXT = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB\u{E0001}]/gu
+const HIDDEN_IN_TEXT = hiddenSet(String.raw`\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB\u{E0001}\u{E0020}-\u{E007F}`)
 
 /** A text with each hidden character as `?`, its line breaks and tabs kept. */
-export const printableText = (text: string): string => text.replace(HIDDEN_IN_TEXT, '?')
+export const printableText = (text: string): string => text.replace(HIDDEN_IN_TEXT, markUnlessKept)
 
 /**
  * What is one line in an answer, and printed as a label is: a `label`, the label of the option a decision chose, the `title` of a

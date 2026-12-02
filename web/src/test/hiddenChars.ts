@@ -5,6 +5,8 @@ import { join } from 'node:path'
 export const sharedHidden = JSON.parse(readFileSync(join(process.cwd(), '..', 'testdata', 'label-hidden-chars.json'), 'utf8')) as {
   mark: string
   hidden: Array<[string, string]>
+  /** The only sequences in which tag characters stay, each as hex code points. */
+  keptSequences: string[][]
   cases: Array<{ text: string; printable: string }>
   /** A text an agent or a person wrote hides `hidden` minus these (a tab and the line breaks stay), and the cases of such texts. */
   textKeeps: string[]

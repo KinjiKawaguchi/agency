@@ -5,7 +5,7 @@
 use crate::envelope::is_target;
 use crate::evaluation::TeamUnavailable;
 use crate::ids::Id;
-use crate::org::{is_hidden_char, printable};
+use crate::org::{has_hidden, printable};
 use crate::participant_metrics::valid_repo;
 use crate::timestamp::Timestamp;
 use crate::view::{limits, WorkStatus};
@@ -227,7 +227,7 @@ impl Ticket {
         if reference.is_empty() || reference.chars().count() > limits::NAME {
             return Err("reported a ticket without a usable ref".into());
         }
-        if reference.chars().any(is_hidden_char) {
+        if has_hidden(reference) {
             return Err(format!(
                 "reported a ref that hides or reorders text: {}",
                 printable(reference)

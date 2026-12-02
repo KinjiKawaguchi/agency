@@ -79,11 +79,20 @@ pub struct MemoryRuntimeState {
     pub holds_talk_replies: bool,
     /// The agent messages handed to it (`agentMessage`), which it takes unless `takes_no_agent_ops` or `refuses_agent_op`.
     pub agent_messages: Vec<agency_proto::agent_message::RuntimeMessageFromAgent>,
-    /// How long `agentMessage` waits before it takes the message, as a slow harness does.
-    pub agent_message_delay: Option<std::time::Duration>,
+    /// A gate `agentMessage` waits at before it takes the message, as a slow harness does: it says it has come, then
+    /// waits to be let through. Neither side depends on how long the other takes.
+    pub agent_message_gate: Option<AgentMessageGate>,
     /// Every `ask`, `reply` and `talkReply` it was run for, by op and agent, refused or not: what a test reads to
     /// know the runtime was never run.
     pub agent_calls: Vec<(String, String)>,
+}
+
+/// The two sides of a held `agentMessage`: the runtime notifies `entered` once the message is in its hands, and takes it
+/// when `release` is notified.
+#[derive(Clone, Debug, Default)]
+pub struct AgentMessageGate {
+    pub entered: Arc<tokio::sync::Notify>,
+    pub release: Arc<tokio::sync::Notify>,
 }
 
 #[derive(Clone, Default)]
@@ -428,9 +437,15 @@ impl TeamRuntime for MemoryRuntime {
         _team: &HostedTeam,
         message: agency_proto::agent_message::RuntimeMessageFromAgent,
     ) -> Result<(), RuntimeError> {
-        let delay = self.0.lock().map_err(|_| poisoned())?.agent_message_delay;
-        if let Some(delay) = delay {
-            tokio::time::sleep(delay).await;
+        let gate = self
+            .0
+            .lock()
+            .map_err(|_| poisoned())?
+            .agent_message_gate
+            .clone();
+        if let Some(gate) = gate {
+            gate.entered.notify_one();
+            gate.release.notified().await;
         }
         let mut state = self.0.lock().map_err(|_| poisoned())?;
         agent_op_allowed(&state, agency_proto::agent_message::AGENT_MESSAGE_OP)?;

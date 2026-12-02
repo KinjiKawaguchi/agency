@@ -1406,6 +1406,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "desktop-words"
+version = "0.0.0"
+
+[[package]]
 name = "dirs"
 version = "4.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2885,6 +2889,7 @@ dependencies = [
 name = "inbox-prototype"
 version = "0.0.0"
 dependencies = [
+ "desktop-words",
  "gpui",
  "gpui-component",
  "inbox-model",
