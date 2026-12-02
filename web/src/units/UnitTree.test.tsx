@@ -5,16 +5,22 @@ import type { OrgChart } from '../api/clientApi'
 import { I18nProvider } from '../i18n'
 import { PAGE } from './unitModel'
 import { UnitTree } from './UnitTree'
+import type { AgentStates } from './useAgentStates'
+
+// The talk bubble reads the node, which a tree drawn alone has none of; the page test has it.
+vi.mock('../talk/TalkTo', () => ({ TalkToOrgAgent: () => null }))
 
 type ChartUnit = OrgChart['units'][number]
 const unit = (id: string, parent?: string): ChartUnit => ({ id, label: `Unit ${id}`, ...(parent === undefined ? {} : { parent }), holds: { people: 0, agents: 0 } })
 const chartOf = (...units: ChartUnit[]): OrgChart => ({ org: 'acme', label: 'Acme', version: 1, shape: 2, units, members: [] })
 
-function show(chart: OrgChart, props: { selected?: string; onSelect?: (id: string) => void } = {}) {
+const noStates: AgentStates = { states: new Map(), isLoading: false }
+
+function show(chart: OrgChart, props: { selected?: string; onSelect?: (id: string) => void; agentStates?: AgentStates } = {}) {
   window.localStorage.clear()
   return render(
     <I18nProvider initial="en">
-      <UnitTree org="acme" chart={chart} selected={props.selected} onSelect={props.onSelect ?? (() => undefined)} />
+      <UnitTree org="acme" chart={chart} selected={props.selected} onSelect={props.onSelect ?? (() => undefined)} agentStates={props.agentStates ?? noStates} />
     </I18nProvider>,
   )
 }
@@ -104,4 +110,43 @@ describe('the tree of units', () => {
     show(chartOf(unit('top'), ...Array.from({ length: 25 }, (_, index) => unit(`k${index}`, 'top'))))
     expect(screen.getByRole('button', { name: 'Show 5 more (5 left)' })).toBeInTheDocument()
   })
+
+  it('stacks the unit a person is under, as for any row of it, when the person is the first row', async () => {
+    const withPerson: OrgChart = { ...chartOf(unit('top'), unit('mid', 'top')), members: [{ id: 'm1', label: 'Mia', kind: 'person', unit: 'mid', heads: [] }] }
+    show(withPerson)
+    // top, mid, then Mia: the row before her is under the stack of its own one line.
+    await scrolledTo(2, 60)
+    await waitFor(() => expect(within(screen.getByLabelText('Units above')).getAllByRole('button').map((button) => button.textContent)).toEqual(['Unit top', '└ Unit mid']))
+  })
+
+  describe('the state of an agent', () => {
+    const agents = (): OrgChart => ({
+      ...chartOf(unit('top')),
+      members: ['w', 'i', 'a', 'u', 'n'].map((id) => ({ id, label: `Agent ${id}`, kind: 'agent' as const, unit: 'top', heads: [] })),
+    })
+    const rowOf = (label: string): HTMLElement => screen.getByText(label).closest('.unit-person') as HTMLElement
+    const dotOf = (label: string): HTMLElement | null => rowOf(label).querySelector('.unit-dot')
+
+    it('is a dot for each state the teams gave, in the words of the talk screen, and none for one that is unknown or not told', () => {
+      show(agents(), { agentStates: { states: new Map([['w', 'working'], ['i', 'idle'], ['a', 'away'], ['u', 'unknown']]), isLoading: false } })
+      expect(within(rowOf('Agent w')).getByRole('img', { name: 'Working' })).toHaveClass('is-working')
+      expect(within(rowOf('Agent i')).getByRole('img', { name: 'Idle' })).toHaveClass('is-idle')
+      expect(within(rowOf('Agent a')).getByRole('img', { name: 'Not running' })).toHaveClass('is-away')
+      // Never drawn as idle when the node did not say.
+      expect(dotOf('Agent u')).toBeNull()
+      expect(dotOf('Agent n')).toBeNull()
+    })
+
+    it('is a placeholder for an agent without a state while the teams are read, and not for one that has it', () => {
+      show(agents(), { agentStates: { states: new Map([['w', 'working']]), isLoading: true } })
+      expect(dotOf('Agent n')).toHaveClass('is-loading')
+      expect(dotOf('Agent w')).toHaveClass('is-working')
+    })
+
+    it('is on no person', () => {
+      show({ ...chartOf(unit('top')), members: [{ id: 'p', label: 'Pat', kind: 'person', unit: 'top', heads: [] }] }, { agentStates: { states: new Map([['p', 'working']]), isLoading: true } })
+      expect(dotOf('Pat')).toBeNull()
+    })
+  })
 })
+
