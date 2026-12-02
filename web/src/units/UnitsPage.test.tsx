@@ -75,6 +75,7 @@ describe('the addresses of the org screen', () => {
     cleanup()
     const { history } = open('/org/acme', { chart: 'sample', moreOrgs: true })
     const select = await screen.findByRole('combobox', { name: 'Org' })
+    expect(select.closest('label')).toHaveTextContent('Org')
     expect(within(select).getAllByRole('option').length).toBeGreaterThan(1)
     expect(select).toHaveValue('acme')
     await user.selectOptions(select, within(select).getAllByRole('option').find((option) => (option as HTMLOptionElement).value !== 'acme') as HTMLElement)
@@ -90,14 +91,21 @@ describe('the addresses of the org screen', () => {
       return node.handle(request)
     })
     renderApp({ path: '/org', node, client, enrolled: true })
-    expect(await screen.findByText('The org screen is not available')).toBeInTheDocument()
-    expect(screen.getByText('The home node is too old to show it. Update the node, and it will show.')).toBeInTheDocument()
+    expect(await screen.findByText('The home node looks too old')).toBeInTheDocument()
+    expect(screen.getByText('It cannot give the org screen. Update the node, and it will show.')).toBeInTheDocument()
     expect(asked.some((path) => path.endsWith('/chart'))).toBe(false)
+  })
+
+  it.each(['shape1', 'shape3', 'noShape'] as const)('draws the tree of an org whose chart says %s as the node gives it: its departments and teams are units', async (chart) => {
+    open('/org/acme', { chart })
+    const tree = await screen.findByRole('group', { name: 'Tree of units' })
+    expect(within(tree).getAllByRole('button').length).toBeGreaterThan(0)
+    expect(screen.queryByText('The home node looks too old')).not.toBeInTheDocument()
   })
 
   it('says it in Japanese', async () => {
     renderApp({ path: '/org', locale: 'ja', node: createTestNode({}), enrolled: true })
-    expect(await screen.findByText('ホームノードが古いため、組織の画面を出せません。ノードを更新すると出ます。')).toBeInTheDocument()
+    expect(await screen.findByText('ホームノードが古いようです')).toBeInTheDocument()
   })
 
   it('is a failed read where the tree would be, not the old node’s sentence, when the chart is refused', async () => {
@@ -105,7 +113,7 @@ describe('the addresses of the org screen', () => {
     const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/chart') ? new Response(JSON.stringify({ error: 'Not for this account.' }), { status: 403, headers: { 'content-type': 'application/json' } }) : node.handle(request)))
     renderApp({ path: '/org', node, client, enrolled: true })
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
-    expect(screen.queryByText('The org screen is not available')).not.toBeInTheDocument()
+    expect(screen.queryByText('The home node looks too old')).not.toBeInTheDocument()
   })
 })
 
