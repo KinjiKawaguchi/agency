@@ -16,6 +16,7 @@ struct FailedRegion: View {
             Text(Ja.Loading.nextTry()).font(.caption).foregroundStyle(.secondary).wrapping()
             if let onTryAgain { Button(Ja.Loading.tryAgain, action: onTryAgain).buttonStyle(.bordered).font(.subheadline) }
         }
+        .notice(Theme.danger)
     }
 }
 #endif

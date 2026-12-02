@@ -115,6 +115,7 @@ struct InboxWordsTieTests {
           },
           pieces: ['a ', ' b'],
           typed: (retry: string | null) => `wait ${retry === null ? 'soon' : `at ${retry}`}`,
+          bare: (label: string) => label,
           'quoted-key': 'plain',
           last: 'end',
         }
@@ -124,6 +125,7 @@ struct InboxWordsTieTests {
         #expect(words.text("code") == nil && words.text("pieces") == nil && words.text("imported") == nil)
         #expect(words.text("typed", "7") == "wait ${retry === null ? 'soon' : `at 7`}", "a hole of code is kept as written, with the name filled where it stands")
         #expect(words.text("quoted-key") == "plain" && words.text("last") == "end", "what follows is read")
+        #expect(words.text("bare", "Lead") == "Lead", "a word that is only its parameter")
     }
 
     @Test("the confirmation's hint is the web's with Face ID where the web says the browser, the one difference of the words")
