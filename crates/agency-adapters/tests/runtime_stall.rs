@@ -336,3 +336,25 @@ async fn a_runtime_that_takes_25_seconds_the_first_time_files_the_ask_once_withi
     assert_eq!(fake.started("ask"), 2);
     assert_eq!(fake.finished("ask"), 1, "taken once");
 }
+
+#[tokio::test]
+async fn a_second_run_that_is_not_answered_either_may_have_been_taken_late_and_is_looked_for_again()
+{
+    let fake = agent_ops();
+    fake.delay("ask", "5");
+    // The request is not there at the first look, and is there once the second run has been waited for.
+    let dir = fake.path().to_path_buf();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        std::fs::write(dir.join("view.json"), view_with(filed_by_the_ask)).unwrap();
+    });
+    let asked = quick()
+        .ask(&fake.team("app"), "backend", question())
+        .await
+        .unwrap();
+    assert_eq!(
+        asked.id, "r-late",
+        "found at the last look, so it is not told as not taken"
+    );
+    assert_eq!(fake.started("ask"), 2, "two runs, and no third");
+}
