@@ -515,6 +515,11 @@ fn a_units_key_gives_no_weekly_budget_below_its_unit() {
         budget(body, "dev", Some(500));
         budget(body, "web", Some(300));
     });
+    assert_eq!(
+        verify_successor(&with_web, &given),
+        Ok(Succession::Root),
+        "the root gives budgets anywhere: the key's refusals below are what is under test"
+    );
     let signed_by_key = |edit: &dyn Fn(&mut OrgDefinition)| {
         let next = unit_signed(&given, |body| edit(body));
         verify_successor(&given, &next)
