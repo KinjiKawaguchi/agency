@@ -166,7 +166,6 @@ describe('a conversation read as a chat', () => {
     expect(dock).not.toBeNull()
     expect(thread.compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(dock).getByRole('textbox', { name: 'Message to Lead' })).toHaveAttribute('placeholder', 'Write what you want Lead to know or do.')
-    expect(within(dock).getByText('Cmd or Ctrl and Enter sends.')).toBeInTheDocument()
   })
 
   it('names the agent in the head, and links to the org screen of its team', async () => {

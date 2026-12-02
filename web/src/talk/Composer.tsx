@@ -6,12 +6,12 @@ import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageTex
 import { useSignMessage } from '../device/useSignMessage'
 import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from '../desk/drafts'
 import { useI18n } from '../i18n'
+import { IconButton } from '../icons/IconButton'
 import { isMessageIn, messageKey } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { useToast } from '../shared/Toasts'
 import { spokenInto } from './voice/spokenInto'
 import { useComposerVoice } from './voice/useComposerVoice'
-import { VoiceControls } from './voice/VoiceControls'
 import './talk.css'
 import '../i18n/areas/talk'
 
@@ -23,6 +23,12 @@ interface Props {
   /** The agent's label, as the owner sees it. */
   label: string
 }
+
+/** From this many characters on, the box says how many it holds of the most a message may: below it, nothing (the last 400 of the 4,000). */
+const COUNT_FROM = 3_600
+
+/** The key that sends with Enter, as this machine calls it: Command on an Apple one, Control on the others. */
+const sendKeyOf = (): string => (/Mac|iPhone|iPad/.test(typeof navigator === 'undefined' ? '' : navigator.platform) ? '⌘' : 'Ctrl')
 
 /** What a draft of a conversation is filed under, which no request's draft is. */
 const draftKey = (org: string, team: string, talkWith: string): string => `talk:${org}:${team}:${talkWith}`
@@ -51,7 +57,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
   textNow.current = text
   const cursor = useRef(text.length)
   const cursorAfterWords = useRef<number | undefined>(undefined)
-  const { recognition, choices, voice } = useComposerVoice((spoken, language) => {
+  const { recognition, voice, press } = useComposerVoice((spoken, language) => {
     const placed = spokenInto(textNow.current, cursor.current, spoken, language)
     textNow.current = placed.text
     cursor.current = placed.cursor
@@ -64,6 +70,10 @@ export function Composer({ org, team, talkWith, label }: Props) {
     voice.abort()
     cursor.current = textNow.current.length
   }, [key, voice.abort])
+  // Why voice did not work is told as a notice, not under the field: typing goes on as it was.
+  useEffect(() => {
+    if (voice.problem !== undefined) toast(t.talk.voice.problems[voice.problem], 'error')
+  }, [voice.problem, toast, t])
   useLayoutEffect(() => {
     if (cursorAfterWords.current === undefined) return
     field.current?.setSelectionRange(cursorAfterWords.current, cursorAfterWords.current)
@@ -139,33 +149,37 @@ export function Composer({ org, team, talkWith, label }: Props) {
           {words.cannotAdd} <Link to="/devices">{t.desk.paper.cannotSign.add}</Link>
         </p>
       ) : null}
-      <textarea
-        ref={field}
-        className="talk-field"
-        aria-label={words.field(label)}
-        placeholder={words.placeholder(label)}
-        rows={3}
-        value={text}
-        onChange={(event) => {
-          cursor.current = event.target.selectionStart
-          setDrafts((now) => withDraft(now, key, { text: event.target.value }))
-        }}
-        onSelect={(event) => {
-          cursor.current = event.currentTarget.selectionStart
-        }}
-        onKeyDown={onKeyDown}
-        aria-invalid={problem === 'tooLong' || problem === 'hidden'}
-        aria-describedby="talk-composer-note"
-      />
-      {recognition === undefined ? null : <VoiceControls voice={voice} choices={choices} />}
-      <div className="talk-composer-row" id="talk-composer-note">
-        <span className="muted talk-keys">{words.keys}</span>
-        <span className={`muted talk-count${problem === 'tooLong' ? ' is-over' : ''}`}>{words.count(fmt.integer(used), fmt.integer(MAX_MESSAGE_CHARACTERS))}</span>
+      {voice.interim === '' ? null : (
+        <p className="talk-interim" aria-live="polite">
+          {voice.interim}
+        </p>
+      )}
+      <div className="talk-composer-row">
+        <textarea
+          ref={field}
+          className="talk-field"
+          aria-label={words.field(label)}
+          placeholder={words.placeholder(label)}
+          rows={1}
+          value={text}
+          onChange={(event) => {
+            cursor.current = event.target.selectionStart
+            setDrafts((now) => withDraft(now, key, { text: event.target.value }))
+          }}
+          onSelect={(event) => {
+            cursor.current = event.currentTarget.selectionStart
+          }}
+          onKeyDown={onKeyDown}
+          aria-invalid={problem === 'tooLong' || problem === 'hidden'}
+          aria-describedby="talk-composer-note"
+        />
+        {recognition === undefined ? null : <IconButton icon="mic" className={voice.state === 'listening' ? 'is-listening' : ''} aria-pressed={voice.state === 'listening'} disabled={voice.state === 'starting'} onClick={press} />}
+        <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSend} aria-busy={isSigning} />
+      </div>
+      <div className="talk-composer-row talk-composer-note" id="talk-composer-note">
+        {used < COUNT_FROM ? null : <span className={`muted talk-count${problem === 'tooLong' ? ' is-over' : ''}`}>{words.count(fmt.integer(used), fmt.integer(MAX_MESSAGE_CHARACTERS))}</span>}
         {problem === 'tooLong' ? <span className="talk-problem" role="alert">{words.tooLong(fmt.integer(MAX_MESSAGE_CHARACTERS))}</span> : null}
         {problem === 'hidden' ? <span className="talk-problem" role="alert">{words.hidden}</span> : null}
-        <button className="btn primary" type="submit" disabled={!canSend}>
-          {isSigning ? words.sending : words.send}
-        </button>
       </div>
     </form>
   )

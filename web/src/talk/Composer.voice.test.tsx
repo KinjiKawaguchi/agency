@@ -8,8 +8,8 @@ import { createTestNode } from '../test/testDevice'
 
 const PATH = '/talk/acme/app/lead'
 const field = () => screen.findByRole('textbox', { name: 'Message to Lead' })
-const speakButton = () => screen.findByRole('button', { name: 'Speak' })
-const voiceNote = () => document.querySelector('.talk-voice-note')
+const speakButton = () => screen.findByRole('button', { name: 'Voice input' })
+const micNow = () => screen.getByRole('button', { name: 'Voice input' })
 const last = (): FakeRecognition => {
   const one = FakeRecognition.all.at(-1)
   if (one === undefined) throw new Error('nothing was started')
@@ -40,8 +40,7 @@ describe('speaking a message into the composer', () => {
     it('draws no microphone and says nothing of voice in a browser that has no recognition', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await field()
-      expect(screen.queryByRole('button', { name: 'Speak' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('combobox', { name: 'Language you speak in' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Voice input' })).not.toBeInTheDocument()
       expect(screen.queryByText(/voice/i)).not.toBeInTheDocument()
     })
 
@@ -49,7 +48,7 @@ describe('speaking a message into the composer', () => {
       uninstall = installRecognition({ isSecure: false })
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await field()
-      expect(screen.queryByRole('button', { name: 'Speak' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Voice input' })).not.toBeInTheDocument()
     })
 
     it('draws the microphone for the prefixed recognition too', async () => {
@@ -99,7 +98,7 @@ describe('speaking a message into the composer', () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
       const box = await screen.findByRole('textbox', { name: 'Leadへのメッセージ' })
       await user.type(box, 'お願い')
-      await user.click(screen.getByRole('button', { name: '話す' }))
+      await user.click(screen.getByRole('button', { name: '声で入力' }))
       await waitFor(() => expect(FakeRecognition.all).toHaveLength(1))
       expect(last().lang).toBe('ja-JP')
       hear(final('ビルドを確認して'))
@@ -145,7 +144,7 @@ describe('speaking a message into the composer', () => {
       await act(async () => new Promise((resolve) => setTimeout(resolve, 300)))
       expect(node.messages()).toHaveLength(0)
       expect(await field()).toHaveValue('send it now')
-      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /^Send/ })).toBeEnabled()
     })
 
     it('stops what it listens to and drops what it still guesses at when the owner sends, and sends only what is in the field', async () => {
@@ -154,7 +153,7 @@ describe('speaking a message into the composer', () => {
       renderApp({ path: PATH, node, enrolled: true })
       const recognition = await listen(user)
       hear(final('Where are we'), guess(' on the pull'))
-      await user.click(screen.getByRole('button', { name: 'Send' }))
+      await user.click(screen.getByRole('button', { name: /^Send/ }))
       await waitFor(() => expect(node.messages()).toHaveLength(1))
       expect(node.messages()[0]?.body.text).toBe('Where are we')
       expect(recognition.isAborted).toBe(true)
@@ -171,10 +170,10 @@ describe('speaking a message into the composer', () => {
       await listen(user)
       hear(final(`hide${String.fromCodePoint(0x202e)}this`))
       expect(await screen.findByText(/holds a character that cannot be sent/)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /^Send/ })).toBeDisabled()
       hear(final('x'.repeat(MAX_MESSAGE_CHARACTERS + 1)))
       expect(await screen.findByText(/A message is at most/)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /^Send/ })).toBeDisabled()
       expect(node.messages()).toHaveLength(0)
     })
 
@@ -205,7 +204,7 @@ describe('speaking a message into the composer', () => {
       // What the stopped recognition still delivers is dropped, and the other agent's field is its own, empty.
       hear(final(' too late'))
       expect(await screen.findByRole('textbox', { name: 'Message to SWE 1' })).toHaveValue('')
-      expect(screen.getByRole('button', { name: 'Speak' })).toHaveAttribute('aria-pressed', 'false')
+      expect(micNow()).toHaveAttribute('aria-pressed', 'false')
       act(() => void history.push(PATH))
       expect(await field()).toHaveValue('for Lead now')
     })
@@ -229,10 +228,10 @@ describe('speaking a message into the composer', () => {
       const user = userEvent.setup()
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       const first = await listen(user)
-      expect(screen.getByRole('button', { name: 'Stop' })).toHaveAttribute('aria-pressed', 'true')
-      await user.click(screen.getByRole('button', { name: 'Stop' }))
+      expect(micNow()).toHaveAttribute('aria-pressed', 'true')
+      await user.click(micNow())
       expect(first.isStarted).toBe(false)
-      expect(await screen.findByRole('button', { name: 'Speak' })).toHaveAttribute('aria-pressed', 'false')
+      expect(await speakButton()).toHaveAttribute('aria-pressed', 'false')
       // Words that reach a recognition after it has ended belong to nobody: the field stays as it was.
       act(() => first.say({ text: 'late words', isFinal: true }))
       expect(await field()).toHaveValue('')
@@ -259,10 +258,10 @@ describe('speaking a message into the composer', () => {
       await user.type(await field(), 'typed')
       await listen(user)
       act(() => last().fail(code))
-      expect(await screen.findByRole('alert')).toHaveTextContent(words)
+      expect(await screen.findByText(new RegExp(words))).toBeInTheDocument()
       await user.type(await field(), ' more')
       expect(await field()).toHaveValue('typed more')
-      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /^Send/ })).toBeEnabled()
     })
 
     it('says nothing when nothing was heard', async () => {
@@ -270,126 +269,84 @@ describe('speaking a message into the composer', () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await listen(user)
       act(() => last().fail('no-speech'))
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.queryByText(/You can keep typing/)).not.toBeInTheDocument()
     })
   })
 
-  describe('where the audio goes', () => {
-    it('asks the browser to recognize on the device when it can, and then asks the owner nothing', async () => {
+  describe('where the audio goes, and what the owner chose in the settings', () => {
+    const choose = (settings: object): void => window.localStorage.setItem('agency.voice', JSON.stringify(settings))
+
+    it('asks the browser to recognize on the device when it can, and then sends the owner nowhere', async () => {
       uninstall = installRecognition({ onDevice: 'available' })
       const user = userEvent.setup()
-      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      const { history } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       const recognition = await listen(user)
       expect(recognition.processLocally).toBe(true)
-      expect(voiceNote()).toBeNull()
+      expect(history.location.pathname).toBe(PATH)
     })
 
-    it('asks the owner when the browser says it cannot recognize on the device, as it does when it cannot say', async () => {
-      uninstall = installRecognition({ onDevice: 'unavailable' })
+    it.each([['unavailable' as const], [undefined]])('opens the voice row of the settings, and listens to nothing, when the browser sends the audio away and nothing was agreed to (on the device: %s)', async (onDevice) => {
+      uninstall = installRecognition(onDevice === undefined ? {} : { onDevice })
       const user = userEvent.setup()
-      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      const { history } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await field()
       await user.click(await speakButton())
-      await waitFor(() => expect(voiceNote()).not.toBeNull())
+      await waitFor(() => expect(history.location.pathname).toBe('/settings'))
+      expect(history.location.search).toContain('item=voice')
       expect(FakeRecognition.all).toHaveLength(0)
-      await user.click(screen.getByRole('button', { name: 'Speak anyway' }))
-      expect(last().processLocally).toBeUndefined()
     })
 
-    it('says that this browser sends the audio away and asks first, once for each language, and does not ask for the device’s own', async () => {
+    it('listens, with the audio sent away, once the owner agreed to that for the language, and opens the settings again for the other language', async () => {
       uninstall = installRecognition({})
+      choose({ isOff: false, language: 'en-US', agreedToSend: ['en-US'] })
       const user = userEvent.setup()
-      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
-      await field()
-      await user.click(await speakButton())
-      await waitFor(() => expect(voiceNote()).not.toBeNull())
-      expect(voiceNote()).toHaveTextContent('sends what you say to its maker’s service')
-      expect(FakeRecognition.all).toHaveLength(0)
-      await user.click(screen.getByRole('button', { name: 'Speak anyway' }))
-      const first = last()
-      expect(first.isStarted).toBe(true)
-      expect(first.processLocally).toBeUndefined()
-      expect(voiceNote()).toBeNull()
-      await user.click(screen.getByRole('button', { name: 'Stop' }))
-      // The same language again: agreed to already.
-      await listen(user)
-      expect(voiceNote()).toBeNull()
-      await user.click(screen.getByRole('button', { name: 'Stop' }))
-      // Another language is another recognition and may go elsewhere: asked again.
-      await user.selectOptions(screen.getByRole('combobox', { name: 'Language you speak in' }), 'ja-JP')
-      await user.click(await speakButton())
-      await waitFor(() => expect(voiceNote()).not.toBeNull())
-      expect(FakeRecognition.all).toHaveLength(2)
-    })
-
-    it('does not listen when the owner says not now, and remembers what they agreed to in this browser', async () => {
-      uninstall = installRecognition({})
-      const user = userEvent.setup()
-      const { unmount } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
-      await field()
-      await user.click(await speakButton())
-      await user.click(await screen.findByRole('button', { name: 'Not now' }))
-      expect(voiceNote()).toBeNull()
-      expect(FakeRecognition.all).toHaveLength(0)
-      await user.click(await speakButton())
-      await user.click(await screen.findByRole('button', { name: 'Speak anyway' }))
-      unmount()
-      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
-      await field()
-      await user.click(await speakButton())
-      await waitFor(() => expect(FakeRecognition.all).toHaveLength(2))
-      expect(voiceNote()).toBeNull()
-    })
-
-    it('stops what listens when the language is changed', async () => {
-      uninstall = installRecognition({ onDevice: 'available' })
-      const user = userEvent.setup()
-      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      const { history } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       const recognition = await listen(user)
-      await user.selectOptions(screen.getByRole('combobox', { name: 'Language you speak in' }), 'ja-JP')
-      expect(recognition.isAborted).toBe(true)
-      expect(await screen.findByRole('button', { name: 'Speak' })).toBeInTheDocument()
+      expect(recognition.processLocally).toBeUndefined()
+      await user.click(micNow())
+      expect(history.location.pathname).toBe(PATH)
+      // Another language is another recognition and may go elsewhere: the agreement was for the first.
+      act(() => {
+        choose({ isOff: false, language: 'ja-JP', agreedToSend: ['en-US'] })
+        window.dispatchEvent(new StorageEvent('storage'))
+      })
+      await user.click(micNow())
+      await waitFor(() => expect(history.location.pathname).toBe('/settings'))
+      expect(FakeRecognition.all).toHaveLength(1)
     })
-  })
 
-  describe('the owner’s choices', () => {
-    beforeEach(() => {
+    it('draws the microphone with voice off, and pressing it opens the voice row of the settings and listens to nothing', async () => {
       uninstall = installRecognition({ onDevice: 'available' })
-    })
-
-    it('draws no microphone when voice is turned off, keeps it so, and turns it on again', async () => {
+      choose({ isOff: true, language: undefined, agreedToSend: [] })
       const user = userEvent.setup()
-      const { unmount } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      const { history } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await field()
-      await user.click(screen.getByRole('button', { name: 'Turn voice off' }))
-      expect(screen.queryByRole('button', { name: 'Speak' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('combobox', { name: 'Language you speak in' })).not.toBeInTheDocument()
-      unmount()
-      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
-      await field()
-      expect(screen.queryByRole('button', { name: 'Speak' })).not.toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Turn voice on' }))
-      expect(await speakButton()).toBeInTheDocument()
-    })
-
-    it('stops what listens when voice is turned off', async () => {
-      const user = userEvent.setup()
-      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
-      const recognition = await listen(user)
-      await user.click(screen.getByRole('button', { name: 'Turn voice off' }))
-      expect(recognition.isAborted).toBe(true)
+      await user.click(await speakButton())
+      await waitFor(() => expect(history.location.pathname).toBe('/settings'))
+      expect(history.location.search).toContain('item=voice')
+      expect(FakeRecognition.all).toHaveLength(0)
     })
 
     it('keeps the language the owner picked, over the page’s', async () => {
+      uninstall = installRecognition({ onDevice: 'available' })
+      choose({ isOff: false, language: 'ja-JP', agreedToSend: [] })
       const user = userEvent.setup()
-      const { unmount } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
-      await field()
-      await user.selectOptions(screen.getByRole('combobox', { name: 'Language you speak in' }), 'ja-JP')
-      unmount()
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await field()
-      expect(screen.getByRole('combobox', { name: 'Language you speak in' })).toHaveValue('ja-JP')
       expect((await listen(user)).lang).toBe('ja-JP')
+    })
+
+    it('stops what listens when the language is changed in the settings', async () => {
+      uninstall = installRecognition({ onDevice: 'available' })
+      const user = userEvent.setup()
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      const recognition = await listen(user)
+      act(() => {
+        choose({ isOff: false, language: 'ja-JP', agreedToSend: [] })
+        window.dispatchEvent(new StorageEvent('storage'))
+      })
+      await waitFor(() => expect(recognition.isAborted).toBe(true))
+      expect(micNow()).toHaveAttribute('aria-pressed', 'false')
     })
   })
 })

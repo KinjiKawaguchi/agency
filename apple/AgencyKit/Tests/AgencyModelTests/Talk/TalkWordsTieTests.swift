@@ -44,8 +44,6 @@ struct TalkWordsTieTests {
             ("noReplyYet", [], W.noReplyYet),
             ("composer.field", ["Lead"], W.Composer.field("Lead")),
             ("composer.placeholder", ["Lead"], W.Composer.placeholder("Lead")),
-            ("composer.keys", [], W.Composer.keys),
-            ("composer.send", [], W.Composer.send),
             ("composer.tooLong", ["4,000"], W.Composer.tooLong),
             ("composer.hidden", [], W.Composer.hidden),
             ("keptState.sending", [], W.Kept.sending),
@@ -60,6 +58,8 @@ struct TalkWordsTieTests {
         "composer.count", "composer.notSent", "composer.sending", "composer.messageTo",
         "composer.custodyFile", "composer.custodyBrowser", "composer.custodyOff", "composer.custodyTakes", "composer.custodyNames.hardware", "composer.custodyNames.browser", "composer.custodyNames.file", "composer.cannotAdd", "composer.cannotUnsupported",
         "keptState.retrying", "keptState.failed",
+        // The send button names the key that sends (Send (⌘ Enter)) and the keys line is gone on the web; the iPhone follows the same design in its own change.
+        "composer.sendWith",
     ]
 
     @Test("each word of the conversation is the web's, read from the web's file")

@@ -42,8 +42,7 @@ export const talk: Messages['talk'] = {
   composer: {
     field: (label: string) => `${label}へのメッセージ`,
     placeholder: (label: string) => `${label}に伝えたいことや、頼みたいことを書きます`,
-    keys: 'Cmd または Ctrl と Enter で送ります',
-    send: '送る',
+    sendWith: (key: string) => `送る（${key} Enter）`,
     count: (used: string, most: string) => `${used} / ${most}`,
     tooLong: (most: string) => `メッセージは ${most} 文字までです。`,
     hidden: 'このメッセージには送れない文字があります。制御文字、または文字の表示を隠したり並べ替えたりする文字です。',
@@ -59,22 +58,12 @@ export const talk: Messages['talk'] = {
     messageTo: (label: string) => `${label}へのメッセージ`,
   },
   voice: {
-    start: '話す',
-    stop: '止める',
-    listening: '聞き取っています。話した言葉は、カーソルの位置に書き込まれます。送る前に読んで確かめてください。',
-    language: '話す言語',
-    languages: { 'ja-JP': '日本語', 'en-US': 'English' },
-    note: 'このブラウザは、話した内容を文字にするため、ブラウザの提供元のサービスへ送ります。音声が Agency に届くことはなく、送信を押すまで何も送られません。',
-    agree: 'このまま話す',
-    notNow: '今はしない',
-    turnOff: '音声入力をオフにする',
-    turnOn: '音声入力をオンにする',
     problems: {
       blocked: 'このサイトではマイクがブロックされています。話すには、ブラウザの設定で許可してください。入力は続けられます。',
       network: 'ブラウザの音声認識にはネットワークが要りますが、応答がありませんでした。入力は続けられます。',
       noMicrophone: 'マイクが見つかりません。入力は続けられます。',
       language: 'このブラウザでは、この言語を認識できません。もう一方の言語を選ぶか、入力を続けてください。',
-      failed: '音声入力が止まりました。入力は続けられます。',
+      failed: '声で入力できなくなりました。入力は続けられます。',
     },
   },
   keptState: {

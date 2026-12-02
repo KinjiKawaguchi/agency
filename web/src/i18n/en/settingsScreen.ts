@@ -2,7 +2,7 @@
 export const settingsScreen = {
   title: 'Settings',
   loading: 'Reading the settings.',
-  groups: { security: 'Security', connections: 'Connections', org: 'Organization', notices: 'Notifications', look: 'Display' },
+  groups: { security: 'Security', connections: 'Connections', org: 'Organization', notices: 'Notifications', look: 'Display', input: 'Input' },
   rows: {
     members: 'Members',
     history: 'History',
@@ -12,6 +12,7 @@ export const settingsScreen = {
     speed: 'Node response speed',
     notices: 'Notifications and widgets',
     look: 'Colors and language',
+    voice: 'Voice input',
   },
   /** What each row says under its heading when it is open. */
   about: {
@@ -23,15 +24,28 @@ export const settingsScreen = {
     speed: 'The speeds the node measured, and the speeds this screen measured.',
     notices: 'What tells you that something is waiting for you.',
     look: 'How the app looks, in this browser.',
+    voice: 'What you say is written into the field as text. Nothing is sent until you send it.',
   },
   values: {
     count: (count: number) => `${count}`,
     people: (count: number) => `${count} people`,
     connected: 'Connected',
     on: 'On',
+    unavailable: 'Not available in this browser',
     off: 'Off',
     unreadable: 'Could not be read',
     notMeasured: 'Not measured',
+  },
+  voice: {
+    unavailable: 'This browser cannot turn speech into text.',
+    use: 'Voice input',
+    language: 'Language you speak in',
+    languages: { 'ja-JP': '日本語', 'en-US': 'English' },
+    onDevice: 'This browser turns what you say into text itself, without sending it away.',
+    note: 'This browser sends what you say to its maker’s service to turn it into text. Agency never receives the audio, and nothing is sent until you send the message.',
+    agree: 'Agree',
+    agreed: 'You agreed to this for this language.',
+    checking: 'Checking where this browser turns speech into text.',
   },
   node: { address: 'Address', version: 'Version', state: 'State' },
   back: 'Settings',
