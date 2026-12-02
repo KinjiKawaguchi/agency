@@ -289,14 +289,12 @@ fn check_subtree_change(
         ));
     }
     let inside = subtree(next, unit);
-    // A weekly budget is the root's to give: the key of a unit adds, changes, takes away or removes none below it, so
-    // the budgets of the non-team units below (by unit id, those that have one) are as they were. A unit it adds has
-    // none, and one that has a budget is not removed. A team unit below is held by `residual`.
+    // A weekly budget is the root's to give: the key of a unit adds, changes, takes away or removes none, so the
+    // budgets of the units in its subtree (by unit id, those that have one) are as they were. A unit it adds has none,
+    // and one that has a budget is not removed. (The unit's own and a team unit's are held by `residual` first.)
     let budgets_below = |definition: &OrgDefinition| {
         let inside = subtree(definition, unit);
-        let below = definition
-            .units()
-            .filter(|one| &one.id != unit && one.team.is_none() && inside.contains(&one.id));
+        let below = definition.units().filter(|one| inside.contains(&one.id));
         below
             .filter_map(|one| one.weekly_budget_usd.map(|usd| (one.id, usd)))
             .collect::<std::collections::BTreeMap<Id, u32>>()
