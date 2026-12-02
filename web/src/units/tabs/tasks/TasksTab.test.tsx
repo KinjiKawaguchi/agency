@@ -119,4 +119,32 @@ describe('the タスク tab of a unit’s page', () => {
     expect(view.container).toBeEmptyDOMElement()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
+
+  it('is nothing at all for its own org’s 403 even when another org of the viewer fails to read for another reason', async () => {
+    const view = tab(
+      (request) => (new URL(request.url).pathname.includes('/orgs/acme/') ? json({ error: 'Only the owner reads it.' }, 403) : json({ error: 'The node is unavailable.' }, 503)),
+      'en',
+      { tickets: true, moreOrgs: true },
+    )
+    await settle()
+    expect(view.asked.length).toBeGreaterThanOrEqual(2)
+    expect(view.container).toBeEmptyDOMElement()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+  })
+
+  it('is the region’s failure, with its retry, for its own org’s failed read beside an org that reads', async () => {
+    const view = tab((request) => (new URL(request.url).pathname.includes('/orgs/acme/') ? json({ error: 'The node is unavailable.' }, 503) : json({ ...sample, org: 'lab' })), 'en', { tickets: true, moreOrgs: true })
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(view.container).not.toBeEmptyDOMElement()
+  })
+
+  it('shows the bars, not nothing, while its own org is still being read beside an org that has read', async () => {
+    const waiting: Array<(response: Response) => void> = []
+    tab((request) => (new URL(request.url).pathname.includes('/orgs/acme/') ? new Promise<Response>((resolve) => waiting.push(resolve)) : json({ ...sample, org: 'lab' })), 'en', { tickets: true, moreOrgs: true })
+    await waitFor(() => expect(waiting.length).toBeGreaterThan(0))
+    expect(screen.getByText('Reading the tasks.')).toBeInTheDocument()
+    for (const release of waiting) release(json(sample))
+    expect(await screen.findByText('Ask for a passkey on the sign-in page')).toBeInTheDocument()
+  })
 })
