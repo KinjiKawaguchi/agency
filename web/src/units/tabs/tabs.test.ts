@@ -13,6 +13,16 @@ describe('the views of the tabs of a unit’s page', () => {
     expect(Object.keys(TAB_VIEWS).length).toBeGreaterThan(0)
   })
 
+  it('have a folder only for a tab, and exactly one view in it, so that a misnamed folder or file is not an empty frame in silence', () => {
+    const folders = readdirSync(TABS).filter((name) => statSync(join(TABS, name)).isDirectory())
+    expect(folders.length).toBeGreaterThan(0)
+    for (const folder of folders) {
+      expect(UNIT_TABS as readonly string[], `the folder ${folder} is not a tab of UNIT_TABS`).toContain(folder)
+      const views = readdirSync(join(TABS, folder)).filter((file) => /Tab\.tsx$/.test(file))
+      expect(views, `the folder ${folder} holds ${views.length} files named *Tab.tsx; a tab has exactly one`).toHaveLength(1)
+    }
+  })
+
   it('name a tab by the folder of its file, and no tab by a folder that is not one', () => {
     expect(tabOfFile('./state/StateTab.tsx')).toBe('state')
     expect(tabOfFile('./budget/BudgetTab.tsx')).toBe('budget')
