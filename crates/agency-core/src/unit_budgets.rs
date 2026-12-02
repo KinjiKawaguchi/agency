@@ -131,6 +131,11 @@ fn given_below(
     (!budgets.is_empty()).then(|| budgets.iter().sum())
 }
 
+/// Whether `given` USD is more than the budget `cap` of a unit.
+pub fn is_over_budget(given: u64, cap: u32) -> bool {
+    given > u64::from(cap)
+}
+
 fn row(unit: Option<Id>, cap: Option<u32>, spent: Spent, given: Option<u64>) -> UnitBudget {
     UnitBudget {
         unit,
@@ -448,5 +453,12 @@ mod tests {
         let answer = unit_budgets(&org, week(), at(), &spends(&[]));
         assert_eq!(row(&answer, "product").given_usd, Some(300));
         assert!(!row(&answer, "product").exceeded, "300 given of 300");
+    }
+
+    #[test]
+    fn a_split_over_the_budget_is_over_it_and_one_equal_or_under_is_not() {
+        assert!(is_over_budget(301, 300));
+        assert!(!is_over_budget(300, 300));
+        assert!(!is_over_budget(299, 300));
     }
 }
