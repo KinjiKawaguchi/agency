@@ -1,0 +1,54 @@
+name: mutation-rust
+
+# Mutation testing of the Rust lines a pull request changes (agency#1736): cargo-mutants puts each of those lines wrong, one at a time, and the
+# tests must fail; the summary of each run names the mutants they let through. It reports and does not block: no check here is required, and a
+# survivor never stops a merge. scripts/ci/mutants-in-diff.sh says how a run is set.
+#
+# This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
+on:
+  pull_request:
+    paths:
+      - '**.rs'
+      - Cargo.toml
+      - Cargo.lock
+      - .cargo/**
+      - scripts/ci/mutants-in-diff.sh
+      - .github/workflows/mutation-rust.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      # A large change is split in four, so that no run takes longer than the required checks do; MUTANTS_SHARD is k/n with k from 0.
+      matrix:
+        shard: ['0/4', '1/4', '2/4', '3/4']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      # A pull request restores the cache of main and does not save one (see ci.yml).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: false
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: Put the changed lines wrong, one at a time
+        env:
+          MUTANTS_SHARD: ${{ matrix.shard }}
+          MUTANTS_MINUTES: 40
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"

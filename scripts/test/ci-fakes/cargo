@@ -4,7 +4,45 @@
 #   flaky   the first run fails two tests, and the run of just those two passes
 #   fail    the two tests fail every time
 #   build   the build fails: no test runs, so no test fails
+# and for `cargo mutants` (scripts/ci/mutants-in-diff.sh), which writes mutants.out under its --output:
+#   caught  three mutants, all caught                              (exit 0)
+#   missed  one caught, one survives, one times out, one does not compile (exit 2)
+#   hung    one caught, one times out, none survives                      (exit 3)
+#   nobase  the unmutated baseline fails: nothing is written       (exit 4)
+#   slow    waits to be interrupted, then writes the one it judged (exit 1)
 echo "$*" >> "${FAKE_STATE:?}/calls"
+if [ "${1:-}" = mutants ]; then
+  out=""
+  while [ $# -gt 0 ]; do [ "$1" = --output ] && out="$2"; shift; done
+  dir="$out/mutants.out"
+  mutant() { printf '{"scenario":{"Mutant":{"name":"crates/agency-core/src/%s"}},"summary":"%s"}' "$1" "$2"; }
+  write() { # write <total> <caught> <missed> <timeout> <unviable> <planned> <outcomes...>
+    mkdir -p "$dir"
+    list="$(printf '%s,' "${@:7}")"
+    printf '{"total_mutants":%s,"caught":%s,"missed":%s,"timeout":%s,"unviable":%s,"outcomes":[{"scenario":"Baseline","summary":"Success"},%s]}' \
+      "$1" "$2" "$3" "$4" "$5" "${list%,}" > "$dir/outcomes.json"
+    printf '[%s]' "$(seq -s, 1 "$6")" > "$dir/mutants.json"
+  }
+  case "$FAKE_MODE" in
+    caught) write 3 3 0 0 0 3 "$(mutant a.rs:1:1 CaughtMutant)" "$(mutant a.rs:2:1 CaughtMutant)" "$(mutant b.rs:3:1 CaughtMutant)" ;;
+    missed)
+      write 4 1 1 1 1 4 "$(mutant a.rs:10:5:replace_f_with_true CaughtMutant)" "$(mutant units.rs:121:5:replace_is_exceeded_with_true MissedMutant)" \
+        "$(mutant b.rs:7:3:replace_g_with_false Timeout)" "$(mutant b.rs:8:3 Unviable)"
+      exit 2
+      ;;
+    hung)
+      write 2 1 0 1 0 2 "$(mutant a.rs:1:1 CaughtMutant)" "$(mutant b.rs:7:3:loops Timeout)"
+      exit 3
+      ;;
+    nobase) echo "ERROR baseline failed" >&2; exit 4 ;;
+    slow)
+      trap 'write 1 1 0 0 0 3 "$(mutant a.rs:1:1 CaughtMutant)"; exit 1' INT
+      sleep 20 &
+      wait
+      ;;
+  esac
+  exit 0
+fi
 retry=0
 case " $* " in *" --exact "*) retry=1 ;; esac
 case "$FAKE_MODE" in

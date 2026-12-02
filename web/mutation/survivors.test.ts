@@ -1,0 +1,75 @@
+import { counts, summary, survivorsOf, type MutantReport, type Report } from './survivors'
+
+const mutant = (status: string, line: number, replacement: string, columns: [number, number] = [5, 12]): MutantReport => ({
+  mutatorName: 'ConditionalExpression',
+  replacement,
+  status,
+  location: { start: { line, column: columns[0] }, end: { line, column: columns[1] } },
+})
+const source = ['export function f(a: number) {', '  if (a > 1) return 1', '  return 2', '}'].join('\n')
+const report: Report = {
+  files: {
+    'src/talk/b.ts': { source, mutants: [mutant('Killed', 2, 'false'), mutant('Survived', 3, 'true', [3, 11])] },
+    'src/talk/a.ts': { source, mutants: [mutant('NoCoverage', 2, 'false', [7, 12]), mutant('Timeout', 2, 'x'), mutant('CompileError', 2, 'y')] },
+  },
+}
+
+describe('what a mutation run found', () => {
+  it('names a mutant no test caught with its file, line, code and replacement, in the order of the files and lines', () => {
+    expect(survivorsOf(report)).toEqual([
+      { file: 'src/talk/a.ts', line: 2, mutator: 'ConditionalExpression', original: 'a > 1', replacement: 'false', isUncovered: true },
+      { file: 'src/talk/b.ts', line: 3, mutator: 'ConditionalExpression', original: 'return 2', replacement: 'true', isUncovered: false },
+    ])
+  })
+
+  it('orders the survivors of a file by line as numbers, and shows a missing replacement as nothing', () => {
+    const lines: Report = { files: { 'src/x.ts': { source, mutants: [mutant('Survived', 10, 'a'), mutant('Survived', 2, 'b'), { ...mutant('Survived', 3, ''), replacement: undefined }] } } }
+    expect(survivorsOf(lines).map((one) => `${one.line}:${one.replacement}`)).toEqual(['2:b', '3:', '10:a'])
+  })
+
+  it('collapses the white space of what it shows, and cuts what is longer than 80 characters at 79 with an ellipsis', () => {
+    const long = `${'a'.repeat(79)}b`
+    const wide: Report = { files: { 'src/x.ts': { source: `  x   =\n  y`, mutants: [mutant('Survived', 1, ` ${'a'.repeat(81)}`, [3, 14]), mutant('Survived', 2, long)] } } }
+    const [first, second] = survivorsOf(wide)
+    expect(first?.original).toBe('x =')
+    expect(first?.replacement).toBe(`${'a'.repeat(79)}…`)
+    expect(second?.replacement).toBe(long)
+  })
+
+  it('counts the mutants by what became of them', () => {
+    expect(counts(report)).toEqual({ Killed: 1, Survived: 1, NoCoverage: 1, Timeout: 1, CompileError: 1 })
+  })
+
+  it('reads a mutant over several lines from where it starts to where it ends', () => {
+    const wide: Report = { files: { 'src/x.ts': { source, mutants: [{ ...mutant('Survived', 1, '{}'), location: { start: { line: 1, column: 8 }, end: { line: 3, column: 11 } } }] } } }
+    expect(survivorsOf(wide)[0]?.original).toBe('function f(a: number) { … return 2')
+    const cut: Report = { files: { 'src/x.ts': { source, mutants: [{ ...mutant('Survived', 1, '{}'), location: { start: { line: 1, column: 8 }, end: { line: 2, column: 7 } } }] } } }
+    expect(survivorsOf(cut)[0]?.original).toBe('function f(a: number) { … if (')
+  })
+
+  it('says every mutant was caught when none survived, and how many lines were mutated', () => {
+    const text = summary({ files: { 'src/a.ts': { source, mutants: [mutant('Killed', 2, 'false')] } } }, { lines: 12, leftOut: 0 })
+    expect(text).toBe(
+      "### Mutation testing of the web client's changed lines (report only)\n\n12 changed lines were mutated: 1 mutants, 0 survived (0 on lines no test runs).\n\nEvery mutant was caught by a test.\n",
+    )
+  })
+
+  it('lists the survivors, says which no test runs, and says how many changed lines it left out', () => {
+    const text = summary(report, { lines: 300, leftOut: 41 })
+    expect(text).toContain('2 survived (1 on lines no test runs)')
+    expect(text).toContain('`src/talk/a.ts:2` ConditionalExpression (no test runs it): `a > 1` → `false`')
+    expect(text).toContain('`src/talk/b.ts:3` ConditionalExpression: `return 2` → `true`')
+    expect(text).toContain('**41 more changed lines were not mutated:** a run looks at the first 300.')
+    expect(text).toContain('// Stryker disable next-line all: why')
+    expect(text).toContain('`false`\n- `src/talk/b.ts:3`')
+    expect(text.startsWith("### Mutation testing of the web client's changed lines (report only)\n\n")).toBe(true)
+    expect(text).toContain('(report only)\n\n300 changed lines were mutated')
+    expect(text).toContain('(1 on lines no test runs).\n\n**41 more')
+    expect(text).toContain('first 300.\n\nA survivor is a change to the line that no test notices')
+  })
+
+  it('shows a back tick of the code as a quote, so that the line stays one Markdown span', () => {
+    const ticks: Report = { files: { 'src/x.ts': { source: 'a`b`c', mutants: [mutant('Survived', 1, '`x`', [1, 6])] } } }
+    expect(summary(ticks, { lines: 1, leftOut: 0 })).toContain("`src/x.ts:1` ConditionalExpression: `a'b'c` → `'x'`")
+  })
+})

@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Mutation testing of the Rust lines a pull request changes: cargo-mutants puts each deciding line wrong, one at a time, and runs the tests,
+# which must fail. A mutant they let through is a survivor, and the summary of the run names it (file, line, the change made).
+#
+# Report only: it exits 0 whatever it finds, unless MUTANTS_BLOCKING=1, which exits 1 when a mutant survived or timed out.
+#   usage: scripts/ci/mutants-in-diff.sh [base]      base is what the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main)
+#   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
+#   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 30)
+#   MUTANTS_TEST_SECONDS  how long the tests of one mutant may take before it counts as a timeout (default 900)
+#   MUTANTS_JOBS     mutants built and tested at once (default 2)
+#   MUTANTS_DIFF     a diff to read instead of the pull request's own
+#   MUTANTS_WORK     where the run writes (default target/mutants-run)
+set -euo pipefail
+
+base="${1:-origin/${GITHUB_BASE_REF:-main}}"
+shard="${MUTANTS_SHARD:-0/1}"
+work="${MUTANTS_WORK:-target/mutants-run}"
+title="### Mutation testing of the Rust lines changed (shard ${shard}, report only)"
+mkdir -p "${work}"
+
+say() {
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then tee -a "${GITHUB_STEP_SUMMARY}"; else cat; fi
+}
+
+diff_file="${MUTANTS_DIFF:-${work}/changes.diff}"
+if [ -z "${MUTANTS_DIFF:-}" ]; then
+  git diff --no-color "${base}...HEAD" -- '*.rs' > "${diff_file}"
+fi
+if [ ! -s "${diff_file}" ]; then
+  printf '%s\n\nThis pull request changes no Rust line.\n' "${title}" | say
+  exit 0
+fi
+
+# 124 is the time limit: the run is stopped with an interrupt, which cargo-mutants answers by writing what it has found so far.
+set +e
+timeout --signal=INT --kill-after=2m "${MUTANTS_MINUTES:-30}m" \
+  cargo mutants --in-diff "${diff_file}" --shard "${shard}" --no-shuffle \
+  --jobs "${MUTANTS_JOBS:-2}" --timeout "${MUTANTS_TEST_SECONDS:-900}" \
+  --cargo-arg=--locked --output "${work}"
+status=$?
+set -e
+
+outcomes="${work}/mutants.out/outcomes.json"
+if [ ! -f "${outcomes}" ]; then
+  printf '%s\n\nNo mutant was judged (cargo-mutants exit %s).\n' "${title}" "${status}" | say
+  [ "${status}" -eq 0 ] && exit 0 || exit 1
+fi
+
+judged="$(jq '.total_mutants' "${outcomes}")"
+planned="$(jq 'length' "${work}/mutants.out/mutants.json")"
+counts="$(jq -r '"\(.caught) caught, \(.missed) survived, \(.timeout) timed out, \(.unviable) did not compile"' "${outcomes}")"
+named() { jq -r --arg kind "$1" '.outcomes[] | select(.summary == $kind) | "- `" + .scenario.Mutant.name + "`"' "${outcomes}"; }
+survivors="$(named MissedMutant)"
+timeouts="$(named Timeout)"
+
+{
+  printf '%s\n\n%s of %s mutants judged (%s)' "${title}" "${judged}" "${planned}" "${counts}"
+  [ "${status}" -eq 124 ] && printf ', **the run was stopped after %s minutes**' "${MUTANTS_MINUTES:-30}"
+  printf '.\n\n'
+  if [ -z "${survivors}" ] && [ -z "${timeouts}" ]; then
+    printf 'Every mutant that compiled was caught by a test.\n'
+  fi
+  if [ -n "${survivors}" ]; then
+    printf '**Survivors**: a change to the line that no test notices. A test is missing, or the line decides nothing (then name the mutant in .cargo/mutants.toml, with the reason).\n\n%s\n\n' "${survivors}"
+  fi
+  if [ -n "${timeouts}" ]; then
+    printf '**Timeouts**: the tests did not end in %s seconds with the line changed.\n\n%s\n' "${MUTANTS_TEST_SECONDS:-900}" "${timeouts}"
+  fi
+} | say
+
+if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ]; }; then
+  exit 1
+fi
+exit 0
