@@ -119,8 +119,10 @@ class BrowserAdmissionTest {
     }
 
     @Test fun anotherAccountCannotReplaceAnExpiredSignIn() = runTest(dispatcher) {
-        store.write(KeptCredential(address, "alice", "old.fixture"))
-        val active = admission.open(address)
+        val opening = async { admission.open(address) }
+        runCurrent()
+        admission.acceptCallback(intent())
+        val active = opening.await()
         node.onInbox = { throw NodeFailure(Failure.NOT_ADMITTED) }
         assertThrows(NodeFailure::class.java) { active.inbox() }
         node.onInbox = null
