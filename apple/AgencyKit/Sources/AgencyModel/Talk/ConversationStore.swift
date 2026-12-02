@@ -42,6 +42,16 @@ public struct ThreadEntry: Identifiable, Equatable, Sendable {
         case .kept(let pending): pending.id
         }
     }
+
+    /// A message of the owner's that did not get through for good: the node refused it or let it expire, or it was refused for good before it was kept as the node's.
+    /// Its line is said in the warning colour, apart from the lines that only say where a message waits.
+    public var hasProblem: Bool {
+        switch content {
+        case .item(.message(_, _, _, let state, _)): state == .refused || state == .expired
+        case .kept(let pending): pending.isFinallyRefused
+        case .item: false
+        }
+    }
 }
 
 /// One conversation with an agent: what was read of it, the owner's words, and what happens when they are sent (#808, part 4). It reads the whole
@@ -117,6 +127,16 @@ public final class ConversationStore {
 
     /// The agent's label: the conversation's own once it was read.
     public var label: String { answer?.label ?? agentLabel }
+
+    /// The ring of the agent's face: the state the team's runtime gives, and none for a state it does not give, which is never drawn as idle.
+    public var presence: Presence? {
+        switch answer?.state {
+        case .working: .working
+        case .idle: .idle
+        case .away: .away
+        case .unknown, nil: nil
+        }
+    }
 
     // MARK: Reading
 
