@@ -6,6 +6,8 @@ import '../i18n/areas/core'
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'aria-label' | 'children' | 'type'> {
   icon: IconName
+  /** A button, unless it sends the form it is in (the composer's send, which Enter sends too). */
+  type?: 'button' | 'submit'
   /** What the button does, when the icon's own word is not it (the word of the filter that is removed, say); the word of the icon otherwise. */
   label?: string
 }
@@ -14,11 +16,11 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
  * A button that holds an icon and no word: the word is its title and its aria-label, so there is never one without. By default it is the glossary word of the icon (`t.icons.words`: one
  * meaning, one word). A touch target of 44 px on a phone, around a drawing of 20 px.
  */
-export function IconButton({ icon, label, className, ...rest }: IconButtonProps) {
+export function IconButton({ icon, label, type = 'button', className, ...rest }: IconButtonProps) {
   const { t } = useI18n()
   const word = label ?? t.icons.words[icon]
   return (
-    <button {...rest} type="button" className={`icon-button${className === undefined ? '' : ` ${className}`}`} title={word} aria-label={word}>
+    <button {...rest} type={type} className={`icon-button${className === undefined ? '' : ` ${className}`}`} title={word} aria-label={word}>
       <Icon name={icon} />
     </button>
   )

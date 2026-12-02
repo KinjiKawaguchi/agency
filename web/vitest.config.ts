@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react()],
   // The icons are one file shared with the iPhone and Android apps (design/icons), outside this folder.
-  server: { fs: { allow: ['..'] } },
+  server: { fs: { allow: ['.', '../design/icons'] } },
   test: {
     environment: 'jsdom',
     globals: true,

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { ja } from '../i18n/ja'
+import { outsideTheRules } from '../test/drawingRules'
 import { en } from '../i18n/en'
 import { drawingOf, drawnIds, iconFile, iconId, ICON_NAMES, idOf, NOT_ADOPTED, spriteOf, STATE_KINDS, stateId, symbolsOf } from './registry'
 
@@ -8,8 +9,6 @@ import { drawingOf, drawnIds, iconFile, iconId, ICON_NAMES, idOf, NOT_ADOPTED, s
 // address, no foreign content; and every symbol in it is either adopted, a state mark, or named as not adopted, so that one that is added is looked at.
 const symbols = symbolsOf(iconFile)
 const documentOf = (symbol: string): Element => new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${symbol}</svg>`, 'image/svg+xml').documentElement
-const ELEMENTS = new Set(['svg', 'symbol', 'title', 'desc', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse', 'g'])
-const ATTRIBUTES = new Set(['id', 'viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'fill-opacity', 'opacity', 'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'width', 'height', 'x1', 'y1', 'x2', 'y2', 'points', 'transform', 'xmlns'])
 
 describe('the file of the icons', () => {
   it('holds every adopted icon, the three state marks and the four that are not adopted, and nothing else', () => {
@@ -31,10 +30,7 @@ describe('the file of the icons', () => {
     for (const symbol of symbols) {
       const root = documentOf(symbol)
       expect(root.querySelector('parsererror'), idOf(symbol)).toBeNull()
-      for (const element of Array.from(root.querySelectorAll('*'))) {
-        expect(ELEMENTS.has(element.localName), `${idOf(symbol)} has <${element.localName}>`).toBe(true)
-        for (const attribute of Array.from(element.attributes)) expect(ATTRIBUTES.has(attribute.name), `${idOf(symbol)} <${element.localName} ${attribute.name}>`).toBe(true)
-      }
+      expect(outsideTheRules(root), idOf(symbol)).toEqual([])
     }
     expect(symbols.join('')).not.toMatch(/<script|<style|<foreignObject|<image|<use\b|xlink:href|\bhref=|\bon[a-z]+=|javascript:/i)
   })

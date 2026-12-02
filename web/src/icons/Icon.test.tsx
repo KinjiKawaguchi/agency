@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { I18nProvider } from '../i18n'
+import { outsideTheRules } from '../test/drawingRules'
 import type { Locale } from '../i18n/locale'
 import { en } from '../i18n/en'
 import { ja } from '../i18n/ja'
@@ -28,6 +29,15 @@ describe('an icon', () => {
     expect(sprite.querySelectorAll('symbol')).toHaveLength(ICON_NAMES.length + STATE_KINDS.length)
     expect(sprite.querySelector('symbol#i-search')).not.toBeNull()
     expect(sprite.querySelector('symbol#i-seal')).toBeNull()
+  })
+
+  it('is, as the page’s HTML parser makes it, only drawings: the rules that hold the file hold the sprite as it is in the page', () => {
+    const { container } = draw(<IconSprite />)
+    const sprite = container.querySelector('svg.icon-sprite') as SVGElement
+    // The sprite's own element carries its class and its hiding; everything inside it is a symbol of a drawing, held to the rules.
+    expect(outsideTheRules(sprite)).toEqual([])
+    for (const child of Array.from(sprite.children)) expect(child.localName).toBe('symbol')
+    expect(sprite.innerHTML).not.toMatch(/<script|<style|<title|<desc|<foreignObject|<image|<use\b|href=|\bon[a-z]+=|javascript:/i)
   })
 })
 
@@ -61,7 +71,23 @@ describe('an icon button', () => {
     expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('passes a handler and a disabled state to the button, and never lets a child or a type in', () => {
+  it('is a button that submits nothing unless it is told it sends the form it is in', () => {
+    const submitted = vi.fn((event: { preventDefault: () => void }) => event.preventDefault())
+    draw(
+      <form onSubmit={submitted}>
+        <IconButton icon="close" label="Plain" />
+        <IconButton icon="send" label="Send it" type="submit" />
+      </form>,
+    )
+    expect(screen.getByRole('button', { name: 'Plain' })).toHaveAttribute('type', 'button')
+    expect(screen.getByRole('button', { name: 'Send it' })).toHaveAttribute('type', 'submit')
+    act(() => screen.getByRole('button', { name: 'Plain' }).click())
+    expect(submitted).not.toHaveBeenCalled()
+    act(() => screen.getByRole('button', { name: 'Send it' }).click())
+    expect(submitted).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes a handler and a disabled state to the button, and never lets a child in', () => {
     const clicked = vi.fn()
     draw(<IconButton icon="send" onClick={clicked} disabled />)
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
