@@ -121,6 +121,9 @@ async fn an_org_in_units_has_agents_heads_and_who_reports_to_whom_worked_out() {
         "the head of the team they are in"
     );
     assert_eq!(member("alice").reports_to, None);
+    assert_eq!(member("bob").team, Some(id("app")), "a person in a team");
+    assert_eq!(member("app-lead").team, Some(id("app")), "an agent in one");
+    assert_eq!(member("alice").team, None, "a person in a unit with none");
     assert_eq!(
         chart.units[0].holds.agents, 1,
         "the agent is held by the unit above, too"
@@ -279,6 +282,62 @@ async fn an_account_that_only_hosts_teams_is_no_one_on_the_chart() {
     let names: Vec<&str> = chart.members.iter().map(|one| one.id.as_str()).collect();
     assert_eq!(names, ["alice"], "the node account is not drawn");
     assert_eq!(chart.units[0].holds.people, 1, "and is not counted");
+}
+
+#[tokio::test]
+async fn a_person_in_a_unit_under_a_team_is_in_that_team_and_one_above_it_is_in_none() {
+    let (alice, _) = alice().await;
+    let _bob = joined_bob(&alice).await;
+    let node = alice.url();
+    put_org_in_units(
+        &alice,
+        json!([
+            { "id": "product", "label": "Product", "head": "alice" },
+            { "id": "app", "label": "App", "parent": "product", "team": { "node": node } },
+            { "id": "ios", "label": "iOS", "parent": "app" },
+        ]),
+        json!([]),
+        &[("alice", "product"), ("bob", "ios")],
+        "product",
+    );
+    let chart = read_chart(&alice).await;
+    let team = |name: &str| {
+        let member = chart.members.iter().find(|one| one.id == id(name));
+        member.unwrap().team.clone()
+    };
+    assert_eq!(
+        team("bob"),
+        Some(id("app")),
+        "the nearest team above their unit"
+    );
+    assert_eq!(team("alice"), None, "a department above the team");
+}
+
+#[tokio::test]
+async fn the_org_s_head_in_a_unit_another_person_heads_reports_to_no_one_and_the_chart_is_drawn() {
+    let (alice, _) = alice().await;
+    let _bob = joined_bob(&alice).await;
+    // Alice is the root's person, so she heads the org; she sits in `product`, which bob heads.
+    put_org_in_units(
+        &alice,
+        json!([{ "id": "product", "label": "Product", "head": "bob" }]),
+        json!([]),
+        &[("alice", "product"), ("bob", "product")],
+        "product",
+    );
+    let chart = read_chart(&alice).await;
+    assert_eq!(chart.head, Some(id("alice")));
+    let member = |name: &str| chart.members.iter().find(|one| one.id == id(name)).unwrap();
+    assert_eq!(
+        member("alice").reports_to,
+        None,
+        "the org's head, wherever they sit"
+    );
+    assert_eq!(
+        member("bob").reports_to,
+        Some(id("alice")),
+        "the head of the unit reports to the org's head"
+    );
 }
 
 #[tokio::test]

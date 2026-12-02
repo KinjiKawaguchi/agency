@@ -492,3 +492,99 @@ fn no_change_a_units_key_may_make_uses_a_capability_the_version_before_did_not()
         assert_eq!(Capability::used_by(&next.body), before, "{name}");
     }
 }
+
+/// A version the root key signs after `prev`, as the root's node would write it.
+fn root_signed(prev: &SignedOrg, edit: impl FnOnce(&mut OrgDefinition)) -> SignedOrg {
+    let mut body = OrgDefinition::successor_of(prev, "2026-12-02T00:00:00Z".into());
+    edit(&mut body);
+    Signed::sign(Kind::Org, body, id("alice"), &root()).unwrap()
+}
+
+/// A weekly budget is the root's to give: a unit's key adds, changes and takes away none below its unit, whatever
+/// field it writes, while the units it adds, moves and removes without one stay as the list says.
+#[test]
+fn a_units_key_gives_no_weekly_budget_below_its_unit() {
+    let budget = |body: &mut OrgDefinition, unit: &str, usd: Option<u32>| {
+        let at = body.units().position(|one| one.id == id(unit)).unwrap();
+        let one = body.units_mut()[at].clone();
+        body.units_mut()[at] = one.with_weekly_budget_usd(usd);
+    };
+    // The root gives dev its own budget and web, a unit below it, one.
+    let with_web = unit_signed(&base(), add_web);
+    let given = root_signed(&with_web, |body| {
+        budget(body, "dev", Some(500));
+        budget(body, "web", Some(300));
+    });
+    let signed_by_key = |edit: &dyn Fn(&mut OrgDefinition)| {
+        let next = unit_signed(&given, |body| edit(body));
+        verify_successor(&given, &next)
+    };
+
+    let added = signed_by_key(&|body| {
+        body.units_mut().push(
+            OrgUnit::new(id("api"), "Api")
+                .with_parent(Some(id("dev")))
+                .with_weekly_budget_usd(Some(900)),
+        )
+    });
+    assert!(
+        added.unwrap_err().contains("weekly budget below"),
+        "a unit added with a budget"
+    );
+    let changed = signed_by_key(&|body| budget(body, "web", Some(1000)));
+    assert!(
+        changed.unwrap_err().contains("weekly budget below"),
+        "a budget changed"
+    );
+    let taken = signed_by_key(&|body| budget(body, "web", None));
+    assert!(
+        taken.unwrap_err().contains("weekly budget below"),
+        "a budget taken away"
+    );
+    let own = signed_by_key(&|body| budget(body, "dev", Some(900)));
+    assert!(
+        own.unwrap_err().contains("changes only what is below"),
+        "its own unit's, held with the rest"
+    );
+
+    // Removing a unit that has a budget takes it away too; a unit that has none is removed as before.
+    let removed = signed_by_key(&|body| body.units_mut().retain(|one| one.id != id("web")));
+    assert!(
+        removed.unwrap_err().contains("weekly budget below"),
+        "a unit with a budget removed"
+    );
+    let without = root_signed(&with_web, |body| budget(body, "dev", Some(500)));
+    let next = unit_signed(&without, |body| {
+        body.units_mut().retain(|one| one.id != id("web"))
+    });
+    assert_eq!(
+        verify_successor(&without, &next),
+        Ok(Succession::Unit { unit: id("dev") }),
+        "a unit with none removed"
+    );
+
+    // What it may still do: add a unit with none, and relabel one that has a budget.
+    for (name, edit) in [
+        (
+            "a unit added with no budget",
+            Box::new(|body: &mut OrgDefinition| {
+                body.units_mut()
+                    .push(OrgUnit::new(id("api"), "Api").with_parent(Some(id("dev"))))
+            }) as Edit,
+        ),
+        (
+            "a unit with a budget relabelled",
+            Box::new(|body: &mut OrgDefinition| {
+                let at = body.units().position(|one| one.id == id("web")).unwrap();
+                body.units_mut()[at].label = "Web app".into();
+            }),
+        ),
+    ] {
+        let next = unit_signed(&given, |body| edit(body));
+        assert_eq!(
+            verify_successor(&given, &next),
+            Ok(Succession::Unit { unit: id("dev") }),
+            "{name}"
+        );
+    }
+}

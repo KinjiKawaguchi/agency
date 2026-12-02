@@ -51,7 +51,7 @@ pub fn definition_for_budget(node: &Node, org: &Id, team: &Id) -> Result<OrgDefi
     }
 }
 
-fn state(cap: Option<u64>, spent: f64) -> BudgetState {
+pub(crate) fn state(cap: Option<u64>, spent: f64) -> BudgetState {
     match cap {
         None => BudgetState::Ok,
         Some(c) if spent >= c as f64 => BudgetState::Over,

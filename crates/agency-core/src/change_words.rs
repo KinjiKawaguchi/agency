@@ -303,6 +303,7 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
         &mut changes,
     );
     head_changes(before, after, &mut changes);
+    budget_changes(before, after, &mut changes);
     let revoked = after
         .revoked
         .iter()
@@ -312,6 +313,32 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
         changes.push(change("revoked key", format!("revoke {revoked} key(s)")));
     }
     changes
+}
+
+/// The weekly budget a unit carries of its own (`weeklyBudgetUsd`, which the words of a department's or a team's
+/// change do not say): set, changed or taken away. A unit's budget that is its plan's is said with the team's change.
+fn budget_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
+    let own = |definition: &OrgDefinition, id: &Id| {
+        definition
+            .units()
+            .find(|unit| &unit.id == id)
+            .and_then(|unit| unit.weekly_budget_usd)
+    };
+    for unit in after.units() {
+        let (old, new) = (own(before, &unit.id), unit.weekly_budget_usd);
+        let id = &unit.id;
+        match (old, new) {
+            (old, Some(usd)) if old != Some(usd) => changes.push(change(
+                "weekly budget",
+                format!("set a weekly budget of {usd} USD for unit {id}"),
+            )),
+            (Some(_), None) => changes.push(change(
+                "weekly budget",
+                format!("clear the weekly budget of unit {id}"),
+            )),
+            _ => {}
+        }
+    }
 }
 
 /// Who heads a team, and the org, where the words of a department's change do not say it: a team's head is the
