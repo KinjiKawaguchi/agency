@@ -20,6 +20,6 @@ export const orgUnits = {
     head: (name: string) => `Head: ${name}`,
     notFound: { title: 'No such unit', text: 'This unit is not in the org.' },
     choose: 'Choose a unit.',
-    tabs: { state: 'State', tasks: 'Tasks', budget: 'Budget', goal: 'Goal', results: 'Results' },
+    tabs: { state: 'State', tasks: 'Tasks', budget: 'Budget', goal: 'Targets', results: 'Results' },
   },
 } as const

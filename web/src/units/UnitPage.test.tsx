@@ -14,7 +14,7 @@ describe('the page of a unit', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Development' })).toBeInTheDocument()
     expect(screen.getByText('Head: Development lead')).toBeInTheDocument()
     const links = within(await tabs()).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Goal', 'Results'])
+    expect(links.map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets', 'Results'])
     expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['State'])
   })
 
@@ -75,6 +75,9 @@ describe('the page of a unit', () => {
   })
 
   it('draws the view a slice registered for the tab shown, in the frame, with the org, the chart and the unit, and an empty frame for a tab with none', async () => {
+    const empty = open('/units/dev?tab=tasks')
+    expect(await screen.findByRole('region', { name: 'Tasks' })).toBeEmptyDOMElement()
+    empty.unmount()
     TAB_VIEWS.tasks = lazy(async () => ({ default: ({ unit, chart }) => <p>{`Tasks of ${unit} of ${chart.units.length} units`}</p> }))
     try {
       open('/units/dev?tab=tasks')
@@ -83,8 +86,5 @@ describe('the page of a unit', () => {
     } finally {
       delete TAB_VIEWS.tasks
     }
-    open('/units/dev?tab=goal')
-    expect(await screen.findByRole('region', { name: 'Goal' })).toBeEmptyDOMElement()
   })
 })
-

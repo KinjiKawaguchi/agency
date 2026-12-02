@@ -25,6 +25,8 @@ export interface Formatters {
   percent: (value: number) => string
   /** "Nov 25" from `YYYY-MM-DD` */
   shortDate: (date: string) => string
+  /** "Mar 31, 2027" from `YYYY-MM-DD`: a day with its year, for a date that may be far off */
+  calendarDate: (date: string) => string
 }
 
 export function createFormatters(locale: Locale, now: () => number = Date.now): Formatters {
@@ -35,6 +37,7 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
   const dayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' })
   const numberFormat = new Intl.NumberFormat(locale)
   const shortDateFormat = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+  const calendarDateFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 
   return {
     relative: (iso, justNow) => {
@@ -61,5 +64,6 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
       value >= 1e9 ? `${(value / 1e9).toFixed(2)}B` : value >= 1e6 ? `${(value / 1e6).toFixed(1)}M` : value >= 1e3 ? `${(value / 1e3).toFixed(1)}K` : String(Math.round(value)),
     percent: (value) => `${Math.round(value)}%`,
     shortDate: (date) => shortDateFormat.format(new Date(`${date}T00:00:00Z`)),
+    calendarDate: (date) => calendarDateFormat.format(new Date(`${date}T00:00:00Z`)),
   }
 }
