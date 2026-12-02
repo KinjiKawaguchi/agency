@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config'
 // Kept apart from vite.config.ts so tests do not load the dev-server mock node plugin.
 export default defineConfig({
   plugins: [react()],
+  // The icons are one file shared with the iPhone and Android apps (design/icons), outside this folder.
+  server: { fs: { allow: ['..'] } },
   test: {
     environment: 'jsdom',
     globals: true,
