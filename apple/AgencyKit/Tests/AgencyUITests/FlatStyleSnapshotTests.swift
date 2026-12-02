@@ -72,6 +72,7 @@ struct FlatStyleSnapshotTests {
             #expect(on.isDrawn(17, 30) && on.isDrawn(18, 30), "the rule at its left (\(scheme))")
             #expect(on.isDrawn(200, 30), "the light fill (\(scheme))")
             #expect(off.isBackground(17, 30) && off.isBackground(200, 30), "the others have neither (\(scheme))")
+            #expect(on.isBackground(16.25, selected.size.height - 16.25), "the rule is rounded where the fill is, so their corners meet (\(scheme))")
             #expect(off.isDrawn(200, 16.5) && on.isDrawn(200, 16.5), "the hairline above both (\(scheme))")
         }
     }

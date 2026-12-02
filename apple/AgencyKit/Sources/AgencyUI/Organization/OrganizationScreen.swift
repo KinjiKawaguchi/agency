@@ -66,7 +66,7 @@ public struct OrganizationScreen: View {
             VStack(spacing: 0) {
                 UnderlineTabs(
                     items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true), title: \.title,
-                    selection: Binding(get: { shownPage }, set: { page = $0 })
+                    label: Ja.Tabs.organization, selection: Binding(get: { shownPage }, set: { page = $0 })
                 )
                 .padding(.horizontal, Theme.gutter)
                 switch shownPage {

@@ -47,7 +47,7 @@ struct EvaluationContent: View {
                 }
             }
             Text(Ja.Evaluation.period).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            UnderlineTabs(items: EvaluationStore.periods, title: Ja.Evaluation.days, selection: Binding(get: { days }, set: { onChooseDays?($0) }))
+            UnderlineTabs(items: EvaluationStore.periods, title: Ja.Evaluation.days, label: Ja.Evaluation.period, selection: Binding(get: { days }, set: { onChooseDays?($0) }))
         }
         .padding(.vertical, 4)
     }

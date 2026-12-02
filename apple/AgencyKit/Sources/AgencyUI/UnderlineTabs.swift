@@ -7,6 +7,8 @@ import SwiftUI
 struct UnderlineTabs<Value: Hashable>: View {
     let items: [Value]
     let title: (Value) -> String
+    /// What the tabs are, said by VoiceOver before the tab ("組織" before "組織図"): a name for the group, which a segmented picker had and buttons do not.
+    var label: String?
     @Binding var selection: Value
 
     var body: some View {
@@ -28,6 +30,18 @@ struct UnderlineTabs<Value: Hashable>: View {
             }
         }
         .overlay(alignment: .bottom) { Theme.hairline.frame(height: 1) }
+        .named(label)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func named(_ label: String?) -> some View {
+        if let label {
+            accessibilityElement(children: .contain).accessibilityLabel(label)
+        } else {
+            self
+        }
     }
 }
 #endif

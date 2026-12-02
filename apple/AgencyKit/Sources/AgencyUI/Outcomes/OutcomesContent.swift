@@ -27,7 +27,7 @@ struct OutcomesContent: View {
     }
 
     private var period: some View {
-        UnderlineTabs(items: OutcomesStore.periods, title: Ja.Outcomes.period, selection: Binding(get: { days }, set: { onChoose?($0) }))
+        UnderlineTabs(items: OutcomesStore.periods, title: Ja.Outcomes.period, label: Ja.Costs.period, selection: Binding(get: { days }, set: { onChoose?($0) }))
     }
 }
 

@@ -47,7 +47,12 @@ extension View {
             .padding(.horizontal, Theme.rowInset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(selected ? Theme.selectedFill : Color.clear, in: RoundedRectangle(cornerRadius: Theme.corner))
-            .overlay(alignment: .leading) { if selected { Color.accentColor.frame(width: Theme.ruleWidth) } }
+            .overlay(alignment: .leading) {
+                if selected {
+                    Color.accentColor.frame(width: Theme.ruleWidth)
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: Theme.corner, bottomLeadingRadius: Theme.corner))
+                }
+            }
             .overlay(alignment: .top) { Theme.hairline.frame(height: 1) }
     }
 

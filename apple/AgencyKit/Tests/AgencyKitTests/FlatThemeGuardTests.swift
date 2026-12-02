@@ -31,7 +31,7 @@ struct FlatThemeGuardTests {
         ("in: RoundedRectangle(cornerRadius: Theme.tagCorner)", "a tag is not a pill"),
         ("overlay(alignment: .top) { Theme.hairline.frame(height: 1) }", "a section is told by a hairline above it"),
         ("overlay(alignment: .leading) { color.frame(width: Theme.ruleWidth) }", "a notice has its rule at the left"),
-        ("overlay(alignment: .leading) { if selected { Color.accentColor.frame(width: Theme.ruleWidth) } }", "the selected row has a rule at its left"),
+        ("if selected { Color.accentColor.frame(width: Theme.ruleWidth) .clipShape(UnevenRoundedRectangle(topLeadingRadius: Theme.corner, bottomLeadingRadius: Theme.corner)) }", "the selected row has a rule at its left, rounded as its fill is"),
     ]
 
     /// What the shared style never says: a pill, a shadow, a frame or a fill around a section.
@@ -95,10 +95,12 @@ struct FlatThemeGuardTests {
         for path in Self.switches {
             let code = Self.source(path)
             #expect(code.contains("UnderlineTabs("), "\(path) switches by underlined tabs")
+            #expect(code.contains("label: Ja."), "\(path) names its tabs for VoiceOver, as the picker it replaced did")
             #expect(!code.contains(".pickerStyle(.segmented)") && !code.contains("PeriodStyle") && !code.contains("Capsule("), "\(path) has no segmented picker and no pill")
         }
         let tabs = Self.source("AgencyKit/Sources/AgencyUI/UnderlineTabs.swift")
         #expect(tabs.contains("Color.primary.frame(height: Theme.underline)") && tabs.contains("Theme.hairline.frame(height: 1)"), "the underline, and the hairline under all")
+        #expect(tabs.contains("accessibilityElement(children: .contain).accessibilityLabel(label)"), "the group of tabs has a name")
         #expect(!tabs.contains("Capsule(") && !tabs.contains("RoundedRectangle") && !tabs.contains(".background("), "no pill, tray or fill behind a tab")
     }
 

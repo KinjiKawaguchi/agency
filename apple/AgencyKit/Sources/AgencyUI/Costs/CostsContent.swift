@@ -29,7 +29,7 @@ struct CostsContent: View {
     private var period: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(Ja.Costs.period).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 12)
-            UnderlineTabs(items: CostsStore.periods, title: Ja.Costs.days, selection: Binding(get: { days }, set: { onChoose?($0) }))
+            UnderlineTabs(items: CostsStore.periods, title: Ja.Costs.days, label: Ja.Costs.period, selection: Binding(get: { days }, set: { onChoose?($0) }))
             Text(Ja.Costs.estimate).font(.caption).foregroundStyle(.secondary).wrapping()
         }
     }
