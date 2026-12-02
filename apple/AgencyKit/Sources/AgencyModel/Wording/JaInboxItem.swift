@@ -42,6 +42,8 @@ extension Ja {
         public static let explanationTerms = "言葉"
         /// The heading of the author's caution: whose it is is said (the web's words, `explanation.caution`).
         public static func explanationCaution(author: String) -> String { "\(author) の注意" }
+        /// The heading of the author's mock, a design's page the author made, drawn in a frame of its own: whose it is is said.
+        public static func explanationMock(author: String) -> String { "\(author) のモック" }
         /// The column the author recommends in a table, and which way the author says a change goes: said in words as well as in a colour.
         public static let explanationRecommended = "起案者のおすすめ"
         public static let explanationEffectBetter = "起案者は、良い変化としています。"

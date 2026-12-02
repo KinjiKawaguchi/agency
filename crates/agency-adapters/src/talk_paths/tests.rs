@@ -142,6 +142,11 @@ fn the_paths_come_from_the_teams_configuration_and_a_relative_one_is_refused() {
     );
     assert_eq!(of("socket"), socket.display().to_string());
     assert_eq!(of("socketDir"), dir.path().display().to_string());
+    assert_eq!(
+        of("writes"),
+        state.join("writes").display().to_string(),
+        "the harness's store of writeId records, apart from talk/"
+    );
     let relative = hosted("/usr/bin/scrum", &[("SCRUM_STATE_DIR", "state")]);
     assert!(expected(&relative, None).unwrap_err().contains("relative"));
 }
@@ -319,4 +324,26 @@ fn each_rule_of_the_harnesss_talk_section_makes_a_wrong_one_none() {
         }
         assert_eq!(read(talk.clone()), None, "{field}: {talk}");
     }
+}
+
+#[test]
+fn the_store_of_write_records_is_not_made_yet_or_checked_like_every_other_directory() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let writes = dir.path().join("writes");
+    let path = TalkPath {
+        what: "writes".into(),
+        path: writes.display().to_string(),
+        kind: TalkPathKind::Dir,
+    };
+    let owner = owner_of(dir.path()).unwrap();
+    let missing = check(&path, owner);
+    assert_eq!(missing.outcome, Outcome::NotHere, "{}", missing.says);
+    std::fs::create_dir(&writes).unwrap();
+    std::fs::set_permissions(&writes, std::fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(check(&path, owner).outcome, Outcome::Passed);
+    std::fs::set_permissions(&writes, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let open = check(&path, owner);
+    assert_eq!(open.outcome, Outcome::Failed, "{}", open.says);
+    assert!(open.says.contains("chmod 700"), "{}", open.says);
 }

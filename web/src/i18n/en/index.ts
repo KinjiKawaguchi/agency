@@ -29,12 +29,14 @@ import { evaluation } from './evaluation'
 import { deviceCustody } from './deviceCustody'
 import { live } from './live'
 import { install } from './install'
+import { icons } from './icons'
 
 export type { Around } from './around'
 
 export const en = {
   unitBudget,
   unitGoal,
+  icons,
   app,
   nav,
   settings,

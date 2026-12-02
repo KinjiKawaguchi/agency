@@ -68,12 +68,13 @@ struct InboxWordsTieTests {
     }
 
     /// What the web says that this app does not say in the inbox's list yet, each in a part of the inbox that comes with its own words: the open request, the box to
-    /// decide, the bar, the posts, the confirmation, what was decided, the explanation, and the list's sort order, the words of a hit and the web's own failure
+    /// decide, the bar, the posts, the confirmation, what was decided, the explanation (and the words of its mock, which the app draws with its own), and the list's sort order, the words of a hit and the web's own failure
     /// title (the app's failure is the desk's banner).
     private static let notInTheListYet: Set<String> = [
         "card.posts", "card.newReplies", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "applied.matching", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title",
         "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "decided.failedNote", "thread.writing", "thread.chose", "thread.readDocument",
         "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
+        "explanation.mock", "explanation.mockDrawing", "explanation.mockNotDrawn",
     ]
 
     @Test("each word of the list is the web's, read from the web's file")
