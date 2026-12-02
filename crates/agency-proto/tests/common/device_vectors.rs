@@ -5,7 +5,8 @@ use super::*;
 /// Canonical JSON edge cases another implementation must write byte for byte: text people type (non-ASCII,
 /// astral emoji, quotes, backslashes, slashes, control characters, U+007F, U+2028, precomposed and
 /// decomposed characters, which are never normalized), keys whose UTF-8 order
-/// differs from their UTF-16 order, nulls, and integers.
+/// differs from their UTF-16 order, nulls, integers, and a mock part's page with quotes, `<`, `&`, tabs, newlines,
+/// non-ASCII and a `data:` image.
 pub fn canonical_cases() -> serde_json::Value {
     let cases = [
         (
@@ -39,6 +40,15 @@ pub fn canonical_cases() -> serde_json::Value {
         (
             "integers",
             serde_json::json!({ "zero": 0, "negative": -1, "max": 9_007_199_254_740_991_i64 }),
+        ),
+        (
+            "a mock part (agency#1644)",
+            serde_json::json!({
+                "type": "mock",
+                "title": "Layout B: \"passkey\" first",
+                "html": "<!doctype html>\n<html><head><style>\n\tp { font: 14px \"Noto Sans\", sans-serif; }\n</style></head>\n<body><p class=\"a&amp;b\">ログイン &lt;Sign in&gt; é \u{1f510}</p><img src=\"data:image/png;base64,iVBORw0KGgo=\" alt=\"\"></body></html>\n",
+                "fallback": "A card with a \"Continue\" button,\nthen the email field."
+            }),
         ),
     ];
     cases

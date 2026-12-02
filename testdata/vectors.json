@@ -69,6 +69,16 @@
         "negative": -1,
         "zero": 0
       }
+    },
+    {
+      "canonical": "{\"fallback\":\"A card with a \\\"Continue\\\" button,\\nthen the email field.\",\"html\":\"<!doctype html>\\n<html><head><style>\\n\\tp { font: 14px \\\"Noto Sans\\\", sans-serif; }\\n</style></head>\\n<body><p class=\\\"a&amp;b\\\">ログイン &lt;Sign in&gt; é 🔐</p><img src=\\\"data:image/png;base64,iVBORw0KGgo=\\\" alt=\\\"\\\"></body></html>\\n\",\"title\":\"Layout B: \\\"passkey\\\" first\",\"type\":\"mock\"}",
+      "name": "a mock part (agency#1644)",
+      "value": {
+        "fallback": "A card with a \"Continue\" button,\nthen the email field.",
+        "html": "<!doctype html>\n<html><head><style>\n\tp { font: 14px \"Noto Sans\", sans-serif; }\n</style></head>\n<body><p class=\"a&amp;b\">ログイン &lt;Sign in&gt; é 🔐</p><img src=\"data:image/png;base64,iVBORw0KGgo=\" alt=\"\"></body></html>\n",
+        "title": "Layout B: \"passkey\" first",
+        "type": "mock"
+      }
     }
   ],
   "commentEnvelope": {
