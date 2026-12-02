@@ -18,8 +18,8 @@ export function useOwnerOffer(context: SettingsContext, access: { status: 'loadi
   return offer === 'loading' ? (answered.current ?? 'loading') : offer
 }
 
-/** The way to read again what failed: the reads that are in error, and no other. */
-export function useReadAgain(): () => void {
+/** The way to read again what failed for this row: the reads of the named kinds (the first word of their key) that are in error, and no other. */
+export function useReadAgain(kinds: readonly string[]): () => void {
   const queryClient = useQueryClient()
-  return () => void queryClient.refetchQueries({ predicate: (query) => query.state.status === 'error' })
+  return () => void queryClient.refetchQueries({ predicate: (query) => query.state.status === 'error' && kinds.includes(String(query.queryKey[0])) })
 }

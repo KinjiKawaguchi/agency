@@ -26,7 +26,7 @@ export const settingsScreen = {
   },
   values: {
     count: (count: number) => `${count}`,
-    people: (count: number) => `People ${count}`,
+    people: (count: number) => `${count} people`,
     connected: 'Connected',
     on: 'On',
     off: 'Off',

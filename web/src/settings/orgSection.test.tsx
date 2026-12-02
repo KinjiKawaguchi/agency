@@ -1,4 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import sampleMembers from '../../../testdata/client/org-members.json' with { type: 'json' }
+import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
@@ -27,7 +29,7 @@ describe('the organization section of the settings', () => {
   it('says how many people the org has in the row of the members, and never a number it has not been given', async () => {
     renderApp({ path: '/settings', node: createTestNode({ members: true }), enrolled: true })
     const row = await screen.findByRole('button', { name: /^Members/ })
-    await waitFor(() => expect(row).toHaveTextContent(/People \d+/))
+    await waitFor(() => expect(row).toHaveTextContent(/\d+ people/))
   })
 
   it('has no organization section for a node that offers neither, or for a member the node hosts', async () => {
@@ -50,6 +52,22 @@ describe('the old addresses of the members and the history', () => {
     await waitFor(() => expect(history.location.pathname).toBe('/settings'))
     expect(history.location.search).toBe('?item=history')
     expect(await screen.findByText('Version 3')).toBeInTheDocument()
+  })
+
+  it('keep the org the old address names: it is the row’s starting choice', async () => {
+    const node = createTestNode({ members: true, moreOrgs: true })
+    const labMembers = { ...sampleMembers, org: 'lab' }
+    const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/lab/members' ? new Response(JSON.stringify(labMembers), { headers: { 'content-type': 'application/json' } }) : node.handle(request)))
+    const { history } = renderApp({ path: '/members?org=lab', node, client, moreOrgs: true, enrolled: true })
+    await waitFor(() => expect(history.location.pathname).toBe('/settings'))
+    expect(history.location.search).toBe('?item=members&org=lab')
+    expect(await screen.findByRole('combobox')).toHaveValue('lab')
+  })
+
+  it('keep the org of /history the same way', async () => {
+    const { history } = renderApp({ path: '/history?org=acme', node: createTestNode({ history: 3 }), enrolled: true })
+    await waitFor(() => expect(history.location.pathname).toBe('/settings'))
+    expect(history.location.search).toBe('?item=history&org=acme')
   })
 
   it('send a hosted member, who has neither, to their decisions, as they were before', async () => {

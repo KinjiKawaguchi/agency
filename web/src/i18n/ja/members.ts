@@ -6,7 +6,7 @@ export const members: Messages['members'] = {
   noOrgs: 'どの組織にも入っていません。',
   loading: 'ノードに問い合わせています…',
   unavailable: 'このノードは、メンバーをまだ返しません。',
-  members: 'メンバー',
+  members: '人',
   noMembers: 'この組織にメンバーはいません。',
   roles: { member: 'メンバー', answerer: '回答のみ' },
   hosted: 'このノードが預かっています',

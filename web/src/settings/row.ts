@@ -7,6 +7,8 @@ export type GroupId = 'security' | 'connections' | 'org' | 'notices' | 'look'
 /** What a row may need that more than one of the rows share: who the viewer is, and Web Push in this browser (read once). */
 export interface SettingsContext {
   isMember: boolean
+  /** The org the address names, for the rows that show one org at a time: where their choice starts. */
+  org: string | undefined
   webPush: WebPushControl
 }
 

@@ -5,7 +5,7 @@ export const members = {
   noOrgs: 'You are in no organization.',
   loading: 'Asking the node…',
   unavailable: 'This node does not report members yet.',
-  members: 'Members',
+  members: 'People',
   noMembers: 'This org has no members.',
   roles: { member: 'Member', answerer: 'Answers only' },
   hosted: 'Hosted by this node',

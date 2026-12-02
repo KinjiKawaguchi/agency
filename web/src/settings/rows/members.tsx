@@ -7,7 +7,7 @@ import { useI18n } from '../../i18n'
 import { useMembersAccess } from '../../members/useMembersAccess'
 import { Skeleton } from '../../shared/Skeleton'
 import { ReadFailed } from '../ReadFailed'
-import type { SettingsRow } from '../row'
+import type { SettingsContext, SettingsRow } from '../row'
 import { useOwnerOffer, useReadAgain } from './ownerOffer'
 import '../../i18n/areas/settingsScreen'
 
@@ -27,11 +27,11 @@ function Value() {
   return <>{t.settingsScreen.values.people(lists.reduce((sum, members) => sum + members.length, 0))}</>
 }
 
-/** The org's people, for its owner: the picker of the org is this row's own state. */
-function Detail() {
-  const [org, setOrg] = useState<string | undefined>(undefined)
+/** The org's people, for its owner: the picker of the org is this row's own state, starting at the org the address names. */
+function Detail({ context }: { context: SettingsContext }) {
+  const [org, setOrg] = useState<string | undefined>(context.org)
   const access = useMembersAccess()
-  const readAgain = useReadAgain()
+  const readAgain = useReadAgain(['me', 'about', 'members'])
   if (access.status === 'unknown') return <ReadFailed error={access.error} onRetry={readAgain} />
   return <MembersSection access={access} org={org} onChange={setOrg} />
 }

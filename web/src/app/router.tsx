@@ -185,23 +185,38 @@ const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: '/live', 
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
-  validateSearch: (search: Record<string, unknown>): { item?: string } => ({ ...(typeof search.item === 'string' && search.item !== '' ? { item: search.item } : {}) }),
+  validateSearch: (search: Record<string, unknown>): { item?: string; org?: string } => ({
+    ...(typeof search.item === 'string' && search.item !== '' ? { item: search.item } : {}),
+    ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
+  }),
   component: function SettingsRoute() {
-    const { item } = settingsRoute.useSearch()
+    const { item, org } = settingsRoute.useSearch()
     const navigate = settingsRoute.useNavigate()
     const steps = useSteps()
     const select = (row: string | undefined, options?: StepOptions): void => {
       if (row === undefined && steps.isStep) return steps.back()
       void navigate({ search: row === undefined ? {} : { item: row }, replace: options?.isStep !== true, ...stateOfStep(options) })
     }
-    return <SettingsPage selected={item} onSelect={select} />
+    return <SettingsPage org={org} selected={item} onSelect={select} />
   },
 })
 /** The screen of the devices is the settings row of the browsers and apps that sign: the old address leads there. */
 const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devices', component: () => <Navigate to="/settings" search={{ item: 'browsers' }} replace /> })
 /** The members and the change history are rows of the organization section of the settings: the old addresses lead there. */
-const membersRoute = createRoute({ getParentRoute: () => rootRoute, path: '/members', component: () => <Navigate to="/settings" search={{ item: 'members' }} replace /> })
-const historyRoute = createRoute({ getParentRoute: () => rootRoute, path: '/history', component: () => <Navigate to="/settings" search={{ item: 'history' }} replace /> })
+const oldAddressOfOrgRow = (path: '/members' | '/history', item: 'members' | 'history') => {
+  const route = createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    validateSearch: (search: Record<string, unknown>): { org?: string } => (nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
+    component: function OldAddress() {
+      const { org } = route.useSearch()
+      return <Navigate to="/settings" search={{ item, ...(org === undefined ? {} : { org }) }} replace />
+    },
+  })
+  return route
+}
+const membersRoute = oldAddressOfOrgRow('/members', 'members')
+const historyRoute = oldAddressOfOrgRow('/history', 'history')
 
 // `/claim/continue` is where the public landing page sends the person after the sign-in; `/claim` itself is the landing page,
 // which the node serves as a static file, and which this route stands in for where the node does not (a dev server).

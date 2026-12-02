@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -26,7 +27,7 @@ describe('the owner’s members, in the settings', () => {
   it('draws the whole list the node gives: members with their devices, open seats, external parties, and what waits for the root key', async () => {
     renderApp({ path: '/settings?item=members', node: createTestNode({ members: true }), enrolled: true })
     expect(await screen.findByRole('button', { name: /^Members/ })).toBeInTheDocument()
-    const members = await section('Members')
+    const members = await section('People')
     expect(members.getByText('ALICE')).toBeInTheDocument()
     // Alice's three devices, with the kind of key each holds (a browser's key is Ed25519, an app's P-256).
     expect(members.getAllByText(/^Laptop, browser or CLI key, added /).length).toBeGreaterThan(0)
@@ -43,14 +44,14 @@ describe('the owner’s members, in the settings', () => {
 
   it('says a hosted member is hosted by this node, with whether a sign-in is set, and never an address', async () => {
     const { container } = renderApp({ path: '/settings?item=members', node: createTestNode({ members: true }), enrolled: true })
-    const members = await section('Members')
+    const members = await section('People')
     expect(members.getByText('Hosted by this node · A sign-in is set', { exact: false })).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/@/)
   })
 
   it('is a row of the organization section of the settings for the owner, and no longer an entry of the menu', async () => {
     renderApp({ path: '/settings?item=members', node: createTestNode({ members: true }), enrolled: true })
-    await section('Members')
+    await section('People')
     expect(membersRow()).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Members' })).not.toBeInTheDocument()
   })
@@ -83,6 +84,19 @@ describe('the owner’s members, in the settings', () => {
     renderApp({ path: '/settings?item=members', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(membersRow()).toBeInTheDocument()
+  })
+
+  it('reads again what failed on a click of the notice, and then draws the list', async () => {
+    const node = createTestNode({ members: true })
+    let isDown = true
+    const client = createApiClient((request) => (isDown && new URL(request.url, 'http://mock.local').pathname.endsWith('/members') ? refused(500)() : node.handle(request)))
+    const user = userEvent.setup()
+    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    await screen.findByRole('alert')
+    isDown = false
+    await user.click(screen.getByRole('button', { name: 'Read again' }))
+    expect(await screen.findByText('ALICE')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('says an org with nothing in it so, never a count made up', async () => {
