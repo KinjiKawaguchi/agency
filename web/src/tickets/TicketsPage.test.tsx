@@ -174,7 +174,7 @@ describe('the owner’s screen of all the work', () => {
     it('says it in Japanese, with the thousands separated', async () => {
       const { node, client } = answeringWith([...made('d', 2_424, 'done'), ...made('o', 101, 'next')])
       renderApp({ path: '/tickets', node, client, enrolled: true, locale: 'ja' })
-      const loose = await screen.findByRole('region', { name: 'エピックに属さないチケット' })
+      const loose = await screen.findByRole('region', { name: 'プロジェクトに属さないタスク' })
       expect(await within(loose).findByText('完了(2,424)')).toBeInTheDocument()
       expect(within(loose).getByText('未完了(101)')).toBeInTheDocument()
     })
@@ -216,15 +216,15 @@ describe('the owner’s screen of all the work', () => {
 
   it('says it in Japanese, and names what was asked for as the node would print it', async () => {
     renderApp({ path: '/tickets?org=no%E2%80%AEwhere', node: createTestNode({ tickets: true }), enrolled: true, locale: 'ja' })
-    expect(await screen.findByText('組織「no?where」のチケットは読めません。Acme を表示しています。')).toBeInTheDocument()
+    expect(await screen.findByText('組織「no?where」のタスクは読めません。Acme を表示しています。')).toBeInTheDocument()
   })
 
   it('is in Japanese with the glossary’s words', async () => {
     renderApp({ path: '/tickets', node: createTestNode({ tickets: true }), enrolled: true, locale: 'ja' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'チケット' })).toBeInTheDocument()
-    const epics = await section('エピック')
+    expect(await screen.findByRole('heading', { level: 1, name: 'タスク' })).toBeInTheDocument()
+    const epics = await section('プロジェクト')
     expect(epics.getByRole('heading', { level: 3, name: '高' })).toBeInTheDocument()
     expect(epics.getByText('3 件中 1 件完了')).toBeInTheDocument()
-    expect(epics.getAllByText('高(エピックから)')).toHaveLength(2)
+    expect(epics.getAllByText('高(プロジェクトから)')).toHaveLength(2)
   })
 })

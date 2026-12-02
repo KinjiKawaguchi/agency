@@ -5,10 +5,10 @@ extension Ja.Tickets {
     /// Setting a ticket's priority, in the web client's words (`tickets.set` in `web/src/i18n/ja/tickets.ts`, `desk.tray.priorityRefusals` and
     /// `desk.recent.priority*` in `ja/desk.ts`).
     public static let setPriority = "優先度を決める"
-    public static let clearPriority = "外す（エピックに従う）"
+    public static let clearPriority = "外す（プロジェクトに従う）"
     public static func pickFor(_ title: String) -> String { "\(title) の優先度" }
     public static func notSent(_ reason: String) -> String { "優先度を送れませんでした: \(reason)" }
-    public static let alreadyKept = "このチケットの優先度は、まだ送っている途中です。"
+    public static let alreadyKept = "このタスクの優先度は、まだ送っている途中です。"
 
     /// What a pick is called: the priority's name, or that it has none.
     public static func choiceLabel(_ choice: PriorityChoice) -> String {
@@ -35,7 +35,7 @@ extension Ja.Tickets {
         switch status {
         case 404: "このチームは、まだ優先度を受け付けません。"
         case 403: "優先度を決められるのは、チームの既定の回答者だけです。"
-        case 400 where reason.contains("newer decision"): "このチケットには、より新しい決定がすでに適用されています。"
+        case 400 where reason.contains("newer decision"): "このタスクには、より新しい決定がすでに適用されています。"
         default: nil
         }
     }
