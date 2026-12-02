@@ -64,4 +64,6 @@ run_case(("post-plural", "templates.rs",
 run_case(("literal-value", "templates.rs",
           'format!("「{words}」")', 'format!("「{}」", words.replace("{what}", ""))',
           "values_are_inserted_once_as_plain_text"), "desktop-words")
+run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Smoke),', '[_] => Ok(Self::Smoke),',
+          "only_no_argument_or_smoke_starts_the_app"), "agency-desktop")
 subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)
