@@ -127,6 +127,12 @@ pub struct OrgChart {
     /// when there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub head: Option<Id>,
+    /// The member (`ChartMember::id`) the reader of this answer is: the account of the node that answers, as the
+    /// signed definition places it. Computed by the node, never from a label, so that a screen can tell the owner's
+    /// own page from another person's and mark them. Left out when the account has no member on the chart (an
+    /// account that only hosts teams is not drawn), and for a reader the node cannot place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewer: Option<Id>,
     /// Every unit, a parent before the units in it.
     pub units: Vec<ChartUnit>,
     /// Every person and agent drawn: not a seat, an external party or a node account.
@@ -178,6 +184,12 @@ impl OrgChart {
         for unit in &self.units {
             if let Some(head) = &unit.head {
                 known_member(head, &format!("the head of unit {}", unit.id))?;
+            }
+        }
+        if let Some(viewer) = &self.viewer {
+            known_member(viewer, "the viewer")?;
+            if member_at.get(viewer).map(|one| one.kind) != Some(ChartMemberKind::Person) {
+                return Err(format!("the viewer {viewer} is not a person"));
             }
         }
         for member in &self.members {
@@ -393,6 +405,33 @@ mod tests {
             chart.members.iter().any(|one| one.unit.is_none()),
             "someone in no unit"
         );
+        assert_eq!(
+            chart.viewer,
+            Some(id("bob")),
+            "the member the reader is, who is not the org's head"
+        );
+    }
+
+    #[test]
+    fn a_chart_with_no_viewer_says_none_and_never_a_null() {
+        let mut chart = sample();
+        chart.viewer = None;
+        let served = serde_json::to_value(&chart).unwrap();
+        assert!(served.get("viewer").is_none(), "{served}");
+        assert_eq!(chart.check(), Ok(()), "a reader the node cannot place");
+        let read: OrgChart = serde_json::from_value(served).unwrap();
+        assert_eq!(read.viewer, None, "an older node's answer has none");
+    }
+
+    #[test]
+    fn a_viewer_that_is_no_person_on_the_chart_is_refused() {
+        let broke = |viewer: &str| {
+            let mut chart = sample();
+            chart.viewer = Some(id(viewer));
+            chart.check().unwrap_err()
+        };
+        assert!(broke("nobody").contains("no one on the chart"));
+        assert!(broke("dev-lead").contains("not a person"), "an agent");
     }
 
     #[test]

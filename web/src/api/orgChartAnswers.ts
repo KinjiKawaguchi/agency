@@ -87,6 +87,7 @@ export function readOrgChart(raw: unknown): OrgChart {
   const units = given.units.map(unitOf)
   const members = given.members.map(memberOf)
   const head = optionalText(given.head, 'org head')
+  const viewer = optionalText(given.viewer, 'viewer')
   const memberIds = onlyOnce(members.map((member) => member.id), 'member')
   const unitIds = new Set<string>()
   for (const unit of units) {
@@ -101,5 +102,7 @@ export function readOrgChart(raw: unknown): OrgChart {
     if (member.heads.some((unit) => !unitIds.has(unit))) throw new MalformedAnswer('member heads')
   }
   if (head !== undefined && !memberIds.has(head)) throw new MalformedAnswer('org head')
-  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(shape === undefined ? {} : { shape }), ...(head === undefined ? {} : { head }), units, members }
+  // The viewer is the member the reader is, and a member who is a person: the node never names an agent, so one that does is not drawn as the owner.
+  if (viewer !== undefined && members.find((member) => member.id === viewer)?.kind !== 'person') throw new MalformedAnswer('viewer')
+  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(shape === undefined ? {} : { shape }), ...(head === undefined ? {} : { head }), ...(viewer === undefined ? {} : { viewer }), units, members }
 }

@@ -4,6 +4,7 @@
   "version": 14,
   "shape": 2,
   "head": "alice",
+  "viewer": "bob",
   "units": [
     {
       "id": "product",
