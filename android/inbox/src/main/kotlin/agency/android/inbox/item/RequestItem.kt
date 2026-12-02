@@ -25,6 +25,8 @@ fun InboxSnapshot.requestItem(key: RequestKey): RequestItem? {
 
 /** Drafts are keyed so moving to another request cannot carry a choice or comment with it. */
 data class ItemDraft(val key: RequestKey, val choice: String? = null, val text: String = "") {
+    val commentText: String get() = trimNodeWhitespace(text)
+    val charactersOver: Int get() = commentText.let { (it.codePointCount(0, it.length) - MAX_DECISION_TEXT).coerceAtLeast(0) }
     fun forItem(item: RequestItem): ItemDraft = if (key == item.key) this else ItemDraft(item.key)
 }
 
@@ -32,9 +34,9 @@ data class ItemDraft(val key: RequestKey, val choice: String? = null, val text: 
 data class ItemResponse(val key: RequestKey, val answerWith: AnswerWith, val choice: String?, val text: String)
 
 fun RequestItem.response(draft: ItemDraft, commentOnly: Boolean = false): ItemResponse? {
-    if (!canAnswer || draft.key != key || draft.text.codePointCount(0, draft.text.length) > MAX_DECISION_TEXT) return null
+    if (!canAnswer || draft.key != key || draft.charactersOver > 0) return null
     val choice = request.options.firstOrNull { it.key == draft.choice }
-    val hasText = draft.text.isNotBlank()
+    val hasText = draft.commentText.isNotEmpty()
     val ready = when {
         commentOnly -> request.kind != "question" && request.options.isNotEmpty() && hasText
         request.kind == "question" -> choice != null || hasText
@@ -42,7 +44,7 @@ fun RequestItem.response(draft: ItemDraft, commentOnly: Boolean = false): ItemRe
         else -> hasText
     }
     if (!ready) return null
-    return ItemResponse(key, request.answerWith, if (commentOnly) null else choice?.key, draft.text)
+    return ItemResponse(key, request.answerWith, if (commentOnly) null else choice?.key, draft.commentText)
 }
 
 internal data class FeedPost(val id: Int, val author: String, val at: String, val text: String, val choice: String? = null)
