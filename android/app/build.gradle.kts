@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -14,6 +16,19 @@ require(versionParts[0] <= 2100 && versionParts[1] < 1000 && versionParts[2] < 1
 val releaseCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
 require(releaseCode in 1..2_100_000_000) { "Android versionCode must be positive and fit the upload limit" }
 
+val localSettings = Properties().apply {
+    val source = rootProject.file("local.properties")
+    if (source.isFile) source.inputStream().use { load(it) }
+}
+val appLinkHost = providers.environmentVariable("AGENCY_ANDROID_APP_LINK_HOST")
+    .orElse(localSettings.getProperty("AGENCY_ANDROID_APP_LINK_HOST", "")).get()
+val hostLabel = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+require(appLinkHost.isEmpty() || (appLinkHost.length <= 253 &&
+    appLinkHost.split('.').size >= 2 && appLinkHost.split('.').all { it.matches(hostLabel) } &&
+    appLinkHost.any { it in 'a'..'z' })) {
+    "AGENCY_ANDROID_APP_LINK_HOST must be an exact lowercase DNS host without scheme, port, path or wildcard"
+}
+
 val robolectricSdk by configurations.creating { isTransitive = false; isCanBeConsumed = false }
 android {
     namespace = "agency.android.app"
@@ -22,6 +37,9 @@ android {
     ndkVersion = "28.2.13676358"
     defaultConfig {
         applicationId = "io.github.kinjikawaguchi.agency"
+        buildConfigField("String", "APP_LINK_HOST", "\"$appLinkHost\"")
+        manifestPlaceholders["appLinkHost"] = appLinkHost.ifEmpty { "example.invalid" }
+        manifestPlaceholders["appLinkEnabled"] = appLinkHost.isNotEmpty().toString()
         minSdk = 31
         targetSdk = 36
         versionName = releaseVersion

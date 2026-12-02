@@ -25,6 +25,8 @@ internal class HostModel(
     private var decisionJobs: Job? = null
     private var cleanup: Job? = null
     private var retiredScopes: Set<KeyScope> = emptySet()
+    private var pendingAddress: NodeAddress? = null
+    private var retiredAdmissions: Set<String> = emptySet()
 
     val departure by lazy {
         DisconnectGuard(viewModelScope, ::inspectDeparture) { next ->
@@ -53,6 +55,7 @@ internal class HostModel(
                 cleanup?.join()
                 removeRetiredScopes()
                 val address = NodeAddress.parse(input)
+                pendingAddress = address
                 val (node, snapshot) = withContext(io) {
                     val node = admission.open(address)
                     node to node.inbox()
@@ -72,14 +75,17 @@ internal class HostModel(
         val oldOperation = operation
         val oldDecisions = decisionJobs
         val oldScope = session?.scope
+        val oldAddress = pendingAddress
+        pendingAddress = null
         operation?.cancel()
         operation = null
         decisionJobs?.cancel()
         decisionJobs = null
         session = null
         current.value = HostState()
-        if (oldScope != null && decisions != null) {
-            retiredScopes = retiredScopes + oldScope
+        if (oldAddress != null || (oldScope != null && decisions != null)) {
+            if (oldScope != null && decisions != null) retiredScopes = retiredScopes + oldScope
+            if (oldAddress != null) retiredAdmissions = retiredAdmissions + oldAddress.origin
             val previous = cleanup
             cleanup = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
                 // Finish even if the Activity goes away; no old writer may recreate the removed file.
@@ -95,6 +101,10 @@ internal class HostModel(
     }
 
     private suspend fun removeRetiredScopes() {
+        for (origin in retiredAdmissions) {
+            withContext(io) { admission.forget(NodeAddress.parse(origin)) }
+            retiredAdmissions = retiredAdmissions - origin
+        }
         for (scope in retiredScopes) {
             decisions?.forget(scope)
             retiredScopes = retiredScopes - scope
@@ -107,7 +117,7 @@ internal class HostModel(
         current.update { it.copy(busy = true, problem = null, read = InboxRead.Loading, enrollment = EnrollmentRead.Checking) }
         operation = viewModelScope.launch {
             try {
-                val snapshot = withContext(io) { active.node.inbox() }
+                val snapshot = readAdmitted(active)
                 if (snapshot.me.account.id != active.scope.account || snapshot.me.isGuest != active.guest) throw AccountChanged()
                 val org = current.value.org?.takeIf { id -> snapshot.me.orgs.any { it.id == id } }
                     ?: snapshot.me.orgs.firstOrNull()?.id
@@ -121,6 +131,15 @@ internal class HostModel(
                 val failure = error as? NodeFailure ?: NodeFailure(Failure.TRANSPORT)
                 current.update { it.copy(busy = false, read = InboxRead.Failed(failure), enrollment = EnrollmentRead.Unavailable) }
             }
+        }
+    }
+
+    private suspend fun readAdmitted(active: Session): InboxSnapshot = withContext(io) {
+        try { active.node.inbox() }
+        catch (failure: NodeFailure) {
+            if (failure.reason != Failure.NOT_ADMITTED) throw failure
+            admission.open(NodeAddress.parse(active.scope.origin))
+            active.node.inbox()
         }
     }
 
