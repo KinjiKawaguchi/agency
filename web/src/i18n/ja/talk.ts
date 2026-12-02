@@ -58,6 +58,7 @@ export const talk: Messages['talk'] = {
     messageTo: (label: string) => `${label}へのメッセージ`,
   },
   voice: {
+    offTitle: '声で入力はオフです。設定を開きます',
     problems: {
       blocked: 'このサイトではマイクがブロックされています。話すには、ブラウザの設定で許可してください。入力は続けられます。',
       network: 'ブラウザの音声認識にはネットワークが要りますが、応答がありませんでした。入力は続けられます。',

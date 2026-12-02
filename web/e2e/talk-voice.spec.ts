@@ -117,7 +117,7 @@ test('opens the voice row of the settings when the microphone is pressed with vo
   await page.addInitScript(() => window.localStorage.setItem('agency.voice', JSON.stringify({ isOff: true, agreedToSend: [] })))
   await enrolBrowser(page, request)
   await page.goto('/talk/acme/app/lead')
-  await page.getByRole('button', { name: 'Voice input' }).click()
+  await page.getByRole('button', { name: 'Voice input is off. This opens its settings.' }).click()
   await expect(page).toHaveURL(/\/settings\?item=voice$/)
   await expect(page.getByRole('switch', { name: 'Voice input' })).not.toBeChecked()
 })

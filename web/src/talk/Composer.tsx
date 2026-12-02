@@ -57,7 +57,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
   textNow.current = text
   const cursor = useRef(text.length)
   const cursorAfterWords = useRef<number | undefined>(undefined)
-  const { recognition, voice, press } = useComposerVoice((spoken, language) => {
+  const { recognition, choices, voice, press } = useComposerVoice((spoken, language) => {
     const placed = spokenInto(textNow.current, cursor.current, spoken, language)
     textNow.current = placed.text
     cursor.current = placed.cursor
@@ -173,7 +173,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
           aria-invalid={problem === 'tooLong' || problem === 'hidden'}
           aria-describedby="talk-composer-note"
         />
-        {recognition === undefined ? null : <IconButton icon="mic" className={voice.state === 'listening' ? 'is-listening' : ''} aria-pressed={voice.state === 'listening'} disabled={voice.state === 'starting'} onClick={press} />}
+        {recognition === undefined ? null : <IconButton icon="mic" {...(choices.settings.isOff ? { label: t.talk.voice.offTitle } : {})} className={voice.state === 'listening' ? 'is-listening' : ''} aria-pressed={voice.state === 'listening'} disabled={voice.state === 'starting'} onClick={press} />}
         <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSend} aria-busy={isSigning} />
       </div>
       <div className="talk-composer-row talk-composer-note" id="talk-composer-note">

@@ -321,10 +321,21 @@ describe('speaking a message into the composer', () => {
       const user = userEvent.setup()
       const { history } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await field()
-      await user.click(await speakButton())
+      // With voice off the microphone says why pressing it opens the settings, as its name and its hover.
+      const mic = await screen.findByRole('button', { name: 'Voice input is off. This opens its settings.' })
+      expect(mic).toHaveAttribute('title', 'Voice input is off. This opens its settings.')
+      expect(screen.queryByRole('button', { name: 'Voice input' })).not.toBeInTheDocument()
+      await user.click(mic)
       await waitFor(() => expect(history.location.pathname).toBe('/settings'))
       expect(history.location.search).toContain('item=voice')
       expect(FakeRecognition.all).toHaveLength(0)
+    })
+
+    it('says in Japanese why the microphone opens the settings when voice is off', async () => {
+      uninstall = installRecognition({ onDevice: 'available' })
+      choose({ isOff: true, language: undefined, agreedToSend: [] })
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
+      expect(await screen.findByRole('button', { name: '声で入力はオフです。設定を開きます' })).toBeInTheDocument()
     })
 
     it('keeps the language the owner picked, over the page’s', async () => {

@@ -57,6 +57,8 @@ export const talk = {
   },
   // What voice says under no field: the settings row chooses it (settingsScreen.voice), and a problem is told as a notice.
   voice: {
+    // The microphone's name while voice is off: pressing it opens the setting, and says so.
+    offTitle: 'Voice input is off. This opens its settings.',
     problems: {
       blocked: 'The microphone is blocked for this site. Allow it in the browser’s settings to speak. You can keep typing.',
       network: 'The browser’s recognition needs the network, and it did not answer. You can keep typing.',

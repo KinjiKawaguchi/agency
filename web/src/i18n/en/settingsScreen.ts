@@ -31,7 +31,7 @@ export const settingsScreen = {
     people: (count: number) => `${count} people`,
     connected: 'Connected',
     on: 'On',
-    unavailable: 'Not available in this browser',
+    unavailable: 'Not available',
     off: 'Off',
     unreadable: 'Could not be read',
     notMeasured: 'Not measured',

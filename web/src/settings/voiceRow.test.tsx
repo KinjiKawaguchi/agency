@@ -28,7 +28,7 @@ describe('the voice row of the settings', () => {
 
   it('says that the browser cannot turn speech into text when it has no recognition, and has no choice to make', async () => {
     open()
-    expect(await screen.findByRole('button', { name: /^Voice input/ })).toHaveTextContent('Not available in this browser')
+    expect(await screen.findByRole('button', { name: /^Voice input/ })).toHaveTextContent('Not available')
     const inside = await detail()
     expect(await inside.findByText('This browser cannot turn speech into text.')).toBeInTheDocument()
     expect(inside.queryByRole('switch')).not.toBeInTheDocument()
@@ -109,6 +109,6 @@ describe('the voice row of the settings', () => {
     expect(inside.getByRole('group', { name: '話す言語' })).toBeInTheDocument()
     expect(await inside.findByText(/ブラウザの提供元のサービスへ送ります/)).toBeInTheDocument()
     await waitFor(() => expect(inside.getByRole('button', { name: '同意する' })).toBeInTheDocument())
-    expect(screen.getByText('話した言葉を、入力欄に文字で書き込みます。送るのは、あなたが送るときだけです。')).toBeInTheDocument()
+    expect(screen.getByText('話した言葉を、入力欄に文字で書き込みます。送るまで、何も送られません。')).toBeInTheDocument()
   })
 })
