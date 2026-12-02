@@ -6,6 +6,7 @@ import { treeOf } from './unitModel'
 import { answerOfUnit, tasksOfUnit, teamsOfUnit } from './unitTasks'
 
 type ChartUnit = OrgChart['units'][number]
+const chartOf = (units: ChartUnit[]): OrgChart => ({ org: 'acme', label: 'Acme', version: 1, shape: 2, units, members: [] })
 const unit = (id: string, parent?: string, team = false): ChartUnit => ({
   id,
   label: id.toUpperCase(),
@@ -15,7 +16,7 @@ const unit = (id: string, parent?: string, team = false): ChartUnit => ({
 })
 
 describe('the teams of a unit', () => {
-  const tree = treeOf({ units: [unit('top'), unit('dev', 'top'), unit('app', 'dev', true), unit('web', 'app', true), unit('ops', 'top', true), unit('lone', undefined, true)] })
+  const tree = treeOf(chartOf([unit('top'), unit('dev', 'top'), unit('app', 'dev', true), unit('web', 'app', true), unit('ops', 'top', true), unit('lone', undefined, true)]))
 
   it('are the unit’s own and those of every unit under it, the unit first and then its children in the order of the definition', () => {
     expect(teamsOfUnit(tree, 'top')).toEqual(['app', 'web', 'ops'])
@@ -25,13 +26,13 @@ describe('the teams of a unit', () => {
   })
 
   it('are none for a unit that no harness runs and that has no unit under it that one runs, and for a unit the chart does not have', () => {
-    const bare = treeOf({ units: [unit('a'), unit('b', 'a')] })
+    const bare = treeOf(chartOf([unit('a'), unit('b', 'a')]))
     expect(teamsOfUnit(bare, 'a')).toEqual([])
     expect(teamsOfUnit(tree, 'nowhere')).toEqual([])
   })
 
   it('are counted once on a chart whose units loop', () => {
-    const loop = treeOf({ units: [unit('p', 'q', true), unit('q', 'p', true)] })
+    const loop = treeOf(chartOf([unit('p', 'q', true), unit('q', 'p', true)]))
     expect(teamsOfUnit(loop, 'p')).toEqual(['p', 'q'])
   })
 })
