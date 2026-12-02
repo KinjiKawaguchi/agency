@@ -1,0 +1,53 @@
+import { mkdirSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+
+// The タスク tab of a unit's page at the three widths of the org screen and in both themes: the layout that jsdom cannot see, and the screenshots for review.
+const DIRECTORY = 'e2e-screenshots'
+const WIDTHS = [
+  { name: 'very-wide', width: 1600, height: 900 },
+  { name: 'wide', width: 1100, height: 900 },
+  { name: 'phone', width: 390, height: 844 },
+] as const
+
+const unit = (id: string, label: string, parent?: string, team = false) => ({
+  id,
+  label,
+  ...(parent === undefined ? {} : { parent }),
+  ...(team ? { team: { node: 'https://alice.example' } } : {}),
+  holds: { people: 0, agents: 0 },
+})
+const CHART = { org: 'acme', label: 'Acme', version: 1, shape: 2, units: [unit('acme', 'Acme'), unit('dev', '開発', 'acme'), unit('app', 'アプリ', 'dev', true)], members: [] }
+
+let errors: () => string[]
+
+test.beforeEach(({ page }) => {
+  mkdirSync(DIRECTORY, { recursive: true })
+  errors = trackErrors(page)
+})
+
+test.afterEach(() => {
+  expect(errors()).toEqual([])
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of WIDTHS) {
+    test(`draws the tasks and the projects of a unit in ${theme} at ${width.name} width`, async ({ page, request }) => {
+      await resetNode(request, { tickets: true, chart: 'sample' })
+      await page.route(/\/api\/orgs\/[^/]+\/chart$/, (route) => route.fulfill({ json: CHART }))
+      await page.setViewportSize({ width: width.width, height: width.height })
+      await page.goto(`/units/dev?org=acme&tab=tasks&theme=${theme}&lang=ja`)
+      const list = page.getByRole('region', { name: 'タスク' })
+      await expect(list.getByRole('button', { name: /^タスク \d+$/ })).toBeVisible()
+      await expect(list.getByRole('button', { name: /^[▾▸]?作業中、\d+$/ })).toBeVisible()
+      await expect(list.getByText('Ask for a passkey on the sign-in page')).toBeVisible()
+      expect(await pageScrollsSideways(page)).toBe(false)
+      await page.screenshot({ path: `${DIRECTORY}/unit-tasks-list-${theme}-${width.name}.png`, animations: 'disabled' })
+
+      await list.getByRole('button', { name: /^プロジェクト \d+$/ }).click()
+      await expect(list.getByRole('meter')).toBeVisible()
+      expect(await pageScrollsSideways(page)).toBe(false)
+      await page.screenshot({ path: `${DIRECTORY}/unit-tasks-projects-${theme}-${width.name}.png`, animations: 'disabled' })
+    })
+  }
+}

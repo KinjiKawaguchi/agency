@@ -34,7 +34,7 @@ function Group({ group, teamName, selected, onSelect }: { group: StateGroup } & 
     <section className="ut-group" aria-label={t.unitTasks.list(word)}>
       <button type="button" className="ut-group-head" aria-expanded={isOpen} onClick={() => setIsOpen((was) => !was)}>
         <span className="ut-fold" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
-        <StateIcon state={group.state} />
+        <StateIcon state={group.state} decorative />
         <span>{t.unitTasks.group.fold(word, fmt.integer(group.tasks.length))}</span>
       </button>
       {isOpen ? (

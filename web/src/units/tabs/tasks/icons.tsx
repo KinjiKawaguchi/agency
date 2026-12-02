@@ -32,11 +32,12 @@ export function PriorityIcon({ priority }: { priority: ShownPriority | undefined
   )
 }
 
-/** A task's state as an icon: a dashed circle for the backlog, an empty one for next, a half one for work in progress, an arrow for release and a check for done. */
-export function StateIcon({ state }: { state: ShownStatus }) {
+/** A task's state as an icon (decorative where the word is written beside it): a dashed circle for the backlog, an empty one for next, a half one for work in progress, an arrow for release and a check for done. */
+export function StateIcon({ state, decorative = false }: { state: ShownStatus; decorative?: boolean }) {
   const { t } = useI18n()
   const label = t.unitTasks.states[state]
-  const common = { className: `ut-icon ut-state ut-state-${state}`, role: 'img', 'aria-label': label, viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5 } as const
+  const named = decorative ? ({ 'aria-hidden': true } as const) : ({ role: 'img', 'aria-label': label } as const)
+  const common = { className: `ut-icon ut-state ut-state-${state}`, ...named, viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5 } as const
   switch (state) {
     case 'backlog':
       return (
