@@ -99,10 +99,41 @@ identity, response and decision-log notes (`title` and `choiceLabel`) stay fixed
 across retry; only the attempt number changes. Notes preserve the node-provided
 text, with the node's whitespace trimming and 200-code-point limit. They remain
 outside the signed envelope.
-The host must retain and retry the same signed envelope for that command. The UI
-moves the request to recent decisions before invoking the callback, shows actions
-only on failure, and restores the draft on discard. Results from another attempt,
-node, account or session cannot change current state. Recent decisions share the
+The host must retain and retry the same signed envelope for that command. The
+callback returns `DecisionResult`: accepted, retryable, refused, unexpected, or
+expired. A retryable result must carry the retained envelope's original `at` as
+`signedAt`, including when the home node cannot be reached. `decisionHttpFailure`
+classifies failed HTTP calls like the web: 408/425/429 and 5xx are retryable; other
+4xx responses are refused except the exact admission-guard `SIGN_IN_AGAIN` 401.
+That 401 and Access's 3xx redirects yield `Retryable(kind = SIGN_IN)`. Never follow
+these redirects. The session calls the injected `onSignInRequired`; the host runs
+its sign-in handoff, preserving the session and retained envelope. After verifying
+fresh admission for the same node/account, call `resumeAfterSignIn(scope, ready)`
+to send the same command again. Ordinary retry is blocked while sign-in waits;
+completion for another scope, failed admission, and expired envelopes cannot send. A 2xx response still needs its decision state decoded
+by the host; it can report a refusal. Unknown statuses and unexpected exceptions
+stop submission without exposing exception details.
+
+Only ordinary retryable rows offer Send again. Sign-in rows explain the wait. Refusals show the node's reader-facing
+reason, passed through `DecisionReason.fromNode` (500 code points, display-safe,
+with the status retained); do not pass response bodies or diagnostic exceptions.
+Unknown reasons remain the node's words, as on the web. The host must supply
+`onDiscard(command)` when it retains envelopes: before returning, remove that
+command's retained envelope and cancel any host-level retries, including retries
+waiting for sign-in. Serialize this with the host's sender so discarded commands
+cannot be submitted later. `DecisionSession.discard` calls it once before removing
+the row and restoring the draft; use this method for discard actions. If cleanup
+fails, throw: the row stays available for another discard, and no fresh decision
+is enabled. Discard does not revoke an envelope the node has already received.
+The UI moves a request to recent decisions before invoking the callback. Results from another attempt,
+node, account or session cannot change current state.
+Retries preserve `signedAt`; a changed timestamp stops the attempt. The flow
+refuses retry after seven days using the node's whole-second boundary, and the
+screen refreshes expiry at that deadline. It checks again when Send again is
+pressed, including after the app resumes. Expiry does not sign again: discard and
+a fresh owner action create a new command. The host must also check the retained
+envelope's expiry immediately before network submission; its signature and
+durable storage remain the host's responsibility. Recent decisions share the
 list conditions; failures remain visible as on the web. An accepted request can
 return when the node lists it with a new post; pending and failed decisions still
 hide it. Text exceeding 4,000 Unicode code points cannot be submitted.

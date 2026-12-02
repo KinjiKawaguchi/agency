@@ -48,14 +48,14 @@ private fun ShowHeldExplanation() {
 }
 
 @Composable
-private fun ShowRecentDecisions() {
+private fun ShowRecentDecisions(problem: DecisionResult = DecisionResult.Retryable(java.time.Instant.parse("2026-12-01T12:00:00Z"))) {
     val item = sampleItem().let { it.copy(request = it.request.copy(document = null)) }
     val state = decisionExample().copy(confirmBefore = false)
     val first = state.request(item, item.response(state.draft(item))!!, true)
-    val accepted = first.state.recent.single().copy(phase = DecisionPhase.ACCEPTED, createdAt = "2026-12-01T12:00:00Z")
+    val accepted = first.state.recent.single().copy(result = DecisionResult.Accepted, createdAt = "2026-12-01T12:00:00Z")
     val failedKey = item.key.copy(request = "r-2")
     val failed = accepted.copy(command = accepted.command.copy(id = "failed", response = accepted.response.copy(key = failedKey)),
-        phase = DecisionPhase.FAILED, item = item.copy(key = failedKey,
+        result = problem, item = item.copy(key = failedKey,
             request = item.request.copy(id = "r-2", title = "次の確認を始めますか？")))
     val entries = listOf(failed, accepted)
     val snapshot = sample().let { source -> source.copy(me = source.me.copy(rootChanges = emptyList()), teams = source.teams.map { team ->
@@ -79,3 +79,16 @@ private fun ShowRecentDecisions() {
 @PreviewTest @PhonePreviews @Composable fun ConfirmationSettings() {
     InboxTheme { Surface { DecisionConfirmationSetting(true, {}, InboxWords.forLanguage("ja"), Modifier.padding(16.dp)) } }
 }
+
+@PreviewTest @PhonePreviews @Composable fun RefusedPhone() = ShowRecentDecisions(
+    DecisionResult.Refused(DecisionReason.fromNode("このリクエストはすでに終了しています。", 409)))
+@PreviewTest @WideLayoutPreviews @Composable fun RefusedWide() = ShowRecentDecisions(
+    DecisionResult.Refused(DecisionReason.fromNode("このリクエストはすでに終了しています。", 409)))
+@PreviewTest @PhonePreviews @Composable fun ExpiredPhone() = ShowRecentDecisions(DecisionResult.Expired)
+@PreviewTest @WideLayoutPreviews @Composable fun ExpiredWide() = ShowRecentDecisions(DecisionResult.Expired)
+
+@PreviewTest @PhonePreviews @Composable fun SignInPhone() = ShowRecentDecisions(
+    DecisionResult.Retryable(java.time.Instant.parse("2026-12-01T12:00:00Z"), kind = RetryKind.SIGN_IN))
+
+@PreviewTest @PhonePreviews @Composable fun UnexpectedPhone() = ShowRecentDecisions(DecisionResult.Unexpected())
+@PreviewTest @WideLayoutPreviews @Composable fun UnexpectedWide() = ShowRecentDecisions(DecisionResult.Unexpected())

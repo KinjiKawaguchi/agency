@@ -29,6 +29,21 @@ const templates = {
   'box.decideWith': ['{option}'], 'box.replyWith': ['{option}'],
   'thread.showOlder': ['{count}'], 'thread.chose': ['{choice}'], 'thread.readDocument': ['{characters}'],
 }
+// Native decision states without a shared web wording entry.
+const decisionWords = {
+  "en": {
+    "decided.expired": "This decision was signed more than seven days ago. Discard it and decide again.",
+    "decided.unexpected": "The result of sending could not be confirmed. It may have reached the team. If it did, deciding again is refused.",
+    "decided.discardNote": "Discarding it puts the request back in the list, with what you wrote.",
+    "decided.signIn": "Your sign-in expired. Sign in again and this decision is sent."
+  },
+  "ja": {
+    "decided.expired": "署名から 7 日を過ぎています。破棄して、もう一度決めてください。",
+    "decided.unexpected": "送信の結果を確認できませんでした。届いている場合があります。届いていたときは、もう一度決めても、受け付けられません。",
+    "decided.discardNote": "破棄すると、書いた内容つきでリクエストが一覧に戻ります。",
+    "decided.signIn": "サインインの有効期限が切れました。もう一度サインインすると、この決定を送ります。"
+  }
+}
 const lookup = (root, path) => path.split('.').reduce((object, key) => object[key], root)
 for (const locale of ['en', 'ja']) {
   const { inbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
@@ -40,8 +55,13 @@ for (const locale of ['en', 'ja']) {
     assert(template, `${locale}: review the ${key} wording function`)
     return [`root.${key}`, template.replace(/\$\{(label|member|device)\}/g, '{$1}')]
   })
+  const refusedNoReason = desk.match(/\brefused: [^\n]+=> `([^`]+): \$\{reason\}`/)?.[1]
+  assert(refusedNoReason, `${locale}: review the paper.refused wording function`)
   const entries = [
     ...rootWords,
+    ['decided.refusedNoReason', refusedNoReason + (locale === 'ja' ? '。' : '.')],
+    ...Object.entries(decisionWords[locale]),
+    ['decided.refused', desk.match(/refusedDetail: [^\n]+=> `([^`]+)`/)?.[1]?.replace('${reason}', '{reason}')],
     // The same confirmation refers to this native app rather than the web browser.
     ['confirm.hint', inbox.confirm.hint.replace(locale === 'ja' ? 'このブラウザ' : 'this browser', locale === 'ja' ? 'このアプリ' : 'this app')],
     ['paper.noteLabelOpen', desk.match(/noteLabelOpen: '([^']+)'/)?.[1]],

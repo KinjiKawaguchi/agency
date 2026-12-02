@@ -27,17 +27,22 @@ function Entry({ entry }: { entry: OutboxEntry }) {
   // A refusal that the page has words for is told in them; any other is shown as the node or the browser said it.
   const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason)
   const failedReason = refusal === undefined ? printable(entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */) : text.priorityRefusals[refusal]
+  // A decision the node refused would be refused again as it is: the row says the node refused it, with its reason, and offers only to discard it. A message keeps its words and its send again.
+  const isRefusedDecision = entry.kind !== 'message' && entry.phase === 'failed'
   return (
     <li className={`tray-entry is-${entry.phase}`}>
       <span className="tray-title">{title}</span>
       {entry.kind === 'message' ? <span className="tray-chose">{snippetOf(entry.signed.body.text)}</span> : entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
-      <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : text.failed(failedReason)}</span>
+      <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : isRefusedDecision ? t.desk.inbox.decided.refusedLead : text.failed(failedReason)}</span>
       {entry.phase === 'retrying' && entry.reason !== undefined ? <span className="tray-reason muted">{printable(entry.reason)}</span> : null}
+      {isRefusedDecision && failedReason !== '' ? <span className="tray-reason muted">{failedReason}</span> : null}
       {entry.phase === 'sending' ? null : (
         <span className="tray-actions">
-          <button className="btn small" type="button" aria-label={text.sendAgainFor(title)} onClick={() => outbox.sendAgain(entry.id)}>
-            {text.sendAgain}
-          </button>
+          {isRefusedDecision ? null : (
+            <button className="btn small" type="button" aria-label={text.sendAgainFor(title)} onClick={() => outbox.sendAgain(entry.id)}>
+              {text.sendAgain}
+            </button>
+          )}
           {entry.phase === 'failed' ? (
             <button className="btn small" type="button" aria-label={text.discardFor(title)} onClick={() => outbox.discard(entry.id)}>
               {text.discard}

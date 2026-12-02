@@ -105,6 +105,8 @@ export const inbox: Messages['desk']['inbox'] = {
     discard: '破棄',
     discardFor: (title) => `破棄: ${title}`,
     failedNote: 'ホームノードに届きません。破棄すると、書いた内容つきでリクエストが一覧に戻ります。',
+    refusedLead: 'ノードが決定を受け付けませんでした。',
+    discardNote: '破棄すると、書いた内容つきでリクエストが一覧に戻ります。',
   },
   settings: {
     title: '決める前の確認',
