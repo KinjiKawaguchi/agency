@@ -114,19 +114,79 @@ fn a_mocks_page_holds_newlines_and_tabs_and_no_other_hidden_character() {
 }
 
 #[test]
-fn a_full_page_fits_in_the_whole_explanation_and_the_whole_still_counts_it() {
+fn the_pages_are_not_counted_in_the_whole_and_an_explanation_has_two_mocks_at_most() {
     let page = "x".repeat(limits::MOCK_HTML);
-    assert_eq!(checked("Layout", &page, "A card."), Ok(()));
-    // Two full pages are within each part's limit and beyond the whole one, counted in canonical JSON.
-    let mut value = sample_value();
     let mock = json!({ "type": "mock", "title": "Layout", "html": page, "fallback": "A card." });
+    let mut value = sample_value();
     value["parts"] = json!([mock, mock]);
-    let explanation: Explanation = serde_json::from_value(value).unwrap();
-    let refused = explanation.check_limits().unwrap_err();
+    let two: Explanation = serde_json::from_value(value.clone()).unwrap();
+    assert_eq!(
+        two.check_limits(),
+        Ok(()),
+        "two full pages, far beyond the whole"
+    );
+
+    value["parts"] = json!([mock, mock, mock]);
+    let three: Explanation = serde_json::from_value(value.clone()).unwrap();
+    let refused = three.check_limits().unwrap_err();
+    assert!(refused.contains("more than 2 mock parts"), "{refused}");
+
+    // The rest of the explanation is still counted, the title and the fallback of a mock included.
+    let fallback = "y".repeat(limits::MOCK_FALLBACK);
+    let long = json!({ "type": "mock", "title": "Layout", "html": "<p>", "fallback": fallback });
+    let texts = (0..14).map(|_| json!({ "type": "text", "text": "z".repeat(limits::TEXT) }));
+    value["parts"] = Value::Array([long.clone(), long].into_iter().chain(texts).collect());
+    let over: Explanation = serde_json::from_value(value).unwrap();
+    let refused = over.check_limits().unwrap_err();
     assert!(
         refused.contains("an explanation is longer than"),
         "{refused}"
     );
+}
+
+#[test]
+fn a_view_keeps_mocks_in_the_order_of_its_requests_while_their_pages_fit_its_room() {
+    let page = "x".repeat(limits::MOCK_HTML);
+    let mock = json!({ "type": "mock", "title": "Layout", "html": page, "fallback": "A card." });
+    let mut view: Value =
+        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
+    let requests: Vec<Value> = (0..6)
+        .map(|at| {
+            let mut request: Value = serde_json::from_str(SAMPLE).unwrap();
+            request["id"] = json!(format!("r-mock-{at}"));
+            request["context"] = json!("");
+            request["explanation"]["parts"] = json!([mock, mock]);
+            request
+        })
+        .collect();
+    view["requests"] = Value::Array(requests);
+    let view: agency_proto::TeamView = serde_json::from_value(view).unwrap();
+    let one = 2 * (limits::MOCK_HTML + 2);
+    let fit = limits::MOCKS_IN_VIEW_BYTES / one;
+    assert_eq!(fit, 4, "the room holds four requests of two full pages");
+
+    let (view, left_out) = view.settled();
+    for (at, request) in view.requests.iter().enumerate() {
+        let explanation = request.explanation.as_ref().expect("the explanation stays");
+        let mocks = explanation
+            .parts
+            .iter()
+            .filter(|part| matches!(part, Part::Mock { .. }))
+            .count();
+        assert_eq!(mocks, if at < fit { 2 } else { 0 }, "request {at}");
+        assert!(
+            request.context.contains("A card."),
+            "the fallback stays in context"
+        );
+    }
+    let named: Vec<&str> = left_out.iter().map(|one| one.request.as_str()).collect();
+    assert_eq!(named, ["r-mock-4", "r-mock-5"]);
+    assert!(
+        left_out[0].why.contains("only its mock parts"),
+        "{}",
+        left_out[0].why
+    );
+    assert_eq!(view.check_limits(), Ok(()));
 }
 
 #[test]

@@ -40,8 +40,14 @@ pub mod limits {
     pub const BARS_DECIMALS: u8 = 3;
     pub const CHECKLIST_ITEMS: usize = 30;
     pub const CHECKLIST_TEXT: usize = 200;
-    /// The page of a `mock` part, so that a mock fits in the whole explanation with room for the rest.
-    pub const MOCK_HTML: usize = 20_000;
+    /// The page of a `mock` part. It is not counted in `WHOLE`.
+    pub const MOCK_HTML: usize = 60_000;
+    /// At most this many `mock` parts in an explanation.
+    pub const MOCKS: usize = 2;
+    /// The pages of the mocks of one view together, in bytes of canonical JSON, so that a view with many stays well
+    /// within what a node takes from another (2 MiB): a view's mocks beyond it are left out, in the order of its
+    /// requests.
+    pub const MOCKS_IN_VIEW_BYTES: usize = 512 * 1024;
     /// What a `mock` part shows, said in words.
     pub const MOCK_FALLBACK: usize = 1_000;
     /// The whole explanation, as canonical JSON.
@@ -405,9 +411,68 @@ impl Explanation {
         }
         at_most("an explanation's parts", &self.parts, limits::PARTS)?;
         self.parts.iter().try_for_each(Part::check_limits)?;
-        let whole = crate::canonical::canonical_of(self)
+        self.check_mocks()?;
+        let whole = crate::canonical::canonical_of(&self.with_empty_pages())
             .map_err(|error| format!("an explanation does not encode: {error}"))?;
         within("an explanation", &whole, limits::WHOLE)
+    }
+
+    fn pages(&self) -> impl Iterator<Item = &String> {
+        self.parts.iter().filter_map(|part| match part {
+            Part::Mock { html, .. } => Some(html),
+            _ => None,
+        })
+    }
+
+    fn check_mocks(&self) -> Result<(), String> {
+        if self.pages().count() > limits::MOCKS {
+            return Err(format!(
+                "an explanation has more than {} mock parts",
+                limits::MOCKS
+            ));
+        }
+        Ok(())
+    }
+
+    /// The explanation with the page of each mock empty: what `WHOLE` counts.
+    fn with_empty_pages(&self) -> Self {
+        let parts = self
+            .parts
+            .iter()
+            .map(|part| match part {
+                Part::Mock {
+                    title, fallback, ..
+                } => Part::Mock {
+                    title: title.clone(),
+                    html: String::new(),
+                    fallback: fallback.clone(),
+                },
+                other => other.clone(),
+            })
+            .collect();
+        Self {
+            parts,
+            ..self.clone()
+        }
+    }
+
+    /// The bytes that the pages of its mocks take in canonical JSON, which a view counts against
+    /// `MOCKS_IN_VIEW_BYTES`.
+    pub fn mock_bytes(&self) -> usize {
+        self.pages()
+            .map(|html| crate::canonical::canonical_of(html).map_or(usize::MAX, |text| text.len()))
+            .fold(0, usize::saturating_add)
+    }
+
+    /// The explanation without its mock parts: their fallbacks stay in the request's `context`.
+    #[must_use]
+    pub fn without_mocks(self) -> Self {
+        let parts = self
+            .parts
+            .into_iter()
+            .filter(|part| !matches!(part, Part::Mock { .. }))
+            .collect();
+        Self { parts, ..self }
     }
 }
 

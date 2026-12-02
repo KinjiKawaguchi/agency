@@ -48,7 +48,7 @@ fn part_schema() -> Value {
             "decimals": { "type": "integer", "description": "bars: 0 to 3; a value is value divided by 10 to the power of decimals (7.4 is 74 with decimals 1)" },
             "max": { "type": "integer", "description": "bars: the value that fills a bar, in the same unit; the largest item when left out" },
             "unit": { "type": "string", "description": "bars: up to 12 characters, such as %" },
-            "html": { "type": "string", "description": "mock: a whole static HTML page that shows a design, up to 20000 characters, its CSS inline and its images as data: URIs. The app draws it in a sandbox with no scripts, no network, no links and no forms: anything else in it does not show" },
+            "html": { "type": "string", "description": "mock: a whole static HTML page that shows a design, up to 60000 characters, its CSS inline and its images as data: URIs; at most 2 mocks in an explanation, not counted in its 30000. The app draws it in a sandbox with no scripts and no network, and takes out links, forms and meta elements" },
             "fallback": { "type": "string", "description": "mock: what the page shows, in words, up to 1000 characters; it is in the request's plain text and stands for the page where the page is not drawn" }
         },
         "required": ["type"]
@@ -58,7 +58,7 @@ fn part_schema() -> Value {
 fn explanation_schema() -> Value {
     json!({
         "type": "object",
-        "description": "What the person needs to decide, drawn by the app (see the rules in the tool's description). Up to 30000 characters in all.",
+        "description": "What the person needs to decide, drawn by the app (see the rules in the tool's description). Up to 30000 characters in all, the pages of mocks aside.",
         "properties": {
             "summary": { "type": "string", "description": "One sentence that says what is to be decided, up to 300 characters" },
             "background": {
