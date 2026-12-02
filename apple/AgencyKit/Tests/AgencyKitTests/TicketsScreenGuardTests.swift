@@ -25,7 +25,7 @@ struct TicketsScreenGuardTests {
     static let required: [(code: String, why: String)] = [
         (".task { await tickets.refresh() await talk?.store.refresh() }", "the stores are read when the tab opens; without it `isAvailable` never turns true and the page is never offered"),
         ("switch shownPage {", "the page drawn is the one on offer, never the raw choice"),
-        ("ForEach(OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true)", "the switch lists only the pages on offer"),
+        ("UnderlineTabs( items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true), title: \\.title,", "the switch lists only the pages on offer"),
         ("OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true)", "the choice falls back to the chart when the tickets are not on offer"),
         ("case .tickets: TicketsPage(store: tickets", "the tickets page draws the store the tab reads"),
     ]
@@ -53,9 +53,10 @@ struct TicketsScreenGuardTests {
     @Test("the scan sees a screen that misses a line, one that has them all however it is wrapped, and not a line in a comment")
     func scanSees() {
         let whole = """
-        Picker(x, selection: Binding(get: { shownPage }, set: { page = $0 })) {
-            ForEach(OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true), id: \\.self) { Text($0.title) }
-        }
+        UnderlineTabs(
+            items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true), title: \\.title,
+            selection: Binding(get: { shownPage }, set: { page = $0 })
+        )
         switch shownPage {
         case .tickets:
             TicketsPage(store: tickets, onSignInAgain: s)

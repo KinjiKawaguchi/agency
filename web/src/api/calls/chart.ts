@@ -15,7 +15,7 @@ export interface ChartCalls {
   orgChart: (org: string) => Promise<OrgChart>
 }
 
-// The reader of the chart is fetched with the org page's code, not with the script every page loads: nothing reads an answer before the page is asked for.
+// The readers of a screen that loads on demand are fetched with it, not with the script every page loads: nothing reads an answer before the screen is asked for.
 export const chartCalls = ({ get }: Transport): ChartCalls => ({
   orgChart: async (org) => {
     const raw = await get<unknown>(at('GET /api/orgs/{org}/chart', { org }))

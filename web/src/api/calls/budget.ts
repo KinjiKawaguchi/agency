@@ -1,5 +1,4 @@
 import type { BudgetStatus } from '../../../../bindings/BudgetStatus'
-import { readBudget } from '../budgetAnswers'
 import { at } from '../routes'
 import type { Transport } from './transport'
 
@@ -16,6 +15,10 @@ export interface BudgetCalls {
   budget: (org: string, team: string) => Promise<BudgetStatus>
 }
 
+// The readers of a screen that loads on demand are fetched with it, not with the script every page loads: nothing reads an answer before the screen is asked for.
 export const budgetCalls = ({ get }: Transport): BudgetCalls => ({
-  budget: (org, team) => get<unknown>(at('GET /api/orgs/{org}/teams/{team}/budget', { org, team })).then(readBudget),
+  budget: async (org, team) => {
+    const raw = await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/budget', { org, team }))
+    return (await import('../budgetAnswers')).readBudget(raw)
+  },
 })
