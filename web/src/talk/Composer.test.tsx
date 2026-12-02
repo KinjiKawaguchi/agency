@@ -179,6 +179,11 @@ describe('writing to an agent', () => {
     await sendNow(user)
     expect(await screen.findAllByText(/Not sent: only the owner of this team writes to its agents/)).not.toHaveLength(0)
     expect(await field()).toHaveValue('')
+    // A message is not a decision: its tray row does not say the node refused a decision, and keeps its send again beside discard.
+    const tray = screen.getByRole('region', { name: 'Sending messages' })
+    expect(tray).not.toHaveTextContent('The node refused the decision.')
+    expect(within(tray).getByRole('button', { name: /^Send again/ })).toBeInTheDocument()
+    expect(within(tray).getByRole('button', { name: /^Discard/ })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Discard/ }))
     expect(await field()).toHaveValue('Please look at #12')
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()

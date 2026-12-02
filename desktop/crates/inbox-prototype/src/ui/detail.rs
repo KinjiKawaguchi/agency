@@ -26,7 +26,7 @@ impl InboxView {
                 .child(
                     Button::new("close")
                         .ghost()
-                        .label("Back to requests")
+                        .label(self.words.back())
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.state = this.state.close();
                             cx.notify();
@@ -38,7 +38,7 @@ impl InboxView {
                 div()
                     .p_6()
                     .text_color(cx.theme().muted_foreground)
-                    .child("Choose a request to read it."),
+                    .child(self.words.nothing_open()),
             );
         };
         panel.child(

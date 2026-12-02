@@ -65,6 +65,9 @@ fn serve(
     while !stop.load(Ordering::Acquire) && Instant::now() < deadline {
         match listener.accept() {
             Ok((mut stream, _)) => {
+                // Windows gives an accepted socket the listener's non-blocking mode, so a request
+                // that arrives a moment after the connection would read as WouldBlock and be dropped.
+                stream.set_nonblocking(false).unwrap();
                 stream.set_nodelay(true).unwrap();
                 stream
                     .set_read_timeout(Some(Duration::from_secs(2)))

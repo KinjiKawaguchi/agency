@@ -68,6 +68,9 @@ describe('setting a ticket’s priority from the screen of all the work', () => 
     const tray = within(await screen.findByRole('region', { name: 'Sending decisions' }))
     expect(await tray.findByText(new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeInTheDocument()
     expect(await tray.findByRole('button', { name: /^Discard/ })).toBeInTheDocument()
+    // It says the node refused it, and the same decision sent again would be refused again, so only discarding is offered.
+    expect(tray.getByText('The node refused the decision.')).toBeInTheDocument()
+    expect(tray.queryByRole('button', { name: /^Send again/ })).toBeNull()
   })
 
   it('tells the refusals in Japanese with the glossary’s words', async () => {

@@ -4,6 +4,12 @@ use desktop_client::{
     ClientIdentity, DevelopmentTransport, Error, MAX_RESPONSE_BYTES, ReadClient, ReadRoute,
     ReadTransport,
 };
+use std::{
+    io::{Read, Write},
+    net::TcpStream,
+    thread,
+    time::Duration,
+};
 use support::{
     ABOUT, LOCAL, ME,
     server::{Server, response},
@@ -84,5 +90,20 @@ fn malformed_json_after_successful_http_is_a_failed_read() {
     let transport = DevelopmentTransport::new(&server.address).unwrap();
     let client = ReadClient::new(transport, ClientIdentity::current("0.1.0", None).unwrap());
     assert_eq!(client.inbox().unwrap_err(), Error::InvalidResponse);
+    assert_eq!(server.finish().len(), 1);
+}
+
+#[test]
+fn the_test_server_reads_a_request_that_arrives_after_the_connection() {
+    let server = Server::start(|_| response(200, b"{}"));
+    let mut stream = TcpStream::connect(server.address.trim_start_matches("http://")).unwrap();
+    // The server accepts before any byte arrives, and must still wait for the request.
+    thread::sleep(Duration::from_millis(300));
+    stream
+        .write_all(b"GET /api/about HTTP/1.1\r\nHost: test\r\n\r\n")
+        .unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 200 "), "{answer}");
     assert_eq!(server.finish().len(), 1);
 }

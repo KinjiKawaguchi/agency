@@ -2,7 +2,9 @@
 //! the Apple clients read the same file. This reads it too, and holds the node's own rules to it exactly: a change to
 //! `is_hidden_char`, `label_ok`, `label_ok_to_write`, or `printable` that the file does not say, or a change of the file
 //! that the node does not follow, fails here, so no client can print a label differently from the node.
-use agency_proto::org::{is_hidden_char, label_ok, label_ok_to_write, printable, printable_text};
+use agency_proto::org::{
+    has_hidden, hidden_in, is_hidden_char, label_ok, label_ok_to_write, printable, printable_text,
+};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -10,6 +12,8 @@ use serde::Deserialize;
 struct Shared {
     mark: String,
     hidden: Vec<(String, String)>,
+    /// The only sequences in which tag characters stay, each as hex code points.
+    kept_sequences: Vec<Vec<String>>,
     cases: Vec<Case>,
     /// The code points of the hidden set that stay in text (a tab, a line break), as hex.
     text_keeps: Vec<String>,
@@ -206,4 +210,56 @@ fn every_text_case_of_the_file_is_said_as_the_file_says_it() {
         .text_cases
         .iter()
         .any(|case| case.text.contains('\n') && case.printable == case.text));
+}
+
+fn kept_flags(shared: &Shared) -> Vec<String> {
+    shared
+        .kept_sequences
+        .iter()
+        .map(|flag| {
+            flag.iter()
+                .map(|hex| char::from_u32(u32::from_str_radix(hex, 16).unwrap()).unwrap())
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn the_tag_characters_are_hidden_and_stay_only_in_the_three_flags_of_the_file() {
+    let shared = shared();
+    let flags = kept_flags(&shared);
+    assert_eq!(flags.len(), 3, "England, Scotland and Wales");
+    for flag in &flags {
+        let chars: Vec<char> = flag.chars().collect();
+        assert_eq!(chars.len(), 7);
+        assert_eq!(chars[0], '\u{1F3F4}');
+        assert_eq!(chars[6], '\u{E007F}');
+        assert!(chars[1..6]
+            .iter()
+            .all(|c| ('\u{E0020}'..='\u{E007E}').contains(c)));
+        assert_eq!(&printable(flag), flag);
+        assert_eq!(&printable_text(flag), flag);
+        assert!(label_ok_to_write(flag), "{flag:?}");
+        assert!(!has_hidden(flag) && hidden_in(flag).is_empty());
+        // Each of its tag characters is hidden on its own, and so is the flag with any one of them dropped or doubled.
+        for (at, c) in chars.iter().enumerate().skip(1) {
+            assert!(is_hidden_char(*c));
+            let mut dropped = chars.clone();
+            dropped.remove(at);
+            let dropped: String = dropped.into_iter().collect();
+            assert!(has_hidden(&dropped), "{dropped:?}");
+            let mut doubled = chars.clone();
+            doubled.insert(at, *c);
+            let doubled: String = doubled.into_iter().collect();
+            assert!(has_hidden(&doubled), "{doubled:?}");
+        }
+    }
+}
+
+#[test]
+fn hidden_in_names_what_is_hidden_outside_the_flags_in_order() {
+    let shared = shared();
+    let flags = kept_flags(&shared);
+    let text = format!("a\u{202e}{}\u{E0041}b\u{200b}{}", flags[0], flags[2]);
+    assert_eq!(hidden_in(&text), ['\u{202e}', '\u{E0041}', '\u{200b}']);
 }

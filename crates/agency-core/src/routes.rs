@@ -80,6 +80,11 @@ pub fn agent_message(org: &Id, from_team: &Id, id: &EnvelopeId) -> String {
     )
 }
 
+/// Where the org's root reads the copy of a team's agent messages, on the team's node.
+pub fn agent_message_copies(org: &Id, team: &Id) -> String {
+    format!("/fed/v1/teams/{org}/{team}/agent-message-copies")
+}
+
 /// The query is part of the signed path, so a signature for one range cannot read another.
 pub fn evaluation(org: &Id, team: &Id, days: u32) -> String {
     format!("/fed/v1/teams/{org}/{team}/evaluation?days={days}")

@@ -540,6 +540,21 @@ async fn get_agent_message(
     respond(&fed, &method, &uri, result)
 }
 
+/// The copy of the agent messages the agents of a team on this node wrote and took, read by the org's root account only.
+async fn get_agent_message_copies(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path((org, team)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let result = (|| {
+        let (org, team) = (parse_id(&org)?, parse_id(&team)?);
+        agency_core::agent_messages::read_copies(&fed.node, &org, &team, &read_auth(&headers))
+    })();
+    respond(&fed, &method, &uri, result)
+}
+
 /// A member's own conversation entries of a team on this node, for their home node: a signed read whose signature covers
 /// the path with its `after` and `limit`.
 async fn get_conversations(
@@ -612,6 +627,10 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
         .route(
             "/fed/v1/teams/{org}/{team}/agent-messages/{id}",
             get(get_agent_message),
+        )
+        .route(
+            "/fed/v1/teams/{org}/{team}/agent-message-copies",
+            get(get_agent_message_copies),
         )
         .route(
             "/fed/v1/teams/{org}/{team}/conversations",
