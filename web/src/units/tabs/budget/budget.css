@@ -32,4 +32,4 @@
 .budget-heading h3 { margin: 0 0 8px; font-size: 16px; }
 .budget-actions { display: contents; }
 .budget-actions .btn { min-height: 40px; }
-.budget-waiting { flex-basis: 100%; order: 1; }
+.budget-waiting, .budget-exceeded { flex-basis: 100%; order: 1; }

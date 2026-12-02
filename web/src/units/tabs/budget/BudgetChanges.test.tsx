@@ -11,13 +11,15 @@ import { UnitWeekly } from './UnitWeekly'
 
 const pending = (value: number | 'clear'): RootChangeRef => ({ id: 'budget-1', org: 'acme', kind: value === 'clear' ? 'clearUnitBudget' : 'setUnitBudget', unit: 'research', member: 'alice', what: 'Change the research budget', receivedAt: '2026-12-03T00:00:00Z', ...(value === 'clear' ? {} : { weeklyBudgetUsd: value }) })
 
-function show(options: { cap?: number | null; root?: boolean; guest?: boolean; capability?: boolean; meStatus?: number; writeStatus?: number; signed?: boolean; held?: RootChangeRef[]; locale?: 'en' | 'ja'; wait?: Promise<void> } = {}) {
+function show(options: { cap?: number | null; root?: boolean; guest?: boolean; capability?: boolean; meStatus?: number; writeStatus?: number; signed?: boolean; held?: RootChangeRef[]; locale?: 'en' | 'ja'; wait?: Promise<void>; meAfterWrite?: Promise<void>; exceeded?: string[] } = {}) {
   const writes: { path: string; body: unknown; token: string | null }[] = []
   let held = options.held
+  let capability = options.capability !== false
   let cap = options.cap === null ? undefined : options.cap === undefined ? 50 : options.cap
   const me = (): Me => ({ account: { id: 'alice', label: 'Alice', fingerprint: 'a1' }, orgs: [{ id: 'acme', label: 'Sample', isRoot: options.root !== false, teams: [] }], funding: [], ...(options.guest ? { guest: { member: 'alice', org: 'acme' } } : {}), ...(held === undefined ? {} : { rootChanges: held }) })
   const budgets = (): UnitBudgets => ({ org: 'acme', weekStart: '2026-11-30', generatedAt: '2026-12-03T00:00:00Z', total: { spentUsd: 10 }, units: [
     { unit: 'design', capUsd: 100, spentUsd: 10, state: 'ok' }, { unit: 'product', capUsd: 30, spentUsd: 0, state: 'ok' },
+    { unit: 'lab', capUsd: 50, spentUsd: 0, state: 'ok' },
     { unit: 'research', spentUsd: 10, ...(cap === undefined ? {} : { capUsd: cap, state: 'ok' as const }) },
   ] })
   const api = createApiClient(async request => {
@@ -28,18 +30,19 @@ function show(options: { cap?: number | null; root?: boolean; guest?: boolean; c
       await options.wait
       if (options.writeStatus !== undefined) return Response.json({ error: 'fixture refusal' }, { status: options.writeStatus })
       const value = path.endsWith('/clear') ? 'clear' : body.weeklyBudgetUsd!
-      if (options.signed) { cap = value === 'clear' ? undefined : value; return Response.json({ org: 'acme', unit: 'research', version: 2, exceeded: [] }) }
+      if (options.signed) { cap = value === 'clear' ? undefined : value; return Response.json({ org: 'acme', unit: 'research', version: 2, exceeded: options.exceeded ?? [] }) }
       held = [pending(value)]
-      return Response.json({ pending: 'budget-1', message: 'Sign it', exceeded: ['design'] }, { status: 202 })
+      return Response.json({ pending: 'budget-1', message: 'Sign it', exceeded: options.exceeded ?? ['design'] }, { status: 202 })
     }
-    if (path === '/api/about') return Response.json({ capabilities: options.capability === false ? [] : ['unitBudgets', 'unitBudgetChanges'] })
+    if (path === '/api/about') return Response.json({ capabilities: !capability ? ['unitBudgets'] : ['unitBudgets', 'unitBudgetChanges'] })
+    if (path === '/api/me' && writes.length > 0) await options.meAfterWrite
     if (path === '/api/me') return options.meStatus === undefined ? Response.json(me()) : Response.json({ error: 'identity unavailable' }, { status: options.meStatus })
     if (path === '/api/orgs/acme/budget') return Response.json(budgets())
     throw new Error(`Unexpected call ${path}`)
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<I18nProvider initial={options.locale ?? 'en'}><ApiProvider client={api}><QueryClientProvider client={client}><Suspense fallback="Reading"><UnitWeekly org="acme" chart={budgetChart} unit="research" /></Suspense></QueryClientProvider></ApiProvider></I18nProvider>)
-  return { writes, client, sign: async () => { held = undefined; cap = 80; await client.invalidateQueries({ queryKey: ['me'] }) } }
+  return { writes, client, disableWriteCapability: async () => { capability = false; await client.invalidateQueries({ queryKey: ['about'] }) }, sign: async () => { held = undefined; cap = 80; await client.invalidateQueries({ queryKey: ['me'] }) } }
 }
 
 async function open() {
@@ -66,6 +69,13 @@ describe('the budget change sheet', () => {
     expect(writes).toEqual([])
     expect(screen.queryByRole('alert')).toBeNull()
   })
+  it('hides editing when only the write capability is removed, keeping unit budgets readable', async () => {
+    const view = show()
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeEnabled()
+    await act(view.disableWriteCapability)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull())
+    expect(screen.getByText('Budget $50')).toBeInTheDocument()
+  })
   it('keeps the current value while held, then reads the signed value', async () => {
     const view = show()
     const { user, input, submit } = await open()
@@ -80,6 +90,30 @@ describe('the budget change sheet', () => {
     await act(view.sign)
     expect(await screen.findByText('Budget $80')).toBeInTheDocument()
     expect(screen.queryByRole('status')).toBeNull()
+  })
+  it('keeps the receipt and disables Edit while the next identity read is unanswered', async () => {
+    let release!: () => void
+    const meAfterWrite = new Promise<void>(resolve => { release = resolve })
+    const view = show({ meAfterWrite })
+    const { user, input, submit } = await open()
+    try {
+      await user.clear(input); await user.type(input, '80'); await user.click(submit)
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(screen.getByRole('status')).toHaveTextContent('A change of the weekly budget to $80 waits')
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled()
+      expect(view.client.isFetching({ queryKey: ['me'] })).toBe(1)
+    } finally { await act(async () => { release() }) }
+  })
+  it.each([false, true])('shows the node’s exceeded units after acceptance (signed=%s)', async signed => {
+    show({ signed, exceeded: ['research'] })
+    const { user, input, submit } = await open()
+    await user.clear(input); await user.type(input, '40'); await user.click(submit)
+    const notice = await screen.findByRole('region', { name: '調査' })
+    expect(notice).toHaveTextContent("More is given than this unit's budget")
+    expect(notice).toHaveTextContent("The units below have $50 in total; this unit's budget is $40.")
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByText(signed ? 'Budget $40' : 'Budget $50')).toBeInTheDocument()
   })
   it('sends clear with an empty body and keeps the budget until signed', async () => {
     const { writes } = show()
@@ -132,7 +166,7 @@ describe('the budget change sheet', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('週次予算を $800 にする変更が、組織の鍵の署名を待っています。署名されるまで、今の $50 のままです。')
   })
   it('does not confuse another unit or org’s held change with this one', async () => {
-    show({ held: [{ ...pending(800), org: 'other' }, { ...pending(800), unit: 'product' }] })
+    show({ held: [{ ...pending(800), org: 'other' }, { ...pending(800), unit: 'product' }, { ...pending(800), kind: 'setTarget' }] })
     expect(await screen.findByRole('button', { name: 'Edit' })).toBeEnabled()
     expect(screen.queryByRole('status')).toBeNull()
   })

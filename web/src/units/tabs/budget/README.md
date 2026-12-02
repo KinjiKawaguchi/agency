@@ -84,3 +84,10 @@ reopening the page). These budget kinds appear in the inbox's Needs a signature
 group using the node's description. When the held change leaves the list, or the
 key signs at once, the budget and chart are read again. No notice claims a change
 was made before the node answers it.
+
+The accepted answer's `exceeded` units have a separate warning, including when
+signed immediately. Its amounts describe the submitted value against the budget
+snapshot used for that change; the current budget above remains unchanged while
+waiting. The node chooses the units named in the warning. An unread unit or child
+keeps its warning without invented amounts. These words match the allocation
+notice, but load with the editor to avoid pulling the whole tab into its chunk.

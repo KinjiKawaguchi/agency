@@ -7,6 +7,7 @@ import { useApi } from '../../../api/context'
 import { meQuery } from '../../../api/queries'
 import { useI18n } from '../../../i18n'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
+import { BudgetExceeded, exceededBudgets, type ExceededBudget } from './BudgetExceeded'
 import type { BudgetChangeAnswer } from './budgetChanges'
 
 const BudgetSheet = lazy(() => import('./BudgetSheet'))
@@ -17,7 +18,7 @@ export default function OwnerBudgetActions(props: TabProps & { budgets: UnitBudg
   const client = useQueryClient()
   const me = useQuery(meQuery(api))
   const [open, setOpen] = useState(false)
-  const [receipt, setReceipt] = useState<{ answer: BudgetChangeAnswer; value: number | 'clear'; readAt: number }>()
+  const [receipt, setReceipt] = useState<{ answer: BudgetChangeAnswer; value: number | 'clear'; readAt: number; exceeded: ExceededBudget[] }>()
   const held = heldBudgets(me.data, props.org, props.unit)
   const waiting = (held !== undefined && held.length > 0) || (receipt?.answer.kind === 'held' && me.dataUpdatedAt <= receipt.readAt)
   const wasWaiting = useRef(waiting)
@@ -30,7 +31,7 @@ export default function OwnerBudgetActions(props: TabProps & { budgets: UnitBudg
   }, [waiting, client, props.org])
   const cap = props.budgets.units.find(one => one.unit === props.unit)?.capUsd
   const completed = (answer: BudgetChangeAnswer, value: number | 'clear') => {
-    setReceipt({ answer, value, readAt: me.dataUpdatedAt })
+    setReceipt({ answer, value, readAt: me.dataUpdatedAt, exceeded: exceededBudgets(props.chart, props.budgets, props.unit, value, answer.data.exceeded) })
     setOpen(false)
     void client.invalidateQueries({ queryKey: ['me'] })
     if (answer.kind === 'changed') {
@@ -46,6 +47,7 @@ export default function OwnerBudgetActions(props: TabProps & { budgets: UnitBudg
       <p>{one.value === 'clear' ? t.unitBudgetEditor.budgetRemoving : one.value === undefined ? t.unitBudgetEditor.waitingSignature : t.unitBudgetEditor.budgetSetting(money(one.value))}{locale === 'ja' ? '' : ' '}{cap === undefined ? t.unitBudgetEditor.budgetStaysUnset : t.unitBudgetEditor.budgetStays(money(cap))}</p>
       <p>{t.unitBudgetEditor.budgetInInbox}</p>
     </div>)}
+    {receipt !== undefined && (waiting || receipt.answer.kind === 'changed') ? <BudgetExceeded rows={receipt.exceeded} /> : null}
     <button className="btn" onClick={() => setOpen(true)} disabled={waiting}>{cap === undefined ? t.unitBudgetEditor.setBudget : t.unitBudgetEditor.editBudget}</button>
     {open ? <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}><BudgetSheet {...props} onClose={() => setOpen(false)} onComplete={completed} /></Suspense> : null}
   </div>

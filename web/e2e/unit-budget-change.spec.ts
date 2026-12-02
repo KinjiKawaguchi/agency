@@ -7,7 +7,7 @@ import { pageScrollsSideways, resetNode } from './helpers'
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [{ name: 'wide', width: 1440, height: 1000 }, { name: 'phone', width: 390, height: 844 }] as const
 
-async function budgetNode(page: Page) {
+async function budgetNode(page: Page, exceeded = ['design']) {
   let held: RootChangeRef[] = []
   await page.route('**/api/about', async route => {
     const response = await route.fetch()
@@ -23,12 +23,12 @@ async function budgetNode(page: Page) {
   await page.route('**/api/orgs/acme/teams/*/budget', route => route.fulfill({ json: teamBudget(10) }))
   await page.route('**/api/orgs/acme/budget', route => route.fulfill({ json: {
     org: 'acme', weekStart: '2026-11-30', generatedAt: '2026-12-03T00:00:00Z', total: { spentUsd: 10 },
-    units: budgetChart.units.map(unit => ({ unit: unit.id, spentUsd: 10, capUsd: unit.id === 'design' ? 100 : 50, state: 'ok' })),
+    units: budgetChart.units.map(unit => ({ unit: unit.id, spentUsd: 10, capUsd: unit.id === 'design' ? 100 : 50, state: 'ok', ...(unit.id === 'research' ? { givenUsd: 50 } : unit.id === 'design' ? { givenUsd: 100 } : {}) })),
   } }))
   await page.route('**/api/orgs/acme/units/research/budget', async route => {
     const body = route.request().postDataJSON() as { weeklyBudgetUsd: number }
     held = [{ id: 'budget-1', org: 'acme', kind: 'setUnitBudget', unit: 'research', member: 'alice', weeklyBudgetUsd: body.weeklyBudgetUsd, what: 'set weekly budget of unit research', receivedAt: new Date().toISOString() }]
-    await route.fulfill({ status: 202, json: { pending: 'budget-1', message: 'Sign it', exceeded: ['design'] } })
+    await route.fulfill({ status: 202, json: { pending: 'budget-1', message: 'Sign it', exceeded } })
   })
 }
 
@@ -61,6 +61,28 @@ for (const viewport of VIEWPORTS) for (const theme of ['light', 'dark'] as const
     await expect(page.locator('.budget-waiting')).toContainText('今の $50 のままです。')
     await expect(page.locator('.budget-waiting')).toContainText('インボックスの「署名が必要」に出ています。')
     await page.screenshot({ path: `${DIRECTORY}/budget-edit-held-${viewport.name}-${theme}.png` })
+    expect(await pageScrollsSideways(page)).toBe(false)
+  })
+}
+
+for (const viewport of VIEWPORTS) for (const theme of ['light', 'dark'] as const) {
+  test(`accepted budget below its children at ${viewport.name} width in ${theme}`, async ({ page, request }) => {
+    mkdirSync(DIRECTORY, { recursive: true })
+    await resetNode(request, { chart: 'sample' })
+    await budgetNode(page, ['research'])
+    await page.setViewportSize(viewport)
+    await page.goto(`/units/research?org=acme&tab=budget&lang=ja&theme=${theme}`)
+    await page.getByRole('button', { name: '編集', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: '調査の週次予算' })
+    await sheet.getByRole('textbox').fill('40')
+    await sheet.getByRole('button', { name: '変更を依頼する' }).click()
+    const notice = page.locator('.budget-exceeded')
+    await expect(notice).toContainText('配った分が、この単位の予算を超えています')
+    await expect(notice).toContainText('下の単位の予算の合計 $50、この単位の予算 $40。')
+    await expect(page.locator('.budget-waiting')).toContainText('今の $50 のままです。')
+    await expect(sheet).not.toBeVisible()
+    await notice.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${DIRECTORY}/budget-edit-exceeded-${viewport.name}-${theme}.png` })
     expect(await pageScrollsSideways(page)).toBe(false)
   })
 }

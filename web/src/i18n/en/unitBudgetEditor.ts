@@ -18,4 +18,6 @@ export const unitBudgetEditor = {
   budgetStaysUnset: 'Until it is signed, this unit has no weekly budget.',
   budgetInInbox: 'It is listed under Needs a signature in the inbox.',
   budgetRefused: (reason: string) => `The node refused it: ${reason}`,
+  overAllocation: "More is given than this unit's budget",
+  overAllocationDetail: (given: string, cap: string) => `The units below have ${given} in total; this unit's budget is ${cap}.`,
 }

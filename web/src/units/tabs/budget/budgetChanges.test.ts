@@ -1,7 +1,12 @@
+import { unitBudget as enBudget } from '../../../i18n/en/unitBudget'
+import { unitBudget as jaBudget } from '../../../i18n/ja/unitBudget'
+import { unitBudgetEditor as enEditor } from '../../../i18n/en/unitBudgetEditor'
+import { unitBudgetEditor as jaEditor } from '../../../i18n/ja/unitBudgetEditor'
 import type { Me, UnitBudgets } from '../../../api/clientApi'
 import { budgetChart } from '../../../test/unitBudget'
 import { canChangeBudget } from './budgetChangeAccess'
 import { budgetAmount, readBudgetChange } from './budgetChanges'
+import { exceededBudgets } from './BudgetExceeded'
 import { parentBudget } from './budgetHint'
 
 describe('budget change answers and inputs', () => {
@@ -37,5 +42,27 @@ describe('budget change answers and inputs', () => {
     expect(parentBudget(budgetChart, budgets, 'research')).toEqual({ label: 'デザイン', cap: 100, others: 30 })
     expect(parentBudget(budgetChart, budgets, 'design')).toBeUndefined()
     expect(() => parentBudget(budgetChart, { ...budgets, units: units.filter(one => one.unit !== 'product') }, 'research')).toThrow()
+  })
+})
+
+describe('the node’s exceeded budget notice', () => {
+  it('uses the same approved words as the allocation notice in both languages', () => {
+    for (const [budget, editor] of [[enBudget, enEditor], [jaBudget, jaEditor]] as const) {
+      expect(editor.overAllocation).toBe(budget.overAllocation)
+      expect(editor.overAllocationDetail('$50', '$40')).toBe(budget.overAllocationDetail('$50', '$40'))
+    }
+  })
+  const budgets = { units: [{ unit: 'design', capUsd: 100 }, { unit: 'product', capUsd: 30 }, { unit: 'research', capUsd: 50 }, { unit: 'lab', capUsd: 50 }] } as UnitBudgets
+  it('uses the submitted value for the changed unit and its parent’s direct allocations', () => {
+    expect(exceededBudgets(budgetChart, budgets, 'research', 80, ['design', 'research'])).toEqual([
+      { unit: 'design', label: 'デザイン', amounts: { given: 110, cap: 100 } },
+      { unit: 'research', label: '調査', amounts: { given: 50, cap: 80 } },
+    ])
+    expect(exceededBudgets(budgetChart, budgets, 'research', 40, [])).toEqual([])
+  })
+  it('never supplies a missing cap or an unread child amount', () => {
+    expect(exceededBudgets(budgetChart, budgets, 'research', 'clear', ['research'])).toEqual([{ unit: 'research', label: '調査' }])
+    const unread = { ...budgets, units: budgets.units.filter(row => row.unit !== 'lab') }
+    expect(exceededBudgets(budgetChart, unread, 'research', 40, ['research'])).toEqual([{ unit: 'research', label: '調査' }])
   })
 })
