@@ -1,10 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { conversationsQuery } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
-import { useApi } from '../api/context'
-import { CannotSignError, useDeviceCustody, useSigningState } from '../device/useDecide'
+import { CannotSignError, useSigningState } from '../device/useDecide'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageText'
 import { useSignMessage } from '../device/useSignMessage'
 import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from '../desk/drafts'
@@ -12,7 +9,6 @@ import { useI18n } from '../i18n'
 import { isMessageIn, messageKey } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { useToast } from '../shared/Toasts'
-import { custodyNote } from './custodyNote'
 import { spokenInto } from './voice/spokenInto'
 import { useComposerVoice } from './voice/useComposerVoice'
 import { VoiceControls } from './voice/VoiceControls'
@@ -44,12 +40,6 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const toast = useToast()
   const sign = useSignMessage()
   const signing = useSigningState(org)
-  const custody = useDeviceCustody(org)
-  const api = useApi()
-  const list = useQuery(conversationsQuery(api))
-  const agent = list.data?.agents.find((one) => one.org === org && one.team === team && one.talkWith === talkWith)
-  // The page is offered only once the list is read, so what the list does not say of the agent is something the node did not say (or a list that failed to read).
-  const note = custodyNote(agent, custody)
   const key = draftKey(org, team, talkWith)
   const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
   const [isSigning, setIsSigning] = useState(false)
@@ -143,11 +133,6 @@ export function Composer({ org, team, talkWith, label }: Props) {
 
   return (
     <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
-      {note === undefined ? null : (
-        <p className="muted talk-custody" role="note">
-          {note.kind === 'off' ? words.custodyOff : note.kind === 'takes' ? words.custodyTakes(note.takes.map((one) => words.custodyNames[one]), words.custodyNames[note.own]) : note.own === 'file' ? words.custodyFile : words.custodyBrowser}
-        </p>
-      )}
       {signing === 'unsupported' ? <p className="muted talk-cannot">{words.cannotUnsupported}</p> : null}
       {signing === 'not-added' ? (
         <p className="muted talk-cannot">
@@ -158,7 +143,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
         ref={field}
         className="talk-field"
         aria-label={words.field(label)}
-        placeholder={words.placeholder}
+        placeholder={words.placeholder(label)}
         rows={3}
         value={text}
         onChange={(event) => {
@@ -174,6 +159,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
       />
       {recognition === undefined ? null : <VoiceControls voice={voice} choices={choices} />}
       <div className="talk-composer-row" id="talk-composer-note">
+        <span className="muted talk-keys">{words.keys}</span>
         <span className={`muted talk-count${problem === 'tooLong' ? ' is-over' : ''}`}>{words.count(fmt.integer(used), fmt.integer(MAX_MESSAGE_CHARACTERS))}</span>
         {problem === 'tooLong' ? <span className="talk-problem" role="alert">{words.tooLong(fmt.integer(MAX_MESSAGE_CHARACTERS))}</span> : null}
         {problem === 'hidden' ? <span className="talk-problem" role="alert">{words.hidden}</span> : null}

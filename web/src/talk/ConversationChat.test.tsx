@@ -1,0 +1,177 @@
+import sample from '../../../testdata/conversation.client.sample.json' with { type: 'json' }
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, onTestFinished, vi } from 'vitest'
+import { createApiClient } from '../api/client'
+import { refreshQueries, renderApp } from '../test/render'
+import { createTestNode } from '../test/testDevice'
+
+const PATH = '/talk/acme/app/lead'
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const isConversation = (request: Request) => new URL(request.url, 'http://mock.local').pathname.endsWith('/conversations/lead')
+
+/** A node that answers the conversation with what `answer` says, as the mock node answers everything else. */
+function answering(answer: () => unknown) {
+  const node = createTestNode({ conversations: true })
+  return { node, client: createApiClient(async (request) => (isConversation(request) ? json(answer()) : node.handle(request))) }
+}
+
+const hours = (count: number) => new Date(Date.now() - count * 60 * 60 * 1000).toISOString()
+/** `count` messages of the owner's, the oldest first, each worded by its number. */
+const written = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({ kind: 'message', id: index.toString(16).padStart(32, '0'), at: hours(count - index), text: `Message ${index + 1}`, state: 'delivered' }))
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('a conversation read as a chat', () => {
+  it('shows the newest eight entries, and the earlier ones on ask, the oldest on top and the newest at the bottom', async () => {
+    const user = userEvent.setup()
+    const { node, client } = answering(() => ({ ...sample, entries: written(12) }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
+    expect(thread.getAllByRole('listitem').map((item) => item.querySelector('.talk-text')?.textContent)).toEqual(Array.from({ length: 8 }, (_, index) => `Message ${index + 5}`))
+    await user.click(screen.getByRole('button', { name: 'Show the 4 earlier entries' }))
+    expect(thread.getAllByRole('listitem')).toHaveLength(12)
+    expect(thread.getAllByRole('listitem')[0]).toHaveTextContent('Message 1')
+    expect(screen.queryByRole('button', { name: /earlier entries/ })).not.toBeInTheDocument()
+  })
+
+  it('shows no fold for a conversation of eight entries or fewer', async () => {
+    const { node, client } = answering(() => ({ ...sample, entries: written(8) }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    await screen.findByRole('list', { name: 'Conversation with Lead' })
+    expect(screen.queryByRole('button', { name: /earlier entries/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Go to the first entry' })).not.toBeInTheDocument()
+  })
+
+  it('takes the owner to the first entry on ask, with the whole thread drawn', async () => {
+    const user = userEvent.setup()
+    const scrolled: Element[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    onTestFinished(() => {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    })
+    const { node, client } = answering(() => ({ ...sample, entries: written(12) }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    await screen.findByRole('list', { name: 'Conversation with Lead' })
+    await user.click(screen.getByRole('button', { name: 'Go to the first entry' }))
+    const thread = screen.getByRole('list', { name: 'Conversation with Lead' })
+    expect(within(thread).getAllByRole('listitem')).toHaveLength(12)
+    await waitFor(() => expect(scrolled).toContain(thread))
+  })
+
+  it('goes to the bottom when it is opened and when a reply comes, but not before the node has read the conversation', async () => {
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 4000 })
+    let entries: unknown[] = written(3)
+    const { node, client } = answering(() => ({ ...sample, entries }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    await screen.findByText('Message 3')
+    await waitFor(() => expect(document.documentElement.scrollTop).toBe(4000))
+    // The owner scrolled up to read; a reply arrives and takes them to the newest entry again.
+    document.documentElement.scrollTop = 100
+    entries = [...written(3), { kind: 'reply', id: 'c-9', at: hours(0), text: 'A new reply', inReplyTo: [] }]
+    await refreshQueries(['conversations'])
+    await screen.findByText('A new reply')
+    await waitFor(() => expect(document.documentElement.scrollTop).toBe(4000))
+    delete (document.documentElement as { scrollHeight?: number }).scrollHeight
+  })
+
+  it('keeps the newest entry in view while the thread grows after it was drawn, until the owner takes the page into their own hands', async () => {
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 4000 })
+    let grew: () => void = () => undefined
+    const observe = vi.fn()
+    class Watching {
+      constructor(callback: () => void) {
+        grew = callback
+      }
+      observe = observe
+      disconnect = vi.fn()
+    }
+    vi.stubGlobal('ResizeObserver', Watching)
+    const { node, client } = answering(() => ({ ...sample, entries: written(3) }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    await screen.findByText('Message 3')
+    await waitFor(() => expect(document.documentElement.scrollTop).toBe(4000))
+    expect(observe).toHaveBeenCalledWith(document.querySelector('.talk-chat'))
+    // A reply is drawn late and the page grows: the newest entry is brought back into view.
+    document.documentElement.scrollTop = 3800
+    grew()
+    expect(document.documentElement.scrollTop).toBe(4000)
+    // The owner scrolls: from then on the page is theirs.
+    window.dispatchEvent(new Event('wheel'))
+    document.documentElement.scrollTop = 1000
+    grew()
+    expect(document.documentElement.scrollTop).toBe(1000)
+    vi.unstubAllGlobals()
+    delete (document.documentElement as { scrollHeight?: number }).scrollHeight
+  })
+
+  it('does not go to the bottom of a conversation the node has not read yet, and says an agent that is running is not stopped', async () => {
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 4000 })
+    document.documentElement.scrollTop = 0
+    const { readAt: _readAt, ...unread } = sample
+    const { node, client } = answering(() => ({ ...unread, state: 'working', entries: [] }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    expect(await screen.findByText('Reading the conversation…')).toBeInTheDocument()
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(document.documentElement.scrollTop).toBe(0)
+    expect(screen.queryByText('Lead is not running')).not.toBeInTheDocument()
+    delete (document.documentElement as { scrollHeight?: number }).scrollHeight
+  })
+
+  it('says it waits for the agent’s reply, only while the node says a reply is awaited', async () => {
+    const waiting = answering(() => ({ ...sample, isAwaitingReply: true, entries: written(1) }))
+    const { unmount } = renderApp({ path: PATH, node: waiting.node, client: waiting.client, enrolled: true })
+    expect(await screen.findByText('Waiting for a reply from Lead')).toBeInTheDocument()
+    unmount()
+    const quiet = answering(() => ({ ...sample, isAwaitingReply: false, entries: written(1) }))
+    renderApp({ path: PATH, node: quiet.node, client: quiet.client, enrolled: true })
+    await screen.findByText('Message 1')
+    expect(screen.queryByText(/Waiting for a reply from/)).not.toBeInTheDocument()
+  })
+
+  it('says when a message waits for an agent that is not running that it expires after an hour, and says nothing of it for a running one', async () => {
+    const queued = { kind: 'message', id: 'a0b1c2d3e4f5061728394a5b6c7d8e9f', at: hours(1), text: 'Waiting one', state: 'queued' }
+    const away = answering(() => ({ ...sample, state: 'away', entries: [queued] }))
+    const { unmount } = renderApp({ path: PATH, node: away.node, client: away.client, enrolled: true })
+    expect((await screen.findByText('Waiting one')).closest('li')).toHaveTextContent('It expires if an hour passes before it starts.')
+    unmount()
+    const running = answering(() => ({ ...sample, state: 'working', entries: [queued] }))
+    renderApp({ path: PATH, node: running.node, client: running.client, enrolled: true })
+    const line = (await screen.findByText('Waiting one')).closest('li')
+    expect(line).toHaveTextContent('Waiting for Lead')
+    expect(line).not.toHaveTextContent('expires')
+  })
+
+  it('says it in Japanese with each sentence ended by its own stop, and the head and the notice use one word for a stopped agent', async () => {
+    const queued = { kind: 'message', id: 'a0b1c2d3e4f5061728394a5b6c7d8e9f', at: hours(1), text: '待っています', state: 'queued' }
+    const { node, client } = answering(() => ({ ...sample, state: 'away', entries: [queued] }))
+    renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
+    const line = (await screen.findByText('待っています')).closest('li')?.querySelector('.talk-status')
+    expect(line).toHaveTextContent('Leadに届くのを待っています。動き出す前に 1 時間たつと、期限切れになります。')
+    expect(line?.textContent).not.toMatch(/\. /)
+    // The state in the head and the notice under it are one word.
+    expect(document.querySelector('.talk-state')).toHaveTextContent('起動していません')
+    expect(screen.getByText('Leadは起動していません')).toBeInTheDocument()
+  })
+
+  it('puts the box to write in the dock at the foot of the page, after the thread, with the keys it sends by', async () => {
+    const { node, client } = answering(() => ({ ...sample, entries: written(2) }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    const thread = await screen.findByRole('list', { name: 'Conversation with Lead' })
+    const dock = document.querySelector('.talk-dock') as HTMLElement
+    expect(dock).not.toBeNull()
+    expect(thread.compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(dock).getByRole('textbox', { name: 'Message to Lead' })).toHaveAttribute('placeholder', 'Write what you want Lead to know or do.')
+    expect(within(dock).getByText('Cmd or Ctrl and Enter sends.')).toBeInTheDocument()
+  })
+
+  it('names the agent in the head, and links to the org screen of its team', async () => {
+    const { node, client } = answering(() => ({ ...sample, entries: written(1) }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    const link = await screen.findByRole('link', { name: 'See in the org' })
+    expect(link).toHaveAttribute('href', expect.stringMatching(/^\/org\?.*org=acme.*team=app|^\/org\?.*team=app.*org=acme/))
+  })
+})

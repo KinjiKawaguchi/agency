@@ -6,7 +6,7 @@ import Testing
 struct TalkWordsTests {
     @Test("a held reply says that it was held and why, and is never drawn empty")
     func held() {
-        #expect(Ja.Talk.held == "この返信は保留されました。秘密が含まれているように見えたためです。")
+        #expect(Ja.Talk.held == "この返信は止めました。秘密のような文字列が入っていたためです。中身は出しません。")
     }
 
     @Test("a state of a message the node gave is said in the glossary's words")
