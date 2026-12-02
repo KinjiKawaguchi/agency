@@ -127,7 +127,9 @@ span.unit-fold { cursor: default; }
 .unit-person-name:hover { text-decoration: underline; }
 .unit-person-name[aria-current='true'] { font-weight: 700; }
 .unit-tag { flex: none; padding: 0 6px; border-radius: var(--radius-control); font-size: 11px; line-height: 1.7; background: var(--hover); color: var(--ink-2); }
-.unit-talk { flex: none; margin-right: 4px; font-size: 12px; color: var(--accent); }
+.unit-talk { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; margin-right: 4px; padding: 0 4px; font-size: 12px; color: var(--accent); }
+/* A touch target of 44 px on a phone. */
+@media (max-width: 719px) { .unit-talk { min-width: 44px; min-height: 44px; } }
 
 /* Wide, the list is beside the page, so the page needs no way back to it. */
 @media (min-width: 720px) { .unit-back { display: none; } }
