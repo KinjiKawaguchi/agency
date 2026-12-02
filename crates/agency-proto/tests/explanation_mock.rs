@@ -212,3 +212,61 @@ fn the_fallback_of_a_mock_is_in_the_plain_text_after_the_cautions_and_before_the
     );
     assert!(!text.contains("<"), "the page is never in the plain text");
 }
+
+#[test]
+fn the_limits_are_the_numbers_the_protocol_and_the_clients_say() {
+    // docs/protocol.md ("Rich requests"), the `ask_owner` schema and the clients name these numbers, so they are pinned as numbers and not through the constants.
+    assert_eq!(checked("Layout", &"x".repeat(60_000), "A card."), Ok(()));
+    assert!(checked("Layout", &"x".repeat(60_001), "A card.")
+        .unwrap_err()
+        .contains("a mock part's html"));
+    assert_eq!(checked("Layout", "<p>x</p>", &"y".repeat(1_000)), Ok(()));
+    assert!(checked("Layout", "<p>x</p>", &"y".repeat(1_001))
+        .unwrap_err()
+        .contains("a mock part's fallback"));
+    assert_eq!(limits::WHOLE, 30_000);
+    assert_eq!(limits::MOCKS, 2);
+    assert_eq!(limits::MOCKS_IN_VIEW_BYTES, 512 * 1024);
+}
+
+#[test]
+fn the_room_of_a_view_is_counted_in_canonical_bytes_and_a_page_that_fills_it_exactly_stays() {
+    // A page of quotes is twice its length in canonical JSON, plus its two quotation marks. Two such pages of 32,767 quotes are 131,072 bytes, which is a quarter of the room.
+    let page = "\"".repeat(32_767);
+    let mock = json!({ "type": "mock", "title": "Layout", "html": page, "fallback": "A card." });
+    let mut view: Value =
+        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
+    view["requests"] = Value::Array(
+        (0..5)
+            .map(|at| {
+                let mut request: Value = serde_json::from_str(SAMPLE).unwrap();
+                request["id"] = json!(format!("r-quote-{at}"));
+                request["context"] = json!("");
+                request["explanation"]["parts"] = json!([mock, mock]);
+                request
+            })
+            .collect(),
+    );
+    let view: agency_proto::TeamView = serde_json::from_value(view).unwrap();
+    let (view, left_out) = view.settled();
+    let kept: Vec<usize> = view
+        .requests
+        .iter()
+        .map(|request| {
+            request.explanation.as_ref().map_or(0, |explanation| {
+                explanation
+                    .parts
+                    .iter()
+                    .filter(|part| matches!(part, Part::Mock { .. }))
+                    .count()
+            })
+        })
+        .collect();
+    assert_eq!(
+        kept,
+        [2, 2, 2, 2, 0],
+        "four fill the room to the byte, the fifth does not fit"
+    );
+    let named: Vec<&str> = left_out.iter().map(|one| one.request.as_str()).collect();
+    assert_eq!(named, ["r-quote-4"]);
+}

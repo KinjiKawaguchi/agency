@@ -92,7 +92,7 @@ When the decision is about how something looks, show it: a `mock` part is a stat
 
 - The page is whole and static: its CSS in a `<style>` element or `style` attributes, its images as `data:` URIs or inline SVG, up to 60,000 characters. An explanation has at most two mocks, and their pages are not counted in its 30,000 characters. A view holds only so many pages: when the open requests of a team have many mocks, the later ones show their fallback instead.
 - The app draws it in a sandbox: no script runs, nothing is loaded from the network, links, forms and `meta` elements are taken out, and the page cannot reach the app. What needs any of these does not show, so do not use them.
-- The `fallback` is in the request's plain text, and stands for the page on a screen that does not draw it (the command line, a push, an older app). Write it as you would describe the screen to someone on the phone.
+- The `fallback` stands for the page on a screen that does not draw it. When you leave `context` empty, the node puts the fallback in it, so the command line, a push and an older app show it too; when you write `context` yourself, say there what the mock shows. Write the fallback as you would describe the screen to someone on the phone.
 - The page shows a layout; it is not the app. Say in a `caution` what it leaves out (real data, colors, states) when that matters to the decision.
 
 ## What an app that draws no parts shows
