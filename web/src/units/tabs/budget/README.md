@@ -3,7 +3,8 @@
 `BudgetTab` accepts `{ org, chart, unit }`. The chart is already read by the unit
 page. `useFundingAccess` probes the owner-only `/api/funding` route without polling;
 403 and 404 hide the tab. It can be passed to the unit shell's access slot. An
-outage leaves the tab reachable. Its teams are the unit itself and every descendant
+outage leaves the tab reachable.
+The tab is owner-only until #1594 introduces access per part. Its teams are the unit itself and every descendant
 with a team, using the
 chart unit id as the team id. The tab registration follows the unit-page shell.
 
