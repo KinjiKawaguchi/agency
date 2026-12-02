@@ -30,6 +30,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "agency-desktop"
+version = "0.0.0"
+dependencies = [
+ "gpui",
+ "gpui-component",
+ "log",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
