@@ -1,7 +1,7 @@
 //! `agency talk-check` (agency#949): the red team's checks before messages to a team's agents are turned on, read on
 //! the team's node and changing nothing. Each check passes, fails with what to do, or cannot be made on this node.
 //! What needs the file system (the runtime's paths) is handed back for the command to look at.
-use agency_proto::talk_settings::{TalkPath, TalkSettingsReport};
+use agency_proto::talk_settings::{TalkPath, TalkPathKind, TalkSettingsReport};
 
 /// What the runtime says of messages to its agents (`TeamRuntime::talk_setup`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,6 +74,7 @@ pub async fn run(node: &Node, org: &Id, team: &Id, files: HarnessFiles) -> Resul
     checks.push(owner_device(&doc.body, &hosted.owner));
     let trusted = node.config().trusted_fingerprint(org).map(str::to_owned);
     let setup = node.runtime().talk_setup(&hosted).await;
+    let setup_report = setup.as_ref().ok().and_then(|one| one.report.clone());
     checks.extend(runtime_checks(
         &hosted,
         &doc.body,
@@ -82,7 +83,8 @@ pub async fn run(node: &Node, org: &Id, team: &Id, files: HarnessFiles) -> Resul
         &files,
     ));
     checks.extend(versions(node, &doc.body));
-    let paths = files.paths;
+    let report = setup_report;
+    let paths = paths_to_check(&files, report.as_ref()).0;
     Ok(TalkCheck { checks, paths })
 }
 
@@ -227,6 +229,69 @@ pub struct HarnessFiles {
     /// `runtime.talk` of the harness's `config.json`, as a report: `Ok(None)` when it has none, and why it could not
     /// be read otherwise.
     pub config: std::result::Result<Option<TalkSettingsReport>, String>,
+    /// Whether the team's configuration names the socket (`SCRUM_RUNTIME_SOCKET`): then its place is this node's to
+    /// expect, and a runtime that says another fails. When it names none, the harness chooses the place (a private
+    /// directory it makes, which it moves on its own rules), and the runtime's own answer is the place; the owner and
+    /// mode of the socket and of its directory are checked all the same.
+    pub socket_named: bool,
+}
+
+/// The paths to check: the ones this node's configuration gives, but for the socket and its directory when the
+/// configuration names none, which are the place the runtime says (as long as it says an absolute socket and the
+/// directory it is in). What the runtime says that is not so fails; and what it says is checked like what the node
+/// expects, by its owner and its mode.
+pub fn paths_to_check(
+    files: &HarnessFiles,
+    report: Option<&TalkSettingsReport>,
+) -> (Vec<TalkPath>, Vec<Check>) {
+    let kept = || (files.paths.clone(), vec![]);
+    let Some(report) = report.filter(|_| !files.socket_named) else {
+        return kept();
+    };
+    let said = |what: &str, kind: TalkPathKind| {
+        report
+            .paths
+            .iter()
+            .find(|one| one.what == what && one.kind == kind)
+    };
+    let (Some(socket), Some(directory)) = (
+        said("socket", TalkPathKind::Socket),
+        said("socketDir", TalkPathKind::Dir),
+    ) else {
+        return kept();
+    };
+    let (socket_path, directory_path) = (
+        std::path::Path::new(&socket.path),
+        std::path::Path::new(&directory.path),
+    );
+    if !socket_path.is_absolute() || !directory_path.is_absolute() {
+        return kept();
+    }
+    if socket_path.parent() != Some(directory_path) {
+        let says = format!(
+            "the runtime says its socket is {} and the directory it is in {}, which is not the socket's own",
+            socket.path, directory.path
+        );
+        let mut paths = files.paths.clone();
+        paths.retain(|one| one.what != "socket" && one.what != "socketDir");
+        return (
+            paths,
+            vec![Check::new(
+                "the runtime's socket and its directory",
+                Outcome::Failed,
+                says,
+            )],
+        );
+    }
+    let mut paths = files.paths.clone();
+    for one in &mut paths {
+        match one.what.as_str() {
+            "socket" => one.path.clone_from(&socket.path),
+            "socketDir" => one.path.clone_from(&directory.path),
+            _ => {}
+        }
+    }
+    (paths, vec![])
 }
 
 /// What the runtime says and what its files say, against each other, the team this node runs and the root this node
@@ -243,7 +308,10 @@ pub fn runtime_checks(
         definition,
         trusted,
     };
-    let mut checks = from_the_runtime(&pinned, setup.as_ref(), &files.paths);
+    let report = setup.as_ref().ok().and_then(|setup| setup.report.as_ref());
+    let (paths, extra) = paths_to_check(files, report);
+    let mut checks = from_the_runtime(&pinned, setup.as_ref(), &paths);
+    checks.extend(extra);
     let file = match &files.config {
         Err(why) => {
             let says = format!("cannot be read: {why}");
