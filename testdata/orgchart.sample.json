@@ -122,7 +122,8 @@
       "reportsTo": "dev-lead",
       "heads": [
         "app"
-      ]
+      ],
+      "team": "app"
     },
     {
       "id": "carol",
@@ -130,7 +131,8 @@
       "kind": "person",
       "unit": "web",
       "reportsTo": "dev-lead",
-      "heads": []
+      "heads": [],
+      "team": "web"
     },
     {
       "id": "bob",
