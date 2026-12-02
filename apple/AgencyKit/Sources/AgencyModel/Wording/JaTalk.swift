@@ -33,8 +33,8 @@ extension Ja {
         public static let reading = "会話を読み取っています…"
         public static let nothingWritten = "まだ何も書かれていません。"
         /// The head of the notice of an agent that is not running, and the notice under it.
-        public static func awayTitle(_ label: String) -> String { "\(label)は起動していません" }
-        public static let away = "送ったメッセージは、動き出すまで待ちます。1 時間たつと期限切れになり、あとから届くことはありません。"
+        public static func awayTitle(_ label: String) -> String { "\(label)は起動していません。" }
+        public static let away = "送ったメッセージは、起動するまで待ちます。1 時間たつと期限切れになり、あとから届くことはありません。"
         /// Above the box while the node says a reply is awaited.
         public static func waitingFor(_ label: String) -> String { "\(label)の返信を待っています" }
         /// The fold at the top of a long conversation: the earlier entries, and the way to the first of them.
@@ -53,7 +53,7 @@ extension Ja {
         public enum Message {
             public static func queued(_ agent: String) -> String { "\(agent)に届くのを待っています" }
             /// A message waiting for an agent that is not running: it expires after an hour if the agent does not start.
-            public static func queuedAway(_ agent: String) -> String { "\(agent)に届くのを待っています。動き出す前に 1 時間たつと、期限切れになります。" }
+            public static func queuedAway(_ agent: String) -> String { "\(agent)に届くのを待っています。起動する前に 1 時間たつと、期限切れになります。" }
             public static let expired = "届きませんでした(期限切れ)"
             public static func refused(_ reason: String?) -> String {
                 reason.map { "届きませんでした: \($0)" } ?? "届きませんでした(受け付けられませんでした)"

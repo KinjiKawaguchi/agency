@@ -4,6 +4,7 @@
   "version": 14,
   "shape": 2,
   "head": "alice",
+  "viewer": "bob",
   "units": [
     {
       "id": "product",
@@ -121,7 +122,8 @@
       "reportsTo": "dev-lead",
       "heads": [
         "app"
-      ]
+      ],
+      "team": "app"
     },
     {
       "id": "carol",
@@ -129,7 +131,8 @@
       "kind": "person",
       "unit": "web",
       "reportsTo": "dev-lead",
-      "heads": []
+      "heads": [],
+      "team": "web"
     },
     {
       "id": "bob",

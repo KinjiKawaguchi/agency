@@ -25,6 +25,7 @@ struct FlatThemeGuardTests {
         ("static let tagCorner: CGFloat = 3", "a tag has small corners"),
         ("static let ruleWidth: CGFloat = 3", "a notice and the selected row have a thin rule"),
         ("static let underline: CGFloat = 2", "the tab that is shown has a 2 point underline"),
+        ("static let gaugeFrame = Color.primary.opacity(0.45)", "the frame of a gauge's track is darker than a hairline"),
         ("func card() -> some View {", "a section"),
         ("func card(selected: Bool) -> some View {", "a row that can be the open one"),
         ("func notice(_ color: Color) -> some View {", "a notice is a rule"),
@@ -59,6 +60,12 @@ struct FlatThemeGuardTests {
         "AgencyKit/Sources/AgencyUI/Outcomes/OutcomesContent.swift",
         "AgencyKit/Sources/AgencyUI/Evaluation/EvaluationContent.swift",
         "AgencyKit/Sources/AgencyUI/Evaluation/NodeSpeedView.swift",
+    ]
+
+    /// The screens whose bars are `GaugeBar`s, each of which draws no capsule track of its own.
+    static let bars = [
+        "AgencyKit/Sources/AgencyUI/Overview/FundingCard.swift",
+        "AgencyKit/Sources/AgencyUI/Evaluation/EffortSection.swift",
     ]
 
     static func missing(_ code: String, of required: [(code: String, why: String)]) -> [String] {
@@ -100,8 +107,32 @@ struct FlatThemeGuardTests {
         }
         let tabs = Self.source("AgencyKit/Sources/AgencyUI/UnderlineTabs.swift")
         #expect(tabs.contains("Color.primary.frame(height: Theme.underline)") && tabs.contains("Theme.hairline.frame(height: 1)"), "the underline, and the hairline under all")
+        #expect(tabs.contains("ViewThatFits(in: .horizontal)") && tabs.contains("ScrollView(.horizontal, showsIndicators: false)"), "tabs that do not fit in equal shares scroll")
+        #expect(tabs.contains("proxy.scrollTo(selection, anchor: .center)") && tabs.contains("proxy.scrollTo(shown, anchor: .center)"), "and the shown tab is kept in view")
+        #expect(tabs.contains("Text(title(item)).font(.subheadline.weight(.bold)).lineLimit(1).hidden()"), "a tab keeps the room of its word in bold, so that choosing one moves none")
+        #expect(tabs.contains("ForEach(items, id: \\.self) { other in Text(title(other)).font(.subheadline.weight(.bold)).lineLimit(1).hidden() }"), "and in equal shares the room of the widest word, so that a row that is too narrow for it scrolls")
+        #expect(!tabs.contains("minimumScaleFactor"), "a word is never shrunk to fit: the row scrolls instead")
         #expect(tabs.contains("accessibilityElement(children: .contain).accessibilityLabel(label)"), "the group of tabs has a name")
         #expect(!tabs.contains("Capsule(") && !tabs.contains("RoundedRectangle") && !tabs.contains(".background("), "no pill, tray or fill behind a tab")
+    }
+
+    @Test("the bars of the funding card, the allocation rows and the budget meters are gauges that show their whole")
+    func barsAreGauges() {
+        for path in Self.bars {
+            let code = Self.source(path)
+            #expect(code.contains("GaugeBar("), "\(path) draws its bars as gauges")
+            #expect(!code.contains("Capsule(") && !code.contains("UsageBar"), "\(path) has no capsule track of its own")
+        }
+        let gauge = Self.source("AgencyKit/Sources/AgencyUI/GaugeBar.swift")
+        for (code, why) in [
+            ("min(max(value, 0), 1)", "a value past the end fills the frame and no more"),
+            ("ForEach([0.25, 0.5, 0.75], id: \\.self)", "a tick at each quarter"),
+            ("strokeBorder(Theme.gaugeFrame, lineWidth: 1)", "the track is framed"),
+            ("fill.opacity(0.35)", "the pace is a paler fill"),
+        ] {
+            #expect(gauge.contains(code), "\(why)")
+        }
+        #expect(!gauge.contains("Capsule("), "a gauge is nearly square")
     }
 
     @Test("the guard names what is missing and what is present, and nothing else")

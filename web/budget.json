@@ -1,8 +1,8 @@
 {
   "initialJsGzip": 162200,
   "initialCssGzip": 6700,
-  "loadGzip": { "Markdown": 54000 },
+  "loadGzip": { "Markdown": 54000, "SettingsPage": 26000, "TasksTab": 25000 },
   "loadDefaultGzip": 24000,
-  "totalJsGzip": 340000,
+  "totalJsGzip": 360000,
   "firstDeskMs": { "cold": 1000, "warm": 500 }
 }

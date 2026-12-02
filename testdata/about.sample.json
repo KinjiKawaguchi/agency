@@ -25,6 +25,7 @@
     "appliedDecisions",
     "budget",
     "claimLinks",
+    "conversationUnread",
     "createTicket",
     "deviceCustody",
     "effort",
@@ -50,8 +51,10 @@
     "richRequests",
     "teamNodeNotices",
     "tickets",
+    "unitBudgets",
     "unitKeys",
     "unitShape",
+    "unitTargets",
     "viewUnchanged",
     "webPush"
   ]

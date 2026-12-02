@@ -23,7 +23,7 @@ struct InboxSearchRow: View {
                     Text(Ja.Inbox.filterButton)
                     if chosenCount > 0 {
                         Text("\(chosenCount)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
-                            .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20).background(Color.accentColor, in: Capsule())
+                            .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20).background(Color.accentColor, in: RoundedRectangle(cornerRadius: Theme.corner))
                     }
                 }
                 .frame(minHeight: 44)
@@ -78,10 +78,7 @@ struct InboxFilterPanel: View {
                 }
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
+        .card()
     }
 
     private func chip(_ text: String, isOn: Bool, isBold: Bool = false, action: @escaping () -> Void) -> some View {
@@ -92,8 +89,8 @@ struct InboxFilterPanel: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 36)
                 .foregroundStyle(isOn ? Color.white : Color.primary)
-                .background(isOn ? Color.accentColor : Color.clear, in: Capsule())
-                .overlay(Capsule().stroke(isOn ? Color.accentColor : Theme.hairline))
+                .background(isOn ? Color.accentColor : Color.clear, in: RoundedRectangle(cornerRadius: Theme.corner))
+                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(isOn ? Color.accentColor : Theme.hairline))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -142,7 +139,7 @@ struct InboxConditionRow: View {
             .font(.subheadline)
             .padding(.leading, 14).padding(.trailing, 10)
             .frame(minHeight: 36)
-            .background(Color.accentColor.opacity(0.14), in: Capsule())
+            .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: Theme.corner))
             .foregroundStyle(Color.accentColor)
         }
         .buttonStyle(.plain)

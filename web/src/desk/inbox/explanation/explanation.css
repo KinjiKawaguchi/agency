@@ -175,14 +175,14 @@
 .inbox-exp-track {
   height: 12px;
   overflow: hidden;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--track);
 }
 
 .inbox-exp-track i {
   display: block;
   height: 100%;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--ink-2);
 }
 
@@ -214,7 +214,7 @@
   height: 18px;
   place-items: center;
   border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   font-size: 12px;
   line-height: 1;
 }
@@ -246,4 +246,27 @@
 
 .inbox-exp-source span {
   font-weight: 700;
+}
+
+/* The mock of a request: a frame of a fixed height with its own scroll, set by this screen and never by the mock. */
+.inbox-exp-mock {
+  display: block;
+  width: 100%;
+  height: 420px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+  background: #fff;
+}
+
+.inbox-exp-mock.is-waiting {
+  visibility: hidden;
+  height: 0;
+  border: 0;
+}
+
+@media (max-width: 719px) {
+  .inbox-exp-mock {
+    height: 340px;
+  }
 }

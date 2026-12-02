@@ -20,6 +20,8 @@ enum Theme {
 
     static let card = Color.primary.opacity(0.06)
     static let hairline = Color.primary.opacity(0.14)
+    /// The frame of a gauge's track: darker than a hairline, so that the whole of the bar can be seen.
+    static let gaugeFrame = Color.primary.opacity(0.45)
     /// The light fill behind the selected row, a little of the accent.
     static let selectedFill = Color.accentColor.opacity(0.10)
     static let warning = Color.orange
@@ -54,6 +56,13 @@ extension View {
                 }
             }
             .overlay(alignment: .top) { Theme.hairline.frame(height: 1) }
+    }
+
+    /// A post of the reader's own: a rule at its left, in the margin, so that it moves nothing and its words stand where the others' do.
+    func ownRule(_ isOwn: Bool) -> some View {
+        overlay(alignment: .leading) {
+            if isOwn { Color.accentColor.frame(width: Theme.ruleWidth).offset(x: -(Theme.ruleWidth + 5)) }
+        }
     }
 
     /// A notice (a warning, a failure, something to know): a thin rule at its left in its color, and its words beside it, with no box and no tint.

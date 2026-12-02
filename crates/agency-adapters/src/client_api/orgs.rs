@@ -28,6 +28,7 @@ pub(super) const ROUTES: &[Route] = &[
         .reported(),
     Route::get("/api/orgs/{org}/teams/{team}/usage").reported(),
     Route::get("/api/orgs/{org}/teams/{team}/budget").reported(),
+    Route::get("/api/orgs/{org}/budget").reported(),
     Route::get("/api/orgs/{org}/evaluation").reported(),
     Route::get("/api/orgs/{org}/effort").reported(),
     Route::get("/api/orgs/{org}/teams/{team}/activity").reported(),
@@ -43,11 +44,12 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
         .route(ROUTES[1].path, get(get_team))
         .route(ROUTES[2].path, get(get_usage))
         .route(ROUTES[3].path, get(get_budget))
-        .route(ROUTES[4].path, get(get_evaluation))
-        .route(ROUTES[5].path, get(get_effort))
-        .route(ROUTES[6].path, get(get_activity))
-        .route(ROUTES[7].path, post(post_envelope))
-        .route(ROUTES[8].path, post(post_message))
+        .route(ROUTES[4].path, get(get_unit_budgets))
+        .route(ROUTES[5].path, get(get_evaluation))
+        .route(ROUTES[6].path, get(get_effort))
+        .route(ROUTES[7].path, get(get_activity))
+        .route(ROUTES[8].path, post(post_envelope))
+        .route(ROUTES[9].path, post(post_message))
 }
 
 async fn get_org(State(api): Shared, Path(org): Path<String>) -> Response {
@@ -95,6 +97,12 @@ async fn get_budget(State(api): Shared, Path((org, team)): Path<(String, String)
     let result = async {
         crate::budget::budget_status(&api.node, &parse_id(&org)?, &parse_id(&team)?).await
     };
+    respond(result.await)
+}
+
+/// How this week's spend stands against the budget of every unit and of the org.
+async fn get_unit_budgets(State(api): Shared, Path(org): Path<String>) -> Response {
+    let result = async { crate::budget::unit_budget_status(&api.node, &parse_id(&org)?).await };
     respond(result.await)
 }
 

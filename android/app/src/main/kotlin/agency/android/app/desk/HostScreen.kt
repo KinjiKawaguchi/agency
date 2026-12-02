@@ -21,9 +21,12 @@ import androidx.compose.ui.unit.dp
 internal fun HostScreen(model: HostModel) {
     val state by model.state.collectAsState()
     val departure by model.departure.state.collectAsState()
-    BackHandler(enabled = state.address == null && state.busy) { model.disconnect() }
+    BackHandler(enabled = state.address == null && state.busy && !state.disconnecting) { model.departure.request() }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
-        if (state.address == null) SetupScreen(state.busy, state.problem, model::connect)
+        if (state.address == null) SetupScreen(state.busy, state.problem, model::connect,
+            recovery = if (state.recoveryAddress != null || state.disconnecting) {
+                { CredentialRecovery(state, model, departure == null) }
+            } else null)
         else ConnectedDesk(state, model, departure == null)
         departure?.let { DisconnectDialog(it, model.departure::confirm, model.departure::cancel) }
     }
@@ -52,7 +55,8 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
         }
         if (snapshot != null) PairingCard(state.enrollment, snapshot.me.orgs, state.org, state.busy || !interactive,
             model::selectOrg, model::requestDevice, model::refresh)
-        state.problem?.let { ProblemText(it) }
+        if (state.recoveryAddress != null) CredentialRecovery(state, model, interactive)
+        else state.problem?.let { ProblemText(it) }
         if (decisions != null) {
             DecisionInboxScreen(decisions.session, DecisionInboxRead(decisions.session.state.scope, state.read),
                 ready = !state.busy && interactive, onRetry = model::refresh, onRootChange = model::open,
@@ -74,6 +78,7 @@ internal fun ProblemText(problem: HostProblem) {
     val message = when (problem) {
         HostProblem.ADDRESS -> R.string.problem_address
         HostProblem.SIGN_IN -> R.string.problem_sign_in
+        HostProblem.KEPT_SIGN_IN -> R.string.problem_kept_sign_in
         HostProblem.CONNECTION -> R.string.problem_connection
         HostProblem.UPDATE_APP -> R.string.problem_update_app
         HostProblem.UPDATE_NODE -> R.string.problem_update_node

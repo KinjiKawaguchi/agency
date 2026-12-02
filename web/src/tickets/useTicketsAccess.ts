@@ -10,13 +10,16 @@ import { guestOf } from '../guest/provisional'
  * shows nothing, not even that it exists. The read is the page's own (`ticketsQuery`), so opening the page asks nothing again. While it is being read the
  * answer is not known, which is not "no", and a failed read (a node that is down) is `unknown`: the owner does not lose the page in an outage.
  */
-export type TicketsAccess = { status: 'loading' } | { status: 'none' } | { status: 'unknown'; error: Error } | { status: 'available'; orgs: readonly string[] }
+type AccessSummary = { status: 'loading' } | { status: 'none' } | { status: 'unknown'; error: Error } | { status: 'available'; orgs: readonly string[] }
+
+export type OrgTicketsAccess = { status: 'loading' | 'none' | 'available' } | { status: 'unknown'; error: Error }
+export type TicketsAccess = AccessSummary & { byOrg: ReadonlyMap<string, OrgTicketsAccess> }
 
 /**
  * The node's answer to anyone who is not the owner, or has no such org: nothing to show, and nothing to say. The history's access says the same;
  * it is not imported from there, since importing the history's module here makes the bundler split the script every page loads in two.
  */
-const isNotTheOwner = (error: unknown): boolean => error instanceof ApiError && (error.status === 403 || error.status === 404)
+export const isNotTheOwner = (error: unknown): boolean => error instanceof ApiError && (error.status === 403 || error.status === 404)
 
 export function useTicketsAccess(): TicketsAccess {
   const api = useApi()
@@ -27,14 +30,22 @@ export function useTicketsAccess(): TicketsAccess {
   const hasTickets = about.data?.capabilities.includes('tickets') === true
   const orgs = !hasTickets || isGuest ? [] : (me.data?.orgs ?? []) /* stand-in-ok(routing): the orgs to ask about once the viewer is read; the status below says it is not known yet */
   const reads = useQueries({ queries: orgs.map((org) => ticketsQuery(api, org.id)) })
-  if (me.isPending) return { status: 'loading' }
-  if (me.data === undefined && me.error !== null) return { status: 'unknown', error: me.error }
-  if (isGuest) return { status: 'none' }
-  if (about.isPending) return { status: 'loading' }
-  if (about.data === undefined && about.error !== null) return { status: 'unknown', error: about.error }
-  const readable = orgs.filter((_org, index) => reads[index]?.data !== undefined).map((org) => org.id)
-  if (readable.length > 0) return { status: 'available', orgs: readable }
-  if (reads.some((read) => read.isPending)) return { status: 'loading' }
+  const byOrg = new Map(orgs.map((org, index): [string, OrgTicketsAccess] => {
+    const read = reads[index]!
+    const access: OrgTicketsAccess = isNotTheOwner(read.error) ? { status: 'none' }
+      : read.data !== undefined ? { status: 'available' }
+      : read.isPending ? { status: 'loading' }
+      : read.error !== null ? { status: 'unknown', error: read.error } : { status: 'none' }
+    return [org.id, access]
+  }))
+  if (me.isPending) return { byOrg, status: 'loading' }
+  if (me.data === undefined && me.error !== null) return { byOrg, status: 'unknown', error: me.error }
+  if (isGuest) return { byOrg, status: 'none' }
+  if (about.isPending) return { byOrg, status: 'loading' }
+  if (about.data === undefined && about.error !== null) return { byOrg, status: 'unknown', error: about.error }
+  const readable = orgs.filter((org) => byOrg.get(org.id)?.status === 'available').map((org) => org.id)
+  if (readable.length > 0) return { byOrg, status: 'available', orgs: readable }
+  if (reads.some((read) => read.isPending)) return { byOrg, status: 'loading' }
   const failed = reads.flatMap((read) => (read.error === null ? [] : [read.error])).find((error) => !isNotTheOwner(error))
-  return failed === undefined ? { status: 'none' } : { status: 'unknown', error: failed }
+  return failed === undefined ? { byOrg, status: 'none' } : { byOrg, status: 'unknown', error: failed }
 }

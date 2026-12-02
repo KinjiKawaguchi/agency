@@ -40,6 +40,7 @@ internal class BrowserAdmission(
             throw cancelled
         }
         catch (error: AccountChanged) { throw error }
+        catch (error: CredentialUnavailable) { throw error }
         catch (_: Exception) { throw AdmissionUnavailable() }
     }
 

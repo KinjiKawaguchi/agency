@@ -105,6 +105,7 @@ pub async fn team_snapshot(
         // A guest's view is cut to what it answers (`answerer_view`): which participants are the org's agents is not
         // part of it.
         agent_parties: vec![],
+        person_parties: vec![],
         view,
         viewer,
         source: SnapshotSource::Local,

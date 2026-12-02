@@ -405,6 +405,12 @@ fn same_paths(reported: &[TalkPath], expected: &[TalkPath]) -> Vec<Check> {
                 );
                 Check::new(&what, Outcome::Failed, says)
             }
+            // A harness before `writeId` has no store of records, and says none: nothing to check, not a failure.
+            None if one.what == "writes" => Check::new(
+                &what,
+                Outcome::NotHere,
+                "the runtime does not report a store of writeId records (a harness before writeId)",
+            ),
             None => Check::new(
                 &what,
                 Outcome::Failed,

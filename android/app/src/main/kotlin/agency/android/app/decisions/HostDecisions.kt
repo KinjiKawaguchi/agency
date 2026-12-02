@@ -21,6 +21,8 @@ internal class HostDecisionFactory(
 ) {
     suspend fun inspectDisconnect(scope: KeyScope): Set<String>? = inspectKeptDecisions(store, scope, clock, io)
 
+    suspend fun forgetHome(origin: String) = withContext(io) { store.removeHome(origin) }
+
     suspend fun forget(scope: KeyScope) = withContext(io) { store.remove(scope) }
 
     fun open(node: HomeNode, scope: KeyScope, jobs: CoroutineScope, current: () -> Boolean,

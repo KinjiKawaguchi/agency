@@ -51,6 +51,10 @@ pub struct TalkableAgent {
     pub last: Option<LastEntry>,
     /// A message of the account's was delivered, or waits, and no reply has come after it.
     pub is_awaiting_reply: bool,
+    /// How many of the agent's replies (those held back included) the account has not read: the replies after the
+    /// conversation's read mark. Left out by a node that keeps no read marks, so a missing `unread` never means 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unread: Option<u32>,
     /// The key custodies a device must have for the team's node to take its messages (the team's `talk.custody`), so
     /// that a client says before anyone writes whether this device can. Left out while the team takes none: its
     /// setting is wrong, and messages to its agents are off.
@@ -58,12 +62,51 @@ pub struct TalkableAgent {
     pub takes_custody: Vec<crate::org::Custody>,
 }
 
+/// The body of `POST /api/orgs/<org>/teams/<team>/conversations/<talkWith>/read`: the newest entry of the conversation
+/// that has been on the screen. The node takes it as it is given, and moves the read mark only forward.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReadThrough {
+    /// The id of an entry of the conversation (a message's, a reply's, or a held reply's).
+    pub through: String,
+}
+
+impl ReadThrough {
+    /// The most characters an entry's id can have in a body.
+    pub const MOST_ID_CHARACTERS: usize = 200;
+
+    /// Why the body is not one, in the node's words, or `None`.
+    pub fn problem(&self) -> Option<&'static str> {
+        let chars = self.through.chars().count();
+        if chars == 0
+            || chars > Self::MOST_ID_CHARACTERS
+            || self.through.chars().any(char::is_control)
+        {
+            return Some("through must be the id of an entry of the conversation");
+        }
+        None
+    }
+}
+
+/// The answer to a read mark: the conversation's `unread` after it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
+pub struct ReadMarked {
+    pub unread: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
 pub struct LastEntry {
     pub at: Timestamp,
     pub kind: LastEntryKind,
+    /// The entry's words as one short line, cut by the node (at most 160 characters, `…` last when it was cut). Left out
+    /// for a reply held back, whose words were never kept, and for an entry with nothing on any line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

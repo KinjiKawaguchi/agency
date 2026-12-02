@@ -6,6 +6,7 @@ import { useI18n } from '../i18n'
 import { Region } from '../shared/Region'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { INDENT } from './unitModel'
+import { PersonPage } from './person/PersonPage'
 import { UnitPage } from './UnitPage'
 import { UnitTree } from './UnitTree'
 import { tabOf, type UnitTab } from './unitTabs'
@@ -23,6 +24,8 @@ interface Props {
   unit: string | undefined
   /** The tab the address names, if any. */
   tab: unknown
+  /** The member whose page is open, if the address names one. */
+  person?: unknown
 }
 
 /** The shape of the tree while it is read: only the count is a value, so only it is a bar; the rows are bars of the real shape, a level apart. */
@@ -43,7 +46,7 @@ function UnitsSkeleton() {
   )
 }
 
-function UnitsOfOrg({ org, unit, tab }: { org: string; unit: string | undefined; tab: UnitTab }) {
+function UnitsOfOrg({ org, unit, tab, person }: { org: string; unit: string | undefined; tab: UnitTab; person: string | undefined }) {
   const { t } = useI18n()
   const api = useApi()
   const navigate = useNavigate()
@@ -59,20 +62,20 @@ function UnitsOfOrg({ org, unit, tab }: { org: string; unit: string | undefined;
   }
   // Wide, the list and the page are side by side; on a phone one is shown at a time, the page once a unit is open.
   return (
-    <div className="units-split" data-open={unit === undefined ? undefined : ''}>
+    <div className="units-split" data-open={unit === undefined && person === undefined ? undefined : ''}>
       <div className="units-list">
         <p className="units-count">{t.orgUnits.count(chart.units.length, chart.members.length)}</p>
-        <UnitTree org={org} chart={chart} agentStates={agentStates} selected={unit} onSelect={(next) => void navigate({ to: '/units/{-$unit}', params: { unit: next }, search: { org, tab } })} />
+        <UnitTree org={org} chart={chart} agentStates={agentStates} selected={unit} openedPerson={person} onSelect={(next) => void navigate({ to: '/units/{-$unit}', params: { unit: next }, search: { org, tab } })} onOpenPerson={(member, from) => void navigate({ to: '/units/{-$unit}', params: { unit: from }, search: { org, tab, person: member } })} />
       </div>
       <div className="units-detail">
-        {unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} />}
+        {person !== undefined ? <PersonPage org={org} chart={chart} unit={unit} member={person} /> : unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} />}
       </div>
     </div>
   )
 }
 
 /** The tree of units of an org, the left side of the org screen (the unit page is the right side, agency#1514). */
-export function UnitsPage({ org: named, unit, tab: namedTab }: Props) {
+export function UnitsPage({ org: named, unit, tab: namedTab, person: namedPerson }: Props) {
   const org = textOf(named)
   const tab = tabOf(namedTab)
   const { t } = useI18n()
@@ -89,7 +92,7 @@ export function UnitsPage({ org: named, unit, tab: namedTab }: Props) {
             <p className="muted">{t.orgUnits.empty.text}</p>
           </div>
         ) : (
-          <UnitsOfOrg org={chosen} unit={unit} tab={tab} />
+          <UnitsOfOrg org={chosen} unit={unit} tab={tab} person={textOf(namedPerson)} />
         )}
       </Region>
     </section>

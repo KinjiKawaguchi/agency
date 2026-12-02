@@ -1,6 +1,9 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import type { OrgChart } from '../../api/clientApi'
 import type { UnitTab } from '../unitTabs'
+import { useBudgetAccess } from './budget/useBudgetAccess'
+import { useResultsAccess } from './results/useResultsAccess'
+import { useTasksAccess } from './tasks/useTasksAccess'
 
 /** What a tab of a unit's page is given: the org, its chart (units and members, already read) and the unit whose page it is. */
 export interface TabProps {
@@ -33,5 +36,8 @@ export type TabViews = Partial<Record<UnitTab, TabEntry>>
  * this file. A tab with no entry is an empty frame, for everyone.
  */
 export const TAB_VIEWS: TabViews = {
-  results: { view: lazy(() => import('./results/ResultsTab')) },
+  state: { view: lazy(() => import('./state/StateTab')) },
+  tasks: { view: lazy(() => import('./tasks/TasksTab')), useAccess: useTasksAccess },
+  results: { view: lazy(() => import('./results/ResultsTab')), useAccess: useResultsAccess },
+  budget: { view: lazy(() => import('./budget/BudgetTab')), useAccess: useBudgetAccess },
 }

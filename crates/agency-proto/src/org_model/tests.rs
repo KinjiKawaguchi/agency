@@ -241,3 +241,78 @@ fn with_departments_a_department_and_a_team_of_one_id_are_written_each_in_its_ow
     assert!(org.group(&id("web")).is_some());
     assert_eq!(org.team(&id("web")).unwrap().label, "Web again");
 }
+
+/// `in_units()` with who sits where changed: carol in the team `app`, dave in no unit, erin (a node account that
+/// only hosts teams) in the team `web`, a helper agent in `app` and another in the department `ops`.
+fn staffed() -> OrgDefinition {
+    let mut org = in_units();
+    let mut place = |name: &str, unit: Option<&str>| {
+        let at = org
+            .people
+            .iter()
+            .position(|one| one.id == id(name))
+            .unwrap();
+        org.people[at].unit = unit.map(id);
+    };
+    place("carol", Some("app"));
+    place("dave", None);
+    let mut node = person("erin", 5, None);
+    node.unit = Some(id("web"));
+    node.kind = Some(crate::org_units::MemberKind::Node);
+    org.people.push(node);
+    org.with_agents(vec![
+        crate::org_units::Agent::new(id("helper"), "Helper", Some(id("app"))),
+        crate::org_units::Agent::new(id("planner"), "Planner", Some(id("ops"))),
+    ])
+}
+
+#[test]
+fn a_person_s_team_is_the_nearest_unit_at_or_above_theirs_that_has_one() {
+    let org = staffed();
+    assert_eq!(org.team_of(&id("carol")), Some(id("app")), "in the team");
+    assert_eq!(
+        org.team_of(&id("bob")),
+        None,
+        "in a department with no team"
+    );
+    assert_eq!(
+        org.team_of(&id("alice")),
+        None,
+        "in a department above teams"
+    );
+    assert_eq!(org.team_of(&id("dave")), None, "in no unit");
+    assert_eq!(org.team_of(&id("nobody")), None, "no one of the org");
+    // A unit under a team is in that team.
+    let mut deeper = org;
+    deeper.units_mut().push(
+        crate::org_units::OrgUnit::new(id("app-ios"), "App iOS").with_parent(Some(id("app"))),
+    );
+    let at = deeper
+        .people
+        .iter()
+        .position(|one| one.id == id("bob"))
+        .unwrap();
+    deeper.people[at].unit = Some(id("app-ios"));
+    assert_eq!(deeper.team_of(&id("bob")), Some(id("app")));
+}
+
+#[test]
+fn an_agent_s_team_is_its_own_unit_only_and_a_node_account_has_none() {
+    let org = staffed();
+    assert_eq!(org.team_of(&id("helper")), Some(id("app")));
+    assert_eq!(
+        org.team_of(&id("planner")),
+        None,
+        "an agent in a department is in no team"
+    );
+    assert_eq!(
+        org.team_of(&id("erin")),
+        None,
+        "an account that only hosts teams is no one's member"
+    );
+    assert_eq!(
+        acme().team_of(&id("carol")),
+        None,
+        "an org written with departments has people in departments only"
+    );
+}

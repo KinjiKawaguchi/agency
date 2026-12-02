@@ -104,6 +104,12 @@ pub trait ConversationStore {
         team: &Id,
         records: &[crate::conversations::ConversationRecord],
     ) -> Result<()>;
+    /// The account's read marks, and when the node began keeping them; `None` before it has (`begin_reads`).
+    fn conversation_reads(&self) -> Option<crate::conversations::ConversationReads>;
+    fn save_conversation_reads(
+        &self,
+        reads: &crate::conversations::ConversationReads,
+    ) -> Result<()>;
     /// What is kept of a team's conversations beside its entries; the default when nothing is.
     fn conversation_marks(&self, org: &Id, team: &Id) -> crate::conversations::ConversationMarks;
     fn save_conversation_marks(

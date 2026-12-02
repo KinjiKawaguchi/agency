@@ -2,8 +2,8 @@
 import SwiftUI
 
 /// The tabs of a screen and the switches between views of one page (a period, a page of a screen): the one shown is underlined in the ink and a little heavier, the others
-/// have no mark, and one hairline runs under all of them. No pill and no tray (the owner's flat rules, agency#1538). The width is shared equally, and a word that does
-/// not fit shrinks a little rather than wrapping.
+/// have no mark, and one hairline runs under all of them. No pill and no tray (the owner's flat rules, agency#1538). The width is shared equally while every word fits at its own
+/// size; when they do not (five tabs with long words on a phone), each tab keeps the width of its word and the row scrolls sideways, with the tab that is shown kept in view.
 struct UnderlineTabs<Value: Hashable>: View {
     let items: [Value]
     let title: (Value) -> String
@@ -11,26 +11,53 @@ struct UnderlineTabs<Value: Hashable>: View {
     var label: String?
     @Binding var selection: Value
 
+    /// The room a tab keeps at each side of its word when the row scrolls.
+    private static var inset: CGFloat { 12 }
+
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(items, id: \.self) { item in
-                let isShown = item == selection
-                Button { selection = item } label: {
-                    Text(title(item))
-                        .font(.subheadline.weight(isShown ? .bold : .regular))
-                        .foregroundStyle(isShown ? Color.primary : Color.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                        .overlay(alignment: .bottom) { if isShown { Color.primary.frame(height: Theme.underline) } }
-                        .contentShape(Rectangle())
+        // The first row that fits is the one drawn: the equal one when the words fit at their own size, the scrolling one when they do not.
+        ViewThatFits(in: .horizontal) {
+            row(isScrolling: false)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    row(isScrolling: true)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isShown ? .isSelected : [])
+                .onChange(of: selection) { _, shown in withAnimation { proxy.scrollTo(shown, anchor: .center) } }
+                .onAppear { proxy.scrollTo(selection, anchor: .center) }
             }
         }
         .overlay(alignment: .bottom) { Theme.hairline.frame(height: 1) }
         .named(label)
+    }
+
+    private func row(isScrolling: Bool) -> some View {
+        HStack(spacing: 0) {
+            ForEach(items, id: \.self) { item in
+                let isShown = item == selection
+                Button { selection = item } label: {
+                    // The room is the word's in bold, so that choosing a tab does not move the others; in equal shares it is the widest word's, so that a row whose shares
+                    // are narrower than its widest word is not taken to fit.
+                    ZStack {
+                        if isScrolling {
+                            Text(title(item)).font(.subheadline.weight(.bold)).lineLimit(1).hidden()
+                        } else {
+                            ForEach(items, id: \.self) { other in Text(title(other)).font(.subheadline.weight(.bold)).lineLimit(1).hidden() }
+                        }
+                        Text(title(item))
+                            .font(.subheadline.weight(isShown ? .bold : .regular))
+                            .foregroundStyle(isShown ? Color.primary : Color.secondary)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, isScrolling ? Self.inset : 0)
+                    .frame(maxWidth: isScrolling ? nil : .infinity, minHeight: 40)
+                    .overlay(alignment: .bottom) { if isShown { Color.primary.frame(height: Theme.underline) } }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isShown ? .isSelected : [])
+                .id(item)
+            }
+        }
     }
 }
 

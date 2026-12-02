@@ -40,7 +40,8 @@ pub struct TalkSettingsReport {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TalkPath {
-    /// What it is, in the runtime's words (`talk`, `socket`, `state`).
+    /// What it is, in the runtime's words (`state`, `talk`, `config`, `socket`, `socketDir`, and `writes`: where it keeps the
+    /// record of each `writeId`, a directory kept at 0700 that a harness before `writeId` does not report).
     pub what: String,
     pub path: String,
     pub kind: TalkPathKind,

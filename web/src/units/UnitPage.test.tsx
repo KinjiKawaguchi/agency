@@ -5,7 +5,7 @@ import { TAB_VIEWS } from './tabs'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
-const open = (path: string, locale: 'en' | 'ja' = 'en') => renderApp({ path, locale, node: createTestNode({ chart: 'sample' }), enrolled: true })
+const open = (path: string, locale: 'en' | 'ja' = 'en') => renderApp({ path, locale, node: createTestNode({ chart: 'sample', tickets: true, outcomes: true, budget: true }), enrolled: true })
 const tabs = async (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Pages of Development' })
 
 describe('the page of a unit', () => {
@@ -16,6 +16,13 @@ describe('the page of a unit', () => {
     const links = within(await tabs()).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Goal', 'Results'])
     expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['State'])
+  })
+
+  it('leaves the tabs out that the node does not give the viewer, and the address that names one goes to the first that is', async () => {
+    const { history } = renderApp({ path: '/units/dev?tab=tasks', node: createTestNode({ chart: 'sample', budget: true }), enrolled: true })
+    const links = within(await tabs()).getAllByRole('link').map((link) => link.textContent)
+    expect(links).toEqual(['State', 'Budget', 'Goal'])
+    await waitFor(() => expect(history.location.search).toContain('tab=state'))
   })
 
   it('shows the tab the address names, and a tab chosen goes into the address and keeps the unit', async () => {
@@ -83,8 +90,8 @@ describe('the page of a unit', () => {
     } finally {
       delete TAB_VIEWS.tasks
     }
-    open('/units/dev?tab=budget')
-    expect(await screen.findByRole('region', { name: 'Budget' })).toBeEmptyDOMElement()
+    open('/units/dev?tab=goal')
+    expect(await screen.findByRole('region', { name: 'Goal' })).toBeEmptyDOMElement()
   })
 
   describe('what a tab needs of the viewer', () => {
