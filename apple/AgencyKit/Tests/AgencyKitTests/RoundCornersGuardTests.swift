@@ -57,16 +57,26 @@ struct RoundCornersGuardTests {
         for root in ["App/RootView.swift", "Mac/MacRootView.swift"] {
             #expect((files[root] ?? "").contains(".roundControls()"), "\(root) makes every bordered button a capsule")
         }
-        #expect((files["Shared/SetupView.swift"] ?? "").contains(".roundField()"), "the address field is a capsule")
+        #expect((files["Shared/SetupView.swift"] ?? "").contains(".roundField(focused: $isFieldFocused)"), "the address field is a capsule, and pressing anywhere in it focuses it")
         let round = files["AgencyKit/Sources/AgencyUI/RoundControls.swift"] ?? ""
         for (code, why) in [
             ("buttonBorderShape(.capsule)", "a bordered button is a capsule"),
             ("presentationCornerRadius(Theme.panelCorner)", "a sheet has the panel corner"),
             (".background(Theme.card, in: Theme.controlCorner)", "a field is a capsule"),
             (".overlay(Theme.controlCorner.stroke(Theme.hairline))", "with its hairline"),
+            (".contentShape(Theme.controlCorner) .onTapGesture { focused.wrappedValue = true }", "a press anywhere in it focuses the field, which a plain field does only where its text is"),
         ] {
             #expect(round.contains(code), "\(why)")
         }
+    }
+
+    @Test("the composer's field is cut to the panel's corner, so that the editor's square surface does not stand outside the curve")
+    func composerFieldIsClipped() {
+        let composer = Self.sources.first { $0.path == "AgencyKit/Sources/AgencyUI/Talk/Composer.swift" }?.code ?? ""
+        #expect(composer.contains("TextEditor(text: $store.draft)"), "the guard has the field to hold to")
+        let clip = composer.range(of: ".clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))")
+        let background = composer.range(of: ".background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.panelCorner))")
+        #expect(clip != nil && background != nil && clip!.lowerBound < background!.lowerBound, "the editor is clipped before its fill is drawn behind it")
     }
 
     @Test("the scan names an old radius and a number, and not a token or a comment")

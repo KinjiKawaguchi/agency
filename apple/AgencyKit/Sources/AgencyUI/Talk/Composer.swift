@@ -38,6 +38,8 @@ struct Composer: View {
             // What is typed while Face ID is asked would be cleared with the words that were signed: the field waits, as the button does.
             .disabled(store.isSigning)
             .padding(4)
+            // The editor's own surface is square: it is cut to the panel's corner, so that no corner of it stands outside the curve.
+            .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
             .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
             .overlay(alignment: .topLeading) {

@@ -28,7 +28,7 @@ struct SetupView: View {
                 .submitLabel(.go)
                 .focused($isFieldFocused)
                 .onSubmit(connect)
-                .roundField()
+                .roundField(focused: $isFieldFocused)
             if let errorMessage {
                 Text(errorMessage)
                     .font(.footnote)
