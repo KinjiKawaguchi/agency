@@ -95,8 +95,10 @@ boot() {
     --name release16k --package "$SYSTEM_IMAGE" --device pixel_2 --path "$ANDROID_AVD_HOME/device" \
     > "$output/logs/avd.log" 2>&1
   adb start-server
+  # 4 GB: with 3 GB the emulator'"'"'s own low-memory killer took the app'"'"'s process while Google'"'"'s search app and WebView services were starting (12/2, "Kill
+  # 'io.github.kinjikawaguchi.agency' ... reason: min watermark is breached"), and the system started it again, which the gate read as a restart.
   "$sdk/emulator/emulator" @release16k -no-window -no-audio -no-snapshot \
-    -no-boot-anim -no-metrics -accel on -gpu swiftshader -cores 2 -memory 3072 \
+    -no-boot-anim -no-metrics -accel on -gpu swiftshader -cores 2 -memory 4096 \
     -ports 4720,4721 -feature '-Vulkan,-GnssGrpcV1,-ModemSimulator,-NetsimWebUi,-NetsimCliUi' \
     > "$output/logs/emulator.log" 2>&1 &
   emulator_pid=$!
@@ -157,6 +159,19 @@ other_fault_note() { # <start>
 # The pids the app's main process was started under in a start's log, one per line. The log is cleared right before the start, so these are all of that start.
 app_main_pids() { # <log>
   sed -n -e "s/.*am_proc_start.*\[[0-9]*,\([0-9][0-9]*\),[0-9]*,${app_id},.*/\1/p" -e "s/.*Start proc \([0-9][0-9]*\):${app_id}\/.*/\1/p" "$1" | sort -un
+}
+
+# The kills of the emulator's low-memory killer that took one of the app's processes (the pids given) in a start's log: "pid <pid>: <reason>", one per line. A kill of any other process
+# is not the app's. It only says why the app's process went; the gate still fails, since the app was not running as it should.
+lowmem_kills() { # <log> <pid>...
+  local log="$1" pid line reason
+  shift
+  for pid in "$@"; do
+    line="$(grep -E "lowmemorykiller.*Kill '${app_id}' \(${pid}\)" "$log" | head -n 1 || true)"
+    [[ -n "$line" ]] || continue
+    reason="$(printf '%s' "$line" | sed -n 's/.*reason: *//p')"
+    printf 'pid %s: %s\n' "$pid" "${reason:-no reason given}"
+  done
 }
 
 # Sorts the faults of a log into the app's own (any process named like the app) and the emulator's other processes (the launcher, system services).
@@ -229,7 +244,14 @@ check_start() { # <start> <the pid of the start before, or empty>
   local started
   mapfile -t started < <(app_main_pids "$output/logs/logcat-$n.log")
   [[ "${#started[@]}" -gt 0 ]] || fail "$label: the log does not show the app's process being started (see logs/logcat-$n.log)"
-  [[ "${#started[@]}" -eq 1 ]] || fail "$label: the app's process was started ${#started[@]} times in this start (pids ${started[*]}), so something restarted it (see logs/logcat-$n.log)"
+  if [[ "${#started[@]}" -ne 1 ]]; then
+    local killed
+    killed="$(lowmem_kills "$output/logs/logcat-$n.log" "${started[@]}")"
+    if [[ -n "$killed" ]]; then
+      fail "$label: the app's process was started ${#started[@]} times in this start (pids ${started[*]}) because the emulator's low-memory killer took it ($killed): the emulator is short of memory, the app did not restart itself (see logs/logcat-$n.log)"
+    fi
+    fail "$label: the app's process was started ${#started[@]} times in this start (pids ${started[*]}), so something restarted it (see logs/logcat-$n.log)"
+  fi
   [[ "${started[0]}" == "$pid" ]] || fail "$label: the app runs as pid $pid but the log shows it started as pid ${started[0]} (see logs/logcat-$n.log)"
   [[ "$rc_dumpsys" == 0 ]] || fail "$label: the activity list could not be read (see logs/activities-$n.log)"
   grep -i 'ResumedActivity' "$output/logs/activities-$n.log" | grep -qF "$app_id" || fail "$label: the app's activity is not in front"

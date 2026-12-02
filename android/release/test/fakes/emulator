@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
-# Stands in for the emulator: it only has to stay alive until the gate kills it.
+# Stands in for the emulator: it notes how it was started (the gate's tests look at the memory it asks for) and stays alive until the gate kills it.
+[ -z "${FAKE_STATE:-}" ] || echo "$*" > "$FAKE_STATE/emulator-args"
 exec sleep 300
