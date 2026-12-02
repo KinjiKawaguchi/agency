@@ -133,4 +133,5 @@ span.unit-fold { cursor: default; }
 
 /* Wide, the list is beside the page, so the page needs no way back to it. */
 @media (min-width: 720px) { .unit-back { display: none; } }
-.units-org { margin: 0 0 12px; max-width: 100%; }
+.units-org { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; color: var(--ink-3); }
+.units-org select { width: auto; min-width: 0; max-width: min(280px, 100%); }

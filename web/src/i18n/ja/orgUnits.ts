@@ -16,7 +16,7 @@ export const orgUnits: Messages['orgUnits'] = {
   loading: '単位を読み込み中です。',
   empty: { title: 'まだ何もありません', text: '組織に単位ができると、ここに表示されます。' },
   chooseOrg: '組織',
-  oldNode: { title: '組織の画面を出せません', text: 'ホームノードが古いため、組織の画面を出せません。ノードを更新すると出ます。' },
+  oldNode: { title: 'ホームノードが古いようです', text: '組織の画面を出せません。ノードを更新すると出ます。' },
   what: '単位',
   page: {
     tabsLabel: (name) => `${name}のページ`,

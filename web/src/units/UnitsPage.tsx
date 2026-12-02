@@ -93,11 +93,14 @@ function OrgSelect({ orgs, value }: { orgs: ReadonlyArray<{ id: string; label: s
   const navigate = useNavigate()
   if (orgs.length < 2) return null
   return (
-    <select className="units-org" aria-label={t.orgUnits.chooseOrg} value={value} onChange={(event) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org: event.target.value, unit: undefined } })}>
-      {orgs.map((one) => (
-        <option key={one.id} value={one.id}>{one.label}</option>
-      ))}
-    </select>
+    <label className="units-org">
+      <span>{t.orgUnits.chooseOrg}</span>
+      <select value={value} onChange={(event) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org: event.target.value, unit: undefined } })}>
+        {orgs.map((one) => (
+          <option key={one.id} value={one.id}>{one.label}</option>
+        ))}
+      </select>
+    </label>
   )
 }
 
