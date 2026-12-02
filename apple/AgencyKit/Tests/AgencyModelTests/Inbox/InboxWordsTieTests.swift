@@ -54,7 +54,8 @@ struct InboxWordsTieTests {
             ("thread.foldOlder", [], I.foldOlder),
             ("confirm.label", [], I.confirmLabel), ("confirm.title", [], I.confirmTitle), ("confirm.commentOnly", [], I.commentOnly), ("confirm.chose", ["Yes"], I.chose("Yes")),
             ("confirm.note", ["Thanks"], I.note("Thanks")), ("confirm.skip", [], I.confirmSkip), ("confirm.send", [], I.confirmSend), ("confirm.cancel", [], I.confirmCancel),
-            ("decided.failed", [], I.decidedFailed), ("decided.resend", [], I.resend), ("decided.discard", [], I.discard), ("decided.failedNote", [], I.failedNote),
+            ("decided.failed", [], I.decidedFailed), ("decided.resend", [], I.resend), ("decided.discard", [], I.discard),
+            ("decided.refusedLead", [], I.decidedRefused), ("decided.discardNote", [], I.discardNote),
             // A decision being tried again says when the next try is, in the words of a message kept on the device (the same sentence in the Talk outbox).
             ("decided.retryingAt", ["5 分後"], Ja.Talk.Kept.retrying(nextInSeconds: 300)), ("decided.retryingNow", [], Ja.Talk.Kept.retrying(nextInSeconds: 0)),
             ("explanation.background", [], I.explanationBackground), ("explanation.about", [], I.explanationAbout), ("explanation.whyNow", [], I.explanationWhyNow),
@@ -71,8 +72,8 @@ struct InboxWordsTieTests {
     /// title (the app's failure is the desk's banner).
     private static let notInTheListYet: Set<String> = [
         "card.posts", "card.newReplies", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "applied.matching", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title",
-        "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "thread.writing", "thread.chose", "thread.readDocument",
-        "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "decided.refusedLead", "decided.discardNote", "explanation.deltaTo", "explanation.source",
+        "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "decided.failedNote", "thread.writing", "thread.chose", "thread.readDocument",
+        "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
     ]
 
     @Test("each word of the list is the web's, read from the web's file")

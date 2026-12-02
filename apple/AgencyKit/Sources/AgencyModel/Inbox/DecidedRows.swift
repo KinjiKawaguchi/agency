@@ -7,8 +7,9 @@ public struct DecidedRow: Identifiable, Equatable, Sendable {
     public enum Outcome: Equatable, Sendable {
         /// Nothing to say: the decision was made, and is on its way or has arrived.
         case made
-        /// It did not get through. The reason is as the node or the network gave it; a decision kept on this device can be sent again, and, when the node
-        /// refused it for good, discarded (the request comes back on the list with what was written).
+        /// It did not get through. The reason is as the node or the network gave it; a decision kept on this device is sent again while another try may mend
+        /// it, and, when the node received it and refused it for good, only discarded (sending it again would be refused again; the request comes back on the
+        /// list with what was written).
         case failed(reason: String?, canSendAgain: Bool, canDiscard: Bool)
     }
 
@@ -21,9 +22,19 @@ public struct DecidedRow: Identifiable, Equatable, Sendable {
     public let line: String?
     public let at: Date
     public let outcome: Outcome
+    /// When the next try is due, for a decision kept here that is sent again by itself; none for any other row.
+    public let retryAt: Date?
 
     public var isFailed: Bool {
         if case .failed = outcome { true } else { false }
+    }
+
+    /// What a row that is sent again by itself says, in the words of a message that waits: not that it was refused, and nothing of a button it has not got.
+    /// None for a row that was refused, and for one that did not fail.
+    public func waitingLine(at now: Date) -> String? {
+        guard case .failed(_, canSendAgain: true, canDiscard: false) = outcome else { return nil }
+        let seconds = retryAt.map { Int($0.timeIntervalSince(now).rounded(.up)) } ?? 0
+        return Ja.Talk.Kept.retrying(nextInSeconds: max(seconds, 0))
     }
 }
 
@@ -51,10 +62,11 @@ public enum DecidedRows {
 
     private static func row(_ entry: PendingDecision) -> DecidedRow {
         let outcome: DecidedRow.Outcome = entry.failure.map {
-            .failed(reason: entry.shownReason(of: $0).nonEmpty, canSendAgain: true, canDiscard: $0.isFinal)
+            .failed(reason: entry.shownReason(of: $0).nonEmpty, canSendAgain: !$0.isFinal, canDiscard: $0.isFinal)
         } ?? .made
         return DecidedRow(
-            id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.chosenWords, at: entry.createdAt, outcome: outcome
+            id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.chosenWords, at: entry.createdAt, outcome: outcome,
+            retryAt: entry.failure?.isFinal == false ? entry.nextAttemptAt : nil
         )
     }
 
@@ -66,7 +78,7 @@ public enum DecidedRows {
             outcome = .made
         }
         return DecidedRow(
-            id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.summaryWords, at: entry.decidedAt.date, outcome: outcome
+            id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.summaryWords, at: entry.decidedAt.date, outcome: outcome, retryAt: nil
         )
     }
 }
