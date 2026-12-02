@@ -159,7 +159,18 @@ fn account_identity_is_canonical_and_never_comes_from_labels() {
     ] {
         assert!(AccountKey::new(origin, "alice").is_err(), "{origin}");
     }
-    for id in ["", "a\nb"] {
+    for id in ["0", "alice-1", &"a".repeat(40)] {
+        assert!(AccountKey::new("http://127.0.0.1:4700", id).is_ok());
+    }
+    for id in [
+        "",
+        "a\nb",
+        "Alice",
+        "a b",
+        "-alice",
+        "アカウント",
+        &"a".repeat(41),
+    ] {
         assert!(AccountKey::new("https://example.com", id).is_err());
     }
 }

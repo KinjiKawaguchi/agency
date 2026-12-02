@@ -10,7 +10,7 @@ The adapter uses the client's `mine` and `waiting` filtering, and preserves the 
 
 ## Refresh and account changes
 
-Construct `Inbox` for the selected `AccountKey`. `begin_refresh` returns a new state and an opaque `Refresh`; capture that handle with the selected account's transport, run `ReadClient::inbox` off the UI thread, and pass its result to `finish_refresh`. Only the current attempt can complete, and only once. An answer naming a different account fails. The handle prevents late completion, but does not authenticate which transport supplied an answer: the shell must keep transport and handle together.
+Construct `Inbox` for the selected `AccountKey`. `begin_refresh` returns a new state and an opaque `Refresh`; capture that handle with the selected account's transport, run `ReadClient::inbox` off the UI thread, and pass its result to `finish_refresh` on the current inbox state, not on a state captured before the read. Only the current attempt can complete, and only once. An answer naming a different account fails. The handle prevents late completion, but does not authenticate which transport supplied an answer: the shell must keep transport and handle together.
 
 `ReadStatus` distinguishes not started, loading, ready and failed. `data()` and `visible()` return `None` until a complete answer exists. During a refresh or failure they keep the last answer, alongside the current status. A shell must show that status and the snapshot's replica metadata; retained data does not assert freshness. Compatibility and admission errors remain typed errors for the shell to handle before offering further operations.
 

@@ -28,7 +28,7 @@ impl AccountKey {
         {
             return Err(Error::InvalidAddress);
         }
-        if id.is_empty() || id.chars().count() > 200 || id.chars().any(char::is_control) {
+        if !valid_account_id(id) {
             return Err(Error::InvalidIdentity);
         }
         Ok(Self {
@@ -84,4 +84,12 @@ impl ItemKey {
             Self::RootChange { .. } => None,
         }
     }
+}
+
+fn valid_account_id(id: &str) -> bool {
+    (1..=40).contains(&id.len())
+        && !id.starts_with('-')
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }

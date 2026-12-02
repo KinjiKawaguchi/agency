@@ -28,7 +28,11 @@ pub fn account() -> AccountKey {
 }
 
 pub fn post(text: &str, by: Option<&str>) -> Value {
-    json!({"from":"owner", "text":text, "at":"2026-01-02T00:00:00Z", "by":by})
+    let base = json!({"from":"owner", "text":text, "at":"2026-01-02T00:00:00Z"});
+    match by {
+        Some(by) => overlay(&base, json!({"by":by})),
+        None => base,
+    }
 }
 
 pub fn team(org: &str, team: &str, title: &str, posts: Vec<Value>) -> Value {
@@ -44,7 +48,8 @@ pub fn team(org: &str, team: &str, title: &str, posts: Vec<Value>) -> Value {
             "view":overlay(&source["view"], json!({
                 "org":org, "team":team, "label":"Shared team",
                 "requests":[request],
-                "people":[{"id":"lead", "label":"Shared author"}]
+                "people":source["view"]["people"].as_array().unwrap().iter().cloned()
+                    .chain([json!({"id":"lead", "label":"Shared author"})]).collect::<Vec<_>>()
             }))
         }),
     )
