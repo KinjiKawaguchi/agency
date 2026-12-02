@@ -237,6 +237,15 @@ impl OrgDefinition {
         Self { head, ..self }
     }
 
+    /// The targets of unit `unit` as the definition states them; none for a unit it does not have, and in a
+    /// definition written with departments and teams, which has no targets.
+    pub fn targets_of(&self, unit: &Id) -> &[crate::target::Target] {
+        self.units
+            .iter()
+            .find(|one| &one.id == unit)
+            .map_or(&[], |one| one.targets.as_slice())
+    }
+
     /// The units as written, in a definition written in units, for the commands that change them. Every reader
     /// goes through `units()`.
     pub fn units_mut(&mut self) -> &mut Vec<OrgUnit> {

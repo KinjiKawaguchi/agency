@@ -56,6 +56,7 @@ pub mod outbox;
 pub mod outcome_readings;
 pub mod outcomes;
 pub mod outcomes_config;
+pub mod owner_changes;
 pub mod peer_about;
 pub mod peer_features;
 pub mod pending_root;

@@ -128,6 +128,31 @@ const PAGE_HEADERS: Record<string, string> = {
   'cache-control': 'no-store',
 }
 
+/**
+ * The page that draws a request's mock (`/frame/mock.html`, docs/protocol.md, "Mocks") has a policy of its own, as it has on the real node: no network, no forms, no frames, inline styles
+ * and data: images only, and a sandbox. It is the one page that is not under the page policy above, and the one that does not carry the token.
+ */
+const RELAY_HEADERS: Record<string, string> = {
+  'content-type': 'text/html; charset=utf-8',
+  'content-security-policy':
+    "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'permissions-policy': 'accelerometer=(), camera=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=()',
+  'cache-control': 'no-store',
+}
+
+const RELAY_PATH = '/frame/mock.html'
+
+/** Answers the relay page with its own headers, from the folder that holds it (the built client, or the public folder of the dev server). */
+const relayMiddleware =
+  (folder: string) =>
+  async (message: IncomingMessage, response: ServerResponse, next: () => void): Promise<void> => {
+    if (message.method !== 'GET' || message.url?.split('?')[0] !== RELAY_PATH) return next()
+    for (const [name, value] of Object.entries(RELAY_HEADERS)) response.setHeader(name, value)
+    response.end(await readFile(resolve(folder, 'frame/mock.html'), 'utf8'))
+  }
+
 const isPageRequest = (message: IncomingMessage): boolean =>
   message.method === 'GET' && message.url !== undefined && !message.url.startsWith('/api/') && !/\.[a-z0-9]+$/i.test(message.url.split('?')[0] ?? '')
 
@@ -135,10 +160,14 @@ const isPageRequest = (message: IncomingMessage): boolean =>
 export function mockNodePlugin(): Plugin {
   return {
     name: 'agency-mock-node',
-    configureServer: (server) => void server.middlewares.use(apiMiddleware()),
+    configureServer: (server) => {
+      server.middlewares.use(apiMiddleware())
+      server.middlewares.use(relayMiddleware(resolve(server.config.root, 'public')))
+    },
     transformIndexHtml: { order: 'post', handler: (html, context) => (context.server === undefined ? html : withToken(html)) },
     configurePreviewServer: (server) => {
       server.middlewares.use(apiMiddleware())
+      server.middlewares.use(relayMiddleware(resolve(server.config.root, server.config.build.outDir)))
       server.middlewares.use(async (message, response, next) => {
         if (!isPageRequest(message)) return next()
         const html = await readFile(resolve(server.config.root, server.config.build.outDir, 'index.html'), 'utf8')

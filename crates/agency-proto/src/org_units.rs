@@ -38,6 +38,11 @@ pub struct OrgUnit {
     /// `unitBudgets`). A unit with a `plan` has none: its budget is its plan's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weekly_budget_usd: Option<u32>,
+    /// Where the org says KPIs should be, by when (`unitTargets`). Left out when empty, so a version signed before
+    /// keeps its bytes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<crate::target::Target>>", optional)]
+    pub targets: Vec<crate::target::Target>,
 }
 
 impl OrgUnit {
@@ -51,6 +56,7 @@ impl OrgUnit {
             team: None,
             plan: None,
             weekly_budget_usd: None,
+            targets: vec![],
         }
     }
 
@@ -60,6 +66,11 @@ impl OrgUnit {
 
     pub fn with_head(self, head: Option<Id>) -> Self {
         Self { head, ..self }
+    }
+
+    /// The same unit with these targets.
+    pub fn with_targets(self, targets: Vec<crate::target::Target>) -> Self {
+        Self { targets, ..self }
     }
 
     /// The same unit, run by a harness on the node at `node`.
