@@ -12,6 +12,7 @@ export const inbox: Messages['desk']['inbox'] = {
   others: 'ほかのメンバーの返信待ち',
   filters: {
     places: '組織・チーム（いくつでも）',
+    withCount: (word, count) => `${word}（${count}）`,
     orgAll: (org) => `${org}（すべて）`,
     froms: '起案したエージェント',
     sort: '並び順',
