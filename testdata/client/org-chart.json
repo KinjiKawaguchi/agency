@@ -39,5 +39,6 @@
       "waiting": 2
     }
   ],
-  "version": 7
+  "version": 7,
+  "viewer": "alice"
 }
