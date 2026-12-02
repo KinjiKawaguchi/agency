@@ -69,9 +69,14 @@ private fun ItemAnswerField(item: RequestItem, draft: ItemDraft, words: InboxWor
         item.request.kind == "question" -> words.text("box.replyLabel")
         else -> words.text("box.commentLabel", "from" to item.author)
     }
+    val warning = commentLimitWarning(draft, words)
     Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     OutlinedTextField(draft.text, { onChange(draft.copy(text = it)) }, enabled = item.canAnswer,
-        modifier = Modifier.fillMaxWidth().testTag("answer-text").semantics { contentDescription = label }, minLines = 2)
+        modifier = Modifier.fillMaxWidth().testTag("answer-text").semantics {
+            contentDescription = label
+            if (warning != null) error(warning)
+        }, minLines = 2, maxLines = 6)
+    if (warning != null) CommentLimitWarning(warning)
 }
 
 @Composable
