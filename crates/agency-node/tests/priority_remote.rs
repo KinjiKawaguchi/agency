@@ -1,6 +1,6 @@
-//! A priority decision for a team on another node is kept by the home node only when that node can take it:
-//! one that was read recently and lacks the capability `prioritize` is refused at once, naming its release,
-//! instead of queueing a decision it would refuse. A node not read, or not read lately, says nothing.
+//! A priority decision, or a new ticket, for a team on another node is kept by the home node only when that node can
+//! take it: one that was read recently and lacks the capability `prioritize` (or `createTicket`) is refused at once,
+//! naming its release, instead of queueing a decision it would refuse. A node not read, or not read lately, says nothing.
 mod common;
 
 use agency_core::decisions::DecisionNote;
@@ -53,9 +53,10 @@ fn decision(
     kind: EnvelopeKind,
     byte: u8,
 ) -> Signed<Envelope> {
-    let (target, choice) = match kind {
-        EnvelopeKind::Prioritize => ("app#12", "high"),
-        _ => ("r-1", "a"),
+    let (target, text, choice) = match kind {
+        EnvelopeKind::Prioritize => ("app#12", "", Some("high")),
+        EnvelopeKind::CreateTicket => ("app#10", "A new ticket", None),
+        _ => ("r-1", "", Some("a")),
     };
     let body = Envelope {
         id: EnvelopeId::from_bytes([byte; 16]),
@@ -64,8 +65,8 @@ fn decision(
         team: id("ext"),
         target: target.into(),
         payload: Payload {
-            text: String::new(),
-            choice: Some(choice.into()),
+            text: text.into(),
+            choice: choice.map(str::to_owned),
         },
         account: running.node.account(),
         at: running.node.now_text(),
@@ -143,6 +144,62 @@ async fn a_node_that_lists_it_or_was_not_read_lately_is_sent_the_priority() {
         let alice = alice_with_ext(alice, EXT, kept);
         let key = device(&alice).await;
         let kept = keep(&alice, &key, EnvelopeKind::Prioritize, 3)
+            .await
+            .unwrap();
+        assert!(matches!(kept, Kept::Queued(_)), "{what}");
+    }
+}
+
+#[tokio::test]
+async fn a_node_read_lately_without_createticket_is_not_sent_a_new_ticket() {
+    let (alice, _) = alice().await;
+    let kept = Some((
+        about_without("0.2.0", Capability::CreateTicket),
+        Duration::hours(1),
+    ));
+    let alice = alice_with_ext(alice, EXT, kept);
+    let key = device(&alice).await;
+
+    let refused = keep(&alice, &key, EnvelopeKind::CreateTicket, 4)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::BadRequest);
+    assert!(
+        refused.message.contains("release 0.2.0"),
+        "{}",
+        refused.message
+    );
+    assert!(refused.message.contains("a ticket being created"));
+    assert!(alice.node.store().recent_decisions(10).is_empty());
+    let priority = keep(&alice, &key, EnvelopeKind::Prioritize, 5)
+        .await
+        .unwrap();
+    assert!(
+        matches!(priority, Kept::Queued(_)),
+        "a node without createTicket still takes a priority it lists"
+    );
+}
+
+#[tokio::test]
+async fn a_node_that_lists_createticket_or_was_not_read_lately_is_sent_the_new_ticket() {
+    for (what, kept) in [
+        (
+            "lists it",
+            Some((About::of_release("0.5.0"), Duration::hours(1))),
+        ),
+        ("never read", None),
+        (
+            "read four days ago",
+            Some((
+                about_without("0.2.0", Capability::CreateTicket),
+                Duration::days(4),
+            )),
+        ),
+    ] {
+        let (alice, _) = alice().await;
+        let alice = alice_with_ext(alice, EXT, kept);
+        let key = device(&alice).await;
+        let kept = keep(&alice, &key, EnvelopeKind::CreateTicket, 6)
             .await
             .unwrap();
         assert!(matches!(kept, Kept::Queued(_)), "{what}");

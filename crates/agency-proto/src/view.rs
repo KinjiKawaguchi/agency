@@ -519,7 +519,10 @@ impl Request {
     }
 
     fn check_limits(&self) -> Result<(), String> {
-        if self.answer_with.kind == EnvelopeKind::Prioritize {
+        if matches!(
+            self.answer_with.kind,
+            EnvelopeKind::Prioritize | EnvelopeKind::CreateTicket
+        ) {
             return Err("a request is answered with an answer or a judge".into());
         }
         let optional = [&self.to, &self.issue].into_iter().flatten();

@@ -474,6 +474,18 @@ impl TeamRuntime for TimedRuntime {
         .await
     }
 
+    async fn create_ticket(
+        &self,
+        team: &HostedTeam,
+        ticket: agency_proto::create_ticket::NewTicket,
+    ) -> Result<agency_proto::create_ticket::TicketCreated, RuntimeError> {
+        self.call(
+            "runtime createTicket",
+            self.inner.create_ticket(team, ticket),
+        )
+        .await
+    }
+
     async fn message(
         &self,
         team: &HostedTeam,

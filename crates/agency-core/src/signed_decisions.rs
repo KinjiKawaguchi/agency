@@ -56,9 +56,9 @@ pub(crate) fn check_signed(
     Ok((doc, place))
 }
 
-/// A `prioritize` for a team on another node that this node has read recently and found without the
-/// capability `prioritize` is refused here, with the release the node runs, instead of being queued for a
-/// node that would refuse it. A node never read, or not read lately, says nothing, and the envelope is sent.
+/// A `prioritize` or a `createTicket` for a team on another node that this node has read recently and found
+/// without the capability of its kind is refused here, with the release the node runs, instead of being queued for
+/// a node that would refuse it. A node never read, or not read lately, says nothing, and the envelope is sent.
 fn refuse_for_lacking_node(
     node: &Node,
     org: &Id,
@@ -66,11 +66,15 @@ fn refuse_for_lacking_node(
     place: &TeamPlace,
     kind: EnvelopeKind,
 ) -> Result<()> {
-    if kind != EnvelopeKind::Prioritize || node.runs_here(org, team) {
+    let (capability, what) = match kind {
+        EnvelopeKind::Prioritize => (Capability::Prioritize, "a ticket's priority being set"),
+        EnvelopeKind::CreateTicket => (Capability::CreateTicket, "a ticket being created"),
+        EnvelopeKind::Answer | EnvelopeKind::Judge => return Ok(()),
+    };
+    if node.runs_here(org, team) {
         return Ok(());
     }
-    let what = "a ticket's priority being set";
-    match refusal_for_lacking(node, org, &place.node, Capability::Prioritize, what) {
+    match refusal_for_lacking(node, org, &place.node, capability, what) {
         Some(reason) => Err(Error::bad_request(reason)),
         None => Ok(()),
     }

@@ -271,8 +271,15 @@ pub(crate) async fn accept_envelope_for(
     if node.store().is_applied(&envelope.id) {
         return Ok((Accepted::Duplicate, None));
     }
-    if envelope.kind == EnvelopeKind::Prioritize {
-        crate::priorities::apply(node, &hosted, envelope, &person.id).await?;
+    if matches!(
+        envelope.kind,
+        EnvelopeKind::Prioritize | EnvelopeKind::CreateTicket
+    ) {
+        if envelope.kind == EnvelopeKind::Prioritize {
+            crate::priorities::apply(node, &hosted, envelope, &person.id).await?;
+        } else {
+            crate::ticket_creation::apply(node, &hosted, envelope, &person.id).await?;
+        }
         node.store()
             .record_applied(&envelope.id, &node.now_text())?;
         crate::applied_decisions::note_applied(node, &signed, &person.id, None);

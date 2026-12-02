@@ -41,20 +41,34 @@ pub async fn org_tickets(node: &Node, org: &Id) -> Result<OrgTickets> {
     // Together: a node that does not answer holds back only its own teams.
     let reads = places.iter().map(|place| team_tickets(node, org, place));
     let answers = futures_util::future::join_all(reads).await;
-    let (mut teams, mut unavailable, mut prioritize_unavailable) =
-        (Vec::new(), Vec::new(), Vec::new());
+    let mut teams = Vec::new();
+    let mut unavailable = Vec::new();
+    let mut prioritize_unavailable = Vec::new();
+    let mut create_unavailable = Vec::new();
     for (place, answer) in places.iter().zip(answers) {
         match answer {
-            Ok(tickets) => match priority_refusal(node, org, place) {
-                Some(reason) => {
-                    teams.push(tickets.without_priority_targets());
-                    prioritize_unavailable.push(TeamUnavailable {
-                        team: place.id.clone(),
-                        reason,
-                    });
-                }
-                None => teams.push(tickets),
-            },
+            Ok(tickets) => {
+                let tickets = match priority_refusal(node, org, place) {
+                    Some(reason) => {
+                        prioritize_unavailable.push(TeamUnavailable {
+                            team: place.id.clone(),
+                            reason,
+                        });
+                        tickets.without_priority_targets()
+                    }
+                    None => tickets,
+                };
+                teams.push(match create_refusal(node, org, place) {
+                    Some(reason) => {
+                        create_unavailable.push(TeamUnavailable {
+                            team: place.id.clone(),
+                            reason,
+                        });
+                        tickets.without_create_targets()
+                    }
+                    None => tickets,
+                });
+            }
             Err(reason) => unavailable.push(TeamUnavailable {
                 team: place.id.clone(),
                 reason,
@@ -67,6 +81,7 @@ pub async fn org_tickets(node: &Node, org: &Id) -> Result<OrgTickets> {
         teams,
         unavailable,
         prioritize_unavailable,
+        create_unavailable,
     })
 }
 
@@ -74,16 +89,38 @@ pub async fn org_tickets(node: &Node, org: &Id) -> Result<OrgTickets> {
 /// lately and lacks the capability `prioritize`, so a decision signed for it would be refused there. A team
 /// on this node, and a node not read lately, say nothing: the ticket's runtime answers for what it can write.
 fn priority_refusal(node: &Node, org: &Id, place: &TeamPlace) -> Option<String> {
-    if node.hosted(org, &place.id).is_some() {
-        return None;
-    }
-    refusal_for_lacking(
+    lacking_refusal(
         node,
         org,
-        &place.node,
+        place,
         Capability::Prioritize,
         "a ticket's priority being set",
     )
+}
+
+/// Why the tickets of a team on another node are given without the places for a new ticket (`createWith`): its
+/// node was read lately and lacks the capability `createTicket`.
+fn create_refusal(node: &Node, org: &Id, place: &TeamPlace) -> Option<String> {
+    lacking_refusal(
+        node,
+        org,
+        place,
+        Capability::CreateTicket,
+        "a ticket being created",
+    )
+}
+
+fn lacking_refusal(
+    node: &Node,
+    org: &Id,
+    place: &TeamPlace,
+    capability: Capability,
+    what: &str,
+) -> Option<String> {
+    if node.hosted(org, &place.id).is_some() {
+        return None;
+    }
+    refusal_for_lacking(node, org, &place.node, capability, what)
 }
 
 fn generated_at(node: &Node) -> Timestamp {
