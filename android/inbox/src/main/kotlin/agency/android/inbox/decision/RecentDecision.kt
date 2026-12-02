@@ -28,13 +28,25 @@ private fun note(text: String?): String? = text?.let(::trimNodeWhitespace)?.let 
 internal fun RequestItem.notes(response: ItemResponse): DecisionNotes = DecisionNotes(note(request.title),
     response.choice?.let { key -> note(request.options.firstOrNull { it.key == key }?.text) })
 data class DecisionAttempt(val command: DecisionCommand, val number: Int)
-enum class DecisionPhase { PENDING, ACCEPTED, FAILED }
+enum class DecisionPhase { PENDING, ACCEPTED, QUEUED, REFUSED, UNEXPECTED, EXPIRED }
 
 data class RecentDecision(
     val command: DecisionCommand, val item: RequestItem, val draft: ItemDraft,
-    val phase: DecisionPhase = DecisionPhase.PENDING, val tries: Int = 1,
+    val result: DecisionResult? = null, val tries: Int = 1,
+    val signedAt: java.time.Instant? = null,
     val createdAt: String = java.time.Instant.now().toString(),
 ) {
+    val phase: DecisionPhase get() = when (result) {
+        null -> DecisionPhase.PENDING
+        DecisionResult.Accepted -> DecisionPhase.ACCEPTED
+        is DecisionResult.Retryable -> DecisionPhase.QUEUED
+        is DecisionResult.Refused -> DecisionPhase.REFUSED
+        is DecisionResult.Unexpected -> DecisionPhase.UNEXPECTED
+        DecisionResult.Expired -> DecisionPhase.EXPIRED
+    }
+    val needsAttention: Boolean get() = result != null && result != DecisionResult.Accepted
+    val retryExpiresAt: java.time.Instant? get() = signedAt?.takeIf { result is DecisionResult.Retryable }
+        ?.plusSeconds(DECISION_MAX_AGE_SECONDS + 1)
     val response: ItemResponse get() = command.response
     val attempt: DecisionAttempt get() = DecisionAttempt(command, tries)
     val choiceLabel: String? get() = item.request.options.firstOrNull { it.key == response.choice }?.text?.let(::shownLabel)
@@ -52,7 +64,7 @@ data class RecentDecision(
 
     /** Match the web's recent group: failures stay visible; kind/author filters exclude decisions. */
     fun matches(conditions: InboxConditions): Boolean {
-        if (phase == DecisionPhase.FAILED) return true
+        if (needsAttention) return true
         if (conditions.kind != null || conditions.authors.isNotEmpty()) return false
         val key = response.key
         if (conditions.places.isNotEmpty() && key.org !in conditions.places && "${key.org}/${key.team}" !in conditions.places) return false

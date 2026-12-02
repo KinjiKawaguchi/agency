@@ -26,11 +26,17 @@ use snapshot_files::{
 #[test]
 fn a_release_is_kept_to_be_read() {
     let found = snapshots();
+    assert!(!found.is_empty(), "no snapshot is kept");
+    // Each kept release has the data of both nodes of its run.
     let tags: BTreeSet<&str> = found.iter().map(|(tag, _, _)| tag.as_str()).collect();
-    assert!(
-        tags.contains("v0.3.0"),
-        "the first snapshot, v0.3.0, is missing: {tags:?}"
-    );
+    for tag in tags {
+        let nodes: BTreeSet<&str> = found
+            .iter()
+            .filter(|(kept, _, _)| kept == tag)
+            .map(|(_, node, _)| node.as_str())
+            .collect();
+        assert_eq!(nodes, BTreeSet::from(["alice", "bob"]), "{tag}");
+    }
 }
 
 #[tokio::test]

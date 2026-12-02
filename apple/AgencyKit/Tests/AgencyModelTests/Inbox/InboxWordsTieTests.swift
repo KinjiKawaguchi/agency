@@ -68,8 +68,8 @@ struct InboxWordsTieTests {
     /// title (the app's failure is the desk's banner).
     private static let notInTheListYet: Set<String> = [
         "card.posts", "card.newReplies", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "applied.matching", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title",
-        "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "thread.writing", "thread.chose", "thread.readDocument",
-        "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
+        "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "box.overLimit", "thread.writing", "thread.chose", "thread.readDocument",
+        "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "decided.refusedLead", "decided.discardNote", "explanation.deltaTo", "explanation.source",
     ]
 
     @Test("each word of the list is the web's, read from the web's file")

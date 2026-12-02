@@ -42,6 +42,31 @@ describe('text that someone else wrote, made printable', () => {
   })
 })
 
+describe('the tag characters, hidden but for the three flags of the shared file', () => {
+  const flags = sharedHidden.keptSequences.map((one) => one.map((hex) => String.fromCodePoint(Number.parseInt(hex, 16))).join(''))
+
+  it('keeps the three flags whole, as a label and as a text', () => {
+    expect(flags).toHaveLength(3)
+    for (const flag of flags) {
+      expect(printable(flag)).toBe(flag)
+      expect(printableText(flag)).toBe(flag)
+      expect(printable(`a${flag}b`)).toBe(`a${flag}b`)
+    }
+  })
+
+  it('hides each tag character of a flag as soon as the flag is not whole, or has one more next to it', () => {
+    for (const flag of flags) {
+      const points = [...flag]
+      for (let at = 1; at < points.length; at++) {
+        const dropped = points.filter((_, index) => index !== at).join('')
+        expect(printable(dropped), `U+${points[at]?.codePointAt(0)?.toString(16)} dropped`).toBe([...dropped].map((one, index) => (index === 0 ? one : '?')).join(''))
+        expect(printable(`${flag}\u{E0041}`)).toBe(`${flag}?`)
+        expect(printable(`\u{E0041}${flag}`)).toBe(`?${flag}`)
+      }
+    }
+  })
+})
+
 describe('the labels of an answer, made printable wherever they lie', () => {
   const dirty = `Al${String.fromCodePoint(0x202e)}ce`
   it('turns a label, a label of a choice, and each label of a list and of what lies in it', () => {

@@ -43,7 +43,7 @@ private fun DecisionInboxContent(session: DecisionSession, read: InboxRead, read
         session.change(item?.let { session.state.observe(it) } ?: session.state.copy(confirmation = null))
     }
     val recent = RecentDecisionGroup(if (validScope) state.recent else emptyList(), ready && validScope,
-        { session.apply(session.state.retry(it, ready && validScope)) }, { session.change(session.state.discard(it)) })
+        { session.retry(it, ready && validScope) }, { session.discard(it) })
     InboxLayoutScreen(item != null, list = {
         InboxScreen(read, list, { list = it }, onRetry, { entry ->
             if (entry.change != null) onRootChange(entry)

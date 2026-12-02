@@ -23,6 +23,7 @@ internal fun decisionSnapshot(item: RequestItem) = fixtureInbox().let { snapshot
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
 class DecisionInteractionTest {
+    private val retryable = DecisionResult.Retryable(java.time.Instant.now())
     @get:Rule val compose = createComposeRule()
     private val item = fixtureItem()
     private val draft = ItemDraft(item.key, "go", "My comment")
@@ -31,7 +32,7 @@ class DecisionInteractionTest {
     @Test fun confirmationMovesImmediatelyToRecentAndFailedRetryDiscardRestoreDraft() {
         lateinit var session: DecisionSession
         var calls = emptyList<DecisionAttempt>()
-        var result = CompletableDeferred<Boolean>()
+        var result = CompletableDeferred<DecisionResult>()
         compose.setContent { InboxTheme {
             session = rememberDecisionSession(scope, onConfirmationChange = {}, onSubmit = { calls = calls + it; result.await() })
             DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(item))), true, {}, {})
@@ -46,11 +47,11 @@ class DecisionInteractionTest {
         compose.onNodeWithTag("item-scroll").assertDoesNotExist()
         compose.onNodeWithTag("recent-decisions").assertExists()
         compose.onNodeWithText("Could not be sent").assertDoesNotExist()
-        compose.runOnIdle { assertEquals(1, calls.size); result.complete(false) }
+        compose.runOnIdle { assertEquals(1, calls.size); result.complete(retryable) }
         compose.onNodeWithText("Could not be sent").assertExists()
         compose.runOnIdle { result = CompletableDeferred() }
         compose.onNodeWithContentDescription("Send again: Release the update?").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(2, calls.size); assertEquals(calls[0].command, calls[1].command); result.complete(false) }
+        compose.runOnIdle { assertEquals(2, calls.size); assertEquals(calls[0].command, calls[1].command); result.complete(retryable) }
         compose.onNodeWithContentDescription("Discard: Release the update?").performScrollTo().performClick()
         compose.onNodeWithTag("recent-decisions").assertDoesNotExist()
         compose.runOnIdle { session.change(session.state.open(item)); assertEquals(draft, session.state.draft(item)) }
@@ -62,7 +63,7 @@ class DecisionInteractionTest {
         lateinit var session: DecisionSession
         var current by mutableStateOf(item)
         compose.setContent { InboxTheme {
-            session = rememberDecisionSession(scope, onConfirmationChange = {}, onSubmit = { fail("Held decision submitted"); false })
+            session = rememberDecisionSession(scope, onConfirmationChange = {}, onSubmit = { fail("Held decision submitted"); DecisionResult.Unexpected() })
             DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(current))), true, {}, {})
         } }
         compose.runOnIdle { session.change(session.state.open(item).edit(item, draft)) }
@@ -96,7 +97,7 @@ class DecisionInteractionTest {
     @Test fun scopeSwitchDiscardsUiStateAndIgnoresTheOldSubmissionResult() {
         lateinit var session: DecisionSession
         var currentScope by mutableStateOf(scope)
-        val result = CompletableDeferred<Boolean>()
+        val result = CompletableDeferred<DecisionResult>()
         compose.setContent { InboxTheme {
             session = rememberDecisionSession(currentScope, false, {}, { result.await() })
             DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(item))), true, {}, {})
@@ -109,7 +110,7 @@ class DecisionInteractionTest {
         compose.runOnIdle { currentScope = scope.copy(node = "https://other.example") }
         compose.onNodeWithTag("recent-decisions").assertDoesNotExist()
         compose.onNodeWithText("Release the update?").assertDoesNotExist()
-        compose.runOnIdle { result.complete(false) }
+        compose.runOnIdle { result.complete(retryable) }
         compose.runOnIdle { assertTrue(session.state.recent.isEmpty()); assertTrue(session.state.drafts.isEmpty()) }
     }
 
@@ -117,7 +118,7 @@ class DecisionInteractionTest {
         lateinit var session: DecisionSession
         var preferences = emptyList<Boolean>()
         compose.setContent { InboxTheme {
-            session = rememberDecisionSession(scope, false, { preferences = preferences + it }, { true })
+            session = rememberDecisionSession(scope, false, { preferences = preferences + it }, { DecisionResult.Accepted })
             DecisionConfirmationSetting(session.state.confirmBefore, { session.change(session.state.copy(confirmBefore = it)) }, InboxWords.forLanguage("en"))
         } }
         compose.onNodeWithTag("confirm-setting").assertIsOff().performClick().assertIsOn()
@@ -136,7 +137,7 @@ class DecisionInteractionTest {
         var current by mutableStateOf(item)
         val card = hasText("Release the update?") and hasClickAction()
         compose.setContent { InboxTheme {
-            session = rememberDecisionSession(scope, false, {}, { true })
+            session = rememberDecisionSession(scope, false, {}, { DecisionResult.Accepted })
             DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(current))), true, {}, {})
         } }
         compose.runOnIdle {

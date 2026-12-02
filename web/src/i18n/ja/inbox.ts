@@ -65,6 +65,7 @@ export const inbox: Messages['desk']['inbox'] = {
     replyWith: (option) => `「${option}」で返信する`,
     comment: 'コメントを送る',
     needOption: '決めるには、選択肢を選んでください。',
+    overLimit: (most: string, over: string) => `コメントは ${most} 文字までです。${over} 文字超えています。`,
     keys: '数字キーで選択肢を選び、⌘ + Enter で送ります。',
   },
   bar: {
@@ -104,6 +105,8 @@ export const inbox: Messages['desk']['inbox'] = {
     discard: '破棄',
     discardFor: (title) => `破棄: ${title}`,
     failedNote: 'ホームノードに届きません。破棄すると、書いた内容つきでリクエストが一覧に戻ります。',
+    refusedLead: 'ノードが決定を受け付けませんでした。',
+    discardNote: '破棄すると、書いた内容つきでリクエストが一覧に戻ります。',
   },
   settings: {
     title: '決める前の確認',

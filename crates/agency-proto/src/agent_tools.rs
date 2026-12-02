@@ -4,7 +4,7 @@
 //! (docs/protocol.md, "Agents' tools"); the limits here are the runtime's, so a refusal comes before any runtime run.
 use crate::explanation::Explanation;
 use crate::ids::{EnvelopeId, Id};
-use crate::org::is_hidden_char;
+use crate::org::{has_hidden, hidden_in};
 use crate::view::Request;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -166,7 +166,7 @@ fn within(what: &str, text: &str, limit: usize) -> Result<(), String> {
 /// One line: at most `limit` characters and no hidden or control character.
 fn line(what: &str, text: &str, limit: usize) -> Result<(), String> {
     within(what, text, limit)?;
-    if text.chars().any(is_hidden_char) {
+    if has_hidden(text) {
         return Err(format!("{what} holds a hidden or control character"));
     }
     Ok(())
@@ -175,8 +175,7 @@ fn line(what: &str, text: &str, limit: usize) -> Result<(), String> {
 /// Text of several lines: line breaks and tabs, and no other hidden or control character.
 fn text(what: &str, text: &str, limit: usize) -> Result<(), String> {
     within(what, text, limit)?;
-    let is_hidden = |c: char| c != '\n' && c != '\t' && is_hidden_char(c);
-    if text.chars().any(is_hidden) {
+    if hidden_in(text).iter().any(|c| !matches!(c, '\n' | '\t')) {
         return Err(format!("{what} holds a hidden or control character"));
     }
     Ok(())

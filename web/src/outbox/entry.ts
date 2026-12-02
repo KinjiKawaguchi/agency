@@ -98,7 +98,7 @@ export function classify(failure: { status?: number; message: string; isNetwork?
   return { kind: 'stop', reason: failure.message, ...(status === undefined ? {} : { status }) }
 }
 
-/** The entry after a try that ended: waiting for the next, or stopped. A refusal that will not change gives `failed`; "Send again" starts it over. */
+/** The entry after a try that ended: waiting for the next, or stopped. A refusal that will not change gives `failed`: a decision is then only discarded (sent again as it is, it would be refused again), a message can still be sent again. */
 export function afterFailure(entry: OutboxEntry, failure: Failure, now: number): OutboxEntry {
   if (failure.kind === 'sign-in') return { ...entry, phase: 'sending' }
   const attempts = entry.attempts + 1

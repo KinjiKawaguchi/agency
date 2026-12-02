@@ -56,14 +56,17 @@ async fn read(alice: &Running, reader: &Running, account: &str, path: &str) -> (
 /// The `/fed/v1/teams/<org>/<team>/<name>` reads a node account is refused, and the ones it is not: every GET route
 /// of that shape in the router is in one of the two, so a route added later (a conversation, say) is decided here
 /// when it is added, and cannot use `verify_read_once` unseen.
-const REFUSED_TO_A_NODE_ACCOUNT: [&str; 6] = [
+const REFUSED_TO_A_NODE_ACCOUNT: [&str; 7] = [
     "view",
     "activity",
     "evaluation",
     "effort",
     "tickets",
     "conversations",
+    "agent-message-copies",
 ];
+/// The team reads only the org's root account makes, refused to every other member too.
+const READ_BY_THE_ROOT_ONLY: [&str; 1] = ["agent-message-copies"];
 const READ_BY_A_NODE_ACCOUNT: [(&str, &str); 2] = [
     (
         "usage",
@@ -93,6 +96,10 @@ fn team_reads() -> Vec<(&'static str, String)> {
         (
             "agent-messages/{id}",
             routes::agent_message(&org, &team, &waiting_message().id),
+        ),
+        (
+            "agent-message-copies",
+            routes::agent_message_copies(&org, &team),
         ),
     ]
 }
@@ -160,7 +167,11 @@ async fn a_member_still_reads_the_view_of_a_team() {
     let (alice, _, carol) = org_with_a_node_account().await;
     let (status, answer) = read(&alice, &carol, "carol", &routes::view(&acme(), &id("app"))).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
-    for (what, path) in team_reads().into_iter().skip(1) {
+    let of_members = team_reads()
+        .into_iter()
+        .skip(1)
+        .filter(|(what, _)| !READ_BY_THE_ROOT_ONLY.contains(what));
+    for (what, path) in of_members {
         let (status, answer) = read(&alice, &carol, "carol", &path).await;
         assert!(
             status != StatusCode::NOT_FOUND || answer["error"] != "not found",
