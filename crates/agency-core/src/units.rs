@@ -183,29 +183,11 @@ pub fn set_budgets(
     let doc = amend(node, org, |body| {
         require_units(body)?;
         for (id, budget) in budgets {
-            let has_plan = body
-                .units()
-                .find(|one| one.id == id)
-                .ok_or_else(|| not_found("unit", &id, org))?
-                .team
-                .is_some_and(|team| team.plan.is_some());
-            if has_plan {
-                return Err(Error::bad_request(format!(
-                    "unit {id} has a plan: its budget is its plan's, set with `team-plan`"
-                )));
-            }
-            let at = body
-                .units_mut()
-                .iter()
-                .position(|one| one.id == id)
-                .ok_or_else(|| not_found("unit", &id, org))?;
-            if body.units_mut()[at].weekly_budget_usd == budget {
+            if put_budget(body, &id, budget)? {
+                set.changed.push(id);
+            } else {
                 set.unchanged.push(id);
-                continue;
             }
-            let unit = body.units_mut()[at].clone().with_weekly_budget_usd(budget);
-            body.units_mut()[at] = unit;
-            set.changed.push(id);
         }
         if set.changed.is_empty() {
             return Err(Error::new(
@@ -216,6 +198,34 @@ pub fn set_budgets(
         Ok(())
     })?;
     Ok((doc, set))
+}
+
+/// Sets the weekly budget of `unit` to `budget` (`None` takes it away), and says whether it changed: a unit that already
+/// has it is left as it is. A unit that does not exist, or one with a plan (its budget is its plan's), refuses it.
+pub(crate) fn put_budget(body: &mut OrgDefinition, id: &Id, budget: Option<u32>) -> Result<bool> {
+    let org = body.org.clone();
+    let has_plan = body
+        .units()
+        .find(|one| &one.id == id)
+        .ok_or_else(|| not_found("unit", id, &org))?
+        .team
+        .is_some_and(|team| team.plan.is_some());
+    if has_plan {
+        return Err(Error::bad_request(format!(
+            "unit {id} has a plan: its budget is its plan's, set with `team-plan`"
+        )));
+    }
+    let at = body
+        .units_mut()
+        .iter()
+        .position(|one| &one.id == id)
+        .ok_or_else(|| not_found("unit", id, &org))?;
+    if body.units_mut()[at].weekly_budget_usd == budget {
+        return Ok(false);
+    }
+    let unit = body.units_mut()[at].clone().with_weekly_budget_usd(budget);
+    body.units_mut()[at] = unit;
+    Ok(true)
 }
 
 /// Removes a unit that holds nothing: no unit, member, seat, agent or team in it. A team that still runs from this
