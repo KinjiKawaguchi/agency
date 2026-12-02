@@ -13,7 +13,7 @@ import '../../../i18n/areas/unitResults'
 /** What is known of the numbers: asked, answered, not the viewer's to read (said nowhere), or failed (said once, above). */
 export type Numbers = { state: 'loading' } | { state: 'ready'; outcomes: Outcomes } | { state: 'none' } | { state: 'failed' }
 
-/** A target's figure in its KPI's unit. The definition holds it as a decimal text of at most 21 digits; a screen shows the number it is. */
+/** A target's figure in its KPI's unit. The definition holds it as a decimal text of at most 21 digits; a screen shows it as a number, which is exact to about 15 significant digits and rounded after them. */
 function useShownTarget(kpi: Kpi): (value: string) => string {
   const { t, locale } = useI18n()
   return (value) => formatKpiValue(Number(value), kpi, locale, t.evaluation.units)
@@ -44,6 +44,7 @@ function Course({ kpi, numbers }: { kpi: string; numbers: Numbers }) {
   if (latest === undefined) return <p className="muted">{t.unitResults.noNumber}</p>
   return (
     <div className="unit-goal-course">
+      <p className="muted unit-goal-whole">{t.unitGoal.wholeOrg}</p>
       <p className="unit-goal-value">{formatKpiValue(latest.value, series.kpi, locale, t.evaluation.units)}</p>
       <p className="muted unit-goal-date">{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</p>
       <ResultsTrend series={series} until={numbers.outcomes.until} days={numbers.outcomes.days} />

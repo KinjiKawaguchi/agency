@@ -40,6 +40,7 @@ it('draws the course of a KPI’s numbers beside its target for the owner, and a
   open('app', { outcomes: true })
   const activation = await card('Activation')
   expect(await activation.findByText(/^Last number entered: /)).toBeInTheDocument()
+  expect(activation.getByText('Whole org'), 'the number says whose it is where it is drawn').toBeInTheDocument()
   // The numbers are the whole org's: a unit's target is never set beside them as if they were the unit's.
   expect(screen.getByText('These numbers are for the whole org. Numbers for individual units are not available yet.')).toBeInTheDocument()
   const leadTime = await card('Lead time of a feature')
@@ -70,6 +71,6 @@ it('says a unit has no targets when the org has stated none', async () => {
 it('says the same in Japanese, with the year of the deadline and the upper unit’s name', async () => {
   open('app', {}, 'ja')
   const activation = await card('Activation')
-  expect(activation.getByText('目標 41.5%（2027年3月31日 まで）')).toBeInTheDocument()
-  expect(activation.getByText('上の単位（Product）の目標: 50%（2027年6月30日 まで）')).toBeInTheDocument()
+  expect(activation.getByText('目標 41.5%（2027年3月31日まで）')).toBeInTheDocument()
+  expect(activation.getByText('上の単位（Product）の目標: 50%（2027年6月30日まで）')).toBeInTheDocument()
 })

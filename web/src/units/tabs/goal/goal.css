@@ -8,6 +8,7 @@
 .unit-goal-target { font-size: 17px; font-weight: 600; }
 .unit-goal-above { font-size: 13px; }
 .unit-goal-course { display: grid; gap: 4px; margin-top: 16px; }
+.unit-goal-whole { font-size: 12px; }
 .unit-goal-value { font-size: 34px; font-weight: 600; }
 .unit-goal-date { font-size: 12px; }
 .unit-goal-course .skeleton.title { height: 41px; max-width: 100%; }
