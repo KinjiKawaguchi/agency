@@ -46,7 +46,7 @@ pub(crate) fn cents(cost: f64) -> f64 {
 }
 
 /// `part` over `whole`, left out when there is no whole.
-fn quotient(part: f64, whole: f64) -> Option<f64> {
+pub(crate) fn quotient(part: f64, whole: f64) -> Option<f64> {
     (whole > 0.0).then(|| part / whole)
 }
 
@@ -90,7 +90,7 @@ pub fn progress_of(
             team: team.team.clone(),
             merged: team.summary.merged,
             reverts: team.summary.reverts,
-            cost_usd: cents(team_cost),
+            cost_usd: Some(cents(team_cost)),
             read_at: team.read_at.clone(),
             plan: None,
             cost_by_type: None,
@@ -244,7 +244,7 @@ mod tests {
             .iter()
             .map(|one| (one.team.as_str(), one.merged.feat, one.cost_usd))
             .collect();
-        assert_eq!(teams, [("app", 3, 13.31), ("web", 1, 2.0)]);
+        assert_eq!(teams, [("app", 3, Some(13.31)), ("web", 1, Some(2.0))]);
         assert!(progress.by_team[0].read_at.is_some());
         assert_eq!(progress.unavailable.len(), 1);
         assert_eq!(
