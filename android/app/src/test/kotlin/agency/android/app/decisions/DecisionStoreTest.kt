@@ -105,6 +105,37 @@ class DecisionStoreTest {
         assertNull(failure.cause)
     }
 
+    @Test fun recoveryRemovesEveryAccountAtOneHomeButKeepsOtherHomes() {
+        val directory = File(temporary.root, "decisions")
+        val store = store(directory)
+        val anotherAccount = fixture.scope.copy(account = "bob")
+        val anotherHome = fixture.scope.copy(origin = "http://127.0.0.1:4701")
+        store.write(fixture.scope, listOf(fixture.kept))
+        store.write(anotherAccount, listOf(fixture.kept.copy(account = "bob")))
+        store.write(anotherHome, listOf(fixture.kept.copy(home = anotherHome.origin)))
+        store.removeHome(fixture.scope.origin)
+        assertTrue(store.read(fixture.scope).isEmpty())
+        assertTrue(store.read(anotherAccount).isEmpty())
+        assertEquals(1, store.read(anotherHome).size)
+        assertEquals(1, directory.listFiles()!!.size)
+    }
+
+    @Test fun unreadableOrMisplacedOutboxCannotClaimSuccessfulRecoveryRemoval() {
+        val directory = File(temporary.root, "decisions")
+        val store = store(directory)
+        store.write(fixture.scope, listOf(fixture.kept))
+        val original = directory.listFiles()!!.single()
+        val bytes = original.readBytes()
+        val misplaced = File(directory, "unknown.json")
+        original.renameTo(misplaced)
+        assertThrows(OutboxUnavailable::class.java) { store.removeHome(fixture.scope.origin) }
+        assertArrayEquals(bytes, misplaced.readBytes())
+        misplaced.renameTo(original)
+        original.writeText("{")
+        assertThrows(OutboxUnavailable::class.java) { store.removeHome(fixture.scope.origin) }
+        assertTrue(original.exists())
+    }
+
     private fun store(directory: File): FileDecisionStore = FileDecisionStore(directory, clock = fixture.clock) {
         FileChannel.open(it.toPath(), StandardOpenOption.READ).use { channel -> channel.force(true) }
     }

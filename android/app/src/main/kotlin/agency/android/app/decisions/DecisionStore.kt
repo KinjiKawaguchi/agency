@@ -16,6 +16,7 @@ import java.nio.file.attribute.BasicFileAttributes
 import kotlinx.serialization.Serializable
 
 internal interface DecisionStore {
+    fun removeHome(origin: String)
     fun remove(scope: KeyScope)
     fun read(scope: KeyScope): List<KeptDecision>
     fun write(scope: KeyScope, entries: List<KeptDecision>)
@@ -71,6 +72,24 @@ internal class FileDecisionStore(private val directory: File,
     override fun remove(scope: KeyScope) = synchronized(lock) { outboxGuard {
         Files.deleteIfExists(file(scope).toPath())
         if (directory.exists()) syncDirectory(directory)
+    } }
+
+    /** Recovery may know the home but not the encrypted account. Validate ownership before removal. */
+    override fun removeHome(origin: String) = synchronized(lock) { outboxGuard {
+        require(agency.android.client.node.NodeAddress.parse(origin).origin == origin)
+        if (!directory.exists()) return@outboxGuard
+        val files = checkNotNull(directory.listFiles()).filter { it.name.endsWith(".json") }
+        val matching = files.mapNotNull { file ->
+            val attributes = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+            require(attributes.isRegularFile && attributes.size() <= MAX_OUTBOX_BYTES)
+            val saved = keptJson.decodeFromString<OutboxFile>(readBounded(file).decodeToString(throwOnInvalidSequence = true))
+            require(saved.version == 1)
+            val scope = checkNotNull(saved.entries.firstOrNull()?.scope)
+            checkEntries(scope, saved.entries)
+            require(file.name == scope.alias + ".json")
+            scope.takeIf { it.origin == origin }
+        }
+        matching.forEach(::remove)
     } }
 
     override fun update(scope: KeyScope, change: (List<KeptDecision>) -> List<KeptDecision>) = synchronized(lock) {

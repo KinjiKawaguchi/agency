@@ -50,6 +50,16 @@ class BrowserAdmissionTest {
         assertEquals(1, launches.size)
     }
 
+    @Test fun failedCredentialRetentionKeepsItsRecoveryOutcome() = runTest(dispatcher) {
+        store.failWrite = true
+        val opening = async { runCatching { admission.open(address) } }
+        runCurrent()
+        assertTrue(admission.acceptCallback(intent()))
+        assertTrue(opening.await().exceptionOrNull() is CredentialUnavailable)
+        assertNull(store.read(address))
+        assertFalse(admission.acceptCallback(intent()))
+    }
+
     @Test fun unrelatedExplicitIntentsAndUnverifiedLinksNeverStartRedemption() = runTest(dispatcher) {
         val opening = async { admission.open(address) }
         runCurrent()
