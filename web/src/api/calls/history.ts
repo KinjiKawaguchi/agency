@@ -1,5 +1,4 @@
 import type { OrgHistory } from '../../../../bindings/OrgHistory'
-import { readHistory } from '../historyAnswers'
 import { at } from '../routes'
 import { checked, type Transport } from './transport'
 
@@ -12,6 +11,10 @@ export interface HistoryCalls {
   orgHistory: (org: string, page: { after?: number; limit?: number }) => Promise<OrgHistory>
 }
 
+// The readers of a screen that loads on demand are fetched with it, not with the script every page loads: nothing reads an answer before the screen is asked for.
 export const historyCalls = ({ get }: Transport): HistoryCalls => ({
-  orgHistory: (org, { after, limit }) => get<unknown>(at('GET /api/orgs/{org}/history', { org }, { after, limit })).then(checked(readHistory)),
+  orgHistory: async (org, { after, limit }) => {
+    const raw = await get<unknown>(at('GET /api/orgs/{org}/history', { org }, { after, limit }))
+    return checked((await import('../historyAnswers')).readHistory)(raw)
+  },
 })

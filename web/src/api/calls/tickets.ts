@@ -1,5 +1,5 @@
 import { at } from '../routes'
-import { readTickets, type OrgTicketsAnswer } from '../ticketsAnswers'
+import type { OrgTicketsAnswer } from '../ticketsAnswers'
 import { checked, type Transport } from './transport'
 
 export interface TicketsCalls {
@@ -7,6 +7,10 @@ export interface TicketsCalls {
   orgTickets: (org: string) => Promise<OrgTicketsAnswer>
 }
 
+// The readers of a screen that loads on demand are fetched with it, not with the script every page loads: nothing reads an answer before the screen is asked for.
 export const ticketsCalls = ({ get }: Transport): TicketsCalls => ({
-  orgTickets: (org) => get<unknown>(at('GET /api/orgs/{org}/tickets', { org })).then(checked(readTickets)),
+  orgTickets: async (org) => {
+    const raw = await get<unknown>(at('GET /api/orgs/{org}/tickets', { org }))
+    return checked((await import('../ticketsAnswers')).readTickets)(raw)
+  },
 })
