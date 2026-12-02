@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Stands in for jarsigner in android/release/test/sign.sh. FAKE_MODE says how it fails; the calls are logged to FAKE_STATE/calls
+# with every argument, so a password on the command line would show.
+set -u
+echo "$*" >> "$FAKE_STATE/calls"
+case "$1" in
+  -verify)
+    case "${FAKE_MODE:-ok}" in
+      noverify) echo "jar is unsigned." ; exit 0 ;;
+      verifyfail) echo "jar verified." ; exit 1 ;;
+      *) echo "jar verified." ; exit 0 ;;
+    esac ;;
+  *)
+    [ "${FAKE_MODE:-ok}" = signfail ] && { echo "jarsigner error: keystore was tampered with, or password was incorrect" >&2; exit 1; }
+    # jarsigner reads the passwords from the environment variables named by -storepass:env and -keypass:env.
+    [ -n "${UPLOAD_KEYSTORE_PASSWORD:-}" ] && [ -n "${UPLOAD_KEY_PASSWORD:-}" ] || exit 1
+    # The signature goes onto the file: a marker entry for the test to look for.
+    last_but_one=""; file=""
+    for a in "$@"; do last_but_one="$file"; file="$a"; done
+    mkdir -p "$FAKE_STATE/sig/META-INF"; echo signed > "$FAKE_STATE/sig/META-INF/UPLOAD.SF"
+    (cd "$FAKE_STATE/sig" && zip -q "$last_but_one" META-INF/UPLOAD.SF)
+    exit 0 ;;
+esac

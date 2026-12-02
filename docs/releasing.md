@@ -116,6 +116,35 @@ Nothing of it is attached to a GitHub Release, and `scripts/ci/check-release-wor
 The gate script and the alignment check are tested against stand-ins for `adb` and the ELF tools in the `linux-scripts` job (`android/release/test/run.sh`): each way a start can fail has a case, so removing the line that looks for it fails there.
 
 
+### Publishing to the internal test track
+
+`android-play-internal.yml` puts the AAB of an Android release on the internal testing track of Google Play. Whether Play is used, and when, is the owner's decision, so it only runs by hand: from the Actions tab, on `main`, with the id of the `android-release` run of a release tag (the run's artifact is kept for 30 days) and the status of the release (`completed`; `draft` for an app that Play has not released yet, where Play accepts nothing else).
+
+1. **verify** (no secret, no Environment): downloads the run's artifact and checks the Sigstore signature of `SHA256SUMS` against the identity `android-release.yml@refs/heads/main`, then the sums of the files, and passes on only the AAB that the signed `SHA256SUMS` lists (`android/release/pick-aab.sh`; an AAB added to the artifact is refused). A build of a branch or of a pull request has no such signature and stops here.
+2. **publish** (the Environment `play-internal`, which waits for the owner's approval): checks that the owner's settings are all there (`android/release/check-play-setup.sh` names the missing ones and stops), signs the AAB with the upload key (`android/release/sign-upload.sh`: the debug signature of the build is taken off, and the SHA-256 fingerprint of the upload certificate goes to the run summary, to compare with the one in Play Console), gets a short-lived token from Google with the workflow's own identity, and publishes (`android/release/play-publish.sh`: the Play Developer API's edit is opened, the bundle uploaded, the `internal` track set to its version code, the edit validated and committed; an edit that fails before the commit is deleted).
+
+No key file is kept: the token comes from workload identity federation (`google-github-actions/auth`, the Play scope only, no credentials file written), and the upload keystore is on the runner only while the signing step runs. The first AAB of a new app is uploaded by hand in Play Console, which is when Play learns the upload certificate; this workflow is for the ones after it.
+
+**How far the identity reaches.** The Google side decides what a run of this workflow may do, so the owner limits it there, to the least that works:
+
+- The workload identity provider's attribute condition names the repository by its id and the workflow by its reference: `assertion.repository_id == '<id of this repository>' && assertion.job_workflow_ref == '<owner>/<repo>/.github/workflows/android-play-internal.yml@refs/heads/main'`. A run of another workflow, or of this one from another branch, gets no token.
+- `roles/iam.workloadIdentityUser` on the service account is granted to the one subject of the Environment, `principal://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/subject/repo:<owner>/<repo>:environment:play-internal`, and not to the pool or to the repository as a whole. The service account holds only the permission to release to the internal track in Play Console.
+- The Environment's **deployment branches** rule (`main` only) is the boundary that keeps a branch out of the Environment and so out of the secrets and the token. The `if: github.ref == 'refs/heads/main'` of the two jobs is not a control: a branch can carry a copy of the workflow without it. Settings, Environments, `play-internal`, **Required reviewers** and **Deployment branches and tags** are therefore part of the setup, not an option.
+
+The owner sets these in Settings, Environments, `play-internal` (with **Required reviewers**, and deployment branches limited to `main`); nothing runs without them:
+
+| Kind | Name | What it holds |
+|---|---|---|
+| Secret | `ANDROID_UPLOAD_KEYSTORE_BASE64` | the upload keystore, `base64 -w0` |
+| Secret | `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | its store password |
+| Secret | `ANDROID_UPLOAD_KEY_ALIAS` | the alias of the upload key |
+| Secret | `ANDROID_UPLOAD_KEY_PASSWORD` | the key's password |
+| Variable | `GCP_WORKLOAD_IDENTITY_PROVIDER` | the provider's resource name (not secret) |
+| Variable | `GCP_SERVICE_ACCOUNT` | the service account's email (not secret); it holds only the permission to release to the internal track in Play Console |
+| Variable | `ANDROID_APPLICATION_ID` | the application id registered in Play |
+
+The publish script and the signing script are tested against stand-ins for `curl`, `jarsigner` and the others in the `linux-scripts` job (`android/release/test/play.sh`, `android/release/test/sign.sh`): each step Play can refuse and each way signing can fail has a case. `scripts/ci/check-release-workflow.sh` fails a change that lets the workflow run on anything but a hand-started run, publish before `verify`, keep a key file, attach a file to a GitHub Release, or use a secret before the owner's approval.
+
 ### The desktop build
 
 `desktop-release.yml` builds the desktop app for Linux from the tag (the Windows installer joins it in its own change). `release-please.yml` calls it (the `desktop-builds` job) when the desktop release pull request is merged; it can be run by hand from the Actions tab (with a tag, to build that release again and sign it; with none, for the commit it is run on, unsigned), and a pull request that changes the workflow, `desktop/release/` or `desktop/packaging/` runs it up to the signing. Its jobs:
