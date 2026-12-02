@@ -1,0 +1,218 @@
+use crate::{AccountKey, AuthorKey, ItemKey, OrgKey, TeamKey};
+use desktop_client::{
+    Error, Result,
+    inbox::{InboxRequest, InboxSnapshot, Request, RootChange},
+};
+use std::collections::BTreeSet;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Group {
+    Decision,
+    Question,
+    Signature,
+}
+
+impl Group {
+    pub const ALL: [Self; 3] = [Self::Decision, Self::Question, Self::Signature];
+}
+
+#[derive(Clone, Debug)]
+pub enum Content {
+    Request(Request),
+    RootChange(RootChange),
+}
+
+#[derive(Clone, Debug)]
+pub struct Row {
+    title: String,
+    pub key: ItemKey,
+    pub group: Group,
+    pub org_label: String,
+    pub team_label: Option<String>,
+    pub author: Option<AuthorKey>,
+    pub author_label: Option<String>,
+    pub content: Content,
+}
+
+impl Row {
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    pub fn post_count(&self) -> Option<usize> {
+        match &self.content {
+            Content::Request(request) => Some(1 + request.thread.as_ref().map_or(0, Vec::len)),
+            Content::RootChange(_) => None,
+        }
+    }
+
+    pub(crate) fn replies(&self) -> Vec<Reply> {
+        match &self.content {
+            Content::Request(request) => request
+                .thread
+                .iter()
+                .flatten()
+                .filter(|post| post.by.as_deref() != Some(self.key.org().account.id()))
+                .map(|post| Reply {
+                    from: post.from.clone(),
+                    at: post.at.clone(),
+                    text: post.text.clone(),
+                    by: post.by.clone(),
+                    choice: post.choice.clone(),
+                })
+                .collect(),
+            Content::RootChange(_) => Vec::new(),
+        }
+    }
+}
+
+/// Content identity, rather than a timestamp or count: replies may be replaced.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Reply {
+    from: String,
+    at: String,
+    text: String,
+    by: Option<String>,
+    choice: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct InboxData {
+    snapshot: InboxSnapshot,
+    rows: Vec<Row>,
+}
+
+impl InboxData {
+    pub fn from_snapshot(
+        account: &AccountKey,
+        snapshot: InboxSnapshot,
+        root_title: impl Fn(&RootChange) -> String,
+    ) -> Result<Self> {
+        if snapshot.me().account.id != account.id() {
+            return Err(Error::InvalidResponse);
+        }
+        let rows: Vec<_> = snapshot
+            .requests()
+            .map(|item| request_row(account, &snapshot, item))
+            .chain(
+                snapshot
+                    .me()
+                    .root_changes
+                    .iter()
+                    .map(|change| change_row(account, &snapshot, change, &root_title)),
+            )
+            .collect::<Result<_>>()?;
+        if rows
+            .iter()
+            .map(|row| &row.key)
+            .collect::<BTreeSet<_>>()
+            .len()
+            != rows.len()
+        {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(Self { snapshot, rows })
+    }
+
+    pub fn snapshot(&self) -> &InboxSnapshot {
+        &self.snapshot
+    }
+    pub fn rows(&self) -> &[Row] {
+        &self.rows
+    }
+    pub fn waiting_people(&self) -> usize {
+        self.snapshot.waiting_people()
+    }
+
+    pub fn with_root_titles(&self, root_title: impl Fn(&RootChange) -> String) -> Self {
+        Self {
+            rows: self
+                .rows
+                .iter()
+                .map(|row| match &row.content {
+                    Content::RootChange(change) => Row {
+                        title: root_title(change),
+                        ..row.clone()
+                    },
+                    Content::Request(_) => row.clone(),
+                })
+                .collect(),
+            ..self.clone()
+        }
+    }
+}
+
+fn request_row(
+    account: &AccountKey,
+    snapshot: &InboxSnapshot,
+    item: InboxRequest<'_>,
+) -> Result<Row> {
+    let team = TeamKey {
+        org: OrgKey {
+            account: account.clone(),
+            org: item.key.org.clone(),
+        },
+        team: item.key.team.clone(),
+    };
+    let source = snapshot
+        .teams()
+        .iter()
+        .find(|source| source.view.org == item.key.org && source.view.team == item.key.team)
+        .ok_or(Error::InvalidResponse)?;
+    let author = AuthorKey {
+        team: team.clone(),
+        participant: item.request.from.clone(),
+    };
+    let label = source
+        .view
+        .people
+        .iter()
+        .find(|person| person.id == item.request.from)
+        .map_or(item.request.from.as_str(), |person| person.label.as_str());
+    Ok(Row {
+        title: item.request.title.clone(),
+        key: ItemKey::Request {
+            team,
+            request: item.key.request,
+        },
+        group: match item.request.kind.as_str() {
+            "question" => Group::Question,
+            _ => Group::Decision,
+        },
+        org_label: item.org_label.to_owned(),
+        team_label: Some(item.team_label.to_owned()),
+        author: Some(author),
+        author_label: Some(label.to_owned()),
+        content: Content::Request(item.request.clone()),
+    })
+}
+
+fn change_row(
+    account: &AccountKey,
+    snapshot: &InboxSnapshot,
+    change: &RootChange,
+    root_title: &impl Fn(&RootChange) -> String,
+) -> Result<Row> {
+    let org = snapshot
+        .me()
+        .orgs
+        .iter()
+        .find(|org| org.id == change.org)
+        .ok_or(Error::InvalidResponse)?;
+    Ok(Row {
+        title: root_title(change),
+        key: ItemKey::RootChange {
+            org: OrgKey {
+                account: account.clone(),
+                org: org.id.clone(),
+            },
+            change: change.id.clone(),
+        },
+        group: Group::Signature,
+        org_label: org.label.clone(),
+        team_label: None,
+        author: None,
+        author_label: None,
+        content: Content::RootChange(change.clone()),
+    })
+}

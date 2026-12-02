@@ -25,7 +25,6 @@ export const nav: Messages['nav'] = {
   people: 'メンバーの作業状況',
   org: '組織図',
   organization: '組織',
-  results: '成果',
   section: (group) => `${group}のページ`,
   costs: '費用',
   evaluation: '評価',

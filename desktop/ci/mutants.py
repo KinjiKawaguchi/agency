@@ -67,3 +67,5 @@ run_case(("literal-value", "templates.rs",
 run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Smoke),', '[_] => Ok(Self::Smoke),',
           "only_no_argument_or_smoke_starts_the_app"), "agency-desktop")
 subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)
+
+subprocess.run([sys.executable, str(root / "ci" / "inbox_mutants.py")], check=True)

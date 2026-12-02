@@ -3,7 +3,7 @@
 The application requires Android 12 (API 31) or later. On older Android versions,
 failed App Link verification can offer another app that declares the same host,
 which could receive a sign-in code. The application floor preserves the intended
-verified-link boundary for the planned sign-in flow. The inbox library remains
+verified-link boundary for sign-in. The inbox library remains
 usable from API 26.
 
 The permanent application ID is `io.github.kinjikawaguchi.agency`. The `:app`
@@ -16,26 +16,35 @@ Build `:app:assembleRelease :app:bundleRelease` with an absolute disposable
 Release builds enable code and resource shrinking and use the debug signing key
 until the upload-key integration is configured. Outputs remain CI artifacts.
 
-Sign-in and device enrollment are separate. The host's admission step is
-replaceable; the Android App Links code/verifier exchange is separate protocol
-work. Only debug builds can use a disposable development node, explicitly
-forwarded to device loopback on ports 4700–4799. Release builds refuse all origins.
-The app does not use Apple's handoff, accept a copied token or weaken the node's
-admission rules.
+Sign-in and device enrollment are separate. Production admission uses the
+Android App Links code/verifier exchange and a protected credential store. Only
+debug builds can use a disposable development node, explicitly forwarded to
+loopback on ports 4700–4799. The app does not use Apple's handoff, accept a copied
+token or weaken the node's admission rules.
 
-The launcher currently declares no App Link intent filter. The admission
-integration must use HTTPS on the configured node host, `android:autoVerify="true"`
-and the exact `android:path="/app/callback"`. Do not claim a broader path, a path
-prefix or a path pattern: `handle_all_urls` opens the app for every URL claimed by
-its filter, not just sign-in callbacks.
+The build-time `AGENCY_ANDROID_APP_LINK_HOST` setting selects one exact HTTPS
+host. It comes from the environment or untracked `android/local.properties`;
+see [release settings](../../docs/releasing.md#android-app-link-host). When unset,
+the callback activity and production admission are disabled. The manifest claims
+only `https://<host>/app/callback`, with `autoVerify`, never a wildcard, path prefix
+or custom scheme. Android must report the host verified and link handling enabled
+before sign-in starts or a callback is accepted.
+
+The host opens the system browser with a browser selector and keeps the random
+state and verifier only in memory. The callback activity accepts ACTION_VIEW
+only, then checks the exact callback and active state before starting redemption.
+These checks do not prove browser delivery: another app can construct an Intent,
+and a referrer or explicit component is not caller authentication. Unrelated,
+expired, duplicate and post-process-death callbacks cannot redeem a code. A valid
+callback returns to the existing app task without replacing its host session.
 
 ## Startup and enrollment
 
 Cold start displays the native home-address form without making a request,
-loading the protocol library or creating a key. Connecting in a debug build reads
-the inbox on the I/O dispatcher. Selection and drafts survive activity recreation; changing
-the node clears them and cancels pending work. No admission credential is saved.
-The address must be entered again after process death.
+loading the protocol library or creating a key. Connecting reads the inbox on the I/O dispatcher after admission. Selection and drafts survive activity recreation; changing
+the node clears them and cancels pending work. The address must be entered again after process death; a protected credential
+can then be reused. Back from the waiting connection form cancels the pending
+sign-in. The browser attempt also ends after ten minutes.
 
 Adding the device explicitly creates a P-256 Android Keystore key scoped to the
 normalized node origin and account id. Actual key metadata must establish
@@ -60,9 +69,9 @@ checked again against a fresh request before signing.
 
 Only the debug app contains `DevelopmentAdmission` and its cleartext loopback
 network exceptions. It opens disposable HTTP nodes on literal IPv4 or IPv6
-loopback, ports 4700–4799. The release app refuses admission for every origin
-until the reviewed Android App Links exchange is implemented. No runtime setting
-can enable the development adapter in release.
+loopback, ports 4700–4799. The release app requires verified HTTPS admission to
+its configured host. No runtime setting can enable the development adapter in
+release, and an unconfigured release refuses every origin.
 
 The release source set supplies a network security config denying all cleartext
 traffic. The release admission test checks the variant's factory, absence of the
@@ -168,3 +177,32 @@ Disconnect warning captures show native dialog content: [phone](screenshots/disc
 [wide dark](screenshots/disconnect-wide-dark.png),
 [unreadable count](screenshots/disconnect-unreadable-phone-light.png), and
 [English plural](screenshots/disconnect-phone-en.png).
+
+## Protected admission credentials
+
+The admission store keeps only an authenticated home node's origin, account id
+and Access token, encrypted with a separate non-exportable Android Keystore AES-256
+key using GCM and a fresh random nonce. These are encryption keys, not the device
+keys that sign decisions. Each origin has its own key and atomic file under
+`noBackupFilesDir`; the origin and format version are authenticated as associated
+data. Neither the account nor token appears as plaintext in that file. Cloud
+backup and device transfer remain disabled.
+
+A missing key, altered ciphertext, unsupported format or failed durable write
+refuses the credential. Reading never creates a key. Disconnect removes both the
+file and key, preserving other origins. A cancellation or replacement invalidates
+its in-memory lease before any late completion can keep a credential. A fresh
+sign-in after expiry must have the same home node and account; the account comes
+from an admitted node read, never from treating JWT claims as locally verified.
+The host serializes disconnect with pending work and deletes credentials before
+admitting another connection. An Access redirect or SIGN_IN_AGAIN response clears
+the expired credential; refreshing starts browser sign-in and retains the same
+node handle for the decision outbox. Only a fresh admitted read of the same
+account resumes waiting decisions. A different account disconnects and removes
+the old account's retained decisions. Credential objects, callback URLs and token
+values must never be logged.
+
+JVM tests exercise callback dispatch, Android verification state, cancellation,
+account checks, encrypted storage and outbox continuity through injected ports.
+Real browser delivery, domain association and Android Keystore encryption need a
+device check with a configured host and its signing certificate.

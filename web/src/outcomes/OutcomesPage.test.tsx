@@ -56,11 +56,11 @@ describe('the owner’s outcomes page', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('is in the Results menu once the owner’s read has answered, and not before', async () => {
+  it('is in the menu of the organization once the owner’s read has answered, and not before', async () => {
     const node = createTestNode({ outcomes: true })
     const { client, release } = heldNode(node, ['/outcomes'])
     renderApp({ path: '/costs', node, client, enrolled: true })
-    await screen.findByRole('navigation', { name: 'Results pages' })
+    await screen.findByRole('navigation', { name: 'Organization pages' })
     expect(outcomesTab()).not.toBeInTheDocument()
     release()
     expect(await screen.findByRole('link', { name: 'Outcomes' })).toHaveAttribute('href', '/outcomes')

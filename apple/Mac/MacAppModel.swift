@@ -61,7 +61,9 @@ final class MacAppModel: HomeNodeSwitching {
     func hasSaidID(of node: HomeNodeURL) -> Bool { store.hasSaidID(of: node) }
     func recordWaiting(_ count: Int, for node: HomeNodeURL) { store.recordWaiting(count, for: node) }
 
-    func forget(_ node: HomeNodeURL) { store.forget(node) }
+    func keptDecisions(forgetting node: HomeNodeURL) -> KeptForForget { store.keptDecisions(forgetting: node) }
+    @discardableResult
+    func forget(_ node: HomeNodeURL, confirmed: KeptForForget) -> Bool { store.forget(node, confirmed: confirmed) }
 
     private func open(_ homeNode: HomeNodeURL) {
         reading?.cancel()
