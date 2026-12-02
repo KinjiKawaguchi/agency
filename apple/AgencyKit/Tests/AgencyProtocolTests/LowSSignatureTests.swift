@@ -65,6 +65,19 @@ struct LowSSignatureTests {
         #expect(rawHigh > 0, "the test meets the high form, or it proves nothing")
     }
 
+    @Test("sign(_:with:) makes a signature that is low and verifies, for any key")
+    func signMakesLowSignatures() throws {
+        let key = P256.Signing.PrivateKey()
+        let publicKey = try DevicePublicKey(p256X963: key.publicKey.x963Representation)
+        for index in 0..<100 {
+            let text = Data("signed \(index)".utf8)
+            let sent = try LowSSignature.sign(text, with: key)
+            #expect(sent.count == 64)
+            #expect(Self.isLow(sent))
+            #expect(publicKey.verifies(sent, over: text))
+        }
+    }
+
     @Test("the low form of a high signature verifies, and so does the high form it came from")
     func bothFormsVerify() throws {
         let key = P256.Signing.PrivateKey()
