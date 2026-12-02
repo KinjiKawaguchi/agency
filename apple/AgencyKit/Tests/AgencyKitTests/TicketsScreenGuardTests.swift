@@ -25,8 +25,8 @@ struct TicketsScreenGuardTests {
     static let required: [(code: String, why: String)] = [
         (".task { await tickets.refresh() await talk?.store.refresh() }", "the stores are read when the tab opens; without it `isAvailable` never turns true and the page is never offered"),
         ("switch shownPage {", "the page drawn is the one on offer, never the raw choice"),
-        ("UnderlineTabs( items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true), title: \\.title,", "the switch lists only the pages on offer"),
-        ("OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true)", "the choice falls back to the chart when the tickets are not on offer"),
+        ("UnderlineTabs( items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable), title: \\.title,", "the switch lists only the pages on offer"),
+        ("OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable)", "the choice falls back to the chart when the tickets are not on offer"),
         ("case .tickets: TicketsPage(store: tickets", "the tickets page draws the store the tab reads"),
     ]
 
@@ -54,7 +54,7 @@ struct TicketsScreenGuardTests {
     func scanSees() {
         let whole = """
         UnderlineTabs(
-            items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true), title: \\.title,
+            items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable), title: \\.title,
             selection: Binding(get: { shownPage }, set: { page = $0 })
         )
         switch shownPage {
@@ -65,7 +65,7 @@ struct TicketsScreenGuardTests {
             await tickets.refresh()
             await talk?.store.refresh()
         }
-        private var shownPage: OrganizationPage { OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, isTalkAvailable: talk?.store.isAvailable == true) }
+        private var shownPage: OrganizationPage { OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable) }
         """
         #expect(Self.missing(in: whole).isEmpty)
         #expect(Self.missing(in: whole.replacingOccurrences(of: "await tickets.refresh()", with: "")).count == 1)

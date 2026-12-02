@@ -32,7 +32,7 @@ export const nav = {
   settings: 'Settings',
   members: 'Members',
   history: 'History',
-  tickets: 'Tickets',
+  tickets: 'Tasks',
   talk: 'Talk',
 } as const
 

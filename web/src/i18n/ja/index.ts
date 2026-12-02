@@ -20,6 +20,7 @@ import { tickets } from './tickets'
 import { talk } from './talk'
 import { chart } from './chart'
 import { outcomes } from './outcomes'
+import { unitResults } from './unitResults'
 import { metrics } from './metrics'
 import { evaluation } from './evaluation'
 import { deviceCustody } from './deviceCustody'
@@ -51,6 +52,7 @@ export const ja: Messages = {
   talk,
   chart,
   outcomes,
+  unitResults,
   metrics,
   evaluation,
   deviceCustody,

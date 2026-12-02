@@ -22,4 +22,9 @@ team?: UnitTeam,
 /**
  * What the org intends for the team. Only a unit with `team` has one.
  */
-plan?: TeamPlan, };
+plan?: TeamPlan, 
+/**
+ * The most the unit is meant to spend in a week, in whole US dollars at API prices (agency#1510, capability
+ * `unitBudgets`). A unit with a `plan` has none: its budget is its plan's.
+ */
+weeklyBudgetUsd?: number, };
