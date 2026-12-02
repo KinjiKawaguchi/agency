@@ -1,9 +1,9 @@
 import { en } from '.'
 
-// The English screens say Task, Project and Sub-task (docs/glossary.md); `ticket` and `epic` are the API's and the code's names, which keys keep.
+// The English screens say Task, Project and Sub-task (docs/glossary.md); `ticket`, `epic` and `child` are the API's and the code's names, which keys keep.
 // Only the words a screen shows are read here: the values of the catalog, and the text of a value that is a function, without its keys,
 // its parameters and the expressions inside `${...}`.
-const BANNED = /\b(ticket|epic)s?\b/i
+const BANNED = /\b(ticket|epic|child|children)s?\b/i
 
 const LITERAL = /'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g
 
@@ -20,7 +20,7 @@ function shownTexts(value: unknown, path: string): Array<[string, string]> {
 }
 
 describe('the English words of the screens', () => {
-  it('say Task, Project and Sub-task, and never ticket or epic', () => {
+  it('say Task, Project and Sub-task, and never ticket, epic or child', () => {
     const found = shownTexts(en, 'en').filter(([, text]) => BANNED.test(text))
     expect(found.map(([path, text]) => `${path}: ${text}`)).toEqual([])
   })
