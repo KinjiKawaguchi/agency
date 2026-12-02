@@ -182,7 +182,7 @@ struct SharedWordsTieTests {
         ("org", Ja.OrgChart.teamUnavailable),
         ("evaluation", Ja.OrgChart.noOrgs),
         ("org", Ja.OrgChart.account),
-        ("members", Ja.OrgChart.member),
+        ("settingsScreen", Ja.OrgChart.member),
         ("desk", Ja.Outbox.sendAgain),
         ("outcomes", Ja.Outcomes.note),
         ("outcomes", Ja.Outcomes.readingsHeading),
