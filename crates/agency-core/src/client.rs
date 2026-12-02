@@ -154,7 +154,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
             relayed_for: relayed_for(&doc.body, &hosted, &view, &mine),
             mine,
             waiting_on_viewer: waiting_on_viewer(&view, viewer.as_deref()),
-            agent_parties: crate::views::agent_parties(&doc.body, &hosted),
+            agent_parties: crate::views::unshared(crate::views::agent_parties(&doc.body, &hosted)),
             view,
             viewer,
             source: SnapshotSource::Local,
@@ -194,7 +194,11 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         relayed_for: remote_relayed_for(&doc.body, &answers_for, &node.account(), &view, &mine),
         waiting_on_viewer: waiting_on_viewer(&view, viewer.as_deref()),
         // Never on the team node's word: only the parties this node's definition places in the team's unit.
-        agent_parties: crate::views::known_parties(&doc.body, team, &agent_parties),
+        agent_parties: crate::views::unshared(crate::views::known_parties(
+            &doc.body,
+            team,
+            &agent_parties,
+        )),
         mine,
         view,
         viewer,

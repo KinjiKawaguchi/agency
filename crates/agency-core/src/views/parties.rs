@@ -35,6 +35,22 @@ pub fn known_parties(
         .collect()
 }
 
+/// `parties` without every org agent that more than one participant names (RED-80): which of them is the agent is not
+/// known, so neither is said, as the list of conversations does not offer either. A team's node could otherwise make
+/// such a pair for any agent of the team's unit and have a client put two states on one agent.
+pub fn unshared(parties: Vec<AgentParty>) -> Vec<AgentParty> {
+    let named = |id: &Id| parties.iter().filter(|party| &party.id == id).count();
+    let shared: Vec<Id> = parties
+        .iter()
+        .filter(|party| named(&party.id) > 1)
+        .map(|party| party.id.clone())
+        .collect();
+    parties
+        .into_iter()
+        .filter(|party| !shared.contains(&party.id))
+        .collect()
+}
+
 /// Whether `id` is an agent of the org in the unit of `team` (a team's unit has the team's id).
 fn is_agent_of(definition: &OrgDefinition, team: &Id, id: &Id) -> bool {
     definition

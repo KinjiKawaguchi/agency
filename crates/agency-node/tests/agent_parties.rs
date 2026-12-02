@@ -297,3 +297,64 @@ async fn a_snapshot_of_a_team_with_no_agent_of_the_org_leaves_agent_parties_out(
         "left out, not an empty list: {snapshot}"
     );
 }
+
+/// Alice's kept version of the org with one more agent, `id` in the unit `unit`.
+fn with_agent(running: &Running, alice: &Running, agent_id: &str, unit: &str) {
+    let mut doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut listed = doc.body.agents().to_vec();
+    listed.push(agency_proto::org_units::Agent::new(
+        id(agent_id),
+        agent_id,
+        Some(id(unit)),
+    ));
+    doc.body = doc.body.with_agents(listed);
+    running.replace_kept_version(&doc);
+}
+
+#[tokio::test]
+async fn an_org_agent_that_two_participants_of_a_team_here_name_is_said_of_neither() {
+    let (alice, memory, _) = ready().await;
+    memory.lock().unwrap().people = vec![agent("lead"), agent("swe-1"), agent("qa")];
+    in_units(&alice, None);
+    with_agent(&alice, &alice, "app-qa", "app");
+    with_people(
+        &alice,
+        "app",
+        &[
+            ("lead", "app-lead"),
+            ("swe-1", "app-lead"),
+            ("qa", "app-qa"),
+        ],
+    );
+    let snapshot = snapshot(&alice, "app").await;
+    assert_eq!(
+        snapshot["agentParties"],
+        json!([{ "name": "qa", "id": "app-qa" }]),
+        "app-lead is named twice, so neither is said; app-qa stays: {snapshot}"
+    );
+}
+
+#[tokio::test]
+async fn an_org_agent_that_a_team_node_elsewhere_names_twice_is_said_of_neither() {
+    let (alice, bob, memory, _) = remote().await;
+    memory.lock().unwrap().people = vec![agent("lead"), agent("designer"), agent("qa")];
+    in_units(&alice, Some(&bob.url()));
+    with_agent(&alice, &alice, "web-qa", "web");
+    with_agent(&bob, &alice, "web-qa", "web");
+    with_people(
+        &bob,
+        "web",
+        &[
+            ("lead", "web-lead"),
+            ("designer", "web-lead"),
+            ("qa", "web-qa"),
+        ],
+    );
+    refresh(&alice.node).await.unwrap();
+    let snapshot = snapshot(&alice, "web").await;
+    assert_eq!(
+        snapshot["agentParties"],
+        json!([{ "name": "qa", "id": "web-qa" }]),
+        "the other node made a pair for web-lead: neither is said; web-qa stays: {snapshot}"
+    );
+}

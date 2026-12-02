@@ -25,6 +25,7 @@ relayedFor?: { [key in string]: string },
 /**
  * Which of the view's `people` are agents of the org: each one's runtime name and the org agent's id, ordered by
  * name (see `agentParties` in "TeamView", docs/protocol.md). For a team on another node only the parties that this
- * node's own definition places in the team's unit. Left out when there is none, and for a guest.
+ * node's own definition places in the team's unit. An org agent that more than one participant names is left out with
+ * all of them. Left out when there is none, and for a guest.
  */
 agentParties?: Array<AgentParty>, source: SnapshotSource, };
