@@ -15,7 +15,7 @@ struct TaskTag: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
             .foregroundStyle(.secondary)
-            .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
+            .overlay(Theme.controlCorner.stroke(Theme.hairline, lineWidth: 1))
     }
 }
 

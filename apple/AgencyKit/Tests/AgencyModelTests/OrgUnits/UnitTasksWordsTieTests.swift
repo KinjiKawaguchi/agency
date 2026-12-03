@@ -69,10 +69,67 @@ struct UnitTasksWordsTieTests {
         }
     }
 
-    @Test("every word of the web's tab is compared here, so a new one is looked at when it is first written")
+    /// The web's words of the board, the details, the new task and the choice of view: the app has none of those screens yet, and the slice that builds each compares its words here.
+    private static let notBuiltYet: Set<String> = [
+        "board.label",
+        "board.more",
+        "detail.activity",
+        "detail.activityCut",
+        "detail.activityUnavailable",
+        "detail.aim",
+        "detail.assignee",
+        "detail.back",
+        "detail.backTo",
+        "detail.cannotChange",
+        "detail.effectiveFromProject",
+        "detail.event.itemAdded.else",
+        "detail.event.itemAdded.if",
+        "detail.event.prMerged.else",
+        "detail.event.prMerged.if",
+        "detail.event.prOpened.else",
+        "detail.event.prOpened.if",
+        "detail.event.statusChanged",
+        "detail.lead",
+        "detail.noActivity",
+        "detail.noAim",
+        "detail.noPullRequests",
+        "detail.noTasks",
+        "detail.none",
+        "detail.openPullRequests",
+        "detail.points",
+        "detail.priority",
+        "detail.progress",
+        "detail.progressEnd",
+        "detail.project",
+        "detail.properties",
+        "detail.pullRequests",
+        "detail.state",
+        "detail.tally",
+        "detail.team",
+        "detail.textOnBoard",
+        "newTask.cancel",
+        "newTask.count",
+        "newTask.create",
+        "newTask.hidden",
+        "newTask.noPriority",
+        "newTask.noProject",
+        "newTask.open",
+        "newTask.priority",
+        "newTask.project",
+        "newTask.provisionalRef",
+        "newTask.team",
+        "newTask.title",
+        "newTask.tooLong",
+        "showDone",
+        "view.board",
+        "view.label",
+        "view.list",
+    ]
+
+    @Test("every word of the web's tab is compared here or named as not built yet, so a new one is looked at when it is first written")
     func nothingUnseen() throws {
         let web = try WebWords.named("unitTasks")
-        let seen = Set(Self.pairs().map(\.key))
+        let seen = Set(Self.pairs().map(\.key)).union(Self.notBuiltYet)
         #expect(Set(web.entries.keys) == seen, "unseen: \(Set(web.entries.keys).subtracting(seen).sorted()), gone from the web: \(seen.subtracting(web.entries.keys).sorted())")
     }
 }

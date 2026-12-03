@@ -86,12 +86,12 @@ struct UnitTasksSkeleton: View {
         }
         .padding(.horizontal, 10)
         .frame(minHeight: 32)
-        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
+        .overlay(Theme.controlCorner.stroke(Theme.hairline, lineWidth: 1))
     }
 }
 
 /// The tasks and the projects of a unit: the tickets of every team that runs in it or under it, merged, as a list by state or as the projects with how far each is. A team that did not
-/// answer is named, never counted as having none. What is cut from the answer is worked out when the view is made, once for each read, and not again for a switch or a narrowing.
+/// answer is named, never counted as having none. What is cut from the answer is worked out when the view is made, and not again for a switch or a narrowing; the parent makes the view again when its own body runs, so a new read, or anything else that runs the parent, works it out again.
 struct UnitTasksView: View {
     enum Shown { case tasks, projects }
 
@@ -144,7 +144,7 @@ struct UnitTasksView: View {
         if (shown == .tasks ? tasks.isEmpty : projects.isEmpty) && filters.isNarrowing {
             VStack(alignment: .leading, spacing: 6) {
                 Text(Ja.UnitTasks.NoMatch.text).font(.subheadline).foregroundStyle(.secondary).wrapping()
-                Button(Ja.UnitTasks.NoMatch.remove) { self.filters = .none }.font(.subheadline)
+                Button(Ja.UnitTasks.NoMatch.remove) { self.filters = .none }.font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor)
             }
         } else if shown == .tasks {
             VStack(alignment: .leading, spacing: 0) {
@@ -200,7 +200,7 @@ struct TaskFilterBar: View {
                 Ja.UnitTasks.Filters.project, selection: $filters.project,
                 choices: [(.all, Ja.UnitTasks.Filters.all)] + (showsNoProject ? [(.none, Ja.UnitTasks.Filters.noProject)] : []) + projects.map { (.only($0.key), $0.title) }
             )
-            if filters.isNarrowing { Button(Ja.UnitTasks.Filters.remove) { filters = .none }.font(.subheadline) }
+            if filters.isNarrowing { Button(Ja.UnitTasks.Filters.remove) { filters = .none }.font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Ja.UnitTasks.Filters.label)
