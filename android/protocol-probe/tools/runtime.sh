@@ -71,7 +71,7 @@ device shell am start -W -n org.example.protocolprobe.ffi/org.example.protocolpr
   > "$output/logs/activity-start.log"
 for _ in {1..30}; do
   device logcat -d -v raw -s ProtocolProbe:I '*:S' > "$output/logs/probe.log"
-  if grep -Eq '^PROTOCOL_PROBE_FFI_PASS accepted=[1-9][0-9]* rejected=[1-9][0-9]* envelopes=[1-9][0-9]*$' "$output/logs/probe.log"; then
+  if grep -Eq '^PROTOCOL_PROBE_FFI_PASS accepted=[1-9][0-9]* rejected=[1-9][0-9]* envelopes=[1-9][0-9]* messages=[1-9][0-9]*$' "$output/logs/probe.log"; then
     cat "$output/logs/probe.log" >> "$output/runtime-result.txt"
     cat "$output/runtime-result.txt"
     exit 0

@@ -16,7 +16,6 @@ fn prepare(
 }
 
 #[test]
-#[ignore = "#1857"]
 fn pinned_messages_complete_without_changing_the_signed_fields() {
     let vectors = vectors();
     for name in ["message", "messageWithReply", "messageP256"] {
@@ -49,7 +48,6 @@ fn pinned_messages_complete_without_changing_the_signed_fields() {
 }
 
 #[test]
-#[ignore = "#1857"]
 fn a_signature_for_another_field_kind_or_key_never_completes() {
     let vectors = vectors();
     let vector = &vectors["messageP256"];
@@ -96,7 +94,6 @@ fn a_signature_for_another_field_kind_or_key_never_completes() {
 }
 
 #[test]
-#[ignore = "#1857"]
 fn returned_signing_bytes_are_a_copy_and_bad_signatures_never_complete() {
     let vector = &vectors()["message"];
     let prepared = prepare(text(vector, "canonical")).unwrap();
@@ -119,7 +116,6 @@ fn returned_signing_bytes_are_a_copy_and_bad_signatures_never_complete() {
 }
 
 #[test]
-#[ignore = "#1857"]
 fn closed_message_schema_refuses_ambiguous_and_ill_typed_json() {
     let body = text(&vectors()["message"], "canonical");
     assert!(prepare(body.clone()).is_ok());
@@ -140,7 +136,6 @@ fn closed_message_schema_refuses_ambiguous_and_ill_typed_json() {
 }
 
 #[test]
-#[ignore = "#1857"]
 fn protocol_shape_checks_refuse_invalid_text_target_reply_and_time() {
     let body: Value = serde_json::from_str(&text(&vectors()["message"], "canonical")).unwrap();
     assert!(prepare(body.to_string()).is_ok());
@@ -165,7 +160,6 @@ fn protocol_shape_checks_refuse_invalid_text_target_reply_and_time() {
 }
 
 #[test]
-#[ignore = "#1857"]
 fn input_bound_accepts_maximum_escaped_unicode_but_refuses_larger_json() {
     let mut body: Value = serde_json::from_str(&text(&vectors()["message"], "canonical")).unwrap();
     body["text"] = json!("🙏".repeat(4000));
@@ -178,7 +172,6 @@ fn input_bound_accepts_maximum_escaped_unicode_but_refuses_larger_json() {
 }
 
 #[test]
-#[ignore = "#1857"]
 fn signer_and_key_errors_are_fixed_and_do_not_include_the_input() {
     let body = text(&vectors()["message"], "canonical");
     assert!(prepare(body.clone()).is_ok());
