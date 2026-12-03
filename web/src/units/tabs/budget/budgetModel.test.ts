@@ -39,7 +39,7 @@ describe('a unit’s budget data', () => {
       { node: '調査ノード', source: '調査チームの契約' },
       { node: 'https://far.example.test', source: 'max' },
     ])
-    expect(sameAsOf(sameFunding, sources(lab)[0]!)).toEqual([{ node: 'このノード', source: '制作チームの契約' }])
+    expect(sameAsOf(sameFunding, sources(lab).find(one => one.id === 'plan')!)).toEqual([{ node: 'このノード', source: '制作チームの契約' }])
     expect(sameAsOf(budgetFunding, sources(budgetFunding.funding.nodes[0])[0]!)).toEqual([])
   })
   it('never applies a home threshold to a source with the same id on another node', () => {

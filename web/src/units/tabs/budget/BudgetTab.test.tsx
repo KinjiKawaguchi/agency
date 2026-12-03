@@ -223,6 +223,7 @@ it.each([
   expect(within(homeCard).getByText(unread)).toBeInTheDocument()
   expect(within(remoteCard).getByText(remoteSays)).toBeInTheDocument()
   expect(within(remoteCard).queryByText(homeSays)).toBeNull()
+  expect(screen.queryByRole('heading', { name: '調査チームのAPIキー' })).toBeNull()
 })
 it('says nothing of the same subscription when the node names none', async () => {
   show()

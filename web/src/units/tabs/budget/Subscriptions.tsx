@@ -58,7 +58,7 @@ function Subscription({ source, threshold, same }: { source: FundingCard; thresh
   const window = source.windows.find(one => one.name === 'sevenDay')
   const used = window === undefined ? undefined : fmt.percent(window.utilization)
   return <article className="budget-subscription"><h4>{source.label}</h4>
-    {same.map(one => <p key={`${one.node}/${one.source}`} className="muted">{t.unitBudget.sameAs(one.source, one.node)}</p>)}
+    {same.map((one, index) => <p key={index} className="muted">{t.unitBudget.sameAs(one.source, one.node)}</p>)}
     {window === undefined || used === undefined ? <p>{t.unitBudget.noUsage}</p> : <>
       <p className="budget-usage">{t.unitBudget.usedBefore}<strong>{used}</strong>{t.unitBudget.usedAfter}</p>
       <Gauge label={threshold === undefined ? t.unitBudget.usageLabel(used) : t.unitBudget.thresholdLabel(used, fmt.percent(threshold))}

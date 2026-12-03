@@ -25,16 +25,19 @@ export const budgetFunding: BudgetFunding = {
 }
 
 /** `budgetFunding`, where the two nodes' plans report the same subscription, and the home plan also names a source of
- * a node whose subscriptions were not read. */
+ * a node whose subscriptions were not read. The other node lists an API key before its plan, which is no card. */
 export const sameFunding: BudgetFunding = {
   ...budgetFunding,
   funding: { nodes: budgetFunding.funding.nodes.map(node => node.state !== 'read' ? node : {
     ...node,
-    sources: node.sources.map(source => ({
-      ...source,
-      sameAs: node.isHome
-        ? [{ origin: 'https://lab.example.test', source: 'plan' }, { origin: 'https://far.example.test', source: 'max' }]
-        : [{ origin: 'https://home.example.test', source: 'plan' }],
-    })),
+    sources: [
+      ...(node.isHome ? [] : [{ id: 'key', label: '調査チームのAPIキー', kind: 'apiKey' as const, sameAs: [], windows: [] }]),
+      ...node.sources.map(source => ({
+        ...source,
+        sameAs: node.isHome
+          ? [{ origin: 'https://lab.example.test', source: 'plan' }, { origin: 'https://far.example.test', source: 'max' }]
+          : [{ origin: 'https://home.example.test', source: 'plan' }],
+      })),
+    ],
   }) },
 }
