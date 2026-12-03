@@ -56,7 +56,9 @@ jobs:
           MUTANTS_PER_SHARD: 2
           MUTANTS_MAX_SHARDS: 12
           BASE_REF: ${{ github.base_ref }}
-        run: scripts/ci/mutants-shards.sh "origin/${BASE_REF}" | tee -a "$GITHUB_OUTPUT"
+        run: |
+          set -o pipefail
+          scripts/ci/mutants-shards.sh "origin/${BASE_REF}" | tee -a "$GITHUB_OUTPUT"
 
   mutation-rust:
     needs: plan
