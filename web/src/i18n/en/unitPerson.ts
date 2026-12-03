@@ -26,7 +26,7 @@ export const unitPerson = {
     title: 'Tasks they hold',
     empty: 'No tasks in progress, waiting for release or next.',
     noProject: 'No project',
-    backlog: (count: number, team: string) => `See ${count} in the backlog of ${team}`,
+    backlog: (count: number, team: string) => `See ${count} ${count === 1 ? 'task' : 'tasks'} in the backlog of ${team}`,
     unnamed: 'Their tasks cannot be found, because no team names them.',
     unread: (teams: readonly string[]) => `${teams.join(', ')} cannot be read yet, so what they hold there is not known.`,
   },
