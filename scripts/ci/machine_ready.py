@@ -7,8 +7,6 @@ when every one holds.
 """
 from __future__ import annotations
 
-import bisect
-import itertools
 import re
 from typing import NamedTuple
 
@@ -16,14 +14,6 @@ GOOD_CONCLUSIONS = {"success", "skipped", "neutral"}
 MOST_FILES = 3000
 # A line of a diff that names a test or an assertion: code does not move together with the test that pins it.
 TESTISH = re.compile(r"#\[(tokio::)?test|#\[cfg\(test\)|#\[should_panic|#\[ignore|\bassert|\bpanic!|\bunreachable!")
-# What makes cargo-mutants make no mutant of a line: the mark `mutants::skip`, and a `cfg(...)` attribute that names `test` anywhere in its
-# condition (`cfg(any(test, not(test)))` too). A `cfg_attr(...)` and the macro `cfg!(...)` are not attributes of the line, and are left out.
-SKIPS_MUTANTS = re.compile(r"\bmutants\s*::\s*skip\b")
-CFG_ATTRIBUTE = re.compile(r"\bcfg\s*\(")
-NAMES_TEST = re.compile(r"\btest\b")
-STRING_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"')
-HUNK_START = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
-MOST_NAMED = 3
 
 
 class Result(NamedTuple):
@@ -87,99 +77,15 @@ def is_leg(name: str) -> bool:
     return name == "mutation-rust" or name.startswith("mutation-rust (")
 
 
-class Row(NamedTuple):
-    """A line of the new side of a hunk: where it is in the new file, what it says, and whether the pull request added it."""
-
-    number: int
-    text: str
-    is_added: bool
-
-
-def hunks(patch: str) -> list[list[Row]]:
-    """The new side of each hunk of a patch: its unchanged and its added lines in order (a removed line is not in the file any more)."""
-    found: list[list[Row]] = []
-    number = 0
-    for line in patch.splitlines():
-        start = HUNK_START.match(line)
-        if start:
-            found.append([])
-            number = int(start.group(1))
-        elif found and not line.startswith(("-", "\\")):
-            found[-1].append(Row(number, line[1:], line.startswith("+")))
-            number += 1
-    return found
-
-
-def closing(text: str, opening: int) -> int:
-    """Where the parenthesis opened at `opening` is closed; the end of the text when it is not (a hunk may cut an attribute)."""
-    depth = 0
-    for index in range(opening, len(text)):
-        depth += {"(": 1, ")": -1}.get(text[index], 0)
-        if depth == 0:
-            return index
-    return len(text)
-
-
-def marks_in(rows: list[Row]) -> list[tuple[int, str]]:
-    """(line, mark) for each `mutants::skip` and each `cfg(...)` naming `test` of a hunk that has a line the pull request added.
-
-    The hunk is read as one text, so that an attribute split over lines is read whole; the line is the first added one it covers. A mark that
-    is only in unchanged lines is not the pull request's.
-    """
-    text = "\n".join(row.text for row in rows)
-    # A string in a condition (`feature = "test-utils"`) names no `test`, and may hold a parenthesis.
-    masked = STRING_LITERAL.sub(lambda literal: '"' + " " * (len(literal.group()) - 2) + '"', text)
-    offsets = list(itertools.accumulate((len(row.text) + 1 for row in rows), initial=0))
-    spans = [(found.start(), found.end() - 1, "mutants::skip") for found in SKIPS_MUTANTS.finditer(text)]
-    for found in CFG_ATTRIBUTE.finditer(masked):
-        end = closing(masked, found.end() - 1)
-        if NAMES_TEST.search(masked[found.end():end]):
-            spans.append((found.start(), end, "cfg(" + " ".join(text[found.end():end].split()) + ")"))
-    marks = []
-    for start, last, what in sorted(spans):
-        covered = rows[bisect.bisect_right(offsets, start) - 1:bisect.bisect_right(offsets, last)]
-        first_added = next((row.number for row in covered if row.is_added), None)
-        if first_added is not None:
-            marks.append((first_added, what))
-    return marks
-
-
-def lines_no_mutant_is_made_of(files: list[dict], config: dict) -> list[str]:
-    """Why a changed Rust file outside the test files has lines the mutation run cannot hold a test to: `path:line mark`, or a patch not read."""
-    found: list[str] = []
-    for entry in files:
-        name, patch = entry["filename"], entry.get("patch")
-        if is_test_file(name, config):
-            continue
-        if patch is None:
-            if entry["status"] not in ("removed", "renamed"):
-                found.append(f"{name} has no patch to read")
-            continue
-        found.extend(f"{name}:{line} {what}" for rows in hunks(patch) for line, what in marks_in(rows))
-    return found
-
-
-def mutants(runs: list[dict], files: list[dict], config: dict) -> Result:
-    """A diff with a Rust line has the mutation run of its head, every leg green, and no added line outside the tests that no mutant is made of.
-
-    cargo-mutants makes no mutant of a line under `mutants::skip` or a `cfg` that names `test`, so a decision written there passes every leg
-    green with nothing having judged it: such a pull request is left to a reviewer, as is one whose patch cannot be read.
-    """
-    rust = [entry for entry in files if entry["filename"].endswith(".rs")]
-    if not rust:
+def mutants(runs: list[dict], files: list[dict]) -> Result:
+    """A diff with a Rust line has the mutation run of its head, every leg green: no mutant survived, none was left unjudged."""
+    if not any(entry["filename"].endswith(".rs") for entry in files):
         return Result("mutants", True, "no Rust line in the diff")
-    problems = []
-    hidden = lines_no_mutant_is_made_of(rust, config)
-    if hidden:
-        more = f", and {len(hidden) - MOST_NAMED} more" if len(hidden) > MOST_NAMED else ""
-        problems.append(f"added lines no mutant is made of, for a reviewer to read: {', '.join(hidden[:MOST_NAMED])}{more}")
     legs = [run for run in runs if is_leg(run["name"])]
-    bad = [run["name"] for run in legs if run["status"] != "completed" or run["conclusion"] != "success"]
     if not legs:
-        problems.append("the mutation run is not there")
-    elif bad:
-        problems.append(f"not green: {', '.join(bad)}")
-    return Result("mutants", not problems, "; ".join(problems) or f"{len(legs)} legs, no survivor")
+        return Result("mutants", False, "the mutation run is not there")
+    bad = [run["name"] for run in legs if run["status"] != "completed" or run["conclusion"] != "success"]
+    return Result("mutants", not bad, f"not green: {', '.join(bad)}" if bad else f"{len(legs)} legs, no survivor")
 
 
 def paths(files: list[dict], config: dict) -> Result:
@@ -249,7 +155,7 @@ def decide(pr: dict, files: list[dict], runs: list[dict], required: list[str], c
     return [
         candidate(pr, repo, default_branch, config),
         checks(runs, required, own),
-        mutants(runs, files, config),
+        mutants(runs, files),
         paths(files, config),
         shape(files, config),
     ]

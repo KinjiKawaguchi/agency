@@ -3,7 +3,9 @@
 # which must fail. A mutant they let through is a survivor, and the summary of the run names it (file, line, the change made).
 #
 # Report only: it exits 0 whatever it finds, unless MUTANTS_BLOCKING=1, which exits 1 when a mutant survived or timed out, or when the run
-# stopped at its time limit with mutants left unjudged ("no survivor" is no answer then).
+# stopped at its time limit with mutants left unjudged ("no survivor" is no answer then), or when an added line outside the test files is one
+# that no mutant is made of (the first share, 0/n, asks cargo-mutants and reads its answer with mutants_unjudged.py: a function under
+# `mutants::skip`, however spelled, is judged by nothing, and a green run says nothing of it).
 #   usage: scripts/ci/mutants-in-diff.sh [base]      base is what the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main)
 #   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
 #   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 20)
@@ -32,6 +34,29 @@ if [ ! -s "${diff_file}" ]; then
   exit 0
 fi
 
+# The added lines that no mutant is made of, found by one share only: the answer is the same for every share, and one red leg is enough for
+# the machine (every leg must be green) and for a reviewer. It is asked before the run, which mutates the checkout. An answer that cannot be
+# read is an error, never "none".
+unjudged=""
+if [ "${shard%%/*}" = 0 ]; then
+  listed="${work}/mutants-listed.json"
+  if ! cargo mutants --list --json --in-diff "${diff_file}" > "${listed}"; then
+    printf '%s\n\ncargo-mutants could not list the mutants of the change, so what it makes none of is not known.\n' "${title}" | say
+    exit 1
+  fi
+  set +e
+  unjudged="$(python3 -I -B "$(dirname "$0")/mutants_unjudged.py" "${diff_file}" "${listed}")"
+  unjudged_status=$?
+  set -e
+  if [ "${unjudged_status}" -gt 1 ]; then
+    printf '%s\n\nThe list of the mutants could not be read (mutants_unjudged.py exit %s).\n' "${title}" "${unjudged_status}" | say
+    exit 1
+  fi
+fi
+# shellcheck disable=SC2016  # the backticks are for Markdown
+unjudged_text="$(printf '**Added lines no mutant is made of**: the run judges none of them, so it says nothing of them. They are under `mutants::skip` (or in code that carries it), outside every function, or in code compiled for tests only. A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${unjudged}" | sed 's/^/- `/; s/$/`/')")"
+blocked_by_unjudged() { [ "${MUTANTS_BLOCKING:-0}" = 1 ] && [ -n "${unjudged}" ]; }
+
 # It mutates the checkout itself, one mutant at a time (and puts the file back): a copy of the tree and its build for each of several mutants
 # at once filled the runner's disk. 124 is the time limit: the run is stopped with an interrupt, which cargo-mutants answers by writing
 # what it has found so far. Its own statuses: 0 all caught, 2 a mutant survived, 3 a mutant timed out, 4 the unmutated tests fail.
@@ -51,7 +76,8 @@ case "${status}" in 0|2|3|4) ;; *) [ $((SECONDS - started)) -ge "${limit_seconds
 outcomes="${work}/mutants.out/outcomes.json"
 if [ ! -f "${outcomes}" ]; then
   if [ "${status}" -eq 0 ]; then
-    printf '%s\n\nNo mutant fell to this share.\n' "${title}" | say
+    { printf '%s\n\nNo mutant fell to this share.\n' "${title}"; [ -z "${unjudged}" ] || printf '\n%s\n' "${unjudged_text}"; } | say
+    blocked_by_unjudged && exit 1
     exit 0
   fi
   printf '%s\n\nNo mutant was judged (cargo-mutants exit %s).\n' "${title}" "${status}" | say
@@ -80,6 +106,9 @@ timeouts="$(named Timeout)"
   if [ -n "${timeouts}" ]; then
     printf '**Timeouts**: the tests did not end in %s seconds with the line changed.\n\n%s\n' "${MUTANTS_TEST_SECONDS:-900}" "${timeouts}"
   fi
+  if [ -n "${unjudged}" ]; then
+    printf '\n%s\n' "${unjudged_text}"
+  fi
 } | say
 
 # A run that broke is red even when it only reports: nobody should read an empty list as a clean one.
@@ -87,4 +116,5 @@ case "${status}" in 0 | 2 | 3 | 124) ;; *) exit 1 ;; esac
 if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ] || [ "${judged}" -lt "${planned}" ]; }; then
   exit 1
 fi
+blocked_by_unjudged && exit 1
 exit 0

@@ -53,6 +53,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo'), 'the test runners of Rust and web'),
     (('scripts/ci/mutants-in-diff.sh',), ('mutation', 'repo'), 'runs the Rust mutants'),
     (('scripts/ci/check_tla*',), ('proofs', 'repo'), 'checks the models of the proofs'),
+    (('scripts/ci/mutants_unjudged.py', 'scripts/test/mutants-unjudged/**', 'scripts/test/test_mutants_unjudged_live.py'), ('mutation', 'repo'), 'finds the lines no mutant is made of'),
     (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 

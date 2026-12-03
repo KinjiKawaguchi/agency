@@ -85,7 +85,9 @@ mutants caught
 expect "mutants that are all caught exit 0" "$status" 0
 summary_has "all caught" "3 of 3 mutants judged (3 caught, 0 survived, 0 timed out, 0 did not compile)"
 summary_has "all caught" "Every mutant that compiled was caught by a test."
-expect "cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
+expect "cargo mutants is asked for the listing of the diff, then given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --list --json --in-diff $work/changes.diff
+mutants --in-diff $work/changes.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
+case "$(cat "$work/summary")" in *"no mutant is made of"*) fail "a change that every line of is taken in names lines: $(cat "$work/summary")" ;; esac
 
 mutants missed MUTANTS_SHARD=2/4 MUTANTS_TEST_SECONDS=60
 expect "a survivor is reported and the run still exits 0" "$status" 0
@@ -120,6 +122,34 @@ case "$(cat "$work/summary")" in *"stopped on an error"*) fail "a timeout is cal
 mutants none
 expect "a share with no mutant exits 0" "$status" 0
 summary_has "none" "No mutant fell to this share."
+
+# The added lines that no mutant is made of: only the first share asks, before it mutates anything, and it is red only when asked to block.
+mutants caught FAKE_LIST_NONE=1
+expect "report only, a line no mutant is made of is named and the run exits 0" "$status" 0
+summary_has "unjudged" "Added lines no mutant is made of"
+summary_has "unjudged" '- `crates/agency-core/src/a.rs:1: new`'
+summary_has "unjudged" "3 of 3 mutants judged"
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "asked to block, a run that judged everything it had but left a line unjudged fails" "$status" 1
+summary_has "unjudged, blocking" "Every mutant that compiled was caught by a test."
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1 MUTANTS_SHARD=1/4
+expect "another share than the first does not ask, and is not red for it" "$status" 0
+case "$(cat "$work/state/calls")" in *"--list"*) fail "a share that is not the first asks for the listing: $(cat "$work/state/calls")" ;; esac
+mutants none FAKE_LIST_NONE=1
+summary_has "no mutant at all" "No mutant fell to this share."
+summary_has "no mutant at all" "Added lines no mutant is made of"
+expect "a change that every mutant was skipped of is named, report only" "$status" 0
+mutants none FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "and it is red when asked to block, though the share had nothing to judge" "$status" 1
+mutants none MUTANTS_BLOCKING=1
+expect "a share with nothing to judge and nothing unjudged is not red" "$status" 0
+mutants caught FAKE_LIST_FAILS=1
+expect "a listing that fails fails the run, so that nobody reads it as none" "$status" 1
+summary_has "listing fails" "could not list the mutants"
+expect "and nothing is mutated" "$(grep -c -- '--in-place' "$work/state/calls")" 0
+mutants caught FAKE_LIST_JUNK=1
+expect "a listing that cannot be read fails the run" "$status" 1
+summary_has "junk listing" "could not be read"
 
 mutants nobase
 expect "a baseline that fails judges nothing and fails the run, so that it is seen" "$status" 1
