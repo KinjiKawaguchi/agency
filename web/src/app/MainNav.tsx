@@ -32,12 +32,12 @@ function nameOf(group: Group, count: NavCount | undefined, t: Messages): string 
   return entryName(group.label(t), count, says)
 }
 
-/** The viewer's face: the account, which the settings hold. */
+/** The viewer's face at the foot of the rail: it opens the account's row of the settings. */
 export function AccountFace() {
   const api = useApi()
   const me = useQuery(meQuery(api)).data
   return me === undefined ? null : (
-    <Link className="me-face" to="/settings" aria-label={me.account.label} title={me.account.label}>
+    <Link className="me-face" to="/settings" search={{ item: 'account' }} aria-label={me.account.label} title={me.account.label}>
       <Face label={me.account.label} kind="human" size="sm" />
     </Link>
   )

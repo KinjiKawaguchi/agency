@@ -147,12 +147,30 @@ describe('the account face', () => {
     expect(document.querySelector('.shell-top .me-face')).toBeNull()
   })
 
-  it('is in the strip at the top of the pane on a phone, and not in the bar', async () => {
+  it('opens the account’s row of the settings from the rail', async () => {
+    renderApp({ path: '/overview' })
+    const face = await waitFor(() => {
+      const found = document.querySelector('.rail > .me-face')
+      if (found === null) throw new Error('no face in the rail yet')
+      return found
+    })
+    expect(face).toHaveAttribute('href', '/settings?item=account')
+  })
+
+  it('is nowhere in the shell on a phone: it is the first row of the settings', async () => {
     stubMatchMedia([PHONE])
     renderApp({ path: '/overview' })
     await screen.findByRole('navigation', { name: 'Main menu' })
-    await waitFor(() => expect(document.querySelector('.shell-top .me-face')).not.toBeNull())
-    expect(document.querySelector('.rail .me-face')).toBeNull()
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(document.querySelector('.me-face')).toBeNull()
+  })
+
+  it('leaves no empty strip at the top of a phone’s pane when the page has nothing to put there', async () => {
+    stubMatchMedia([PHONE])
+    renderApp({ path: '/settings' })
+    await screen.findByRole('navigation', { name: 'Main menu' })
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(document.querySelector('.shell-top')).toBeNull()
   })
 })
 
