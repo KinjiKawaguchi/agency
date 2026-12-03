@@ -8,13 +8,15 @@ on:
       - 'Cargo.lock'
       - '.github/workflows/proto-kani.yml'
       - 'docs/proto-proofs.md'
+      - '.github/actions/**'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: proto-kani-${{ github.event.pull_request.number || github.ref }}
+  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,7 +29,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: 'false'
       - name: Install the pinned verifier
         run: |
           cargo install --locked kani-verifier --version 0.68.0

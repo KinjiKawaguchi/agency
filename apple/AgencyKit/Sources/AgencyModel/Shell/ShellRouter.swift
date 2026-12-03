@@ -33,6 +33,8 @@ public final class ShellRouter {
     public var deskScope: TeamScope?
     /// The org the evaluation is asked to open on, until the results screen has taken it. The screen says whether the account has it.
     public var resultsOrg: String?
+    /// The unit of an org's tree a link names, until the page of units has taken it. The page says whether the account has it.
+    public var unitToOpen: UnitRoute?
     /// The desk item to open on the desk (`<org>:<team>:<request>`), until the desk has taken it.
     public var openItemID: String? {
         // A request to open is a request of any team: the desk shows it among all.
@@ -86,6 +88,18 @@ public final class ShellRouter {
         organizationPage = .results
         tab = .organization
         resultsOrg = org
+    }
+
+    /// The page of units of the organization entry, on one unit of an org (the link 組織で見る of a conversation: the unit of a team has the team's id).
+    public func openUnit(org: String, unit: String) {
+        // A viewer who does not have the organization is taken to the desk, and no unit is kept for a screen that will not ask for it.
+        guard availableTabs.contains(.organization) else {
+            tab = .desk
+            return
+        }
+        organizationPage = .units
+        tab = .organization
+        unitToOpen = UnitRoute(org: org, unit: unit)
     }
 
     /// Shows every team on the desk again.
@@ -179,5 +193,16 @@ public struct ConversationRoute: Equatable, Sendable {
         self.org = org
         self.team = team
         self.talkWith = talkWith
+    }
+}
+
+/// A unit of an org's tree, as a link names it: the org and the unit's id.
+public struct UnitRoute: Equatable, Sendable {
+    public let org: String
+    public let unit: String
+
+    public init(org: String, unit: String) {
+        self.org = org
+        self.unit = unit
     }
 }

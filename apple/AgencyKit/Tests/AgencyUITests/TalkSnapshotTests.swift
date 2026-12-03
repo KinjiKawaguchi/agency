@@ -92,6 +92,20 @@ struct TalkSnapshotTests {
         }
     }
 
+    @Test("the list when every team was read: the numbers are at the head; with a team chosen, or words that match nobody, the chips and the words say so")
+    func theListRead() async {
+        let read = decode(ConversationList.self, Self.listJSON.replacingOccurrences(of: #","unavailable":[{"org":"acme","team":"docs"}]"#, with: #","unavailable":[]"#))
+        let store = TalkStore(source: ListSource(list: read), retry: .never)
+        await store.refresh()
+        #expect(store.unavailable.isEmpty && store.agents.count == 3)
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("talk-list-read", TalkContent(store: store, onOpen: { _ in }), scheme: scheme), "the list with its numbers")
+            expectFits(Snapshot.capture("talk-list-team", TalkContent(store: store, onOpen: { _ in }, filter: TalkListFilter(teams: ["acme/web"])), scheme: scheme), "the list of one team")
+            expectFits(Snapshot.capture("talk-list-no-match", TalkContent(store: store, onOpen: { _ in }, filter: TalkListFilter(query: "zzz")), scheme: scheme), "the list no word matches")
+        }
+        expectFits(Snapshot.capture("talk-list-loading", VStack(alignment: .leading) { Text(Ja.Talk.title); TalkRowsLoading() }), "the bars of the rows while they are read")
+    }
+
     @Test("a list of nobody says that no agent takes messages, and an unread team stops it saying so")
     func nobody() async {
         let empty = TalkStore(source: ListSource(list: ConversationList(agents: [], unavailable: [])), retry: .never)
@@ -115,7 +129,7 @@ struct TalkSnapshotTests {
         let store = try await conversation(keeping: kept)
         for scheme in [ColorScheme.light, .dark] {
             let view = VStack(alignment: .leading, spacing: 0) {
-                ConversationThread(store: store, onSendAgain: { _ in }, onDiscard: { _ in })
+                ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })
                 Composer(store: store, access: .allowed)
             }
             expectFits(Snapshot.capture("talk-conversation", view, scheme: scheme), "the conversation")

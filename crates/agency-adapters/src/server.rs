@@ -1,6 +1,8 @@
 //! The federation routes (`/fed/v1`), checked with account signatures. Each handler parses the request,
 //! calls a use case in agency-core, and maps its error kind to an HTTP status. A refusal that looks like
 //! "not found" to the caller is logged here with its real reason (see `agency_core::unseen`).
+mod agent_calls;
+
 use crate::peers::{ACCOUNT, AUDIENCE, DATE, SIGNATURE};
 use crate::refusal_log::RefusalLog;
 use agency_core::about::read_about;
@@ -636,6 +638,7 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
             "/fed/v1/teams/{org}/{team}/conversations",
             get(get_conversations),
         )
+        .merge(agent_calls::routes())
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(Arc::new(Fed { node, refusals }))
 }

@@ -1,3 +1,4 @@
+import sampleTickets from '../../../../testdata/client/tickets.json' with { type: 'json' }
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { en } from '../../i18n/en'
@@ -64,6 +65,95 @@ describe('the page of a person or an agent', () => {
     expect(await screen.findByText('The team does not report its state.')).toBeInTheDocument()
     open('/org/acme/product?person=alice')
     expect(await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
+  })
+
+  describe('the tasks an agent holds', () => {
+    // The node's own sample answer, with the tasks of the unit given to the agent whom the team's view names `lead`: in progress and done in a project, next and one more in the backlog outside.
+    const held = {
+      ...sampleTickets,
+      teams: sampleTickets.teams.map((team) => ({
+        ...team,
+        epics: team.epics.map((epic) => ({ ...epic, children: epic.children.map((child) => ({ ...child, assignee: 'lead' })) })),
+        withoutEpic: team.withoutEpic.map((one) => ({ ...one, assignee: 'lead' })),
+      })),
+    }
+    const openWith = (ticketsAnswer: () => Response, options: { tickets?: boolean } = { tickets: true }) => {
+      const node = createTestNode({ chart: 'sample', activity: true, conversations: true, ...options })
+      const client = createApiClient(async (request) => {
+        if (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets') return ticketsAnswer()
+        const answer = await node.handle(request)
+        if (!isView(request)) return answer
+        return new Response(JSON.stringify({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
+      })
+      renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
+    }
+    const ok = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+
+    it('lists them by project with their state, the number held beside the heading and the backlog counted', async () => {
+      openWith(ok(held))
+      // The held tasks' code is loaded when the page needs it, which takes longer than a default wait in a full run.
+      // The bar that stands in while the code loads is the same region, so the section is taken once what it holds is drawn.
+      await screen.findByText('Sign in with a passkey', undefined, { timeout: 5000 })
+      const section = screen.getByRole('region', { name: 'Tasks they hold' })
+      expect(within(section).getByText('Ask for a passkey on the sign-in page')).toBeInTheDocument()
+      expect(within(section).getByText('Fix the date on the invoice page')).toBeInTheDocument()
+      // The one done and the two in the backlog are not listed; the backlog is counted.
+      expect(within(section).queryByText('Store the passkey’s public key')).not.toBeInTheDocument()
+      expect(section.querySelector('.count')?.textContent?.trim()).toBe('2')
+      const backlog = within(section).getByRole('link', { name: '2 in the backlog of App' })
+      // The tasks tab of the team narrows to the name the team gives the agent, by the address.
+      expect(backlog.getAttribute('href')).toContain('tab=tasks')
+      expect(backlog.getAttribute('href')).toContain('assignee=lead')
+      // The full stop is outside the link, so that it is not underlined.
+      expect(backlog.parentElement?.textContent).toBe('2 in the backlog of App.')
+    })
+
+    it('says it in Japanese with the owner’s words', async () => {
+      const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
+      const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets' ? ok({ ...held, teams: [{ ...held.teams[0], epics: [], withoutEpic: [] }] })() : node.handle(request)))
+      renderApp({ path: '/org/acme/app?person=app-lead', locale: 'ja', node, client, enrolled: true })
+      expect(await screen.findByText('抱えているタスク')).toBeInTheDocument()
+    })
+
+    it('says in English that an agent holding none in progress, waiting for release or next holds nothing to list, while it is named by a team', async () => {
+      // The node's own answer gives `lead` no task: the epic is the project's and the tasks are others'.
+      openWith(ok(sampleTickets))
+      expect(await screen.findByText('No tasks in progress, waiting for release or next.', undefined, { timeout: 5000 })).toBeInTheDocument()
+    })
+
+    it('says it in Japanese with the states joined by 、, as the owner reads them', async () => {
+      const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
+      const client = createApiClient(async (request) => {
+        if (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets') return ok(sampleTickets)()
+        const answer = await node.handle(request)
+        if (!isView(request)) return answer
+        return new Response(JSON.stringify({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
+      })
+      renderApp({ path: '/org/acme/app?person=app-lead', locale: 'ja', node, client, enrolled: true })
+      expect(await screen.findByText('作業中、リリース待ち、次にやるタスクは、ありません。', undefined, { timeout: 5000 })).toBeInTheDocument()
+    })
+
+    it('draws no section at all for a viewer the node gives no tickets to: not "no tasks"', async () => {
+      openWith(ok(held), {})
+      await screen.findByText('What they are doing now')
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(screen.queryByRole('region', { name: 'Tasks they hold' })).not.toBeInTheDocument()
+      expect(screen.queryByText('No tasks in progress, waiting for release or next.')).not.toBeInTheDocument()
+    })
+
+    it('says the tasks of an agent no team names cannot be found, and not that it holds none', async () => {
+      const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
+      renderApp({ path: '/org/acme/dev?person=dev-lead', node, client: createApiClient(node.handle), enrolled: true })
+      expect(await screen.findByText('Their tasks cannot be found, because no team names them.', undefined, { timeout: 5000 })).toBeInTheDocument()
+      expect(screen.queryByText('No tasks in progress, waiting for release or next.')).not.toBeInTheDocument()
+    })
+
+    it('says it could not read them when the tickets fail, with the way to try again', async () => {
+      openWith(() => new Response(JSON.stringify({ error: 'The node is unavailable.' }), { status: 503, headers: { 'content-type': 'application/json' } }))
+      const section = (await screen.findByRole('region', { name: 'Tasks they hold' }, { timeout: 5000 })) as HTMLElement
+      expect(await within(section).findByRole('alert', undefined, { timeout: 5000 })).toBeInTheDocument()
+      expect(within(section).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    })
   })
 
   it('says on the viewer’s own page how many requests wait for their answer, in which teams, with the way to the inbox, and not on another person’s page', async () => {
@@ -156,6 +246,15 @@ describe('the page of a person or an agent', () => {
     await screen.findByRole('heading', { level: 2, name: /App lead/ })
     await waitFor(() => expect(document.querySelector('.person-head .skeleton')).not.toBeNull())
     expect(screen.queryByText('The team does not report its state.')).not.toBeInTheDocument()
+  })
+
+  it('does not say the tasks of an agent cannot be found while the teams that name it are read: a bar, with the heading’s words', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
+    const client = createApiClient((request) => (/\/teams\/[^/]+\/view$/.test(new URL(request.url, 'http://mock.local').pathname) ? new Promise<Response>(() => undefined) : node.handle(request)))
+    renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
+    const section = await screen.findByRole('region', { name: 'Tasks they hold' })
+    await waitFor(() => expect(section.querySelector('.skeleton')).not.toBeNull())
+    expect(screen.queryByText('Their tasks cannot be found, because no team names them.')).not.toBeInTheDocument()
   })
 
   it('has no recent activity and no live mark for a person, who has no events by a runtime name', async () => {

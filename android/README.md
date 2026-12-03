@@ -39,6 +39,35 @@ and exercises it on a hosted 16 KB Android runtime.
   is separate from enrollment. Tests use a disposable loopback fixture node and public pairing data.
   Software key generation and a production fallback are absent.
 
+## Conversation reads, search and read marks
+
+`NodeClient.conversations()` reads discovery and the admitted account, then supplies
+a `ConversationClient` for that session. Recreate it on reconnect or account change.
+All calls are blocking and belong on the host's I/O dispatcher. `available` requires
+an owner and `agentMessages`; guests cannot read conversations or send their writes.
+`canSearch` and `canMarkRead` additionally require `conversationSearch` and
+`conversationUnread` respectively. Unsupported operations fail before the API call.
+
+`list` and `conversation` retain the node's list order, unavailable teams, optional
+last line, read time and unread count. Absence never becomes zero or an empty list.
+Search sends the exact validated query only in the POST body, with the existing
+session write token. It never filters entries locally. An agent matching only by
+name or team has no hit. Unknown entry kinds stay inert; held replies expose no text.
+
+`markRead` is an explicit operation, never a side effect of fetching a conversation.
+The screen must call it only after the named entry has actually been visible. Its
+answer is the node's unread count; neither read marks nor counts are worked out or
+persisted on this client. A read on another client is reflected by the next list
+read. The host must reject stale completions after selection or session changes.
+
+HTTP failures retain only their status, allowing quiet handling of a 403, sign-in,
+not-found and retry states without exposing the node's error text. A 403 must stop
+the screen's reads and writes until fresh admission; it is not an empty answer.
+The only automatic retry is one fresh-session retry for the node's exact stale
+write-token response. Redirects are not followed. The list and conversation
+screens, including debounce and visibility tracking, are separate slices; message
+composition and sending are not provided by this boundary.
+
 ## Sign-in code exchange
 
 `SignInExchange` implements the code/verifier part of [App sign-in](../docs/protocol.md#app-sign-in).

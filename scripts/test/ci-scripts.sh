@@ -87,6 +87,23 @@ summary_has "all caught" "3 of 3 mutants judged (3 caught, 0 survived, 0 timed o
 summary_has "all caught" "Every mutant that compiled was caught by a test."
 expect "cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
 
+# What each judged mutant cost is in the summary, the longest first, so that the shards can be sized from the runs.
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "all caught" '| `crates/agency-core/src/a.rs:1:1` | CaughtMutant | 10 |'
+summary_has "all caught" "Time of each judged mutant"
+mutants caught FAKE_BUILD_SECONDS=30 FAKE_TEST_SECONDS=600.9
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "a slow mutant" '| `crates/agency-core/src/a.rs:1:1` | CaughtMutant | 630 |'
+mutants caught FAKE_SLOW_NAME=b.rs:3:1 FAKE_SLOW_SECONDS=100
+expect "the longest mutant comes first in the table" "$(grep -n '^| `' "$work/summary" | head -1 | grep -c 'b.rs:3:1')" 1
+mutants caught FAKE_SLOW_NAME=a.rs:1:1 FAKE_SLOW_SECONDS=100
+expect "and whichever it is" "$(grep -n '^| `' "$work/summary" | head -1 | grep -c 'a.rs:1:1')" 1
+mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM FAKE_BUILD_SECONDS=1 FAKE_TEST_SECONDS=1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "a stopped run still shows what it judged" '| `crates/agency-core/src/a.rs:1:1` | CaughtMutant | 2 |'
+mutants nobase
+case "$(cat "$work/summary")" in *"Time of each judged mutant"*) fail "a run that judged nothing shows a table: $(cat "$work/summary")" ;; esac
+
 mutants missed MUTANTS_SHARD=2/4 MUTANTS_TEST_SECONDS=60
 expect "a survivor is reported and the run still exits 0" "$status" 0
 summary_has "missed" "4 of 4 mutants judged (1 caught, 1 survived, 1 timed out, 1 did not compile)"
@@ -97,7 +114,8 @@ summary_has "missed" '- `crates/agency-core/src/b.rs:7:3:replace_g_with_false`'
 summary_has "missed" "did not end in 60 seconds"
 summary_has "missed" "shard 2/4"
 case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run with a survivor says every mutant was caught: $(cat "$work/summary")" ;; esac
-case "$(cat "$work/summary")" in *"replace_f_with_true"*) fail "a caught mutant is listed: $(cat "$work/summary")" ;; esac
+# a caught mutant is not named as a survivor or a timeout: only the table of times (below them) has it
+case "$(sed '/Time of each judged mutant/,$d' "$work/summary")" in *"replace_f_with_true"*) fail "a caught mutant is listed: $(cat "$work/summary")" ;; esac
 expect "the shard and timeout are the ones asked for" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 2/4 --no-shuffle --in-place --timeout 60 --cargo-arg=--locked --output $work/mutants-run"
 
 mutants missed MUTANTS_BLOCKING=1
@@ -130,12 +148,83 @@ expect "a run that reaches its time limit still reports what it judged and exits
 summary_has "time limit" "1 of 3 mutants judged"
 summary_has "time limit" "the run was stopped after 0.02 minutes"
 case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run stopped by its limit says every mutant was caught: $(cat "$work/summary")" ;; esac
+mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "asked to block, a run that left mutants unjudged fails: no survivor seen is no answer" "$status" 1
+
+# The Rust coreutils' timeout (ubuntu-26.04) ends 137 after the limit where GNU's ends 124: the limit is still the limit.
+mkdir -p "$work/rust-timeout"
+real_timeout="$(command -v timeout)"
+printf '#!/usr/bin/env bash\n"%s" "$@"\nexit 137\n' "$real_timeout" > "$work/rust-timeout/timeout"
+chmod +x "$work/rust-timeout/timeout"
+mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM
+expect "a limit that the timeout reports as 137 is still the limit, and report only exits 0" "$status" 0
+summary_has "137 after the limit" "the run was stopped after 0.02 minutes"
+mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "asked to block, it fails as a stopped run" "$status" 1
+mutants caught PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=10
+expect "a 137 well before the limit is an error, not the limit" "$status" 1
+summary_has "early 137" "stopped on an error (exit 137)"
 
 : > "$work/changes.diff"
 rm -rf "$work/state" "$work/summary"; mkdir -p "$work/state"
 FAKE_STATE="$work/state" FAKE_MODE=caught; export FAKE_STATE FAKE_MODE
 PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$mutants_script" > /dev/null
 summary_has "no Rust line" "changes no Rust line"
+expect "and cargo mutants does not run" "$(cat "$work/state/calls" 2>/dev/null || true)" ""
+
+# How many shards a change needs: the mutants it has, two to a shard, at most twelve shards.
+shards_script="$PWD/scripts/ci/mutants-shards.sh"
+shards() { # shards <planned> [VAR=value...]: sets status, output (shards=, planned=, left=) and $work/summary
+  rm -rf "$work/state" "$work/summary"; mkdir -p "$work/state"
+  FAKE_STATE="$work/state" FAKE_MODE=caught FAKE_PLANNED="$1"; export FAKE_STATE FAKE_MODE FAKE_PLANNED
+  shift
+  printf -- '--- a/crates/agency-core/src/a.rs\n+++ b/crates/agency-core/src/a.rs\n@@ -1 +1 @@\n-old\n+new\n' > "$work/changes.diff"
+  set +e
+  output="$(env PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" "$@" "$shards_script" 2>&1)"
+  status=$?
+  set -e
+}
+answer() { printf '%s\n' "$output" | sed -n "s/^$1=//p"; }
+shards 0
+expect "a change with no mutant is one empty share" "$(answer shards) $(answer planned) $(answer left)" '["0/1"] 0 0'
+shards 1
+expect "one mutant is one shard" "$(answer shards)" '["0/1"]'
+shards 2
+expect "two mutants fit the one shard" "$(answer shards)" '["0/1"]'
+shards 3
+expect "three mutants take two shards" "$(answer shards) $(answer planned)" '["0/2","1/2"] 3'
+shards 5
+expect "five mutants take three shards" "$(answer shards)" '["0/3","1/3","2/3"]'
+shards 24
+expect "twenty-four mutants fill twelve shards, none left" "$(printf '%s' "$(answer shards)" | grep -o '"' | wc -l) $(answer left)" "24 0"
+shards 25
+expect "one more is left, not given a thirteenth shard" "$(printf '%s' "$(answer shards)" | grep -o '"' | wc -l) $(answer left)" "24 1"
+shards 128
+expect "a change of 128 mutants is judged in twelve shards and says how many fit none" "$(answer left)" "104"
+summary_has "too large" "104 mutants fit no shard"
+shards 5
+case "$(cat "$work/summary")" in *"fit no shard"*) fail "a change that fits says it does not: $(cat "$work/summary")" ;; esac
+summary_has "the count" "5 mutants, in 3 shards of up to 2 (at most 12 shards)"
+shards 10 MUTANTS_PER_SHARD=5 MUTANTS_MAX_SHARDS=3
+expect "the share and the most shards are the ones asked for" "$(answer shards) $(answer left)" '["0/2","1/2"] 0'
+shards 40 MUTANTS_PER_SHARD=5 MUTANTS_MAX_SHARDS=3
+expect "and what they cannot take is left" "$(answer left)" "25"
+expect "cargo mutants is asked to list the mutants of the diff" "$(cat "$work/state/calls")" "mutants --list --in-diff $work/changes.diff"
+shards 3 FAKE_LIST_BLANKS=1
+expect "blank lines of the list are not mutants" "$(answer planned) $(answer shards)" '3 ["0/2","1/2"]'
+shards 3 FAKE_LIST_FAILS=1
+expect "a list that cannot be read fails the run, it is not guessed" "$status" 1
+case "$output" in *'shards='*) fail "a failed list still prints shards: $output" ;; esac
+shards 3 MUTANTS_PER_SHARD=0
+expect "no mutant to a shard is refused" "$status" 2
+shards 3 MUTANTS_MAX_SHARDS=x
+expect "a share that is not a number is refused" "$status" 2
+shards 3 MUTANTS_PER_SHARD= MUTANTS_MAX_SHARDS=
+expect "a share left empty (an input a workflow does not set) is the default" "$status $(answer shards)" '0 ["0/2","1/2"]'
+: > "$work/changes.diff"
+rm -rf "$work/state"; mkdir -p "$work/state"
+output="$(FAKE_STATE="$work/state" PATH="$fakes:$PATH" MUTANTS_DIFF="$work/changes.diff" "$shards_script" 2>&1)"
+expect "a change with no Rust line is one empty share" "$(answer shards) $(answer planned)" '["0/1"] 0'
 expect "and cargo mutants does not run" "$(cat "$work/state/calls" 2>/dev/null || true)" ""
 
 [ "$failures" -eq 0 ] && echo "ci-scripts: ok"

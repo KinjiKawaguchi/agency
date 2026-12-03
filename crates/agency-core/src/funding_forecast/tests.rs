@@ -452,3 +452,12 @@ fn answers_json_with_the_names_a_reader_uses() {
     assert_eq!(json["state"], "unknown");
     assert!(json.get("used").is_none() && json.get("percentPerHour").is_none());
 }
+
+#[test]
+fn the_spans_the_rate_is_worked_out_over_are_pinned() {
+    // The screen's words and the reader's trust rest on these three: how far back it looks, the least span a rate is worked out from, and how close
+    // a reset time must be to belong to the window. A change of one is a change of what a forecast says, so it fails here and is read by a person.
+    assert_eq!(DEFAULT_LOOKBACK, Duration::hours(6));
+    assert_eq!(SHORTEST_SPAN, Duration::hours(1));
+    assert_eq!(SAME_WINDOW, Duration::hours(1));
+}

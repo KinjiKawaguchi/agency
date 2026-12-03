@@ -101,7 +101,7 @@ describe('the screens of the client', () => {
   })
 
   it('never put a bare icon in a link either: a link that holds only an icon carries the word as its title and its name', () => {
-    const bare = code.filter(({ file }) => !file.startsWith('icons/')).flatMap(({ file, text }) => [...text.matchAll(/<(?:Link|a)\b[^>]*>\s*<Icon\b/g)].filter((found) => !/title=\{?/.test(found[0]) || !/aria-label=/.test(found[0])).map(() => file))
+    const bare = code.filter(({ file }) => !file.startsWith('icons/')).flatMap(({ file, text }) => [...text.matchAll(/<(?:Link|a)\b[^>]*>\s*<Icon\b[^>]*\/>\s*<\/(?:Link|a)>/g)].filter((found) => !/title=\{?/.test(found[0]) || !/aria-label=/.test(found[0])).map(() => file))
     expect(bare).toEqual([])
   })
 

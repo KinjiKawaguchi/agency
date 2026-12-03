@@ -17,12 +17,14 @@ on:
       - web/vitest.mutation.config.ts
       - web/scripts/mutate-diff.ts
       - .github/workflows/mutation-web.yml
+      - '.github/actions/**'
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: mutation-web-${{ github.ref }}
+  group: mutation-web-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,12 +38,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-      - name: Install dependencies
-        working-directory: web
-        run: npm ci
+      - uses: ./.github/actions/setup-web
       - name: Put the changed lines wrong, one at a time
         working-directory: web
         env:
