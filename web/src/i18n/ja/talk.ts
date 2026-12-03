@@ -16,7 +16,7 @@ export const talk: Messages['talk'] = {
   head: {
     searchHint: '名前とチーム',
     teams: 'チーム',
-    agents: (_count: number, shown: string) => `${shown} 体`,
+    agents: (_count: number, shown: string) => `エージェント ${shown} つ`,
     waiting: (_count: number, shown: string) => `返信を待っている会話 ${shown} 件`,
     noMatch: 'あてはまるエージェントはいません。',
     query: (words: string) => `「${words}」`,
