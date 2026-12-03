@@ -2,9 +2,12 @@
 
 Runner time is shared, so a pull request's older runs must not go on after its head moved. But a run for a commit of main (a push) or for a merge group
 is a verdict on that commit, and a later one must not cancel it, nor push it out of the queue: GitHub keeps one running and one waiting run
-per group, and a newer waiting run replaces the older one, so those runs get a group of their own (the commit).
+per group, and a newer waiting run replaces the older one, so those runs get a group of their own (the commit). A run by hand is not cancelled,
+but two of them on one commit share that group, and the newer replaces the one that waits.
 
-The test reads each workflow's `concurrency` and evaluates its group and `cancel-in-progress` for the events that workflow listens to.
+The test reads each workflow's `concurrency` and evaluates its group and `cancel-in-progress` for the events that workflow listens to. The
+workflows that a push or a merge group starts call others (`uses: ./.github/workflows/...`), and a called workflow's own `concurrency` counts for those
+runs too, so the callees, and theirs, are held to the same rule as the workflow that calls them.
 """
 
 from __future__ import annotations
@@ -17,7 +20,8 @@ import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 
-# Workflows whose runs on push are not verdicts on a commit: release-please acts on the newest main, and the one waiting run is the newest.
+# Workflows whose runs on push are not verdicts on a commit: release-please acts on the newest main, and the one waiting run is the newest. It calls the
+# release workflows with a tag, whose groups are the tag's, so they are left out with it.
 ACTS_ON_THE_NEWEST_PUSH = {'release-please.yml'}
 
 QUOTED = re.compile(r"('(?:[^']*)')")
@@ -89,18 +93,40 @@ class OldRunsOfAPullRequestAreCancelled(unittest.TestCase):
                 self.assertNotEqual(first, other, 'two pull requests share a group: one cancels the other')
 
 
+def callees(name: str, seen: frozenset[str] = frozenset()) -> list[str]:
+    """The workflows that `name` calls, and those they call, each once."""
+    found: list[str] = []
+    for job in (load(name).get('jobs') or {}).values():
+        uses = job.get('uses', '')
+        if not uses.startswith('./.github/workflows/'):
+            continue
+        callee = Path(uses).name
+        if callee in seen or callee in found:
+            continue
+        found.append(callee)
+        found.extend(inner for inner in callees(callee, seen | {name, callee}) if inner not in found)
+    return found
+
+
 class OtherRunsAreNeverCancelled(unittest.TestCase):
+    def check(self, name: str, started_by: str, event_name: str) -> None:
+        document = load(name)
+        if name in ACTS_ON_THE_NEWEST_PUSH or 'concurrency' not in document:
+            return
+        with self.subTest(f'{name} (from {started_by}) on {event_name}'):
+            first, cancels = group_and_cancel(document, event(event_name, sha='a'))
+            second, _ = group_and_cancel(document, event(event_name, sha='b'))
+            self.assertFalse(cancels, 'a later run cancels the verdict on an earlier commit')
+            self.assertNotEqual(first, second, 'two commits share a group: a waiting run is replaced by the newer one')
+
     def test_a_push_or_a_merge_group_is_not_cancelled_and_has_its_own_group(self) -> None:
         for path in sorted(WORKFLOWS.glob('*.yml')):
-            document = load(path.name)
-            if path.name in ACTS_ON_THE_NEWEST_PUSH or 'concurrency' not in document:
-                continue
-            for name in sorted(triggers(document) & {'push', 'merge_group'}):
-                with self.subTest(f'{path.name} on {name}'):
-                    first, cancels = group_and_cancel(document, event(name, sha='a'))
-                    second, _ = group_and_cancel(document, event(name, sha='b'))
-                    self.assertFalse(cancels, 'a later run cancels the verdict on an earlier commit')
-                    self.assertNotEqual(first, second, 'two commits share a group: a waiting run is replaced by the newer one')
+            if path.name in ACTS_ON_THE_NEWEST_PUSH:
+                continue  # it calls the release workflows with a tag, and their groups are the tag's
+            for event_name in sorted(triggers(load(path.name)) & {'push', 'merge_group'}):
+                self.check(path.name, path.name, event_name)
+                for callee in callees(path.name):
+                    self.check(callee, path.name, event_name)
 
     def test_a_workflow_started_by_a_pull_request_and_by_a_push_is_not_left_without_concurrency(self) -> None:
         for path in sorted(WORKFLOWS.glob('*.yml')):
@@ -108,6 +134,31 @@ class OtherRunsAreNeverCancelled(unittest.TestCase):
             if {'pull_request', 'push'} <= triggers(document):
                 with self.subTest(path.name):
                     self.assertIn('concurrency', document)
+
+
+class TheCallees(unittest.TestCase):
+    def test_a_workflow_is_followed_to_the_ones_it_calls_and_they_to_theirs(self) -> None:
+        self.assertIn('rust.yml', callees('ci.yml'))
+        self.assertIn('web.yml', callees('ci.yml'))
+        self.assertEqual(callees('rust.yml'), [])
+
+    def test_a_cancelling_group_in_a_called_workflow_is_found(self) -> None:
+        import tempfile
+        global WORKFLOWS
+        original = WORKFLOWS
+        with tempfile.TemporaryDirectory() as folder:
+            WORKFLOWS = Path(folder)
+            (WORKFLOWS / 'top.yml').write_text("on:\n  push:\njobs:\n  one:\n    uses: ./.github/workflows/mid.yml\n")
+            (WORKFLOWS / 'mid.yml').write_text("on:\n  workflow_call:\njobs:\n  two:\n    uses: ./.github/workflows/leaf.yml\n")
+            (WORKFLOWS / 'leaf.yml').write_text("on:\n  workflow_call:\nconcurrency:\n  group: leaf-${{ github.ref }}\n  cancel-in-progress: true\njobs:\n  x:\n    runs-on: y\n")
+            try:
+                self.assertEqual(callees('top.yml'), ['mid.yml', 'leaf.yml'])
+                result = unittest.TestResult()
+                suite = unittest.TestSuite([OtherRunsAreNeverCancelled('test_a_push_or_a_merge_group_is_not_cancelled_and_has_its_own_group')])
+                suite.run(result)
+            finally:
+                WORKFLOWS = original
+        self.assertFalse(result.wasSuccessful(), 'the cancelling group of a callee two levels down is not found')
 
 
 class TheEvaluator(unittest.TestCase):
