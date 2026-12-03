@@ -32,7 +32,7 @@ struct VoiceSnapshotTests {
     }
 
     private func voice(_ recognizer: Recognizer, language: SpeechLanguage = .japanese) -> VoiceInputStore {
-        VoiceInputStore(input: recognizer, preferences: MemorySpeechPreferences(language: language), canListen: { true }, write: { _, _ in })
+        VoiceInputStore(input: recognizer, settings: VoiceSettingsStore(input: recognizer, preferences: MemorySpeechPreferences(language: language, accepted: [.japanese, .english])), canListen: { true }, write: { _, _ in })
     }
 
     private func expectFits(_ result: Snapshot.Result, _ name: String, sourceLocation: SourceLocation = #_sourceLocation) {
@@ -41,19 +41,16 @@ struct VoiceSnapshotTests {
         #expect(result.size.height > 30, sourceLocation: sourceLocation)
     }
 
-    @Test("idle, listening with the words being said, and the question about the servers, in light and dark")
+    @Test("idle and listening, in light and dark: the voice says nothing under the field but what it hears and why it cannot")
     func states() async {
         let idle = voice(Recognizer())
         let listening = voice(Recognizer())
         await listening.press()
-        let consent = voice(Recognizer(place: .viaServers))
-        await consent.press()
         // The page going away stops listening, as it should; the states are what they were when it was drawn.
-        #expect(listening.state == .listening && consent.state == .askingToUseServers(.japanese))
+        #expect(listening.state == .listening)
         let rows = VStack(alignment: .leading, spacing: 24) {
             VoiceControls(voice: idle)
             VoiceControls(voice: listening)
-            VoiceControls(voice: consent)
         }
         .padding(Theme.gutter)
         for scheme in [ColorScheme.light, .dark] {
