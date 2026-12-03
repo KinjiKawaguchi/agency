@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests scripts/ci/cargo-test-retry.sh and scripts/ci/flaky-summary.sh, against a stand-in for cargo.
+# Tests scripts/ci/cargo-test-retry.sh, scripts/ci/flaky-summary.sh and scripts/ci/mutants-in-diff.sh, against a stand-in for cargo.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 fakes="$PWD/scripts/test/ci-fakes"
@@ -66,6 +66,77 @@ expect "and each is a warning on the run" "$(printf '%s\n' "$output" | grep -c '
 summarize "$work/missing"
 case "$(cat "$work/summary")" in *"None: no test needed a retry."*) ;; *) fail "an empty run says nothing: $(cat "$work/summary")" ;; esac
 expect "and gives no warning" "$(printf '%s' "$output" | grep -c '::warning')" 0
+
+# The mutation run: report only, whatever it finds, unless it is asked to block.
+mutants_script="$PWD/scripts/ci/mutants-in-diff.sh"
+mutants() { # mutants <mode> [VAR=value...]: runs the script on a diff of one Rust line; sets status, output and $work/summary
+  rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"
+  FAKE_STATE="$work/state" FAKE_MODE="$1"; export FAKE_STATE FAKE_MODE
+  shift
+  printf -- '--- a/crates/agency-core/src/a.rs\n+++ b/crates/agency-core/src/a.rs\n@@ -1 +1 @@\n-old\n+new\n' > "$work/changes.diff"
+  set +e
+  output="$(env PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$@" "$mutants_script" 2>&1)"
+  status=$?
+  set -e
+}
+summary_has() { case "$(cat "$work/summary")" in *"$2"*) ;; *) fail "$1: the summary lacks '$2': $(cat "$work/summary")" ;; esac; }
+
+mutants caught
+expect "mutants that are all caught exit 0" "$status" 0
+summary_has "all caught" "3 of 3 mutants judged (3 caught, 0 survived, 0 timed out, 0 did not compile)"
+summary_has "all caught" "Every mutant that compiled was caught by a test."
+expect "cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
+
+mutants missed MUTANTS_SHARD=2/4 MUTANTS_TEST_SECONDS=60
+expect "a survivor is reported and the run still exits 0" "$status" 0
+summary_has "missed" "4 of 4 mutants judged (1 caught, 1 survived, 1 timed out, 1 did not compile)"
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "missed" '- `crates/agency-core/src/units.rs:121:5:replace_is_exceeded_with_true`'
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "missed" '- `crates/agency-core/src/b.rs:7:3:replace_g_with_false`'
+summary_has "missed" "did not end in 60 seconds"
+summary_has "missed" "shard 2/4"
+case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run with a survivor says every mutant was caught: $(cat "$work/summary")" ;; esac
+case "$(cat "$work/summary")" in *"replace_f_with_true"*) fail "a caught mutant is listed: $(cat "$work/summary")" ;; esac
+expect "the shard and timeout are the ones asked for" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 2/4 --no-shuffle --in-place --timeout 60 --cargo-arg=--locked --output $work/mutants-run"
+
+mutants missed MUTANTS_BLOCKING=1
+expect "asked to block, a survivor fails the run" "$status" 1
+mutants caught MUTANTS_BLOCKING=1
+expect "asked to block, mutants that are all caught pass" "$status" 0
+
+mutants hung
+expect "a mutant that times out is not a survivor, and report only still exits 0" "$status" 0
+mutants hung MUTANTS_BLOCKING=1
+expect "asked to block, a timeout fails the run as a survivor does" "$status" 1
+
+mutants broke
+expect "a run that broke on an error of its own is red even when it only reports" "$status" 1
+summary_has "broke" "cargo-mutants stopped on an error (exit 1), so this is not a complete answer."
+case "$(cat "$work/summary")" in *"Every mutant"*) fail "a broken run says every mutant was caught: $(cat "$work/summary")" ;; esac
+mutants hung
+case "$(cat "$work/summary")" in *"stopped on an error"*) fail "a timeout is called an error: $(cat "$work/summary")" ;; esac
+
+mutants none
+expect "a share with no mutant exits 0" "$status" 0
+summary_has "none" "No mutant fell to this share."
+
+mutants nobase
+expect "a baseline that fails judges nothing and fails the run, so that it is seen" "$status" 1
+summary_has "no baseline" "No mutant was judged (cargo-mutants exit 4)."
+
+mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM
+expect "a run that reaches its time limit still reports what it judged and exits 0" "$status" 0
+summary_has "time limit" "1 of 3 mutants judged"
+summary_has "time limit" "the run was stopped after 0.02 minutes"
+case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run stopped by its limit says every mutant was caught: $(cat "$work/summary")" ;; esac
+
+: > "$work/changes.diff"
+rm -rf "$work/state" "$work/summary"; mkdir -p "$work/state"
+FAKE_STATE="$work/state" FAKE_MODE=caught; export FAKE_STATE FAKE_MODE
+PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$mutants_script" > /dev/null
+summary_has "no Rust line" "changes no Rust line"
+expect "and cargo mutants does not run" "$(cat "$work/state/calls" 2>/dev/null || true)" ""
 
 [ "$failures" -eq 0 ] && echo "ci-scripts: ok"
 exit "$failures"

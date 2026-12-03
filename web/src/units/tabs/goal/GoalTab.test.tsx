@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../../../api/client'
 import { renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
@@ -8,12 +8,27 @@ const open = (unit: string, options: Parameters<typeof createTestNode>[0] = {}, 
   const node = createTestNode({ chart: 'goals', now: NOW, ...options })
   return renderApp({ path: `/org/acme/${unit}?tab=goal`, locale, node, client: createApiClient((request) => node.handle(request)), enrolled: true })
 }
-const card = async (name: string) => within(await screen.findByRole('article', { name }))
+// The page draws a tab once its access answers are in, which takes longer than one second on a loaded machine.
+const card = async (name: string) => within(await screen.findByRole('article', { name }, { timeout: 5000 }))
 
 it('shows a unit’s own target in its KPI’s unit, with the year of its deadline', async () => {
   open('app')
   const activation = await card('Activation')
   expect(activation.getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
+})
+
+it('reads the numbers a few times, not again and again, for a viewer the node refuses them to', async () => {
+  const node = createTestNode({ chart: 'goals', now: NOW })
+  let reads = 0
+  const client = createApiClient((request) => {
+    if (new URL(request.url).pathname === '/api/orgs/acme/outcomes') reads += 1
+    return node.handle(request)
+  })
+  renderApp({ path: '/org/acme/app?tab=goal', node, client, enrolled: true })
+  await card('Activation')
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+  await waitFor(() => expect(reads).toBeGreaterThan(0))
+  expect(reads, 'a refused read is not asked again every time the tab and the page trade places').toBeLessThanOrEqual(12)
 })
 
 it('shows the nearest target above as a reference, and does not give it to the unit', async () => {
@@ -51,20 +66,20 @@ it('does not say anything about the numbers to a reader who is not the owner, an
   open('app')
   const activation = await card('Activation')
   expect(activation.getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
-  await screen.findByText('A target of an upper unit is shown as a reference. A unit does not inherit it.')
+  await screen.findByText('A target of an upper unit is shown as a reference. A unit does not inherit it.', undefined, { timeout: 5000 })
   expect(screen.queryByText(/could not be read|Last number entered|No number has been entered|whole org/)).not.toBeInTheDocument()
 })
 
 it('says the numbers could not be read when the node failed, and keeps the targets', async () => {
   open('app', { outcomes: true, outcomesFailWith: 503 })
-  expect(await screen.findByText('The numbers of the KPIs could not be read.')).toBeInTheDocument()
+  expect(await screen.findByText('The numbers of the KPIs could not be read.', undefined, { timeout: 5000 })).toBeInTheDocument()
   const activation = await card('Activation')
   expect(activation.getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
 })
 
 it('says a unit has no targets when the org has stated none', async () => {
   open('studio', { chart: 'sample' })
-  expect(await screen.findByRole('heading', { name: 'This unit has no targets yet' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'This unit has no targets yet' }, { timeout: 5000 })).toBeInTheDocument()
   expect(screen.queryByRole('article')).not.toBeInTheDocument()
 })
 

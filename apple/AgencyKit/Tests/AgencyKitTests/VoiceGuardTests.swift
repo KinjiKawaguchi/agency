@@ -32,6 +32,7 @@ struct VoiceGuardTests {
         "AgencyKit/Sources/AgencyModel/Talk/Voice/SpeechInput.swift",
         "AgencyKit/Sources/AgencyModel/Talk/Voice/SpeechPreferences.swift",
         "AgencyKit/Sources/AgencyModel/Talk/Voice/VoiceInputStore.swift",
+        "AgencyKit/Sources/AgencyModel/Talk/Voice/VoiceSettingsStore.swift",
         "AgencyKit/Sources/AgencyModel/Talk/Voice/SpeechRunController.swift",
         "AgencyKit/Sources/AgencyUI/Talk/VoiceControls.swift",
         "Shared/Native/PlatformSpeechInput.swift",

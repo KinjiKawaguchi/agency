@@ -42,7 +42,7 @@ describe('the addresses of the org screen', () => {
     ['an old address with the org and the unit', '/org?org=acme&unit=dev', '/org/acme/dev', ''],
     ['an old address that names a team, which is the unit of the same id', '/org?org=acme&team=app', '/org/acme/app', ''],
     ['an old address that names no org: the first one’s', '/org?unit=dev', '/org/acme/dev', ''],
-    ['an address of the interim page, with its tab', '/units/dev?org=acme&tab=budget', '/org/acme/dev', 'tab=budget'],
+    ['an address of the interim page, with its tab', '/units/dev?org=acme&tab=goal', '/org/acme/dev', 'tab=goal'],
     ['an address of the interim page that names no org', '/units/dev', '/org/acme/dev', ''],
     ['an old address of an org only', '/org?org=acme', '/org/acme', ''],
     ['an address of the interim page that opens a person', '/units/dev?org=acme&person=carol', '/org/acme/dev', 'person=carol'],

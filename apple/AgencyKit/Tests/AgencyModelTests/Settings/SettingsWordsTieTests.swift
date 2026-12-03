@@ -10,15 +10,19 @@ struct SettingsWordsTieTests {
         typealias W = Ja.Settings
         return [
             ("title", [], W.title),
-            ("groups.security", [], W.security), ("groups.connections", [], W.connections), ("groups.notices", [], W.notifications), ("groups.look", [], W.display),
+            ("groups.security", [], W.security), ("groups.connections", [], W.connections), ("groups.notices", [], W.notifications), ("groups.look", [], W.display), ("groups.input", [], W.input),
             ("rows.browsers", [], W.title(of: .devices)), ("rows.confirm", [], W.title(of: .confirm)), ("rows.node", [], W.title(of: .node)),
-            ("rows.speed", [], W.title(of: .speed)), ("rows.notices", [], W.title(of: .notice)),
+            ("rows.speed", [], W.title(of: .speed)), ("rows.notices", [], W.title(of: .notice)), ("rows.voice", [], W.title(of: .voice)),
             ("about.browsers", [], W.lead(of: .devices)), ("about.confirm", [], W.lead(of: .confirm)), ("about.node", [], W.lead(of: .node)),
-            ("about.speed", [], W.lead(of: .speed)), ("about.notices", [], W.lead(of: .notice)),
-            ("values.count", ["3"], W.devicesCount(3)), ("values.on", [], W.on), ("values.off", [], W.off), ("values.unreadable", [], W.unreadable), ("values.notMeasured", [], W.notMeasured),
+            ("about.speed", [], W.lead(of: .speed)), ("about.notices", [], W.lead(of: .notice)), ("about.voice", [], W.lead(of: .voice)),
+            ("values.count", ["3"], W.devicesCount(3)), ("values.on", [], W.on), ("values.off", [], W.off), ("values.unreadable", [], W.unreadable), ("values.notMeasured", [], W.notMeasured), ("values.unavailable", [], W.unavailable),
+            ("voice.use", [], W.Voice.use), ("voice.language", [], W.Voice.language), ("voice.agree", [], W.Voice.agree), ("voice.agreed", [], W.Voice.agreed),
         ]
     }
 
+    /// The voice row's words that are tied here are the ones the app says as the web does (`voice.use`, `voice.language`, `voice.agree`, `voice.agreed`); the rest of the web's `voice.*`
+    /// (where the audio is turned into words: the browser's service or recognizer there, the system's here) is named by its prefix in `nothingUnseen`, and the app's sentences for it are its own.
+    ///
     /// What the web says in its settings that this app does not: the colour and language (the app follows the system), the page's own loading, back and failure
     /// words (the app's are the system's and the desk's), the node's address, version and state, the values the app does not show, and the organization section
     /// (the web's members and change history, which the app does not have in its settings).
@@ -26,8 +30,6 @@ struct SettingsWordsTieTests {
         "loading", "back", "failed.title", "failed.retry", "rows.look", "about.look",
         "node.address", "node.version", "node.state", "values.connected", "groups.org", "values.people",
         "rows.members", "rows.history", "about.members", "about.history",
-        // The voice input row (agency#1654): the web's first; the iPhone's row follows in AgencyiOS's change and ties them. Its own block (`voice.*`) is named by its prefix below.
-        "groups.input", "rows.voice", "about.voice", "values.unavailable",
     ]
 
     @Test("each word of the settings is the web's")

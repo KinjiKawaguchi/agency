@@ -1,11 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { lazy } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import { TAB_VIEWS } from './tabs'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
-const open = (path: string, locale: 'en' | 'ja' = 'en') => renderApp({ path, locale, node: createTestNode({ chart: 'sample' }), enrolled: true })
+const open = (path: string, locale: 'en' | 'ja' = 'en') => renderApp({ path, locale, node: createTestNode({ chart: 'sample', tickets: true, outcomes: true, budget: true }), enrolled: true })
 const tabs = async (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Pages of Development' })
 
 describe('the page of a unit', () => {
@@ -16,6 +16,20 @@ describe('the page of a unit', () => {
     const links = within(await tabs()).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets', 'Results'])
     expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['State'])
+  })
+
+  it('leaves the tabs out that the node does not give the viewer, and the address that names one goes to the first that is', async () => {
+    const { history } = renderApp({ path: '/org/acme/dev?tab=tasks', node: createTestNode({ chart: 'sample', budget: true }), enrolled: true })
+    const links = within(await tabs()).getAllByRole('link').map((link) => link.textContent)
+    expect(links).toEqual(['State', 'Budget', 'Targets'])
+    await waitFor(() => expect(history.location.search).toContain('tab=state'))
+  })
+
+  it('leaves the budget tab out where the node gives neither the spend nor the funding', async () => {
+    const { history } = renderApp({ path: '/org/acme/dev?tab=budget', node: createTestNode({ chart: 'sample', tickets: true, outcomes: true }), enrolled: true })
+    const links = within(await tabs()).getAllByRole('link').map((link) => link.textContent)
+    expect(links).toEqual(['State', 'Tasks', 'Targets', 'Results'])
+    await waitFor(() => expect(history.location.search).toContain('tab=state'))
   })
 
   it('shows the tab the address names, and a tab chosen goes into the address and keeps the unit', async () => {
@@ -75,10 +89,7 @@ describe('the page of a unit', () => {
   })
 
   it('draws the view a slice registered for the tab shown, in the frame, with the org, the chart and the unit, and an empty frame for a tab with none', async () => {
-    const empty = open('/units/dev?tab=tasks')
-    expect(await screen.findByRole('region', { name: 'Tasks' })).toBeEmptyDOMElement()
-    empty.unmount()
-    TAB_VIEWS.tasks = lazy(async () => ({ default: ({ unit, chart }) => <p>{`Tasks of ${unit} of ${chart.units.length} units`}</p> }))
+    TAB_VIEWS.tasks = { view: lazy(async () => ({ default: ({ unit, chart }) => <p>{`Tasks of ${unit} of ${chart.units.length} units`}</p> })) }
     try {
       open('/org/acme/dev?tab=tasks')
       const frame = await screen.findByRole('region', { name: 'Tasks' })
@@ -86,5 +97,117 @@ describe('the page of a unit', () => {
     } finally {
       delete TAB_VIEWS.tasks
     }
+  })
+
+  describe('what a tab needs of the viewer', () => {
+    const view = lazy(async () => ({ default: () => <p>shown</p> }))
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 80))
+    afterEach(() => {
+      delete TAB_VIEWS.budget
+      delete TAB_VIEWS.results
+    })
+
+    it('leaves a tab the viewer may not have out of the row, with nothing said of it', async () => {
+      TAB_VIEWS.budget = { view, useAccess: () => 'none' }
+      TAB_VIEWS.results = { view, useAccess: () => 'available' }
+      open('/org/acme/dev')
+      const links = within(await tabs()).getAllByRole('link').map((link) => link.textContent)
+      expect(links).toEqual(['State', 'Tasks', 'Targets', 'Results'])
+    })
+
+    it('draws no row while an answer is awaited, and then the whole row in the order of the mock, so that no tab is put in among the others', async () => {
+      TAB_VIEWS.budget = {
+        view,
+        useAccess: () => {
+          const [access, setAccess] = useState<'loading' | 'available'>('loading')
+          useEffect(() => {
+            const timer = setTimeout(() => setAccess('available'), 40)
+            return () => clearTimeout(timer)
+          }, [])
+          return access
+        },
+      }
+      open('/org/acme/dev')
+      await screen.findByRole('heading', { level: 2, name: 'Development' })
+      expect(screen.queryByRole('navigation', { name: 'Pages of Development' })).not.toBeInTheDocument()
+      expect(within(await tabs()).getAllByRole('link').map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets', 'Results'])
+    })
+
+    it('gives each tab’s access the org, the chart and the unit of the page, so that an access can depend on the unit', async () => {
+      const seen: string[] = []
+      TAB_VIEWS.budget = {
+        view,
+        useAccess: (props) => {
+          seen.push(`${props.org}/${props.unit}/${props.chart.units.length > 0}`)
+          return 'available'
+        },
+      }
+      open('/org/acme/dev')
+      await tabs()
+      expect(seen.at(-1)).toBe('acme/dev/true')
+    })
+
+    it('keeps a tab whose read failed for another reason than a refusal, so that its frame can say what is the matter', async () => {
+      TAB_VIEWS.budget = { view, useAccess: () => 'unknown' }
+      open('/org/acme/dev')
+      expect(within(await tabs()).getAllByRole('link').map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets', 'Results'])
+    })
+
+    it('does not leave the row a bar for good when an answer is slow: the tab is kept after a while', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        TAB_VIEWS.budget = { view, useAccess: () => 'loading' }
+        open('/org/acme/dev')
+        await screen.findByRole('heading', { level: 2, name: 'Development' })
+        expect(screen.queryByRole('navigation', { name: 'Pages of Development' })).not.toBeInTheDocument()
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(6500)
+        })
+        expect(within(await tabs()).getByRole('link', { name: 'Budget' })).toBeInTheDocument()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('shows the first tab the viewer may have when the address names one they may not, and says so in the address, with no complaint', async () => {
+      TAB_VIEWS.budget = { view, useAccess: () => 'none' }
+      const { history } = open('/org/acme/dev?tab=budget')
+      await tabs()
+      await waitFor(() => expect(history.location.search).toContain('tab=state'))
+      expect(within(await tabs()).getByRole('link', { name: 'State' })).toHaveAttribute('aria-current', 'page')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      await settle()
+      expect(screen.queryByText('shown')).not.toBeInTheDocument()
+    })
+
+    // A plain component, not a lazy one, so that a render of it, however brief, is counted: a lazy view would only be drawn once its module came.
+    const counting = (): { drawn: () => number; view: typeof view } => {
+      let renders = 0
+      const Spy = () => {
+        renders += 1
+        return <p>spied</p>
+      }
+      return { drawn: () => renders, view: Spy as unknown as typeof view }
+    }
+
+    it('never draws the view of a tab the viewer may not have, not even for a moment before the address moves on', async () => {
+      const spy = counting()
+      TAB_VIEWS.budget = { view: spy.view, useAccess: () => 'none' }
+      const { history } = open('/org/acme/dev?tab=budget')
+      await tabs()
+      await waitFor(() => expect(history.location.search).toContain('tab=state'))
+      await settle()
+      expect(spy.drawn()).toBe(0)
+    })
+
+    it('draws no view while an answer is awaited, so that a tab the viewer may not have asks nothing of the node', async () => {
+      const spy = counting()
+      TAB_VIEWS.budget = { view: spy.view, useAccess: () => 'loading' }
+      open('/org/acme/dev?tab=budget')
+      await screen.findByRole('heading', { level: 2, name: 'Development' })
+      await settle()
+      expect(screen.queryByRole('navigation', { name: 'Pages of Development' })).not.toBeInTheDocument()
+      expect(spy.drawn()).toBe(0)
+    })
   })
 })
