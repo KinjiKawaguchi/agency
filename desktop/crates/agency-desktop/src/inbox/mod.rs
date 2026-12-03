@@ -20,7 +20,7 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    ActiveTheme,
+    ActiveTheme, Sizable,
     button::*,
     input::{InputEvent, InputState},
 };
@@ -204,6 +204,7 @@ impl InboxView {
                             Button::new("inbox-reread")
                                 .debug_selector(|| "inbox-reread".into())
                                 .ghost()
+                                .small()
                                 .label(self.words.retry())
                                 .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
                         )

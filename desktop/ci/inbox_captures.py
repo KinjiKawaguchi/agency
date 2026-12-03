@@ -213,10 +213,13 @@ def read_again_after_failing(window):
 
 
 def open_first_row(width):
-    """Open the first row of the list: 340 px wide from the left edge of a column of at most 1200 px."""
+    """Open the first row of the list: 340 px wide from the left edge of a column of at most 1200 px. The pointer
+    rests on the row first, so that the window has drawn the rows (an idle one draws on the move) before the click."""
     def click(window):
         left = (width - min(width, 1200)) // 2 if width >= 720 else 0
-        command("xdotool", "mousemove", "--window", window, str(left + 150), "285", "click", "1")
+        command("xdotool", "mousemove", "--window", window, str(left + 150), "285")
+        time.sleep(2)
+        command("xdotool", "click", "1")
         time.sleep(2)
     return click
 
