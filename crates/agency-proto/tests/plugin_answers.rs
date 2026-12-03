@@ -445,6 +445,22 @@ fn a_describe_is_read_with_its_limits_and_says_whether_it_speaks_the_exchange() 
 }
 
 #[test]
+fn the_tripwire_looks_at_a_describe_before_any_text_is_made_printable() {
+    let tabbed = "tab\tbefore-key";
+    for extra in [
+        json!({ "version": format!("1 {tabbed}") }),
+        json!({ "settings": [{ "name": "repos", "label": format!("see {tabbed}"), "kind": "lines" }] }),
+    ] {
+        let answer = describe(extra.clone());
+        assert_eq!(
+            read_describe(answer.to_string().as_bytes(), &[tabbed]),
+            Err(BadAnswer::KeyInAnswer),
+            "{extra}"
+        );
+    }
+}
+
+#[test]
 fn a_describe_that_holds_a_key_is_refused_as_a_read_is() {
     for extra in [
         json!({ "version": KEY }),
