@@ -4,14 +4,14 @@ import { daysEnding, niceMax } from '../../../evaluation/series'
 import { useI18n } from '../../../i18n'
 import { formatKpiAxis, formatKpiValue } from '../../../outcomes/format'
 import '../../../i18n/areas/outcomes'
-import '../../../i18n/areas/evaluation'
+import '../../../i18n/areas/durationUnits'
 import '../../../evaluation/evaluation.css'
 
 /** The shared chart has a zero floor; negative series keep every signed number in a list. */
 export function ResultsTrend({ series, until, days }: { series: KpiSeries; until: string; days: number }) {
   const { t, locale, fmt } = useI18n()
   const { kpi, points } = series
-  const show = (value: number) => formatKpiValue(value, kpi, locale, t.evaluation.units)
+  const show = (value: number) => formatKpiValue(value, kpi, locale, t.durationUnits)
   if (points.some((point) => point.value < 0)) return (
     <ul className="unit-results-numbers" aria-label={t.outcomes.listed}>
       {points.map((point) => <li key={point.date}><span className="muted">{fmt.shortDate(point.date)}</span><span>{show(point.value)}</span></li>)}
@@ -25,7 +25,7 @@ export function ResultsTrend({ series, until, days }: { series: KpiSeries; until
     lines={[{ key: kpi.id, label: kpi.label, color: 'var(--series-1)', values }]}
     max={niceMax(Math.max(...points.map((point) => point.value)))}
     format={show}
-    tickFormat={(value) => formatKpiAxis(value, kpi, locale, t.evaluation.units)}
+    tickFormat={(value) => formatKpiAxis(value, kpi, locale, t.durationUnits)}
     label={t.outcomes.trend(kpi.label)}
     noData={t.outcomes.chartNoData}
   />

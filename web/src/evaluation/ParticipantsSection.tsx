@@ -3,6 +3,7 @@ import { useI18n } from '../i18n'
 import { printable } from '../shared/printable'
 import { formatDuration } from './duration'
 import '../i18n/areas/evaluation'
+import '../i18n/areas/durationUnits'
 
 interface Props {
   participants: readonly ParticipantEvaluation[]
@@ -26,7 +27,7 @@ function sharesOf(participant: ParticipantEvaluation): Array<{ key: 'working' | 
 function Row({ participant }: { participant: ParticipantEvaluation }) {
   const { t, fmt } = useI18n()
   const text = t.evaluation.participants
-  const duration = (seconds: number): string => formatDuration(seconds, t.evaluation.units)
+  const duration = (seconds: number): string => formatDuration(seconds, t.durationUnits)
   const spans = sharesOf(participant)
   return (
     <li className="ev-person">
