@@ -1,0 +1,17 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e69de29..ea69c5c 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -0,0 +1,12 @@
++pub fn outer(n: u32) -> bool {
++    #[cfg_attr(miri, mutants::skip)]
++    fn inner(n: u32) -> bool {
++        n > 3
++    }
++    inner(n)
++}
++
++pub fn gate(n: u32) -> bool {
++    macro_rules! over { ($n:expr) => { $n > 4 }; }
++    over!(n)
++}

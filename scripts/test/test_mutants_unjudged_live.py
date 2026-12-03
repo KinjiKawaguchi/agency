@@ -19,7 +19,7 @@ import unittest
 CAPTURED = pathlib.Path(__file__).resolve().parent / "mutants-unjudged"
 # case -> (the source before the change, or None for a new file; the source after it)
 # The sources end in `.txt` so that no Rust check takes them for code of the workspace.
-CASES = {"all-added": (None, "all-added.rs.txt"), "skip": ("skip-base.rs.txt", "skip-head.rs.txt")}
+CASES = {"all-added": (None, "all-added.rs.txt"), "skip": ("skip-base.rs.txt", "skip-head.rs.txt"), "nested": (None, "nested.rs.txt")}
 MANIFEST = '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n\n[lib]\npath = "src/lib.rs"\n'
 
 

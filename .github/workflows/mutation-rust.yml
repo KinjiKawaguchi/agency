@@ -16,6 +16,7 @@ on:
       - .cargo/**
       - scripts/ci/mutants-in-diff.sh
       - scripts/ci/mutants_unjudged.py
+      - scripts/ci/rust_nesting.py
       - scripts/test/mutants-unjudged/**
       - scripts/test/test_mutants_unjudged_live.py
       - .github/workflows/mutation-rust.yml

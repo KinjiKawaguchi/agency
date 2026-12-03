@@ -17,7 +17,9 @@ All five hold, at the head it reads again from the API (`machine_ready.py`):
    asks cargo-mutants itself for the mutants of the change and goes red when an added line is in no mutant's span nor in the span of the
    function of one. cargo-mutants makes no mutant of a function under `mutants::skip` however that is spelled (`cfg_attr(miri, mutants/**/::skip)`,
    an `impl` that carries it further up than a hunk shows), so a decision written there passes every leg with nothing having judged it; asking
-   the tool needs no list of spellings. A line outside every function (a `use`, a `struct`, an `impl` header) and code compiled for tests only
+   the tool needs no list of spellings. A line in a function or `macro_rules!` written inside the body of another function counts only when that
+   function has mutants of its own (the outer function's mutant spans it, yet a nested function under the mark, or a macro's body, has none).
+   A line outside every function (a `use`, a `struct`, an `impl` header) and code compiled for tests only
    (`#[cfg(test)]`) are in no span either, so such a pull request goes to a reviewer too: the safe side. The listing the check reads is pinned
    by `scripts/test/test_mutants_unjudged_live.py`, which lists the probes of `scripts/test/mutants-unjudged/` with the installed cargo-mutants.
 4. **paths**: no changed file is on the spec-side list of `.github/machine-ready.json`: keys, signing, admission, the protocol, the node's

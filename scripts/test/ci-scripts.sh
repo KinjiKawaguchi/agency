@@ -74,8 +74,10 @@ mutants() { # mutants <mode> [VAR=value...]: runs the script on a diff of one Ru
   FAKE_STATE="$work/state" FAKE_MODE="$1"; export FAKE_STATE FAKE_MODE
   shift
   printf -- '--- a/crates/agency-core/src/a.rs\n+++ b/crates/agency-core/src/a.rs\n@@ -1 +1 @@\n-old\n+new\n' > "$work/changes.diff"
+  # The checkout the run reads the changed sources from: the one line the diff adds, in a file with no function.
+  rm -rf "$work/tree"; mkdir -p "$work/tree/crates/agency-core/src"; printf 'new\n' > "$work/tree/crates/agency-core/src/a.rs"
   set +e
-  output="$(env PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$@" "$mutants_script" 2>&1)"
+  output="$(cd "$work/tree" && env PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$@" "$mutants_script" 2>&1)"
   status=$?
   set -e
 }
@@ -122,6 +124,19 @@ case "$(cat "$work/summary")" in *"stopped on an error"*) fail "a timeout is cal
 mutants none
 expect "a share with no mutant exits 0" "$status" 0
 summary_has "none" "No mutant fell to this share."
+
+# The diff the run builds from git is made without quoting a non-ASCII file name, which mutants_unjudged.py reads.
+repo="$work/quote-repo"; rm -rf "$repo"; mkdir -p "$repo/src"
+git -C "$repo" init -q -b main
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q --allow-empty -m base
+git -C "$repo" checkout -q -b change
+printf 'fn a() {}\n' > "$repo/src/$(printf '\303\251').rs"
+git -C "$repo" add -A
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m change
+rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"
+(cd "$repo" && FAKE_STATE="$work/state" FAKE_MODE=caught FAKE_LIST_NONE=1 PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_WORK="$work/mutants-run" MUTANTS_BLOCKING=1 "$mutants_script" main > "$work/quote-output" 2>&1) && quote_status=0 || quote_status=$?
+expect "a change to a file with a non-ASCII name is read, and its line named" "$quote_status" 1
+case "$(cat "$work/summary")" in *"src/é.rs:1: fn a() {}"*) ;; *) fail "the non-ASCII file is not named: $(cat "$work/summary" "$work/quote-output")" ;; esac
 
 # The added lines that no mutant is made of: only the first share asks, before it mutates anything, and it is red only when asked to block.
 mutants caught FAKE_LIST_NONE=1

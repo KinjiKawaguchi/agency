@@ -15,8 +15,14 @@ span takes in is one the mutation run will not hold a test to.
     <config>     the machine-ready configuration, for the files that are tests (default: .github/machine-ready.json)
 
 It prints `path:line: text` for each such line and exits 1; it exits 0 when there is none, and 2 for an input it cannot read (an answer it
-cannot give is not guessed). A blank line and a line that is only a `//` comment are not code and are left out. What it does not take in is
-a line outside every function (a `use`, a `struct`, an `impl` header, an attribute): those go to a reviewer too, as the safe side.
+cannot give is not guessed): a listing that is not one, a source file it cannot read, and a file name that git still writes in quotes (the
+diff is made with `core.quotePath=false`, which leaves those with a quote, a tab or a newline in them). It reads the sources of the changed
+files from the working tree, so it runs in the checkout of the change. A function or `macro_rules!` written inside the body of another
+function counts only when it has mutants of its own: the outer function's mutant spans it, but cargo-mutants makes none of a nested
+function under `mutants::skip` or of a macro's body.
+
+A blank line and a line that is only a `//` comment are not code and are left out. What it does not take in is a line outside every function
+(a `use`, a `struct`, an `impl` header, an attribute): those go to a reviewer too, as the safe side.
 """
 from __future__ import annotations
 
@@ -24,10 +30,11 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import machine_ready  # noqa: E402  (the one definition of which files are tests)
+import rust_nesting  # noqa: E402  (where the functions and macros inside another one are)
 
 HUNK_START = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
 NEW_FILE = re.compile(r"^\+\+\+ (?:b/)?(.+)$")
@@ -49,7 +56,10 @@ def added_lines(diff: str) -> list[Added]:
         if row.startswith("diff --git "):
             path, in_hunk = None, False
         elif not in_hunk and (header := NEW_FILE.match(row)):
-            path = header.group(1)
+            # Git ends the name with a tab when it holds a space, and writes it in quotes when it holds a character it escapes.
+            path = header.group(1).rstrip("\t")
+            if path.startswith('"'):
+                raise ValueError(f"a file name that git writes in quotes: {path}")
         elif start := HUNK_START.match(row):
             number, in_hunk = int(start.group(1)), True
         elif in_hunk and row.startswith("+"):
@@ -70,34 +80,66 @@ def spans_by_file(mutants: list[dict]) -> dict[str, list[tuple[int, int]]]:
     return spans
 
 
+def own_functions(mutants: list[dict]) -> dict[str, set[tuple[str, int]]]:
+    """For each file, the functions cargo-mutants made mutants of: (name, the line their body closes on)."""
+    owned: dict[str, set[tuple[str, int]]] = {}
+    for mutant in mutants:
+        if mutant.get("function"):
+            owned.setdefault(mutant["file"], set()).add((mutant["function"]["function_name"], mutant["function"]["span"]["end"]["line"]))
+    return owned
+
+
+def innermost(items: list[rust_nesting.Item], line: int) -> rust_nesting.Item | None:
+    inside = [item for item in items if item.first_line <= line <= item.last_line]
+    return min(inside, key=lambda item: item.last_line - item.first_line, default=None)
+
+
 def is_code(text: str) -> bool:
     stripped = text.strip()
     return bool(stripped) and not stripped.startswith("//")
 
 
-def unjudged(diff: str, mutants: list[dict], config: dict) -> list[Added]:
-    spans = spans_by_file(mutants)
-    return [
-        added
-        for added in added_lines(diff)
-        if is_code(added.text)
-        and not machine_ready.is_test_file(added.path, config)
-        and not any(first <= added.line <= last for first, last in spans.get(added.path, []))
-    ]
+def read_source(path: str) -> str:
+    return Path(path).read_text(encoding="utf-8")
 
 
-def main(argv: list[str]) -> int:
+def unjudged(diff: str, mutants: list[dict], config: dict, read: Callable[[str], str] = read_source) -> list[Added]:
+    """The added lines that no mutant is made of; `read` gives the source of a file as it is in the change (the working tree by default).
+
+    A line takes a mutant's span, or the span of the function of one. The span of a function takes in the functions and macros written in
+    its body, which cargo-mutants may have made nothing of (a nested function under `mutants::skip`, the body of a `macro_rules!`), so a line
+    of such an item counts only when the item has mutants of its own.
+    """
+    spans, owned = spans_by_file(mutants), own_functions(mutants)
+    nested: dict[str, list[rust_nesting.Item]] = {}
+    found: list[Added] = []
+    for added in added_lines(diff):
+        if not is_code(added.text) or machine_ready.is_test_file(added.path, config):
+            continue
+        if added.path not in nested:  # a file is read once however many of its lines the change adds
+            nested[added.path] = rust_nesting.nested_items(read(added.path))
+        inner = innermost(nested[added.path], added.line)
+        has_own_mutants = inner is not None and (inner.name, inner.last_line) in owned.get(added.path, set())
+        in_a_span = any(first <= added.line <= last for first, last in spans.get(added.path, []))
+        if (inner is not None and not has_own_mutants) or not in_a_span:
+            found.append(added)
+    return found
+
+
+def main(argv: list[str], read: Callable[[str], str] = read_source) -> int:
     if len(argv) not in (3, 4):
         print(__doc__, file=sys.stderr)
         return 2
     root = Path(__file__).resolve().parents[2]
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     try:
-        diff = Path(argv[1]).read_text()
-        mutants = json.loads(Path(argv[2]).read_text())
+        diff = Path(argv[1]).read_text(encoding="utf-8")
+        mutants = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
         if not isinstance(mutants, list):
             raise ValueError("the listing is not a list of mutants")
-        config = json.loads(Path(argv[3] if len(argv) == 4 else root / ".github" / "machine-ready.json").read_text())
-        found = unjudged(diff, mutants, config)
+        config = json.loads(Path(argv[3] if len(argv) == 4 else root / ".github" / "machine-ready.json").read_text(encoding="utf-8"))
+        found = unjudged(diff, mutants, config, read)
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"mutants_unjudged: cannot read the input: {error!r}", file=sys.stderr)
         return 2

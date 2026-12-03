@@ -27,7 +27,8 @@ say() {
 
 diff_file="${MUTANTS_DIFF:-${work}/changes.diff}"
 if [ -z "${MUTANTS_DIFF:-}" ]; then
-  git diff --no-color "${base}...HEAD" -- '*.rs' > "${diff_file}"
+  # core.quotePath=false: a file name with a non-ASCII character is written as it is, which mutants_unjudged.py reads.
+  git -c core.quotePath=false diff --no-color "${base}...HEAD" -- '*.rs' > "${diff_file}"
 fi
 if [ ! -s "${diff_file}" ]; then
   printf '%s\n\nThis pull request changes no Rust line.\n' "${title}" | say
