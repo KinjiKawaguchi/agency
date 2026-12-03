@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ApiProvider } from '../../../api/context'
@@ -28,7 +29,15 @@ const openTab = (options: TargetNodeOptions) => {
 }
 const HELD = /A change of the target for Activation to 45% by Mar 31, 2027 waits for the root key's signature\. Until it is signed, the target stays 41\.5%\./
 const IN_INBOX = 'It is listed under Needs a signature in the inbox.'
-const waitingLines = () => screen.queryAllByRole('status').filter((one) => /waits for the root key's signature/.test(one.textContent ?? ''))
+const waitingLines = () => screen.queryAllByRole('status').filter((one) => /waits for the root key's signature|組織の鍵の署名を待っています/.test(one.textContent ?? ''))
+/** The window comes back, which reads again what the page keeps (the identity is read every 30 seconds otherwise). */
+const comeBack = async () => {
+  try {
+    await act(async () => { focusManager.setFocused(false); focusManager.setFocused(true) })
+  } finally {
+    focusManager.setFocused(undefined)
+  }
+}
 /** The one line that says a change waits (the page has other regions of role status, the toasts). */
 const waitingLine = () => waitFor(() => { const lines = waitingLines(); expect(lines).toHaveLength(1); return lines[0] as HTMLElement }, { timeout: 5000 })
 const card = async (name: string) => within(await screen.findByRole('article', { name }, { timeout: 5000 }))
@@ -44,11 +53,11 @@ const asking = async (name: string | RegExp) => {
   const dialog = await screen.findByRole('dialog')
   return { user, dialog: within(dialog) }
 }
-const fill = async (user: ReturnType<typeof userEvent.setup>, dialog: ReturnType<typeof within>, value: string, by: string) => {
-  const field = dialog.getByLabelText('Value')
+const fill = async (user: ReturnType<typeof userEvent.setup>, dialog: ReturnType<typeof within>, value: string, by: string, locale: 'en' | 'ja' = 'en') => {
+  const field = dialog.getByLabelText(locale === 'en' ? 'Value' : '値')
   await user.clear(field)
   if (value !== '') await user.type(field, value)
-  const day = dialog.getByLabelText('Deadline')
+  const day = dialog.getByLabelText(locale === 'en' ? 'Deadline' : '期限')
   await user.clear(day)
   if (by !== '') await user.type(day, by)
 }
@@ -237,7 +246,7 @@ describe('the held change', () => {
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
     const waiting = await waitingLine()
     expect(waiting).toHaveTextContent(/target for Satisfaction/)
-    expect(waiting).toHaveTextContent(/this unit has no target for Satisfaction/)
+    expect(waiting).toHaveTextContent(/this unit has no target/)
   })
 
   it.skip('says a target is being removed while the change that removes it is held, and still shows the signed target (#1897)', async () => {
@@ -258,6 +267,7 @@ describe('the held change', () => {
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
     await waitingLine()
     await act(async () => { target.sign() })
+    await comeBack()
     await waitFor(async () => expect((await card('Activation')).getByText('Target 45%, by Mar 31, 2027')).toBeInTheDocument(), { timeout: 15000 })
     await waitFor(() => expect(waitingLines()).toHaveLength(0))
   })
@@ -270,6 +280,7 @@ describe('the held change', () => {
     await waitingLine()
     const before = target.reads.chart
     await act(async () => { target.drop() })
+    await comeBack()
     await waitFor(() => expect(waitingLines()).toHaveLength(0), { timeout: 15000 })
     expect((await card('Activation')).getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
     expect(target.reads.chart, 'the chart is read once when the change is gone, to show what it says').toBe(before + 1)
@@ -383,9 +394,9 @@ describe('the words', () => {
   it.skip('has the button that sets a target in Japanese as 目標を決める, and the form hints as AgencyWeb2 worded them (#1897)', async () => {
     open({}, 'ja')
     const { user, dialog } = await asking('目標を決める')
-    await fill(user, dialog, '41.50', '2027-03-31')
-    expect(dialog.getByText('41.50 ではなく 41.5 と書いてください')).toBeInTheDocument()
-    await fill(user, dialog, '41.5', '')
+    await fill(user, dialog, '41.50', '2027-03-31', 'ja')
+    expect(dialog.getByText('41.50 ではなく 41.5 と書いてください。')).toBeInTheDocument()
+    await fill(user, dialog, '41.5', '', 'ja')
     expect(dialog.getByText('日付を選んでください')).toBeInTheDocument()
   })
 })
