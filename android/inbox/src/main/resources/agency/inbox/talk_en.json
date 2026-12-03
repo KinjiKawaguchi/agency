@@ -26,6 +26,7 @@
   "searchHint": "Names, teams and messages",
   "searchFailed": "The search could not be run.",
   "composer.draftNotKept": "This draft is not kept in this app. If you close this screen, what you wrote is lost.",
+  "composer.draftNotRead": "The draft kept in this app could not be read. Writing a new one replaces it.",
   "composer.draftKeptClaim": "What you wrote is kept.",
   "composer.signingFailed": "The message could not be signed. What you wrote is kept. Try again.",
   "composer.keepingFailed": "The message could not be kept in this app, so it was not sent. Your text is still in the field. Try again.",

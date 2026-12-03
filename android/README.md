@@ -469,3 +469,9 @@ scoped recovery ticket without text. Only an explicit edit may call
 `replaceUnreadable(ticket, text)`. It refuses a retired generation or a record
 another edit has already repaired. If no record exists, `read` returns an
 ordinary empty draft; a failed marker read is a generic storage failure, not proof of a draft.
+The composer takes `draftUnreadable` separately from `draftSaveFailed`: its quiet
+read notice appears only while the field is empty, disappears on typing, and is
+cleared by the host after the first good write. It has no retry action and adds
+no Send gate. The read/write notices never appear together; neither claims the
+draft was restored. The host must retain the recovery ticket until a successful
+replacement, and keep entered text in memory if writing fails.
