@@ -40,6 +40,17 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     expect(within(rows[0] as HTMLElement).getByText('agency root-sign').tagName).toBe('CODE')
   })
 
+  it('lists held budget set and removal changes under Needs a signature', async () => {
+    const changes = [
+      { id: 'budget-set', org: 'acme', kind: 'setUnitBudget', member: 'alice', unit: 'design', weeklyBudgetUsd: 800, what: 'set weekly budget of unit design to 800 USD', receivedAt: AGO(5) },
+      { id: 'budget-clear', org: 'acme', kind: 'clearUnitBudget', member: 'alice', unit: 'research', what: 'clear weekly budget of unit research', receivedAt: AGO(4) },
+    ]
+    renderApp({ node: createTestNode({ rootChanges: changes }), path: '/desk', enrolled: true, locale: 'ja' })
+    const group = await item()
+    expect(within(group).getByRole('heading', { level: 2 })).toHaveTextContent('署名が必要2')
+    for (const change of changes) expect(within(group).getByText(change.what)).toBeInTheDocument()
+  })
+
   it('words each change from its kind and fields, in the page’s language, and not from the node’s English', async () => {
     renderApp({ node: createTestNode({ rootChanges: STRUCTURED }), path: '/desk', enrolled: true })
     const rows = within(await item()).getAllByRole('listitem')

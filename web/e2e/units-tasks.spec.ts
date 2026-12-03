@@ -33,7 +33,7 @@ test.afterEach(() => {
 for (const theme of ['light', 'dark'] as const) {
   for (const width of WIDTHS) {
     test(`draws the tasks, the projects, the board and the details of a unit in ${theme} at ${width.name} width`, async ({ page, request }) => {
-      await resetNode(request, { tickets: true, chart: 'sample', prioritize: true, activity: true })
+      await resetNode(request, { tickets: true, chart: 'sample', prioritize: true, activity: true, createTicket: true })
       await page.route(/\/api\/orgs\/[^/]+\/chart$/, (route) => route.fulfill({ json: CHART }))
       await page.setViewportSize({ width: width.width, height: width.height })
       await page.goto(`/org/acme/dev?tab=tasks&theme=${theme}&lang=ja`)
@@ -43,6 +43,18 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(list.getByText('Ask for a passkey on the sign-in page')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await page.screenshot({ path: `${DIRECTORY}/unit-tasks-list-${theme}-${width.name}.png`, animations: 'disabled' })
+      await expect(list.locator('.ut-tools-end').getByRole('button', { name: '新しいタスク' })).toBeVisible()
+      await list.locator('.ut-tools').screenshot({ path: `${DIRECTORY}/unit-tasks-new-task-button-list-${theme}-${width.name}.png`, animations: 'disabled' })
+
+      await page.getByRole('button', { name: '新しいタスク' }).click()
+      const sheet = page.getByRole('dialog', { name: '新しいタスク' })
+      await expect(sheet.getByLabel('題')).toBeFocused()
+      await sheet.getByLabel('題').fill('サインインのリンクを直す')
+      await sheet.getByLabel('優先度').selectOption('high')
+      expect(await pageScrollsSideways(page)).toBe(false)
+      await page.screenshot({ path: `${DIRECTORY}/unit-tasks-new-task-${theme}-${width.name}.png`, animations: 'disabled' })
+      await page.keyboard.press('Escape')
+      await expect(sheet).toBeHidden()
 
       await list.getByRole('button', { name: /^プロジェクト \d+$/ }).click()
       await expect(list.getByRole('meter')).toBeVisible()
@@ -61,6 +73,8 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(list.getByRole('group', { name: 'タスクのボード' })).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await page.screenshot({ path: `${DIRECTORY}/unit-tasks-board-${theme}-${width.name}.png`, animations: 'disabled' })
+      await expect(list.locator('.ut-tools-end').getByRole('button', { name: '新しいタスク' })).toBeVisible()
+      await list.locator('.ut-tools').screenshot({ path: `${DIRECTORY}/unit-tasks-new-task-button-board-${theme}-${width.name}.png`, animations: 'disabled' })
 
       await list.getByRole('button', { name: /app#13/ }).click()
       await expect(list.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeVisible()

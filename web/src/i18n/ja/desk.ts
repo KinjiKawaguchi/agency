@@ -55,6 +55,11 @@ export const desk: Messages['desk'] = {
       owner: '優先度を決められるのは、チームの既定の回答者だけです。',
       newer: 'このタスクには、より新しい決定がすでに適用されています。',
     },
+    // チームのノードが新しいタスクを断ったときの言葉。
+    ticketRefusals: {
+      harness: 'このチームのボードは、ここからはタスクを受け付けません。',
+      owner: 'このタスクを作れるのは、このチームの既定の回答者だけです。',
+    },
   },
   recent: {
     chose: (choice) => `「${choice}」を選びました。`,
@@ -65,6 +70,9 @@ export const desk: Messages['desk'] = {
     priorityNames: { highest: '最優先', high: '高', medium: '中', low: '低', deferred: '後回し' },
     prioritySet: (ticket, priority) => `${ticket} の優先度を「${priority}」にしました。`,
     priorityCleared: (ticket) => `${ticket} の優先度を外しました。`,
+    // タスクを作る決定: 依頼への回答ではないので、記録には頼んだ内容を書く。
+    newTicket: '新しいタスク。',
+    newTicketWith: (priority) => `新しいタスク、優先度「${priority}」。`,
     unavailable: (reason) => `最近の決定を読み込めませんでした: ${reason}`,
   },
   paper: {

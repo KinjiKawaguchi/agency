@@ -3,9 +3,10 @@
   "initialCssGzip": 6800,
   "loadGzip": {
     "Markdown": 54000,
-    "SettingsPage": 26000,
+    "SettingsPage": 27000,
     "BudgetTab": 25000,
-    "TasksTab": 30000
+    "TasksTab": 30000,
+    "NewTaskSheet": 32000
   },
   "loadDefaultGzip": 24000,
   "totalJsGzip": 400000,

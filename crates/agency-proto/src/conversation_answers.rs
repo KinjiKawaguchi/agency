@@ -55,6 +55,10 @@ pub struct TalkableAgent {
     /// conversation's read mark. Left out by a node that keeps no read marks, so a missing `unread` never means 0.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unread: Option<u32>,
+    /// In the answer of a search only: the newest entry of the conversation that holds the text searched for. Left out
+    /// when the agent matched by its name or its team alone, and always in the list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hit: Option<SearchHit>,
     /// The key custodies a device must have for the team's node to take its messages (the team's `talk.custody`), so
     /// that a client says before anyone writes whether this device can. Left out while the team takes none: its
     /// setting is wrong, and messages to its agents are off.
@@ -87,6 +91,44 @@ impl ReadThrough {
         }
         None
     }
+}
+
+/// The body of `POST /api/conversations/search`: the words to look for. They are in the body and never in a URL, which a
+/// proxy or an access service logs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[ts(export)]
+pub struct SearchQuery {
+    pub q: String,
+}
+
+impl SearchQuery {
+    /// The most characters a query can have.
+    pub const MOST_CHARACTERS: usize = 100;
+
+    /// Why the body is not a query, in the node's words (which never hold the query), or `None`.
+    pub fn problem(&self) -> Option<&'static str> {
+        if self.q.trim().is_empty() {
+            return Some("q must have something in it");
+        }
+        if self.q.chars().count() > Self::MOST_CHARACTERS {
+            return Some("q is too long");
+        }
+        None
+    }
+}
+
+/// The newest entry of a conversation that holds the words searched for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SearchHit {
+    /// The entry's id, as `ReadThrough` names it.
+    pub id: String,
+    pub at: Timestamp,
+    pub kind: LastEntryKind,
+    /// The entry's words as one short line around the match, cut as `LastEntry::text` is.
+    pub text: String,
 }
 
 /// The answer to a read mark: the conversation's `unread` after it.

@@ -44,7 +44,7 @@ function Column({ column, teamName, selected, onOpen }: { column: StateGroup } &
       <ul className="ut-cards">
         {shown.map((task) => (
           <li key={task.key}>
-            <button type="button" className="ut-card" aria-current={selected === task.key ? 'true' : undefined} onClick={() => onOpen(task.key)}>
+            <button type="button" className="ut-card" disabled={task.isProvisional === true} aria-current={selected === task.key ? 'true' : undefined} onClick={() => onOpen(task.key)}>
               <span className="ut-card-top">
                 <PriorityIcon priority={task.ticket.effectivePriority} />
                 <span className="ut-ref">{task.ticket.ref}</span>

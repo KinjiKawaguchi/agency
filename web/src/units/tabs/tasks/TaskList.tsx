@@ -60,7 +60,7 @@ function TaskRow({ task, teamName, isSelected, onSelect }: { task: Task; teamNam
   const { ticket, project } = task
   return (
     <li>
-      <button type="button" className="ut-row" aria-current={isSelected ? 'true' : undefined} onClick={() => onSelect(task.key)}>
+      <button type="button" className="ut-row" disabled={task.isProvisional === true} aria-current={isSelected ? 'true' : undefined} onClick={() => onSelect(task.key)}>
         <PriorityIcon priority={ticket.effectivePriority} />
         <span className="ut-ref">{ticket.ref}</span>
         <StateIcon state={ticket.status} />

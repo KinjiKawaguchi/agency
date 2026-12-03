@@ -200,6 +200,7 @@ impl PendingRootChange {
             unit: desk.unit,
             value: desk.value,
             by: desk.by,
+            weekly_budget_usd: desk.weekly_budget_usd,
             what: self.what(),
             received_at: self.received_at.clone(),
         }

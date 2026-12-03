@@ -1,3 +1,4 @@
+import { unitBudgetEditor } from './unitBudgetEditor'
 import { unitBudget } from './unitBudget'
 import { unitGoal } from './unitGoal'
 // Every user-visible string lives in this catalog, one module per area of the app. Other locales implement the same `Messages` type,
@@ -34,6 +35,7 @@ export type { Around } from './around'
 
 export const en = {
   unitBudget,
+  unitBudgetEditor,
   unitGoal,
   icons,
   app,

@@ -1,6 +1,6 @@
 import sample from '../../../../../testdata/client/tickets.json' with { type: 'json' }
 import { readTickets, type ShownTicket, type TeamTickets } from '../../../api/ticketsAnswers'
-import { assigneesOf, BOARD_MOST, BOARD_STATES, columnsOf, groupsOf, tasksOfProject, itemsOf, keyOf, levelOf, NO_FILTERS, openCount, pageOf, PAGE, projectRows, projectsMatching, shortTitle, STATE_ORDER, tasksMatching, type Task } from './taskModel'
+import { assigneesOf, BOARD_MOST, BOARD_STATES, columnsOf, creatableOf, groupsOf, tasksOfProject, itemsOf, keyOf, levelOf, NO_FILTERS, openCount, pageOf, PAGE, projectRows, projectsMatching, shortTitle, STATE_ORDER, tasksMatching, type Task } from './taskModel'
 
 const answer = readTickets(sample)
 const ticket = (ref: string, extra: Partial<ShownTicket> = {}): Task => ({ key: keyOf('app', ref), team: 'app', ticket: { ref, title: ref, status: 'next', pullRequests: [], ...extra } })
@@ -171,5 +171,24 @@ describe('the tasks of a project', () => {
     const tasks = [inProject('a', 'app/p1'), inProject('b', 'app/p2'), ticket('c'), inProject('d', 'app/p1')]
     expect(tasksOfProject(tasks, 'app/p1').map(({ ticket: one }) => one.ref)).toEqual(['a', 'd'])
     expect(tasksOfProject(tasks, 'app/p3')).toEqual([])
+  })
+})
+
+describe('where a ticket can be made', () => {
+  const team = (extra: Partial<TeamTickets>): TeamTickets => ({ org: 'acme', team: 'app', generatedAt: '2026-11-24T12:00:00Z', epics: [], withoutEpic: [], ...extra })
+  const epic = (ref: string, createWith?: string): TeamTickets['epics'][number] => ({ ref, title: `Epic: ${ref}`, status: 'next', pullRequests: [], children: [], ...(createWith === undefined ? {} : { createWith }) })
+
+  it('is the team’s own place and each project that gave one, never one that was made up', () => {
+    const creatable = creatableOf([team({ createWith: 'app', epics: [epic('app#10', 'app#10'), epic('app#11')] })])
+    expect(creatable).toEqual([{ team: 'app', places: [{ place: 'app' }, { place: 'app#10', project: { key: 'app/app#10', title: 'app#10' } }] }])
+  })
+
+  it('is a project’s place alone for a team that gave none for a ticket in no project, and nothing for a team that gave none', () => {
+    expect(creatableOf([team({ epics: [epic('app#10', 'app#10')] })])).toEqual([{ team: 'app', places: [{ place: 'app#10', project: { key: 'app/app#10', title: 'app#10' } }] }])
+    expect(creatableOf([team({ epics: [epic('app#10')] }), team({ team: 'web' })])).toEqual([])
+  })
+
+  it('keeps the teams in the order of the unit', () => {
+    expect(creatableOf([team({ team: 'a', createWith: 'a' }), team({ team: 'b' }), team({ team: 'c', createWith: 'c' })]).map((one) => one.team)).toEqual(['a', 'c'])
   })
 })
