@@ -80,6 +80,31 @@ fn requests_rely_on_mine_and_waiting_without_guessing_unknown_permissions() {
     assert!(!rows[1].request.is_known_kind());
 }
 
+/// A request relayed to the owner (one the snapshot's `relayedFor` names) is one the owner answers for; the desktop does
+/// not read that yet, so only a request in `mine` is listed, and nothing the desktop opens says someone else answers it.
+#[test]
+fn a_request_relayed_to_the_owner_is_listed_only_through_mine() {
+    let body = changed(LOCAL, |value| {
+        let mut relayed = value["view"]["requests"][0].clone();
+        relayed["id"] = json!("relayed");
+        value["view"]["requests"]
+            .as_array_mut()
+            .unwrap()
+            .push(relayed);
+        value["relayedFor"] = json!({"relayed": "Support seat"});
+    });
+    let inbox = FixtureTransport::new()
+        .with(TEAM_PATH, 200, body)
+        .client()
+        .inbox()
+        .unwrap();
+    let keys: Vec<_> = inbox
+        .requests()
+        .map(|row| row.key.request.clone())
+        .collect();
+    assert_eq!(keys, ["r-1", "r-2"]);
+}
+
 #[test]
 fn replica_error_keeps_its_view_kind_and_both_timestamps() {
     let body = changed(REPLICA, |value| {

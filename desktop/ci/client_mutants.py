@@ -36,6 +36,8 @@ cases = [
      "swapped_team_answers_are_refused_even_when_the_combined_membership_matches"),
     ("mine", "inbox/mod.rs", "team.mine.contains(&request.id) && ", "",
      "requests_rely_on_mine_and_waiting_without_guessing_unknown_permissions"),
+    ("mine", "inbox/mod.rs", "team.mine.contains(&request.id) && ", "",
+     "a_request_relayed_to_the_owner_is_listed_only_through_mine"),
     ("waiting", "inbox/mod.rs", " && request.waits_for_owner()", "",
      "requests_rely_on_mine_and_waiting_without_guessing_unknown_permissions"),
     ("guest", "inbox/mod.rs", 'object.contains_key("guest")', "false",
