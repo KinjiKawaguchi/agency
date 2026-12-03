@@ -385,6 +385,72 @@ async fn the_same_request_again_while_one_waits_answers_the_same_handle() {
     assert_eq!(held_ids(&alice).len(), 2);
 }
 
+/// How many requests are made at once, from threads that start together: enough that, without the lock of the org's
+/// versions, several read what waits before any of them writes.
+const AT_ONCE: usize = 24;
+
+/// Makes `changes` at once, each from a thread of its own, and gives each answer.
+fn at_once(alice: &Running, changes: Vec<TargetChange>) -> Vec<agency_core::Result<RootAnswer>> {
+    let start = std::sync::Barrier::new(changes.len());
+    std::thread::scope(|scope| {
+        let asked: Vec<_> = changes
+            .into_iter()
+            .map(|change| {
+                let start = &start;
+                scope.spawn(move || {
+                    start.wait();
+                    request(alice, change)
+                })
+            })
+            .collect();
+        asked.into_iter().map(|one| one.join().unwrap()).collect()
+    })
+}
+
+/// The limit holds for requests that come at once: each counts what waits only once the one before has written
+/// (TLC's counterexample to `LimitHolds` in spec/owner-changes: two requests read the same count and both hold).
+#[tokio::test]
+async fn requests_at_once_never_hold_more_than_the_limit() {
+    let alice = alice_in_units().await;
+    alice.root_keys.ask_presence(true);
+    let changes = (0..AT_ONCE)
+        .map(|n| set("app", "activation", &n.to_string(), "2027-01-31"))
+        .collect();
+    let answers = at_once(&alice, changes);
+    let held = answers
+        .iter()
+        .filter(|one| matches!(one, Ok(RootAnswer::Pending(_))))
+        .count();
+    assert_eq!(held, MOST_HELD_AIMS_PER_ORG, "{answers:?}");
+    for refused in answers.iter().filter_map(|one| one.as_ref().err()) {
+        assert!(
+            refused
+                .message
+                .contains("too many changes from the owner's app"),
+            "{}",
+            refused.message
+        );
+    }
+    assert_eq!(held_ids(&alice).len(), MOST_HELD_AIMS_PER_ORG);
+}
+
+/// The same change asked for at once is held once, and every request answers its handle (TLC's counterexample to
+/// `OneHandlePerChange`: two requests find nothing waiting and each holds the change).
+#[tokio::test]
+async fn the_same_request_at_once_holds_one_change_under_one_handle() {
+    let alice = alice_in_units().await;
+    alice.root_keys.ask_presence(true);
+    let changes = (0..AT_ONCE)
+        .map(|_| set("app", "activation", "40", "2027-01-31"))
+        .collect();
+    let handles: std::collections::BTreeSet<String> = at_once(&alice, changes)
+        .into_iter()
+        .map(|one| pending(one.unwrap()))
+        .collect();
+    assert_eq!(handles.len(), 1, "{handles:?}");
+    assert_eq!(held_ids(&alice).len(), 1);
+}
+
 #[tokio::test]
 async fn a_request_the_definition_cannot_take_is_refused_at_once_with_its_reason() {
     let alice = alice_in_units().await;
