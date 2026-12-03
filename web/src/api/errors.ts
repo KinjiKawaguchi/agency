@@ -9,11 +9,14 @@ export class ApiError extends Error {
   readonly status: number
   /** How many seconds the node asked to wait before trying again (`Retry-After`), when it did. */
   readonly retryAfterSeconds: number | undefined
+  /** The place a refusal of a claim names to sign out (`ClaimRefused.signOut`), as the node wrote it: not yet checked as a place to follow. */
+  readonly signOut: string | undefined
 
-  constructor(message: string, status: number, retryAfterSeconds?: number) {
+  constructor(message: string, status: number, retryAfterSeconds?: number, signOut?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.retryAfterSeconds = retryAfterSeconds
+    this.signOut = signOut
   }
 }
