@@ -81,8 +81,6 @@ export function SendingTray() {
         ))}
       </ul>
       {entries.length > LISTED ? <p className="muted tray-more">{t.desk.tray.more(entries.length - LISTED)}</p> : null}
-      {/* A new task has no request to give back: discarding it only drops it, so the note of the pile is not said for it. */}
-      {failed.some((entry) => entry.kind !== 'message' && entry.kind !== 'ticket') ? <p className="muted tray-note">{t.desk.tray.discardNote}</p> : null}
       {failed.some((entry) => entry.kind === 'message') ? <p className="muted tray-note">{t.desk.tray.discardMessageNote}</p> : null}
     </section>
   )
