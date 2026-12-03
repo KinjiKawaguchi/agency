@@ -194,3 +194,15 @@ fn a_revoked_grant_says_so_until_it_would_have_expired_and_is_pruned_then() {
     let (after, _) = add(&config(), &grants, new(3), expiry).unwrap();
     assert_eq!(after.len(), 1, "a change of the grants prunes them");
 }
+
+#[test]
+fn a_grant_whose_expiry_does_not_parse_counts_as_expired() {
+    let (grants, grant) = add(&config(), &[], new(1), now()).unwrap();
+    let edited = AgentKeyGrant {
+        expires_at: "next year".into(),
+        ..grant
+    };
+    assert_eq!(edited.state(now()), GrantState::Expired);
+    assert!(kept(&[edited], now()).is_empty());
+    assert_eq!(kept(&grants, now()).len(), 1);
+}
