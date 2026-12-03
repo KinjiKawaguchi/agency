@@ -133,16 +133,15 @@ fn start(cx: &mut TestAppContext, words: Words, first: Answer) -> Harness<'_> {
     let account = AccountKey::new("http://127.0.0.1:4711", "alice").unwrap();
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let inbox = cx.new(|cx| {
-            let mut inbox = InboxView::new(account, read, words, window, cx);
-            inbox.refresh(cx);
-            inbox
-        });
+        let inbox = cx.new(|cx| InboxView::new(account, read, words, window, cx));
         view = Some(inbox.clone());
         Root::new(inbox, window, cx)
     });
+    // The window is opened and parked first, so that the first frame of the read is seen before it ends.
+    let view = view.unwrap();
+    view.update(visual, |view, cx| view.refresh(cx));
     Harness {
-        view: view.unwrap(),
+        view,
         visual,
         answer,
         calls,
