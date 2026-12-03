@@ -1,4 +1,5 @@
 import type { ActivityEvent } from '../../../api/activityApi'
+import { ApiError } from '../../../api/errors'
 import { useApi } from '../../../api/context'
 import { mapReading, type Missing, type Reading } from '../../../reading/reading'
 import { useRead } from '../../../reading/useRead'
@@ -26,6 +27,13 @@ export function eventsOfProject(events: readonly ActivityEvent[], ref: string): 
     .filter((event) => event.ref === ref || event.epic === ref || ('issue' in event && event.issue === ref))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
+
+/**
+ * Whether a failed read says that the team does not report activity: the node answers 404 for a team whose runtime does not offer it, and an older node for a route it does not have. That is
+ * not a read that failed (no retry changes it), and it is not "nothing happened" either.
+ */
+export const isNotReported = (reading: Reading<readonly ActivityEvent[]>): boolean =>
+  reading.status === 'unreadable' && reading.failures.some((failure) => failure.cause instanceof ApiError && failure.cause.status === 404)
 
 // Stryker disable next-line all: the name only keeps this read apart from the others of the app; nothing reads it
 const EVENTS_KEY = 'task-events'
