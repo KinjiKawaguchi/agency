@@ -17,6 +17,27 @@
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+/* This space is kept when the notice is empty, so a changing read state does not move a screen's tabs or list. */
+.global-notice-slot {
+  min-height: 36px;
+  padding: 8px var(--gutter) 0;
+}
+
+.global-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.global-notice .icon {
+  width: 16px;
+  height: 16px;
+}
+
 /* The rail takes the width of the longest word of the language and the room of a count, and stays in sight while the pane scrolls. */
 .rail {
   position: sticky;
