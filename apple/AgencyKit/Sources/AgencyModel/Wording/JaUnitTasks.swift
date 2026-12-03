@@ -60,6 +60,20 @@ extension Ja {
 
         public static func list(_ state: String) -> String { "\(state)のタスク" }
 
+        /// The choice between the list by state and the board.
+        public enum Layout {
+            public static let label = "表示"
+            public static let list = "一覧"
+            public static let board = "ボード"
+        }
+
+        public static let showDone = "完了の列も出す"
+
+        public enum Board {
+            public static let label = "タスクのボード"
+            public static func more(_ rest: String) -> String { "ほか \(rest) 件" }
+        }
+
         public enum ProjectHeads {
             public static let project = "プロジェクト"
             public static let owner = "優先度・責任者"
