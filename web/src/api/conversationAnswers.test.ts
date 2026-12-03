@@ -171,6 +171,9 @@ describe('the count of replies not read, and the hit of a search, in a row of th
     const read = readConversationList(answer).agents[0]?.hit
     expect(read).toMatchObject({ id: 'c-0002', at: '2026-11-29T12:01:30Z', kind: 'reply' })
     expect(read?.text).not.toContain(String.fromCodePoint(0x202e))
+    // The owner's own message is a hit too, of kind message.
+    answer.agents[0] = { ...answer.agents[0], hit: { ...hit, kind: 'message' } }
+    expect(readConversationList(answer).agents[0]?.hit).toMatchObject({ id: 'c-0002', kind: 'message' })
     for (const bad of [{ ...hit, id: '' }, { ...hit, at: undefined }, { ...hit, kind: 'held' }, { ...hit, text: 4 }, 'x', null]) {
       answer.agents[0] = { ...answer.agents[0], hit: bad }
       expect(readConversationList(answer).agents[0], JSON.stringify(bad)).not.toHaveProperty('hit')
