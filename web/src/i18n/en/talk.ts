@@ -86,3 +86,10 @@ export const talk = {
   notFound: 'There is no conversation with this agent. Its team may not offer it any more.',
   readFailed: 'The conversation could not be read just now. What is shown is what was read last.',
 } as const
+
+// This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
+declare module '../words' {
+  interface EnglishWords {
+    talk: typeof talk
+  }
+}
