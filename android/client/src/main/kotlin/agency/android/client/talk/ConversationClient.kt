@@ -15,6 +15,9 @@ class ConversationClient internal constructor(
     val canSearch: Boolean get() = available && "conversationSearch" in capabilities
     val canMarkRead: Boolean get() = available && "conversationUnread" in capabilities
 
+    @Suppress("UNUSED_PARAMETER")
+    fun send(submission: SignedMessageSubmission): MessageSendResult = throw NodeFailure(Failure.REJECTED)
+
     fun list(): ConversationList {
         requireAvailable()
         return readList(accepted(get("/api/conversations")), search = false)
