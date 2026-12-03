@@ -9,7 +9,8 @@ How they fit together:
 - **A pull request** runs `ci.yml`, whose jobs call the reusable check workflows (`repo`, `rust`, `apple`, `web`, `e2e`, `workflows`): these checks are the
   required ones today. `pr.yml` runs beside it: `changes` picks the areas the change needs (`scripts/ci/pick-checks.py`), each picked area calls its
   reusable workflow, and `pr-result` judges them; its checks are advisory until the ruleset requires `pr-result`. The Android, desktop, mutation and proof
-  workflows still choose their own paths and run on a pull request by their own trigger. The workflows that read a pull request through the API only
+  workflows are also called from it when their area is picked (the mutation and proof ones are advisory, and are not part of `pr-result`'s verdict), and still run on
+  a pull request by their own trigger beside it until those are dropped. The workflows that read a pull request through the API only
   (`criteria`, `machine-ready`, `pr-changes`, `pr-title`) run beside them.
 - **A reusable workflow** has `workflow_call` (and `workflow_dispatch`, to run it by hand from the Actions tab). Its checks report as `<job of the caller> / <job>`
   when another workflow calls it, and by the job's own name when it runs by its own trigger.
@@ -48,6 +49,6 @@ How they fit together:
 | `rust.yml` | `workflow_call`, `workflow_dispatch` | Rust: format, the tests of the workspace, clippy and the generated TypeScript bindings. |
 | `sbom.yml` | `pull_request`, `workflow_call` | The lists of what the node is made of (SBOMs): its Rust crates and the web client's npm packages. |
 | `shifted-clock.yml` | `schedule`, `workflow_dispatch` | Every Monday, runs the web tests as if it were other days and posts the days that broke a test. |
-| `tla-model.yml` | `pull_request` | TLC checks the TLA+ model of the held owner change, and that each deliberate break of it is caught (advisory). |
+| `tla-model.yml` | `pull_request`, `workflow_call` | TLC checks the TLA+ model of the held owner change, and that each deliberate break of it is caught (advisory). |
 | `web.yml` | `workflow_call`, `workflow_dispatch` | The web client: its tests and build. |
 | `workflows.yml` | `workflow_call`, `workflow_dispatch` | Lints the workflows (actionlint, zizmor) and checks the accepted findings. |

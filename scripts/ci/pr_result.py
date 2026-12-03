@@ -23,16 +23,26 @@ import subprocess
 import sys
 from datetime import datetime
 
-# The areas of pick-checks.py that pr.yml runs, and the job of each. An area picked that has no job here yet (android, desktop, mutation, proofs: their
-# workflows are not reusable yet) is not judged; test_pr_result.py holds this table to the jobs of pr.yml.
+# The areas of pick-checks.py that pr.yml judges, and the jobs of each (one for each workflow the area runs). test_pr_result.py holds this table to the
+# jobs of pr.yml.
 AREA_JOBS = {
-    'repo': 'area-repo',
-    'rust': 'area-rust',
-    'apple': 'area-apple',
-    'web': 'area-web',
-    'e2e': 'area-e2e',
-    'workflows': 'area-workflows',
+    'repo': ('area-repo',),
+    'rust': ('area-rust',),
+    'apple': ('area-apple',),
+    'web': ('area-web',),
+    'e2e': ('area-e2e',),
+    'workflows': ('area-workflows',),
+    'android': ('area-android-client', 'area-android-inbox', 'area-android-protocol'),
+    'desktop': ('area-desktop-prototype', 'area-desktop-installer'),
 }
+# The areas that run beside and are not judged: they take long and report only (a survivor of the mutants, a proof that fails), so `pr-result` does not
+# wait for them and does not look at them. They may skip a train branch.
+ADVISORY_AREA_JOBS = {
+    'mutation': ('area-mutation-rust', 'area-mutation-web'),
+    'proofs': ('area-proofs-kani', 'area-proofs-tla'),
+}
+JUDGED_JOBS = frozenset(job for jobs in AREA_JOBS.values() for job in jobs)
+ADVISORY_JOBS = frozenset(job for jobs in ADVISORY_AREA_JOBS.values() for job in jobs)
 PASSED = 'success'
 LEFT_OUT = 'skipped'
 CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f  ]')
@@ -53,17 +63,20 @@ def verdict(needs: dict) -> tuple[bool, list[str]]:
         return False, problems
     picked = changes.get('outputs') or {}
     lines = []
-    for area, job in AREA_JOBS.items():
+    for area, jobs in AREA_JOBS.items():
         answer = picked.get(area)
         if answer not in ('true', 'false'):
             problems.append(f'{area}: the pick says {printable(answer)}, not true or false')
             continue
-        result = (needs.get(job) or {}).get('result', 'not there')
         wanted = PASSED if answer == 'true' else LEFT_OUT
-        lines.append(f'{area}: picked={answer} {job}={printable(result)}')
-        if result != wanted:
-            problems.append(f'{area}: {"picked" if answer == "true" else "not picked"}, so {job} should be {wanted}, it is {printable(result)}')
-    unknown = sorted(job for job in needs if job not in AREA_JOBS.values() and job not in ('changes',) and (needs[job] or {}).get('result') not in (PASSED, LEFT_OUT))
+        results = {job: (needs.get(job) or {}).get('result', 'not there') for job in jobs}
+        lines.append(f'{area}: picked={answer} ' + ' '.join(f'{job}={printable(result)}' for job, result in results.items()))
+        problems.extend(
+            f'{area}: {"picked" if answer == "true" else "not picked"}, so {job} should be {wanted}, it is {printable(result)}'
+            for job, result in results.items() if result != wanted
+        )
+    known = JUDGED_JOBS | ADVISORY_JOBS | {'changes'}
+    unknown = sorted(job for job in needs if job not in known and (needs[job] or {}).get('result') not in (PASSED, LEFT_OUT))
     problems.extend(f'{printable(job)}: {printable((needs[job] or {}).get("result"))}' for job in unknown)
     return not problems, problems or lines
 

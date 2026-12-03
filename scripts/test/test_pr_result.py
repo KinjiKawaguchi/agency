@@ -25,14 +25,27 @@ def load(name: str):
 
 RESULT = load('pr_result')
 AREAS = tuple(RESULT.AREA_JOBS)
+# The workflow a job calls, where it is not `<area>.yml`.
+WORKFLOW_OF = {
+    'area-android-client': 'android-client.yml',
+    'area-android-inbox': 'android-inbox.yml',
+    'area-android-protocol': 'android-protocol.yml',
+    'area-desktop-prototype': 'desktop-prototype.yml',
+    'area-desktop-installer': 'desktop-windows-installer.yml',
+    'area-mutation-rust': 'mutation-rust.yml',
+    'area-mutation-web': 'mutation-web.yml',
+    'area-proofs-kani': 'proto-kani.yml',
+    'area-proofs-tla': 'tla-model.yml',
+}
 
 
 def run_needs(picked: set[str], results: dict[str, str] | None = None, changes: str = 'success') -> dict:
     """The `needs` of pr-result when `picked` areas were picked: each picked area passed, the others were skipped, unless `results` says otherwise."""
     outputs = {area: ('true' if area in picked else 'false') for area in AREAS}
     needs = {'changes': {'result': changes, 'outputs': outputs}}
-    for area, job in RESULT.AREA_JOBS.items():
-        needs[job] = {'result': 'success' if area in picked else 'skipped', 'outputs': {}}
+    for area, jobs in RESULT.AREA_JOBS.items():
+        for job in jobs:
+            needs[job] = {'result': 'success' if area in picked else 'skipped', 'outputs': {}}
     for job, result in (results or {}).items():
         needs[job] = {'result': result, 'outputs': {}}
     return needs
@@ -87,10 +100,25 @@ class Verdict(unittest.TestCase):
         self.assertFalse(RESULT.verdict(run_needs({'rust'}, {'area-new': 'failure'}))[0])
         self.assertTrue(RESULT.verdict(run_needs({'rust'}, {'area-new': 'skipped'}))[0])
 
-    def test_an_area_without_a_job_yet_is_not_judged(self) -> None:
-        needs = run_needs({'rust'})
-        needs['changes']['outputs'].update({'android': 'true', 'mutation': 'true'})
-        self.assertTrue(RESULT.verdict(needs)[0])
+    def test_every_job_of_an_area_with_several_is_held_to_the_pick(self) -> None:
+        for area, jobs in RESULT.AREA_JOBS.items():
+            for job in jobs:
+                with self.subTest(area=area, job=job):
+                    ok, lines = RESULT.verdict(run_needs({area}, {job: 'failure'}))
+                    self.assertFalse(ok)
+                    self.assertTrue(any(job in line and 'failure' in line for line in lines), lines)
+                    self.assertFalse(RESULT.verdict(run_needs({area}, {job: 'skipped'}))[0], 'a job of a picked area that was skipped')
+                    self.assertFalse(RESULT.verdict(run_needs(set(), {job: 'success'}))[0], 'a job of an area not picked that ran')
+
+    def test_the_mutation_and_proof_areas_are_not_judged(self) -> None:
+        for area, jobs in RESULT.ADVISORY_AREA_JOBS.items():
+            with self.subTest(area=area):
+                needs = run_needs({'rust'})
+                needs['changes']['outputs'][area] = 'true'
+                self.assertTrue(RESULT.verdict(needs)[0], 'picked and not waited for')
+                for result in ('failure', 'cancelled', 'skipped', 'success'):
+                    needs.update({job: {'result': result, 'outputs': {}} for job in jobs})
+                    self.assertTrue(RESULT.verdict(needs)[0], f'{jobs} {result}')
 
     def test_a_job_that_is_not_in_the_results_is_not_a_pass(self) -> None:
         needs = run_needs({'rust'})
@@ -182,18 +210,28 @@ class PrYml(unittest.TestCase):
         cls.jobs = cls.document['jobs']
 
     def test_every_area_of_the_script_has_a_job_that_calls_its_workflow_when_picked(self) -> None:
-        for area, job in RESULT.AREA_JOBS.items():
-            with self.subTest(area=area):
-                self.assertIn(job, self.jobs)
-                self.assertEqual(self.jobs[job]['needs'], 'changes')
-                self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
-                self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{area}.yml')
-                self.assertEqual(self.jobs['changes']['outputs'][area], f'${{{{ steps.pick.outputs.{area} }}}}')
+        for area, jobs in {**RESULT.AREA_JOBS, **RESULT.ADVISORY_AREA_JOBS}.items():
+            self.assertEqual(self.jobs['changes']['outputs'][area], f'${{{{ steps.pick.outputs.{area} }}}}')
+            for job in jobs:
+                with self.subTest(area=area, job=job):
+                    self.assertIn(job, self.jobs)
+                    self.assertEqual(self.jobs[job]['needs'], 'changes')
+                    self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
+                    self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
+                    self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
 
     def test_no_area_job_is_missing_from_the_script_or_from_what_pr_result_waits_for(self) -> None:
         area_jobs = {name for name in self.jobs if name.startswith('area-')}
-        self.assertEqual(area_jobs, set(RESULT.AREA_JOBS.values()))
-        self.assertEqual(set(self.jobs['pr-result']['needs']), {'changes'} | area_jobs)
+        self.assertEqual(area_jobs, RESULT.JUDGED_JOBS | RESULT.ADVISORY_JOBS)
+        self.assertEqual(set(self.jobs['pr-result']['needs']), {'changes'} | RESULT.JUDGED_JOBS, 'it waits for what it judges and for nothing else')
+
+    def test_every_workflow_the_entry_calls_can_be_called(self) -> None:
+        for name, job in self.jobs.items():
+            if 'uses' not in job:
+                continue
+            with self.subTest(job=name):
+                called = yaml.safe_load((ROOT / job['uses']).read_text())
+                self.assertIn('workflow_call', called.get('on', called.get(True)), f"{job['uses']} cannot be called")
 
     def test_pr_result_runs_whatever_the_other_jobs_did(self) -> None:
         self.assertEqual(self.jobs['pr-result']['if'], 'always()')
@@ -217,7 +255,8 @@ class PrYml(unittest.TestCase):
         picker = ROOT / 'scripts' / 'ci' / 'pick-checks.py'
         printed = subprocess.run([sys.executable, '-I', '-B', str(picker), '--all'], capture_output=True, text=True, check=True).stdout
         names = {line.split('=')[0] for line in printed.splitlines()}
-        self.assertTrue(set(RESULT.AREA_JOBS) <= names, set(RESULT.AREA_JOBS) - names)
+        areas = set(RESULT.AREA_JOBS) | set(RESULT.ADVISORY_AREA_JOBS)
+        self.assertTrue(areas <= names, areas - names)
 
     def pick_step(self) -> dict:
         return next(step for step in self.jobs['changes']['steps'] if step.get('id') == 'pick')
