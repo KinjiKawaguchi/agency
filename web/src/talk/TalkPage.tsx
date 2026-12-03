@@ -3,7 +3,7 @@ import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-q
 import { useId, useRef, useState } from 'react'
 import { Link, Outlet, useParams } from '@tanstack/react-router'
 import { useApi } from '../api/context'
-import { failureText, reasonOf } from '../api/failure'
+import { failureText } from '../api/failure'
 import type { ConversationListAnswer, ShownAgent } from '../api/conversationAnswers'
 import { conversationsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
@@ -135,7 +135,7 @@ function SearchLine({ search }: { search: NodeSearch }) {
       ) : null}
       {search.status === 'failed' ? (
         <p className="talk-search-failed" role="alert">
-          {t.talk.head.searchFailed(reasonOf(t, search.error))} {t.talk.head.searchBefore}{' '}
+          {t.talk.head.searchFailed(failureText(t, search.error))} {t.talk.head.searchBefore}{' '}
           <button className="btn small" type="button" onClick={search.retry}>
             {t.talk.head.searchAgain}
           </button>
@@ -169,6 +169,8 @@ function AgentRow({ agent }: { agent: ShownAgent }) {
   // A list shows what an agent is doing as a mark and no word (its own conversation says it in words); a state the node does not give has no mark, never one for idle.
   const state = agent.state === 'working' || agent.state === 'idle' || agent.state === 'away' ? agent.state : undefined
   const unread = agent.unread !== undefined && agent.unread > 0 ? agent.unread : undefined
+  // The time of an entry the node gave, or that it is not known when it cannot be read; the entry shown is the hit when the search found one, else the last.
+  const when = (entry: { kind: Parameters<typeof t.talk.last>[0]; at: string }): string => (fmt.isTime(entry.at) ? t.talk.last(entry.kind, fmt.relative(entry.at, t.time.justNow)) : t.time.unknown)
   return (
     <li className="talk-row">
       <Link className="talk-link" to="/talk/$org/$team/$talkWith" params={{ org: agent.org, team: agent.team, talkWith: agent.talkWith }} aria-label={t.talk.open(agent.label)} aria-describedby={state === undefined ? undefined : markId}>
@@ -192,13 +194,7 @@ function AgentRow({ agent }: { agent: ShownAgent }) {
         )}
         {agent.isAwaitingReply ? <span className="talk-awaiting">{t.talk.awaitingReply}</span> : null}
         {agent.hit === undefined ? null : <span className="talk-hit">{agent.hit.text}</span>}
-        <span className="muted talk-last">
-          {agent.hit !== undefined
-            ? t.talk.last(agent.hit.kind, fmt.relative(agent.hit.at, t.time.justNow))
-            : agent.last === undefined
-              ? t.talk.noConversation
-              : t.talk.last(agent.last.kind, fmt.relative(agent.last.at, t.time.justNow))}
-        </span>
+        <span className="muted talk-last">{agent.hit !== undefined ? when(agent.hit) : agent.last === undefined ? t.talk.noConversation : when(agent.last)}</span>
       </Link>
     </li>
   )

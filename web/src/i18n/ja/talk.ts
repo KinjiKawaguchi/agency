@@ -46,6 +46,7 @@ export const talk: Messages['talk'] = {
   seeInOrg: '組織で見る',
   youWrote: 'あなた',
   replyFrom: (label: string) => label,
+  writtenAgain: '止めた返信のあとで、書き直した返信です',
   held: 'この返信は止めました。秘密のような文字列が入っていたためです。中身は出しません。',
   message: {
     queued: (label: string) => `${label}に届くのを待っています`,

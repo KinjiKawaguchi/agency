@@ -158,14 +158,14 @@ describe('searching the talk list', () => {
     expect(await screen.findByText('No agent matches.')).toBeInTheDocument()
   })
 
-  it('says why the search failed, as the node does, and that the rows below are the list from before, and keeps that list; the words typed are not in it', async () => {
+  it('says why the search failed, in the words of the app, and that the rows below are the list from before, and keeps that list; the words typed are not in it', async () => {
     const user = userEvent.setup()
     let isDown = true
     const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) && isDown ? json({ error: 'The index is being rebuilt.' }, 500) : handle(request)))
     renderApp({ path: '/talk', node, client, enrolled: true })
     await search(user, 'sign-in')
     const failure = await screen.findByRole('alert')
-    expect(failure).toHaveTextContent('The search could not be run: The index is being rebuilt. Below is the list from before the search.')
+    expect(failure).toHaveTextContent('The search could not be run: The node could not answer just now. Try again in a moment. Below is the list from before the search.')
     expect(failure).not.toHaveTextContent(/sign-in/)
     expect(rowNames()).toEqual(['Lead', 'SWE 1', 'Designer'])
     isDown = false
@@ -174,13 +174,13 @@ describe('searching the talk list', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('says the reason of a failed search in Japanese, with the list from before', async () => {
+  it('says why a failed search failed in Japanese, with the list from before', async () => {
     const user = userEvent.setup()
     const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) ? json({ error: '索引を作り直しています。' }, 500) : handle(request)))
     renderApp({ path: '/talk', node, client, enrolled: true, locale: 'ja' })
     await user.click(await screen.findByRole('button', { name: '検索' }))
     await user.type(screen.getByRole('searchbox'), 'sign')
-    expect(await screen.findByRole('alert')).toHaveTextContent('検索できませんでした: 索引を作り直しています。 下は検索前の一覧です。')
+    expect(await screen.findByRole('alert')).toHaveTextContent('検索できませんでした: ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。 下は検索前の一覧です。')
   })
 
   it('takes a 404 of the search route as a node without the search: names and teams are filtered on this side, with no failure', async () => {

@@ -97,6 +97,34 @@ class Decision(unittest.TestCase):
         self.assertEqual(failed(decide(runs=running)), {"mutants", "checks"})
         self.assertEqual(failed(decide(runs=no_mutation + [ok_run("mutation-rust (0/4)", "skipped")])), {"mutants"})
 
+    def test_a_leg_that_left_mutants_unjudged_is_green_but_not_a_judged_one(self):
+        late = {**ok_run("mutation-rust (0/4)"), "not_judged": "2 of 3"}
+        runs = [run for run in RUNS if run["name"] != "mutation-rust (0/4)"] + [late]
+        self.assertEqual(failed(decide(runs=runs)), {"mutants"})
+        self.assertIn("not judged in time: mutation-rust (0/4) (2 of 3)", decide(runs=runs)[2].detail)
+        self.assertNotIn("not green", decide(runs=runs)[2].detail)
+        clean = [{**run, "not_judged": None} if run["name"].startswith("mutation") else run for run in RUNS]
+        self.assertTrue(mr.eligible(decide(runs=clean)))
+
+    def test_a_leg_that_is_red_and_one_that_left_mutants_are_both_named(self):
+        runs = [ok_run("rust"), ok_run("web"), ok_run("mutation-rust (0/4)", "failure"), {**ok_run("mutation-rust (1/4)"), "not_judged": "all"}]
+        detail = decide(runs=runs)[2].detail
+        self.assertIn("not green: mutation-rust (0/4)", detail)
+        self.assertIn("not judged in time: mutation-rust (1/4) (all)", detail)
+
+    def test_the_warning_of_a_leg_says_how_many_mutants_it_left(self):
+        title = mr.NOT_JUDGED_TITLE
+        self.assertEqual(mr.not_judged([{"title": title, "message": "2 of 3 mutants of shard 0/6 were not judged in 20 minutes"}]), "2 of 3")
+        self.assertEqual(mr.not_judged([{"title": title, "message": "none of the mutants of shard 0/6 was judged in 20 minutes"}]), "all")
+        self.assertEqual(mr.not_judged([{"title": title}]), "all")
+        self.assertEqual(mr.not_judged([{"title": "Process completed", "message": "2 of 3 mutants"}]), None)
+        self.assertEqual(mr.not_judged([]), None)
+        self.assertEqual(mr.not_judged([{"title": "", "message": "x"}, {"title": title, "message": "1 of 2 mutants"}]), "1 of 2")
+
+    def test_the_title_of_the_warning_is_the_one_the_script_writes(self):
+        script = (ROOT / "scripts" / "ci" / "mutants-in-diff.sh").read_text()
+        self.assertIn(f"::warning title={mr.NOT_JUDGED_TITLE}::", script)
+
     def test_a_diff_with_no_rust_line_needs_no_mutation_run(self):
         no_mutation = [run for run in RUNS if not run["name"].startswith("mutation")]
         files = [entry("web/src/a.test.ts", status="added")]
@@ -235,6 +263,19 @@ class FakeGh:
         self.writes.append((method, path, fields))
 
 
+class StopsAfter(FakeGh):
+    """A run that is cancelled once it has made this many writes."""
+
+    def __init__(self, routes, writes_allowed):
+        super().__init__(routes)
+        self.writes_allowed = writes_allowed
+
+    def write(self, method, path, fields=None):
+        if len(self.writes) >= self.writes_allowed:
+            raise KeyboardInterrupt
+        super().write(method, path, fields)
+
+
 def api_pr(**over):
     base = {"state": "open", "draft": False, "base": {"ref": "main"}, "head": {"sha": HEAD, "ref": "test/more", "repo": {"full_name": REPO}}, "labels": []}
     return {**base, **over}
@@ -264,6 +305,39 @@ def kinds(gh):
     return [(method, path.split("/issues/7/")[-1]) for method, path, _ in gh.writes]
 
 
+class LegsThatLeftMutants(unittest.TestCase):
+    """A leg that is green with a warning of mutants not judged: its annotations are read, and only for such a leg."""
+
+    @staticmethod
+    def leg(name, id_, annotations, conclusion="success"):
+        return {"name": name, "id": id_, "status": "completed", "conclusion": conclusion, "output": {"annotations_count": annotations}}
+
+    def go(self, runs, annotated):
+        routes = world(runs=runs, extra={f"repos/{REPO}/check-runs/{id_}/annotations?per_page=100": answer for id_, answer in annotated.items()})
+        gh = FakeGh(routes)
+        return gh, run.evaluate(gh, REPO, 7, HEAD, OWN)
+
+    def test_a_green_leg_with_the_warning_keeps_the_label_off_and_says_how_many(self):
+        runs = [ok_run("rust"), ok_run("web"), self.leg("mutation-rust (0/4)", 11, 1), self.leg("mutation-rust (1/4)", 12, 0)]
+        warning = [{"title": mr.NOT_JUDGED_TITLE, "message": "2 of 3 mutants of shard 0/4 were not judged in 20 minutes"}]
+        gh, report = self.go(runs, {11: warning})
+        self.assertIn("not judged in time: mutation-rust (0/4) (2 of 3)", report)
+        self.assertEqual(gh.writes, [])
+        self.assertNotIn(f"repos/{REPO}/check-runs/12/annotations?per_page=100", gh.asked)
+
+    def test_only_a_green_leg_of_the_mutation_run_that_has_annotations_is_asked_about(self):
+        runs = [self.leg("rust", 1, 3), self.leg("mutation-rust (0/4)", 2, 1, "failure"), self.leg("mutation-rust (1/4)", 3, 0),
+                self.leg("mutation-rust / plan", 4, 2)]
+        gh, _ = self.go(runs, {})
+        self.assertEqual([path for path in gh.asked if "annotations" in path], [])
+
+    def test_a_leg_whose_annotations_say_nothing_of_mutants_is_a_judged_one(self):
+        runs = [ok_run("rust"), ok_run("web"), self.leg("mutation-rust (0/4)", 21, 1)]
+        gh, report = self.go(runs, {21: [{"title": "", "message": "a notice"}]})
+        self.assertEqual(report, "label put on")
+        self.assertEqual(kinds(gh), [("POST", "comments"), ("POST", "labels")])
+
+
 class Writes(unittest.TestCase):
     def go(self, routes, sequences=None):
         gh = FakeGh(routes, sequences)
@@ -271,9 +345,9 @@ class Writes(unittest.TestCase):
 
     def test_an_eligible_pull_request_gets_the_label_and_one_comment_with_the_head_and_the_results(self):
         gh, report = self.go(world())
-        self.assertEqual(kinds(gh), [("POST", "labels"), ("POST", "comments")])
-        self.assertEqual(gh.writes[0][2], {"labels[]": "merge-ready"})
-        body = gh.writes[1][2]["body"]
+        self.assertEqual(kinds(gh), [("POST", "comments"), ("POST", "labels")])
+        self.assertEqual(gh.writes[1][2], {"labels[]": "merge-ready"})
+        body = gh.writes[0][2]["body"]
         self.assertIn(f"<!-- machine-ready {HEAD} -->", body)
         self.assertIn(HEAD[:8], body)
         for rule in ("candidate", "checks", "mutants", "paths", "shape"):
@@ -284,6 +358,31 @@ class Writes(unittest.TestCase):
         routes = world(extra={f"repos/{REPO}/issues/7/comments?per_page=100": [{"body": f"<!-- machine-ready {HEAD} -->\nearlier"}]})
         gh, _ = self.go(routes)
         self.assertEqual(kinds(gh), [("POST", "labels")])
+
+    def test_a_run_stopped_after_any_write_leaves_no_label_without_the_comment_and_the_next_run_finishes(self):
+        for label_on, expected in ((False, [("POST", "comments"), ("POST", "labels")]), (True, [("POST", "comments"), ("DELETE", "labels/merge-ready"), ("POST", "labels")])):
+            for stop_after in range(1, len(expected)):
+                with self.subTest(label_on=label_on, stopped_after=stop_after):
+                    stopped = StopsAfter(world(labels=["merge-ready"] if label_on else [], label_events=[("2026-12-03T09:00:00Z", "alice")] if label_on else []), stop_after)
+                    with self.assertRaises(KeyboardInterrupt):
+                        run.run(stopped, REPO, HEAD, OWN)
+                    label_written = [path for method, path, _ in stopped.writes if path.endswith("/labels") or "/labels/" in path]
+                    comment_written = [path for _, path, _ in stopped.writes if path.endswith("/comments")]
+                    self.assertTrue(comment_written or not label_written, "a label written before the comment that names the head")
+                    leftover = world(labels=["merge-ready"] if label_on else [], label_events=[("2026-12-03T09:00:00Z", "alice")] if label_on else [],
+                                     extra={f"repos/{REPO}/issues/7/comments?per_page=100": [{"body": f"<!-- machine-ready {HEAD} -->\nstopped"}]})
+                    gh, _ = self.go(leftover)
+                    self.assertEqual(kinds(gh)[-1], ("POST", "labels"), "the next run puts the label on")
+
+    def test_a_run_of_an_old_head_leaves_the_label_of_the_new_head_alone(self):
+        # The pull request gets a new head between the first read of the run and the read that settles it, and the old head fails a check.
+        new = "b" * 40
+        routes = world(runs=RUNS + [ok_run("web2", "failure")], labels=["merge-ready"], label_events=[("2026-12-03T11:00:00Z", run.BOT)])
+        moved = api_pr(head={"sha": new, "ref": "test/more", "repo": {"full_name": REPO}}, labels=[{"name": "merge-ready"}])
+        first = api_pr(labels=[])
+        gh = FakeGh(routes, sequences={f"repos/{REPO}/pulls/7": [first, moved]})
+        report = run.run(gh, REPO, HEAD, OWN)
+        self.assertEqual((gh.writes, report), ([], ["#7: a newer head has its own run"]))
 
     def test_a_pull_request_that_fails_one_rule_gets_nothing(self):
         for name, routes in [
@@ -306,7 +405,7 @@ class Writes(unittest.TestCase):
 
     def test_a_label_older_than_the_head_is_put_on_again_so_that_it_is_newer(self):
         gh, _ = self.go(world(labels=["merge-ready"], label_events=[("2026-12-03T09:00:00Z", "alice")]))
-        self.assertEqual(kinds(gh), [("DELETE", "labels/merge-ready"), ("POST", "labels"), ("POST", "comments")])
+        self.assertEqual(kinds(gh), [("POST", "comments"), ("DELETE", "labels/merge-ready"), ("POST", "labels")])
 
     def test_the_label_the_machine_put_on_is_taken_off_when_the_pull_request_stops_being_eligible(self):
         routes = world(labels=["merge-ready"], label_events=[("2026-12-03T10:05:00Z", "github-actions[bot]")],
@@ -358,7 +457,7 @@ class Writes(unittest.TestCase):
         routes = world(labels=["merge-ready"], label_events=events)
         routes[f"repos/{REPO}/issues/7/events?per_page=100"].append(other)
         gh, _ = self.go(routes)
-        self.assertEqual(kinds(gh)[:2], [("DELETE", "labels/merge-ready"), ("POST", "labels")])
+        self.assertEqual(kinds(gh)[1:], [("DELETE", "labels/merge-ready"), ("POST", "labels")])
 
     def test_the_configuration_and_the_ruleset_are_read_at_the_default_branch_never_at_the_pull_requests_base(self):
         gh, report = self.go(world(extra={f"repos/{REPO}/pulls/7": api_pr(base={"ref": "feature"})}))
@@ -413,6 +512,14 @@ class Workflow(unittest.TestCase):
                 self.assertEqual(step["with"], {"persist-credentials": False})
                 self.assertNotIn("ref", step["with"], "the default branch is the code of the decision")
         self.assertEqual(job["steps"][-1]["env"]["HEAD_SHA"], "${{ github.event.workflow_run.head_sha }}")
+
+    def test_a_later_run_for_a_head_cancels_the_earlier_one_which_is_why_the_comment_is_written_before_the_label(self):
+        document = yaml.safe_load((ROOT / ".github/workflows/machine-ready.yml").read_text())
+        self.assertEqual(document["concurrency"], {"group": "machine-ready-${{ github.event.workflow_run.head_sha }}", "cancel-in-progress": True})
+        source = (ROOT / "scripts/ci/machine_ready_run.py").read_text()
+        give = source[source.index("def give("):source.index("def settle(")]
+        self.assertLess(give.index("comment(gh,"), give.index('gh.write("POST"'), "the comment names the head before any label write, for a run that is cancelled between them")
+        self.assertLess(give.index("comment(gh,"), give.index('gh.write("DELETE"'))
 
     def test_the_mutation_run_ends_red_on_a_survivor_which_condition_two_reads(self):
         text = (ROOT / ".github/workflows/mutation-rust.yml").read_text()

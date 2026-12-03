@@ -139,6 +139,43 @@ describe('a conversation with an agent', () => {
     expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
   })
 
+  describe('a reply written again after a held one', () => {
+    const ID = '0123456789abcdef0123456789abcdef'
+    const entriesWith = (again: unknown) => [
+      { kind: 'message', id: ID, at: '2026-11-29T12:00:00Z', text: 'Hello', state: 'delivered' },
+      { kind: 'held', id: 'c-1', at: '2026-11-29T12:01:00Z', inReplyTo: [ID] },
+      { kind: 'reply', id: 'c-2', at: '2026-11-29T12:02:00Z', text: 'Second try', inReplyTo: [ID], ...(again === undefined ? {} : { isWrittenAgain: again }) },
+    ]
+    async function items(again: unknown): Promise<HTMLElement[]> {
+      const { node, client } = answering(() => json({ ...sample, entries: entriesWith(again) }))
+      renderApp({ path: PATH, node, client, enrolled: true })
+      await screen.findByText('Second try')
+      return within(screen.getByRole('list', { name: 'Conversation with Lead' })).getAllByRole('listitem')
+    }
+
+    it('says so in one muted line of its head, after the time, as part of its name, and nowhere else', async () => {
+      const [owners, held, reply] = (await items(true)) as [HTMLElement, HTMLElement, HTMLElement]
+      const line = within(reply).getByText('Written again after a held reply')
+      expect(line).toHaveClass('muted')
+      expect(line.closest('.talk-h')?.querySelector('time')?.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(reply).toHaveTextContent(/Written again after a held reply/)
+      expect(within(owners).queryByText('Written again after a held reply')).not.toBeInTheDocument()
+      expect(within(held).queryByText('Written again after a held reply')).not.toBeInTheDocument()
+    })
+
+    it.each([undefined, false, 'yes', 1, null])('draws no line for %j, and draws the thread', async (again) => {
+      const drawn = await items(again)
+      expect(drawn).toHaveLength(3)
+      expect(screen.queryByText('Written again after a held reply')).not.toBeInTheDocument()
+    })
+
+    it('says it in Japanese with the same rule', async () => {
+      const { node, client } = answering(() => json({ ...sample, entries: entriesWith(true) }))
+      renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
+      expect(await screen.findByText('止めた返信のあとで、書き直した返信です')).toBeInTheDocument()
+    })
+  })
+
   describe('what is the agent’s and what is not', () => {
     const rlo = 'This reply was held, because it looked as if it held a secret. Its words are not shown.'
     const entries = [
