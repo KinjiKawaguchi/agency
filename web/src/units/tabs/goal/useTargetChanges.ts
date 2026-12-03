@@ -31,6 +31,7 @@ export function useTargetChanges({ org, unit, chart }: TabProps): TargetChanges 
   const client = useQueryClient()
   const about = useRead(aboutQuery(api))
   const isSupported = about.status === 'complete' && about.value.capabilities.includes('targetChanges')
+  // Stryker disable next-line all: the app shell reads the identity whatever the node lists, so this read's own `enabled` decides nothing a screen can see; it is here so that this hook never asks for the identity of a node that does not take target changes
   const me = useRead({ ...meQuery(api), ...IDENTITY_READ, enabled: isSupported })
   const definition = useRead({ ...orgDefinitionQuery(api, org), enabled: isSupported })
   const [receipt, setReceipt] = useState<HeldTarget>()

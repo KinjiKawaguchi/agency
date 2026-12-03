@@ -120,6 +120,16 @@ describe('after the node answered a change', () => {
   })
 })
 
+describe('toward a node that does not list targetChanges', () => {
+  it('does not read the definition, which only the offer of a change needs', async () => {
+    const target = open({ capability: false })
+    await card('Activation')
+    await quiet()
+    expect(target.reads.definition).toBe(0)
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+  })
+})
+
 describe('after a change the root key signed at once', () => {
   it('says nothing of waiting while the identity has not been read again', async () => {
     const meAfterWrite = new Promise<void>(() => undefined)
