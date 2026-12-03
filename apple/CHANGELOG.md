@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.5.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.4.0...apple-v0.5.0) (2026-12-03)
+
+
+### Features
+
+* **apple:** draw a conversation flat, as on the web ([#1715](https://github.com/KinjiKawaguchi/agency/issues/1715)) ([59a8254](https://github.com/KinjiKawaguchi/agency/commit/59a8254b753f02c49c33bbbf88059cf8a9b74f7c))
+* **apple:** draw a mock in a request explanation, in a sandbox ([#1674](https://github.com/KinjiKawaguchi/agency/issues/1674)) ([52898c0](https://github.com/KinjiKawaguchi/agency/commit/52898c0d92282c7c969949c93bdbb6e5733c5af6))
+* **apple:** draw a person's state dot from the team the node names ([#1663](https://github.com/KinjiKawaguchi/agency/issues/1663)) ([8895297](https://github.com/KinjiKawaguchi/agency/commit/889529714f2377b4b773963ecc7366e28bb4011d))
+* **apple:** icons for the inbox filter and search, and the composer ([#1730](https://github.com/KinjiKawaguchi/agency/issues/1730)) ([17bb44e](https://github.com/KinjiKawaguchi/agency/commit/17bb44ef7aa79c250d0ad04850cd6232b894b1ba))
+* **apple:** link a conversation's head to its unit on the org screen ([#1817](https://github.com/KinjiKawaguchi/agency/issues/1817)) ([fcfc5c1](https://github.com/KinjiKawaguchi/agency/commit/fcfc5c1a6d97bbb91786c79d12bb776a2f0ba6ff))
+* **apple:** put voice input in a settings row, opened from the mic ([#1782](https://github.com/KinjiKawaguchi/agency/issues/1782)) ([b1ce10c](https://github.com/KinjiKawaguchi/agency/commit/b1ce10c0e2763591e6cb86429b5839feeb515f27))
+* **apple:** round controls and 20 pt panels, in two tokens ([#1680](https://github.com/KinjiKawaguchi/agency/issues/1680)) ([4cb73ce](https://github.com/KinjiKawaguchi/agency/commit/4cb73ceff9f816591d72cd426bbb661781c16f35))
+* **apple:** settings as flat rows under headings ([#1749](https://github.com/KinjiKawaguchi/agency/issues/1749)) ([add6c1d](https://github.com/KinjiKawaguchi/agency/commit/add6c1d6e853081b52685060297a92f2eb683c39))
+* **apple:** the inbox in the redesign's flat look ([#1629](https://github.com/KinjiKawaguchi/agency/issues/1629)) ([8f7bdd8](https://github.com/KinjiKawaguchi/agency/commit/8f7bdd8dbebf29b5dc4bb18c2d256defa8d00318))
+* **apple:** the org screen's tree of units, with people and agents ([#1707](https://github.com/KinjiKawaguchi/agency/issues/1707)) ([a0418e5](https://github.com/KinjiKawaguchi/agency/commit/a0418e5977c16ac62bf2a9594f804995753e1efd))
+* **apple:** the owner's icon set as vector drawings, and state marks ([#1665](https://github.com/KinjiKawaguchi/agency/issues/1665)) ([d57d879](https://github.com/KinjiKawaguchi/agency/commit/d57d879a6fc7677687cd8062eea1a425d7781a51))
+* **apple:** the page of a unit, with the tabs its viewer can have ([#1648](https://github.com/KinjiKawaguchi/agency/issues/1648)) ([c66a132](https://github.com/KinjiKawaguchi/agency/commit/c66a132c48cc0bf6f3e946c6f6e214c570b048e5))
+* **apple:** the state tab of a unit page lists its agents by state ([#1711](https://github.com/KinjiKawaguchi/agency/issues/1711)) ([20ce03e](https://github.com/KinjiKawaguchi/agency/commit/20ce03eac1e587a966b147caffd9e268914b1a66))
+* **apple:** the tasks tab of a unit page lists its tasks ([#1713](https://github.com/KinjiKawaguchi/agency/issues/1713)) ([5e725b3](https://github.com/KinjiKawaguchi/agency/commit/5e725b30c424e1c69dbb07b32f247fce704154b9))
+* **desktop:** give the desktop the web's root change words ([#1816](https://github.com/KinjiKawaguchi/agency/issues/1816)) ([2f5cc50](https://github.com/KinjiKawaguchi/agency/commit/2f5cc507c8aa6323a544dbd843b7b85ed6de2558))
+* **desktop:** tell each inbox read state and failed read ([#1811](https://github.com/KinjiKawaguchi/agency/issues/1811)) ([4e47b2b](https://github.com/KinjiKawaguchi/agency/commit/4e47b2b1704d4b26437c00e793452aecb3429d21))
+* **node:** count a conversation's new replies and keep its read mark ([#1677](https://github.com/KinjiKawaguchi/agency/issues/1677)) ([7c904bb](https://github.com/KinjiKawaguchi/agency/commit/7c904bb86594243eb790492e44425522f97b7ff1))
+* **node:** let the owner's app ask for a unit's budget change ([#1759](https://github.com/KinjiKawaguchi/agency/issues/1759)) ([5b2ab7f](https://github.com/KinjiKawaguchi/agency/commit/5b2ab7f9f6f2eebcd0a3ff05f0b2b9091e69cfab))
+* **node:** search the account's conversations by name, team and entries ([#1720](https://github.com/KinjiKawaguchi/agency/issues/1720)) ([df2b620](https://github.com/KinjiKawaguchi/agency/commit/df2b62053a6475eb0ae82a90409681a8d268c830))
+* **web:** an Organization section in settings for members and history ([#1635](https://github.com/KinjiKawaguchi/agency/issues/1635)) ([eb7e8dc](https://github.com/KinjiKawaguchi/agency/commit/eb7e8dc9e36114669d37d017ea72768285aa670a))
+* **web:** choose voice input in settings; the composer keeps the mic ([#1751](https://github.com/KinjiKawaguchi/agency/issues/1751)) ([8e66174](https://github.com/KinjiKawaguchi/agency/commit/8e66174f75c2791032c723deacb04caf99b2bb91))
+* **web:** draw a request's mock in a sandbox of two frames ([#1651](https://github.com/KinjiKawaguchi/agency/issues/1651)) ([b1866b3](https://github.com/KinjiKawaguchi/agency/commit/b1866b3bdce1c74b97eb38ef2b5467034593af03))
+* **web:** give the talk list a head with search, teams and counts ([#1708](https://github.com/KinjiKawaguchi/agency/issues/1708)) ([28afe13](https://github.com/KinjiKawaguchi/agency/commit/28afe1393870c43762a1dbca53ef5f87ff32f2cc))
+* **web:** head a mock with whose it is, and name its frame by the same words ([#1688](https://github.com/KinjiKawaguchi/agency/issues/1688)) ([33fe048](https://github.com/KinjiKawaguchi/agency/commit/33fe048d8a1e66965c92da350417e496576300c9))
+* **web:** the inbox filter as an icon button, its team as a chip ([#1696](https://github.com/KinjiKawaguchi/agency/issues/1696)) ([a1a8536](https://github.com/KinjiKawaguchi/agency/commit/a1a8536f3755ee9953e7fbcd81b692abccd48959))
+* **web:** the talk list beside the open conversation ([#1812](https://github.com/KinjiKawaguchi/agency/issues/1812)) ([4a65a55](https://github.com/KinjiKawaguchi/agency/commit/4a65a550f5b504744b9f0b7725f7160308e4fb8a))
+
+
+### Refactoring
+
+* **apple:** give the mock frame the panel corner token ([#1728](https://github.com/KinjiKawaguchi/agency/issues/1728)) ([15fb6e8](https://github.com/KinjiKawaguchi/agency/commit/15fb6e88a0a074a70c2e5b610b5cfa66485bfe96))
+* **apple:** read the icon sheet from design/icons, say its 4 words ([#1700](https://github.com/KinjiKawaguchi/agency/issues/1700)) ([9e348c3](https://github.com/KinjiKawaguchi/agency/commit/9e348c311991c1511adbbe6b968a5e106ab436bc))
+* **web:** the org screen takes /org and the old chart goes ([#1719](https://github.com/KinjiKawaguchi/agency/issues/1719)) ([72ab2d9](https://github.com/KinjiKawaguchi/agency/commit/72ab2d979f76e0b2c71ee068611d9a82e0712d05))
+
 ## [0.4.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.3.2...apple-v0.4.0) (2026-12-02)
 
 
