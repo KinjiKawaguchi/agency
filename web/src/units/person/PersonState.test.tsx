@@ -18,11 +18,13 @@ interface Options {
   state?: 'working' | 'idle' | 'unknown'
   /** A unit of no team of its own under the app unit, which Dana sits in. */
   danaInDocs?: boolean
+  /** An agent in the Studio unit, which no team runs. */
+  botInStudio?: boolean
   /** The team's viewer is a participant the view does not carry, so no team gives the viewer a name. */
   viewerUnnamed?: boolean
 }
 
-function open(path: string, locale: 'en' | 'ja', { viewFails, names = true, state = 'working', danaInDocs = false, viewerUnnamed = false }: Options = {}) {
+function open(path: string, locale: 'en' | 'ja', { viewFails, names = true, state = 'working', danaInDocs = false, viewerUnnamed = false, botInStudio = false }: Options = {}) {
   const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
   const client = createApiClient(async (request) => {
     const path = pathOf(request)
@@ -31,7 +33,7 @@ function open(path: string, locale: 'en' | 'ja', { viewFails, names = true, stat
     if (path === '/api/orgs/acme/chart') {
       const chart = (await answer.json()) as { members: object[]; units: object[] }
       const docs = { id: 'app-docs', label: 'App docs', parent: 'app', holds: { people: 1, agents: 0 }, waiting: 0 }
-      return json({ ...chart, ...(danaInDocs ? { units: [...chart.units, docs] } : {}), members: [...chart.members, danaInDocs ? { ...DANA, unit: 'app-docs' } : DANA] })
+      return json({ ...chart, ...(danaInDocs ? { units: [...chart.units, docs] } : {}), members: [...chart.members, danaInDocs ? { ...DANA, unit: 'app-docs' } : DANA, ...(botInStudio ? [{ id: 'studio-bot', label: 'Studio bot', kind: 'agent', unit: 'studio', heads: [] }] : [])] })
     }
     if (path === '/api/orgs/acme/teams/app/view' && !viewerUnnamed) {
       const snapshot = (await answer.json()) as { view: { people: Array<{ id: string }> } }
@@ -146,10 +148,40 @@ describe('the recent activity and the tasks held of a person', () => {
   })
 })
 
+describe('the recent activity of a member', () => {
+  it('says no team reports it only when the unit has no team at all', async () => {
+    open('/org/acme/studio?person=studio-bot', 'en', { botInStudio: true })
+    expect(await screen.findByText('No team under their unit reports activity.')).toBeInTheDocument()
+  })
+
+  it('is read from the teams that give a person their state, also when their unit has no team of its own', async () => {
+    open('/org/acme/studio?person=bob', 'en', { names: false })
+    await waitFor(() => expect(document.querySelector('.person-head')?.textContent).toMatch(/Person · Working/))
+    await screen.findByText('Recent activity')
+    expect(screen.queryByText('No team under their unit reports activity.')).not.toBeInTheDocument()
+  })
+})
+
+describe('the heading of what a member is doing', () => {
+  it('is, on the viewer’s own page in English, what they are doing now in the second person, and the same words as before in Japanese', async () => {
+    const { unmount } = open('/org/acme/studio?person=bob', 'en')
+    expect(await screen.findByRole('region', { name: 'What you are doing now' })).toBeInTheDocument()
+    expect(screen.queryByText('What they are doing now')).not.toBeInTheDocument()
+    unmount()
+    open('/org/acme/studio?person=bob', 'ja')
+    expect(await screen.findByRole('region', { name: 'いまやっていること' })).toBeInTheDocument()
+  })
+
+  it('stays the third person on another member’s page', async () => {
+    open('/org/acme/app?person=dana', 'en')
+    expect(await screen.findByRole('region', { name: 'What they are doing now' })).toBeInTheDocument()
+  })
+})
+
 describe('the page of the viewer', () => {
   it('has both what waits for them and, as every member’s page does, what they are doing now: the team’s own name for them gives the state', async () => {
     open('/org/acme/studio?person=bob', 'en', { names: false })
-    const doing = await screen.findByRole('region', { name: 'What they are doing now' })
+    const doing = await screen.findByRole('region', { name: 'What you are doing now' })
     expect(await screen.findByRole('region', { name: 'Requests for you' })).toBeInTheDocument()
     await waitFor(() => expect(document.querySelector('.person-head')?.textContent).toMatch(/Person · Working/))
     expect(doing.querySelector('.us-live')).not.toBeNull()

@@ -163,7 +163,7 @@ describe('the page of a person or an agent', () => {
     expect(within(now).getByRole('link', { name: 'See them in the Inbox' })).toHaveAttribute('href', '/desk')
     expect(now.textContent).not.toContain('A member’s state is shown only')
     // What they are doing is a section of its own, as on every member's page, so the owner's page has both.
-    expect(screen.getByRole('region', { name: 'What they are doing now' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'What you are doing now' })).toBeInTheDocument()
   })
 
   it('says none waiting on the viewer’s own page when the teams have no request for them', async () => {
@@ -224,10 +224,17 @@ describe('the page of a person or an agent', () => {
     expect(within(document.querySelector('.person-page') as HTMLElement).getByText('ライブ')).toBeInTheDocument()
   })
 
-  it.each([503, 404, 403])('says what happened cannot be read when the teams answer %s for their activity, never that nothing happened', async (status) => {
+  it.each([503, 404, 403])('says what they did lately is not known when the teams answer %s for their activity, never that nothing happened and never that no team reports it', async (status) => {
     open('/org/acme/app?person=app-lead', 'en', status)
-    expect(await screen.findByText(/cannot be read yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/^App(, App for iPhone)? could not be read, so what they did lately is not known\.$/)).toBeInTheDocument()
     expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No team under their unit reports activity.')).not.toBeInTheDocument()
+  })
+
+  it('says it in Japanese, with the team’s name, when the activity of the team cannot be read', async () => {
+    open('/org/acme/app?person=app-lead', 'ja', 503)
+    expect(await screen.findByText(/^App(、App for iPhone)? を読めませんでした。最近の動きは分かりません。$/)).toBeInTheDocument()
+    expect(screen.queryByText('所属の単位の下に、動きを知らせるチームがありません。')).not.toBeInTheDocument()
   })
 
   it('draws a bar for the feed while it is read, and neither "nothing happened" nor "cannot be read" before the answer', async () => {

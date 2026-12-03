@@ -7,7 +7,7 @@ import { useI18n } from '../../i18n'
 import { useActivityStream } from '../../live/useActivityStream'
 import { Face } from '../../people/Face'
 import { TalkToOrgAgent } from '../../talk/TalkTo'
-import { teamsUnder } from '../subtree'
+import { teamsUnder, type UnitTeam } from '../subtree'
 import { useTeamStates } from '../../api/queries'
 import { useAgentStates, type AgentReading } from '../useAgentStates'
 import { usePersonStates } from '../usePersonStates'
@@ -149,9 +149,9 @@ function MemberNow({ org, chart, member, reading, isTeamFailed, isStateAwaited }
           <WaitingOnYou org={org} />
         </section>
       ) : null}
-      <section className="person-now" aria-label={text.now.title}>
+      <section className="person-now" aria-label={isViewer ? text.now.titleYou : text.now.title}>
         <div className="us-head">
-          <h3>{text.now.title}</h3>
+          <h3>{isViewer ? text.now.titleYou : text.now.title}</h3>
           {hasEvents ? (
             <span className="us-live">
               <i aria-hidden="true" />
@@ -172,12 +172,23 @@ function unknownState(text: Messages['unitPerson'], isTeamFailed: boolean, isAge
   return isAgent ? text.now.unreadable : text.now.human
 }
 
+/** The teams of the unit, then the ones of the org that name the member (`org/team`) and are not among them. */
+function withNamingTeams(unitTeams: UnitTeam[], chart: OrgChart, naming: readonly string[]): UnitTeam[] {
+  const known = new Set(unitTeams.map((team) => `${team.org}/${team.team}`))
+  const extra = naming.filter((key) => !known.has(key)).map((key) => ({ org: chart.org, team: key.slice(key.indexOf('/') + 1), label: chart.units.find((unit) => `${chart.org}/${unit.id}` === key)?.label ?? key }))
+  return extra.length === 0 ? unitTeams : [...unitTeams, ...extra]
+}
+
 /** The events their teams report under the member's name, newest first. */
 function RecentActivity({ chart, member, reading }: { chart: OrgChart; member: Member; reading: AgentReading | undefined }) {
   const { t } = useI18n()
   const text = t.unitPerson
   const sitsIn = member.kind === 'agent' ? member.unit : member.team
-  const teams = useMemo(() => (sitsIn === undefined ? [] : teamsUnder(chart, sitsIn)), [chart, sitsIn])
+  // The teams of their unit, and the ones that give them a name, which a person in a unit with no team of its own is read in.
+  // The readings are made again at each render, so the memo goes by the keys, which are what changes the teams.
+  // stand-in-ok(optional): a member no team names has no names, and then only the teams of their unit are read
+  const namingKeys = [...(reading?.teamNames.keys() ?? [])].toSorted().join(' ')
+  const teams = useMemo(() => withNamingTeams(sitsIn === undefined ? [] : teamsUnder(chart, sitsIn), chart, namingKeys === '' ? [] : namingKeys.split(' ')), [chart, sitsIn, namingKeys])
   const stream = useActivityStream(teams, RECENT_WINDOW_MS)
   const labels = useMemo(() => new Map(teams.map((team) => [`${team.org}/${team.team}`, team.label])), [teams])
   const nameIn = reading?.teamNames ?? NO_NAMES
@@ -253,7 +264,7 @@ function Recent({ recent, labels, unread, isReading, hasTeams }: RecentProps) {
           ))}
         </ol>
       )}
-      {unread.length === 0 ? null : <p className="muted us-note">{t.unitState.flow.unread(unread)}</p>}
+      {unread.length === 0 ? null : <p className="muted us-note">{t.unitPerson.recent.unread(unread)}</p>}
     </>
   )
 }

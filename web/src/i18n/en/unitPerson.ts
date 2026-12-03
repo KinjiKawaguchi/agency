@@ -7,6 +7,7 @@ export const unitPerson = {
   kinds: { agent: 'Agent', person: 'Person' },
   now: {
     title: 'What they are doing now',
+    titleYou: 'What you are doing now',
     live: 'Live',
     unreadable: 'The team does not report its state.',
     human: 'A member’s state is shown only when the team’s runtime gives it.',
@@ -22,7 +23,9 @@ export const unitPerson = {
       teamsUnread: (teams: readonly string[]) => `${namesOf(teams)} cannot be read yet, so what waits there is not known.`,
     },
   },
-  recent: { title: 'Recent activity', empty: 'Nothing has happened in the last 6 hours.', noTeam: 'No team under their unit reports activity.' },
+  recent: { title: 'Recent activity', empty: 'Nothing has happened in the last 6 hours.', noTeam: 'No team under their unit reports activity.',
+    unread: (teams: readonly string[]) => `${teams.join(', ')} could not be read, so what they did lately is not known.`,
+  },
   held: {
     title: 'Tasks they hold',
     empty: 'No tasks in progress, waiting for release or next.',

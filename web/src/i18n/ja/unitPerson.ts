@@ -6,6 +6,7 @@ export const unitPerson: Messages['unitPerson'] = {
   kinds: { agent: 'エージェント', person: '人' },
   now: {
     title: 'いまやっていること',
+    titleYou: 'いまやっていること',
     live: 'ライブ',
     unreadable: 'チームは、状態を知らせていません。',
     human: 'メンバーの状態は、チームのランタイムが返すときだけ出ます。',
@@ -21,7 +22,9 @@ export const unitPerson: Messages['unitPerson'] = {
       teamsUnread: (teams) => `${teams.join('、')} は、まだ読めません。そこで待っているリクエストは分かりません。`,
     },
   },
-  recent: { title: '最近の動き', empty: '直近 6 時間の動きは、ありません。', noTeam: '所属の単位の下に、動きを知らせるチームがありません。' },
+  recent: { title: '最近の動き', empty: '直近 6 時間の動きは、ありません。', noTeam: '所属の単位の下に、動きを知らせるチームがありません。',
+    unread: (teams) => `${teams.join('、')} を読めませんでした。最近の動きは分かりません。`,
+  },
   held: {
     title: '抱えているタスク',
     empty: '作業中、リリース待ち、次にやるタスクは、ありません。',
