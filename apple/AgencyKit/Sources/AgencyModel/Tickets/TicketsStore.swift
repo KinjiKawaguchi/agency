@@ -34,6 +34,14 @@ public struct OrgTickets: Equatable, Identifiable, Sendable {
 
     /// Read before, and not read again at the last refresh: the rows are the earlier ones, said with when they were read.
     public var isStale: Bool { answer != nil && failure != nil }
+
+    /// What is said of the last read when it failed, in the glossary's words: why an org never read could not be, or that the rows are the earlier ones and when they were read; `nil`
+    /// when it was read at the last refresh. The tasks page and the tasks tab of a unit say it alike.
+    public var readNotice: String? {
+        guard let failure else { return nil }
+        guard let readAt, answer != nil else { return Ja.Tickets.unreadable(failure) }
+        return Ja.Tickets.stale(readAt: JaFormat.dateTime(readAt), reason: failure)
+    }
     /// Never read: nothing to draw but why.
     public var isUnreadable: Bool { answer == nil }
 
@@ -120,6 +128,16 @@ public final class TicketsStore {
     /// What the screen draws for `org`: the content worked out when it was read.
     public func content(of org: OrgTickets) -> TicketsScreenContent {
         contents[org.id] ?? TicketsScreenContent(org)
+    }
+
+    /// Whether the viewer has the tasks of `org`, as the owner's read of it says: the tab of a unit needs it. A read still going, or a first one that failed, is not an answer: the tab
+    /// is kept (`.loading`, `.unknown`). Once a read has finished, an org that is not among the ones read is one the owner may not read (403, 404, or a node with no capability
+    /// `tickets`), and the tab is not offered. An org that was read has its tab, and one whose read failed says so in the tab's frame.
+    public func access(of org: String) -> TabAccess {
+        if let read = orgs.first(where: { $0.id == org }) { return read.answer == nil ? .unknown : .available }
+        if hasAnswered { return .none }
+        if case .failed = loading { return .unknown }
+        return .loading
     }
 
     // MARK: Reading
