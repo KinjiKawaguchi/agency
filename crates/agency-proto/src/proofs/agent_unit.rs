@@ -20,11 +20,14 @@ fn permitted_agent_unit(_: &SignedOrg, next: &SignedOrg) -> Result<Id, String> {
 fn marked(_: &OrgDefinition, _: &SignedOrg) -> bool {
     true
 }
-// A version whose difference arms: what the check answers for any version that adds a person, a device, a node or a
-// delegation.
-fn arming_verdict(_: &SignedOrg, next: &SignedOrg) -> Result<(Id, Verdict), String> {
+// The check's answer, whichever it is: the version arms (it adds a person, a device, a node or a delegation) or it does
+// not. The answer follows a field of the version (its note, which the harness leaves out or sets), so that every call
+// gives the same answer for the same version and the gate is shown to follow it both ways.
+fn either_verdict(_: &SignedOrg, next: &SignedOrg) -> Result<(Id, Verdict), String> {
     let mut verdict = Verdict::default();
-    verdict.arming.push(Arming::PersonAdded(id()));
+    if next.note.is_some() {
+        verdict.arming.push(Arming::PersonAdded(id()));
+    }
     Ok((next.unit.clone().unwrap(), verdict))
 }
 
@@ -62,17 +65,22 @@ fn agent_unit_authority_is_never_root() {
 #[kani::proof]
 #[kani::unwind(66)]
 #[kani::use_stub_set(agent_gates)]
-#[kani::stub(crate::agent_unit_keys::verdict, arming_verdict)]
+#[kani::stub(crate::agent_unit_keys::verdict, either_verdict)]
 #[kani::stub(crate::unit_keys::is_marked, marked)]
-fn an_arming_version_of_an_agents_key_is_never_taken() {
+fn a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm() {
     let current = delegated_document(u64::from(kani::any::<u8>()) + 1);
+    let arms: bool = kani::any();
     let next = Signed {
         unit: Some(id()),
         sequence: Some(Sequence {
             signature: "s".into(),
         }),
+        note: arms.then(|| "n".into()),
         ..document(current.body.version + 1, "u", Some("p".into()))
     };
-    assert!(crate::agent_unit_keys::check_unmarked(&current, &next).is_err());
-    assert!(verify_successor(&current, &next).is_err());
+    assert_eq!(
+        crate::agent_unit_keys::check_unmarked(&current, &next).is_err(),
+        arms
+    );
+    assert_eq!(verify_successor(&current, &next).is_err(), arms);
 }
