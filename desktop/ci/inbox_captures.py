@@ -140,8 +140,14 @@ def threads(pid):
     return found
 
 
-def describe_stall(app, log):
-    """Write what a start that never drew is doing: its threads twice, a second apart, and their stacks."""
+def describe_stall(app, window, log):
+    """Write what a start that never drew is doing: the windows over it, its threads twice, a second apart, and
+    their stacks. GPUI stops drawing a window X reports as fully covered until an event comes."""
+    if not shutil.which("xwininfo"):
+        subprocess.run(["sudo", "-n", "apt-get", "install", "-y", "-qq", "x11-utils"], stdout=log, stderr=log)
+    for arguments in (["-id", window, "-stats"], ["-root", "-tree"]):
+        found = subprocess.run(["xwininfo", *arguments], capture_output=True, text=True)
+        log.write(found.stdout + found.stderr)
     log.write("threads:\n" + "\n".join(threads(app.pid)) + "\n")
     time.sleep(1)
     log.write("a second later:\n" + "\n".join(threads(app.pid)) + "\n")
@@ -167,7 +173,15 @@ def launch_and_save(address, locale, theme, width, name, log, before_save):
         before_save(window)
         painted = is_painted(window, OUTPUT / f"{name}.png")
         if not painted:
-            describe_stall(app, log)
+            describe_stall(app, window, log)
+            # An idle window draws again on an event: raise it and click the heading's text, which does nothing.
+            command("xdotool", "windowraise", window)
+            command("xdotool", "mousemove", "--window", window, "20", "20", "click", "1")
+            time.sleep(2)
+            painted = is_painted(window, OUTPUT / f"{name}.png")
+            if painted:
+                print(f"{name}: drew only after it was raised and clicked", flush=True)
+                log.write("drew only after it was raised and clicked\n")
         return painted
     finally:
         app.terminate()

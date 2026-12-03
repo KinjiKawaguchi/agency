@@ -108,7 +108,7 @@ run_case(("inbox-kept-failure", "inbox/body.rs", ".when_some(failure, |el, failu
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
 run_case(("inbox-reread-offer", "inbox/mod.rs", ".when(can_reread, |el| {", ".when(true, |el| {",
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
-run_case(("inbox-open", "inbox/rows.rs", "this.inbox = this.inbox.open(&key);", "let _ = &key;",
+run_case(("inbox-open", "inbox/mod.rs", "self.inbox = self.inbox.open(key);", "let _ = key;",
           "opening_a_row_acknowledges_only_its_new_reply"), "agency-desktop")
 run_case(("account-flag", "launch.rs",
           "account = Some(AccountKey::new(address, value).map_err(|_| USAGE)?);",
