@@ -12,7 +12,8 @@ const labels = {
   nothing_matches: 'applied.none', loading: 'loading',
   empty_title: 'empty.title', empty_text: 'empty.text',
   no_match_title: 'noMatch.title', no_match_text: 'noMatch.text', no_match_clear: 'noMatch.clear',
-  failed_title: 'failed.title', retry: 'failed.retry', back: 'detail.back', nothing_open: 'detail.nothingOpen',
+  failed_title: 'failed.title', retry: 'failed.retry', failed_unreachable: 'failed.unreachable',
+  failed_refused: 'failed.refused', failed_other: 'failed.other', back: 'detail.back', nothing_open: 'detail.nothingOpen',
   theme_light: 'settings.themeLight', theme_dark: 'settings.themeDark',
   root_unknown_change: 'rootChanges.unknownChange',
 }

@@ -86,3 +86,35 @@ for (const viewport of VIEWPORTS) for (const theme of ['light', 'dark'] as const
     expect(await pageScrollsSideways(page)).toBe(false)
   })
 }
+
+for (const locale of ['en', 'ja'] as const) for (const viewport of VIEWPORTS) for (const theme of ['light', 'dark'] as const) {
+  test(`busy budget change stays editable (${locale}, ${viewport.name}, ${theme})`, async ({ page, request }) => {
+    mkdirSync(DIRECTORY, { recursive: true })
+    await resetNode(request, { chart: 'sample' })
+    await budgetNode(page)
+    const nodeText = 'org acme is being changed by a command on this node; try again in a moment'
+    let writes = 0
+    await page.route('**/api/orgs/acme/units/research/budget', async route => {
+      writes += 1
+      await route.fulfill({ status: 503, json: { error: nodeText } })
+    })
+    await page.addInitScript(theme => window.localStorage.setItem('agency.theme', theme), theme)
+    await page.setViewportSize(viewport)
+    await page.goto(`/org/acme/research?tab=budget&lang=${locale}`)
+    await page.getByRole('button', { name: locale === 'ja' ? '編集' : 'Edit', exact: true }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    const sheet = page.getByRole('dialog')
+    const input = sheet.getByRole('textbox')
+    const submit = sheet.getByRole('button', { name: locale === 'ja' ? '変更を送る' : 'Ask for the change' })
+    await input.fill('60'); await submit.click()
+    await expect(sheet.getByRole('status')).toHaveText(locale === 'ja'
+      ? 'ノードがいま、受け取れません。少し待って、もう一度送ってください。'
+      : 'The node cannot take it right now. Wait a moment and send this again.')
+    await expect(sheet).not.toContainText(nodeText)
+    await expect(input).toHaveValue('60'); await expect(input).toBeEnabled(); await expect(submit).toBeEnabled()
+    await page.screenshot({ path: `${DIRECTORY}/budget-busy-${locale}-${viewport.name}-${theme}.png` })
+    expect(await pageScrollsSideways(page)).toBe(false)
+    await submit.click()
+    await expect.poll(() => writes).toBe(2)
+  })
+}
