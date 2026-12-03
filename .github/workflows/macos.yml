@@ -9,7 +9,7 @@ on:
   workflow_call:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, ci/macos-tests]
   schedule:
     - cron: "0 2 * * 1"
 
