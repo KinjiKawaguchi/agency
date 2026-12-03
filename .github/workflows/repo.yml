@@ -73,6 +73,10 @@ jobs:
         run: python3 -m unittest discover -s scripts/test -p 'test_machine_ready.py'
       - name: Test the result of pr.yml and that the jobs it holds the pick to are the ones it has
         run: python3 -m unittest discover -s scripts/test -p 'test_pr_result.py'
+      - name: Test that what an area runs and a change of base are picked and judged as the area needs
+        run: |
+          python3 -m unittest discover -s scripts/test -p 'test_pick_checks*.py'
+          python3 -m unittest discover -s scripts/test -p 'test_pr_reach.py'
       - name: Test that the Rust mutation run sizes its shards from the mutants
         run: python3 -m unittest discover -s scripts/test -p 'test_mutation_rust_workflow.py'
       - name: Check that every advisory check name is one a workflow produces
