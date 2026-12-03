@@ -123,8 +123,25 @@ class Decision(unittest.TestCase):
         for name in [".github/machine-ready.json", "scripts/ci/machine_ready.py", "scripts/ci/machine_ready_run.py", ".github/workflows/machine-ready.yml"]:
             self.assertTrue(mr.matches(name, CONFIG["specSide"]), name)
 
+    def test_the_spec_side_list_covers_both_protocol_crates(self):
+        for name in ["crates/agency-proto/src/lib.rs", "crates/agency-client-protocol/src/lib.rs", "crates/agency-client-protocol/Cargo.toml"]:
+            self.assertFalse(mr.eligible(decide(files=[entry(name, status="added", patch="+x")])), name)
+            self.assertTrue(mr.matches(name, CONFIG["specSide"]), name)
+
 
 class Shape(unittest.TestCase):
+    def test_a_new_file_under_src_bin_is_a_program_cargo_builds_not_a_test(self):
+        # Cargo makes every src/bin/*.rs of a package a binary (no package turns autobins off), and `cargo build --release -p agency-node` builds it
+        # into the release, so a file there named like a test is code that runs, not a test (found by AgencyRed).
+        for path in ("crates/agency-node/src/bin/tests.rs", "crates/agency-node/src/bin/load_tests.rs", "crates/agency-core/src/bin/tests.rs", "crates/agency-core/src/bin/deep/tests.rs"):
+            with self.subTest(path=path):
+                self.assertFalse(mr.eligible(decide(files=[entry(path, status="added", patch="+fn main() {}")])))
+
+    def test_the_test_files_that_stay_test_files_are_still_test_only(self):
+        for path in ("crates/agency-core/tests/new.rs", "crates/agency-core/src/units/tests.rs", "crates/agency-core/src/units/more_tests.rs", "web/src/talk/New.test.tsx"):
+            with self.subTest(path=path):
+                self.assertTrue(mr.eligible(decide(files=[entry(path, status="added", patch="+#[test]")])))
+
     def test_only_a_new_test_file_is_test_only(self):
         self.assertTrue(mr.eligible(decide(files=[entry("crates/agency-core/tests/new.rs", status="added", patch="+#[test]")])))
 

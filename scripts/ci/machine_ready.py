@@ -41,6 +41,11 @@ def matches(path: str, patterns: list[str]) -> bool:
     return any(glob_regex(pattern).match(path) for pattern in patterns)
 
 
+def is_test_file(name: str, config: dict) -> bool:
+    """A file that only tests read: on `testFiles` and not on `notTestFiles` (a `src/bin` file is a program Cargo builds into the package)."""
+    return matches(name, config["testFiles"]) and not matches(name, config["notTestFiles"])
+
+
 def candidate(pr: dict, repo: str, default_branch: str, config: dict) -> Result:
     """A pull request of this repository, open, not a draft, for the default branch, not a release or train branch, with no hold."""
     reasons = []
@@ -100,7 +105,7 @@ def test_only(files: list[dict], config: dict) -> str | None:
     """
     for entry in files:
         name = entry["filename"]
-        if not matches(name, config["testFiles"]):
+        if not is_test_file(name, config):
             return f"{name} is not a test file"
         if entry["status"] != "added":
             return f"{name} is {entry['status']}, not added: only a new test file is test-only"
@@ -121,7 +126,7 @@ def internal_refactor(files: list[dict], config: dict) -> str | None:
     """
     for entry in files:
         name = entry["filename"]
-        if matches(name, config["testFiles"]) or not matches(name, config["innerModules"]):
+        if is_test_file(name, config) or not matches(name, config["innerModules"]):
             return f"{name} is not in the list of inner modules, or is a test file"
         patch = entry.get("patch")
         if entry["status"] not in ("added", "modified") or patch is None:
