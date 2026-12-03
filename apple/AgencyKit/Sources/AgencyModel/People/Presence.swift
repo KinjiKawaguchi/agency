@@ -11,6 +11,16 @@ public enum Presence: Equatable, Sendable {
     case idle
     case away
 
+    /// The ring of an agent's face in the talk with agents: the state its team's runtime gives, and none for a state it does not give, which is never drawn as idle.
+    public init?(agentState state: PersonStatus.State?) {
+        switch state {
+        case .working: self = .working
+        case .idle: self = .idle
+        case .away: self = .away
+        case .unknown, nil: return nil
+        }
+    }
+
     /// `waitingOnViewer` is the node's list of the team's people who wait on the viewer. `unknown` counts as idle.
     public init(of person: PersonStatus, waitingOnViewer: Set<String>) {
         if waitingOnViewer.contains(person.id) {

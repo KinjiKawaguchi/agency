@@ -275,7 +275,10 @@ class Workflow(unittest.TestCase):
         self.assertEqual(job["permissions"], {"contents": "read", "pull-requests": "read", "issues": "read"})
         self.assertEqual(job["if"], "${{ !startsWith(github.head_ref, 'train/') }}")
         checkout = job["steps"][0]
-        self.assertEqual(checkout["with"]["ref"], "${{ github.event.pull_request.base.sha }}")
+        # By name, so that the tip of the default branch is read now: the base commit a pull request recorded may lack the script.
+        self.assertEqual(checkout["with"]["ref"], "${{ github.event.repository.default_branch }}")
+        self.assertNotIn("pull_request.head", checkout["with"]["ref"])
+        self.assertNotIn(".sha", checkout["with"]["ref"])
         self.assertIs(checkout["with"]["persist-credentials"], False)
         for step in job["steps"]:
             self.assertNotIn("${{", step.get("run", ""), "a value of the event in a script's text")
