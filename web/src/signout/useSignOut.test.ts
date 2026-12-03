@@ -1,7 +1,7 @@
 import type { About } from '../api/clientApi'
 import { ACCESS_SIGN_OUT, signOutOf } from './useSignOut'
 
-const about = (capabilities: string[], signOut?: string): About & { signOut?: string } => ({
+const about = (capabilities: string[], signOut?: string): About => ({
   node: '0.4.0',
   contracts: { federation: [1], signedText: [1], runtime: [1], clientApi: { current: 1, oldest: 1 } },
   capabilities,

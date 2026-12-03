@@ -145,7 +145,7 @@ const ORG_PATH = /^\/api\/orgs\/([^/]+)$/
 const TEAM_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/(view|envelopes)$/
 const MESSAGES_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/messages$/
 /** What the mock node says about itself: the capabilities it has by its options, as `testdata/about.sample.json` names them. */
-const aboutOf = (listed: readonly string[], signOut: string | false | undefined): About & { signOut?: string } => ({
+const aboutOf = (listed: readonly string[], signOut: string | false | undefined): About => ({
   node: '0.4.0',
   contracts: { federation: [1], signedText: [1], runtime: [1], clientApi: { current: 1, oldest: 1 } },
   capabilities: [...listed, ...(signOut === undefined ? [] : ['signOut'])],
