@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp")
 class ReadableTimeCriteriaTest {
     @get:Rule val compose = createComposeRule()
-    private val invalid = listOf("", "x", "9999999999999999", "2026-13-45T25:00:00Z")
+    private val invalid = listOf("", "x", "9999999999999999", "2026-13-45T25:00:00Z", "2026-12-01T02:00:00+01:00", "2026-12-01t12:00:00z", "+10000-01-01T00:00:00Z")
     private val valid = "2026-12-01T12:00:00Z"
     private val reason = "First line\nSecond line"
 
