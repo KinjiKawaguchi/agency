@@ -10,6 +10,7 @@ export type NodeNotice = { kind: 'offline' } | { kind: 'copy'; since: string } |
 /** A read that did not reach the node. The node's own answers (`ApiError`) show it was reached, and an expired sign-in has a banner of its own. */
 const isUnreachable = (error: Error | null): boolean => error !== null && !(error instanceof ApiError) && !(error instanceof SignInExpiredError)
 
+// Stryker disable next-line EqualityOperator: two times of one moment are shown as the same words, whichever of them is kept.
 const oldest = (times: readonly string[]): string => times.reduce((first, next) => (Date.parse(next) < Date.parse(first) ? next : first))
 
 /**

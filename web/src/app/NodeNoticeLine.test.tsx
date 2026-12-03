@@ -39,6 +39,25 @@ describe('the strip at the top of the pane', () => {
     renderApp({ siteError: 'The team’s node did not answer.' })
     await waitFor(() => expect(strip()).toHaveTextContent(/^A copy from /))
     expect(strip().querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(strip().querySelector('use')).toHaveAttribute('href', '#i-copy')
+  })
+
+  it('says a team shown as a replica has not been read yet, when it has no time of a read', async () => {
+    const node = createTestNode()
+    const client = createApiClient(
+      async (request) => {
+        const response = await node.handle(request)
+        const body = (await response.clone().json().catch(() => undefined)) as { source?: { kind?: string } } | undefined
+        if (body?.source?.kind !== 'replica') return response
+        const { fetchedAt: _unread, ...source } = body.source as Record<string, unknown>
+        return Response.json({ ...body, source }, { status: response.status })
+      },
+      { hostname: () => 'agency.example.test', isOnline: () => true },
+      { confirmAfterMs: 0 },
+    )
+    renderApp({ client, node })
+    await waitFor(() => expect(strip()).toHaveTextContent('Not read yet'))
+    expect(strip().querySelector('use')).toHaveAttribute('href', '#i-clock')
   })
 
   it('says it in Japanese', async () => {
@@ -67,6 +86,7 @@ describe('the strip at the top of the pane', () => {
     state.isDown = true
     renderApp({ client })
     await waitFor(() => expect(strip()).toHaveTextContent('The node cannot be reached'))
+    expect(strip().querySelector('use')).toHaveAttribute('href', '#i-plug')
     await refreshQueries()
     expect(strip()).toHaveTextContent('The node cannot be reached')
     state.isDown = false
