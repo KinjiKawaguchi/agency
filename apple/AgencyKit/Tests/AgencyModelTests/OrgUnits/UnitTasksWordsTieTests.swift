@@ -35,6 +35,8 @@ struct UnitTasksWordsTieTests {
             ("group.fold", ["作業中", "4"], W.Group.fold("作業中", "4")), ("group.more", ["20"], W.Group.more("20")),
             ("row.team", ["App"], W.Row.team("App")), ("row.pullRequest", ["41"], W.Row.pullRequest(41)), ("row.unassigned", [], W.Row.unassigned),
             ("list", ["作業中"], W.list("作業中")),
+            ("view.label", [], W.Layout.label), ("view.list", [], W.Layout.list), ("view.board", [], W.Layout.board), ("showDone", [], W.showDone),
+            ("board.label", [], W.Board.label), ("board.more", ["12"], W.Board.more("12")),
             ("projectHeads.project", [], W.ProjectHeads.project), ("projectHeads.owner", [], W.ProjectHeads.owner), ("projectHeads.done", [], W.ProjectHeads.done),
             ("progress", ["2", "5"], W.progress("2", "5")), ("progressOf", ["Forms"], W.progressOf("Forms")),
         ]

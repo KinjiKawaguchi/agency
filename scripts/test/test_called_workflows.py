@@ -13,7 +13,7 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 # workflow calls them and the own triggers go.
 CALLABLE = (
     'android-client.yml', 'android-inbox.yml', 'android-protocol.yml', 'desktop-prototype.yml', 'desktop-windows-installer.yml',
-    'mutation-rust.yml', 'mutation-web.yml', 'proto-kani.yml',
+    'mutation-rust.yml', 'mutation-web.yml', 'proto-kani.yml', 'tla-model.yml',
 )
 
 
