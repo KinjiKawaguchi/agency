@@ -4,7 +4,7 @@ import { formatKpiChange, formatKpiValue, isWrittenAsZero } from './format'
 import { movementOf } from './movement'
 import { refusalOf } from './refusal'
 import '../i18n/areas/outcomes'
-import '../i18n/areas/evaluation'
+import '../i18n/areas/durationUnits'
 
 /** A change over its baseline as a percent with its sign; a ratio that is written as 0% has none. */
 function signedRatio(ratio: number, percent: (value: number) => string): string {
@@ -23,10 +23,10 @@ interface RowProps {
 function ReadingRow({ reading, kpi, titleOf }: RowProps) {
   const { t, fmt, locale } = useI18n()
   const text = t.outcomes.readings
-  const show = (value: number): string => (kpi === undefined ? String(value) : formatKpiValue(value, kpi, locale, t.evaluation.units))
+  const show = (value: number): string => (kpi === undefined ? String(value) : formatKpiValue(value, kpi, locale, t.durationUnits))
   const { before, after, change } = reading
   const refusal = refusalOf(reading, text.states, fmt.shortDate)
-  const movement = before === undefined || after === undefined ? undefined : movementOf(before.value, after.value, kpi?.goodWhen, kpi !== undefined && isWrittenAsZero(after.value - before.value, kpi, locale, t.evaluation.units))
+  const movement = before === undefined || after === undefined ? undefined : movementOf(before.value, after.value, kpi?.goodWhen, kpi !== undefined && isWrittenAsZero(after.value - before.value, kpi, locale, t.durationUnits))
   return (
     <li className="oc-reading">
       <h4>{reading.epicTitle ?? reading.epic}</h4>
@@ -41,7 +41,7 @@ function ReadingRow({ reading, kpi, titleOf }: RowProps) {
           {change === undefined || kpi === undefined ? null : (
             <p className={`oc-move${movement?.quality === undefined ? '' : ` is-${movement.quality}`}`}>
               {movement === undefined ? null : `${t.outcomes.movement.lead(t.outcomes.movement[movement.direction])} `}
-              {formatKpiChange(change, kpi, locale, t.evaluation.units)}
+              {formatKpiChange(change, kpi, locale, t.durationUnits)}
               {reading.changeRatio === undefined ? '' : ` (${signedRatio(reading.changeRatio, fmt.percent)})`}
               {movement?.quality === undefined ? null : <b className="oc-quality">{t.outcomes.movement[movement.quality]}</b>}
             </p>

@@ -4,12 +4,12 @@ import { formatKpiValue } from '../../../outcomes/format'
 import { ResultsTrend } from './ResultsTrend'
 import '../../../i18n/areas/unitResults'
 import '../../../i18n/areas/outcomes'
-import '../../../i18n/areas/evaluation'
+import '../../../i18n/areas/durationUnits'
 
 export function ResultsKpi({ series, until, days }: { series: KpiSeries; until: string; days: number }) {
   const { t, locale, fmt } = useI18n()
   const latest = series.points.at(-1)
-  const show = (value: number) => formatKpiValue(value, series.kpi, locale, t.evaluation.units)
+  const show = (value: number) => formatKpiValue(value, series.kpi, locale, t.durationUnits)
   return (
     <article className="unit-results-kpi" aria-label={series.kpi.label}>
       <h4>{series.kpi.label}</h4>

@@ -34,7 +34,6 @@ export const evaluation = {
   teamReading: 'The numbers are being read from GitHub. This page asks again by itself.',
   readAt: (when: string) => `Numbers read ${when}`,
   teamUnavailable: (reason: string) => `This team could not report its numbers: ${reason}`,
-  units: { minute: 'm', hour: 'h', day: 'd' },
   withoutTeam: {
     title: 'Pull requests without a team',
     lead: 'Merged in a repository that teams share, with no value in the team field on the issue they close, or closing no issue: they count for no team, and each is counted once here. Set the team field when you file an issue.',
