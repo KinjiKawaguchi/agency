@@ -65,6 +65,14 @@ class WhatIsNotCode(unittest.TestCase):
         source = 'fn f() {\n    let s = "\\" fn fake() {}";\n    let q = \'\\"\';\n    fn inner() {}\n}\n'
         self.assertEqual(nested(source), [("fn", "inner", 4, 4)])
 
+    def test_lines_are_counted_by_newline_alone(self):
+        for separator in ("\r", "\x0b", "\x0c", "\x85", "\u2028"):
+            with self.subTest(repr(separator)):
+                source = f"// note{separator} x\nfn f() {{\n    fn inner() {{}}\n}}\n"
+                self.assertEqual(nested(source), [("fn", "inner", 3, 3)])
+                crlf = "fn f() {\r\n    fn inner() {}\r\n}\r\n"
+                self.assertEqual(nested(crlf), [("fn", "inner", 2, 2)])
+
     def test_a_raw_identifier_is_one_name(self):
         self.assertEqual(everything("fn r#match() {}\n"), [("fn", "r#match", 1, 1)])
 

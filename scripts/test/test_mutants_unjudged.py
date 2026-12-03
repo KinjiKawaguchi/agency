@@ -155,6 +155,40 @@ class WhichLinesCount(unittest.TestCase):
         mu.unjudged(diff, [mutant("src/lib.rs", 2, (1, 3))], CONFIG, read)
         self.assertEqual(reads, ["src/lib.rs"])
 
+    def test_a_character_that_python_but_not_git_ends_a_line_at_moves_no_line_number(self):
+        existing = mutant("src/lib.rs", 5, (4, 6))
+        for separator in ("\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"):
+            with self.subTest(repr(separator)):
+                diff = diff_adding("src/lib.rs", 1, f"// n{separator} {separator} ", "#[mutants::skip]", "fn s() { decide(); }")
+                self.assertEqual([f"{added.line}" for added in mu.unjudged(diff, [existing], CONFIG, no_source)], ["2", "3"])
+
+    def test_the_same_characters_in_a_source_line_move_no_line_number_of_a_nested_item(self):
+        outer = mutant("src/lib.rs", 3, (2, 5))
+        outer["function"]["function_name"] = "outer"
+        for separator in ("\r", "\x0b", "\x0c", "\x85", "\u2028"):
+            with self.subTest(repr(separator)):
+                source = f"// note{separator} x\nfn outer() {{\n    fn inner() {{}}\n}}\n"
+                self.assertEqual(self.nested_found(source, [outer], 3), ["3"])
+
+    def test_the_diff_file_is_read_with_its_line_ends_as_they_are(self):
+        existing = mutant("src/lib.rs", 5, (4, 6))
+        diff = diff_adding("src/lib.rs", 1, "// n\r x", "#[mutants::skip]", "fn s() { decide(); }")
+        status, output = run_main(diff, [existing])
+        self.assertEqual((status, output.splitlines()), (1, ["src/lib.rs:2: #[mutants::skip]", "src/lib.rs:3: fn s() { decide(); }"]))
+
+    def test_a_file_with_crlf_line_ends_is_read_at_the_numbers_git_counts(self):
+        existing = mutant("src/lib.rs", 5, (4, 6))
+        lines = ["// n", "#[mutants::skip]", "fn s() { decide(); }"]
+        header, body = diff_adding("src/lib.rs", 1, *lines).split("@@\n", 1)
+        diff = header + "@@\n" + body.replace("\n", "\r\n")
+        self.assertEqual([f"{added.line}" for added in mu.unjudged(diff, [existing], CONFIG, no_source)], ["2", "3"])
+
+    def test_the_files_are_read_with_their_line_ends_as_they_are(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "a.rs"
+            path.write_bytes(b"// note\r x\r\ny\n")
+            self.assertEqual(mu.read_source(str(path)), "// note\r x\r\ny\n")
+
     def test_a_source_that_cannot_be_read_exits_2(self):
         def unreadable(path: str) -> str:
             raise FileNotFoundError(path)

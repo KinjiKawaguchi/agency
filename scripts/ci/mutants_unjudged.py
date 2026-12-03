@@ -52,7 +52,7 @@ def added_lines(diff: str) -> list[Added]:
     path: str | None = None
     number = 0
     in_hunk = False
-    for row in diff.splitlines():
+    for row in diff.split("\n"):  # git counts lines by \n alone: splitlines() also cuts at \r, \x0b, \x0c, \x85 and more
         if row.startswith("diff --git "):
             path, in_hunk = None, False
         elif not in_hunk and (header := NEW_FILE.match(row)):
@@ -99,8 +99,13 @@ def is_code(text: str) -> bool:
     return bool(stripped) and not stripped.startswith("//")
 
 
+def read_text(path: str | Path) -> str:
+    """A file's text with its line ends as they are: read_text() would turn a lone \r into a line end, which git does not count."""
+    return Path(path).read_bytes().decode("utf-8")
+
+
 def read_source(path: str) -> str:
-    return Path(path).read_text(encoding="utf-8")
+    return read_text(path)
 
 
 def unjudged(diff: str, mutants: list[dict], config: dict, read: Callable[[str], str] = read_source) -> list[Added]:
@@ -134,11 +139,11 @@ def main(argv: list[str], read: Callable[[str], str] = read_source) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     try:
-        diff = Path(argv[1]).read_text(encoding="utf-8")
-        mutants = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
+        diff = read_text(argv[1])
+        mutants = json.loads(read_text(argv[2]))
         if not isinstance(mutants, list):
             raise ValueError("the listing is not a list of mutants")
-        config = json.loads(Path(argv[3] if len(argv) == 4 else root / ".github" / "machine-ready.json").read_text(encoding="utf-8"))
+        config = json.loads(read_text(argv[3] if len(argv) == 4 else root / ".github" / "machine-ready.json"))
         found = unjudged(diff, mutants, config, read)
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"mutants_unjudged: cannot read the input: {error!r}", file=sys.stderr)
