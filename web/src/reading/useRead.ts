@@ -8,7 +8,7 @@ import { useReading } from './useReading'
  * show as none. An answer that says it has holes (a team that did not answer, a cut answer) is `partial`: `holes` names them, from the answer, and an answer with none
  * is `complete`.
  */
-export function useRead<T>(options: UseQueryOptions<T, Error, T, QueryKey>, holes?: (answer: T) => readonly Missing[]): Reading<T> {
+export function useRead<T, Key extends QueryKey = QueryKey>(options: UseQueryOptions<T, Error, T, Key>, holes?: (answer: T) => readonly Missing[]): Reading<T> {
   const reading = useReading(useQuery(options))
   if (holes === undefined || reading.status !== 'complete') return reading
   const missing = holes(reading.value)

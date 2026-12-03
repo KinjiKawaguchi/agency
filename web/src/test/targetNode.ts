@@ -32,6 +32,8 @@ export interface TargetNodeOptions {
   definitionWait?: Promise<void>
   /** A change that waits already, as `/api/me` tells the owner (of any unit). */
   held?: readonly RootChangeRef[]
+  /** After a target change, `/api/me` waits for this before it answers, or fails with this status: the window in which the page knows only what the node answered. */
+  meAfterWrite?: Promise<void> | number
   /** The target changes wait for this before they are answered. */
   wait?: Promise<void>
 }
@@ -109,6 +111,8 @@ export function createTargetNode(options: TargetNodeOptions = {}): TargetNode {
     }
     if (url.pathname === '/api/me') {
       reads.me += 1
+      if (writes.length > 0 && typeof options.meAfterWrite === 'number') return Response.json({ error: 'identity unavailable' }, { status: options.meAfterWrite })
+      if (writes.length > 0 && options.meAfterWrite !== undefined) await options.meAfterWrite
       if (options.meStatus !== undefined) return Response.json({ error: 'identity unavailable' }, { status: options.meStatus })
       const me = await json<Me>(request)
       return Response.json({ ...me, orgs: options.notRoot === true ? me.orgs.map((org) => ({ ...org, isRoot: false })) : me.orgs, ...(held.length === 0 ? {} : { rootChanges: held }) })
