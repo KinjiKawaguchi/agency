@@ -1,8 +1,8 @@
 //! The Client API's answers for conversations with agents, as the clients read them: the shared samples parse into the
 //! types and write back the same JSON, and a value the node does not know is left out, never written as a stand-in.
 use agency_proto::conversation_answers::{
-    Conversation, ConversationItem, ConversationList, LastEntry, LastEntryKind, MessageState, ReadThrough,
-    SearchHit, SearchQuery,
+    Conversation, ConversationItem, ConversationList, LastEntry, LastEntryKind, MessageState,
+    ReadThrough, SearchHit, SearchQuery,
 };
 use serde_json::Value;
 
