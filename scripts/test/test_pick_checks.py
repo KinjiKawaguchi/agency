@@ -27,12 +27,13 @@ EXAMPLES = {
     'an Android check workflow: it runs, and is linted': ('.github/workflows/android-inbox.yml', {'android', 'workflows', 'repo'}),
     'a desktop check workflow: it runs, and is linted': ('.github/workflows/desktop-windows-installer.yml', {'desktop', 'workflows', 'repo'}),
     'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-web.yml', {'mutation', 'workflows', 'repo'}),
+    'the macOS workflow: it runs, and is linted': ('.github/workflows/macos.yml', {'macos', 'workflows', 'repo'}),
     'a proof workflow: it runs, and is linted': ('.github/workflows/tla-model.yml', {'proofs', 'workflows', 'repo'}),
     'a workflow: linted, and read by the release checks of the scripts': ('.github/workflows/release.yml', {'workflows', 'repo'}),
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
     'repository settings': ('.github/advisory-checks', {'repo'}),
     'compares the generated bindings with the Rust types': ('scripts/check-bindings.sh', {'rust', 'repo'}),
-    'the test runners of Rust and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo'}),
+    'the test runners of Rust (on Linux and on macOS) and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo', 'macos'}),
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
     'the protocol': ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS),
@@ -49,6 +50,7 @@ EXAMPLES = {
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
     'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left': ('scripts/ci/check-clean-tree.sh', {'rust', 'web', 'e2e', 'repo'}),
     'finds the lines no mutant is made of': ('scripts/ci/rust-items/src/main.rs', {'mutation', 'repo'}),
+    'code that only macOS compiles: the macOS tests run too': ('crates/agency-node/src/key_file.rs', {'rust', 'mutation', 'macos'}),
     'the Rust workspace': ('crates/agency-core/src/lib.rs', {'rust', 'mutation'}),
     'Japanese words that the Android inbox, the desktop client, the iPhone tests and the word check read': ('web/src/i18n/ja/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo', 'apple'}),
     'words that the Android inbox, the desktop client and the word check read': ('web/src/i18n/en/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo'}),
@@ -126,7 +128,7 @@ class RulesTest(unittest.TestCase):
 
     def test_a_protocol_change_runs_every_client_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo'})
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos'})
 
     def test_the_vectors_reach_every_client(self):
         self.assertTrue(CLIENTS <= selected('testdata/vectors.json'))
@@ -201,6 +203,27 @@ class RulesTest(unittest.TestCase):
             for workflow in workflows:
                 with self.subTest(workflow=workflow):
                     self.assertEqual(selected(f'.github/workflows/{workflow}.yml'), {area, 'workflows', 'repo'})
+
+    def test_a_file_that_holds_macos_code_runs_the_macos_tests_and_the_rest_of_the_crates_do_not(self):
+        for path in PICK.MACOS_CODE:
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'rust', 'e2e', 'mutation', 'macos'})
+        for path in ('crates/agency-node/src/main.rs', 'crates/agency-adapters/src/lib.rs', 'crates/agency-core/src/lib.rs', 'crates/agency-node/tests/about.rs'):
+            with self.subTest(path):
+                self.assertNotIn('macos', selected(path))
+        self.assertEqual(selected('web/src/app/shell.ts', 'docs/install.md'), {'web', 'e2e', 'mutation', 'repo'})
+
+    def test_a_change_to_what_decides_the_picks_runs_the_macos_tests_too(self):
+        self.assertIn('macos', selected('.github/workflows/pr.yml'))
+        self.assertIn('macos', selected('scripts/ci/pick-checks.py'))
+
+    def test_every_source_with_macos_code_is_named_in_the_list_that_selects_the_macos_tests(self):
+        root = Path(__file__).resolve().parents[2]
+        marker = re.compile(r'target_os\s*=\s*"macos"|target_vendor\s*=\s*"apple"')
+        found = [path for path in (root / 'crates').rglob('*') if path.suffix in ('.rs', '.toml') and 'target' not in path.relative_to(root).parts]
+        holding = sorted(str(path.relative_to(root)) for path in found if marker.search(path.read_text(errors='replace')))
+        self.assertTrue(holding, 'no source holds macOS code: this check reads nothing')
+        self.assertEqual([path for path in holding if 'macos' not in PICK.areas_of(path)[0]], [], 'it holds macOS code, and a change to it does not run the macOS tests')
 
     def test_the_proofs_script_selects_the_proofs(self):
         self.assertEqual(selected('scripts/ci/check_tla.py', 'scripts/ci/check_tla_test.py'), {'proofs', 'repo'})

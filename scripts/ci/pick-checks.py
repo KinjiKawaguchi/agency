@@ -21,11 +21,20 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'desktop', 'repo', 'workflows', 'mutation', 'proofs')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'desktop', 'repo', 'workflows', 'mutation', 'proofs', 'macos')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node.
 IMPLIES = {'web': 'e2e', 'rust': 'e2e'}
+
+# The files that hold code only macOS compiles (`cfg(target_os = "macos")`) or that reads the operating system's name: the macOS tests run when one changes.
+# The sources are held to this list by test_pick_checks.py, so that a file that gains such code is named here in the pull request that adds it.
+MACOS_CODE = (
+    'crates/agency-adapters/Cargo.toml',
+    'crates/agency-adapters/src/keychain_root_keys.rs', 'crates/agency-adapters/src/keychain_sequencer_keys.rs', 'crates/agency-adapters/src/org_versions.rs',
+    'crates/agency-adapters/src/sequencer_keys.rs', 'crates/agency-adapters/src/usage_collector/claude_login.rs',
+    'crates/agency-node/src/key_file.rs', 'crates/agency-node/src/lib.rs',
+)
 
 # What a change to the protocol crates, the generated bindings, the test data or the design assets reaches: every client reads them.
 CLIENTS = ('web', 'apple', 'android', 'desktop')
@@ -43,6 +52,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      'a desktop check workflow: it runs, and is linted'),
     (('.github/workflows/mutation-rust.yml', '.github/workflows/mutation-web.yml'), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
     (('.github/workflows/proto-kani.yml', '.github/workflows/tla-model.yml'), ('proofs', 'workflows', 'repo'), 'a proof workflow: it runs, and is linted'),
+    (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
     (('.github/actionlint.yaml', '.github/zizmor.yml'), ('workflows',), 'the settings of the workflow linters'),
     (('.github/**',), ('repo',), 'repository settings'),
@@ -55,7 +65,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
 
     # Scripts.
     (('scripts/check-bindings.sh',), ('rust', 'repo'), 'compares the generated bindings with the Rust types'),
-    (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo'), 'the test runners of Rust and web'),
+    (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo', 'macos'), 'the test runners of Rust (on Linux and on macOS) and web'),
     (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh'), ('mutation', 'repo'), 'runs the Rust mutants'),
     (('scripts/ci/check_tla*', 'scripts/test/test_check_tla.py'), ('proofs', 'repo'), 'checks the models of the proofs'),
     (('scripts/ci/mutants_unjudged.py', 'scripts/ci/rust-items/**', 'scripts/test/mutants-unjudged/**', 'scripts/test/test_mutants_unjudged_live.py'), ('mutation', 'repo'), 'finds the lines no mutant is made of'),
@@ -74,6 +84,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'desktop', 'android'), 'Cargo settings, which Cargo merges into the desktop workspace and the Android build'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
     (('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs'), ('rust', 'mutation', 'proofs'), 'the code the TLA+ model of the held owner change stands for'),
+    (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
     # Web.
