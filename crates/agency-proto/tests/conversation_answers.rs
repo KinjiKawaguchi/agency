@@ -1,8 +1,8 @@
 //! The Client API's answers for conversations with agents, as the clients read them: the shared samples parse into the
 //! types and write back the same JSON, and a value the node does not know is left out, never written as a stand-in.
 use agency_proto::conversation_answers::{
-    Conversation, ConversationItem, ConversationList, LastEntry, MessageState, ReadThrough,
-    SearchHit, SearchQuery,
+    Conversation, ConversationItem, ConversationList, LastEntry, LastEntryKind, MessageState,
+    ReadThrough, SearchHit, SearchQuery,
 };
 use serde_json::Value;
 
@@ -49,11 +49,13 @@ fn the_last_line_is_in_the_sample_and_is_left_out_never_null_when_the_node_gives
         Some("Done: the fix is in the next build.")
     );
     let held = LastEntry {
+        kind: LastEntryKind::Held,
         text: None,
         ..lead.clone()
     };
     let written = serde_json::to_value(&held).unwrap();
     assert!(written.get("text").is_none(), "{written}");
+    assert_eq!(written["kind"], "held", "{written}");
     let older: LastEntry = serde_json::from_value(
         serde_json::json!({ "at": "2026-11-29T12:01:30Z", "kind": "reply" }),
     )

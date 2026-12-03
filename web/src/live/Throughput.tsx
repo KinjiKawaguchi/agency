@@ -1,3 +1,4 @@
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQueries } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useApi } from '../api/context'
