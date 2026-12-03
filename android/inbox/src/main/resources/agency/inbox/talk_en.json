@@ -5,7 +5,7 @@
   "teamsMissing": "These teams could not be read, so their agents are not listed:",
   "awaitingReply": "Waiting for a reply",
   "noConversation": "Nothing written yet",
-  "back": "All agents",
+  "back": "Talk",
   "reading": "Reading the conversation…",
   "nothingWritten": "Nothing has been written yet.",
   "notFound": "There is no conversation with this agent. Its team may not offer it any more.",
