@@ -10,7 +10,6 @@ import org.junit.Ignore
 import org.junit.Test
 
 /** The signed message boundary validates its exact input, independently of composer trimming. */
-@Ignore("#1857")
 class MessageTextCriteriaTest {
     @Test fun sharedConversationTextsAreAcceptedOrRefusedWithoutRewriting() {
         val corpus = wireJson.parseToJsonElement(fixture("../conversation-text")).jsonObject

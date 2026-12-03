@@ -68,6 +68,15 @@ write-token response. Redirects are not followed. The list and conversation
 screens, including debounce and visibility tracking, are separate slices; message
 composition and sending are not provided by this boundary.
 
+`checkedMessageText` validates the exact text presented for a message signature:
+1–4,000 Unicode scalar values, not only Unicode whitespace, with line feeds and
+tabs permitted. Other controls, hidden characters and unpaired surrogates are
+refused. It shares the label reader's hidden-character and exact flag-sequence
+rules. Accepted text is returned unchanged; draft trimming belongs before this
+boundary, and display sanitization must never supply the signed text. Failures
+contain only `INVALID_INPUT`, never the authored words. This validator performs
+no signing, storage or API call.
+
 ## Sign-in code exchange
 
 `SignInExchange` implements the code/verifier part of [App sign-in](../docs/protocol.md#app-sign-in).
