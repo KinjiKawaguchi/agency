@@ -76,7 +76,7 @@ export function KeptEntry({ entry }: { entry: KeptMessage }) {
   const { t, fmt } = useI18n()
   const untilRetry = entry.nextAt === undefined ? 0 : Date.parse(entry.nextAt) - Date.now()
   const retry = entry.nextAt === undefined || untilRetry <= 0 ? null : fmt.relative(entry.nextAt, t.time.justNow)
-  const state = entry.phase === 'sending' ? t.talk.keptState.sending : entry.phase === 'retrying' ? t.talk.keptState.retrying(retry) : t.talk.keptState.failed(printable(entry.reason ?? '') /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)
+  const state = entry.phase === 'sending' ? t.talk.keptState.sending : entry.phase === 'retrying' ? t.talk.keptState.retrying(retry) : entry.isUnreachable === true ? t.desk.tray.unreachable : t.talk.keptState.failed(printable(entry.reason ?? '') /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)
   return (
     <li className={`talk-item is-mine is-kept is-${entry.phase}`}>
       <Face label={t.talk.youWrote} kind="human" size="sm" />
