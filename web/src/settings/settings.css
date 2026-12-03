@@ -19,7 +19,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .settings-group-title {
@@ -30,10 +30,8 @@
 }
 
 .settings-rows {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .settings-row {
@@ -57,6 +55,7 @@
 }
 
 .settings-row[aria-current='true'] {
+  border-radius: var(--radius-control);
   background: var(--accent-soft);
 }
 
@@ -112,24 +111,23 @@
 
 .settings-seg {
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--raised);
+  align-self: stretch;
+  border-bottom: 1px solid var(--border);
 }
 
 .settings-seg button {
   min-height: 40px;
   padding: 0 14px;
   border: none;
-  border-radius: 9px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   background: none;
   color: var(--ink-2);
   font: inherit;
 }
 
 .settings-seg button[aria-pressed='true'] {
-  background: var(--panel);
+  border-bottom-color: var(--ink);
   color: var(--ink);
   font-weight: 700;
 }
@@ -148,6 +146,26 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+}
+
+@media (min-width: 1400px) {
+  .settings {
+    grid-template-columns: 360px minmax(0, 1fr);
+  }
+}
+
+/* Settings is already the entry in the main menu, so the list needs no second heading. */
+.settings-list > .page-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .settings-facts {

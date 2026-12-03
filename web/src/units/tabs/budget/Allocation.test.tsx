@@ -10,7 +10,7 @@ import { I18nProvider } from '../../../i18n'
 import '../../../i18n/areas/unitBudget'
 import { budgetChart } from '../../../test/unitBudget'
 import { Allocation } from './Allocation'
-import { allocationOf } from './allocation'
+import { allocationOf } from './allocationModel'
 
 const answer = (parent: Partial<UnitBudget> = { capUsd: 100, state: 'ok', givenUsd: 60 }, child: Partial<UnitBudget> = { capUsd: 60, state: 'ok' }): UnitBudgets => ({
   org: 'acme', weekStart: '2026-11-30', generatedAt: '2026-12-01T00:00:00Z', total: { spentUsd: 10 },
