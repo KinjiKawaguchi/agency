@@ -1,6 +1,7 @@
 // A decision the owner made and the node has not yet taken: the signed envelope, kept until the node says it has it. It is made once,
 // when the owner decides, and sent as many times as it takes: always the same envelope with the same id, which the node keeps once.
 import type { Envelope, Message, Signed } from '../api/clientApi'
+import { RETRIED_STATUSES } from '../api/errors'
 
 /** Where a kept decision stands: on its way, waiting for the next try, or stopped for a reason that will not change by itself. */
 export type Phase = 'sending' | 'retrying' | 'failed'
@@ -89,9 +90,6 @@ export const backoffMs = (attempts: number): number => BACKOFF_MS[Math.min(Math.
 
 /** How a try that did not take ends: it is tried again, it stops for good, or all sending waits for the sign-in. */
 export type Failure = { kind: 'retry'; reason: string; retryAfterMs?: number } | { kind: 'stop'; reason: string; status?: number } | { kind: 'sign-in' }
-
-/** HTTP statuses that are tried again: the node or the way to it was busy, not a refusal. */
-const RETRIED_STATUSES: readonly number[] = [408, 425, 429]
 
 export function classify(failure: { status?: number; message: string; isNetwork?: boolean; isSignIn?: boolean; retryAfterSeconds?: number }): Failure {
   if (failure.isSignIn === true) return { kind: 'sign-in' }
