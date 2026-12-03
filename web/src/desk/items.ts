@@ -1,5 +1,6 @@
 import { requestKey, type Team } from '../api/teams'
 import type { PersonStatus, RequestKind, TeamRequest, TeamView } from '../api/teamview'
+import { compareNewestFirst } from '../i18n/instant'
 import { presenceOf } from '../people/state'
 import { personOf } from '../people/viewer'
 
@@ -59,7 +60,7 @@ export const blockedPeople = (item: DeskItem): PersonStatus[] =>
   })
 
 function compareItems(a: DeskItem, b: DeskItem): number {
-  return rankOf(a.group) - rankOf(b.group) || lastAtOf(b.request).localeCompare(lastAtOf(a.request))
+  return rankOf(a.group) - rankOf(b.group) || compareNewestFirst(lastAtOf(a.request), lastAtOf(b.request))
 }
 
 /** Requests from every team, grouped as the inbox lists them, the newest post first within a group. */
