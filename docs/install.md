@@ -585,7 +585,7 @@ asks the running node (over loopback, as its owner) for the org's effort over th
 
 ### Letting another node read the usage
 
-When some of your teams run on another node, your home node can read that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. Your home node gives them to you at `GET /api/funding` of its Client API (see "The owner's view: `GET /api/funding`" in [protocol.md](protocol.md)); the web client and the apps do not show them in this release. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:
+When some of your teams run on another node, your home node can read that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. Your home node gives them to you at `GET /api/funding` of its Client API (see "The owner's view: `GET /api/funding`" in [protocol.md](protocol.md)). The web client shows them in a unit's **Budget** tab, under **Subscriptions**: for each node that runs one of the unit's teams, its subscriptions, or why they could not be read, and on each card the sources the node says report the same subscription. That is the node's word, from the accounts the sources report, never something the screen checks. The apps do not show them in this release. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:
 
 ```sh
 agency funding allow --org acme --member alice

@@ -1,5 +1,5 @@
-import { budgetChart as chart, budgetFunding, teamBudget } from '../../../test/unitBudget'
-import { breakdownOf, spendOf, teamsOf, thresholdOf } from './budgetModel'
+import { budgetChart as chart, budgetFunding, sameFunding, teamBudget } from '../../../test/unitBudget'
+import { breakdownOf, sameAsOf, spendOf, teamsOf, thresholdOf } from './budgetModel'
 
 const readings = () => teamsOf(chart, 'design').map((unit, i) => ({ unit, answer: teamBudget([10, 30, 60][i]!) }))
 
@@ -31,6 +31,16 @@ describe('a unit’s budget data', () => {
     const mixed = spendOf([{ unit: units[0]!, answer: teamBudget(10) }, { unit: units[1]!, answer: teamBudget(20, false, '2026-12-07') }, { unit: units[2]! }])
     expect(mixed).toEqual({ differentWeeks: [units[0], units[1]], unread: [units[2]] })
     expect(() => spendOf(units.map(unit => ({ unit, answer: teamBudget(Number.MAX_VALUE) })))).toThrow('unit spend')
+  })
+  it('names a same subscription by this node’s label of the other node and that node’s source label, else the ids given', () => {
+    const [home, lab] = sameFunding.funding.nodes
+    const sources = (node: typeof home) => node?.state === 'read' ? node.sources : []
+    expect(sameAsOf(sameFunding, sources(home)[0]!)).toEqual([
+      { node: '調査ノード', source: '調査チームの契約' },
+      { node: 'https://far.example.test', source: 'max' },
+    ])
+    expect(sameAsOf(sameFunding, sources(lab).find(one => one.id === 'plan')!)).toEqual([{ node: 'このノード', source: '制作チームの契約' }])
+    expect(sameAsOf(budgetFunding, sources(budgetFunding.funding.nodes[0])[0]!)).toEqual([])
   })
   it('never applies a home threshold to a source with the same id on another node', () => {
     expect(thresholdOf(budgetFunding, budgetFunding.funding.nodes[0]!, 'plan')).toBe(80)

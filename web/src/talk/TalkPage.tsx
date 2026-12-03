@@ -144,7 +144,7 @@ function AgentRow({ agent }: { agent: ShownAgent }) {
         <span className="talk-name">{agent.label}</span>
         <span className="muted talk-team">{t.talk.team(agent.teamLabel)}</span>
         {agent.isAwaitingReply ? <span className="talk-awaiting">{t.talk.awaitingReply}</span> : null}
-        <span className="muted talk-last">{agent.last === undefined ? t.talk.noConversation : t.talk.last(agent.last.kind, fmt.relative(agent.last.at, t.time.justNow))}</span>
+        <span className="muted talk-last">{agent.last === undefined ? t.talk.noConversation : fmt.isTime(agent.last.at) ? t.talk.last(agent.last.kind, fmt.relative(agent.last.at, t.time.justNow)) : t.time.unknown}</span>
       </Link>
     </li>
   )

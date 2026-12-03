@@ -1,0 +1,5 @@
+#![cfg(test)]
+
+pub fn only_in_tests() -> bool {
+    true
+}

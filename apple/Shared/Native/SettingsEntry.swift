@@ -85,10 +85,7 @@ struct SettingsEntry: View {
     @ViewBuilder
     private var voiceChoices: some View {
         Section {
-            Picker(Ja.Settings.Voice.language, selection: Binding(get: { voice.language }, set: { voice.choose($0) })) {
-                ForEach(SpeechLanguage.allCases, id: \.self) { Text($0.name).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            VoiceLanguageTabs(voice: voice)
         }
         switch voice.place {
         case .onDevice:
