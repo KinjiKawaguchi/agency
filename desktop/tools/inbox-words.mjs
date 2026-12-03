@@ -21,6 +21,7 @@ const templates = {
   org_all: ['filters.orgAll', ['org', '&str']], query: ['applied.query', ['words', '&str']],
   drop_condition: ['applied.drop', ['what', '&str']],
   results: ['applied.results', ['shown', 'usize'], ['all', 'usize']],
+  summary: ['summary', ['requests', '&str'], ['waiting', '&str']],
   root_add_member: ['rootChanges.addMember', ['label', '&str'], ['member', '&str']],
   root_add_device: ['rootChanges.addDevice', ['label', '&str'], ['member', '&str']],
   root_remove_device: ['rootChanges.removeDevice', ['device', '&str'], ['member', '&str']],

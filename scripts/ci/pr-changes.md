@@ -3,9 +3,10 @@
 `pr-changes.yml` runs for every pull request and for title and label changes. It
 writes a step summary; it does not comment, change labels, or block the train.
 A reversal makes the `pr-changes` check red in the PR checks list. The job remains
-advisory: it is not a required check, and the merge daemon lists `pr-changes` in
-`ADVISORY_CHECKS`. Keep that name in sync if the job is renamed. Checkout, test
-and tool errors are tolerated; reviewers assess the findings.
+advisory: it is not a required check, and `.github/advisory-checks` lists `pr-changes`.
+Rename the job and that line together (`scripts/test/test_advisory_checks.py`
+fails on a name no workflow produces). Checkout, test and tool errors are
+tolerated; reviewers assess the findings.
 
 The checker uses Python's standard library and Git objects, without checking out
 or executing either compared tree. The workflow itself runs the checkout's

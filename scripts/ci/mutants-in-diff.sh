@@ -64,6 +64,13 @@ counts="$(jq -r '"\(.caught) caught, \(.missed) survived, \(.timeout) timed out,
 named() { jq -r --arg kind "$1" '.outcomes[] | select(.summary == $kind) | "- `" + .scenario.Mutant.name + "`"' "${outcomes}"; }
 survivors="$(named MissedMutant)"
 timeouts="$(named Timeout)"
+# What each judged mutant cost (its build and its tests, in seconds, the longest first): the number of shards is set from these (mutants-shards.sh).
+# shellcheck disable=SC2016  # the backticks are for Markdown
+costs="$(jq -r '
+  def secs: if type == "number" then . elif type == "object" then (.secs // 0) + ((.nanos // 0) / 1e9) else 0 end;
+  [.outcomes[] | select(.scenario | type == "object")
+   | {name: .scenario.Mutant.name, summary: .summary, seconds: ([.phase_results[]?.duration | secs] | add // 0)}]
+  | sort_by(-.seconds) | .[] | "| `\(.name)` | \(.summary) | \(.seconds | floor) |"' "${outcomes}")"
 
 {
   printf '%s\n\n%s of %s mutants judged (%s)' "${title}" "${judged}" "${planned}" "${counts}"
@@ -79,6 +86,9 @@ timeouts="$(named Timeout)"
   fi
   if [ -n "${timeouts}" ]; then
     printf '**Timeouts**: the tests did not end in %s seconds with the line changed.\n\n%s\n' "${MUTANTS_TEST_SECONDS:-900}" "${timeouts}"
+  fi
+  if [ -n "${costs}" ]; then
+    printf '\n**Time of each judged mutant** (its build and its tests, in seconds):\n\n| mutant | result | seconds |\n| --- | --- | --- |\n%s\n' "${costs}"
   fi
 } | say
 
