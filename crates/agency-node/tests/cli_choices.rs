@@ -298,6 +298,7 @@ fn root_sign_takes_no_answer_from_a_pipe_and_lists_the_key_it_would_sign() {
             change: Box::new(signed),
         },
         signed_version: None,
+        signing: None,
     };
     open().node.store().put_pending_root(&held).unwrap();
 
@@ -385,6 +386,7 @@ fn held_add(
             change: Box::new(signed),
         },
         signed_version: None,
+        signing: None,
     };
     let opened = agency_node::open(
         DataDir::new(dir.to_owned()),

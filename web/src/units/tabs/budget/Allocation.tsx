@@ -7,7 +7,7 @@ import { useI18n } from '../../../i18n'
 import { Gauge } from '../../../shared/Gauge'
 import { Region } from '../../../shared/Region'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
-import { allocationOf } from './allocation'
+import { allocationOf } from './allocationModel'
 import { unitBudgetsQuery } from './unitBudgets'
 
 export function Allocation(props: TabProps) {

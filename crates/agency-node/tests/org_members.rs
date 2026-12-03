@@ -82,6 +82,7 @@ fn hold_a_device_removal(alice: &Running, org: &str, id_of_change: &str) {
             change: Box::new(signed),
         },
         signed_version: None,
+        signing: None,
     };
     alice.node.store().put_pending_root(&held).unwrap();
 }
