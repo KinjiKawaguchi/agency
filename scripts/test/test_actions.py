@@ -140,7 +140,8 @@ class ActionsTest(unittest.TestCase):
     def test_the_mutation_shards_restore_the_cache_that_the_rust_checks_save(self):
         keys = {name: re.findall(r'shared-key: (\S+)', (WORKFLOWS / name).read_text()) for name in ('rust.yml', 'mutation-rust.yml')}
         self.assertEqual(keys['rust.yml'], ['rust'])
-        self.assertEqual(keys['mutation-rust.yml'], keys['rust.yml'])
+        self.assertEqual(set(keys['mutation-rust.yml']), set(keys['rust.yml']), 'the plan and the shards restore the same cache')
+        self.assertEqual(len(keys['mutation-rust.yml']), 2, 'one for the plan and one for the shards')
 
 
 if __name__ == '__main__':
