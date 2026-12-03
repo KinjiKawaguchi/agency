@@ -28,19 +28,26 @@ describe('the strip at the top of the pane', () => {
     expect(strip()).toBeEmptyDOMElement()
   })
 
-  it('says a copy, with the time, when a team shown is a replica', async () => {
+  it('says nothing, and is empty, for a team shown as a replica whose refresh worked', async () => {
     renderApp()
+    await screen.findAllByText(/Site/)
+    await refreshQueries()
+    expect(strip()).toBeEmptyDOMElement()
+  })
+
+  it('says a copy, with the time, when the refresh of a team shown as a replica failed', async () => {
+    renderApp({ siteError: 'The team’s node did not answer.' })
     await waitFor(() => expect(strip()).toHaveTextContent(/^A copy from /))
     expect(strip().querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('says it in Japanese', async () => {
-    renderApp({ locale: 'ja' })
+    renderApp({ locale: 'ja', siteError: 'The team’s node did not answer.' })
     await waitFor(() => expect(strip()).toHaveTextContent(/に読んだ写し$/))
   })
 
   it('keeps its element and class whether it says something or not', async () => {
-    renderApp()
+    renderApp({ siteError: 'The team’s node did not answer.' })
     await waitFor(() => expect(document.querySelector('.node-notice')).not.toBeNull())
     const before = strip()
     const classBefore = before.className
@@ -107,15 +114,21 @@ describe('where the strip is, and how tall', () => {
     expect(source('app/router.tsx')).toMatch(/<div className="shell-body">\s*<NodeNoticeLine \/>\s*<ShellTop \/>/)
   })
 
-  it('takes one line of a fixed height at every width, and has no border or background of its own', () => {
+  it('takes one line of a fixed height when it has words, and no height and no padding when it is empty, with no border or background of its own', () => {
     const css = source('app/shell.css')
     const rules = [...css.matchAll(/(^|\n)([^\n{}]*\.node-notice[^\n{]*)\{([^}]*)\}/g)]
-    const base = rules.find((rule) => rule[2]!.trim() === '.node-notice')
+    const rule = (selector: string) => rules.find((one) => one[2]!.trim() === selector)
+    const base = rule('.node-notice')
     expect(base, 'a rule for .node-notice').toBeDefined()
     expect(base![3]).toMatch(/\bheight:\s*24px;/)
     expect(base![3]).toMatch(/\bline-height:\s*24px;/)
     expect(base![3]).toMatch(/white-space:\s*nowrap;/)
     expect(base![3]).not.toMatch(/\b(border|background)\b/)
-    expect(rules.filter((rule) => rule[2]!.trim() === '.node-notice' && /\bheight:/.test(rule[3]!))).toHaveLength(1)
+    expect(rules.filter((one) => one[2]!.trim() === '.node-notice' && /\bheight:/.test(one[3]!))).toHaveLength(1)
+    const empty = rule('.node-notice:empty')
+    expect(empty, 'a rule for .node-notice:empty').toBeDefined()
+    expect(empty![3]).toMatch(/\bheight:\s*0;/)
+    expect(empty![3]).toMatch(/\bpadding:\s*0;/)
+    expect(empty![3]).not.toMatch(/display:\s*none/)
   })
 })

@@ -13,16 +13,17 @@ const isUnreachable = (error: Error | null): boolean => error !== null && !(erro
 const oldest = (times: readonly string[]): string => times.reduce((first, next) => (Date.parse(next) < Date.parse(first) ? next : first))
 
 /**
- * One notice for the whole app, from the teams that have been read (a team still being read, or one that failed, is not among them: it has its own say). The node that cannot be reached
- * comes first, then a copy (with the oldest time of the copies), then a team that has never been read. `error` and `failing` are the reads of `useTeams`: the first is set once the tries
- * have failed and stays until a read works, the second while a read that failed more than once is still tried again, so one failed read says nothing.
+ * One notice for the whole app, only when there is trouble, from the teams that have been read (a team still being read, or one that failed, is not among them: it has its own say). The node
+ * that cannot be reached comes first, then a copy whose refresh failed (with the oldest time of those), then a team that has never been read. A copy that is fine says nothing, however old it is.
+ * `error` and `failing` are the reads of `useTeams`: the first is set once the tries have failed and stays until a read works, the second while a read that failed more than once is still tried
+ * again, so one failed read says nothing.
  */
 export function nodeNotice({ teams, error, failing }: { teams: ReadonlyArray<{ source: SnapshotSource }>; error: Error | null; failing: Error | null }): NodeNotice | undefined {
   if (isUnreachable(error) || isUnreachable(failing)) return { kind: 'offline' }
   const replicas = teams.flatMap((team) => (team.source.kind === 'replica' ? [team.source] : []))
-  const times = replicas.flatMap((replica) => (replica.fetchedAt === undefined ? [] : [replica.fetchedAt]))
-  if (times.length > 0) return { kind: 'copy', since: oldest(times) }
-  return replicas.length > 0 ? { kind: 'unread' } : undefined
+  const failedTimes = replicas.flatMap((replica) => (replica.error === undefined || replica.fetchedAt === undefined ? [] : [replica.fetchedAt]))
+  if (failedTimes.length > 0) return { kind: 'copy', since: oldest(failedTimes) }
+  return replicas.some((replica) => replica.fetchedAt === undefined) ? { kind: 'unread' } : undefined
 }
 
 /**
