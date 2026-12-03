@@ -38,20 +38,41 @@
 (*                marked, as one step under the write lock                 *)
 (*   Hold         `hold_confirmation`: the confirmation is held for the    *)
 (*                root key's presence (`held`)                             *)
+(*   held         the confirmations held for the root key's presence, one *)
+(*                for a seat at most (`pending_root::held_claim`); `seen`  *)
+(*                is the pairing code the owner compared; `signed` is the  *)
+(*                `SigningMark` of the held change once its version is     *)
+(*                kept, which reads it as no longer waiting                *)
 (*   RunCheck, RunKeep, RunPublish, RunMark   `pending_root::sign_held`:   *)
 (*                `can_host` when the root signs, `keep_sign_in` before    *)
 (*                the version is published, `orgs::publish`, then          *)
 (*                `mark_confirmed`; `run` is the run, `members` the        *)
 (*                versions that made the seat a member                     *)
+(*   Stop         the node stops: the run in memory is lost, the files    *)
+(*                stay; a member whose run stopped is `cut`                *)
+(*   ConfirmAgain `confirm` for a seat that is a member already with the   *)
+(*                claim's key (`is_hosted_already`): it finds the claim    *)
+(*                with `redeemed_with`, the end ignored, and marks it      *)
+(*   seen, pairing  the owner's pairing code, compared with the key's in   *)
+(*                `confirm` and `hold_confirmation` (`redeemed_with_       *)
+(*                pairing`); a member is the one whose key the owner saw   *)
 (*   Reject       `claims::reject`: the record is removed, and the link    *)
 (*                stays spent (a new link is needed)                       *)
 (*   Tick         time passing, at any moment                              *)
 (*                                                                         *)
+(* What a claim that ended may do: a confirmation is checked at the        *)
+(* request, when the root signs (RunCheck) and again before the version is *)
+(* published (RunKeep, the check that decides: with it taken out RunCheck  *)
+(* alone does not stop a claim that ended in between). After the publish   *)
+(* the end is no longer looked at: the root has signed and the version is  *)
+(* out, so the claim is marked, and a stop between the publish and the     *)
+(* mark is mended by `confirm`, again with no end to look at.              *)
+(*                                                                         *)
 (* What it leaves out: the address and the sign-in (an address the claim   *)
 (* is not for is refused without spending the link), the key's checks      *)
-(* (device key, label), the pairing code (a claim that was replaced is not *)
-(* confirmed), the other nodes, a stop of the node between the publish and *)
-(* the mark (`confirm` recognises the member and marks), and the client.   *)
+(* (device key, label), the pairing code's text (a key stands for its      *)
+(* code), the other nodes, a stop at any step but the run's, and the       *)
+(* client.                                                                 *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
 
@@ -102,7 +123,7 @@ Told(l) ==
     ELSE IF st[l] = "confirmed" THEN "in"
     ELSE "nothing"
 
-IdleRun == [pc |-> "idle", l |-> 0, k |-> NoKey, keptAt |-> 0]
+IdleRun == [pc |-> "idle", l |-> 0, k |-> NoKey, seen |-> NoKey, keptAt |-> 0]
 
 Init ==
     /\ now = 0
@@ -112,7 +133,7 @@ Init ==
     /\ key = [l \in Links |-> NoKey]
     /\ redeems = [l \in Links |-> 0]
     /\ made = {}
-    /\ held = [l |-> 0, k |-> NoKey]
+    /\ held = {}
     /\ run = IdleRun
     /\ members = {}
 
@@ -140,15 +161,31 @@ Redeem(l, k) ==
     /\ UNCHANGED <<now, madeAt, made, held, run, members>>
 
 ----------------------------------------------------------------------------
-(* The owner confirms, from the terminal. *)
+(* The owner confirms, from the terminal, with the pairing code of the key it saw on the person's screen: the claim
+   that waits for the seat must hold that key (a stale list, or a claim that was replaced, is not confirmed). *)
 
-ConfirmNow(l) ==
+ConfirmNow(l, s) ==
     /\ run.pc = "idle"
     /\ IsWaiting(l)
+    /\ s = key[l]
     /\ ~KeyIsMember(key[l])
-    /\ members' = members \cup {[l |-> l, k |-> key[l], keptAt |-> now, redeemedAt |-> redeemedAt[l]]}
+    /\ members' = members \cup {[l |-> l, k |-> key[l], seen |-> s, keptAt |-> now, redeemedAt |-> redeemedAt[l],
+                                  cut |-> FALSE]}
     /\ st' = [st EXCEPT ![l] = "confirmed"]
     /\ UNCHANGED <<now, madeAt, redeemedAt, key, redeems, made, held, run>>
+
+(* The claim `confirm` finds when the seat is a member with its key already: redeemed, the end ignored, as
+   `mark_confirmed` finds it. *)
+ConfirmFinds(l) == st[l] = "redeemed"
+
+(* confirm again, for a seat that a run made a member and stopped before the mark: the claim is marked. *)
+ConfirmAgain(l, s) ==
+    /\ run.pc = "idle"
+    /\ ConfirmFinds(l)
+    /\ s = key[l]
+    /\ \E m \in members : m.l = l /\ m.k = key[l]
+    /\ st' = [st EXCEPT ![l] = "confirmed"]
+    /\ UNCHANGED <<now, madeAt, redeemedAt, key, redeems, made, held, run, members>>
 
 (* The owner refuses it: the record is removed, and the link stays spent. *)
 Reject(l) ==
@@ -160,18 +197,25 @@ Reject(l) ==
 (* The owner confirms from the client, and the root key asks for presence: the confirmation is held, and signed in
    a run of `agency root-sign`. *)
 
-Hold(l) ==
+(* A seat has one held confirmation: the same one again is the same, another replaces it. *)
+Hold(l, s) ==
     /\ IsWaiting(l)
-    /\ held' = [l |-> l, k |-> key[l]]
+    /\ s = key[l]
+    /\ held' = {h \in held : ~SameSeat(h.l, l)} \cup {[l |-> l, k |-> key[l], seen |-> s, signed |-> FALSE]}
     /\ UNCHANGED <<now, st, madeAt, redeemedAt, key, redeems, made, run, members>>
 
-(* When the root signs it, it is checked again: a claim that no longer waits with that key is dropped. *)
-RunCheck ==
+(* The held change the run has. *)
+RunsHeld == [l |-> run.l, k |-> run.k, seen |-> run.seen, signed |-> FALSE]
+
+(* When the root signs a held confirmation, it is checked again: a claim that no longer waits with that key, or whose
+   key is a member's, is dropped. The end is looked at once more in RunKeep, which is the check that decides. *)
+RunCheck(h) ==
     /\ run.pc = "idle"
-    /\ held.l # 0
-    /\ IF CanHost(held.l, held.k) /\ ~KeyIsMember(held.k)
-       THEN run' = [pc |-> "checked", l |-> held.l, k |-> held.k, keptAt |-> 0] /\ UNCHANGED held
-       ELSE held' = [l |-> 0, k |-> NoKey] /\ UNCHANGED run
+    /\ h \in held
+    /\ ~h.signed
+    /\ IF CanHost(h.l, h.k) /\ ~KeyIsMember(h.k)
+       THEN run' = [pc |-> "checked", l |-> h.l, k |-> h.k, seen |-> h.seen, keptAt |-> 0] /\ UNCHANGED held
+       ELSE held' = held \ {h} /\ UNCHANGED run
     /\ UNCHANGED <<now, st, madeAt, redeemedAt, key, redeems, made, members>>
 
 (* Once more before the version is published: the person's address becomes the member's sign-in. *)
@@ -182,22 +226,32 @@ RunKeep ==
        ELSE run' = IdleRun
     /\ UNCHANGED <<now, st, madeAt, redeemedAt, key, redeems, made, held, members>>
 
-(* orgs::publish: the seat is a member. *)
+(* orgs::publish: the seat is a member, and the held change reads as signed (its `SigningMark`). *)
 RunPublish ==
     /\ run.pc = "kept"
-    /\ members' = members \cup {[l |-> run.l, k |-> run.k, keptAt |-> run.keptAt, redeemedAt |-> redeemedAt[run.l]]}
+    /\ members' = members \cup {[l |-> run.l, k |-> run.k, seen |-> run.seen, keptAt |-> run.keptAt,
+                                  redeemedAt |-> redeemedAt[run.l], cut |-> FALSE]}
     /\ run' = [run EXCEPT !.pc = "published"]
-    /\ UNCHANGED <<now, st, madeAt, redeemedAt, key, redeems, made, held>>
+    /\ held' = IF RunsHeld \in held THEN (held \ {RunsHeld}) \cup {[RunsHeld EXCEPT !.signed = TRUE]} ELSE held
+    /\ UNCHANGED <<now, st, madeAt, redeemedAt, key, redeems, made>>
 
 (* The claim is marked confirmed. It has no end to look at: the root has signed and the version is out. A claim that
    is no longer there to mark ends the run with an error. *)
 RunMark ==
     /\ run.pc = "published"
     /\ IF MarkFinds(run.l, run.k)
-       THEN st' = [st EXCEPT ![run.l] = "confirmed"] /\ held' = [l |-> 0, k |-> NoKey]
+       THEN st' = [st EXCEPT ![run.l] = "confirmed"] /\ held' = held \ {[RunsHeld EXCEPT !.signed = TRUE]}
        ELSE UNCHANGED <<st, held>>
     /\ run' = IdleRun
     /\ UNCHANGED <<now, madeAt, redeemedAt, key, redeems, made, members>>
+
+(* The node stops: the run in memory is lost, the files stay. A member the run had made is not marked. *)
+Stop ==
+    /\ run.pc # "idle"
+    /\ run' = IdleRun
+    /\ members' = {IF run.pc = "published" /\ m.l = run.l /\ m.k = run.k THEN [m EXCEPT !.cut = TRUE] ELSE m :
+                    m \in members}
+    /\ UNCHANGED <<now, st, madeAt, redeemedAt, key, redeems, made, held>>
 
 ----------------------------------------------------------------------------
 (* Time passes, at any moment. *)
@@ -207,9 +261,11 @@ Tick ==
     /\ UNCHANGED <<st, madeAt, redeemedAt, key, redeems, made, held, run, members>>
 
 Next ==
-    \/ \E l \in Links : SeatInvite(l) \/ ConfirmNow(l) \/ Reject(l) \/ Hold(l)
+    \/ \E l \in Links : SeatInvite(l) \/ Reject(l)
+    \/ \E l \in Links, s \in Keys : ConfirmNow(l, s) \/ ConfirmAgain(l, s) \/ Hold(l, s)
     \/ \E l \in Links, k \in Keys : Redeem(l, k)
-    \/ RunCheck \/ RunKeep \/ RunPublish \/ RunMark
+    \/ \E h \in held : RunCheck(h)
+    \/ RunKeep \/ RunPublish \/ RunMark \/ Stop
     \/ Tick
 
 Spec == Init /\ [][Next]_vars
@@ -224,6 +280,8 @@ TypeOK ==
          /\ key[l] \in Keys \cup {NoKey}
          /\ redeems[l] \in 0..1
     /\ run.pc \in {"idle", "checked", "kept", "published"}
+    /\ \A h \in held : h.l \in Links /\ h.k \in Keys /\ h.seen \in Keys /\ h.signed \in BOOLEAN
+    /\ \A m \in members : m.l \in Links /\ m.k \in Keys /\ m.seen \in Keys /\ m.cut \in BOOLEAN
 
 (* One waiting claim for a seat: a new link takes the place of the older record. *)
 OneWaitingClaimPerSeat ==
@@ -231,6 +289,14 @@ OneWaitingClaimPerSeat ==
 
 (* A link is redeemed once: its code is spent, and a rejected claim does not open it again. *)
 LinkRedeemedOnce == \A l \in Links : redeems[l] <= 1
+
+(* A link that was not redeemed within its seven days is never redeemed: a claim, waiting or not, was redeemed
+   before its link expired. *)
+RedeemedWithinLinkLife ==
+    \A l \in Links : st[l] \in {"redeemed", "confirmed"} => redeemedAt[l] < madeAt[l] + Days
+
+(* A seat has one held confirmation at most: `held_claim` finds the one for a seat, and a new one replaces it. *)
+OneHeldPerSeat == \A h, o \in held : h # o => ~SameSeat(h.l, o.l)
 
 (* A key is redeemed by one waiting claim at a time: a claim that ended holds none, so another may take the key. *)
 NoTwoWaitingClaimsHoldOneKey ==
@@ -240,14 +306,24 @@ NoTwoWaitingClaimsHoldOneKey ==
    still holds is not confirmed. *)
 NoTwoMembersHoldOneKey == \A m, n \in members : m # n => m.k # n.k
 
+(* The owner confirms the key it compared: the member's device is the key whose pairing code the owner read off the
+   person's screen, not another that the claim came to hold. *)
+ConfirmedWhatTheOwnerSaw == \A m \in members : m.seen = m.k
+
 (* A claim makes the seat a member only if it still waited when it was last looked at, before the version was
-   published: one that had ended signs nothing. *)
+   published: one that had ended signs nothing. The version may be published after the end. *)
 NothingSignedAfterTheEnd == \A m \in members : m.keptAt < m.redeemedAt + Days
 
-(* A member that a claim made is marked confirmed when the run is over, also when the end fell between the
-   publish and the mark (the claim is gone only when a new link took its place). *)
+(* A member that a run made is marked confirmed when the run is over, also when the end fell between the publish
+   and the mark (the claim is gone only when a new link took its place). A run that stopped is mended below. *)
 MemberIsMarked ==
-    run.pc = "idle" => \A m \in members : st[m.l] \in {"confirmed", "none"}
+    run.pc = "idle" => \A m \in members : ~m.cut => st[m.l] \in {"confirmed", "none"}
+
+(* A member whose run stopped before the mark can still be marked: `confirm` again finds the claim, ended or not. *)
+Recoverable ==
+    run.pc = "idle" =>
+        \A m \in members :
+            st[m.l] = "redeemed" => (ConfirmFinds(m.l) /\ \E o \in members : o.l = m.l /\ o.k = key[m.l])
 
 (* What the owner's list and the person's `GET /api/claim` show of a claim is a claim that still lasts. *)
 OnlyAClaimThatLastsIsShown ==
