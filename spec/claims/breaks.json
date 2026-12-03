@@ -158,5 +158,15 @@
         "ConfirmFinds(l) == IsWaiting(l)"
       ]
     ]
+  },
+  {
+    "invariant": "Recoverable",
+    "break": "`confirm` again looks at the end in its own guard (the claim is found, and then refused for its end)",
+    "edits": [
+      [
+        "    /\\ ConfirmFinds(l)\n    /\\ s = key[l]\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n",
+        "    /\\ ConfirmFinds(l)\n    /\\ ~Ended(l)\n    /\\ s = key[l]\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n"
+      ]
+    ]
   }
 ]

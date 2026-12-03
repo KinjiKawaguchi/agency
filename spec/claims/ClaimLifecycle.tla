@@ -268,7 +268,13 @@ Next ==
     \/ RunKeep \/ RunPublish \/ RunMark \/ Stop
     \/ Tick
 
-Spec == Init /\ [][Next]_vars
+(* What is fair: a run that has begun goes on, and `confirm` again is made when it can be: the node does not stop
+   for ever each time between two of them (strong fairness, as it is enabled between runs only). *)
+Fairness ==
+    /\ WF_vars(RunKeep \/ RunPublish \/ RunMark)
+    /\ SF_vars(\E l \in Links, s \in Keys : ConfirmAgain(l, s))
+
+Spec == Init /\ [][Next]_vars /\ Fairness
 
 ----------------------------------------------------------------------------
 (* The properties. *)
@@ -319,11 +325,18 @@ NothingSignedAfterTheEnd == \A m \in members : m.keptAt < m.redeemedAt + Days
 MemberIsMarked ==
     run.pc = "idle" => \A m \in members : ~m.cut => st[m.l] \in {"confirmed", "none"}
 
-(* A member whose run stopped before the mark can still be marked: `confirm` again finds the claim, ended or not. *)
+(* A member whose claim is not marked, with no run going, can be marked now: `confirm` again, with the pairing code of
+   the claim's key, finds the claim, ended or not, and marks it. *)
 Recoverable ==
     run.pc = "idle" =>
         \A m \in members :
-            st[m.l] = "redeemed" => (ConfirmFinds(m.l) /\ \E o \in members : o.l = m.l /\ o.k = key[m.l])
+            st[m.l] = "redeemed" => ENABLED (\E s \in Keys : ConfirmAgain(m.l, s))
+
+(* A member whose run stopped is marked in the end, if the owner or the node keeps asking (`confirm` is the owner's
+   `agency claim-confirm`, and the node's own loop): the claim is marked, or it is gone for a new link or a rejection. *)
+CutMemberIsMarkedInTheEnd ==
+    \A l \in Links :
+        (\E m \in members : m.l = l /\ m.cut /\ st[l] = "redeemed") ~> st[l] # "redeemed"
 
 (* What the owner's list and the person's `GET /api/claim` show of a claim is a claim that still lasts. *)
 OnlyAClaimThatLastsIsShown ==
