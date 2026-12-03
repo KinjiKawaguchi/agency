@@ -546,11 +546,7 @@ fn check_people(
             .filter(|one| !now.devices.iter().any(|kept| kept.id == one.id))
             .count();
     }
-    for now in after
-        .people
-        .iter()
-        .filter(|one| !is_owner(after, one) && is_in(&places_after, one))
-    {
+    for now in after.people.iter().filter(|one| is_in(&places_after, one)) {
         if !before.people.iter().any(|one| one.id == now.id) {
             verdict.arming.push(Arming::PersonAdded(now.id.clone()));
         }

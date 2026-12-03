@@ -1092,3 +1092,119 @@ fn a_unit_the_key_adds_names_the_key_s_agent_as_who_added_it() {
     );
     assert_eq!(added_by(None), Outcome::Refused, "in nobody's name");
 }
+
+#[test]
+fn the_units_in_a_reach_are_units_below_the_delegated_one() {
+    let reach_of = |units: Vec<&'static str>| {
+        move |b: &mut OrgDefinition| {
+            b.root.agent_delegations[0] = scout_delegation().with_reach(
+                units.iter().map(|one| id(one)).collect(),
+                vec![id("scout"), id("watch")],
+                vec![id("vendor")],
+            );
+        }
+    };
+    assert!(
+        refused_root_version(reach_of(vec!["night", "dev"])).contains("subtree"),
+        "a unit outside it"
+    );
+    assert!(
+        refused_root_version(reach_of(vec!["night", "ops"])).contains("subtree"),
+        "the unit itself"
+    );
+    assert!(
+        refused_root_version(reach_of(vec!["night", "ghost"])).contains("subtree"),
+        "a unit that is not there"
+    );
+    assert!(
+        refused_root_version(reach_of(vec!["night", "night"])).contains("subtree"),
+        "twice"
+    );
+}
+
+#[test]
+fn the_holder_of_a_delegation_is_an_agent_in_its_unit() {
+    use agency_proto::agent_unit_keys::AgentDelegation;
+    let held_by = |holder: &'static str| {
+        move |b: &mut OrgDefinition| {
+            let key = AccountKey::from_seed([0x80; 32]).public();
+            b.root.agent_delegations =
+                vec![AgentDelegation::new(id("ops"), id(holder), key, UNTIL)
+                    .with_reach(vec![], vec![id("scout"), id(holder)], vec![])
+                    .with_limits(1, 1, 0, 0)];
+        }
+    };
+    assert!(
+        refused_root_version(held_by("lead")).contains("not in it"),
+        "an agent of another unit"
+    );
+    assert!(
+        refused_root_version(held_by("ghost")).contains("not in it"),
+        "no agent at all"
+    );
+}
+
+#[test]
+fn what_another_delegations_holder_added_is_not_in_this_reach() {
+    use agency_proto::agent_unit_keys::AgentDelegation;
+    let mut before = OrgDefinition::successor_of(&base(), AT.into());
+    let elsewhere = AgentDelegation::new(
+        id("dev"),
+        id("lead"),
+        AccountKey::from_seed([0x81; 32]).public(),
+        UNTIL,
+    )
+    .with_reach(vec![], vec![id("lead")], vec![])
+    .with_limits(1, 1, 0, 0);
+    before.root.agent_delegations.push(elsewhere);
+    before.externals.push(External {
+        id: id("lex"),
+        label: "Lex".into(),
+        ask_about: vec![],
+        relays: vec![id("bob")],
+        added_by: Some(id("lead")),
+    });
+    let mut after = before.clone();
+    after
+        .externals
+        .iter_mut()
+        .find(|one| one.id == id("lex"))
+        .unwrap()
+        .label = "Lex Ltd".into();
+    let answer = check_agent_change(&before, &after, &scout_delegation());
+    assert!(
+        answer.is_err(),
+        "scout changed what lead's key added: {answer:?}"
+    );
+}
+
+#[test]
+fn a_device_under_the_same_id_with_another_key_is_a_new_device() {
+    use agency_proto::org::Device;
+    use agency_proto::Timestamp;
+    let device = |seed: u8| {
+        Device::new(
+            id("laptop"),
+            "Laptop".into(),
+            AccountKey::from_seed([seed; 32]).public(),
+            Timestamp::parse("2026-12-03T12:00:00Z").unwrap(),
+        )
+    };
+    let with_device = |seed: u8| {
+        let mut body = OrgDefinition::successor_of(&base(), AT.into());
+        person_mut(&mut body, "erin").devices = vec![device(seed)];
+        body
+    };
+    let (before, same, swapped) = (with_device(0x90), with_device(0x90), with_device(0x91));
+    let delegation = scout_delegation();
+    assert!(check_agent_change(&before, &same, &delegation)
+        .unwrap()
+        .arming
+        .is_empty());
+    assert_eq!(
+        check_agent_change(&before, &swapped, &delegation)
+            .unwrap()
+            .arming,
+        vec![Arming::DeviceAdded(id("erin"))]
+    );
+}
