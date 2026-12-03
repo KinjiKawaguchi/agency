@@ -3,7 +3,7 @@ name: mutation-rust
 # Mutation testing of the Rust lines a pull request changes (agency#1736): cargo-mutants puts each of those lines wrong, one at a time, and the
 # tests must fail; the summary of each run names the mutants they let through. A survivor, a timeout, or a run that stopped at its limit with
 # mutants left makes the check red (MUTANTS_BLOCKING), so that the red check is the answer "not constrained" for whoever reads it (the machine that
-# sets merge-ready, #1746). No check here is required and the merge daemon lists it as advisory, so a red one does not stop a merge by itself. scripts/ci/mutants-in-diff.sh says how a run is set.
+# sets merge-ready, #1746). No check here is required and the merge daemon lists it as advisory, so a red one does not stop a merge by itself. scripts/ci/mutants-in-diff.sh says how a run is set, and scripts/ci/mutants-shards.sh how many shards a change has.
 #
 # This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
@@ -14,6 +14,7 @@ on:
       - Cargo.lock
       - .cargo/**
       - scripts/ci/mutants-in-diff.sh
+      - scripts/ci/mutants-shards.sh
       - .github/workflows/mutation-rust.yml
       - '.github/actions/**'
   workflow_call:
@@ -26,17 +27,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # How many shards the change needs: a mutant takes 5 to 19 minutes (the workspace is built and tested again for each) and a shard stops at 20, so
+  # the shards are as many as the mutants need at two to a shard, up to twelve (scripts/ci/mutants-shards.sh; the run summary of each shard says what
+  # each mutant cost, and these numbers are set from it). The name is the one the merge daemon lists as advisory.
+  plan:
+    name: mutation-rust / plan
+    # The daemon's train drafts run the required checks and nothing else: each would start shards next to them.
+    if: ${{ !startsWith(github.head_ref, 'train/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.shards.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          save-cache: never
+          shared-key: rust
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: Count the mutants and set the shards
+        id: shards
+        env:
+          MUTANTS_PER_SHARD: 2
+          MUTANTS_MAX_SHARDS: 12
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -o pipefail
+          scripts/ci/mutants-shards.sh "origin/${BASE_REF}" | tee -a "$GITHUB_OUTPUT"
+
   mutation-rust:
-    # The daemon's train drafts run the required checks and nothing else: each would start eight shards next to them.
+    needs: plan
     if: ${{ !startsWith(github.head_ref, 'train/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      # A large change is split in eight, so that no run takes longer than the required checks do: a mutant takes about nine minutes here (the
-      # workspace is built and tested again for each), so a share of two fits the 20 minutes; MUTANTS_SHARD is k/n with k from 0.
+      # One share for each shard the plan set: MUTANTS_SHARD is k/n with k from 0.
       matrix:
-        shard: ['0/8', '1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8']
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
