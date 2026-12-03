@@ -1,7 +1,9 @@
 """Every test of scripts/test runs in CI through one discovery step (agency#1893).
 
-A test file that discovery does not find, because of its name or its folder, is a test nobody runs and CI stays green; and a step that runs
-only some of the files lets a new one be forgotten. This file fails for the first, and pins the one step that makes the second impossible.
+A test that discovery does not load is a test nobody runs and CI stays green: a file whose name or folder discovery does not match, a class
+that is no test case, a test class inside another class, a function at module level. Each test written as `test_*` (async ones too) is
+compared, as (module, class, name), with the tests discovery loads. A step that runs only some of the files lets a new one be forgotten, so
+the one step that runs them all is pinned too.
 """
 
 from __future__ import annotations
@@ -20,21 +22,41 @@ DISCOVERY = 'python3 -I -B -m unittest discover -s scripts/test'
 CLEAN_TREE_CHECK = 'Check that the tests left the tree as it was'
 
 
-def holds_tests(path: Path) -> bool:
-    """Whether the file defines a function or a method named like a test."""
-    return any(isinstance(node, ast.FunctionDef) and node.name.startswith('test_') for node in ast.walk(ast.parse(path.read_text())))
+# A test as written or as loaded: the module, the class it belongs to (None at module level, where discovery loads nothing) and its name.
+Test = tuple[str, 'str | None', str]
 
 
-def loaded_modules(directory: Path) -> set[str]:
-    """The modules that `unittest discover -s <directory>` takes tests from, with its default pattern."""
-    found: set[str] = set()
+def module_name(directory: Path, path: Path) -> str:
+    return path.relative_to(directory).with_suffix('').as_posix().replace('/', '.')
+
+
+def written_tests(directory: Path, path: Path) -> set[Test]:
+    """Every function or method named `test_*` of the file, async ones included, with the class it is written in."""
+    module, tests = module_name(directory, path), set()
+
+    def visit(body: list[ast.stmt], owner: str | None) -> None:
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith('test_'):
+                tests.add((module, owner, node.name))
+            elif isinstance(node, ast.ClassDef):
+                visit(node.body, f'{owner}.{node.name}' if owner else node.name)
+
+    visit(ast.parse(path.read_text()).body, None)
+    return tests
+
+
+def loaded_tests(directory: Path) -> set[Test]:
+    """The tests `unittest discover -s <directory>` loads, with its default pattern: each one under the class it is loaded for and under
+    every class that class inherits it from (a test written in a mixin runs through the test cases that use it)."""
+    found: set[Test] = set()
 
     def walk(suite: unittest.TestSuite) -> None:
         for item in suite:
             if isinstance(item, unittest.TestSuite):
                 walk(item)
-            else:
-                found.add(type(item).__module__)
+                continue
+            method = getattr(item, '_testMethodName', None)
+            found.update((owner.__module__, owner.__qualname__, method) for owner in type(item).__mro__)
 
     # Discovery imports the files and puts the directory on the path; both are undone, so that a directory of this file's own tests that
     # holds a `test_found.py` does not collide with the next one's.
@@ -48,14 +70,20 @@ def loaded_modules(directory: Path) -> set[str]:
     return found
 
 
-def missed(directory: Path) -> list[str]:
-    """The Python files under the directory that hold tests and that discovery does not take them from, as paths below it."""
-    loaded = loaded_modules(directory)
+def missed_tests(directory: Path) -> list[str]:
+    """The tests written under the directory that discovery does not load, as `path::Class.test_name` (no class: `path::test_name`)."""
+    loaded = loaded_tests(directory)
     return sorted(
-        str(path.relative_to(directory))
+        f"{path.relative_to(directory)}::{owner + '.' if owner else ''}{name}"
         for path in directory.rglob('*.py')
-        if holds_tests(path) and path.relative_to(directory).with_suffix('').as_posix().replace('/', '.') not in loaded
+        for module, owner, name in written_tests(directory, path)
+        if (module, owner, name) not in loaded
     )
+
+
+def missed(directory: Path) -> list[str]:
+    """The files under the directory that hold a test discovery does not load, as paths below it."""
+    return sorted({entry.split('::')[0] for entry in missed_tests(directory)})
 
 
 def write(directory: Path, name: str, text: str) -> None:
@@ -89,6 +117,50 @@ class DiscoveryMissesNothingTest(unittest.TestCase):
             directory = Path(folder)
             write(directory, 'checks.py', 'def test_x():\n    assert True\n')
             self.assertEqual(missed(directory), ['checks.py'])
+
+    def test_an_async_test_in_a_misnamed_file_is_missed(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            write(directory, 'checks.py', 'import unittest\n\nclass A(unittest.IsolatedAsyncioTestCase):\n    async def test_a(self):\n        pass\n')
+            self.assertEqual(missed_tests(directory), ['checks.py::A.test_a'])
+
+    def test_a_class_that_is_no_test_case_is_missed_though_another_class_of_its_module_runs(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            write(directory, 'test_found.py', CASE + '\n\nclass B:\n    def test_b(self):\n        assert False\n')
+            self.assertEqual(missed_tests(directory), ['test_found.py::B.test_b'])
+
+    def test_a_test_class_inside_another_class_is_missed(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            write(directory, 'test_found.py', CASE + '\n\nclass Outer:\n    class Inner(unittest.TestCase):\n        def test_c(self):\n            pass\n')
+            self.assertEqual(missed_tests(directory), ['test_found.py::Outer.Inner.test_c'])
+
+    def test_a_function_at_module_level_is_missed_because_discovery_loads_none(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            write(directory, 'test_found.py', CASE + '\n\ndef test_loose():\n    assert False\n')
+            self.assertEqual(missed_tests(directory), ['test_found.py::test_loose'])
+
+    def test_a_test_written_in_a_mixin_is_not_missed_when_a_test_case_runs_it(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            write(directory, 'test_found.py', 'import unittest\n\nclass Shared:\n    def test_shared(self):\n        pass\n\n'
+                                              'class Uses(Shared, unittest.TestCase):\n    pass\n')
+            self.assertEqual(missed_tests(directory), [])
+
+    def test_a_test_written_in_a_mixin_inside_a_class_is_not_missed_when_a_test_case_runs_it(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            write(directory, 'test_found.py', 'import unittest\n\nclass Holder:\n    class Shared:\n        def test_shared(self):\n            pass\n\n'
+                                              'class Uses(Holder.Shared, unittest.TestCase):\n    pass\n')
+            self.assertEqual(missed_tests(directory), [])
+
+    def test_a_mixin_that_no_test_case_uses_is_missed(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            write(directory, 'test_found.py', CASE + '\n\nclass Shared:\n    def test_shared(self):\n        pass\n')
+            self.assertEqual(missed_tests(directory), ['test_found.py::Shared.test_shared'])
 
     def test_a_file_in_a_package_discovery_enters_is_not_missed(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
