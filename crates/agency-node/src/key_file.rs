@@ -271,3 +271,35 @@ mod tests {
         }
     }
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod red_acl {
+    /// macOS: a 0600 key of the user's own, in a 0700 directory of theirs, with an "everyone allow read" ACL set by
+    /// chmod +a, is refused by read_private (the mode alone would pass it).
+    #[test]
+    fn a_real_acl_on_macos_is_refused() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+        let key = dir.path().join("acme-web-lead.key");
+        std::fs::write(&key, "not-a-real-key\n").unwrap();
+        std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(
+            super::read_private(&key).is_ok(),
+            "control: read without an ACL"
+        );
+        let set = std::process::Command::new("/bin/chmod")
+            .args(["+a", "everyone allow read"])
+            .arg(&key)
+            .status()
+            .unwrap();
+        assert!(set.success());
+        assert_eq!(
+            std::fs::metadata(&key).unwrap().permissions().mode() & 0o777,
+            0o600,
+            "the mode is unchanged"
+        );
+        let said = format!("{:#}", super::read_private(&key).unwrap_err());
+        assert!(said.contains("extended ACL"), "{said}");
+    }
+}
