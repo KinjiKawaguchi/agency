@@ -28,10 +28,8 @@ class ReadableTimeCriteriaTest {
     private val valid = "2026-12-01T12:00:00Z"
     private val reason = "First line\nSecond line"
 
-    @Ignore("#1959")
     @Test fun unreadableTimeUsesEnglishWordsWithoutRawSemantics() = unknownTime("Time not known")
 
-    @Ignore("#1959")
     @Test @Config(qualifiers = "ja-w390dp-h844dp")
     fun unreadableTimeUsesJapaneseWordsWithoutRawSemantics() = unknownTime("時刻は分かりません")
 
@@ -51,7 +49,6 @@ class ReadableTimeCriteriaTest {
         absentFromSemantics(valid)
     }
 
-    @Ignore("#1959")
     @Test fun staleCopyFormatsTheFetchedTimeAndKeepsTheReasonOnOneLine() {
         val words = InboxWords.forLanguage("en")
         compose.setContent { InboxTheme {
@@ -63,10 +60,8 @@ class ReadableTimeCriteriaTest {
         absentFromSemantics(reason)
     }
 
-    @Ignore("#1959")
     @Test fun staleCopyCannotRevealAnUnreadableTime() = unknownSource("en", "Time not known")
 
-    @Ignore("#1959")
     @Test @Config(qualifiers = "ja-w390dp-h844dp")
     fun staleCopyUsesJapaneseUnknownTime() = unknownSource("ja", "時刻は分かりません")
 
@@ -84,7 +79,6 @@ class ReadableTimeCriteriaTest {
         }
     }
 
-    @Ignore("#1959")
     @Test fun neverReadKeepsTheReasonOnOneLine() {
         val words = InboxWords.forLanguage("en")
         compose.setContent { InboxTheme { InboxSourceNotice(source(null, reason), "App", words, {}) } }
@@ -92,7 +86,6 @@ class ReadableTimeCriteriaTest {
         absentFromSemantics(reason)
     }
 
-    @Ignore("#1959")
     @Test fun refusedDecisionDisplaysOneLineWithoutChangingTheKeptReason() {
         val item = fixtureItem()
         val draft = ItemDraft(item.key, "go", "")
@@ -109,7 +102,6 @@ class ReadableTimeCriteriaTest {
             .assertDoesNotExist()
     }
 
-    @Ignore("#1959")
     @Test fun retryableDecisionDisplaysOneLineWithoutChangingTheKeptReasonOrRetry() {
         val item = fixtureItem()
         val draft = ItemDraft(item.key, "go", "")

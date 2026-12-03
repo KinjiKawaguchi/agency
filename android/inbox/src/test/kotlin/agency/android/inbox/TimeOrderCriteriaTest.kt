@@ -5,7 +5,6 @@ import org.junit.Ignore
 import org.junit.Test
 
 class TimeOrderCriteriaTest {
-    @Ignore("#1959")
     @Test fun unreadableTimesSortAfterKnownTimesWithoutChangingTheInput() {
         val entry = fixtureInbox().entries().first { it.request != null }
         val invalid = listOf("", "x", "9999999999999999", "2026-13-45T25:00:00Z")

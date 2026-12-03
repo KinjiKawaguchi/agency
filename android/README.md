@@ -264,7 +264,11 @@ stop submission without exposing exception details.
 Only ordinary retryable rows offer Send again. Sign-in rows explain the wait. Refusals show the node's reader-facing
 reason, passed through `DecisionReason.fromNode` (500 code points, display-safe,
 with the status retained); do not pass response bodies or diagnostic exceptions.
-Unknown reasons remain the node's words, as on the web. The host must supply
+Source notices, refusals and retryable reasons use single-line labels at the display
+boundary; the kept reason and retry eligibility are unchanged. Unknown reasons remain
+the node's words, as on the web. Readable inbox times use the reader's locale;
+unreadable times use the web's `time.unknown` words and sort after readable times
+within each time ordering. Replica fetch times use the same formatter. The host must supply
 the suspend `onDiscard(command)` when it retains envelopes: before returning, remove that
 command's retained envelope and cancel any host-level retries, including retries
 waiting for sign-in. Serialize this with the host's sender so discarded commands

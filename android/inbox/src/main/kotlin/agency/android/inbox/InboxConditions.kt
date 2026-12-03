@@ -21,7 +21,7 @@ data class InboxSection(val kind: InboxGroup, val count: Int, val folded: Boolea
 
 fun sections(entries: List<InboxEntry>, conditions: InboxConditions, folded: Set<InboxGroup>): List<InboxSection> {
     val order = if (conditions.order == InboxOrder.WAITING) compareByDescending<InboxEntry> { it.waiting }
-        .thenByDescending { it.lastAt } else compareByDescending { it.lastAt }
+        .thenByDescending { inboxInstant(it.lastAt) } else compareByDescending { inboxInstant(it.lastAt) }
     val visible = entries.filter(conditions::matches).sortedWith(order)
     return InboxGroup.entries.mapNotNull { kind ->
         val rows = visible.filter { it.kind == kind }

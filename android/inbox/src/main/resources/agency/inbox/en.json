@@ -2,6 +2,7 @@
   "root.addMember": "Add member {label} ({member})",
   "root.addDevice": "Add device {label} for {member}",
   "root.removeDevice": "Remove device {device} of {member}",
+  "time.unknown": "Time not known",
   "explanation.mockBy": "{author}’s mock",
   "decided.refusedNoReason": "The team’s node refused the decision.",
   "decided.expired": "This decision was signed more than seven days ago. Discard it and decide again.",

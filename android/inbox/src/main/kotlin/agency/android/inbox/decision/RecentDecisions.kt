@@ -53,7 +53,7 @@ private fun DecisionProblemRow(entry: RecentDecision, title: String, words: Inbo
     Text(words.text("decided.failed"), color = MaterialTheme.colorScheme.error)
     val result = entry.result
     val detail = when (result) {
-        is DecisionResult.Refused -> result.reason.text?.let { words.text("decided.refused", "reason" to it) }
+        is DecisionResult.Refused -> result.reason.text?.let { words.text("decided.refused", "reason" to shownLabel(it)) }
             ?: words.text("decided.refusedNoReason")
         DecisionResult.Expired -> words.text("decided.expired")
         is DecisionResult.Unexpected -> words.text("decided.unexpected")
@@ -62,7 +62,7 @@ private fun DecisionProblemRow(entry: RecentDecision, title: String, words: Inbo
         else -> words.text("decided.failedNote")
     }
     Text(detail, style = MaterialTheme.typography.bodySmall)
-    if (result is DecisionResult.Retryable) result.reason?.text?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    if (result is DecisionResult.Retryable) result.reason?.text?.let { Text(shownLabel(it), style = MaterialTheme.typography.bodySmall) }
     if (result !is DecisionResult.Retryable || result.kind == RetryKind.SIGN_IN) {
         Text(words.text("decided.discardNote"), style = MaterialTheme.typography.bodySmall)
     }
