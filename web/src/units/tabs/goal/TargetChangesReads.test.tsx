@@ -167,3 +167,29 @@ describe('a unit the chart does not list', () => {
     expect(screen.queryByRole('button', { name: /^(Set a target|Edit)$/ })).toBeNull()
   })
 })
+
+describe('a change asked for while another one of the unit already waits', () => {
+  const held = [{ id: 'a', org: 'acme', kind: 'setTarget', member: 'alice', unit: 'product', kpi: 'activation', value: '45', by: '2027-03-31', what: 'x', receivedAt: '2026-11-24T11:00:00Z' }] as const
+
+  it('says the new one waits too, and stops its Edit, while the identity has not been read again', async () => {
+    let release: () => void = () => undefined
+    const meAfterWrite = new Promise<void>((resolve) => { release = resolve })
+    open({ held, meAfterWrite }, 'product')
+    await waitFor(async () => expect((await card('Activation')).getByRole('button', { name: 'Edit' })).toBeDisabled())
+    await ask('Monthly revenue', '6000000')
+    await waitFor(() => expect(waitingLines()).toHaveLength(2))
+    expect((await card('Monthly revenue')).getByRole('button', { name: 'Edit' })).toBeDisabled()
+    release()
+    await quiet()
+    expect(waitingLines()).toHaveLength(2)
+  })
+
+  it('keeps saying it when the identity cannot be read after the change', async () => {
+    open({ held, meAfterWrite: 500 }, 'product')
+    await waitFor(async () => expect((await card('Activation')).getByRole('button', { name: 'Edit' })).toBeDisabled())
+    await ask('Monthly revenue', '6000000')
+    await quiet()
+    expect(waitingLines()).toHaveLength(2)
+    expect((await card('Monthly revenue')).getByRole('button', { name: 'Edit' })).toBeDisabled()
+  })
+})

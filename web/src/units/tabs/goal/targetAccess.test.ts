@@ -74,9 +74,13 @@ describe('what waits', () => {
   const fromNode: HeldTarget = { id: 'n', kind: 'clearTarget', kpi: 'a' }
   const receipt: HeldTarget = { id: 'received', kind: 'setTarget', kpi: 'b', value: '2', by: '2027-02-01' }
 
-  it('is what the node says, whether or not it was just asked for something', () => {
+  it('is what the node says when nothing was just asked for, or when the node already lists a change of the KPI that was asked', () => {
     expect(heldNow([fromNode], undefined)).toEqual([fromNode])
-    expect(heldNow([fromNode], receipt)).toEqual([fromNode])
+    expect(heldNow([fromNode], { ...receipt, kpi: fromNode.kpi })).toEqual([fromNode])
+  })
+
+  it('is what the node says and the change just asked for, when the node lists others but not that one yet', () => {
+    expect(heldNow([fromNode], receipt)).toEqual([fromNode, receipt])
   })
 
   it('is the change the node was just asked for while the node says nothing yet', () => {

@@ -22,8 +22,9 @@ export const isOwnerOfRoot = (me: Me, org: string): boolean => me.guest === unde
 export const choicesOf = (kpis: readonly Kpi[], own: readonly Target[] | undefined, held: readonly HeldTarget[]): Kpi[] =>
   kpis.filter((kpi) => own?.some((target) => target.kpi === kpi.id) !== true && !held.some((one) => one.kpi === kpi.id))
 
-/** What waits: what the node says, and when it says nothing yet, the change it was just asked for. */
-export const heldNow = (fromNode: readonly HeldTarget[], receipt: HeldTarget | undefined): readonly HeldTarget[] => (fromNode.length > 0 || receipt === undefined ? fromNode : [receipt])
+/** What waits: what the node says, and the change just asked for until the node lists a change of that KPI itself, which it does once it has been read again. */
+export const heldNow = (fromNode: readonly HeldTarget[], receipt: HeldTarget | undefined): readonly HeldTarget[] =>
+  receipt === undefined || fromNode.some((one) => one.kpi === receipt.kpi) ? fromNode : [...fromNode, receipt]
 
 /** The chart is read once when a change stops waiting (signed, rejected or lapsed), and at no other time. */
 export const shouldReadChart = (wasWaiting: boolean, isWaiting: boolean): boolean => wasWaiting && !isWaiting
