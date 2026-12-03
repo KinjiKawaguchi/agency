@@ -14,6 +14,12 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Check the install input
+      if: inputs.install != 'npm-ci' && inputs.install != 'auto' && inputs.install != 'none'
+      shell: bash
+      run: |
+        echo "setup-web: install must be npm-ci, auto or none" >&2
+        exit 1
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: ${{ inputs.node-version }}

@@ -20,6 +20,7 @@ on:
       - 'web/src/i18n/ja/shell.ts'
       - 'web/src/i18n/en/desk.ts'
       - 'web/src/i18n/ja/desk.ts'
+      - '.github/actions/**'
   push:
     branches: [main]
     paths:
@@ -40,6 +41,7 @@ on:
       - 'web/src/i18n/ja/shell.ts'
       - 'web/src/i18n/en/desk.ts'
       - 'web/src/i18n/ja/desk.ts'
+      - '.github/actions/**'
   workflow_dispatch:
     inputs:
       update_references:

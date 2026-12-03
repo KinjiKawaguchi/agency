@@ -14,6 +14,7 @@ on:
       - .cargo/**
       - scripts/ci/mutants-in-diff.sh
       - .github/workflows/mutation-rust.yml
+      - '.github/actions/**'
 
 permissions:
   contents: read

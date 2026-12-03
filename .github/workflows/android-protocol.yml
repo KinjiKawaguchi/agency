@@ -12,6 +12,7 @@ on:
       - 'crates/agency-client-protocol/**'
       - 'Cargo.toml'
       - 'testdata/vectors.json'
+      - '.github/actions/**'
   push:
     branches: [main]
     paths:
@@ -24,6 +25,7 @@ on:
       - 'crates/agency-client-protocol/**'
       - 'Cargo.toml'
       - 'testdata/vectors.json'
+      - '.github/actions/**'
   workflow_dispatch:
 
 permissions:
