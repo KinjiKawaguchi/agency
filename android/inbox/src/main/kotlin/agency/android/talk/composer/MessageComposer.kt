@@ -30,11 +30,12 @@ fun MessageComposer(state: MessageComposition, onEdit: (String) -> Unit, onSubmi
     val words = TalkWords.forLanguage(locale.language)
     val label = shownLabel(state.label)
     val draftNotKept = draftSaveFailed && state.draft.isNotEmpty()
+    val draftNotRead = draftUnreadable && state.draft.isEmpty()
     var editor by remember(state.session) { mutableStateOf(TextFieldValue(state.draft)) }
     val field = if (editor.text == state.draft) editor else TextFieldValue(state.draft, TextRange(state.draft.length))
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        MessageAvailability(state, words, onAdd, draftNotKept)
+        MessageAvailability(state, words, onAdd, draftNotKept || draftUnreadable)
         OutlinedTextField(field, { editor = it; onEdit(it.text) }, Modifier.fillMaxWidth().testTag("message-field")
             .onPreviewKeyEvent { event ->
                 val shortcut = event.key == Key.Enter && (event.isCtrlPressed || event.isMetaPressed)
@@ -44,6 +45,7 @@ fun MessageComposer(state: MessageComposition, onEdit: (String) -> Unit, onSubmi
             label = { Text(words.text("composer.field", "label" to label)) },
             minLines = 2, maxLines = 5, shape = RoundedCornerShape(20.dp))
         if (draftNotKept) MessageNote(words.text("composer.draftNotKept"))
+        else if (draftNotRead) MessageNote(words.text("composer.draftNotRead"))
         MessageValidation(state.validated, words, NumberFormat.getIntegerInstance(locale))
         if (custodyNote != null) MessageNote(custodyNote)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
