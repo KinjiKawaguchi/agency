@@ -7,6 +7,8 @@ import SwiftUI
 /// failure when it fails, the teams it could not read, "no agent takes messages" only when no team was left unread, and the agents.
 struct TalkPage: View {
     let store: TalkStore
+    /// The conversation open beside the list, which its row marks; `nil` marks none (a phone shows the list alone).
+    var openTarget: TalkTarget?
     let onOpen: (TalkTarget) -> Void
     let onSignInAgain: () -> Void
 
@@ -15,7 +17,7 @@ struct TalkPage: View {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 Text(Ja.Talk.title).font(.title3.weight(.semibold)).wrapping()
                 banner
-                if store.hasAnswered { TalkContent(store: store, onOpen: onOpen) }
+                if store.hasAnswered { TalkContent(store: store, openTarget: openTarget, onOpen: onOpen) }
             }
             .padding(Theme.gutter)
         }
@@ -61,12 +63,16 @@ struct TalkRowsLoading: View {
 /// shown while a team is missing: its agents are not in the list, so they would be a floor that looks like the count.
 struct TalkContent: View {
     let store: TalkStore
+    let openTarget: TalkTarget?
     let onOpen: (TalkTarget) -> Void
     @State private var filter: TalkListFilter
 
-    /// - Parameter filter: what narrows the list when the screen first draws; none, for the viewer who has chosen nothing.
-    init(store: TalkStore, onOpen: @escaping (TalkTarget) -> Void, filter: TalkListFilter = .none) {
+    /// - Parameters:
+    ///   - openTarget: the conversation open beside the list; its row is marked, if the filter leaves it.
+    ///   - filter: what narrows the list when the screen first draws; none, for the viewer who has chosen nothing.
+    init(store: TalkStore, openTarget: TalkTarget? = nil, onOpen: @escaping (TalkTarget) -> Void, filter: TalkListFilter = .none) {
         self.store = store
+        self.openTarget = openTarget
         self.onOpen = onOpen
         _filter = State(initialValue: filter)
     }
@@ -99,8 +105,12 @@ struct TalkContent: View {
             let now = Date()
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(shown) { agent in
-                    Button { onOpen(TalkTarget(agent)) } label: { TalkRow(agent: agent, words: TalkRowWords(of: agent, now: now)) }
+                    Button { onOpen(TalkTarget(agent)) } label: {
+                        TalkRow(agent: agent, words: TalkRowWords(of: agent, now: now), isOpen: TalkTarget(agent) == openTarget)
+                    }
                         .buttonStyle(.plain)
+                        // The row keeps its inset inside, so that the rule of the open row has room, and its words stay where the heading's are.
+                        .padding(.horizontal, -Theme.rowInset)
                         .overlay(alignment: .bottom) { Theme.hairline.frame(height: 1) }
                 }
             }
@@ -114,6 +124,8 @@ struct TalkContent: View {
 struct TalkRow: View {
     let agent: TalkableAgent
     let words: TalkRowWords
+    /// The conversation beside the list is this one: a rule at the row's left and a light fill, and a screen reader hears it is selected.
+    var isOpen = false
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.spacing) {
@@ -135,11 +147,14 @@ struct TalkRow: View {
             Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary).accessibilityHidden(true)
         }
         .padding(.vertical, 10)
+        .padding(.horizontal, Theme.rowInset)
+        .background(isOpen ? Theme.selectedFill : Color.clear)
+        .overlay(alignment: .leading) { if isOpen { Color.accentColor.frame(width: Theme.ruleWidth) } }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(words.spoken)
         .accessibilityHint(Ja.Talk.open(words.name))
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isOpen ? [.isButton, .isSelected] : .isButton)
     }
 }
 #endif
