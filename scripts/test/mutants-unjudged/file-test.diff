@@ -1,0 +1,10 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e69de29..3310625 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -0,0 +1,5 @@
++#![cfg(test)]
++
++pub fn only_in_tests() -> bool {
++    true
++}

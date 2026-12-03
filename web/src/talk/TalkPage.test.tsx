@@ -16,6 +16,19 @@ function answering(answer: (request: Request) => Response | Promise<Response>) {
   return { node, client: createApiClient(async (request) => (isList(request) ? answer(request) : node.handle(request))) }
 }
 
+describe('a time the node gave that cannot be read, in a row', () => {
+  it('draws the row, with the word for it alone in the time line, never the string or a sentence around the word', async () => {
+    const [first, ...others] = listSample.agents
+    const broken = { ...first, last: { at: `${String.fromCodePoint(0x202e)}x`, kind: 'message', text: 'words' } }
+    const { node, client } = answering(() => json({ ...listSample, agents: [broken, ...others] }))
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    const row = (await screen.findByRole('link', { name: 'Open the conversation with Lead' })).closest('li') as HTMLElement
+    expect(row.querySelector('.talk-last')?.textContent).toBe('Time not known')
+    expect(row.textContent).not.toContain('x')
+    expect(await screen.findByRole('link', { name: 'Open the conversation with SWE 1' })).toBeInTheDocument()
+  })
+})
+
 describe('the agents one can talk to', () => {
   it('lists them newest conversation first, with their team, what each is doing, and which wait for a reply', async () => {
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })

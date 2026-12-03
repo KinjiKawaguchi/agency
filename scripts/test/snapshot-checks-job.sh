@@ -26,23 +26,25 @@ awk '
 
 cat > "$work/bin/gh" <<'GH'
 #!/bin/bash
-# run list: the number of runs of the event named by --event (FAKE_HELD for pull_request, FAKE_DISPATCHED for workflow_dispatch), or of all of
-# them with no --event, as `--jq length` would say it. workflow run <file> --ref <ref>: noted; fails when FAKE_NO_DISPATCH is set.
-event=""
+# run list: the number of runs of the event named by --event (FAKE_HELD for pull_request, FAKE_DISPATCHED for workflow_dispatch of ci.yml,
+# FAKE_DISPATCHED_PR of pr.yml), or of all of them with no --event, as `--jq length` would say it. workflow run <file> --ref <ref>: noted; fails when FAKE_NO_DISPATCH is set.
+event=""; file=""
 for ((i = 1; i <= $#; i++)); do
   if [ "${!i}" = "--event" ]; then j=$((i + 1)); event="${!j}"; fi
+  if [ "${!i}" = "--workflow" ]; then j=$((i + 1)); file="${!j}"; fi
 done
+dispatched=${FAKE_DISPATCHED:-0}; [ "$file" != pr.yml ] || dispatched=${FAKE_DISPATCHED_PR:-0}
 case "$1 $2" in
   "run list")
     case "$event" in
-      workflow_dispatch) echo "${FAKE_DISPATCHED:-0}" ;;
+      workflow_dispatch) echo "$dispatched" ;;
       pull_request) echo "${FAKE_HELD:-0}" ;;
-      "") echo $(( ${FAKE_DISPATCHED:-0} + ${FAKE_HELD:-0} )) ;;
+      "") echo $(( dispatched + ${FAKE_HELD:-0} )) ;;
       *) echo 0 ;;
     esac ;;
   "workflow run")
     shift 2
-    [ -z "${FAKE_NO_DISPATCH:-}" ] || { echo "gh: HTTP 500" >&2; exit 1; }
+    case " ${FAKE_NO_DISPATCH:-} " in *" $1 "*|*" all "*) echo "gh: HTTP 500" >&2; exit 1 ;; esac
     echo "$*" >> "$FAKE_LOG" ;;
   *) echo "gh stand-in: unexpected $*" >&2; exit 64 ;;
 esac
@@ -60,16 +62,26 @@ run() { # <BRANCH> [VAR=value ...]
 
 run "$branch" FAKE_HELD=1
 [ "$status" -eq 0 ] || fail "a held pull_request run and no dispatch: wanted success, got $status: $output"
-[ "$(cat "$work/log")" = "ci.yml --ref refs/heads/$branch" ] || fail "a held pull_request run is not the checks: ci.yml is run on the branch by its full ref: '$(cat "$work/log")'"
+[ "$(cat "$work/log")" = "ci.yml --ref refs/heads/$branch
+pr.yml --ref refs/heads/$branch" ] || fail "a held pull_request run is not the checks: ci.yml and pr.yml are run on the branch by their full ref: '$(cat "$work/log")'"
 
 run "$branch"
 [ "$status" -eq 0 ] && [ -n "$(cat "$work/log")" ] || fail "no run at all: the dispatch is made: $status '$(cat "$work/log")'"
 
-run "$branch" FAKE_HELD=2 FAKE_DISPATCHED=1
+run "$branch" FAKE_HELD=2 FAKE_DISPATCHED=1 FAKE_DISPATCHED_PR=1
 [ "$status" -eq 0 ] || fail "a dispatch run is there already: wanted success, got $status: $output"
 [ -z "$(cat "$work/log")" ] || fail "a dispatch run is there already, so none is made again: '$(cat "$work/log")'"
+# Each file is looked at by itself: the run of one does not stand for the other.
+run "$branch" FAKE_DISPATCHED=1
+[ "$status" -eq 0 ] && [ "$(cat "$work/log")" = "pr.yml --ref refs/heads/$branch" ] || fail "a dispatch of ci.yml is there, so only pr.yml is run: $status '$(cat "$work/log")'"
+run "$branch" FAKE_DISPATCHED_PR=1
+[ "$status" -eq 0 ] && [ "$(cat "$work/log")" = "ci.yml --ref refs/heads/$branch" ] || fail "a dispatch of pr.yml is there, so only ci.yml is run: $status '$(cat "$work/log")'"
 
-run "$branch" FAKE_HELD=1 FAKE_NO_DISPATCH=1
+run "$branch" FAKE_HELD=1 FAKE_NO_DISPATCH=ci.yml
+{ [ "$status" -ne 0 ] && [ "$(cat "$work/log")" = "pr.yml --ref refs/heads/$branch" ]; } || fail "a dispatch of ci.yml that fails must fail the job, and pr.yml is still run: $status '$(cat "$work/log")'"
+run "$branch" FAKE_HELD=1 FAKE_NO_DISPATCH=pr.yml
+{ [ "$status" -ne 0 ] && [ "$(cat "$work/log")" = "ci.yml --ref refs/heads/$branch" ]; } || fail "a dispatch of pr.yml that fails must fail the job: $status '$(cat "$work/log")'"
+run "$branch" FAKE_HELD=1 FAKE_NO_DISPATCH=all
 [ "$status" -ne 0 ] || fail "a dispatch that fails must fail the job, since the pull request would have no checks"
 case "$output" in *"::error::"*"reopen"*) ;; *) fail "a failed dispatch does not say to close and reopen the pull request: $output" ;; esac
 

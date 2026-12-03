@@ -276,9 +276,11 @@ struct UnitsPageCaptureTests {
 
     // MARK: The tasks tab
 
-    private func tasksView(_ chart: OrgChartAnswer, unit: String, shown: UnitTasksView.Shown = .tasks, filters: TaskFilters = .none) async throws -> some View {
+    private func tasksView(
+        _ chart: OrgChartAnswer, unit: String, shown: UnitTasksView.Shown = .tasks, filters: TaskFilters = .none, layout: UnitTasksView.Layout = .list, showDone: Bool = false
+    ) async throws -> some View {
         let answer = try await FakeTickets().orgTickets(org: "acme")
-        return ScrollView { UnitTasksView(chart: chart, tree: UnitTree(units: chart.units), unit: unit, answer: answer, shown: shown, filters: filters).padding(16) }
+        return UnitTasksView(chart: chart, tree: UnitTree(units: chart.units), unit: unit, answer: answer, shown: shown, filters: filters, layout: layout, showDone: showDone)
     }
 
     @Test("the tasks tab is a tab of the unit's page, and lists the tasks of the teams under it by state")
@@ -305,6 +307,21 @@ struct UnitsPageCaptureTests {
                 let noTeam = capture("units-tasks-no-team", try await tasksView(people, unit: "product"), scheme: scheme, width: width, height: 200)
                 #expect(isDrawn(noTeam, x: 20...(Int(width) - 20), y: 20...120), "a unit with no team says so, not that it has no tasks (\(scheme))")
             }
+        }
+    }
+
+    @Test("the board: a column for each state with its head and its tasks, the finished ones only when asked for, on a phone and wide")
+    func taskBoard() async throws {
+        for scheme in schemes {
+            for width in widths {
+                let board = capture("units-tasks-board", try await tasksView(teamed, unit: "product", layout: .board), scheme: scheme, width: width, height: 700)
+                #expect(isDrawn(board, x: 20...(Int(width) - 20), y: 150...400), "the columns' heads and their tasks at \(Int(width)) (\(scheme))")
+                let done = capture("units-tasks-board-done", try await tasksView(teamed, unit: "product", layout: .board, showDone: true), scheme: scheme, width: width, height: 700)
+                #expect(isDrawn(done, x: 20...(Int(width) - 20), y: 150...400), "the board with the finished column at \(Int(width)) (\(scheme))")
+            }
+            // Wide enough for every column, the finished one too.
+            let all = capture("units-tasks-board-all", try await tasksView(teamed, unit: "product", layout: .board, showDone: true), scheme: scheme, width: 1180, height: 520)
+            #expect(isDrawn(all, x: 960...1160, y: 180...300), "the finished column is drawn at the right of the others (\(scheme))")
         }
     }
 

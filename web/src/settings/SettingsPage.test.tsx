@@ -59,7 +59,8 @@ describe('the account row of the settings', () => {
     const pane = within(await screen.findByRole('article'))
     expect(pane.getByRole('heading', { level: 2, name: 'Account' })).toBeInTheDocument()
     expect(pane.getByText('Alice')).toBeInTheDocument()
-    const signOut = pane.getByRole('link', { name: 'Sign out' })
+    // A node that does not list `signOut` cannot say: Access's path, as before.
+    const signOut = await pane.findByRole('link', { name: 'Sign out' })
     expect(signOut).toHaveAttribute('href', '/cdn-cgi/access/logout')
     expect(pane.queryByRole('paragraph', { name: /./ })).not.toBeInTheDocument()
     expect(screen.getByRole('article').querySelector('header p')).toBeNull()
@@ -82,7 +83,43 @@ describe('the account row of the settings', () => {
     await waitFor(() => expect(row).toHaveAccessibleName('Account'))
     expect(row.querySelector('.settings-value')?.textContent).toBe('›')
     expect(document.querySelector('.settings-account-name')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Sign out' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Sign out' })).toBeInTheDocument()
+  })
+
+  describe('the sign-out the node names', () => {
+    const open = async (options: Parameters<typeof createTestNode>[0]) => {
+      renderApp({ path: '/settings?item=account', node: createTestNode(options), enrolled: true })
+      await accountRow()
+    }
+
+    it.each([
+      ['a path of the host', '/cdn-cgi/access/logout'],
+      ['an address of a gateway', 'https://login.example.com/logout?next=%2F'],
+    ])('draws the link where the node says it is: %s', async (_name, place) => {
+      await open({ signOut: place })
+      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', place)
+    })
+
+    it('draws no link when the node lists the capability and has none, and the pane keeps the name', async () => {
+      const node = createTestNode({ signOut: false })
+      const seen: string[] = []
+      const client = createApiClient(async (request) => {
+        seen.push(new URL(request.url, 'http://mock.local').pathname)
+        return node.handle(request)
+      })
+      renderApp({ path: '/settings?item=account', node, client, enrolled: true })
+      expect(await within(await screen.findByRole('article')).findByText('Alice')).toBeInTheDocument()
+      await waitFor(() => expect(seen).toContain('/api/about'))
+      await act(async () => {})
+      expect(screen.queryByText('Sign out')).not.toBeInTheDocument()
+    })
+
+    it('keeps the path of Access when the node refuses to tell the page', async () => {
+      const node = createTestNode({ signOut: 'https://login.example.com/logout' })
+      const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/about' ? json({ error: 'Not for this person.' }, 403) : node.handle(request)))
+      renderApp({ path: '/settings?item=account', node, client, enrolled: true })
+      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
+    })
   })
 })
 

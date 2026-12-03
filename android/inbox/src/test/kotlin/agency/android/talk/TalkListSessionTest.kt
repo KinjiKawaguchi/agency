@@ -1,0 +1,148 @@
+package agency.android.talk
+
+import agency.android.client.node.*
+import agency.android.client.talk.*
+import kotlinx.coroutines.*
+import org.junit.Assert.*
+import org.junit.Test
+import kotlin.coroutines.*
+
+class TalkListSessionTest {
+    private data class Pending(val query: String, val result: Continuation<ConversationList>)
+    private class Source(private val retainCancelled: Boolean = false) {
+        val pending = ArrayDeque<Pending>()
+        suspend fun read(query: String): ConversationList = if (retainCancelled)
+            suspendCoroutine { pending.add(Pending(query, it)) }
+            else suspendCancellableCoroutine { pending.add(Pending(query, it)) }
+        fun answer(value: ConversationList): String = pending.removeFirst().let { it.result.resume(value); it.query }
+        fun fail(failure: Exception) = pending.removeFirst().result.resumeWithException(failure)
+    }
+    private val alice = TalkableAgent("acme", "app", "App", "alice", "Alice", false, unread = 3)
+    private val base = ConversationList(listOf(alice), emptyList())
+    private val empty = ConversationList(emptyList(), emptyList())
+    private fun session(source: Source, scope: CoroutineScope, state: TalkListState = TalkListState(canSearch = true)) =
+        TalkListSession(state, scope, source::read, debounceMillis = 0)
+
+    @Test fun `initial read has no stand-in answer and unavailable clients send nothing`() = runBlocking {
+        val source = Source()
+        val session = session(source, this)
+        assertNull(session.state.value.answer)
+        assertTrue(session.state.value.reading)
+        yield()
+        assertEquals("", source.answer(base)); yield()
+        assertEquals(base, session.state.value.answer)
+        for (access in listOf(TalkAccess.HIDDEN, TalkAccess.UNAVAILABLE)) {
+            val unavailable = session(source, this, TalkListState(access = access))
+            unavailable.refresh(); unavailable.changeQuery("hello"); yield()
+            assertTrue(source.pending.isEmpty())
+            assertNull(unavailable.state.value.answer)
+            unavailable.close()
+        }
+        session.close()
+    }
+
+    @Test fun `search failure keeps the last answer and retry sends the same query`() = runBlocking {
+        val source = Source(); val session = session(source, this)
+        yield(); source.answer(base); yield()
+        session.changeQuery("  words 😀  "); yield()
+        assertTrue(session.state.value.reading)
+        assertEquals(base, session.state.value.answer)
+        source.fail(NodeFailure(Failure.TRANSPORT)); yield()
+        assertEquals(base, session.state.value.answer)
+        assertEquals(TalkProblem.UNREACHABLE, session.state.value.problem)
+        session.refresh(); yield()
+        assertEquals("  words 😀  ", source.answer(empty)); yield()
+        assertEquals(empty, session.state.value.answer)
+        assertEquals(base, session.state.value.base)
+        assertNull(session.state.value.problem)
+        assertFalse(session.state.value.reading)
+        session.close()
+    }
+
+    @Test fun `clearing search restores the unfiltered list before its next answer`() = runBlocking {
+        val source = Source(); val session = session(source, this)
+        yield(); source.answer(base); yield()
+        session.changeQuery("none"); yield(); source.answer(empty); yield()
+        session.changeQuery("\u0085"); yield()
+        assertEquals(base, session.state.value.answer)
+        assertEquals("", source.answer(base)); yield()
+        assertEquals(base, session.state.value.base)
+        session.close()
+    }
+
+    @Test fun `an older success or failure cannot replace the latest search`() = runBlocking {
+        for (failed in listOf(false, true)) {
+            val source = Source(retainCancelled = true); val session = session(source, this)
+            yield(); source.answer(base); yield()
+            session.changeQuery("old"); yield()
+            val old = source.pending.removeFirst()
+            session.changeQuery("new"); yield(); source.answer(empty); yield()
+            if (failed) old.result.resumeWithException(ConversationHttpFailure(403)) else old.result.resume(base)
+            yield()
+            assertEquals(empty, session.state.value.answer)
+            assertEquals(TalkAccess.AVAILABLE, session.state.value.access)
+            assertNull(session.state.value.problem)
+            session.close()
+        }
+    }
+
+    @Test fun `close discards an answer still in flight`() = runBlocking {
+        val source = Source(retainCancelled = true); val session = session(source, this)
+        yield(); session.close(); source.answer(base); yield()
+        session.refresh(); session.changeQuery("new"); yield()
+        val requestsAfterClose = source.pending.size
+        while (source.pending.isNotEmpty()) source.answer(empty)
+        yield()
+        assertEquals(TalkAccess.HIDDEN, session.state.value.access)
+        assertNull(session.state.value.answer)
+        assertNull(session.state.value.base)
+        assertEquals(0, requestsAfterClose)
+    }
+
+    @Test fun `403 clears private rows and prevents further requests`() = runBlocking {
+        val source = Source(); val session = session(source, this)
+        yield(); source.answer(base); yield()
+        session.refresh(); yield(); source.fail(ConversationHttpFailure(403)); yield()
+        session.refresh(); session.changeQuery("find"); yield()
+        assertEquals(TalkAccess.HIDDEN, session.state.value.access)
+        assertNull(session.state.value.answer)
+        assertNull(session.state.value.problem)
+        assertTrue(source.pending.isEmpty())
+    }
+
+    @Test fun `failure kinds are reader words and never keep an exception body`() = runBlocking {
+        val cases = listOf(
+            NodeFailure(Failure.TRANSPORT) to TalkProblem.UNREACHABLE,
+            ConversationHttpFailure(400) to TalkProblem.REFUSED,
+            ConversationHttpFailure(404) to TalkProblem.REFUSED,
+            ConversationHttpFailure(499) to TalkProblem.REFUSED,
+            ConversationHttpFailure(500) to TalkProblem.OTHER,
+            ConversationHttpFailure(302) to TalkProblem.OTHER,
+            NodeFailure(Failure.INVALID_RESPONSE) to TalkProblem.OTHER,
+            IllegalStateException("private diagnostic") to TalkProblem.OTHER,
+        )
+        for ((failure, problem) in cases) {
+            val source = Source(); val session = session(source, this)
+            yield(); source.fail(failure); yield()
+            assertEquals(problem, session.state.value.problem)
+            assertFalse(session.state.value.toString().contains("private diagnostic"))
+            assertFalse(session.state.value.reading)
+            session.close()
+        }
+    }
+
+    @Test fun `search requires its capability and one hundred scalar input at most`() = runBlocking {
+        for (enabled in listOf(false, true)) {
+            val source = Source(); val session = session(source, this, TalkListState(canSearch = enabled))
+            session.changeQuery("before first answer"); yield()
+            source.answer(base); yield()
+            session.changeQuery("😀".repeat(101)); session.changeQuery("\uD800"); yield()
+            assertEquals("", session.state.value.query)
+            assertTrue(source.pending.isEmpty())
+            session.changeQuery("😀".repeat(100)); yield()
+            if (enabled) { assertEquals("😀".repeat(100), source.answer(empty)); yield() }
+            else assertTrue(source.pending.isEmpty())
+            session.close()
+        }
+    }
+}

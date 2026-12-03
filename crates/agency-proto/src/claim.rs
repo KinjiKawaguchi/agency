@@ -42,6 +42,18 @@ pub struct ClaimStatus {
     pub pairing_code: String,
 }
 
+/// Every 403 of `GET` and `POST /api/claim`: why, and the node's sign-out place, the one `GET /api/about` gives,
+/// absent when the node has none. The person refused (another address than the link's, or one no link was made for)
+/// may not read `GET /api/about`, so the claim page learns from the refusal where to sign out.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct ClaimRefused {
+    pub error: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sign_out: Option<String>,
+}
+
 /// The id a client names a waiting claim by: the org's id, a dot, and the seat's id (neither holds a dot).
 pub fn claim_id(org: &Id, seat: &Id) -> String {
     format!("{org}.{seat}")

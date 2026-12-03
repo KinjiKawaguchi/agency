@@ -1,0 +1,52 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e69de29..26982bc 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -0,0 +1,47 @@
++pub fn gate(n: u32) -> bool {
++    n > 3
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn gates() {
++        assert!(gate(4));
++    }
++}
++
++#[cfg(test)]
++pub struct Fixture {
++    pub n: u32,
++}
++
++#[cfg(test)]
++fn helper(n: u32) -> u32 {
++    n + 1
++}
++
++pub struct Keep<#[cfg(test)] T> {
++    pub n: u32,
++    #[cfg(test)]
++    pub spare: std::marker::PhantomData<T>,
++}
++
++pub fn record(out: &mut Vec<bool>, n: u32) {
++    #[cfg(test)]
++    out.push(n > 3);
++    #[cfg(test)]
++    let seen = n;
++}
++
++#[cfg(test)]
++#[cfg_attr(miri, mutants::skip)]
++fn skipped_in_tests() -> u32 {
++    1
++}
++
++#[mutants::test]
++fn both() -> u32 {
++    2
++}

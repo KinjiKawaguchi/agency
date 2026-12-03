@@ -62,6 +62,7 @@ struct FlatThemeGuardTests {
         "AgencyKit/Sources/AgencyUI/Outcomes/OutcomesContent.swift",
         "AgencyKit/Sources/AgencyUI/Evaluation/EvaluationContent.swift",
         "AgencyKit/Sources/AgencyUI/Evaluation/NodeSpeedView.swift",
+        "AgencyKit/Sources/AgencyUI/Settings/VoiceLanguageTabs.swift",
     ]
 
     /// The screens whose bars are `GaugeBar`s, each of which draws no capsule track of its own.

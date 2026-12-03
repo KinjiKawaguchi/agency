@@ -2,10 +2,11 @@
 //! link, before they are a guest. The routes declared `for_claimants` (the claim routes) and the web client's
 //! own pages, and nothing else: every other route answers 403.
 use super::{json_body, refuse, respond, Admitted, ClientApi, Route, Shared};
-use agency_proto::claim::ClaimInput;
+use agency_proto::claim::{ClaimInput, ClaimRefused};
 use axum::body::Bytes;
-use axum::extract::{ConnectInfo, Extension, State};
+use axum::extract::{ConnectInfo, Extension, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
+use axum::middleware::Next;
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
@@ -40,6 +41,40 @@ pub(super) fn may(method: &Method, path: &str) -> bool {
 /// Whether the request is a write a claimant may make: the write half of the table.
 pub(super) fn may_write(method: &Method, path: &str) -> bool {
     method != Method::GET && method != Method::HEAD && may(method, path)
+}
+
+/// The most bytes of a refusal's body that are read to carry it over: a refusal is `{ "error": <words> }`.
+const REFUSAL_BYTES: usize = 4096;
+
+/// The mark of a 403 that follows a sign-in the node verified: the guard's for a sign-in that names nobody it knows,
+/// and the redeem's for another address than the link's. A refusal without it (no sign-in, a bad token, a remote
+/// address to a local node, a forwarded request) says nothing of where to sign out.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct AfterSignIn;
+
+/// Wraps the guard: a 403 of the claim routes that carries `AfterSignIn` becomes `ClaimRefused` with the node's
+/// sign-out place, the one About gives. The person refused may not read About, and the claim page has no other way
+/// to learn where to sign out. No other route and no other refusal is touched.
+pub(super) async fn with_sign_out(State(api): Shared, request: Request, next: Next) -> Response {
+    let is_claim = request.uri().path() == CLAIM;
+    let response = next.run(request).await;
+    let is_after_sign_in = response.extensions().get::<AfterSignIn>().is_some();
+    // The mark is put only on a 403.
+    if !is_claim || !is_after_sign_in {
+        return response;
+    }
+    let bytes = axum::body::to_bytes(response.into_body(), REFUSAL_BYTES)
+        .await
+        .unwrap_or_default();
+    let error = serde_json::from_slice::<serde_json::Value>(&bytes)
+        .ok()
+        .and_then(|body| body.get("error")?.as_str().map(str::to_owned))
+        .unwrap_or_else(|| "refused".to_owned());
+    let refused = ClaimRefused {
+        error,
+        sign_out: agency_core::about::sign_out(&api.node.config()),
+    };
+    super::json_response(StatusCode::FORBIDDEN, &refused)
 }
 
 /// How many redeems of a claim link one client address may try in a minute.
@@ -91,7 +126,12 @@ async fn post_claim(
         }
         Err(error) => Err(error),
     };
-    respond(result)
+    // The caller is a claimant, so a 403 here (another address than the link's) follows a verified sign-in.
+    let mut response = respond(result);
+    if response.status() == StatusCode::FORBIDDEN {
+        response.extensions_mut().insert(AfterSignIn);
+    }
+    response
 }
 
 #[cfg(test)]
