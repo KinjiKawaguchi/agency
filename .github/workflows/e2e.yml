@@ -59,7 +59,7 @@ jobs:
         name: Check that the tests left the tree as it was
         run: |
           set -o pipefail
-          /usr/bin/git show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
+          /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
       - if: always() && steps.web.outputs.present == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -108,7 +108,7 @@ jobs:
       - name: Check that the tests left the tree as it was
         run: |
           set -o pipefail
-          /usr/bin/git show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
+          /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

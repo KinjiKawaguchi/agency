@@ -72,7 +72,7 @@ class CleanTreeTest(unittest.TestCase):
     def test_a_test_that_rewrites_the_script_cannot_turn_the_check_off_when_it_runs_from_the_commit(self):
         (self.repo / 'testdata' / 'vectors.json').write_text('{"a": 2}\n')
         (self.repo / 'scripts' / 'ci' / 'check-clean-tree.sh').write_text('#!/bin/bash\nexit 0\n')
-        as_the_jobs_run_it = f'/usr/bin/git show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash'
+        as_the_jobs_run_it = '/usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash'
         result = subprocess.run(['/bin/bash', '-c', as_the_jobs_run_it], cwd=self.repo, capture_output=True, text=True, env={**os.environ, 'GITHUB_SHA': self.checked_out})
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertEqual(self.check().returncode, 1)
@@ -84,6 +84,13 @@ class CleanTreeTest(unittest.TestCase):
         (self.repo.parent / 'hide-all').write_text('*\n')
         git(self.repo, 'config', 'core.excludesFile', str(self.repo.parent / 'hide-all'))
         (self.repo / 'left.txt').write_text('x')
+        self.assertEqual(self.check().returncode, 1)
+
+    def test_an_attributes_file_the_run_configured_does_not_undo_a_rewrite(self):
+        (self.repo.parent / 'attrs').write_text('testdata/* filter=same\n')
+        git(self.repo, 'config', 'core.attributesFile', str(self.repo.parent / 'attrs'))
+        git(self.repo, 'config', 'filter.same.clean', 'git show HEAD:testdata/vectors.json')
+        (self.repo / 'testdata' / 'vectors.json').write_text('{"a": 2}\n')
         self.assertEqual(self.check().returncode, 1)
 
     def test_a_mode_change_the_run_hid_with_filemode_false_still_fails(self):
@@ -102,7 +109,7 @@ class CleanTreeTest(unittest.TestCase):
 
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
-COMMAND = '/usr/bin/git show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash'
+COMMAND = '/usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash'
 # The step as the workflows write it: without pipefail a git show that fails hands bash an empty input, and the check passes.
 STEP = 'run: |\n          set -o pipefail\n          ' + COMMAND + '\n'
 
