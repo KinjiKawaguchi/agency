@@ -88,7 +88,7 @@ for (const theme of ['light', 'dark'] as const) {
 
       // Nothing was sent by the recognition: only the owner's press does that, with what is in the field and not what is still guessed.
       expect(sent).toEqual([])
-      await page.getByRole('button', { name: /^Send/ }).click()
+      await page.getByRole('button', { name: /^Send \(/ }).click()
       await expect.poll(() => sent.length).toBe(1)
       expect(sent[0]).toContain('Please check the build')
       expect(sent[0]).not.toContain('what fai')
