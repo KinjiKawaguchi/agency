@@ -28,3 +28,8 @@
   .allocation-row { grid-template-columns: minmax(0, 1fr) 7ch 48px; }
   .allocation-row > a { grid-column: 1 / -1; }
 }
+.budget-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+.budget-heading h3 { margin: 0 0 8px; font-size: 16px; }
+.budget-actions { display: contents; }
+.budget-actions .btn { min-height: 40px; }
+.budget-waiting, .budget-exceeded { flex-basis: 100%; order: 1; }
