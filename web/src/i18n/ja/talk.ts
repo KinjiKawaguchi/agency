@@ -23,7 +23,7 @@ export const talk: Messages['talk'] = {
     removeQuery: (words: string) => `検索「${words}」を外す`,
     removeTeam: (label: string) => `チームの絞り込み「${label}」を外す`,
   },
-  last: (kind: 'message' | 'reply', when: string) => (kind === 'message' ? `${when}に送信` : `${when}に返信`),
+  last: (kind: 'message' | 'reply' | 'held', when: string) => (kind === 'message' ? `${when}に送信` : `${when}に返信`),
   noConversation: 'まだ何も書かれていません',
   states: { working: '作業中', idle: '待機中', away: '起動していません' },
   back: '会話',

@@ -23,7 +23,7 @@ export interface ShownAgent {
   state?: PersonState
   orgAgent?: string
   /** `text` is the node's one-line last line; left out for a reply held back, and by a node from before it: never stood in for. */
-  last?: { at: string; kind: 'message' | 'reply'; text?: string }
+  last?: { at: string; kind: (typeof LAST_KINDS)[number]; text?: string }
   isAwaitingReply: boolean
   /** The key custodies a device must have for the team's node to take its messages. Empty when the node names none: the team's setting is wrong and its agents take no messages. */
   takesCustody: readonly Custody[]
@@ -57,7 +57,7 @@ export interface ConversationAnswer {
 
 const STATES: readonly PersonState[] = ['working', 'idle', 'away', 'unknown']
 const MESSAGE_STATES: readonly MessageState[] = ['queued', 'delivered', 'expired', 'refused']
-const LAST_KINDS = ['message', 'reply'] as const
+const LAST_KINDS = ['message', 'reply', 'held'] as const
 const CUSTODIES: readonly Custody[] = ['hardware', 'browser', 'file']
 
 const asObject = (value: unknown, what: string): Raw => {

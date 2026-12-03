@@ -45,6 +45,12 @@ describe('the list of agents one can talk to', () => {
     expect(read.agents[2]).not.toHaveProperty('state')
   })
 
+  it('reads a reply held back as held, with no line, so that the row does not read as a conversation never had', () => {
+    const answer = list()
+    answer.agents[0] = { ...answer.agents[0], last: { at: '2026-11-29T12:01:30Z', kind: 'held' } }
+    expect(readConversationList(answer).agents[0]?.last).toEqual({ at: '2026-11-29T12:01:30Z', kind: 'held' })
+  })
+
   it('leaves out the last entry of a kind it does not know, and keeps the agent', () => {
     const answer = list()
     answer.agents[0] = { ...answer.agents[0], last: { at: '2026-11-29T12:01:30Z', kind: 'call' } }
