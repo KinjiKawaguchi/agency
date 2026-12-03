@@ -27,6 +27,10 @@ pub struct CopiedMessage {
     pub message: MessageFromAgent,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taken_at: Option<String>,
+    /// How the sender's node took it from its agent, as a request's `via` says it: `agent-key` for one written with an
+    /// agent key. Only the sender's node says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
 }
 
 /// A team's copy as its node gives it to the root: the newest 200, oldest first, and how many of the team's copies the
@@ -47,11 +51,13 @@ pub struct DroppedCopies {
     pub count: u64,
 }
 
-/// Adds `message` to the copy of its org, or, for one it holds, notes `taken_at`. The caller holds the write lock.
+/// Adds `message` to the copy of its org, with `via`, or, for one it holds, notes `taken_at`. The caller holds the
+/// write lock.
 pub(super) fn keep_copy(
     node: &Node,
     message: &MessageFromAgent,
     taken_at: Option<String>,
+    via: Option<String>,
 ) -> Result<()> {
     let kept = node.store().agent_message_copies(&message.org);
     let is_held = kept.iter().any(|copy| copy.message.id == message.id);
@@ -69,6 +75,7 @@ pub(super) fn keep_copy(
         let copy = CopiedMessage {
             message: message.clone(),
             taken_at,
+            via,
         };
         [kept, vec![copy]].concat()
     };

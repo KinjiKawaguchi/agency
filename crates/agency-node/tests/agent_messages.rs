@@ -45,6 +45,7 @@ fn kept_on(bob: &Running, team: &str, at: &str, n: u8) -> MessageFromAgent {
         at: at.into(),
     };
     let record = SentRecord {
+        agent_key: None,
         message: message.clone(),
         state: SentState::Queued,
         reason: None,
@@ -643,6 +644,7 @@ async fn the_senders_rate_is_its_own_teams_and_a_team_elsewhere_sends_nothing() 
     let now = bob.node.now_text();
     let of_another_team: Vec<SentRecord> = (0..SENT_PER_TEN_MINUTES)
         .map(|k| SentRecord {
+            agent_key: None,
             message: MessageFromAgent {
                 id: EnvelopeId::from_bytes([u8::try_from(k).unwrap() + 150; 16]),
                 org: id("acme"),
@@ -692,6 +694,7 @@ async fn the_sender_gives_back_only_what_a_team_it_runs_wrote() {
     let mut of_ops = kept_on(&bob, "app", &bob.node.now_text(), 30);
     of_ops.from_team = id("ops");
     let record = SentRecord {
+        agent_key: None,
         message: of_ops.clone(),
         state: SentState::Queued,
         reason: None,
