@@ -6,7 +6,7 @@ mod routes;
 mod rules;
 mod settings;
 
-pub use answer::{read_answer, read_describe, BadAnswer, MAX_ANSWER_BYTES};
+pub use answer::{read_answer, read_describe, BadAnswer, MAX_ANSWER_BYTES, MIN_KEY_CHARS};
 pub use routes::*;
 pub use rules::{evaluate, RuleState};
 pub use settings::{check_setting, MAX_CHOICES, MAX_INTEGER, MAX_LINES, MAX_TEXT, MAX_URL};

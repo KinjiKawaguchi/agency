@@ -81,14 +81,8 @@ impl SettingSpec {
             {
                 Ok(())
             }
-            (SettingKind::Choice, _) => Err(format!(
-                "the choice {} lists no choices it can read",
-                self.name
-            )),
-            (_, Some(_)) => Err(format!(
-                "the setting {} lists choices but is not a choice",
-                self.name
-            )),
+            (SettingKind::Choice, _) => Err("a choice setting lists no choices it can read".into()),
+            (_, Some(_)) => Err("a setting that is not a choice lists choices".into()),
             (_, None) => Ok(()),
         }
     }

@@ -153,7 +153,83 @@ fn every_text_is_made_printable_before_its_limits_are_checked() {
         panic!("{:?}", answer.parts)
     };
     assert_eq!(title.as_deref(), Some("Ap?p"));
-    assert_eq!(text, "line?break?");
+    assert_eq!(text, "line\nbreak?");
+}
+
+#[test]
+fn a_text_or_caution_part_keeps_its_line_breaks_as_an_explanation_s_does_and_every_other_text_is_one_line(
+) {
+    let answer = read(json!({
+        "parts": [
+            { "type": "text", "title": "two\nlines", "text": "a\r\nb\tc\rd\u{202e}" },
+            { "type": "caution", "text": "x\ny" },
+            { "type": "source", "text": "s\nt" },
+            { "type": "checklist", "items": [{ "text": "u\nv", "done": false }] }
+        ],
+        "measures": []
+    }))
+    .unwrap();
+    let texts: Vec<Value> = answer
+        .parts
+        .iter()
+        .map(|part| serde_json::to_value(part).unwrap())
+        .collect();
+    assert_eq!(texts[0]["title"], "two?lines", "a title is one line");
+    assert_eq!(
+        texts[0]["text"], "a\nb?c?d?",
+        "\\r\\n is one break; a tab and a lone \\r are not the paragraph's"
+    );
+    assert_eq!(texts[1]["text"], "x\ny");
+    assert_eq!(
+        texts[2]["text"], "s?t",
+        "a source is one line, as an explanation's is"
+    );
+    assert_eq!(texts[3]["items"][0]["text"], "u?v");
+}
+
+#[test]
+fn the_whole_of_the_parts_is_taken_at_its_limit_and_refused_one_over() {
+    // Canonical JSON of the parts: `[{"text":"…","type":"text"}]` is 27 characters around the text.
+    let whole = |chars: usize| {
+        let parts: Vec<Value> = (0..15).map(|n| json!({ "type": "text", "text": "x".repeat(if n < 14 { 2_000 } else { chars }) })).collect();
+        json!({ "parts": parts, "measures": [] })
+    };
+    let around = agency_proto::canonical::canonical_of(&whole(0)["parts"])
+        .unwrap()
+        .chars()
+        .count();
+    let fits = 30_000 - around;
+    assert!(read(whole(fits)).is_ok(), "exactly 30,000");
+    assert!(
+        matches!(read(whole(fits + 1)), Err(BadAnswer::OverLimit(_))),
+        "30,001"
+    );
+}
+
+#[test]
+fn the_tripwire_looks_before_any_text_is_made_printable() {
+    let tabbed = "tab\tbefore-key";
+    let answer =
+        json!({ "parts": [{ "type": "source", "text": format!("x {tabbed} y") }], "measures": [] });
+    assert_eq!(
+        read_answer(answer.to_string().as_bytes(), &[tabbed]),
+        Err(BadAnswer::KeyInAnswer)
+    );
+}
+
+#[test]
+fn a_key_too_short_to_be_given_is_never_looked_for() {
+    assert!(read_answer(good().to_string().as_bytes(), &["", "1234567"]).is_ok());
+    assert_eq!(
+        read_answer(
+            json!({ "parts": [], "measures": [], "x": "12345678" })
+                .to_string()
+                .as_bytes(),
+            &["12345678"]
+        ),
+        Err(BadAnswer::KeyInAnswer),
+        "eight characters is a key"
+    );
 }
 
 #[test]
@@ -273,7 +349,7 @@ fn describe(extra: Value) -> Value {
 }
 
 fn described(answer: Value) -> Result<agency_proto::plugin::Description, BadAnswer> {
-    read_describe(answer.to_string().as_bytes())
+    read_describe(answer.to_string().as_bytes(), &[KEY])
 }
 
 #[test]
@@ -366,4 +442,65 @@ fn a_describe_is_read_with_its_limits_and_says_whether_it_speaks_the_exchange() 
     let hidden = described(describe(json!({ "version": "1\u{202e}2", "rules": [{ "id": "r", "label": "No\u{200b}ne", "kind": "atMost", "measure": "m", "unit": "count" }] }))).unwrap();
     assert_eq!(hidden.version.as_deref(), Some("1?2"));
     assert_eq!(hidden.rules[0].label, "No?ne");
+}
+
+#[test]
+fn a_describe_that_holds_a_key_is_refused_as_a_read_is() {
+    for extra in [
+        json!({ "version": KEY }),
+        json!({ "rules": [{ "id": "r", "label": format!("see {KEY}"), "kind": "atMost", "measure": "m", "unit": "count" }] }),
+        json!({ "later": { KEY: 1 } }),
+    ] {
+        assert_eq!(
+            described(describe(extra.clone())),
+            Err(BadAnswer::KeyInAnswer),
+            "{extra}"
+        );
+    }
+}
+
+/// The words of a bad answer, whatever made it bad.
+fn reason(bad: BadAnswer) -> String {
+    match bad {
+        BadAnswer::Malformed(words) | BadAnswer::OverLimit(words) => words,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_bad_answer_is_told_in_the_node_s_own_words_never_with_a_text_of_the_answer() {
+    // A text the plugin chose, which the node did not give it and so cannot know to look for.
+    const CHOSEN: &str = "zq-chosen-0123456789";
+    let describes = [
+        json!({ "rules": [{ "id": "r", "label": "R", "kind": CHOSEN, "measure": "m", "unit": "count" }] }),
+        json!({ "rules": [{ "id": "r", "label": "R", "kind": "atMost", "measure": "m", "unit": "count", "default": CHOSEN }] }),
+        json!({ "settings": [{ "name": CHOSEN, "label": "S", "kind": "url", "default": "http://example.com" }] }),
+        json!({ "settings": [{ "name": CHOSEN, "label": "S", "kind": "choice" }] }),
+        json!({ "settings": [{ "name": CHOSEN, "label": "S", "kind": "text", "choices": ["a"] }] }),
+        json!({ "plugins": CHOSEN }),
+    ];
+    for extra in describes {
+        let words = reason(described(describe(extra.clone())).unwrap_err());
+        assert!(!words.contains(CHOSEN), "{extra}: {words}");
+    }
+    let long = "9".repeat(100_000);
+    let reads = [
+        json!({ "parts": [], "measures": [{ "id": "m", "value": long }] }),
+        json!({ "parts": [], "measures": [{ "id": CHOSEN, "value": 1 }] }),
+        json!({ "parts": [{ "type": "delta", "rows": CHOSEN }], "measures": [] }),
+        json!({ "parts": [{ "type": "text", "text": "a", CHOSEN: 1, "title": [CHOSEN] }], "measures": [] }),
+        json!({ "parts": [], "measures": CHOSEN }),
+    ];
+    for answer in reads {
+        let words = reason(read(answer.clone()).unwrap_err());
+        assert!(
+            !words.contains(CHOSEN) && !words.contains("99999"),
+            "{words}"
+        );
+        assert!(
+            words.chars().count() <= 200,
+            "{} characters: {words}",
+            words.chars().count()
+        );
+    }
 }

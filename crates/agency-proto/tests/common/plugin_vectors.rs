@@ -31,7 +31,7 @@ fn word(bad: &BadAnswer) -> &'static str {
     }
 }
 
-const ANSWERS: [(&str, &str); 7] = [
+const ANSWERS: [(&str, &str); 9] = [
     (
         "parts, a part of a type the node does not know, hidden characters, and measures",
         r#"{"parts":[{"type":"text","title":"Ap\u202ep","text":"one\ntwo"},{"type":"gauge","value":3},{"type":"delta","rows":[{"label":"High","from":"2","to":"1","effect":"better"}]}],"measures":[{"id":"high","value":"1"},{"id":"coverage","value":"87.5"}],"later":true}"#,
@@ -59,6 +59,14 @@ const ANSWERS: [(&str, &str); 7] = [
     (
         "a part with no type",
         r#"{"parts":[{"text":"a"}],"measures":[]}"#,
+    ),
+    (
+        "paragraphs: a text and a caution keep their line breaks, a title and a source are one line",
+        r#"{"parts":[{"type":"text","title":"t\nu","text":"a\r\nb\tc"},{"type":"caution","text":"x\ny"},{"type":"source","text":"s\nt"}],"measures":[]}"#,
+    ),
+    (
+        "a key as a member name in a part left out",
+        r#"{"parts":[{"type":"gauge","ghp_0123456789abcdef":1}],"measures":[]}"#,
     ),
 ];
 

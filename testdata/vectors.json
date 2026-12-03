@@ -306,7 +306,7 @@
             ],
             "parts": [
               {
-                "text": "one?two",
+                "text": "one\ntwo",
                 "title": "Ap?p",
                 "type": "text"
               },
@@ -367,6 +367,37 @@
           "bad": "malformed"
         },
         "what": "a part with no type"
+      },
+      {
+        "answer": "{\"parts\":[{\"type\":\"text\",\"title\":\"t\\nu\",\"text\":\"a\\r\\nb\\tc\"},{\"type\":\"caution\",\"text\":\"x\\ny\"},{\"type\":\"source\",\"text\":\"s\\nt\"}],\"measures\":[]}",
+        "result": {
+          "read": {
+            "measures": [],
+            "parts": [
+              {
+                "text": "a\nb?c",
+                "title": "t?u",
+                "type": "text"
+              },
+              {
+                "text": "x\ny",
+                "type": "caution"
+              },
+              {
+                "text": "s?t",
+                "type": "source"
+              }
+            ]
+          }
+        },
+        "what": "paragraphs: a text and a caution keep their line breaks, a title and a source are one line"
+      },
+      {
+        "answer": "{\"parts\":[{\"type\":\"gauge\",\"ghp_0123456789abcdef\":1}],\"measures\":[]}",
+        "result": {
+          "bad": "keyInAnswer"
+        },
+        "what": "a key as a member name in a part left out"
       }
     ],
     "describeRequest": "{\"op\":\"describe\",\"plugin\":\"agency-plugin/1\"}",

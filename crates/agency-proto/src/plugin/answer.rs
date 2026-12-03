@@ -4,7 +4,7 @@ use super::settings::check_setting;
 use super::{Description, Measure, ReadAnswer, MAX_LABEL, MAX_MEASURES, MAX_RULES, MAX_SETTINGS};
 use super::{MAX_VERSION, PROTOCOL};
 use crate::explanation::{limits, Part, PART_TYPES};
-use crate::org::printable;
+use crate::org::{printable, printable_text};
 use serde_json::Value;
 use std::collections::HashSet;
 
@@ -26,19 +26,23 @@ pub enum BadAnswer {
     KeyInAnswer,
 }
 
+/// A key shorter than this is never given to a command, so the tripwire never looks for one: an empty key would be
+/// in every text.
+pub const MIN_KEY_CHARS: usize = 8;
+
 /// A `read` answer, with `keys` the values of the keys the node gave the command. The tripwire looks at every text
 /// and every member name as read (JSON escapes undone) before anything else; then every text is made printable, the
-/// parts of types this release does not know are left out, and the limits are checked.
+/// parts of types this release does not know are left out, and the limits are checked. The words of a bad answer are
+/// the node's own and hold no text of the answer.
 pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer> {
-    let value = parse(bytes)?;
-    if holds_a_key(&value, keys) {
-        return Err(BadAnswer::KeyInAnswer);
-    }
-    let value = made_printable(value);
-    let parts = known_parts(value.get("parts"))?;
+    let value = tripped(parse(bytes)?, keys)?;
+    let parts = known_parts(value.get("parts").cloned().map(printable_parts))?;
     let measures: Vec<Measure> = match value.get("measures") {
-        Some(measures) => serde_json::from_value(measures.clone())
-            .map_err(|error| BadAnswer::Malformed(format!("the measures: {error}")))?,
+        Some(measures) => serde_json::from_value(measures.clone()).map_err(|_| {
+            BadAnswer::Malformed(
+                "the measures are not a list of an id and a value in its one form".into(),
+            )
+        })?,
         None => return Err(BadAnswer::Malformed("no measures".into())),
     };
     check_parts(&parts)?;
@@ -53,6 +57,19 @@ fn parse(bytes: &[u8]) -> Result<Value, BadAnswer> {
     let value: Value = serde_json::from_slice(bytes).map_err(|_| BadAnswer::NotJson)?;
     if !value.is_object() {
         return Err(BadAnswer::Malformed("the answer is not an object".into()));
+    }
+    Ok(value)
+}
+
+/// `value`, or `KeyInAnswer` when any text or member name in it holds one of `keys` as it is.
+fn tripped(value: Value, keys: &[&str]) -> Result<Value, BadAnswer> {
+    let given: Vec<&str> = keys
+        .iter()
+        .copied()
+        .filter(|key| key.chars().count() >= MIN_KEY_CHARS)
+        .collect();
+    if holds_a_key(&value, &given) {
+        return Err(BadAnswer::KeyInAnswer);
     }
     Ok(value)
 }
@@ -85,9 +102,49 @@ fn made_printable(value: Value) -> Value {
     }
 }
 
+/// The parts with their texts made printable: the text of a `text` or a `caution` part is a paragraph, as an
+/// explanation's is, and keeps its line breaks (`\r\n` read as one); every other text is one line.
+fn printable_parts(parts: Value) -> Value {
+    let Value::Array(parts) = parts else {
+        return made_printable(parts);
+    };
+    let paragraph = |part: Value| {
+        let Value::Object(members) = part else {
+            return made_printable(part);
+        };
+        let has_paragraph = matches!(
+            members.get("type").and_then(Value::as_str),
+            Some("text" | "caution")
+        );
+        Value::Object(
+            members
+                .into_iter()
+                .map(
+                    |(name, member)| match (&member, has_paragraph && name == "text") {
+                        (Value::String(text), true) => {
+                            (name, Value::String(printable_paragraph(text)))
+                        }
+                        _ => (name, made_printable(member)),
+                    },
+                )
+                .collect(),
+        )
+    };
+    Value::Array(parts.into_iter().map(paragraph).collect())
+}
+
+/// A paragraph made printable: its line breaks stay, and every other hidden character, a tab and a lone `\r`
+/// included, becomes `?`, which is what an explanation's paragraph takes.
+fn printable_paragraph(text: &str) -> String {
+    printable_text(&text.replace("\r\n", "\n"))
+        .chars()
+        .map(|c| if matches!(c, '\t' | '\r') { '?' } else { c })
+        .collect()
+}
+
 /// The parts of the types the node knows, but `mock`: a `mock` or a known part that does not parse makes the answer
 /// bad, a part of another type is left out.
-fn known_parts(parts: Option<&Value>) -> Result<Vec<Part>, BadAnswer> {
+fn known_parts(parts: Option<Value>) -> Result<Vec<Part>, BadAnswer> {
     let Some(parts) = parts else {
         return Err(BadAnswer::Malformed("no parts".into()));
     };
@@ -104,8 +161,9 @@ fn known_parts(parts: Option<&Value>) -> Result<Vec<Part>, BadAnswer> {
             return Err(BadAnswer::Mock);
         }
         if PART_TYPES.contains(&kind) {
-            let read = serde_json::from_value(part.clone())
-                .map_err(|error| BadAnswer::Malformed(format!("a {kind} part: {error}")))?;
+            let read = serde_json::from_value(part.clone()).map_err(|_| {
+                BadAnswer::Malformed(format!("a {kind} part does not have the shape of one"))
+            })?;
             known.push(read);
         }
     }
@@ -124,7 +182,7 @@ fn check_parts(parts: &[Part]) -> Result<(), BadAnswer> {
         .try_for_each(Part::check_limits)
         .map_err(BadAnswer::OverLimit)?;
     let whole = crate::canonical::canonical_of(&parts.to_vec())
-        .map_err(|error| BadAnswer::Malformed(format!("the parts do not encode: {error}")))?;
+        .map_err(|_| BadAnswer::Malformed("the parts do not encode".into()))?;
     if whole.chars().count() > limits::WHOLE {
         return Err(BadAnswer::OverLimit(format!(
             "the parts are longer than {} characters",
@@ -147,12 +205,14 @@ fn check_measures(measures: &[Measure]) -> Result<(), BadAnswer> {
     Ok(())
 }
 
-/// A `describe` answer, its texts made printable and its limits checked. Whether it speaks `agency-plugin/1` is
+/// A `describe` answer, with `keys` the values of the keys the command runs with: the same tripwire first, as for a
+/// `read`, then its texts made printable and its limits checked. Whether it speaks `agency-plugin/1` is
 /// `speaks_protocol`: a node lists a plugin that does not, and does not run it.
-pub fn read_describe(bytes: &[u8]) -> Result<Description, BadAnswer> {
-    let value = made_printable(parse(bytes)?);
-    let description: Description = serde_json::from_value(value)
-        .map_err(|error| BadAnswer::Malformed(format!("the description: {error}")))?;
+pub fn read_describe(bytes: &[u8], keys: &[&str]) -> Result<Description, BadAnswer> {
+    let value = made_printable(tripped(parse(bytes)?, keys)?);
+    let description: Description = serde_json::from_value(value).map_err(|_| {
+        BadAnswer::Malformed("the description does not have the shape of a describe".into())
+    })?;
     description.check().map_err(BadAnswer::OverLimit)?;
     Ok(description)
 }
@@ -182,7 +242,8 @@ impl Description {
             }
             setting.check_choices()?;
             if let Some(default) = &setting.default {
-                check_setting(setting, default)?;
+                check_setting(setting, default)
+                    .map_err(|_| "a setting's default does not fit its spec".to_owned())?;
             }
         }
         let mut ids = HashSet::new();
