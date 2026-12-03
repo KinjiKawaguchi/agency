@@ -96,8 +96,8 @@ describe('a new ticket kept in the browser', () => {
     expect(tray.getByText('Fix the sign-in link')).toBeInTheDocument()
     expect(await tray.findByRole('button', { name: /^Discard/ })).toBeInTheDocument()
     expect(tray.queryByRole('button', { name: /^Send again/ })).toBeNull()
-    // A new task has no request that goes back to the pile when it is discarded.
-    expect(tray.queryByText(/goes back to the pile|back to the pile/i)).toBeNull()
+    // A new task gives nothing back when it is discarded, so the tray has no discard note at all.
+    expect(tray.queryByText(/^Discarding gives/)).toBeNull()
   })
 
   it('tells the refusals in Japanese with AgencyWeb2’s sentences', async () => {

@@ -67,9 +67,11 @@ struct UnitsPageCaptureTests {
     }
 
     private var snapshot: TeamSnapshot {
-        func person(_ id: String, _ state: String) -> String { #"{"id":"\#(id)","label":"\#(id)","kind":"agent","role":"member","state":"\#(state)","status":"","holding":[]}"# }
+        func person(_ id: String, _ state: String, since: String? = nil, status: String = "") -> String {
+            #"{"id":"\#(id)","label":"\#(id)","kind":"agent","role":"member","state":"\#(state)","since":\#(since.map { "\"\($0)\"" } ?? "null"),"status":"\#(status)","holding":[]}"#
+        }
         let json = #"""
-        {"view":{"org":"acme","team":"app","label":"App","generatedAt":"2026-12-02T12:00:00Z","people":[\#(person("lead-rt", "away")), \#(person("swe-rt", "working")), \#(person("qa-rt", "idle")), \#(person("ann-rt", "working"))],
+        {"view":{"org":"acme","team":"app","label":"App","generatedAt":"2026-12-02T12:00:00Z","people":[\#(person("lead-rt", "away")), \#(person("swe-rt", "working", since: "2026-12-02T09:30:00Z", status: "reviewing the open pull request")), \#(person("qa-rt", "idle")), \#(person("ann-rt", "working"))],
         "requests":[],"work":[],"epics":[]},"viewer":"owner","mine":[],"waitingOnViewer":[],
         "agentParties":[{"name":"lead-rt","id":"lead"},{"name":"swe-rt","id":"swe"},{"name":"qa-rt","id":"qa"}],"personParties":[{"name":"ann-rt","id":"ann"}],"source":{"kind":"local"}}
         """#
@@ -179,6 +181,34 @@ struct UnitsPageCaptureTests {
             #expect(isDrawn(pushed, x: 10...380, y: 10...200), "the page is drawn (\(scheme))")
             let none = capture("units-page-none-chosen", page(store), scheme: scheme, width: 760, height: 640)
             #expect(isDrawn(none, x: 360...700, y: 10...120), "the words that ask for a unit are drawn (\(scheme))")
+        }
+    }
+
+    @Test("the state tab lists the agents under the unit, with the states the teams gave and with the words that say none was read")
+    func stateTab() async {
+        let with = await store(people, states: true)
+        let without = await store(people, states: false)
+        for scheme in [ColorScheme.light, .dark] {
+            let beside = capture("units-state-tab", page(with, selected: "product"), scheme: scheme, width: 760, height: 640)
+            #expect(isDrawn(beside, x: 380...740, y: 170...300), "the agents of the unit are listed beside the tree (\(scheme))")
+            let pushed = capture("units-state-tab-pushed", page(with, selected: "product", inStack: true), scheme: scheme, width: 390, height: 640)
+            #expect(isDrawn(pushed, x: 10...380, y: 170...300), "the agents are listed on a phone (\(scheme))")
+            let unread = capture("units-state-tab-unread", page(without, selected: "product"), scheme: scheme, width: 760, height: 640)
+            #expect(isDrawn(unread, x: 380...740, y: 170...300), "an agent no team named says its state cannot be read (\(scheme))")
+            let unreadPushed = capture("units-state-tab-unread-pushed", page(without, selected: "product", inStack: true), scheme: scheme, width: 390, height: 640)
+            #expect(isDrawn(unreadPushed, x: 10...380, y: 170...300), "and on a phone (\(scheme))")
+        }
+    }
+
+    @Test("while the teams are read, the agents' names stand and only their states are bars")
+    func stateTabWhileReading() {
+        let agents = people.members.filter { $0.kind == .agent }
+        let rows = UnitAgentList.rows(of: agents, states: MemberStates())
+        for scheme in [ColorScheme.light, .dark] {
+            for width in [CGFloat(390), 760] {
+                let rep = capture("units-state-tab-loading", UnitStateTab(rows: rows, isReading: true), scheme: scheme, width: width, height: 360)
+                #expect(isDrawn(rep, x: 10...(Int(width) - 10), y: 60...220), "the names and the bars are drawn at \(Int(width)) (\(scheme))")
+            }
         }
     }
 }

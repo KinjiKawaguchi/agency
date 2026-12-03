@@ -18,14 +18,16 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]],", "the rows are of what the viewer folded and asked to see more of, kept by org"),
         ("UnitsPage.swift", "if !now.insert(unit).inserted { now.remove(unit) }", "a unit that is folded is opened by the same tap"),
         ("UnitsPage.swift", "now[unit, default: UnitLayout.page] += UnitLayout.page", "each ask for more adds one page of children"),
-        ("UnitsPage.swift", "let grouped = UnitMembers.all(in: chart, states: store.memberStates(of: org),", "the members of every place are grouped once for the chart, not found again for each row"),
+        ("UnitsPage.swift", "let states = store.memberStates(of: org)", "what the teams' views say is read once for the tree and the state tab alike"),
+        ("UnitsPage.swift", "let grouped = UnitMembers.all(in: chart, states: states,", "the members of every place are grouped once for the chart, not found again for each row"),
         ("UnitsPage.swift", "selected: chosen?.id, isReadingStates", "the tree marks the unit that is in the chart, not a stale choice"),
         ("UnitsPage.swift", "Binding(get: { unit != nil }, set: { if !$0 { selected = nil } })", "a page is pushed only for a unit that is in the chart"),
         ("UnitsPage.swift", "if one.id != id { selected = nil }", "the same unit id in another org is another unit: nothing stays chosen across orgs"),
         ("UnitsPage.swift", "store.askForChartIfNeeded(of: one.id)", "an org chosen on this page is read, and the org chart page's own choice is not moved"),
         ("UnitsPage.swift", ".onChange(of: chosen == nil) { _, isGone in if isGone { selected = nil } }", "a unit that left the chart is no longer chosen"),
         ("UnitsPage.swift", "isReadingStates: store.isReadingStates(of: org)", "a dot not there yet is a placeholder while the teams are read"),
-        ("UnitsPage.swift", "access: { _ in .none }", "the page of a unit offers no tab until the slice of that tab makes it available (agency#1578)"),
+        ("UnitsPage.swift", "case .state: .available case .tasks, .budget, .goal, .results: .none", "the page of a unit offers a tab only when its slice makes it available (agency#1578): the state tab now, no other"),
+        ("UnitsPage.swift", "UnitStateTab(rows: UnitAgentList.rows(of: UnitSubtree.agentsUnder(unit.id, in: chart, tree: tree), states: states),", "the state tab lists the agents under the unit, with what the teams say"),
         ("UnitsPage.swift", "guard let link = toOpen.wrappedValue, store.orgs.contains(where: { $0.id == link.org }) else { return }", "a link is taken only for an org the node says the account has"),
         ("UnitsPage.swift", "orgID = link.org selected = link.unit", "a link chooses its org and its unit"),
         ("UnitsPage.swift", "store.askForChartIfNeeded(of: link.org) toOpen.wrappedValue = nil", "the org's tree is read when it was not, and the link is let go once taken"),
@@ -39,6 +41,9 @@ struct UnitTreeGuardTests {
         ("UnitTreeView.swift", "UnitLayout.stack(of: path(of: reading.unit, isOnItsUnitsWay: reading.isOnItsUnitsWay))", "the units above the row at the top are the model's stack"),
         ("UnitTreeView.swift", "let first = UnitLayout.firstVisible(", "the row at the top is the model's first visible one"),
         ("UnitTreeView.swift", "Ja.OrgUnits.moreAbove(above.hidden)", "the levels above the stack are counted"),
+        ("UnitStateTab.swift", "if case .state(let state, _) = line { MarkedIcon(name: .agent, state: state.mark) }", "an agent's mark is the state a view gave, and an agent with none has no mark"),
+        ("UnitStateTab.swift", "case .unreadable: Text(Ja.UnitState.Agents.unreadable)", "an agent whose state is not known says so, and is never drawn as idle"),
+        ("UnitStateTab.swift", "case .reading: SkeletonLines(lines: 1)", "while the teams are read only the state is a bar"),
         ("UnitTreeRows.swift", "if let state = member.state { MarkedIcon(name: name, state: state.mark)", "a dot is drawn only for a state the teams gave"),
         ("UnitTreeRows.swift", "} else if isReadingStates {", "a state that is not there yet is a placeholder only while the teams are read"),
         ("UnitTreeRows.swift", "if member.isLead { Tag(text: Ja.OrgUnits.head) }", "the head of a place is told"),
@@ -57,7 +62,7 @@ struct UnitTreeGuardTests {
 
     @Test("no state stands in for one the node did not give, and no zero for a count the node did not")
     func noStandIns() throws {
-        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift"] {
+        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitStateTab.swift"] {
             let code = try Self.code(file)
             // The geometry of the tree's scrolling is not a value of the node, so `UnitTreeView` may default a measure to 0.
             let banned = ["?? .idle", "?? .working", "?? .away"] + (file == "UnitTreeView.swift" ? [] : ["?? 0", "|| 0"])

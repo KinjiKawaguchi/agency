@@ -94,7 +94,8 @@ struct UnitsPage: View {
     private func ready(_ chart: OrgChartAnswer, org: String, isSplit: Bool) -> some View {
         let tree = UnitTree(units: chart.units)
         // The members of every place are grouped once for the chart, not found again for each row.
-        let grouped = UnitMembers.all(in: chart, states: store.memberStates(of: org), talkAgent: { member in talk?.agents.first { $0.org == org && $0.orgAgent == member } })
+        let states = store.memberStates(of: org)
+        let grouped = UnitMembers.all(in: chart, states: states, talkAgent: { member in talk?.agents.first { $0.org == org && $0.orgAgent == member } })
         let rows = UnitLayout.rows(
             of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]], members: { grouped[$0, default: []] }
         )
@@ -110,7 +111,11 @@ struct UnitsPage: View {
                     onShowMore: { more($0, in: org) },
                     onTalk: { open($0) }
                 ),
-                page: { unit in UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { _ in .none }, requested: $tab) { _ in EmptyView() } },
+                page: { unit in
+                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: access(of:), requested: $tab) { tab in
+                        frame(of: tab, unit: unit, chart: chart, tree: tree, states: states, org: org)
+                    }
+                },
                 chart: chart, chosen: chosen, isSplit: isSplit
             )
         }
@@ -138,6 +143,27 @@ struct UnitsPage: View {
             tree.navigationDestination(isPresented: Binding(get: { unit != nil }, set: { if !$0 { selected = nil } })) {
                 page(unit).navigationTitle(unit?.label ?? Ja.OrgUnits.Page.back)
             }
+        }
+    }
+
+    /// What each tab needs. The 状態 tab reads the teams' views the org screen has already read; each other tab says what it needs when its own slice comes (agency#1578), and until then
+    /// it is not offered.
+    private func access(of tab: UnitTab) -> TabAccess {
+        switch tab {
+        case .state: .available
+        case .tasks, .budget, .goal, .results: .none
+        }
+    }
+
+    @ViewBuilder
+    private func frame(of tab: UnitTab, unit: ChartUnit?, chart: OrgChartAnswer, tree: UnitTree, states: MemberStates, org: String) -> some View {
+        switch tab {
+        case .state:
+            if let unit {
+                UnitStateTab(rows: UnitAgentList.rows(of: UnitSubtree.agentsUnder(unit.id, in: chart, tree: tree), states: states), isReading: store.isReadingStates(of: org))
+            }
+        case .tasks, .budget, .goal, .results:
+            EmptyView()
         }
     }
 
