@@ -29,6 +29,10 @@ AREA_JOBS = {
     'workflows': 'area-workflows',
 }
 PASSED = 'success'
+# A run by hand (workflow_dispatch) is for the branch of a release snapshot, which GitHub starts no checks for (release-snapshot.yml dispatches it
+# there). On any other branch it checks the branch's own tip, not the merge with the default branch, and would put a `pr-result` on the pull
+# request's head that never tested that merge.
+DISPATCH_REF = re.compile(r'refs/heads/test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+')
 LEFT_OUT = 'skipped'
 CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f  ]')
 
@@ -61,6 +65,13 @@ def verdict(needs: dict) -> tuple[bool, list[str]]:
     unknown = sorted(job for job in needs if job not in AREA_JOBS.values() and job not in ('changes',) and (needs[job] or {}).get('result') not in (PASSED, LEFT_OUT))
     problems.extend(f'{printable(job)}: {printable((needs[job] or {}).get("result"))}' for job in unknown)
     return not problems, problems or lines
+
+
+def dispatch_problems(event: str | None, ref: str | None) -> list[str]:
+    """Why a run by hand does not count: it is not on a snapshot branch. A pull request's own run has none."""
+    if event != 'workflow_dispatch' or DISPATCH_REF.fullmatch(ref or ''):
+        return []
+    return [f"a run by hand on {printable(ref or 'no branch')} is not a pass: pr.yml is run by hand only on a snapshot branch (test/keep-data-vX.Y.Z)"]
 
 
 def seconds(start: str | None, end: str | None) -> float | None:
@@ -105,8 +116,9 @@ def main(argv: list[str]) -> int:
             print('pr-result: the results of the jobs cannot be read')
             return 1
         ok, lines = verdict(needs)
-        print('\n'.join(lines))
-        return 0 if ok else 1
+        refused = dispatch_problems(os.environ.get('GITHUB_EVENT_NAME'), os.environ.get('GITHUB_REF'))
+        print('\n'.join(refused + lines))
+        return 0 if ok and not refused else 1
     if argv[1:] == ['timings']:
         print('### Time of each job\n')
         print('\n'.join(timings(read_jobs(os.environ['REPO'], os.environ['RUN_ID']))))

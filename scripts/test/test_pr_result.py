@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import re
 import os
 import subprocess
 import sys
@@ -244,6 +246,39 @@ class PrYml(unittest.TestCase):
         self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request', 'workflow_dispatch'})
         # A run by hand has no pull request number: its group is its branch, so that runs by hand on two branches do not cancel each other.
         self.assertEqual(self.document['concurrency'], {'group': 'pr-${{ github.event.pull_request.number || github.ref }}', 'cancel-in-progress': True})
+
+
+
+class TheRunByHand(unittest.TestCase):
+    """pr.yml run by hand judges only the branch it is for: a release snapshot's."""
+
+    def verdict(self, event: str, ref: str) -> subprocess.CompletedProcess:
+        env = {key: value for key, value in os.environ.items() if not key.startswith('GITHUB_')}
+        env.update({'NEEDS': json.dumps(run_needs(set(AREAS))), 'GITHUB_EVENT_NAME': event, 'GITHUB_REF': ref})
+        return subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts' / 'ci' / 'pr_result.py'), 'verdict'], env=env, capture_output=True, text=True)
+
+    def test_a_run_by_hand_on_a_feature_branch_is_not_a_pass(self) -> None:
+        done = self.verdict('workflow_dispatch', 'refs/heads/feat/anything')
+        self.assertNotEqual(done.returncode, 0, 'pr-result passes a run by hand on a branch that is no snapshot branch')
+        self.assertIn('feat/anything', done.stdout)
+
+    def test_a_run_by_hand_on_the_snapshot_branch_still_passes(self) -> None:
+        self.assertEqual(self.verdict('workflow_dispatch', 'refs/heads/test/keep-data-v1.2.3').returncode, 0)
+
+    def test_a_run_by_hand_on_a_near_miss_is_not_a_pass(self) -> None:
+        for ref in ('refs/heads/test/keep-data-v1.2', 'refs/heads/test/keep-data-v1.2.3-x', 'refs/heads/x/test/keep-data-v1.2.3',
+                    'refs/heads/test/keep-data-v1.2.3\n', 'test/keep-data-v1.2.3', 'refs/tags/test/keep-data-v1.2.3', ''):
+            self.assertNotEqual(self.verdict('workflow_dispatch', ref).returncode, 0, repr(ref))
+
+    def test_a_pull_requests_own_run_does_not_need_a_snapshot_branch(self) -> None:
+        self.assertEqual(self.verdict('pull_request', 'refs/pull/7/merge').returncode, 0)
+
+    def test_the_snapshot_workflow_dispatches_on_the_branches_that_count(self) -> None:
+        """The two patterns are one: the branch release-snapshot.yml accepts is the branch pr-result accepts."""
+        text = (ROOT / '.github' / 'workflows' / 'release-snapshot.yml').read_text()
+        found = re.search(r"grep -qE '\^(test/keep-data-v\S+)\$'", text)
+        self.assertIsNotNone(found)
+        self.assertEqual('refs/heads/' + found.group(1), RESULT.DISPATCH_REF.pattern)
 
 
 if __name__ == '__main__':
