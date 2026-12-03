@@ -40,6 +40,7 @@ export const talk = {
   seeInOrg: 'See in the org',
   youWrote: 'You',
   replyFrom: (label: string) => label,
+  writtenAgain: 'Written again after a held reply',
   held: 'This reply was held, because it looked as if it held a secret. Its words are not shown.',
   message: {
     queued: (label: string) => `Waiting for ${label}`,

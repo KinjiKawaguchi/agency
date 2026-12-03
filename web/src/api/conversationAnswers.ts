@@ -38,7 +38,8 @@ export interface ConversationListAnswer {
 
 export type ShownItem =
   | { kind: 'message'; id: string; at: string; text: string; state: ShownMessageState; reason?: string }
-  | { kind: 'reply'; id: string; at: string; text: string; inReplyTo: readonly string[] }
+  /** `isWrittenAgain`: the agent wrote it after a held reply answered one of the owner's messages; left out when it did not. */
+  | { kind: 'reply'; id: string; at: string; text: string; inReplyTo: readonly string[]; isWrittenAgain?: true }
   | { kind: 'held'; id: string; at: string; inReplyTo: readonly string[] }
 
 export interface ConversationAnswer {
@@ -137,7 +138,8 @@ function item(raw: unknown): ShownItem | undefined {
     const reason = given.reason === undefined ? undefined : printable(text(given.reason, 'refusal'))
     return { kind: 'message', id, at, text: printableText(text(given.text, 'message')), state: MESSAGE_STATES.find((one) => one === given.state) ?? 'unknown', ...(reason === undefined ? {} : { reason }) }
   }
-  if (given.kind === 'reply') return { kind: 'reply', id, at, text: printableText(text(given.text, 'reply')), inReplyTo: replyIds(given.inReplyTo) }
+  // Only `true` says it; any other value is no say, and the thread is kept.
+  if (given.kind === 'reply') return { kind: 'reply', id, at, text: printableText(text(given.text, 'reply')), inReplyTo: replyIds(given.inReplyTo), ...(given.isWrittenAgain === true ? { isWrittenAgain: true as const } : {}) }
   if (given.kind === 'held') return { kind: 'held', id, at, inReplyTo: replyIds(given.inReplyTo) }
   return undefined
 }

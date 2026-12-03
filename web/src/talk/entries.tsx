@@ -15,12 +15,13 @@ const Markdown = lazy(() => import('../markdown/Markdown').then((module) => ({ d
 const NO_REPLY_AFTER_MS = 24 * 60 * 60 * 1000
 
 /** The head of an entry: who wrote it and when. */
-function Head({ who, at }: { who: string; at: string }) {
+function Head({ who, at, note }: { who: string; at: string; note?: string }) {
   const { fmt } = useI18n()
   return (
     <div className="talk-h">
       <span className="talk-who">{who}</span>
       <time className="muted talk-time" dateTime={at}>{fmt.dateTime(at)}</time>
+      {note === undefined ? null : <span className="muted talk-note">{note}</span>}
     </div>
   )
 }
@@ -60,7 +61,7 @@ export function Entry({ entry, conversation }: { entry: ShownItem; conversation:
     <li className="talk-item is-agent">
       <Face label={conversation.label} kind="agent" size="sm" />
       <div className="talk-body">
-        <Head who={t.talk.replyFrom(conversation.label)} at={entry.at} />
+        <Head who={t.talk.replyFrom(conversation.label)} at={entry.at} {...(entry.isWrittenAgain === true ? { note: t.talk.writtenAgain } : {})} />
         <div className="talk-text talk-reply">
           <Suspense fallback={<p className="muted">{t.app.loading}</p>}>
             <Markdown source={entry.text} />
