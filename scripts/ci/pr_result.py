@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""The result of the checks of a pull request, and how long each job took (agency#1823, pr.yml).
+
+    pr_result.py verdict     reads $NEEDS (the `needs` context of the `pr-result` job as JSON); exits 1 when a check was not as it should be
+    pr_result.py timings     reads the jobs of run $RUN_ID of $REPO from GitHub and prints a table of each one's wait and run time
+
+The verdict holds the `changes` job and the area jobs of pr.yml to what `pick-checks.py` selected: an area that was selected has run and passed,
+one that was not selected was skipped. A job that is skipped when its area was selected is a failure, so that a wrong condition in pr.yml cannot
+turn a check off, and `changes` itself must have passed: without its answer every area job is skipped, which is no pass.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime
+
+# The areas of pick-checks.py that pr.yml runs, and the job of each. An area picked that has no job here yet (android, desktop, mutation, proofs: their
+# workflows are not reusable yet) is not judged; test_pr_result.py holds this table to the jobs of pr.yml.
+AREA_JOBS = {
+    'repo': 'area-repo',
+    'rust': 'area-rust',
+    'apple': 'area-apple',
+    'web': 'area-web',
+    'e2e': 'area-e2e',
+    'workflows': 'area-workflows',
+}
+PASSED = 'success'
+LEFT_OUT = 'skipped'
+CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f  ]')
+
+
+def printable(text: object) -> str:
+    """A value of the event, shown with no control character in it: a log line must not start a workflow command."""
+    return CONTROL.sub(lambda found: f'\\x{ord(found.group()):02x}', str(text))
+
+
+def verdict(needs: dict) -> tuple[bool, list[str]]:
+    """Whether every job is as the pick says, and a line for each that is not (a line for each area that is, when all are)."""
+    problems: list[str] = []
+    changes = needs.get('changes')
+    result = changes.get('result') if isinstance(changes, dict) else None
+    if result != PASSED:
+        problems.append(f"changes: {printable(result or 'not there')}, not {PASSED}: no area was picked")
+        return False, problems
+    picked = changes.get('outputs') or {}
+    lines = []
+    for area, job in AREA_JOBS.items():
+        answer = picked.get(area)
+        if answer not in ('true', 'false'):
+            problems.append(f'{area}: the pick says {printable(answer)}, not true or false')
+            continue
+        result = (needs.get(job) or {}).get('result', 'not there')
+        wanted = PASSED if answer == 'true' else LEFT_OUT
+        lines.append(f'{area}: picked={answer} {job}={printable(result)}')
+        if result != wanted:
+            problems.append(f'{area}: {"picked" if answer == "true" else "not picked"}, so {job} should be {wanted}, it is {printable(result)}')
+    unknown = sorted(job for job in needs if job not in AREA_JOBS.values() and job not in ('changes',) and (needs[job] or {}).get('result') not in (PASSED, LEFT_OUT))
+    problems.extend(f'{printable(job)}: {printable((needs[job] or {}).get("result"))}' for job in unknown)
+    return not problems, problems or lines
+
+
+def seconds(start: str | None, end: str | None) -> float | None:
+    if not start or not end:
+        return None
+    parse = lambda text: datetime.fromisoformat(text.replace('Z', '+00:00'))  # noqa: E731
+    return max((parse(end) - parse(start)).total_seconds(), 0.0)
+
+
+def shown(value: float | None) -> str:
+    if value is None:
+        return '-'
+    return f'{int(value) // 60} min {int(value) % 60} s' if value >= 60 else f'{int(value)} s'
+
+
+def timings(jobs: list[dict], own: str = 'pr-result') -> list[str]:
+    """A table with each job's wait (created to started) and run time (started to completed); the job that writes it is not in it."""
+    rows = ['| job | result | wait | run |', '| --- | --- | --- | --- |']
+    for job in jobs:
+        if job.get('name') == own:
+            continue
+        skipped = job.get('conclusion') == 'skipped'
+        wait = None if skipped else seconds(job.get('created_at'), job.get('started_at'))
+        run = None if skipped else seconds(job.get('started_at'), job.get('completed_at'))
+        rows.append(f"| {printable(job.get('name', '?')).replace('|', '/')} | {printable(job.get('conclusion') or job.get('status') or '?')} | {shown(wait)} | {shown(run)} |")
+    return rows
+
+
+def read_jobs(repo: str, run_id: str) -> list[dict]:
+    out = subprocess.run(
+        ['gh', 'api', '--paginate', f'repos/{repo}/actions/runs/{run_id}/jobs?per_page=100', '--jq', '.jobs[]'],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return [json.loads(line) for line in out.splitlines() if line.strip()]
+
+
+def main(argv: list[str]) -> int:
+    if argv[1:] == ['verdict']:
+        try:
+            needs = json.loads(os.environ['NEEDS'])
+        except (KeyError, ValueError):
+            print('pr-result: the results of the jobs cannot be read')
+            return 1
+        ok, lines = verdict(needs)
+        print('\n'.join(lines))
+        return 0 if ok else 1
+    if argv[1:] == ['timings']:
+        print('### Time of each job\n')
+        print('\n'.join(timings(read_jobs(os.environ['REPO'], os.environ['RUN_ID']))))
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
