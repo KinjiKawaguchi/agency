@@ -74,8 +74,10 @@ mutants() { # mutants <mode> [VAR=value...]: runs the script on a diff of one Ru
   FAKE_STATE="$work/state" FAKE_MODE="$1"; export FAKE_STATE FAKE_MODE
   shift
   printf -- '--- a/crates/agency-core/src/a.rs\n+++ b/crates/agency-core/src/a.rs\n@@ -1 +1 @@\n-old\n+new\n' > "$work/changes.diff"
+  # The checkout the run reads the changed sources from: the one line the diff adds, in a file with no function.
+  rm -rf "$work/tree"; mkdir -p "$work/tree/crates/agency-core/src"; printf 'new\n' > "$work/tree/crates/agency-core/src/a.rs"
   set +e
-  output="$(env PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$@" "$mutants_script" 2>&1)"
+  output="$(cd "$work/tree" && env PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$@" "$mutants_script" 2>&1)"
   status=$?
   set -e
 }
@@ -85,7 +87,10 @@ mutants caught
 expect "mutants that are all caught exit 0" "$status" 0
 summary_has "all caught" "3 of 3 mutants judged (3 caught, 0 survived, 0 timed out, 0 did not compile)"
 summary_has "all caught" "Every mutant that compiled was caught by a test."
-expect "cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
+expect "cargo mutants is asked for the listing of the diff, rust-items for the items of the changed file, and then cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --list --json --in-diff $work/changes.diff
+run --quiet --locked --manifest-path $PWD/scripts/ci/rust-items/Cargo.toml -- crates/agency-core/src/a.rs
+mutants --in-diff $work/changes.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
+case "$(cat "$work/summary")" in *"no mutant is made of"*) fail "a change that every line of is taken in names lines: $(cat "$work/summary")" ;; esac
 
 # What each judged mutant cost is in the summary, the longest first, so that the shards can be sized from the runs.
 # shellcheck disable=SC2016  # the backticks are for Markdown
@@ -138,6 +143,60 @@ case "$(cat "$work/summary")" in *"stopped on an error"*) fail "a timeout is cal
 mutants none
 expect "a share with no mutant exits 0" "$status" 0
 summary_has "none" "No mutant fell to this share."
+
+# The diff the run builds from git is made without quoting a non-ASCII file name, which mutants_unjudged.py reads.
+repo="$work/quote-repo"; rm -rf "$repo"; mkdir -p "$repo/src"
+git -C "$repo" init -q -b main
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q --allow-empty -m base
+git -C "$repo" checkout -q -b change
+printf 'fn a() {}\n' > "$repo/src/$(printf '\303\251').rs"
+git -C "$repo" add -A
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m change
+rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"
+(cd "$repo" && FAKE_STATE="$work/state" FAKE_MODE=caught FAKE_LIST_NONE=1 PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_WORK="$work/mutants-run" MUTANTS_BLOCKING=1 "$mutants_script" main > "$work/quote-output" 2>&1) && quote_status=0 || quote_status=$?
+expect "a change to a file with a non-ASCII name is read, and its line named" "$quote_status" 1
+case "$(cat "$work/summary")" in *"src/é.rs:1: fn a() {}"*) ;; *) fail "the non-ASCII file is not named: $(cat "$work/summary" "$work/quote-output")" ;; esac
+
+# The added lines that no mutant is made of: only the first share asks, before it mutates anything, and it is red only when asked to block.
+mutants caught FAKE_LIST_NONE=1
+expect "report only, a line no mutant is made of is named and the run exits 0" "$status" 0
+summary_has "unjudged" "Added lines no mutant is made of"
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "unjudged" '- `crates/agency-core/src/a.rs:1: new`'
+summary_has "unjudged" "3 of 3 mutants judged"
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "asked to block, a run that judged everything it had but left a line unjudged fails" "$status" 1
+summary_has "unjudged, blocking" "Every mutant that compiled was caught by a test."
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1 MUTANTS_SHARD=1/4
+expect "another share than the first does not ask, and is not red for it" "$status" 0
+case "$(cat "$work/state/calls")" in *"--list"* | *"rust-items"*) fail "a share that is not the first asks for the listing or the items: $(cat "$work/state/calls")" ;; esac
+mutants none FAKE_LIST_NONE=1
+summary_has "no mutant at all" "No mutant fell to this share."
+summary_has "no mutant at all" "Added lines no mutant is made of"
+expect "a change that every mutant was skipped of is named, report only" "$status" 0
+mutants none FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "and it is red when asked to block, though the share had nothing to judge" "$status" 1
+mutants none MUTANTS_BLOCKING=1
+expect "a share with nothing to judge and nothing unjudged is not red" "$status" 0
+mutants caught FAKE_LIST_FAILS=1
+expect "a listing that fails fails the run, so that nobody reads it as none" "$status" 1
+summary_has "listing fails" "could not list the mutants"
+expect "and nothing is mutated" "$(grep -c -- '--in-place' "$work/state/calls")" 0
+mutants caught FAKE_LIST_JUNK=1
+expect "a listing that cannot be read fails the run" "$status" 1
+summary_has "junk listing" "could not be read"
+mutants caught FAKE_LIST_EMPTY=1
+expect "an empty listing is the answer 'no mutant' and not an error: the line is named, report only" "$status" 0
+summary_has "empty listing" "Added lines no mutant is made of"
+mutants caught FAKE_LIST_EMPTY=1 MUTANTS_BLOCKING=1
+expect "and it is red when asked to block" "$status" 1
+mutants caught FAKE_ITEMS_FAILS=1
+expect "items that cannot be read fail the run, so that nobody reads them as none" "$status" 1
+summary_has "items fail" "rust-items could not read the changed sources"
+expect "and nothing is mutated either" "$(grep -c -- '--in-place' "$work/state/calls")" 0
+mutants caught FAKE_ITEMS_JUNK=1
+expect "items that are not JSON fail the run" "$status" 1
+summary_has "junk items" "could not be read"
 
 mutants nobase
 expect "a baseline that fails judges nothing and fails the run, so that it is seen" "$status" 1

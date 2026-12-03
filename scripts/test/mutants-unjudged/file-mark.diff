@@ -1,0 +1,10 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e69de29..01621bf 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -0,0 +1,5 @@
++#![cfg_attr(miri, mutants::skip)]
++
++pub fn gate(n: u32) -> bool {
++    n > 3
++}

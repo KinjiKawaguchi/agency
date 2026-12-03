@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """The result of the checks of a pull request, and how long each job took (agency#1823, pr.yml).
 
-    pr_result.py verdict     reads $NEEDS (the `needs` context of the `pr-result` job as JSON); exits 1 when a check was not as it should be
+    pr_result.py verdict     reads $NEEDS (the `needs` context of the `pr-result` job as JSON), $BASE_REF (the branch the pull request goes to) and
+                             $DEFAULT_BRANCH; exits 1 when a check was not as it should be or the pull request goes to another branch
     pr_result.py timings     reads the jobs of run $RUN_ID of $REPO from GitHub and prints a table of each one's wait and run time
 
 The verdict holds the `changes` job and the area jobs of pr.yml to what `pick-checks.py` selected: an area that was selected has run and passed,
 one that was not selected was skipped. A job that is skipped when its area was selected is a failure, so that a wrong condition in pr.yml cannot
 turn a check off, and `changes` itself must have passed: without its answer every area job is skipped, which is no pass.
+
+The pick is made against the base of the pull request, so that a pull request that goes to a branch other than the default one (one that already
+holds other changes) is picked on a smaller change than it will bring to the default branch. It is not judged: its result is a failure that names
+the base. pr.yml also runs again when the base is edited, so that a pull request moved to the default branch is picked again.
 """
 
 from __future__ import annotations
@@ -76,6 +81,15 @@ def verdict(needs: dict) -> tuple[bool, list[str]]:
     return not problems, problems or lines
 
 
+def base_problems(base: str | None, default: str | None) -> list[str]:
+    """A line for a pull request that goes to a branch other than the default one, or whose base or default branch is not known."""
+    if not base or not default:
+        return ['the base of the pull request or the default branch is not known: the pick cannot be held to it']
+    if base != default:
+        return [f'the pull request goes to {printable(base)}, not {printable(default)}: its pick was made against that branch, so it is not judged']
+    return []
+
+
 def seconds(start: str | None, end: str | None) -> float | None:
     if not start or not end:
         return None
@@ -118,8 +132,9 @@ def main(argv: list[str]) -> int:
             print('pr-result: the results of the jobs cannot be read')
             return 1
         ok, lines = verdict(needs)
-        print('\n'.join(lines))
-        return 0 if ok else 1
+        wrong_base = base_problems(os.environ.get('BASE_REF'), os.environ.get('DEFAULT_BRANCH'))
+        print('\n'.join(wrong_base + lines))
+        return 0 if ok and not wrong_base else 1
     if argv[1:] == ['timings']:
         print('### Time of each job\n')
         print('\n'.join(timings(read_jobs(os.environ['REPO'], os.environ['RUN_ID']))))

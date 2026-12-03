@@ -3,6 +3,7 @@ import { useI18n } from '../i18n'
 import { formatDuration } from './duration'
 import { allMerged } from './series'
 import '../i18n/areas/evaluation'
+import '../i18n/areas/durationUnits'
 
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -20,7 +21,7 @@ const oneDecimal = (value: number): string => String(Math.round(value * 10) / 10
 export function SummaryTiles({ summary, days }: { summary: EvaluationSummary; days: number }) {
   const { t, fmt } = useI18n()
   const text = t.evaluation.tiles
-  const duration = (seconds: number): string => formatDuration(seconds, t.evaluation.units)
+  const duration = (seconds: number): string => formatDuration(seconds, t.durationUnits)
   const merged = allMerged(summary)
   const lead = (median: number | undefined, p90: number | undefined): Pick<Parameters<typeof Tile>[0], 'value' | 'note'> =>
     median === undefined || p90 === undefined ? { value: '—', note: t.evaluation.noData } : { value: duration(median), note: text.leadNote(duration(p90)) }

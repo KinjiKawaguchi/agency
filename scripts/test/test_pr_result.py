@@ -128,15 +128,47 @@ class Verdict(unittest.TestCase):
     def test_the_command_exits_with_the_verdict(self) -> None:
         import json
         script = str(ROOT / 'scripts' / 'ci' / 'pr_result.py')
-        def exit_code(needs: str | None) -> int:
-            env = {key: value for key, value in os.environ.items() if key != 'NEEDS'}
+        def exit_code(needs: str | None, base: str | None = 'main', default: str | None = 'main') -> int:
+            env = {key: value for key, value in os.environ.items() if key not in ('NEEDS', 'BASE_REF', 'DEFAULT_BRANCH')}
+            env.update({'BASE_REF': base, 'DEFAULT_BRANCH': default})
             if needs is not None:
                 env['NEEDS'] = needs
+            env = {key: value for key, value in env.items() if value is not None}
             return subprocess.run([sys.executable, '-I', '-B', script, 'verdict'], env=env, capture_output=True).returncode
         self.assertEqual(exit_code(json.dumps(run_needs({'web'}))), 0)
         self.assertEqual(exit_code(json.dumps(run_needs({'web'}, {'area-web': 'failure'}))), 1)
         self.assertEqual(exit_code('not json'), 1)
         self.assertEqual(exit_code(None), 1)
+        passing = json.dumps(run_needs({'web'}))
+        self.assertEqual(exit_code(passing, base='feat/other'), 1, 'a pull request to another branch is not judged')
+        self.assertEqual(exit_code(passing, base=None), 1, 'a base that is not known is not main')
+        self.assertEqual(exit_code(passing, default=None), 1, 'a default branch that is not known is not a match')
+        self.assertEqual(exit_code(passing, base='', default=''), 1, 'two empty names are not the same branch')
+        self.assertEqual(exit_code(passing, base='release', default='release'), 0, 'the default branch is whatever the repository says')
+
+    def test_the_log_of_a_wrong_base_says_which_base_and_which_default_branch(self) -> None:
+        import json
+        script = str(ROOT / 'scripts' / 'ci' / 'pr_result.py')
+        env = {key: value for key, value in os.environ.items() if key not in ('NEEDS', 'BASE_REF', 'DEFAULT_BRANCH')}
+        env.update({'NEEDS': json.dumps(run_needs({'web'})), 'BASE_REF': 'feat/other', 'DEFAULT_BRANCH': 'main'})
+        done = subprocess.run([sys.executable, '-I', '-B', script, 'verdict'], env=env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn('feat/other', done.stdout, 'a red pr-result must say why in the log')
+        self.assertIn('main', done.stdout)
+        self.assertIn('web: picked=true', done.stdout, 'the lines of the areas are still printed beside the base')
+        env['BASE_REF'] = 'main'
+        done = subprocess.run([sys.executable, '-I', '-B', script, 'verdict'], env=env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0)
+        self.assertNotIn('goes to', done.stdout, 'a pull request to the default branch has no wrong-base line')
+
+    def test_a_base_other_than_the_default_branch_is_named_and_a_name_cannot_start_a_log_line(self) -> None:
+        self.assertEqual(RESULT.base_problems('main', 'main'), [])
+        for base, default in ((None, 'main'), ('main', None), ('', '')):
+            self.assertIn('not known', RESULT.base_problems(base, default)[0])
+        line = RESULT.base_problems('feat/x', 'main')[0]
+        self.assertIn('feat/x', line)
+        self.assertIn('main', line)
+        self.assertNotIn('\n', RESULT.base_problems('a\n::error::b', 'main')[0])
 
     def test_a_value_of_the_event_with_a_control_character_does_not_start_a_log_line(self) -> None:
         ok, lines = RESULT.verdict(run_needs({'rust'}, {'area-rust': '::error::x\nfailure'}))
@@ -270,6 +302,18 @@ class PrYml(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertIn('web=true', output.read_text().splitlines())
             self.assertIn('rust=false', output.read_text().splitlines())
+
+    def test_a_base_change_runs_the_workflow_again_and_every_event_runs_everything(self) -> None:
+        trigger = self.document.get('on', self.document.get(True))['pull_request']
+        self.assertEqual(set(trigger['types']), {'opened', 'synchronize', 'reopened', 'edited'})
+        for name, job in self.document['jobs'].items():
+            if name.startswith('area-') or name in ('changes', 'pr-result'):
+                self.assertNotIn('github.event.action', str(job.get('if', '')), f'{name} is skipped for some events: a skipped pr-result on a head can hide a failure')
+
+    def test_pr_result_is_given_the_base_and_the_default_branch_of_the_repository(self) -> None:
+        step = next(step for step in self.document['jobs']['pr-result']['steps'] if 'verdict' in step.get('run', ''))
+        self.assertEqual(step['env']['BASE_REF'], '${{ github.event.pull_request.base.ref }}')
+        self.assertEqual(step['env']['DEFAULT_BRANCH'], '${{ github.event.repository.default_branch }}')
 
     def test_it_listens_to_pull_requests_only_and_one_run_for_each_replaces_the_one_before(self) -> None:
         self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request'})

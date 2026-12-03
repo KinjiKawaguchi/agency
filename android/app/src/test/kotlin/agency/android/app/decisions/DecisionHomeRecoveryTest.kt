@@ -29,13 +29,14 @@ class DecisionHomeRecoveryTest {
         assertTrue(current(scope).renameTo(legacy(scope)))
     }
 
-    @Test fun corruptOtherHomeDoesNotBlockConfirmedRecoveryOrANewSignIn() = runTest {
+    @Test fun corruptSelectedAndOtherHomesDoNotBlockConfirmedRecoveryOrANewSignIn() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val store = store()
         store.write(fixture.scope, listOf(fixture.kept))
         store.write(other, listOf(fixture.kept.copy(home = other.origin)))
         current(other).writeText("{")
+        current().writeText("{")
         var unavailable = true
         val node = FakeNode()
         val keys = FakeKeys()
