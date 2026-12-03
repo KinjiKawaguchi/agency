@@ -3,12 +3,14 @@
 //! written in units. A guest does not read it, and it is the same answer for any viewer who may.
 mod common;
 
+use agency_core::invites::{invite, join};
 use agency_core::orgs;
 use agency_proto::org::{Department, TeamPlace};
 use agency_proto::org_chart::{ChartMemberKind, OrgChart};
 use agency_proto::view::PersonStatus;
+use agency_proto::Role;
 use common::guests::{call, with_guest, CAROL};
-use common::{alice, body, get, id, joined_bob, put_org_in_units, Running};
+use common::{alice, body, get, id, joined_bob, memory_runtime, node, put_org_in_units, Running};
 use reqwest::Method;
 use serde_json::{json, Value};
 
@@ -433,4 +435,64 @@ async fn a_unit_s_targets_are_on_the_chart_with_the_kpis_they_name_and_no_other(
         ["revenue", "activation"],
         "the KPIs targets name, in the definition's order, and not churn, which none names"
     );
+}
+
+/// What the wire says of a member's `role`, by member id: the text, or `None` where the field is left out.
+fn roles_of(answer: &Value) -> Vec<(String, Option<String>)> {
+    answer["members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|member| {
+            (
+                member["id"].as_str().unwrap().to_owned(),
+                member
+                    .get("role")
+                    .map(|role| role.as_str().unwrap().to_owned()),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_person_s_role_is_on_the_chart_as_the_definition_has_it_and_an_agent_has_none() {
+    let (alice, _) = alice().await;
+    let _bob = joined_bob(&alice).await;
+    let carol = node("carol", memory_runtime().0).await;
+    let link = invite(&alice.node, &id("acme"), None, Role::Answerer).unwrap();
+    join(&carol.node, &link, |_| true).await.unwrap();
+    put_org_in_units(
+        &alice,
+        json!([
+            { "id": "product", "label": "Product", "head": "alice" },
+            { "id": "app", "label": "App", "parent": "product", "head": "app-lead", "team": { "node": alice.url() } },
+        ]),
+        json!([{ "id": "app-lead", "label": "App lead", "unit": "app" }]),
+        &[("alice", "product"), ("bob", "app")],
+        "app",
+    );
+    let (status, answer) = chart_of(&alice).await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(
+        roles_of(&answer),
+        [
+            ("alice".to_owned(), Some("member".to_owned())),
+            ("bob".to_owned(), Some("member".to_owned())),
+            ("carol".to_owned(), Some("answerer".to_owned())),
+            ("app-lead".to_owned(), None),
+        ],
+        "each person says the role the definition gives them, an agent has none, and none is a default"
+    );
+    let chart = read_chart(&alice).await;
+    let role = |name: &str| {
+        chart
+            .members
+            .iter()
+            .find(|one| one.id == id(name))
+            .unwrap()
+            .role
+    };
+    assert_eq!(role("alice"), Some(Role::Member));
+    assert_eq!(role("carol"), Some(Role::Answerer));
+    assert_eq!(role("app-lead"), None);
 }
