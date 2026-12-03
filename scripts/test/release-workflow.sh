@@ -323,6 +323,7 @@ broken "the checks job has a contents scope" release-snapshot.yml '/^  checks:/,
 broken "the checks job has a pull-requests scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      pull-requests: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
 broken "the checks job checks out the repository" release-snapshot.yml '/^  checks:/,$ s|    steps:|    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1|' "checks out the repository"
 broken "the checks job does not wait for the snapshot" release-snapshot.yml '/^  checks:/,$ s|    needs: snapshot|    needs: resolve|' "'checks' job of release-snapshot.yml does not wait for the 'snapshot' job"
+# shellcheck disable=SC2016  # the text of the workflow
 broken "the checks job does not run ci.yml" release-snapshot.yml 's|gh workflow run "\$workflow" --ref|gh workflow list --ref|' "does not run each workflow on the branch"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the snapshot job does not pass the branch on" release-snapshot.yml 's|      branch: ${{ steps.pull-request.outputs.branch }}|      branch: ""|' "does not pass the branch on"
