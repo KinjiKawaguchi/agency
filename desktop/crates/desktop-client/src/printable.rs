@@ -92,42 +92,67 @@ pub fn printable_text(text: &str) -> String {
     marked(text, &SET.text_keeps)
 }
 
-/// The one-line strings of an answer that the screens draw: the web's labels and titles, and the names a post, a
-/// held change or a chosen option carries, which the web makes printable where it draws them.
-const LINE_KEYS: [&str; 10] = [
-    "label",
-    "choiceLabel",
-    "title",
-    "summary",
-    "status",
-    "from",
-    "choice",
-    "what",
-    "member",
-    "device",
+/// The strings of an answer that are identifiers: compared with one another, with the account the app was started
+/// for, or put in a path, and never drawn. They, and the lists of them, are left as the node gave them; a value of
+/// such a key that is not a string or a list of strings is walked like any other.
+const IDENTIFIERS: [&str; 9] = [
+    "id",
+    "org",
+    "team",
+    "viewer",
+    "by",
+    "key",
+    "mine",
+    "waitingOnViewer",
+    "blocks",
 ];
 
-/// What an agent or a person wrote with lines, as the web's `TEXT_KEYS`.
+/// What an agent or a person wrote with lines, as the web's `TEXT_KEYS`; an option's `text` is one line all the same.
 const TEXT_KEYS: [&str; 4] = ["context", "document", "detail", "text"];
 
-/// An answer of the node with every such string in it made printable, wherever it lies, before it is read into the
-/// app's types, so that nothing the app draws skips it. Identifiers are left as the node gave them: they are checked
-/// as identifiers. What is drawn is not what the node gave, so a decision sent back must not echo these strings.
-pub(crate) fn made_printable(value: Value) -> Value {
+/// The key of the options, whose `text` is the one line an owner chooses by.
+const OPTIONS: &str = "options";
+
+fn is_identifier(value: &Value) -> bool {
     match value {
-        Value::Array(items) => Value::Array(items.into_iter().map(made_printable).collect()),
+        Value::String(_) => true,
+        Value::Array(items) => items.iter().all(Value::is_string),
+        _ => false,
+    }
+}
+
+/// An answer of the node with every string in it made printable, wherever it lies and whatever its key, before it is
+/// read into the app's types: a key a screen starts to draw is safe without a list to add it to. Only identifiers
+/// are left as the node gave them. What is drawn is not what the node gave, so a decision sent back must not echo
+/// these strings.
+pub(crate) fn made_printable(value: Value) -> Value {
+    walk(value, false)
+}
+
+fn walk(value: Value, is_option: bool) -> Value {
+    match value {
+        Value::String(text) => Value::String(printable(&text)),
+        Value::Array(items) => Value::Array(
+            items
+                .into_iter()
+                .map(|item| walk(item, is_option))
+                .collect(),
+        ),
         Value::Object(object) => Value::Object(
             object
                 .into_iter()
                 .map(|(key, inside)| {
                     let drawn = match inside {
-                        Value::String(text) if LINE_KEYS.contains(&key.as_str()) => {
-                            Value::String(printable(&text))
+                        inside if IDENTIFIERS.contains(&key.as_str()) && is_identifier(&inside) => {
+                            inside
                         }
-                        Value::String(text) if TEXT_KEYS.contains(&key.as_str()) => {
+                        Value::String(text)
+                            if TEXT_KEYS.contains(&key.as_str())
+                                && !(is_option && key == "text") =>
+                        {
                             Value::String(printable_text(&text))
                         }
-                        other => made_printable(other),
+                        other => walk(other, key == OPTIONS),
                     };
                     (key, drawn)
                 })
@@ -222,6 +247,80 @@ mod tests {
         }
         for key in texts {
             assert_eq!(drawn[key], "a?b\nc", "{key} keeps its lines");
+        }
+    }
+
+    /// Each identifier is left as the node gave it, as a string and as a list, so that taking one off the list fails here;
+    /// a key no list names is made printable.
+    #[test]
+    fn only_identifiers_are_left_as_given_and_an_unnamed_key_is_printable() {
+        let identifiers = [
+            "id",
+            "org",
+            "team",
+            "viewer",
+            "by",
+            "key",
+            "mine",
+            "waitingOnViewer",
+            "blocks",
+        ];
+        for key in identifiers {
+            let answer = json!({"inside": [{ key: "a\u{202E}b" }, { key: ["a\u{202E}b"] }]});
+            assert_eq!(
+                made_printable(answer.clone()),
+                answer,
+                "{key} is an identifier"
+            );
+        }
+        let unnamed = made_printable(
+            json!({"notYetDrawn": "a\u{202E}b", "nested": {"inside": ["c\u{2066}d"]}}),
+        );
+        assert_eq!(unnamed["notYetDrawn"], "a?b");
+        assert_eq!(unnamed["nested"]["inside"][0], "c?d");
+        let shaped = made_printable(json!({"id": {"label": "a\u{202E}b"}}));
+        assert_eq!(
+            shaped["id"]["label"], "a?b",
+            "an identifier key holding more than strings is walked"
+        );
+    }
+
+    /// An option's text is the one line the owner chooses by, as on the web; its detail and a post's text keep lines.
+    #[test]
+    fn an_options_text_is_one_line_and_other_texts_keep_their_lines() {
+        let answer = json!({"options": [{"key": "yes", "text": "Ship\nit", "detail": "Ship\nit"}],
+                            "thread": [{"text": "Ship\nit"}]});
+        let drawn = made_printable(answer);
+        assert_eq!(drawn["options"][0]["text"], "Ship?it");
+        assert_eq!(drawn["options"][0]["detail"], "Ship\nit");
+        assert_eq!(drawn["thread"][0]["text"], "Ship\nit");
+    }
+}
+
+/// A time not in the protocol's form is not drawn, but it comes out of the boundary printable all the same.
+#[cfg(test)]
+mod times {
+    use super::made_printable;
+    use serde_json::json;
+
+    #[test]
+    fn a_time_the_screen_may_draw_as_written_comes_out_printable() {
+        let written = "2026-01-02\u{202E}Z00:00:00T";
+        let answer = json!({
+            "view": {"requests": [{"createdAt": written, "thread": [{"at": written}]}]},
+            "rootChanges": [{"receivedAt": written}],
+        });
+        let drawn = made_printable(answer);
+        let request = &drawn["view"]["requests"][0];
+        for (name, value) in [
+            ("createdAt", &request["createdAt"]),
+            ("at", &request["thread"][0]["at"]),
+            ("receivedAt", &drawn["rootChanges"][0]["receivedAt"]),
+        ] {
+            assert!(
+                !value.as_str().unwrap().contains('\u{202E}'),
+                "{name} drawn raw: {value}"
+            );
         }
     }
 }
