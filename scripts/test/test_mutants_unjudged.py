@@ -34,7 +34,7 @@ def captured(name: str) -> list[str]:
 
 
 def no_items() -> dict:
-    return collections.defaultdict(list)
+    return collections.defaultdict(lambda: mu.FileItems([], []))
 
 
 def diff_adding(path: str, first: int, *lines: str, removed: tuple[str, ...] = ()) -> str:
@@ -57,7 +57,7 @@ def mutant_in(path: str, own: tuple[tuple[int, int], tuple[int, int]], function:
 def paths_of(diff: str) -> dict:
     """An empty list of items for each file the diff adds lines to (none of them has an item written in a function)."""
     try:
-        return {added.path: [] for added in mu.added_lines(diff)}
+        return {added.path: {"nested": [], "marked": []} for added in mu.added_lines(diff)}
     except ValueError:
         return {}
 
@@ -91,6 +91,18 @@ class WhatTheRealCargoMutantsListed(unittest.TestCase):
         self.assertNotIn("6", captured("nested"))
         self.assertNotIn("7", captured("nested"))
         self.assertNotIn("11", captured("nested"))
+
+    def test_a_mark_on_an_expression_or_a_statement_switches_off_the_lines_it_covers(self):
+        # `#[cfg_attr(miri, mutants::skip)] out.push(n > 3);` in `record` (2-3) and `keep(out, n > 4)` in `gate` (11-12)
+        self.assertEqual(captured("expr-skip"), ["2", "3", "11", "12"])
+
+    def test_a_mark_on_a_let_an_arm_a_field_or_a_field_value_is_found_in_any_spelling(self):
+        # a `let` (2-3), a match arm with a comment inside the mark (9-10), a field with `::mutants` (16-17), a field value (22-23),
+        # a `cfg_attr` in a `cfg_attr` (32-33) and a mark with arguments (38-39); `struct Config` and its braces (15, 18) are outside every function
+        self.assertEqual(captured("marks"), ["2", "3", "9", "10", "15", "16", "17", "18", "22", "23", "32", "33", "38", "39"])
+
+    def test_an_inner_attribute_naming_mutants_marks_the_whole_file(self):
+        self.assertEqual(captured("file-mark"), ["1", "3", "4", "5"])
 
     def test_a_braced_const_argument_before_the_body_does_not_hide_a_nested_function(self):
         self.assertEqual(captured("where"), ["5", "6", "7", "8"])
@@ -135,7 +147,7 @@ class WhichLinesCount(unittest.TestCase):
         return [f"{added.path}:{added.line}" for added in mu.unjudged(diff, mutants, CONFIG, no_items() if items is None else items)]
 
     def nested_found(self, mutants: list[dict], nested: list[mu.Item], line: int) -> list[str]:
-        return [x.rsplit(":", 1)[1] for x in self.found(diff_adding("src/lib.rs", line, "x"), mutants, {"src/lib.rs": nested})]
+        return [x.rsplit(":", 1)[1] for x in self.found(diff_adding("src/lib.rs", line, "x"), mutants, {"src/lib.rs": mu.FileItems(nested, [])})]
 
     def test_a_line_of_a_nested_function_counts_only_when_that_function_is_the_function_of_a_mutant(self):
         outer = mutant("src/lib.rs", 2, (1, 6))
@@ -199,6 +211,24 @@ class WhichLinesCount(unittest.TestCase):
         twin = [mu.Item("item", ((3, 5), (3, 30))), mu.Item("fn", ((3, 5), (3, 30)))]
         self.assertEqual(self.nested_found([outer, inside], twin[:1], 3), [])
         self.assertEqual(self.nested_found([outer, inside], twin, 3), ["3"])
+
+    def test_a_line_inside_a_marked_span_is_named_though_a_mutant_spans_it(self):
+        outer = mutant("src/lib.rs", 3, (1, 6))
+        marked = {"src/lib.rs": mu.FileItems([], [((3, 5), (3, 30))])}
+        self.assertEqual(self.found(diff_adding("src/lib.rs", 3, "x"), [outer], marked), ["src/lib.rs:3"])
+        self.assertEqual(self.found(diff_adding("src/lib.rs", 2, "x"), [outer], marked), [])
+        self.assertEqual(self.found(diff_adding("src/lib.rs", 4, "x"), [outer], marked), [])
+
+    def test_a_marked_span_names_every_line_it_covers_first_and_last_included(self):
+        outer = mutant("src/lib.rs", 3, (1, 9))
+        marked = {"src/lib.rs": mu.FileItems([], [((3, 5), (6, 6))])}
+        diff = diff_adding("src/lib.rs", 2, "a", "b", "c", "d", "e", "f")
+        self.assertEqual(self.found(diff, [outer], marked), [f"src/lib.rs:{line}" for line in (3, 4, 5, 6)])
+
+    def test_a_mark_in_another_file_names_nothing_here(self):
+        outer = mutant("src/lib.rs", 3, (1, 6))
+        marked = {"src/lib.rs": mu.FileItems([], []), "src/other.rs": mu.FileItems([], [((1, 1), (9, 1))])}
+        self.assertEqual(self.found(diff_adding("src/lib.rs", 3, "x"), [outer], marked), [])
 
     def test_a_file_with_no_items_given_is_an_answer_it_cannot_give(self):
         with self.assertRaises(KeyError):
@@ -312,7 +342,7 @@ class WhatItSays(unittest.TestCase):
             root = pathlib.Path(folder)
             (root / "change.diff").write_text(diff_adding(FILE, 5, "let caf\u00e9 = 1;"), encoding="utf-8")
             (root / "list.json").write_text("[]")
-            (root / "items.json").write_text(json.dumps({FILE: []}))
+            (root / "items.json").write_text(json.dumps({FILE: {"nested": [], "marked": []}}))
             env = {**os.environ, "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
             script = str(ROOT / "scripts" / "ci" / "mutants_unjudged.py")
             arguments = [sys.executable, "-B", script, str(root / "change.diff"), str(root / "list.json"), str(root / "items.json")]
@@ -321,7 +351,10 @@ class WhatItSays(unittest.TestCase):
 
     def test_items_that_are_not_given_or_not_items_exit_2_and_never_guess(self):
         diff = diff_adding(FILE, 5, "let a = 1;")
-        for items in ({}, "not json", "[]", {FILE: [{"kind": "fn"}]}, {FILE: [{"kind": "fn", "start": [1], "end": [2, 3]}]}):
+        nested = {"kind": "fn", "start": [1, 1], "end": [2, 3]}
+        for items in ({}, "not json", "[]", {FILE: []}, {FILE: {"nested": [{"kind": "fn"}], "marked": []}},
+                      {FILE: {"nested": [{**nested, "start": [1]}], "marked": []}}, {FILE: {"nested": []}},
+                      {FILE: {"nested": [], "marked": [{"start": [1, 1]}]}}):
             with self.subTest(items):
                 self.assertEqual(run_main(diff, [mutant(FILE, 5)], CONFIG, items)[0], 2)
 
@@ -350,8 +383,8 @@ class WhatItSays(unittest.TestCase):
     def test_the_kind_of_an_item_decides_how_it_is_judged(self):
         diff = diff_adding(FILE, 3, "x")
         listing = [mutant(FILE, 2, (1, 6)), {**mutant(FILE, 3), "span": span((3, 20), (3, 25))}]
-        as_item = {FILE: [{"kind": "item", "start": [3, 5], "end": [3, 30]}]}
-        as_function = {FILE: [{"kind": "fn", "start": [3, 5], "end": [3, 30]}]}
+        as_item = {FILE: {"nested": [{"kind": "item", "start": [3, 5], "end": [3, 30]}], "marked": []}}
+        as_function = {FILE: {"nested": [{"kind": "fn", "start": [3, 5], "end": [3, 30]}], "marked": []}}
         self.assertEqual(run_main(diff, listing, CONFIG, as_item), (0, ""))
         self.assertEqual(run_main(diff, listing, CONFIG, as_function)[0], 1)
 

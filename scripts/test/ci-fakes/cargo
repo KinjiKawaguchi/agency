@@ -19,7 +19,7 @@
 #   FAKE_LIST_FAILS  the listing fails, as a diff it cannot read does
 #   FAKE_LIST_JUNK   the listing is not JSON
 #   FAKE_LIST_EMPTY  the listing is empty, as cargo-mutants answers a change that no mutant is made of in the workspace
-#   (for `cargo run` of scripts/ci/rust-items: it prints no item for each file named after `--`; FAKE_ITEMS_FAILS fails, FAKE_ITEMS_JUNK prints no JSON)
+#   (for `cargo run` of scripts/ci/rust-items: it prints no item and no mark for each file named after `--`; FAKE_ITEMS_FAILS fails, FAKE_ITEMS_JUNK prints no JSON)
 echo "$*" >> "${FAKE_STATE:?}/calls"
 if [ "${1:-}" = run ]; then
   [ -z "${FAKE_ITEMS_FAILS:-}" ] || { echo "rust-items: cannot parse" >&2; exit 1; }
@@ -29,7 +29,7 @@ if [ "${1:-}" = run ]; then
   shift
   printf '{'
   separator=""
-  for file in "$@"; do printf '%s"%s":[]' "${separator}" "${file}"; separator=","; done
+  for file in "$@"; do printf '%s"%s":{"nested":[],"marked":[]}' "${separator}" "${file}"; separator=","; done
   printf '}\n'
   exit 0
 fi

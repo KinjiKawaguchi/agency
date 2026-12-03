@@ -25,6 +25,9 @@ CASES = {
     "nested": (None, "nested.rs.txt"),
     "where": (None, "where.rs.txt"),
     "owned": (None, "nested-owned.rs.txt"),
+    "expr-skip": (None, "expr-skip.rs.txt"),
+    "marks": (None, "marks.rs.txt"),
+    "file-mark": (None, "file-mark.rs.txt"),
 }
 RUST_ITEMS = pathlib.Path(__file__).resolve().parents[1] / "ci" / "rust-items" / "Cargo.toml"
 MANIFEST = '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n\n[lib]\npath = "src/lib.rs"\n'
@@ -62,7 +65,7 @@ def list_with_cargo_mutants(before: str | None, after: str) -> tuple[str, list[d
         diff = git(crate, "diff", "--no-color", "--", "src/lib.rs")
         (crate / "change.diff").write_text(diff)
         listed = subprocess.run(["cargo", "mutants", "--list", "--json", "--in-diff", "change.diff"], cwd=crate, check=True, capture_output=True, text=True)
-        return diff, trimmed(json.loads(listed.stdout))
+        return diff, trimmed(json.loads(listed.stdout or "[]"))  # a change with no mutant is answered with nothing at all
 
 
 def items_with_rust_items(after: str, target: str) -> dict:

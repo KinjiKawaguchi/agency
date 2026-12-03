@@ -8,6 +8,11 @@ added lines outside the test files, each must lie in the span of a mutant it lis
 or in the span of the function that mutant belongs to, which takes in the signature and the closing brace. An added line that no mutant's
 span takes in is one the mutation run will not hold a test to.
 
+cargo-mutants also makes no mutant of what an attribute naming `mutants` is on when that is a statement or an expression (`#[cfg_attr(miri,
+mutants::skip)] out.push(n > 3);`) while the function around it keeps its mutants and its span. So `rust-items` also reports every node, of
+any kind, that carries an attribute naming `mutants` (`cfg_attr` and any spelling included), and every such attribute: an added line inside
+one of those spans is named, and so is an added attribute naming `mutants` wherever it is.
+
 The span of a function's mutant takes in the items written inside its body, and cargo-mutants makes none of a nested function under
 `mutants::skip` or of the body of a `macro_rules!`. So where the items nested in a function body are comes from `scripts/ci/rust-items`, which
 reads the source with the parser cargo-mutants reads it with: an added line inside such an item counts only when that item has mutants of
@@ -87,6 +92,13 @@ class Item(NamedTuple):
     span: Span
 
 
+class FileItems(NamedTuple):
+    """What rust-items says of a file: the items nested in a function body, and the spans an attribute naming `mutants` is on."""
+
+    nested: list[Item]
+    marked: list[Span]
+
+
 class Listing(NamedTuple):
     """What cargo-mutants listed for one file: the span of each mutant, and the span of the function each belongs to."""
 
@@ -108,12 +120,19 @@ def listings_by_file(mutants: list[dict]) -> dict[str, Listing]:
     return listings
 
 
-def items_by_file(raw: dict) -> dict[str, list[Item]]:
+def position(raw: list) -> Position:
+    return raw[0], raw[1]
+
+
+def items_by_file(raw: dict) -> dict[str, FileItems]:
     if not isinstance(raw, dict):
         raise ValueError("the items are not an object of files")
     return {
-        path: [Item(item["kind"], ((item["start"][0], item["start"][1]), (item["end"][0], item["end"][1]))) for item in items]
-        for path, items in raw.items()
+        path: FileItems(
+            [Item(item["kind"], (position(item["start"]), position(item["end"]))) for item in entry["nested"]],
+            [(position(mark["start"]), position(mark["end"])) for mark in entry["marked"]],
+        )
+        for path, entry in raw.items()
     }
 
 
@@ -154,8 +173,11 @@ def changed_files(diff: str, config: dict) -> list[str]:
     return list(dict.fromkeys(paths))
 
 
-def unjudged(diff: str, mutants: list[dict], config: dict, items: dict[str, list[Item]]) -> list[Added]:
+def unjudged(diff: str, mutants: list[dict], config: dict, items: dict[str, FileItems]) -> list[Added]:
     """The added lines that no mutant is made of.
+
+    A line inside a node that an attribute naming `mutants` is on is named whatever the listing says: cargo-mutants makes no mutant of a
+    function, a statement or an expression it marks, and which kinds of node it reads the mark on is its own business.
 
     A line takes a mutant's span, or the span of the function of one. The span of a function takes in the items written in its body, which
     cargo-mutants may have made nothing of (a nested function under `mutants::skip`, the body of a `macro_rules!`): of the items that hold the
@@ -167,7 +189,11 @@ def unjudged(diff: str, mutants: list[dict], config: dict, items: dict[str, list
         if not is_code(added.text) or machine_ready.is_test_file(added.path, config):
             continue
         listing = listings.get(added.path, Listing([], set()))
-        nested = innermost_items(items[added.path], added.line)  # KeyError: rust-items was not asked about the file
+        in_file = items[added.path]  # KeyError: rust-items was not asked about the file
+        if any(holds_line(span, added.line) for span in in_file.marked):
+            found.append(added)
+            continue
+        nested = innermost_items(in_file.nested, added.line)
         every_nested_item_judged = all(is_judged_item(item, added.line, listing) for item in nested)
         in_a_span = any(holds_line(span, added.line) for span in [*listing.mutant_spans, *listing.function_spans])
         if not (in_a_span and every_nested_item_judged):
