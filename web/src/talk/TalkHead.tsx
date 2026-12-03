@@ -18,7 +18,7 @@ interface Props {
   onChange: (filter: AgentFilter) => void
   /** The node searches the messages too: the field says so, takes no more than the node does, and the node's answer is what the rows are. */
   isNodeSearch: boolean
-  /** The replies not read in the rows shown, as the node counts them; none when the node did not give every count or a team could not be read (a lower bound is not the number). */
+  /** The replies not read in the whole list, as the node counts them (`totalUnread`): none when the node did not give every count, a team could not be read, or there are none. */
   unread: number | undefined
 }
 

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type { ConversationListAnswer } from '../api/conversationAnswers'
 import { useApi } from '../api/context'
+import { ApiError } from '../api/errors'
 
 /** The pause after the last key before the node is asked: one call for what was typed, not one for each letter. */
 export const SEARCH_PAUSE_MS = 300
@@ -26,6 +27,8 @@ export type NodeSearch =
   | { status: 'off' }
   /** The words typed are waiting for their pause, or the node has not answered yet. */
   | { status: 'searching' }
+  /** The node has no such route (404): as a node that does not list the search, the names and teams are filtered on this side. */
+  | { status: 'unsupported' }
   | { status: 'found'; answer: ConversationListAnswer }
   | { status: 'failed'; error: Error; retry: () => void }
 
@@ -42,6 +45,7 @@ export function useNodeSearch(typed: string, isOffered: boolean): NodeSearch {
   if (!isAsked) return { status: 'off' }
   if (paused !== words) return { status: 'searching' }
   if (read.data !== undefined) return { status: 'found', answer: read.data }
+  if (read.error instanceof ApiError && read.error.status === 404) return { status: 'unsupported' }
   if (read.error !== null) return { status: 'failed', error: read.error, retry: () => void read.refetch() }
   return { status: 'searching' }
 }

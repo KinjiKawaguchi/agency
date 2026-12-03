@@ -64,7 +64,7 @@ struct TalkWordsTieTests {
         // The list beside the open conversation (a pane on the web); the iPhone has a list then a conversation.
         "choose", "readAgain",
         // The head of the list (search, team choices, what is counted) is the web's first; the iPhone's comes with the talk list's follow-up.
-        "head.searchHint", "head.searchHintNode", "head.searching", "head.searchFailed", "head.searchAgain", "head.teams", "head.agents", "head.waiting", "head.noMatch", "head.query", "head.removeQuery", "head.removeTeam",
+        "head.searchHint", "head.searchHintNode", "head.searching", "head.searchFailed", "head.searchBefore", "head.searchAgain", "head.teams", "head.agents", "head.waiting", "head.noMatch", "head.query", "head.removeQuery", "head.removeTeam",
     ]
 
     @Test("each word of the conversation is the web's, read from the web's file")

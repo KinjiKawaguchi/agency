@@ -73,7 +73,9 @@ function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProp
   // The newest entry of the conversation that the node holds, once it has been on the screen, is what the owner has read: the node counts the replies after it, and keeps the mark for every client.
   const [end, setEnd] = useState<HTMLLIElement | null>(null)
   const { canCountUnread } = useTalkCapabilities()
-  useReadMark({ place: { org, team, talkWith }, newest: conversation.entries.at(-1)?.id, isOnScreen: useOnScreen(end), isOffered: canCountUnread })
+  const isEndOnScreen = useOnScreen(end)
+  // Only the open conversation is marked, and only once its thread is drawn: entries the node holds while the team's node has not been read are shown as a skeleton, and a skeleton is not seen.
+  useReadMark({ place: { org, team, talkWith }, newest: conversation.entries.at(-1)?.id, isOnScreen: isEndOnScreen && conversation.readAt !== undefined, isOffered: canCountUnread })
   return (
     <div className="talk-chat" ref={chat}>
       <Header conversation={conversation} org={org} team={team} />

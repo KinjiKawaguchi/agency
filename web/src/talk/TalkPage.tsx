@@ -2,17 +2,17 @@ import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-q
 import { useRef, useState } from 'react'
 import { Link, Outlet, useParams } from '@tanstack/react-router'
 import { useApi } from '../api/context'
-import { failureText } from '../api/failure'
+import { failureText, reasonOf } from '../api/failure'
 import type { ConversationListAnswer, ShownAgent } from '../api/conversationAnswers'
 import { conversationsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
 import { Face } from '../people/Face'
 import { Loading, Skeleton } from '../shared/Skeleton'
-import { NO_FILTER, filterAgents, type AgentFilter } from './agentFilter'
+import { NO_FILTER, filterAgents, totalUnread, type AgentFilter } from './agentFilter'
 import { presenceOf } from './presence'
 import { TalkHead } from './TalkHead'
-import { useNodeSearch } from './useNodeSearch'
+import { useNodeSearch, wordsOfSearch, type NodeSearch } from './useNodeSearch'
 import { useTalkCapabilities } from './useTalkCapabilities'
 import { useTalkAccess, type TalkAccess } from './useTalkAccess'
 import './talk.css'
@@ -92,12 +92,11 @@ function Agents({ list }: { list: UseQueryResult<ConversationListAnswer> }) {
   const lastRows = useRef<readonly ShownAgent[] | undefined>(undefined)
   if (list.data === undefined) return list.error === null ? <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading> : <Failed message={failureText(t, list.error)} onRetry={() => void list.refetch()} />
   const agents = list.data.agents
-  const named = search.status === 'found' ? search.answer.agents : canSearch && search.status === 'off' ? agents : canSearch ? lastRows.current ?? agents : undefined
+  const isNodeSearch = canSearch && search.status !== 'unsupported'
+  const named = search.status === 'found' ? search.answer.agents : !isNodeSearch ? undefined : search.status === 'off' ? agents : lastRows.current ?? agents
   // With the node's search the words are the node's to match; a node that does not search keeps the names-and-teams filter on this side. The team chips narrow either.
   const shown = named === undefined ? filterAgents(agents, filter) : filterAgents(named, { ...filter, query: '' }, agents)
   if (search.status === 'found' || search.status === 'off') lastRows.current = shown
-  const counts = shown.map((agent) => agent.unread)
-  const unread = list.data.unavailable.length === 0 && counts.length > 0 && counts.every((count): count is number => count !== undefined) ? counts.reduce((sum, count) => sum + count, 0) : undefined
   return (
     <>
       <Missing answer={list.data} />
@@ -106,20 +105,8 @@ function Agents({ list }: { list: UseQueryResult<ConversationListAnswer> }) {
         list.data.unavailable.length === 0 ? <p className="muted">{t.talk.empty}</p> : null
       ) : (
         <>
-          <TalkHead agents={agents} shown={shown} filter={filter} onChange={setFilter} isNodeSearch={canSearch} unread={unread} />
-          {search.status === 'searching' ? (
-            <p className="muted talk-searching" role="status">
-              {t.talk.head.searching}
-            </p>
-          ) : null}
-          {search.status === 'failed' ? (
-            <p className="talk-search-failed" role="alert">
-              {t.talk.head.searchFailed}{' '}
-              <button className="btn small" type="button" onClick={search.retry}>
-                {t.talk.head.searchAgain}
-              </button>
-            </p>
-          ) : null}
+          <TalkHead agents={agents} shown={shown} filter={filter} onChange={setFilter} isNodeSearch={isNodeSearch} unread={totalUnread(list.data)} />
+          {isNodeSearch && wordsOfSearch(filter.query) !== '' ? <SearchLine search={search} /> : null}
           {shown.length === 0 && search.status !== 'searching' && search.status !== 'failed' ? (
             <p className="muted">{t.talk.head.noMatch}</p>
           ) : (
@@ -132,6 +119,28 @@ function Agents({ list }: { list: UseQueryResult<ConversationListAnswer> }) {
         </>
       )}
     </>
+  )
+}
+
+/** What the search says under the head: that it is searching, or why it could not, and that the rows below are from before. Its line is kept while words are typed, so the rows do not move when it speaks. */
+function SearchLine({ search }: { search: NodeSearch }) {
+  const { t } = useI18n()
+  return (
+    <div className="talk-search-line">
+      {search.status === 'searching' ? (
+        <p className="muted talk-searching" role="status">
+          {t.talk.head.searching}
+        </p>
+      ) : null}
+      {search.status === 'failed' ? (
+        <p className="talk-search-failed" role="alert">
+          {t.talk.head.searchFailed(reasonOf(t, search.error))} {t.talk.head.searchBefore}{' '}
+          <button className="btn small" type="button" onClick={search.retry}>
+            {t.talk.head.searchAgain}
+          </button>
+        </p>
+      ) : null}
+    </div>
   )
 }
 
@@ -150,6 +159,9 @@ function Missing({ answer }: { answer: ConversationListAnswer }) {
   )
 }
 
+/** A count above this is drawn as "99+" in a row; its name, for a screen reader and for the pointer, keeps the exact number. */
+const MOST_SHOWN_UNREAD = 99
+
 function AgentRow({ agent }: { agent: ShownAgent }) {
   const { t, fmt } = useI18n()
   const presence = presenceOf(agent.state)
@@ -165,7 +177,7 @@ function AgentRow({ agent }: { agent: ShownAgent }) {
           <span className="talk-unread" title={t.desk.inbox.card.newReplies(unread)}>
             <Icon name="chat" />
             <i className="talk-dot" aria-hidden="true" />
-            <span aria-hidden="true">{fmt.integer(unread)}</span>
+            <span aria-hidden="true">{unread > MOST_SHOWN_UNREAD ? `${fmt.integer(MOST_SHOWN_UNREAD)}+` : fmt.integer(unread)}</span>
             <span className="sr-only">{t.desk.inbox.card.newReplies(unread)}</span>
           </span>
         )}

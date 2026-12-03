@@ -1,4 +1,4 @@
-import type { ShownAgent } from '../api/conversationAnswers'
+import type { ConversationListAnswer, ShownAgent } from '../api/conversationAnswers'
 
 /** What narrows the list of agents: words in a name or a team's name, and the teams chosen. Nothing chosen narrows nothing. */
 export interface AgentFilter {
@@ -45,3 +45,14 @@ export const countsOf = (agents: readonly ShownAgent[]): { agents: number; waiti
   agents: agents.length,
   waiting: agents.filter((agent) => agent.isAwaitingReply).length,
 })
+
+/**
+ * The replies not read in the whole list, as the node counts them. It is the sum over every agent listed, not over what a search or a chosen team leaves, and only when the node gave a
+ * number for every one of them (0 is a number) and every team was read: a partial sum is a lower bound, which must not look like the total. The head draws none for 0.
+ */
+export function totalUnread(list: ConversationListAnswer): number | undefined {
+  if (list.unavailable.length > 0) return undefined
+  const counts = list.agents.map((agent) => agent.unread)
+  if (counts.length === 0 || !counts.every((count): count is number => count !== undefined)) return undefined
+  return counts.reduce((sum, count) => sum + count, 0)
+}

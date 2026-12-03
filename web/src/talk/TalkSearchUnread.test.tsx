@@ -158,20 +158,95 @@ describe('searching the talk list', () => {
     expect(await screen.findByText('No agent matches.')).toBeInTheDocument()
   })
 
-  it('says one fixed sentence when the search failed, with the way to search again, and keeps the list; the words and the node’s text are not in it', async () => {
+  it('says why the search failed, as the node does, and that the rows below are the list from before, and keeps that list; the words typed are not in it', async () => {
     const user = userEvent.setup()
     let isDown = true
-    const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) && isDown ? json({ error: 'boom secret-words-here' }, 500) : handle(request)))
+    const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) && isDown ? json({ error: 'The index is being rebuilt.' }, 500) : handle(request)))
     renderApp({ path: '/talk', node, client, enrolled: true })
     await search(user, 'sign-in')
     const failure = await screen.findByRole('alert')
-    expect(failure).toHaveTextContent('The search could not be run.')
-    expect(failure).not.toHaveTextContent(/boom|sign-in/)
+    expect(failure).toHaveTextContent('The search could not be run: The index is being rebuilt. Below is the list from before the search.')
+    expect(failure).not.toHaveTextContent(/sign-in/)
     expect(rowNames()).toEqual(['Lead', 'SWE 1', 'Designer'])
     isDown = false
     await user.click(within(failure).getByRole('button', { name: 'Read again' }))
     await waitFor(() => expect(rowNames()).toEqual(['Lead']))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says the reason of a failed search in Japanese, with the list from before', async () => {
+    const user = userEvent.setup()
+    const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) ? json({ error: '索引を作り直しています。' }, 500) : handle(request)))
+    renderApp({ path: '/talk', node, client, enrolled: true, locale: 'ja' })
+    await user.click(await screen.findByRole('button', { name: '検索' }))
+    await user.type(screen.getByRole('searchbox'), 'sign')
+    expect(await screen.findByRole('alert')).toHaveTextContent('検索できませんでした: 索引を作り直しています。 下は検索前の一覧です。')
+  })
+
+  it('takes a 404 of the search route as a node without the search: names and teams are filtered on this side, with no failure', async () => {
+    const user = userEvent.setup()
+    const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) ? json({ error: 'Not found.' }, 404) : handle(request)))
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    await user.click(await screen.findByRole('button', { name: 'Search' }))
+    await user.type(screen.getByRole('searchbox'), 'design')
+    await waitFor(() => expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Names and teams'))
+    expect(rowNames()).toEqual(['Designer'])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText(/could not be run|not supported/i)).not.toBeInTheDocument()
+  })
+
+  it('keeps one line for what the search says, from the first letter, so that the rows do not move when it speaks', async () => {
+    const user = userEvent.setup()
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => {
+      if (isSearch(request)) await gate
+      return handle(request)
+    })
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    await user.click(await screen.findByRole('button', { name: 'Search' }))
+    expect(document.querySelector('.talk-search-line')).toBeNull()
+    await user.type(screen.getByRole('searchbox'), 's')
+    const line = document.querySelector('.talk-search-line') as HTMLElement
+    expect(line).not.toBeNull()
+    const list = screen.getByRole('list', { name: 'Agents' })
+    const beforeList = line.nextElementSibling
+    expect(await within(line).findByRole('status')).toHaveTextContent('Searching…')
+    expect(beforeList).toBe(list)
+    release()
+    await waitFor(() => expect(within(line).queryByRole('status')).toBeNull())
+    expect(document.querySelector('.talk-search-line')).toBe(line)
+    expect(line.nextElementSibling).toBe(list)
+  })
+
+  it('has no field to search in until the list has been answered, and none when it holds no agent', async () => {
+    const waiting = withNode({ conversationSearch: true }, async (request, handle) => (pathOf(request) === '/api/conversations' ? new Promise<Response>(() => undefined) : handle(request)))
+    const first = renderApp({ path: '/talk', node: waiting.node, client: waiting.client, enrolled: true })
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 200)))
+    expect(document.querySelector('.talk-split')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument()
+    first.unmount()
+    const failed = withNode({ conversationSearch: true }, async (request, handle) => (pathOf(request) === '/api/conversations' ? json({ error: 'The list is not there.' }, 400) : handle(request)))
+    const second = renderApp({ path: '/talk', node: failed.node, client: failed.client, enrolled: true })
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument()
+    second.unmount()
+    const none = withNode({ conversationSearch: true, conversationAnswers: { list: { agents: [], unavailable: [] } } })
+    renderApp({ path: '/talk', node: none.node, client: none.client, enrolled: true })
+    await screen.findByText(en.talk.empty)
+    expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument()
+  })
+
+  it('counts the agents the node answered with, and still says that a team could not be read when the list was partly read', async () => {
+    const user = userEvent.setup()
+    const { node, client } = withNode({ conversationSearch: true })
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    await search(user, 'sign-in')
+    await waitFor(() => expect(rowNames()).toEqual(['Lead']))
+    expect(document.querySelector('.talk-counts li')).toHaveTextContent(en.talk.head.agents(1, '1'))
+    expect(document.querySelector('.talk-missing')).toHaveTextContent(en.talk.teamsMissing)
   })
 
   it('narrows the answer by the teams chosen, and the words are never in the address or in what the browser keeps', async () => {
@@ -224,6 +299,30 @@ describe('the count of replies not read', () => {
     await rowOf('Lead')
     expect(document.querySelector('.talk-counts')?.textContent).not.toContain('new repl')
     expect((await rowOf('Lead')).querySelector('.talk-unread')).not.toBeNull()
+  })
+
+  it('draws 99+ above 99 in the row, and keeps the exact number in its name and its title', async () => {
+    const { node, client } = withNode({ conversationUnread: true, unreadCounts: { lead: 128, 'swe-1': 99, designer: 100 }, conversationAnswers: { list: complete } })
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    const shownIn = async (name: string): Promise<string> => ((await rowOf(name)).querySelector('.talk-unread span[aria-hidden="true"]') as HTMLElement).textContent ?? ''
+    expect(await shownIn('Lead')).toBe('99+')
+    expect(await shownIn('Designer')).toBe('99+')
+    expect(await shownIn('SWE 1')).toBe('99')
+    const lead = (await rowOf('Lead')).querySelector('.talk-unread') as HTMLElement
+    expect(lead).toHaveTextContent(en.desk.inbox.card.newReplies(128))
+    expect(lead).toHaveAttribute('title', en.desk.inbox.card.newReplies(128))
+  })
+
+  it('totals the whole list in the head, not what a search or a chosen team leaves', async () => {
+    const user = userEvent.setup()
+    const { node, client } = withNode({ conversationSearch: true, conversationUnread: true, unreadCounts: { lead: 2, 'swe-1': 1 }, conversationAnswers: { list: complete } })
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    await rowOf('Lead')
+    expect(document.querySelector('.talk-counts')).toHaveTextContent(en.desk.inbox.card.newReplies(3))
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.type(screen.getByRole('searchbox'), 'sign-in')
+    await waitFor(() => expect(rowNames()).toEqual(['Lead']))
+    expect(document.querySelector('.talk-counts')).toHaveTextContent(en.desk.inbox.card.newReplies(3))
   })
 
   it('names the count in Japanese with the inbox’s words', async () => {
@@ -411,5 +510,46 @@ describe('the read mark', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('waits for the thread to be drawn: a conversation that is still being read is not seen', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const made = open({}, async (request, handle) => {
+      if (request.method === 'GET' && pathOf(request) === '/api/orgs/acme/teams/app/conversations/lead') await gate
+      return handle(request)
+    })
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(made.seen.some((one) => one.path.endsWith('/read'))).toBe(false)
+    expect(document.querySelector('.talk-thread')).toBeNull()
+    release()
+    await waitFor(() => expect(made.seen.filter((one) => one.path.endsWith('/read'))).toHaveLength(1))
+    expect(document.querySelector('.talk-thread')).not.toBeNull()
+  })
+
+  it('does not take entries the node holds for seen while the team’s node has not been read: a skeleton is not seen', async () => {
+    let isRead = false
+    const made = open({}, async (request, handle) => {
+      const answer = await handle(request)
+      if (request.method !== 'GET' || pathOf(request) !== '/api/orgs/acme/teams/app/conversations/lead' || isRead) return answer
+      const { readAt: _readAt, ...body } = (await answer.json()) as { readAt?: string }
+      return json(body)
+    })
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(document.querySelector('.talk-thread')).toBeNull()
+    expect(made.seen.some((one) => one.path.endsWith('/read'))).toBe(false)
+    isRead = true
+    await act(async () => void (await currentQueryClient().refetchQueries({ queryKey: ['conversations'] })))
+    await waitFor(() => expect(made.seen.filter((one) => one.path.endsWith('/read'))).toHaveLength(1))
+  })
+
+  it('is sent only for the open conversation: the rows of the list, with counts, send nothing', async () => {
+    const made = withNode({ conversationUnread: true, unreadCounts: { lead: 2, 'swe-1': 1 }, conversationAnswers: { list: complete } })
+    renderApp({ path: '/talk', node: made.node, client: made.client, enrolled: true })
+    expect(await (await rowOf('Lead')).querySelector('.talk-unread')).not.toBeNull()
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(made.seen.some((one) => one.path.endsWith('/read'))).toBe(false)
   })
 })

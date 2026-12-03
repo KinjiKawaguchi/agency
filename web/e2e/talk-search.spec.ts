@@ -57,12 +57,30 @@ for (const theme of ['light', 'dark'] as const) {
       expect(page.url()).not.toContain('sign')
 
       await page.unroute('**/api/conversations/search')
-      await page.route('**/api/conversations/search', (route) => route.fulfill({ status: 500, json: { error: 'a node text that is not shown' } }))
+      await page.route('**/api/conversations/search', (route) => route.fulfill({ status: 500, json: { error: 'The index is being rebuilt.' } }))
       await field.fill('review')
-      await expect(page.getByRole('alert')).toContainText('The search could not be run.')
-      await expect(page.getByRole('alert')).not.toContainText('a node text')
+      // The node's reason, and that the rows below are from before; the words typed are not in it.
+      await expect(page.getByRole('alert')).toContainText('The search could not be run: The index is being rebuilt. Below is the list from before the search.')
+      await expect(page.getByRole('alert')).not.toContainText('review')
       await expect(page.getByRole('alert').getByRole('button', { name: 'Read again' })).toBeVisible()
       await page.screenshot({ path: `${DIRECTORY}/talk-search-failed-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
   }
 }
+
+test('does not move the rows when the search says it is searching, and when it has answered', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true, conversationSearch: true })
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.route('**/api/conversations/search', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    await route.fallback()
+  })
+  await page.goto('/talk')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await page.getByRole('searchbox').fill('a')
+  const top = async (): Promise<number> => (await page.getByRole('list', { name: 'Agents' }).boundingBox())?.y ?? -1
+  await expect(page.getByRole('status').filter({ hasText: 'Searching…' })).toBeVisible()
+  const whileSearching = await top()
+  await expect(page.getByRole('status').filter({ hasText: 'Searching…' })).toBeHidden()
+  expect(await top()).toBe(whileSearching)
+})
