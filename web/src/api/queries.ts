@@ -141,8 +141,21 @@ export const historyQuery = (api: ApiClient, org: string) =>
     staleTime: 2 * POLL_MS,
   })
 
+/**
+ * Whether a read ended in the node's refusal of the numbers to this viewer: 403 for anyone who is not the owner, 404 for an org that is not theirs. The answer is the same at every
+ * read, so a window that comes back, or a connection that returns, does not ask again (a query that failed with no data is stale at once, so `staleTime` cannot say it). A read that
+ * failed in another way, a node that is down for one, is asked again as before.
+ */
+const isNotRefused = (error: unknown): boolean => !(error instanceof ApiError && (error.status === 403 || error.status === 404))
+
 export const outcomesQuery = (api: ApiClient, org: string, days: number) =>
-  queryOptions({ queryKey: ['outcomes', org, days], queryFn: () => api.outcomes(org, days), staleTime: 2 * POLL_MS })
+  queryOptions({
+    queryKey: ['outcomes', org, days],
+    queryFn: () => api.outcomes(org, days),
+    staleTime: 2 * POLL_MS,
+    refetchOnWindowFocus: (query) => isNotRefused(query.state.error),
+    refetchOnReconnect: (query) => isNotRefused(query.state.error),
+  })
 
 /** The buckets of each hour are asked for with the hours (up to 7 days), which is what the trend draws from; a longer range has no hours. */
 export const metricsQuery = (api: ApiClient, days: number) =>

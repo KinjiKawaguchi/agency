@@ -29,15 +29,18 @@ public struct TalkKit {
     public let conversation: @MainActor (TalkableAgent) -> ConversationStore
     /// What the composer needs to take words by voice; `nil` offers no voice button.
     public let voice: VoiceKit?
+    /// Shows the unit of an agent's team on the org screen, the link 組織で見る of a conversation; `nil` offers no link.
+    public let seeInOrg: (@MainActor (UnitRoute) -> Void)?
 
     public init(
-        store: TalkStore, outbox: MessageOutbox, deviceCustody: DeviceKeyCustody?, voice: VoiceKit? = nil,
+        store: TalkStore, outbox: MessageOutbox, deviceCustody: DeviceKeyCustody?, voice: VoiceKit? = nil, seeInOrg: (@MainActor (UnitRoute) -> Void)? = nil,
         conversation: @escaping @MainActor (TalkableAgent) -> ConversationStore
     ) {
         self.store = store
         self.outbox = outbox
         self.deviceCustody = deviceCustody?.word
         self.voice = voice
+        self.seeInOrg = seeInOrg
         self.conversation = conversation
     }
 

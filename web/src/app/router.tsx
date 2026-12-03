@@ -187,10 +187,12 @@ const ticketsRoute = createRoute({
 })
 
 const talkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/talk', component: TalkPage })
+/** The list alone: what stands beside it is chosen by the conversation route below, so the list keeps what was typed in its search as a conversation is opened. */
+const talkIndexRoute = createRoute({ getParentRoute: () => talkRoute, path: '/' })
 
 const conversationRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/talk/$org/$team/$talkWith',
+  getParentRoute: () => talkRoute,
+  path: '$org/$team/$talkWith',
   component: function ConversationRoute() {
     const { org, team, talkWith } = conversationRoute.useParams()
     return <ConversationPage org={org} team={team} talkWith={talkWith} />
@@ -240,7 +242,7 @@ const historyRoute = oldAddressOfOrgRow('/history', 'history')
 const claimRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim', component: ClaimPage })
 const claimContinueRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim/continue', component: ClaimPage })
 
-const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, overviewRoute, peopleRoute, orgRoute, unitsRoute, membersRoute, historyRoute, ticketsRoute, talkRoute, conversationRoute, costsRoute, evaluationRoute, liveRoute, outcomesRoute, devicesRoute])
+const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, overviewRoute, peopleRoute, orgRoute, unitsRoute, membersRoute, historyRoute, ticketsRoute, talkRoute.addChildren([talkIndexRoute, conversationRoute]), costsRoute, evaluationRoute, liveRoute, outcomesRoute, devicesRoute])
 
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history === undefined ? {} : { history }) })
