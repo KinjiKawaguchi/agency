@@ -49,22 +49,31 @@ struct TalkWordsTieTests {
             ("voice.offTitle", [], W.Voice.off),
             ("keptState.sending", [], W.Kept.sending),
             ("readFailed", [], W.readFailed),
+            ("choose", [], W.choose),
+            ("list", [], W.list),
+            ("open", ["Lead"], W.open("Lead")),
+            ("missing", ["acme", "app"], W.missing(org: "acme", team: "app")),
+            ("head.searchHint", [], W.Head.searchHint),
+            ("head.teams", [], W.Head.teams),
+            ("head.agents", ["3", "3"], W.Head.agents(3)),
+            ("head.waiting", ["2", "2"], W.Head.waiting(2)),
+            ("head.noMatch", [], W.Head.noMatch),
+            ("head.query", ["lead app"], W.Head.query("lead app")),
+            ("head.removeQuery", ["lead app"], W.Head.removeQuery("lead app")),
+            ("head.removeTeam", ["App"], W.Head.removeTeam("App")),
         ]
     }
 
     /// What the web says that this app says in its own way, or in another part of the app: the list's words (the list is the 会話 entry, agency#1575), the key custody and the
     /// voice input (the app's own sentences, for its own key and its own dictation), the count of the box, and the failures that are worded from the reason given.
     private static let notInTheConversationYet: Set<String> = [
-        "lead", "list", "open", "back", "missing", "notFound",
+        "lead", "back", "notFound",
         "composer.sendWith", "composer.count", "composer.notSent", "composer.sending", "composer.messageTo",
         "composer.custodyFile", "composer.custodyBrowser", "composer.custodyOff", "composer.custodyTakes", "composer.custodyNames.hardware", "composer.custodyNames.browser", "composer.custodyNames.file", "composer.cannotAdd", "composer.cannotUnsupported",
         "keptState.retrying", "keptState.failed",
         // The send button names the key that sends (Send (⌘ Enter)) and the keys line is gone on the web; the iPhone follows the same design in its own change.
         "composer.sendWith",
-        // The list beside the open conversation (a pane on the web); the iPhone has a list then a conversation.
-        "choose", "readAgain",
-        // The head of the list (search, team choices, what is counted) is the web's first; the iPhone's comes with the talk list's follow-up.
-        "head.searchHint", "head.teams", "head.agents", "head.waiting", "head.noMatch", "head.query", "head.removeQuery", "head.removeTeam",
+        "readAgain",
     ]
 
     @Test("each word of the conversation is the web's, read from the web's file")
@@ -83,6 +92,18 @@ struct TalkWordsTieTests {
         let seen = Set(Self.pairs().map(\.key)).union(Self.notInTheConversationYet).union(voice)
         #expect(Set(web.entries.keys).subtracting(seen).isEmpty, "the web has words that are neither compared nor named: \(Set(web.entries.keys).subtracting(seen).sorted())")
         #expect(seen.subtracting(voice).subtracting(Set(web.entries.keys)).isEmpty, "named here and gone from the web: \(seen.subtracting(voice).subtracting(Set(web.entries.keys)).sorted())")
+    }
+
+    @Test("the line of when a conversation last moved is the web's: the time and 「に送信」 for a message, 「に返信」 for a reply")
+    func lastMoved() throws {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { url.deleteLastPathComponent() }
+        let source = try String(contentsOf: url.appendingPathComponent("web/src/i18n/ja/talk.ts"), encoding: .utf8)
+        let line = try #require(source.split(separator: "\n").first { $0.hasPrefix("  last:") }, "the web has no `last` word").description
+        // The web's word is a choice between two templates, which the reading of the web's words does not take: the two are read here as written.
+        #expect(line.contains("`${when}に送信`") && line.contains("`${when}に返信`"), Comment(rawValue: line))
+        #expect(Ja.Talk.last(.message, when: "5 分前") == "5 分前に送信" && Ja.Talk.last(.reply, when: "5 分前") == "5 分前に返信")
+        #expect(Ja.Talk.last(.unknown, when: "5 分前") == "5 分前", "a kind this app does not know says the time alone")
     }
 
     @Test("a delivered message has no word of its own: the web dropped it, and so did the app")

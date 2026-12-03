@@ -31,6 +31,11 @@ jobs:
         run: |
           npm test
           npm run build
+      - if: steps.web.outputs.present == 'true'
+        name: Check that the tests left the tree as it was
+        run: |
+          set -o pipefail
+          /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
       - if: always() && steps.web.outputs.present == 'true'
         name: Show the tests that passed only on a retry
         uses: ./.github/actions/flaky-summary

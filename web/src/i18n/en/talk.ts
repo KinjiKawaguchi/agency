@@ -22,7 +22,7 @@ export const talk = {
     removeQuery: (words: string) => `Remove the search ${words}`,
     removeTeam: (label: string) => `Remove the team filter ${label}`,
   },
-  last: (kind: 'message' | 'reply', when: string) => (kind === 'message' ? `You wrote ${when}` : `It replied ${when}`),
+  last: (kind: 'message' | 'reply' | 'held' | 'unknown', when: string) => (kind === 'message' ? `You wrote ${when}` : kind === 'unknown' ? when : `It replied ${when}`),
   noConversation: 'Nothing written yet',
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
   back: 'Talk',

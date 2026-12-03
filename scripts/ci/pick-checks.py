@@ -36,7 +36,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/pr.yml', '.github/workflows/main.yml', '.github/workflows/ci.yml',
       '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml', '.github/workflows/android.yml',
       '.github/workflows/desktop.yml', '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml',
-      '.github/workflows/mutation.yml', '.github/workflows/proofs.yml', '.github/actions/**', 'scripts/ci/pick-checks.py'),
+      '.github/workflows/mutation.yml', '.github/workflows/proofs.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py'),
      AREAS, 'it decides what runs'),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
     (('.github/actionlint.yaml', '.github/zizmor.yml'), ('workflows',), 'the settings of the workflow linters'),
@@ -51,7 +51,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # Scripts.
     (('scripts/check-bindings.sh',), ('rust', 'repo'), 'compares the generated bindings with the Rust types'),
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo'), 'the test runners of Rust and web'),
-    (('scripts/ci/mutants-in-diff.sh',), ('mutation', 'repo'), 'runs the Rust mutants'),
+    (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh'), ('mutation', 'repo'), 'runs the Rust mutants'),
     (('scripts/ci/check_tla*',), ('proofs', 'repo'), 'checks the models of the proofs'),
     (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),

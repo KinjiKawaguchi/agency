@@ -1,4 +1,5 @@
 import { Loading, Skeleton } from '../shared/Skeleton'
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { DecisionEntry, DecisionState, Me } from '../api/clientApi'

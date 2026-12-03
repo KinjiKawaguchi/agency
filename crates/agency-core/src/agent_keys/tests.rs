@@ -25,7 +25,8 @@ fn config() -> NodeConfig {
         id("app"),
         id("alice"),
         RuntimeCommand::of(vec!["scrum".into()]),
-    )];
+    )
+    .with_people([("reviewer".to_owned(), id("bob"))].into())];
     config
 }
 
@@ -72,6 +73,15 @@ fn a_grant_is_refused_for_another_team_a_reserved_name_a_bad_span_or_a_key_grant
         ..new(1)
     };
     assert_eq!(refused(owner, &[]), ErrorKind::BadRequest);
+    let member = NewGrant {
+        participant: "reviewer".into(),
+        ..new(1)
+    };
+    assert_eq!(
+        refused(member, &[]),
+        ErrorKind::BadRequest,
+        "a member's name"
+    );
     let empty = NewGrant {
         participant: String::new(),
         ..new(1)
@@ -97,7 +107,7 @@ fn a_grant_is_refused_for_another_team_a_reserved_name_a_bad_span_or_a_key_grant
 
     let (grants, _) = add(&config(), &[], new(1), now()).unwrap();
     let again = NewGrant {
-        participant: "reviewer".into(),
+        participant: "tester".into(),
         ..new(1)
     };
     assert_eq!(refused(again, &grants), ErrorKind::Conflict);
