@@ -115,7 +115,9 @@ def internal_refactor(files: list[dict], config: dict) -> str | None:
     """None when the diff is only in the listed inner modules and touches no test; else why not.
 
     The modules are an allowlist (`innerModules`): code that keeps keys, signing, admission, membership, stored data or a route is
-    never on it, whatever its name, and a new module is added to the list by a reviewer.
+    never on it, whatever its name, nor is code that a reader relies on to see what they sign (the lookalike warnings), and a new
+    module is added to the list by a reviewer. A diff that only deletes lines is refused: the mutation run mutates the lines
+    that are there, so a weakening by deletion is a change no mutant can judge.
     """
     for entry in files:
         name = entry["filename"]
@@ -126,6 +128,8 @@ def internal_refactor(files: list[dict], config: dict) -> str | None:
             return f"{name} is {entry['status']} or has no patch to read"
         if any(TESTISH.search(line) for line in changed_lines(patch, "+") + changed_lines(patch, "-")):
             return f"{name} changes a line that names a test or an assertion"
+        if not changed_lines(patch, "+"):
+            return f"{name} only deletes lines: no mutant can judge a deletion"
     return None
 
 

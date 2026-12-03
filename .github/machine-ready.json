@@ -38,8 +38,6 @@
   ],
   "innerModules": [
     "crates/agency-core/src/funding_pick.rs",
-    "crates/agency-core/src/funding_forecast/**",
-    "crates/agency-core/src/label_look.rs",
-    "crates/agency-core/src/data_format.rs"
+    "crates/agency-core/src/funding_forecast.rs"
   ]
 }

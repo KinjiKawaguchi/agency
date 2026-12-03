@@ -163,16 +163,23 @@ class Shape(unittest.TestCase):
                 self.assertEqual(failed(decide(files=files)), {"shape"})
 
     def test_a_refactor_is_only_for_the_listed_inner_modules(self):
-        for name in [INNER, "crates/agency-core/src/funding_forecast/model.rs", "crates/agency-core/src/label_look.rs", "crates/agency-core/src/data_format.rs"]:
+        for name in [INNER, "crates/agency-core/src/funding_forecast.rs"]:
             with self.subTest(name):
                 self.assertTrue(mr.eligible(decide(files=[entry(name, patch=REFACTOR[0]["patch"])])))
 
     def test_code_that_decides_who_may_do_what_is_not_an_inner_module_whatever_its_name(self):
         for name in ["crates/agency-core/src/decisions.rs", "crates/agency-adapters/src/server.rs", "crates/agency-core/src/unseen.rs",
                      "crates/agency-core/src/claims.rs", "crates/agency-core/src/seats.rs", "crates/agency-core/src/orgs/receive.rs",
-                     "crates/agency-adapters/src/files.rs", "crates/agency-core/src/units.rs", "crates/agency-core/src/signed_decisions.rs"]:
+                     "crates/agency-adapters/src/files.rs", "crates/agency-core/src/units.rs", "crates/agency-core/src/signed_decisions.rs",
+                     "crates/agency-core/src/label_look.rs", "crates/agency-core/src/data_format.rs"]:
             with self.subTest(name):
                 self.assertEqual(failed(decide(files=[entry(name, patch=REFACTOR[0]["patch"])])), {"shape"})
+
+    def test_a_diff_that_only_deletes_lines_cannot_be_judged_by_a_mutant_so_it_goes_to_a_reviewer(self):
+        only_deleted = entry(INNER, patch="@@ -1,3 +1 @@\n context\n-    if lookalike(a) { warn(a); }\n-    let b = 2;\n")
+        self.assertEqual(failed(decide(files=[only_deleted])), {"shape"})
+        with_added = entry(INNER, patch="@@ -1,2 +1,2 @@\n context\n-    let b = 2;\n+    let b = two();\n")
+        self.assertTrue(mr.eligible(decide(files=[with_added])))
 
     def test_a_refactor_that_removes_renames_or_has_no_patch_to_read_goes_to_a_reviewer(self):
         for files in ([entry(INNER, status="removed", patch=REFACTOR[0]["patch"])], [entry(INNER, status="renamed", patch=REFACTOR[0]["patch"])],
