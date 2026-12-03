@@ -10,11 +10,12 @@ mod titles;
 use desktop_client::{
     ClientIdentity, DevelopmentTransport, ReadClient, Result, inbox::InboxSnapshot,
 };
-use desktop_inbox::{AccountKey, Inbox};
+use desktop_inbox::{AccountKey, Inbox, List};
 use desktop_words::Words;
 use gpui::{Div, Entity, FontWeight, Subscription, Task, Window, div, prelude::*, px};
 use gpui_component::{
     ActiveTheme,
+    button::*,
     input::{InputEvent, InputState},
 };
 use std::sync::Arc;
@@ -110,25 +111,47 @@ impl InboxView {
     }
 
     fn heading(&self, cx: &mut Context<Self>) -> Div {
-        let summary = match self.inbox.list() {
-            desktop_inbox::List::Read {
-                summary: Some(summary),
+        let (summary, can_reread) = match self.inbox.list() {
+            List::Read {
+                summary,
+                failure: None,
+                rereading: false,
                 ..
-            } => Some(
-                self.words
-                    .summary(&summary.requests.to_string(), &summary.waiting.to_string()),
-            ),
-            _ => None,
+            } => (summary, true),
+            List::Read { summary, .. } => (summary, false),
+            List::Loading | List::Unreadable(_) => (None, false),
         };
+        let summary = summary.map(|summary| {
+            self.words
+                .summary(&summary.requests.to_string(), &summary.waiting.to_string())
+        });
         div()
             .flex()
             .flex_col()
             .gap_1()
             .child(
                 div()
-                    .text_2xl()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(self.words.title()),
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_2xl()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(self.words.title()),
+                    )
+                    // A failed read offers its own "Read again"; a read under way has nothing to offer.
+                    .when(can_reread, |el| {
+                        el.child(
+                            Button::new("inbox-reread")
+                                .debug_selector(|| "inbox-reread".into())
+                                .ghost()
+                                .label(self.words.retry())
+                                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                        )
+                    }),
             )
             .when_some(summary, |el, summary| {
                 el.child(

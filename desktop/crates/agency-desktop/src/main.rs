@@ -15,7 +15,7 @@ mod startup;
 use gpui::{
     App, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
 };
-use gpui_component::{Root, Theme};
+use gpui_component::{Root, Theme, ThemeMode};
 use launch::Mode;
 use std::process::ExitCode;
 
@@ -35,6 +35,18 @@ fn main() -> ExitCode {
     Application::new().run(move |cx| {
         gpui_component::init(cx);
         Theme::sync_system_appearance(None, cx);
+        if let Mode::Development {
+            is_dark: Some(is_dark),
+            ..
+        } = mode
+        {
+            let theme = if is_dark {
+                ThemeMode::Dark
+            } else {
+                ThemeMode::Light
+            };
+            Theme::change(theme, None, cx);
+        }
         open_window(mode, cx);
         cx.on_window_closed(|cx| {
             if cx.windows().is_empty() {
@@ -65,6 +77,7 @@ fn open_window(mode: Mode, cx: &mut App) {
             address,
             words,
             account: Some(account),
+            ..
         } => {
             let inbox =
                 cx.new(|cx| inbox::InboxView::development(account, address, words, window, cx));
