@@ -13,7 +13,9 @@ All five hold, at the head it reads again from the API (`machine_ready.py`):
 2. **checks**: every check run of the head has finished and passed, the advisory ones too (`pr-changes`, `mutation-*`, `proto-kani`, ...),
    and each check the ruleset requires is there.
 3. **mutants**: a diff with a Rust line has the `mutation-rust` run of its head, every leg green (no survivor, no mutant left unjudged, and
-   no added line outside the test files that no mutant is made of). The last is the first leg's to say (`scripts/ci/mutants_unjudged.py`): it
+   no added line outside the test files that no mutant is made of). A leg that reaches its time limit with no survivor is green and carries a
+   warning, "Mutants not judged in time", that counts the mutants it left (`scripts/ci/mutants-in-diff.sh`); that leg does not pass this rule
+   (the reason names it and the count), so a reviewer reads what the mutants left would decide, and the check itself is not red for it. The last is the first leg's to say (`scripts/ci/mutants_unjudged.py`): it
    asks cargo-mutants itself for the mutants of the change and goes red when an added line is in no mutant's span nor in the span of the
    function of one. cargo-mutants makes no mutant of a function under `mutants::skip` however that is spelled (`cfg_attr(miri, mutants/**/::skip)`,
    an `impl` that carries it further up than a hunk shows), so a decision written there passes every leg with nothing having judged it; asking
@@ -24,8 +26,10 @@ All five hold, at the head it reads again from the API (`machine_ready.py`):
    that carries an attribute cargo-mutants reads as an exclusion (`#[cfg(test)]`, an attribute whose path ends with `test`, `mutants::skip`, copied from
    its `attrs_excluded`, whose version `scripts/test/mutants-unjudged/cargo-mutants-version` pins) or naming `mutants`, `cfg_attr` and any spelling included: an added line inside one, and an added attribute naming
    `mutants` wherever it is, goes to a reviewer, because cargo-mutants makes no mutant of what such an attribute is on, whichever kind of node
-   that is, while the function around it keeps its mutants. A line outside every function (a `use`, a `struct`, an `impl` header) and code compiled for tests only
-   (`#[cfg(test)]`) are in no span either, so such a pull request goes to a reviewer too: the safe side. The listing the check reads is pinned
+   that is, while the function around it keeps its mutants. A line outside every function (a `use`, a `struct`, an `impl` header) is in no span either, so such a
+   pull request goes to a reviewer too: the safe side. Code compiled for tests only (`#[cfg(test)]` or `#[test]` on an item, `rust-items` says where) is
+   different: no mutant can be made of it and it holds no decision of the program, so its added lines are shown in the summary (`path:first-last`) and
+   the run is not red for them; a test attribute on a statement, a field or a generic parameter does not count, since the span around it may be wider. The listing the check reads is pinned
    by `scripts/test/test_mutants_unjudged_live.py`, which lists the probes of `scripts/test/mutants-unjudged/` with the installed cargo-mutants and
    reads them with `rust-items`. A Rust file in no member of the root Cargo workspace (`desktop/` is a workspace of its own) is out of cargo-mutants'
    reach: the run leaves it out of what it judges and names it in its summary, and is not red for it (`mutants_unjudged.py --inside` and

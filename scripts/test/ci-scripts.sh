@@ -186,6 +186,26 @@ summary_has "both, caught" "Not judged by this run"
 mutants none
 summary_has "both, no mutant for the share" "No mutant fell to this share."
 summary_has "both, no mutant for the share" "Not judged by this run"
+# Added lines in code compiled for tests only are shown and are not red: no mutant can be made of them.
+changed=(crates/agency-core/src/a.rs); base_members='"crates/agency-core"'; tree_members='"crates/agency-core"'
+mutants caught FAKE_LIST_NONE=1 FAKE_ITEMS_TESTS=1 MUTANTS_BLOCKING=1
+expect "an added line in code compiled for tests only is not red, whatever the listing says" "$status" 0
+summary_has "test code" "Added lines in code compiled for tests only"
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "test code" '- `crates/agency-core/src/a.rs:1`'
+case "$(cat "$work/summary")" in *"no mutant is made of**"*) fail "test code is named as an added line no mutant is made of: $(cat "$work/summary")" ;; esac
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "the same line outside test code is red" "$status" 1
+case "$(cat "$work/summary")" in *"compiled for tests only**"*) fail "a line outside test code is shown as test code: $(cat "$work/summary")" ;; esac
+mutants none FAKE_ITEMS_TESTS=1 MUTANTS_BLOCKING=1
+expect "a share with no mutant and only test code is not red" "$status" 0
+summary_has "no mutant, test code" "No mutant fell to this share."
+summary_has "no mutant, test code" "Added lines in code compiled for tests only"
+mutants missed FAKE_ITEMS_TESTS=1 MUTANTS_BLOCKING=1
+expect "a survivor is red beside test code" "$status" 1
+summary_has "survivor beside test code" "Added lines in code compiled for tests only"
+mutants caught FAKE_ITEMS_TESTS=1 MUTANTS_SHARD=1/2 MUTANTS_BLOCKING=1
+case "$(cat "$work/summary")" in *"compiled for tests only"*) fail "a shard other than the first says what the first one reads: $(cat "$work/summary")" ;; esac
 # The members are those of the base and of the checkout: a change that drops crates/agency-core from its own Cargo.toml still has its file judged
 # (it is still a member for the base), and one that adds a member has that member's files judged.
 changed=(crates/agency-core/src/a.rs); base_members='"crates/agency-core"'; tree_members='"crates/other"'
@@ -284,8 +304,35 @@ expect "a run that reaches its time limit still reports what it judged and exits
 summary_has "time limit" "1 of 3 mutants judged"
 summary_has "time limit" "the run was stopped after 0.02 minutes"
 case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run stopped by its limit says every mutant was caught: $(cat "$work/summary")" ;; esac
+summary_has "time limit" "Not judged in time: 2 of 3 mutants"
+case "$output" in *"::warning title=Mutants not judged in time::2 of 3 mutants of shard 0/1 were not judged in 0.02 minutes"*) ;; *) fail "the check has no warning that counts what was left: $output" ;; esac
 mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
-expect "asked to block, a run that left mutants unjudged fails: no survivor seen is no answer" "$status" 1
+expect "asked to block, a run that reached its limit with no survivor is not red: it says how many it left" "$status" 0
+summary_has "time limit, blocking" "Not judged in time: 2 of 3 mutants"
+case "$output" in *"::warning title=Mutants not judged in time::2 of 3 mutants"*) ;; *) fail "blocking, the check has no warning that counts what was left: $output" ;; esac
+mutants caught MUTANTS_BLOCKING=1
+case "$output" in *"::warning"*) fail "a run that judged everything warns of mutants not judged: $output" ;; esac
+case "$(cat "$work/summary")" in *"Not judged in time"*) fail "a run that judged everything says it did not: $(cat "$work/summary")" ;; esac
+mutants short MUTANTS_BLOCKING=1
+expect "a run that ended by itself with mutants left unjudged is red: only the time limit excuses that" "$status" 1
+mutants slowmiss MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "a survivor is red though the run was stopped at its limit" "$status" 1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "survivor at the limit" '- `crates/agency-core/src/a.rs:1:1:replace_f_with_true`'
+summary_has "survivor at the limit" "Not judged in time: 2 of 3 mutants"
+mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 FAKE_LIST_NONE=1
+expect "a line no mutant is made of is red though the run was stopped at its limit" "$status" 1
+mutants slowlisted MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "a run stopped before it judged one, its mutants listed, is not red either" "$status" 0
+summary_has "stopped before the first" "Not judged in time: 3 of 3 mutants"
+summary_has "stopped before the first" "before it judged one"
+case "$output" in *"::warning title=Mutants not judged in time::3 of 3 mutants of shard 0/1"*) ;; *) fail "no warning for a run stopped before the first mutant: $output" ;; esac
+mutants slownothing MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "a run stopped before it listed anything is not red, and says that it knows no count" "$status" 0
+summary_has "stopped before listing" "Not judged in time: all the mutants of the share"
+case "$output" in *"::warning title=Mutants not judged in time::none of the mutants of shard 0/1 was judged in 0.02 minutes"*) ;; *) fail "no warning for a run stopped before it listed: $output" ;; esac
+mutants slowlisted MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 FAKE_LIST_NONE=1
+expect "a run stopped before the first mutant is red for a line no mutant is made of" "$status" 1
 
 # The Rust coreutils' timeout (ubuntu-26.04) ends 137 after the limit where GNU's ends 124: the limit is still the limit.
 mkdir -p "$work/rust-timeout"
@@ -296,7 +343,8 @@ mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS
 expect "a limit that the timeout reports as 137 is still the limit, and report only exits 0" "$status" 0
 summary_has "137 after the limit" "the run was stopped after 0.02 minutes"
 mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
-expect "asked to block, it fails as a stopped run" "$status" 1
+expect "asked to block, it is not red as a stopped run is not" "$status" 0
+summary_has "137 after the limit, blocking" "Not judged in time: 2 of 3 mutants"
 mutants caught PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=10
 expect "a 137 well before the limit is an error, not the limit" "$status" 1
 summary_has "early 137" "stopped on an error (exit 137)"
