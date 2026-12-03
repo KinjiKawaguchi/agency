@@ -42,6 +42,14 @@ describe('the messages kept in the browser', () => {
     expect(loadOutbox(storage).map((one) => one.id)).toEqual(['e-1'])
   })
 
+  it('keep a new ticket, and leave out a decision whose kind says a ticket while its envelope does not', () => {
+    const storage = memory()
+    const made = { ...envelope, body: { ...envelope.body, id: 'e-4', kind: 'createTicket' } } as unknown as Signed<Envelope>
+    const answer = { ...envelope, body: { ...envelope.body, id: 'e-5', kind: 'answer' } } as unknown as Signed<Envelope>
+    storage.held.set(OUTBOX_STORAGE_KEY, JSON.stringify([entry({ id: 'e-4', kind: 'ticket', envelope: made }), entry({ id: 'e-5', kind: 'ticket', envelope: answer }), entry({ id: 'e-4', kind: 'answer', envelope: made })]))
+    expect(loadOutbox(storage).map((one) => [one.id, one.kind])).toEqual([['e-4', 'ticket']])
+  })
+
   it('leave out a decision whose kind disagrees with its envelope: an answer holding a prioritize, a priority holding an answer', () => {
     const storage = memory()
     const prioritize = { ...envelope, body: { id: 'e-2', kind: 'prioritize' } } as unknown as Signed<Envelope>

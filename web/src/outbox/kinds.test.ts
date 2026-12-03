@@ -38,6 +38,15 @@ describe('what differs between the kinds of kept entry', () => {
     expect(behaviorOf(message()).refusalOf(403, 'not yours')).toBeUndefined()
   })
 
+  it('gives a new ticket’s words back to nobody, reads the same again as a decision, and has words for its refusals of its own', () => {
+    expect(behaviorOf(entry({ kind: 'ticket' })).draftReturnsTo).toBe('none')
+    expect(behaviorOf(entry({ kind: 'ticket' })).invalidates()).toEqual([['decisions'], ['team'], ['tickets']])
+    expect(behaviorOf(entry({ kind: 'ticket' })).refusalOf(403, 'only the owner')).toBe('owner')
+    expect(behaviorOf(entry({ kind: 'ticket' })).refusalOf(404, 'no such place')).toBe('harness')
+    expect(behaviorOf(entry({ kind: 'ticket' })).refusalOf(400, 'a newer decision')).toBeUndefined()
+    expect(behaviorOf(entry({ kind: 'ticket' })).refusalOf(400, 'malformed title')).toBeUndefined()
+  })
+
   it('has words for the refusals of a priority and for none of an answer', () => {
     expect(behaviorOf(entry({ kind: 'priority' })).refusalOf(403, 'only the owner')).toBe('owner')
     expect(behaviorOf(entry({ kind: 'answer' })).refusalOf(403, 'only the owner')).toBeUndefined()

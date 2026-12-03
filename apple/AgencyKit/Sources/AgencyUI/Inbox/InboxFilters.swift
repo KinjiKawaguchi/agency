@@ -2,49 +2,94 @@
 import AgencyModel
 import SwiftUI
 
-/// The search field and the button that opens the filters, with how many places and drafters are chosen.
-struct InboxSearchRow: View {
-    @Binding var text: String
-    let chosenCount: Int
+/// The band over the list: the icon that opens the filters (darker while a place or a drafter narrows the list), the icon that opens the search field, the
+/// conditions applied as chips that each take themselves off, and under them how many requests the conditions leave. Nothing but the two icons is drawn
+/// while no condition is applied.
+struct InboxFilterBand: View {
+    @Binding var query: InboxQuery
+    let matchCount: Int
+    let totalCount: Int
     @Binding var isFilterOpen: Bool
     var isEnabled = true
     /// Draws the words as text, for renderings that cannot draw an editable field.
     var isStatic = false
+    @State private var isSearchOpen = false
+    @FocusState private var isSearchFocused: Bool
+
+    private var isFieldShown: Bool { isSearchOpen || !query.text.isEmpty }
 
     var body: some View {
-        HStack(spacing: 8) {
-            field
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
-                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
-            Button { isFilterOpen.toggle() } label: {
-                HStack(spacing: 6) {
-                    Text(Ja.Inbox.filterButton)
-                    if chosenCount > 0 {
-                        Text("\(chosenCount)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
-                            .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20).background(Color.accentColor, in: RoundedRectangle(cornerRadius: Theme.corner))
-                    }
+        VStack(alignment: .leading, spacing: 6) {
+            WrappingRow(spacing: 6) {
+                IconButton(name: .filter) { isFilterOpen.toggle() }
+                    .foregroundStyle(query.chosenCount > 0 ? Color.primary : Color.secondary)
+                    .accessibilityAddTraits(isFilterOpen ? .isSelected : [])
+                IconButton(name: .search, action: toggleSearch)
+                    .foregroundStyle(query.isSearching ? Color.primary : Color.secondary)
+                    .accessibilityAddTraits(isFieldShown ? .isSelected : [])
+                ForEach(query.conditions) { condition in chip(condition) }
+                if query.conditions.count > 1 {
+                    Button(Ja.Inbox.clearAll) { query = InboxQuery() }.font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor).frame(minHeight: 32)
                 }
-                .frame(minHeight: 44)
-                .padding(.horizontal, 12)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
             }
-            .buttonStyle(.plain)
             .disabled(!isEnabled)
-            .accessibilityAddTraits(isFilterOpen ? .isSelected : [])
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Ja.Inbox.conditionsLabel)
+            if isFieldShown { field }
+            if query.isActive {
+                Text(matchCount == 0 ? Ja.Inbox.noMatches : Ja.Inbox.matches(matchCount, of: totalCount)).font(.footnote).foregroundStyle(.secondary).wrapping()
+            }
+        }
+    }
+
+    private func toggleSearch() {
+        if isFieldShown {
+            if query.text.isEmpty { isSearchOpen = false } else { isSearchFocused = true }
+        } else {
+            isSearchOpen = true
+            isSearchFocused = true
         }
     }
 
     @ViewBuilder
     private var field: some View {
-        if isStatic {
-            Text(text.isEmpty ? Ja.Inbox.searchPlaceholder : text)
-                .foregroundStyle(text.isEmpty ? .secondary : .primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            TextField(Ja.Inbox.searchPlaceholder, text: $text).textFieldStyle(.plain).disabled(!isEnabled)
+        Group {
+            if isStatic {
+                Text(query.text.isEmpty ? Ja.Inbox.searchPlaceholder : query.text)
+                    .foregroundStyle(query.text.isEmpty ? .secondary : .primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                TextField(Ja.Inbox.searchPlaceholder, text: $query.text).textFieldStyle(.plain).focused($isSearchFocused).disabled(!isEnabled)
+            }
         }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 44)
+        .background(Theme.card, in: Theme.controlCorner)
+        .overlay(Theme.controlCorner.stroke(Theme.hairline))
+    }
+
+    private func label(_ condition: InboxCondition) -> String {
+        switch condition {
+        case .text(let words): Ja.Inbox.quoted(words)
+        case .place(let place): place.team.map { Ja.Paper.team(org: place.org, team: $0) } ?? place.org
+        case .drafter(let name): name
+        }
+    }
+
+    private func chip(_ condition: InboxCondition) -> some View {
+        Button { query.drop(condition) } label: {
+            HStack(spacing: 6) {
+                Text(label(condition)).lineLimit(1)
+                Icon(.close, size: 14)
+            }
+            .font(.subheadline)
+            .padding(.leading, 14).padding(.trailing, 10)
+            .frame(minHeight: 36)
+            .background(Color.accentColor.opacity(0.14), in: Theme.controlCorner)
+            .foregroundStyle(Color.accentColor)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Ja.Inbox.drop(label(condition)))
     }
 }
 
@@ -89,61 +134,11 @@ struct InboxFilterPanel: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 36)
                 .foregroundStyle(isOn ? Color.white : Color.primary)
-                .background(isOn ? Color.accentColor : Color.clear, in: RoundedRectangle(cornerRadius: Theme.corner))
-                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(isOn ? Color.accentColor : Theme.hairline))
+                .background(isOn ? Color.accentColor : Color.clear, in: Theme.controlCorner)
+                .overlay(Theme.controlCorner.stroke(isOn ? Color.accentColor : Theme.hairline))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-}
-
-/// The conditions the owner applied, each as a chip that takes it off; "all off" beside them when there are two or more, and below them
-/// how many requests the conditions leave. Nothing is drawn when nothing is applied.
-struct InboxConditionRow: View {
-    let query: InboxQuery
-    let matchCount: Int
-    let totalCount: Int
-    let onDrop: (InboxCondition) -> Void
-    let onClear: () -> Void
-
-    var body: some View {
-        if query.isActive {
-            VStack(alignment: .leading, spacing: 6) {
-                WrappingRow(spacing: 6) {
-                    ForEach(query.conditions) { condition in chip(condition) }
-                    if query.conditions.count > 1 {
-                        Button(Ja.Inbox.clearAll, action: onClear).font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor).frame(minHeight: 32)
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(Ja.Inbox.conditionsLabel)
-                Text(matchCount == 0 ? Ja.Inbox.noMatches : Ja.Inbox.matches(matchCount, of: totalCount)).font(.footnote).foregroundStyle(.secondary).wrapping()
-            }
-        }
-    }
-
-    private func label(_ condition: InboxCondition) -> String {
-        switch condition {
-        case .text(let words): Ja.Inbox.quoted(words)
-        case .place(let place): place.team.map { Ja.Paper.team(org: place.org, team: $0) } ?? place.org
-        case .drafter(let name): name
-        }
-    }
-
-    private func chip(_ condition: InboxCondition) -> some View {
-        Button { onDrop(condition) } label: {
-            HStack(spacing: 8) {
-                Text(label(condition)).lineLimit(1)
-                Image(systemName: "xmark").font(.caption2.weight(.bold)).accessibilityHidden(true)
-            }
-            .font(.subheadline)
-            .padding(.leading, 14).padding(.trailing, 10)
-            .frame(minHeight: 36)
-            .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: Theme.corner))
-            .foregroundStyle(Color.accentColor)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Ja.Inbox.drop(label(condition)))
     }
 }
 #endif

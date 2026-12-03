@@ -142,6 +142,16 @@ struct TicketsScreenTests {
         #expect(OrganizationPage.shown(.results, isTicketsAvailable: true) == .results)
     }
 
+    @Test("the tree of units is in the organization tab only once the org's chart is read in units, and a choice of it falls back to the chart")
+    func unitsPage() {
+        #expect(OrganizationPage.pages(isTicketsAvailable: true, hasUnits: true) == [.orgChart, .units, .tickets, .people, .overview, .results])
+        #expect(OrganizationPage.pages(isTicketsAvailable: false, hasUnits: true) == [.orgChart, .units, .people, .overview, .results])
+        #expect(!OrganizationPage.pages(isTicketsAvailable: true, hasUnits: false).contains(.units))
+        #expect(OrganizationPage.shown(.units, isTicketsAvailable: true, hasUnits: false) == .orgChart)
+        #expect(OrganizationPage.shown(.units, isTicketsAvailable: false, hasUnits: true) == .units)
+        #expect(OrganizationPage.units.title == "単位")
+    }
+
     @Test("an org read now has no notice; one read before says when and why it was not read again; one never read says why, and is not empty")
     func notices() {
         let answer = Fixture.decode(OrgTicketsAnswer.self, "tickets")

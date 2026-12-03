@@ -50,22 +50,9 @@ pub enum RootChange {
         seat_label: String,
         device: Box<Device>,
     },
-    /// The owner's app states that `team`'s plan aims `epic` at `kpi`, or, with `replaces`, moves the aim from that KPI
-    /// to `kpi` (docs/protocol.md, "An aim, from the owner's client"). `by` is the owner who asked.
-    SetAim {
-        by: Id,
-        team: Id,
-        epic: String,
-        kpi: Id,
-        replaces: Option<Id>,
-    },
-    /// The owner's app takes the aim of `epic` at `kpi` out of `team`'s plan.
-    ClearAim {
-        by: Id,
-        team: Id,
-        epic: String,
-        kpi: Id,
-    },
+    /// A change of the definition the owner's app asked for (an aim, ...): kept under its own `kind` tag.
+    #[serde(untagged)]
+    Owner(crate::owner_changes::OwnerChange),
 }
 
 /// A join this node asked for, held by the org's root node: where to ask, with which handle, and the
@@ -102,26 +89,17 @@ impl PendingRootChange {
             },
             RootChange::Join { request } => Some(request.body.public_key.pairing_code()),
             RootChange::ClaimSeat { device, .. } => Some(device.public_key.pairing_code()),
-            RootChange::SetAim { .. } | RootChange::ClearAim { .. } => None,
+            RootChange::Owner(_) => None,
         };
         let custody = match &self.change {
             RootChange::Device { change } => match &change.body.op {
                 DeviceOp::Add { device } => device.custody.map(custody_word),
                 DeviceOp::Remove { .. } => None,
             },
-            RootChange::Join { .. }
-            | RootChange::ClaimSeat { .. }
-            | RootChange::SetAim { .. }
-            | RootChange::ClearAim { .. } => None,
+            RootChange::Join { .. } | RootChange::ClaimSeat { .. } | RootChange::Owner(_) => None,
         };
-        if let Some(words) = self.aim_words(|kpi| {
-            current
-                .kpis
-                .iter()
-                .find(|one| &one.id == kpi)
-                .map_or_else(|| kpi.to_string(), |one| one.label.clone())
-        }) {
-            return words;
+        if let RootChange::Owner(change) = &self.change {
+            return change.words(Some(current));
         }
         match (custody, code) {
             (Some(custody), Some(code)) => {
@@ -132,51 +110,7 @@ impl PendingRootChange {
         }
     }
 
-    /// The words of an aim change, naming the project and each KPI by its label as `label` gives it. The project and the
-    /// labels are text someone wrote, so each is quoted, shown printable, and has its own quote and backslash escaped:
-    /// it can never end the quote and read as another change in a presence prompt (RED-116). `None` for any other change.
-    fn aim_words(&self, label: impl Fn(&Id) -> String) -> Option<String> {
-        match &self.change {
-            RootChange::SetAim {
-                team,
-                epic,
-                kpi,
-                replaces: None,
-                ..
-            } => Some(format!(
-                "aim project {} of team {team} at {}",
-                quoted(epic),
-                quoted(&label(kpi))
-            )),
-            RootChange::SetAim {
-                team,
-                epic,
-                kpi,
-                replaces: Some(old),
-                ..
-            } => Some(format!(
-                "change the aim of project {} of team {team} from {} to {}",
-                quoted(epic),
-                quoted(&label(old)),
-                quoted(&label(kpi))
-            )),
-            RootChange::ClearAim {
-                team, epic, kpi, ..
-            } => Some(format!(
-                "take the aim {} off project {} of team {team}",
-                quoted(&label(kpi)),
-                quoted(epic)
-            )),
-            RootChange::Join { .. } | RootChange::Device { .. } | RootChange::ClaimSeat { .. } => {
-                None
-            }
-        }
-    }
-
     fn raw_what(&self) -> String {
-        if let Some(words) = self.aim_words(Id::to_string) {
-            return words;
-        }
         match &self.change {
             RootChange::Join { request } => {
                 format!(
@@ -200,9 +134,7 @@ impl PendingRootChange {
                 "host seat {seat} ({seat_label}) as a member, with device {} ({})",
                 device.label, device.id
             ),
-            RootChange::SetAim { .. } | RootChange::ClearAim { .. } => {
-                unreachable!("an aim change is worded by aim_words")
-            }
+            RootChange::Owner(change) => change.words(None),
         }
     }
 
@@ -226,8 +158,7 @@ impl PendingRootChange {
 
     pub fn as_ref_for_desk(&self) -> RootChangeRef {
         let (kind, label, device) = match &self.change {
-            RootChange::SetAim { .. } => (RootChangeKind::SetAim, None, None),
-            RootChange::ClearAim { .. } => (RootChangeKind::ClearAim, None, None),
+            RootChange::Owner(change) => (change.kind(), None, None),
             RootChange::Join { request } => (
                 RootChangeKind::AddMember,
                 Some(request.body.label.clone()),
@@ -249,19 +180,10 @@ impl PendingRootChange {
                 Some(device.id.clone()),
             ),
         };
-        let (team, epic, kpi, replaces) = match &self.change {
-            RootChange::SetAim {
-                team,
-                epic,
-                kpi,
-                replaces,
-                ..
-            } => (Some(team), Some(epic), Some(kpi), replaces.as_ref()),
-            RootChange::ClearAim {
-                team, epic, kpi, ..
-            } => (Some(team), Some(epic), Some(kpi), None),
+        let desk = match &self.change {
+            RootChange::Owner(change) => change.desk(),
             RootChange::Join { .. } | RootChange::Device { .. } | RootChange::ClaimSeat { .. } => {
-                (None, None, None, None)
+                crate::owner_changes::DeskFields::default()
             }
         };
         RootChangeRef {
@@ -271,10 +193,14 @@ impl PendingRootChange {
             member: self.account().clone(),
             label,
             device,
-            team: team.cloned(),
-            epic: epic.map(|epic| printable(epic)),
-            kpi: kpi.cloned(),
-            replaces: replaces.cloned(),
+            team: desk.team,
+            epic: desk.epic,
+            kpi: desk.kpi,
+            replaces: desk.replaces,
+            unit: desk.unit,
+            value: desk.value,
+            by: desk.by,
+            weekly_budget_usd: desk.weekly_budget_usd,
             what: self.what(),
             received_at: self.received_at.clone(),
         }
@@ -289,22 +215,13 @@ fn account_of(change: &RootChange) -> &Id {
         RootChange::Join { request } => &request.body.account,
         RootChange::Device { change } => &change.body.account,
         RootChange::ClaimSeat { seat, .. } => seat,
-        RootChange::SetAim { by, .. } | RootChange::ClearAim { by, .. } => by,
+        RootChange::Owner(change) => change.by(),
     }
 }
 
-/// Whether a change is an aim change, which has a limit of its own (`MOST_HELD_AIMS_PER_ORG`).
+/// Whether a change is one the owner's app asked for, which have a limit of their own (`MOST_HELD_AIMS_PER_ORG`).
 fn is_aim(change: &RootChange) -> bool {
-    matches!(
-        change,
-        RootChange::SetAim { .. } | RootChange::ClearAim { .. }
-    )
-}
-
-/// A text someone wrote, quoted for a prompt: made printable, with a quote and a backslash escaped.
-fn quoted(text: &str) -> String {
-    let shown = printable(text);
-    format!("\"{}\"", shown.replace('\\', "\\\\").replace('"', "\\\""))
+    matches!(change, RootChange::Owner(_))
 }
 
 /// The confirmation of `seat`'s claim that waits for the owner, if one does: there is at most one for a seat.
@@ -322,9 +239,9 @@ pub const MOST_PER_PROMPT: usize = 3;
 /// are not counted here.
 pub const MOST_HELD_PER_ACCOUNT: usize = 5;
 
-/// The most aim changes held at once in one org. They have a limit of their own, so that a local process that the node
-/// serves as its owner can fill the places for aims and not the `MOST_HELD_PER_ACCOUNT` that a join or a device change
-/// needs.
+/// The most changes the owner's app asked for (aims, targets) held at once in one org, together. They have a limit of
+/// their own, so that a local process that the node serves as its owner can fill these places and not the
+/// `MOST_HELD_PER_ACCOUNT` that a join or a device change needs.
 pub const MOST_HELD_AIMS_PER_ORG: usize = 10;
 
 /// Whether the root's node must hold a change for the owner instead of signing it now: its root key asks
@@ -346,7 +263,7 @@ pub(crate) fn hold(node: &Node, org: &Id, change: RootChange) -> Result<RootAnsw
         if held_aims >= MOST_HELD_AIMS_PER_ORG {
             return Err(Error::new(
                 ErrorKind::Conflict,
-                "too many aim changes wait for the owner's signature",
+                "too many changes from the owner's app wait for the owner's signature",
             ));
         }
     } else {
@@ -565,10 +482,7 @@ pub fn cannot_sign_here(
         RootChange::Device { change } => {
             agency_proto::device::custody_needs_presence(&current.body, change).is_some()
         }
-        RootChange::Join { .. }
-        | RootChange::ClaimSeat { .. }
-        | RootChange::SetAim { .. }
-        | RootChange::ClearAim { .. } => false,
+        RootChange::Join { .. } | RootChange::ClaimSeat { .. } | RootChange::Owner(_) => false,
     };
     (needs_presence && !must_hold(node, current)).then_some(
         "it adds or removes a key held apart from files, which is signed only after the platform's presence check, and this \
@@ -652,42 +566,6 @@ fn next_body(
             crate::capabilities::check_before_signing(node, &doc.body, &body)?;
             Ok((body, Some(address)))
         }
-        RootChange::SetAim {
-            team,
-            epic,
-            kpi,
-            replaces,
-            ..
-        } => {
-            let mut body = agency_proto::OrgDefinition::successor_of(doc, node.now_text());
-            crate::kpis::put_aim(&mut body, team, epic, kpi, replaces.as_ref())?;
-            crate::capabilities::check_before_signing(node, &doc.body, &body)?;
-            Ok((body, None))
-        }
-        RootChange::ClearAim {
-            team, epic, kpi, ..
-        } => {
-            let mut body = agency_proto::OrgDefinition::successor_of(doc, node.now_text());
-            crate::kpis::drop_aim(&mut body, team, epic, kpi)?;
-            Ok((body, None))
-        }
-    }
-}
-
-#[cfg(test)]
-mod quoted_tests {
-    use super::quoted;
-
-    #[test]
-    fn a_text_is_quoted_with_its_quote_and_backslash_escaped() {
-        assert_eq!(quoted("app#10"), r#""app#10""#);
-        assert_eq!(quoted(r#"a"b"#), r#""a\"b""#);
-        assert_eq!(quoted(r"a\b"), r#""a\\b""#);
-        assert_eq!(quoted(r#"\""#), r#""\\\"""#);
-    }
-
-    #[test]
-    fn every_character_that_hides_or_reorders_a_line_is_shown_as_a_question_mark() {
-        assert_eq!(quoted("a\nb\u{202e}c\u{200b}d"), r#""a?b?c?d""#);
+        RootChange::Owner(change) => change.next_body(node, doc).map(|body| (body, None)),
     }
 }

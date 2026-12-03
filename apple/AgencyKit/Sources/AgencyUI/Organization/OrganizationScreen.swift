@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The organization entry: the org chart, the tasks, the participants and work, and, until each unit's own page carries them, the team overview and the results, behind a switch at the top.
+/// The organization entry: the org chart, the tree of units, the tasks, the participants and work, and, until each unit's own page carries them, the team overview and the results, behind a switch at the top.
 public struct OrganizationScreen: View {
     private let orgChart: OrgChartStore
     private let people: PeopleStore
@@ -47,7 +47,7 @@ public struct OrganizationScreen: View {
 
     /// The page drawn, and the one the switch shows selected: the chosen one when it is on offer, else the org chart.
     private var shownPage: OrganizationPage {
-        OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable)
+        OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits)
     }
 
     /// What a card needs to offer "Talk to": nothing without the talk, or until the node has let the owner read the agents.
@@ -66,13 +66,15 @@ public struct OrganizationScreen: View {
         NavigationStack {
             VStack(spacing: 0) {
                 UnderlineTabs(
-                    items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable), title: \.title,
+                    items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits), title: \.title,
                     label: Ja.Tabs.organization, selection: Binding(get: { shownPage }, set: { page = $0 })
                 )
                 .padding(.horizontal, Theme.gutter)
                 switch shownPage {
                 case .orgChart:
                     OrgChartPage(store: orgChart, talk: talkEntry, screenLinks: screenLinks, onSignInAgain: onSignInAgain)
+                case .units:
+                    UnitsPage(store: orgChart, talk: talkEntry, onSignInAgain: onSignInAgain)
                 case .tickets:
                     TicketsPage(store: tickets, onSignInAgain: onSignInAgain)
                 case .people:

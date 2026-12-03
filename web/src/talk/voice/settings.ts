@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import type { Locale } from '../../i18n/locale'
 import { isVoiceLanguage, voiceLanguageOf, VOICE_LANGUAGES, type VoiceLanguage } from './recognizer'
 
@@ -32,11 +32,48 @@ function read(): VoiceSettings {
   }
 }
 
-function write(settings: VoiceSettings): void {
+/** Whether the browser kept it. */
+function write(settings: VoiceSettings): boolean {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+    return true
   } catch {
-    // Nothing to keep it in: it is forgotten with the page.
+    return false
+  }
+}
+
+// One place for the choices, so that the row of the settings and the composer, which are never on a page together but must agree, read the same thing; and so that two parts of one
+// page (the row's value and its detail) change together. The snapshot is the parsed text of what is stored, and parsed again only when that text is not the one it was made from.
+let held: { raw: string | null; settings: VoiceSettings } | undefined
+let memory: VoiceSettings | undefined
+const listeners = new Set<() => void>()
+
+function snapshot(): VoiceSettings {
+  let raw: string | null
+  try {
+    raw = window.localStorage.getItem(STORAGE_KEY)
+  } catch {
+    return memory ?? NOTHING_CHOSEN
+  }
+  if (memory !== undefined) return memory
+  if (held === undefined || held.raw !== raw) held = { raw, settings: read() }
+  return held.settings
+}
+
+function change(next: (now: VoiceSettings) => VoiceSettings): void {
+  const changed = next(snapshot())
+  // A browser that keeps nothing holds the choice for this page only, and asks again on the next.
+  memory = write(changed) ? undefined : changed
+  held = undefined
+  for (const listener of listeners) listener()
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  window.addEventListener('storage', listener)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener('storage', listener)
   }
 }
 
@@ -51,14 +88,7 @@ export interface VoiceChoices {
 }
 
 export function useVoiceSettings(locale: Locale): VoiceChoices {
-  const [settings, setSettings] = useState<VoiceSettings>(read)
-  const change = useCallback((next: (now: VoiceSettings) => VoiceSettings) => {
-    setSettings((now) => {
-      const changed = next(now)
-      write(changed)
-      return changed
-    })
-  }, [])
+  const settings = useSyncExternalStore(subscribe, snapshot, () => NOTHING_CHOSEN)
   return {
     settings,
     language: settings.language ?? voiceLanguageOf(locale),

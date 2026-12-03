@@ -124,6 +124,23 @@ origin and redirect boundaries, complete reads, owner turns, unknown fields and
 kinds, guest restrictions, enrollment identity and one-time token refresh.
 No live node is contacted. CI runs on Ubuntu with a Gradle dependency cache.
 
+Android CI calls `tools/gradle_retry.py` around each Gradle invocation. A dependency
+or plugin resolution failure is retried once after ten seconds; the first output
+stays in the log and the retry outcome goes into the Actions job summary. The retry
+uses `--refresh-dependencies` to recheck cached misses. A second
+failure keeps its exit status. Compilation and test failures are not retried.
+Client, Compose, WebView and protocol jobs cache dependencies; protocol and WebView
+caches fall back to earlier build-file keys. Release builds keep their uncached
+inputs and use the same bounded retry.
+
+`python3 android/tools/test_gradle_retry.py` checks classification, argument
+preservation, exit status and summaries. `python3 android/tools/test_gradle_fetch.py`
+runs real Gradle against a disposable Maven repository on loopback ports 4700–4799:
+every request in the first invocation gets HTTP 503, then the retry fetches the
+artifact and completes the build. It uses a temporary project/cache and reuses only
+the wrapper distribution. Both tests run in `android-client` CI.
+
+
 ## Compose inbox
 
 `inbox` is the first screen module: kinds fold while keeping their counts; search
@@ -155,7 +172,10 @@ A `mock` part carries a title, a static HTML document (at most 60,000 Unicode
 scalars) and a text fallback. At most two mocks fit in an explanation; their pages
 are excluded from its 30,000-character limit, while titles and fallbacks count.
 `MockView` draws it inside the author's post in a
-320 dp bordered frame with independent scrolling. The fallback labels the frame
+320 dp bordered frame with independent scrolling. An author heading precedes the
+part title and frame, using the glossary's mock word in each language. The dark
+frame uses the strong outline (#3a3e48); the light frame uses the hairline.
+The fallback labels the frame
 for assistive technology; previews, unavailable WebView providers and failed loads
 show it as native text. Search uses the title and fallback, never the markup.
 The page has no app origin (`loadDataWithBaseURL` with null base/history), no
@@ -282,6 +302,11 @@ node android/tools/inbox-words.mjs
 # After reviewing an intentional wording change:
 node android/tools/inbox-words.mjs --write
 ```
+
+The wording check also holds the English work vocabulary: **Task**, **Project**
+and **Sub-task**. It checks the fixed inbox wording and the app's string and plural
+resources. Authored request text and wire names such as `tickets`, `epic` and
+`WorkItem` are preserved; the shared explanation sample is request content.
 
 All modules are included with JDK 17 and SDK 36:
 

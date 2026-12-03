@@ -12,6 +12,7 @@ export const inbox: Messages['desk']['inbox'] = {
   others: 'ほかのメンバーの返信待ち',
   filters: {
     places: '組織・チーム（いくつでも）',
+    withCount: (word, count) => `${word}（${count}）`,
     orgAll: (org) => `${org}（すべて）`,
     froms: '起案したエージェント',
     sort: '並び順',
@@ -126,7 +127,7 @@ export const inbox: Messages['desk']['inbox'] = {
     ifNobodyDecides: '決めないと',
     terms: '言葉',
     caution: (author) => `${author} の注意`,
-    mock: 'モック',
+    mock: (author) => `${author} のモック`,
     mockDrawing: 'モックを表示しています…',
     mockNotDrawn: 'ここではモックを表示できませんでした。内容は次のとおりです。',
     source: '出典',

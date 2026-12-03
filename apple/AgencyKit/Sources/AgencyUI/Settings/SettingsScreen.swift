@@ -36,14 +36,14 @@ public struct SettingsScreen<Detail: View>: View {
             let layout = InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact)
             if layout.isSplit {
                 VStack(spacing: 0) {
-                    HStack {
-                        Text(Ja.Settings.title).font(.headline)
-                        Spacer(minLength: 0)
-                        if let onClose { Button(Ja.Desk.close, action: onClose) }
+                    if let onClose {
+                        HStack {
+                            Spacer(minLength: 0)
+                            Button(Ja.Desk.close, action: onClose)
+                        }
+                        .padding(.horizontal, Theme.gutter)
+                        .frame(minHeight: 48)
                     }
-                    .padding(.horizontal, Theme.gutter)
-                    .frame(minHeight: 48)
-                    Divider()
                     InboxSplit(layout: layout) {
                         ScrollView { list(selected: open.shown(in: layout)) { open.select($0) }.padding(Theme.gutter) }
                     } detail: {
@@ -53,9 +53,10 @@ public struct SettingsScreen<Detail: View>: View {
             } else {
                 NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) })) {
                     ScrollView { list(selected: nil) { open.select($0) }.padding(Theme.gutter) }
-                        .navigationTitle(Ja.Settings.title)
+                        // No title over the list: it starts with its first group. The bar stays only to hold the button that closes the settings.
                         #if os(iOS)
                         .navigationBarTitleDisplayMode(.inline)
+                        .toolbar(onClose == nil ? .hidden : .automatic, for: .navigationBar)
                         #endif
                         .toolbar {
                             if let onClose { ToolbarItem(placement: .cancellationAction) { Button(Ja.Desk.close, action: onClose) } }
@@ -77,7 +78,7 @@ public struct SettingsScreen<Detail: View>: View {
     }
 }
 
-/// The list: each heading with its rows in one card, the open row marked.
+/// The list: each heading with its rows under it, a hairline above each row and no frame or fill, the open row marked by a rule and a light fill.
 struct SettingsList: View {
     let groups: [SettingsGroup]
     let values: SettingsValues
@@ -85,18 +86,15 @@ struct SettingsList: View {
     let open: (SettingsRow) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing) {
+        VStack(alignment: .leading, spacing: 2 * Theme.spacing) {
             ForEach(groups) { group in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(group.heading).font(.footnote.weight(.bold)).foregroundStyle(.secondary).padding(.leading, 4).accessibilityAddTraits(.isHeader)
+                    Text(group.heading).font(.footnote.weight(.bold)).foregroundStyle(.secondary).padding(.leading, Theme.rowInset).accessibilityAddTraits(.isHeader)
                     VStack(spacing: 0) {
-                        ForEach(Array(group.rows.enumerated()), id: \.element) { index, row in
-                            if index > 0 { Divider() }
+                        ForEach(group.rows, id: \.self) { row in
                             SettingsRowView(row: row, value: values.text(of: row), isSelected: row == selected) { open(row) }
                         }
                     }
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
                 }
             }
         }
@@ -117,9 +115,8 @@ struct SettingsRowView: View {
                 if let value { Text(value).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
             }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 52)
-            .background(isSelected ? Color.accentColor.opacity(0.12) : Color.clear)
+            .frame(minHeight: 28)
+            .card(selected: isSelected)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

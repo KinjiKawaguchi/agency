@@ -116,7 +116,7 @@ public struct OrgInput: Equatable, Sendable {
     }
 }
 
-/// Builds the charts from the definitions and the teams' views, ported from `web/src/org/tree.ts`.
+/// Builds the charts from the definitions and the teams' views.
 public enum OrgTreeBuilder {
     /// The `org/team` keys of the teams that are still being read.
     public typealias Loading = Set<String>

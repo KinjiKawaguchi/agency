@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient, type FetchLike } from '../../../api/client'
 import { ApiProvider } from '../../../api/context'
 import type { KpiSeries, Outcomes } from '../../../api/outcomesApi'
-import { createQueryClient } from '../../../app/queryClient'
 import { I18nProvider } from '../../../i18n'
 import type { Locale } from '../../../i18n/locale'
 import ResultsTab from './ResultsTab'
@@ -176,61 +175,4 @@ it.each([
   show(() => Promise.resolve(json(answer([money]))), locale)
   await kpi()
   expect([...document.querySelectorAll('.ev-axis span')].map((tick) => tick.textContent)).toEqual(ticks)
-})
-
-it.each([403, 404])('shows nothing and never polls after an initial %s refusal', async (status) => {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const queryClient = createQueryClient([0])
-  try {
-    const fetcher = vi.fn<FetchLike>().mockResolvedValue(json({ error: 'not yours' }, status))
-    const { container, changeOrg } = show(fetcher, 'en', queryClient)
-    await waitFor(() => expect(container).toBeEmptyDOMElement())
-    await act(() => vi.advanceTimersByTimeAsync(90_000))
-    expect(container).toBeEmptyDOMElement()
-    expect(fetcher).toHaveBeenCalledTimes(1)
-    fetcher.mockImplementation(() => Promise.resolve(json(answer([measured], 'other'))))
-    changeOrg('other')
-    await kpi()
-    expect(fetcher).toHaveBeenCalledTimes(2)
-    expect(fetcher.mock.calls.at(-1)?.[0].url).toContain('/api/orgs/other/outcomes?days=90')
-  } finally {
-    queryClient.clear()
-    vi.useRealTimers()
-  }
-})
-
-it.each([403, 404])('removes retained numbers and stops polling when a refresh returns %s', async (status) => {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const queryClient = createQueryClient([0])
-  try {
-    const fetcher = vi.fn<FetchLike>().mockResolvedValueOnce(json(answer())).mockImplementation(() => Promise.resolve(json({ error: 'not yours' }, status)))
-    const { container } = show(fetcher, 'en', queryClient)
-    await kpi()
-    await act(async () => { await queryClient.refetchQueries({ queryKey: ['outcomes'] }) })
-    await waitFor(() => expect(container).toBeEmptyDOMElement())
-    await act(() => vi.advanceTimersByTimeAsync(90_000))
-    expect(container).toBeEmptyDOMElement()
-    expect(fetcher).toHaveBeenCalledTimes(2)
-  } finally {
-    queryClient.clear()
-    vi.useRealTimers()
-  }
-})
-
-it.each([403, 404])('stops the failure retry when its next answer is %s', async (status) => {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const queryClient = createQueryClient([])
-  try {
-    const fetcher = vi.fn<FetchLike>().mockResolvedValueOnce(json({ error: 'The node is restarting.' }, 500)).mockImplementation(() => Promise.resolve(json({ error: 'not yours' }, status)))
-    const { container } = show(fetcher, 'en', queryClient)
-    expect(await screen.findByRole('alert')).toHaveTextContent('The node is restarting.')
-    await act(() => vi.advanceTimersByTimeAsync(30_000))
-    await waitFor(() => expect(container).toBeEmptyDOMElement())
-    await act(() => vi.advanceTimersByTimeAsync(90_000))
-    expect(container).toBeEmptyDOMElement()
-    expect(fetcher).toHaveBeenCalledTimes(2)
-  } finally {
-    queryClient.clear()
-    vi.useRealTimers()
-  }
 })

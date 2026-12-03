@@ -1,0 +1,37 @@
+name: proto-kani
+
+on:
+  pull_request:
+    paths:
+      - 'crates/agency-proto/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/proto-kani.yml'
+      - 'docs/proto-proofs.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proto-kani-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proto-kani:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Advisory in the ruleset and merge daemon. Failed proofs remain visible in the checks list.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Install the pinned verifier
+        run: |
+          cargo install --locked kani-verifier --version 0.68.0
+          cargo kani setup
+      - name: Prove the bounded acceptance gates
+        run: |
+          cargo kani -p agency-proto --lib -Z stubbing --harness proofs:: --output-format terse

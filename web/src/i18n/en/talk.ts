@@ -11,6 +11,17 @@ export const talk = {
   talkTo: 'Talk to',
   talkToNamed: (label: string) => `Talk to ${label}`,
   awaitingReply: 'Waiting for a reply',
+  // The head of the list: the search and the team choices are icon buttons (the words of the icons name them), what is counted is an icon and a number.
+  head: {
+    searchHint: 'Names and teams',
+    teams: 'Teams',
+    agents: (count: number, shown: string) => `${shown} ${count === 1 ? 'agent' : 'agents'}`,
+    waiting: (count: number, shown: string) => `${shown} ${count === 1 ? 'conversation is' : 'conversations are'} waiting for a reply`,
+    noMatch: 'No agent matches.',
+    query: (words: string) => `“${words}”`,
+    removeQuery: (words: string) => `Remove the search ${words}`,
+    removeTeam: (label: string) => `Remove the team filter ${label}`,
+  },
   last: (kind: 'message' | 'reply', when: string) => (kind === 'message' ? `You wrote ${when}` : `It replied ${when}`),
   noConversation: 'Nothing written yet',
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
@@ -40,8 +51,7 @@ export const talk = {
   composer: {
     field: (label: string) => `Message to ${label}`,
     placeholder: (label: string) => `Write what you want ${label} to know or do.`,
-    keys: 'Cmd or Ctrl and Enter sends.',
-    send: 'Send',
+    sendWith: (key: string) => `Send (${key} Enter)`,
     count: (used: string, most: string) => `${used} / ${most}`,
     tooLong: (most: string) => `A message is at most ${most} characters.`,
     hidden: 'This message holds a character that cannot be sent: a control character or one that hides or reorders text.',
@@ -56,17 +66,10 @@ export const talk = {
     cannotUnsupported: 'This browser cannot make the key that signs messages. Open the page in a current Chrome, Safari, or Firefox, over HTTPS. What you wrote is kept.',
     messageTo: (label: string) => `Message to ${label}`,
   },
+  // What voice says under no field: the settings row chooses it (settingsScreen.voice), and a problem is told as a notice.
   voice: {
-    start: 'Speak',
-    stop: 'Stop',
-    listening: 'Listening. What you say is written into the field where the cursor is; read it before you send.',
-    language: 'Language you speak in',
-    languages: { 'ja-JP': '日本語', 'en-US': 'English' },
-    note: 'This browser sends what you say to its maker’s service to turn it into text. Agency never receives the audio, and nothing is sent until you press Send.',
-    agree: 'Speak anyway',
-    notNow: 'Not now',
-    turnOff: 'Turn voice off',
-    turnOn: 'Turn voice on',
+    // The microphone's name while voice is off: pressing it opens the setting, and says so.
+    offTitle: 'Voice input is off. This opens its settings.',
     problems: {
       blocked: 'The microphone is blocked for this site. Allow it in the browser’s settings to speak. You can keep typing.',
       network: 'The browser’s recognition needs the network, and it did not answer. You can keep typing.',

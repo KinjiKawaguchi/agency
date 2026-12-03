@@ -1,0 +1,41 @@
+import { Gauge } from '../../../shared/Gauge'
+import { useI18n } from '../../../i18n'
+import { PriorityIcon, StateIcon } from './icons'
+import { progressOf, projectRows, shortTitle, type Project } from './taskModel'
+import '../../../i18n/areas/unitTasks'
+
+/** The projects of the unit by state and then priority, each with how many of its tasks are done, as a gauge that shows its whole. */
+export function ProjectList({ projects, teamName, selected, onSelect }: { projects: readonly Project[]; teamName: ((team: string) => string) | undefined; selected: string | undefined; onSelect: (key: string) => void }) {
+  const { t, fmt } = useI18n()
+  const heads = t.unitTasks.projectHeads
+  return (
+    <div className="ut-projects" role="group" aria-label={heads.project}>
+      <div className="ut-project ut-project-head" aria-hidden="true">
+        <span>{heads.project}</span>
+        <span>{heads.owner}</span>
+        <span>{heads.done}</span>
+      </div>
+      {projectRows(projects).map((project) => {
+        const { epic } = project
+        const title = shortTitle(epic.title)
+        const { done, total } = progressOf(epic)
+        return (
+          <button key={project.key} type="button" className="ut-project ut-row" aria-current={selected === project.key ? 'true' : undefined} onClick={() => onSelect(project.key)}>
+            <span className="ut-cell">
+              <StateIcon state={epic.status} />
+              <span className="ut-title">{title}</span>
+            </span>
+            <span className="ut-cell">
+              <PriorityIcon priority={epic.effectivePriority} />
+              <span className="ut-tag">{epic.assignee ?? t.unitTasks.row.unassigned}</span>
+              {teamName === undefined ? null : <span className="ut-tag">{t.unitTasks.row.team(teamName(project.team))}</span>}
+            </span>
+            <span className="ut-cell ut-progress">
+              <Gauge label={t.unitTasks.progressOf(title)} value={done} end={total} startLabel="0" endLabel={t.unitTasks.progress(fmt.integer(done), fmt.integer(total))} />
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
