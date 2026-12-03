@@ -114,6 +114,8 @@ def give(gh, repo: str, number: int, head: str, results: list[Result], config: d
 
 def settle(gh, repo: str, number: int, head: str, results: list[Result], config: dict) -> str:
     pr = read_pr(gh, repo, number)
+    if pr["head_sha"] != head:
+        return "a newer head has its own run"
     label = config["label"]
     on = label in pr["labels"]
     facts = label_facts(gh, repo, number, label) if on else {"at": "", "by": ""}

@@ -313,6 +313,16 @@ class Writes(unittest.TestCase):
                     gh, _ = self.go(leftover)
                     self.assertEqual(kinds(gh)[-1], ("POST", "labels"), "the next run puts the label on")
 
+    def test_a_run_of_an_old_head_leaves_the_label_of_the_new_head_alone(self):
+        # The pull request gets a new head between the first read of the run and the read that settles it, and the old head fails a check.
+        new = "b" * 40
+        routes = world(runs=RUNS + [ok_run("web2", "failure")], labels=["merge-ready"], label_events=[("2026-12-03T11:00:00Z", run.BOT)])
+        moved = api_pr(head={"sha": new, "ref": "test/more", "repo": {"full_name": REPO}}, labels=[{"name": "merge-ready"}])
+        first = api_pr(labels=[])
+        gh = FakeGh(routes, sequences={f"repos/{REPO}/pulls/7": [first, moved]})
+        report = run.run(gh, REPO, HEAD, OWN)
+        self.assertEqual((gh.writes, report), ([], ["#7: a newer head has its own run"]))
+
     def test_a_pull_request_that_fails_one_rule_gets_nothing(self):
         for name, routes in [
             ("a failed check", world(runs=RUNS + [ok_run("web2", "failure")])),
