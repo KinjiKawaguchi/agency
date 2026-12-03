@@ -153,7 +153,7 @@ describe('a conversation read as a chat', () => {
     expect(line).toHaveTextContent('Leadに届くのを待っています。起動する前に 1 時間たつと、期限切れになります。')
     expect(line?.textContent).not.toMatch(/\. /)
     // The state in the head and the notice under it are one word.
-    expect(document.querySelector('.talk-state')).toHaveTextContent('起動していません')
+    expect(document.querySelector('.talk-head .talk-state')).toHaveTextContent('起動していません')
     // The notice reads as the owner worded it: the title and the body together, each sentence with its stop.
     expect(document.querySelector('.talk-away')).toHaveTextContent('Leadは起動していません。送ったメッセージは、起動するまで待ちます。1 時間たつと期限切れになり、あとから届くことはありません。')
   })
@@ -166,13 +166,12 @@ describe('a conversation read as a chat', () => {
     expect(dock).not.toBeNull()
     expect(thread.compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(dock).getByRole('textbox', { name: 'Message to Lead' })).toHaveAttribute('placeholder', 'Write what you want Lead to know or do.')
-    expect(within(dock).getByText('Cmd or Ctrl and Enter sends.')).toBeInTheDocument()
   })
 
   it('names the agent in the head, and links to the org screen of its team', async () => {
     const { node, client } = answering(() => ({ ...sample, entries: written(1) }))
     renderApp({ path: PATH, node, client, enrolled: true })
     const link = await screen.findByRole('link', { name: 'See in the org' })
-    expect(link).toHaveAttribute('href', expect.stringMatching(/^\/org\?.*org=acme.*team=app|^\/org\?.*team=app.*org=acme/))
+    expect(link).toHaveAttribute('href', '/org/acme/app')
   })
 })

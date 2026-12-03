@@ -25,7 +25,6 @@ async function notReady(page: Page, times = Number.POSITIVE_INFINITY): Promise<{
 
 const SCREENS = [
   { name: 'overview', path: '/overview' },
-  { name: 'org', path: '/org' },
   { name: 'people', path: '/people' },
 ] as const
 
@@ -88,13 +87,14 @@ test('a team that keeps failing is an error in its place, with why and when, and
   await waitOnClock(page, async () => (await page.locator('.ov-failed-block').count()) === 0)
 })
 
-test('the org chart that keeps failing says so in its place and the menu stays', async ({ page }) => {
+test('the org screen that keeps failing says so in its place and the menu stays', async ({ page, request }) => {
+  await resetNode(request, { moreOrgs: false, chart: 'sample' })
   await page.clock.install()
-  await page.route('**/api/orgs/acme', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'The org’s node did not answer.' }) }))
+  await page.route('**/api/orgs/acme/chart', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'The org’s node did not answer.' }) }))
   await page.goto('/org')
   await waitOnClock(page, async () => (await page.getByRole('alert').count()) > 0)
   const alert = page.getByRole('alert')
-  await expect(alert).toContainText('Could not load the org chart: The org’s node did not answer.')
+  await expect(alert).toContainText('Could not load the units: The org’s node did not answer.')
   await expect(page.getByRole('link', { name: 'Overview' })).toBeVisible()
   await page.screenshot({ path: `${DIRECTORY}/loading-failed-org-light-desktop.png`, animations: 'disabled' })
 })

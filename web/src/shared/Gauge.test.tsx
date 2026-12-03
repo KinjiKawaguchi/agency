@@ -63,3 +63,8 @@ it('keeps meter values within their range for overspend and zero totals', () => 
   expect(screen.getAllByRole('meter')[1]).toHaveAttribute('aria-valuemax', '1')
   expect(screen.getAllByRole('meter')[1]).toHaveAttribute('aria-valuenow', '0')
 })
+
+it('says the value as it is, not a fraction worked out from the percentage', () => {
+  gauge({ value: 1, end: 3 })
+  expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '1')
+})

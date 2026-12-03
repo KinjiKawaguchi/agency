@@ -1,4 +1,5 @@
 import { useI18n } from '../../i18n'
+import { IconButton } from '../../icons/IconButton'
 import { Summary } from './Summary'
 
 const Bar = ({ width, height = 14 }: { width: string; height?: number }) => <span className="skeleton" style={{ width, height }} aria-hidden="true" />
@@ -35,9 +36,7 @@ export function InboxSkeleton() {
         </header>
         <div className="inbox-search">
           <input type="search" disabled placeholder={text.search} aria-label={text.search} />
-          <button type="button" className="btn" disabled>
-            {text.filter}
-          </button>
+          <IconButton icon="filter" disabled />
         </div>
         <div className="inbox-kinds" role="group" aria-label={text.kindsLabel}>
           {(['all', 'decision', 'question', 'sign'] as const).map((kind) => (

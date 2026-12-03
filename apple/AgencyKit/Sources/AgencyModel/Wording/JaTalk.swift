@@ -1,3 +1,4 @@
+import AgencyAPI
 import Foundation
 
 extension Ja {
@@ -10,6 +11,8 @@ extension Ja {
         public static let title = "話しかけられるエージェント"
         public static let menu = "会話"
         public static let talkTo = "話しかける"
+        /// In the pane beside the list, while no conversation is open.
+        public static let choose = "会話を選んでください"
         public static let gone = "このエージェントとの会話は、いまは開けません。"
         public static func talkToAgent(_ label: String) -> String { "\(label)に話しかける" }
         public static let unavailable = "このノードはエージェントとの会話に対応していません。"
@@ -18,6 +21,31 @@ extension Ja {
         public static let awaitingReply = "返信待ち"
         public static let noConversation = "まだ何も書かれていません"
         public static func team(_ label: String) -> String { "チーム \(label)" }
+        /// A team the node could not read, under the notice that its agents are not in the list.
+        public static func missing(org: String, team: String) -> String { "\(org) / \(team)" }
+        /// The list's name for a screen reader, and the name of one of its rows.
+        public static let list = "エージェント"
+        public static func open(_ label: String) -> String { "\(label)との会話を開く" }
+        /// When a conversation last moved, and by what: a message of the owner's, or a reply. A kind this app does not know says the time alone.
+        public static func last(_ kind: LastEntry.Kind, when: String) -> String {
+            switch kind {
+            case .message: "\(when)に送信"
+            case .reply: "\(when)に返信"
+            case .unknown: when
+            }
+        }
+
+        /// The head of the list: the search and the choice of teams, what is counted, and the chips that take them off.
+        public enum Head {
+            public static let searchHint = "名前とチーム"
+            public static let teams = "チーム"
+            public static func agents(_ shown: Int) -> String { "\(JaFormat.integer(shown)) 体" }
+            public static func waiting(_ shown: Int) -> String { "返信を待っている会話 \(JaFormat.integer(shown)) 件" }
+            public static let noMatch = "あてはまるエージェントはいません。"
+            public static func query(_ words: String) -> String { "「\(words)」" }
+            public static func removeQuery(_ words: String) -> String { "検索「\(words)」を外す" }
+            public static func removeTeam(_ label: String) -> String { "チームの絞り込み「\(label)」を外す" }
+        }
 
         /// What the team's runtime says the agent is doing; `nil` for no state, which is never drawn as idle.
         public static func state(_ state: String?) -> String? {
@@ -81,7 +109,6 @@ extension Ja {
             public static let characters = "文字"
             public static func field(_ agent: String) -> String { "\(agent)へのメッセージ" }
             public static func placeholder(_ agent: String) -> String { "\(agent)に伝えたいことや、頼みたいことを書きます" }
-            public static let keys = "Cmd または Ctrl と Enter で送ります"
             public static let send = "送る"
             public static let tooLong = "メッセージは 4,000 文字までです。"
             public static let hidden = "このメッセージには送れない文字があります。制御文字、または文字の表示を隠したり並べ替えたりする文字です。"

@@ -4,10 +4,6 @@
 import type { Messages } from './en'
 import type { Locale } from './locale'
 
-/** The areas of the catalog that are loaded with the code that reads them; the others (`core`) are loaded with the page's frame. */
-export const LAZY_AREAS = ['unitResults', 'overview', 'people', 'org', 'chart', 'costs', 'members', 'history', 'outcomes', 'metrics', 'evaluation', 'deviceCustody', 'live', 'tickets', 'talk', 'devicesPage', 'settingsScreen', 'orgUnits', 'unitState', 'unitBudget', 'unitPerson'] as const
-export type LazyArea = (typeof LAZY_AREAS)[number]
-
 const loaded: Record<Locale, Map<string, unknown>> = { en: new Map(), ja: new Map() }
 
 /** Puts an area's words in both catalogs; saying it again (a module that two pages import) changes nothing. */

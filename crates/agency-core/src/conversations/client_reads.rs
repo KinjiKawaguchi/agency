@@ -3,6 +3,8 @@
 //! words come from its runtime and its node, so every label passes through `printable` (RED-67); a message's words are
 //! this node's own records of what its member signed, never the team node's (RED-73).
 use super::last_line::last_line;
+use super::reads::{unread_of, ConversationReads};
+use super::search::Needle;
 use super::{ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
@@ -74,7 +76,27 @@ async fn team_read(
 
 /// The agents the account may talk to in every team it owns, newest conversation first, and the teams it could not read.
 pub async fn conversation_list(node: &Node) -> Result<ConversationList> {
+    listed(node, None).await
+}
+
+/// What a row of the list is given beyond the conversation's own records.
+struct Notes<'a> {
+    /// The account's read marks; none when the node keeps no marks yet.
+    reads: Option<&'a ConversationReads>,
+    /// The words of a search: each agent is then given the newest entry that holds them.
+    needle: Option<&'a Needle>,
+}
+
+/// The list, or with a `needle` the agents of it whose name, team or entries hold the words. The teams a search could not
+/// read stay in `unavailable`, and the agents a card on the chart links to are those of the whole list, so that a
+/// search names the same `orgAgent` as the list does.
+pub(super) async fn listed(node: &Node, needle: Option<&Needle>) -> Result<ConversationList> {
     let account = node.account();
+    let all_reads = node.store().conversation_reads();
+    let notes = Notes {
+        reads: all_reads.as_ref(),
+        needle,
+    };
     let (mut agents, mut unavailable) = (vec![], vec![]);
     for doc in node.store().orgs() {
         let Some(me) = doc.body.member(&account).map(|person| person.id.clone()) else {
@@ -90,7 +112,7 @@ pub async fn conversation_list(node: &Node) -> Result<ConversationList> {
                 }),
                 TeamRead::Read(team) => {
                     let records = node.store().conversation(&org, &place.id);
-                    agents.extend(agents_of(&org, &place, &me, &team, &records));
+                    agents.extend(agents_of(&org, &place, &me, &team, &records, &notes));
                 }
             }
         }
@@ -104,6 +126,11 @@ pub async fn conversation_list(node: &Node) -> Result<ConversationList> {
                 .and_then(|last| clock::parse(last.at.as_str())),
         )
     });
+    if let Some(needle) = needle {
+        agents.retain(|agent| {
+            agent.hit.is_some() || needle.matches(&agent.label) || needle.matches(&agent.team_label)
+        });
+    }
     Ok(ConversationList {
         agents,
         unavailable,
@@ -116,6 +143,7 @@ fn agents_of(
     me: &Id,
     team: &TeamAgents,
     records: &[ConversationRecord],
+    notes: &Notes,
 ) -> Vec<TalkableAgent> {
     team.people
         .iter()
@@ -135,6 +163,10 @@ fn agents_of(
                     .map(|party| party.id.clone()),
                 last: last_entry(&theirs),
                 is_awaiting_reply: is_awaiting_reply(&theirs),
+                unread: notes
+                    .reads
+                    .map(|reads| unread_of(reads, org, &place.id, &talk_with, &theirs)),
+                hit: notes.needle.and_then(|needle| needle.hit_in(&theirs)),
                 takes_custody: team.takes.clone(),
                 talk_with,
             })
@@ -176,7 +208,7 @@ fn without_shared_org_agents(agents: Vec<TalkableAgent>) -> Vec<TalkableAgent> {
 }
 
 /// The records of one conversation, in the order they were kept (the order they were written and came).
-fn of_conversation<'a>(
+pub(super) fn of_conversation<'a>(
     records: &'a [ConversationRecord],
     me: &Id,
     talk_with: &str,
@@ -191,7 +223,8 @@ fn last_entry(records: &[&ConversationRecord]) -> Option<LastEntry> {
     let last = records.last()?;
     let kind = match last.entry {
         RecordEntry::Message { .. } => LastEntryKind::Message,
-        RecordEntry::Reply { .. } | RecordEntry::Held { .. } => LastEntryKind::Reply,
+        RecordEntry::Reply { .. } => LastEntryKind::Reply,
+        RecordEntry::Held { .. } => LastEntryKind::Held,
     };
     let text = match &last.entry {
         RecordEntry::Message { text, .. } | RecordEntry::Reply { text, .. } => last_line(text),
@@ -351,6 +384,8 @@ mod tests {
             org_agent: Some(Id::parse(org_agent).unwrap()),
             last: None,
             is_awaiting_reply: false,
+            unread: None,
+            hit: None,
             takes_custody: vec![],
         }
     }

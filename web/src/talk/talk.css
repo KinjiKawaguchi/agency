@@ -4,21 +4,37 @@
 .talk-link { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.25rem 0.75rem; padding: 0.75rem 1rem; color: inherit; text-decoration: none; }
 .talk-link:hover, .talk-link:focus-visible { background: var(--hover); }
 .talk-name { font-weight: 600; }
-.talk-team, .talk-last, .talk-state, .talk-awaiting { grid-column: 2; font-size: 0.9em; }
+/* The mark of what the agent is doing at the corner of its face: a mark and no word; an agent that is not running is at half strength. */
+.talk-face { position: relative; display: inline-flex; flex: none; }
+.talk-face.is-away .face { opacity: 0.5; }
+.talk-mark { position: absolute; right: -6px; bottom: -6px; display: inline-flex; }
+.talk-mark .state-ring { fill: var(--bg); }
+.talk-team, .talk-last, .talk-awaiting { grid-column: 2; font-size: 0.9em; }
 .talk-awaiting { font-weight: 600; }
+.talk-link:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.talk-link[aria-current='page'] { background: var(--hover); box-shadow: inset 2px 0 0 var(--ink); }
+
+/* The list beside the open conversation; a phone shows one of them: the list, and the conversation once one is open. Each pane is its own column, flat. */
+.talk-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; align-items: start; min-width: 0; }
+.talk-split[data-open] .talk-list-pane { display: none; }
+.talk-split:not([data-open]) .talk-detail { display: none; }
+.talk-detail { min-width: 0; display: flex; flex-direction: column; min-height: 100%; }
+.talk-choose { margin: 0.75rem 0; }
+@media (min-width: 720px) {
+  .talk-split { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
+  .talk-split[data-open] .talk-list-pane, .talk-split:not([data-open]) .talk-detail { display: block; }
+  .talk-split[data-open] .talk-detail { display: flex; }
+  .talk-back { display: none; }
+}
 .talk-missing { margin-bottom: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-panel); }
 .talk-cannot { margin: 0; }
 .talk-count.is-over, .talk-problem { color: var(--hold); }
-.talk-voice { display: flex; flex-direction: column; gap: 0.375rem; }
-.talk-voice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
-.talk-voice-status, .talk-voice p { margin: 0; }
 .talk-interim { margin: 0; font-style: italic; opacity: 0.7; }
-.talk-voice-note { padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-left: 4px solid var(--hold); border-radius: var(--radius-panel); display: flex; flex-direction: column; gap: 0.5rem; }
 
 /* The conversation reads as a chat: the oldest entry on top, the newest at the bottom, and the box to write fixed at the foot of the page. Flat: entries are told apart by a hairline, a notice by a rule at its left, never a box. */
-/* The page is as tall as the screen under the bar, so that a short conversation sits at the bottom, next to the box, and the box has no empty padding under it. */
-body:has(.talk-chat) > div { display: flex; flex-direction: column; min-height: 100dvh; }
-body:has(.talk-chat) > div > main.page { flex: 1; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
+/* The page is as tall as the screen, so that a short conversation sits at the bottom, next to the box, and the box has no empty padding under it. */
+body:has(.talk-chat) .shell-body { display: flex; flex-direction: column; min-height: 100dvh; }
+body:has(.talk-chat) .shell-body > main.page { flex: 1; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
 .talk-chat { flex: 1; display: flex; flex-direction: column; gap: 0.75rem; max-width: 51rem; }
 .talk-back { align-self: flex-start; }
 .talk-head { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }
@@ -45,17 +61,32 @@ body:has(.talk-chat) > div > main.page { flex: 1; width: 100%; display: flex; fl
 .talk-item.is-kept { border-bottom-style: dashed; }
 .talk-item.is-failed .talk-status { padding-left: 0.625rem; border-left: 3px solid var(--hold); color: var(--hold); }
 .talk-empty { margin-top: auto; }
-.talk-dock { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0 0.5rem; background: var(--bg); border-top: 1px solid var(--border); }
+.talk-dock { position: sticky; bottom: var(--tabbar-h); z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0 0.5rem; background: var(--bg); border-top: 1px solid var(--border); }
 .talk-waiting { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.9em; color: var(--ink-2); }
 .talk-waiting i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-2); animation: talk-pulse 1.6s ease-in-out infinite; }
 @keyframes talk-pulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .talk-waiting i { animation: none; } }
 .talk-composer { display: flex; flex-direction: column; gap: 0.5rem; }
-.talk-field { width: 100%; box-sizing: border-box; min-height: 5.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-panel); background: var(--panel); color: inherit; font: inherit; resize: vertical; }
+.talk-field { width: 100%; box-sizing: border-box; padding: 0.625rem 0.875rem; border: 1px solid var(--border-strong); border-radius: var(--radius-panel); background: var(--panel); color: inherit; font: inherit; }
 .talk-field[aria-invalid="true"] { border-color: var(--hold); }
-.talk-composer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
-.talk-keys { margin-right: auto; font-size: 0.9em; }
-@media (max-width: 719px) { .talk-keys { display: none; } .talk-count { margin-right: auto; } }
+.talk-composer-row { display: flex; align-items: flex-end; gap: 0.5rem; }
+.talk-composer-note { flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
+.talk-composer-note:empty { display: none; }
+.talk-field { flex: 1; min-width: 0; min-height: 44px; max-height: 10rem; resize: none; field-sizing: content; }
+.talk-send { background: var(--accent); color: var(--on-accent); }
+.talk-send:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+.icon-button.is-listening { background: var(--accent-soft); color: var(--ink); }
 .talk-custody { color: var(--ink-2); }
-.talk-voice-link { background: none; border-color: transparent; color: var(--ink-3); text-decoration: underline; padding-inline: 0.25rem; }
-.talk-voice-note { padding: 0.125rem 0 0.125rem 0.75rem; border: none; border-left: 3px solid var(--hold); display: flex; flex-direction: column; gap: 0.5rem; }
+
+/* The head of the list of agents: icon buttons to search and to choose teams, what is counted as an icon and a number, the chosen teams as chips that come off. */
+.talk-bar { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+.talk-tools { display: flex; align-items: center; gap: 0.25rem; }
+.talk-tools .icon-button.is-on { color: var(--ink); background: var(--hover); }
+.talk-counts { display: flex; align-items: center; gap: 1rem; margin: 0 0 0 auto; padding: 0; list-style: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.talk-counts li { display: inline-flex; align-items: center; gap: 0.25rem; }
+.talk-search { width: 100%; box-sizing: border-box; min-height: 40px; padding: 0 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--panel); color: inherit; font: inherit; }
+.talk-choices, .talk-applied { display: flex; flex-wrap: wrap; gap: 6px; }
+.talk-choice, .talk-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--raised); color: var(--ink); font: inherit; font-size: 14px; }
+.talk-choice[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.talk-chip { border-color: transparent; background: var(--accent-soft); padding-right: 8px; }
+.talk-chip .icon { width: 16px; height: 16px; }

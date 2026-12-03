@@ -1,3 +1,4 @@
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -18,7 +19,6 @@ import { Entry, KeptEntry } from './entries'
 import { presenceOf } from './presence'
 import { readInterval } from './readInterval'
 import { useScrollToEnd } from './useScrollToEnd'
-import { useTalkAccess } from './useTalkAccess'
 import './talk.css'
 import '../i18n/areas/talk'
 
@@ -28,13 +28,8 @@ interface PageProps {
   talkWith: string
 }
 
-/** One conversation with an agent, to read: the owner's messages and where each stands, and the agent's replies, oldest first. */
+/** One conversation with an agent, to read: the owner's messages and where each stands, and the agent's replies, oldest first. The pane that holds it has the way back and says nothing of the list. */
 export function ConversationPage({ org, team, talkWith }: PageProps) {
-  const { t } = useI18n()
-  const access = useTalkAccess()
-  if (access.status === 'loading') return <Loading><Skeleton kind="short" /></Loading>
-  if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>
-  if (access.status === 'none') return <p className="empty">{t.talk.unavailable}</p>
   return <Conversation org={org} team={team} talkWith={talkWith} />
 }
 
@@ -43,12 +38,7 @@ function Conversation({ org, team, talkWith }: PageProps) {
   const api = useApi()
   const read = useQuery({ ...conversationQuery(api, org, team, talkWith), refetchInterval: (query) => readInterval(query.state.data?.isAwaitingReply) })
   if (read.data === undefined) {
-    return (
-      <>
-        <Link className="talk-back" to="/talk">{t.talk.back}</Link>
-        {read.error === null ? <Loading><Skeleton kind="title" /><Skeleton /></Loading> : <p className="empty" role="alert">{readFailure(t, read.error)}</p>}
-      </>
-    )
+    return read.error === null ? <Loading><Skeleton kind="title" /><Skeleton /></Loading> : <p className="empty" role="alert">{readFailure(t, read.error)}</p>
   }
   const conversation = read.data
   return <ConversationOf conversation={conversation} isStale={read.error !== null} org={org} team={team} talkWith={talkWith} />
@@ -80,7 +70,6 @@ function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProp
   useScrollToEnd(total, conversation.readAt !== undefined, chat)
   return (
     <div className="talk-chat" ref={chat}>
-      <Link className="talk-back" to="/talk">{t.talk.back}</Link>
       <Header conversation={conversation} org={org} team={team} />
       {conversation.state === 'away' ? (
         <p className="talk-rule is-warn talk-away">
@@ -149,7 +138,7 @@ function Header({ conversation, org, team }: { conversation: ConversationAnswer;
           <span>{t.talk.team(conversation.teamLabel)}</span>
         </span>
       </div>
-      <Link className="btn quiet" to="/org" search={{ org, team }}>{t.talk.seeInOrg}</Link>
+      <Link className="btn quiet" to="/org/{-$org}/{-$unit}" params={{ org, unit: team }}>{t.talk.seeInOrg}</Link>
     </header>
   )
 }

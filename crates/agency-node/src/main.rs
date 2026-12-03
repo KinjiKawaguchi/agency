@@ -1,6 +1,7 @@
 //! `agency`: the CLI of Agency's node. Creates a node and orgs, invites, joins, adds devices, decides, and serves.
 //! Each area's subcommands and handlers are in their own module; this file parses the command line and hands
 //! each command to its module.
+mod agent_key_cli;
 mod agent_message_record_cli;
 mod audit_cli;
 mod budget_cli;
@@ -32,6 +33,7 @@ mod seen_cli;
 mod serve_cli;
 mod status_cli;
 mod talk_check_cli;
+mod target_cli;
 mod team_cli;
 mod unit_cli;
 mod unit_holder_cli;
@@ -111,6 +113,8 @@ enum Command {
     KpiRemove(kpi_cli::KpiRemove),
     PlanAim(kpi_cli::PlanAim),
     PlanUnaim(kpi_cli::PlanUnaim),
+    TargetSet(target_cli::TargetSet),
+    TargetClear(target_cli::TargetClear),
     TeamSet(team_cli::TeamSet),
     TeamRemove(team_cli::TeamRemove),
     RootSign(root_sign_cli::RootSign),
@@ -136,6 +140,12 @@ enum Command {
     },
     Budget(budget_cli::Budget),
     Mcp(mcp_cli::Mcp),
+    /// Agent keys: `new` makes one where an agent runs; `add`, `list` and `revoke` are the node owner's grants of
+    /// keys to agents of the teams this node runs (reads no key and needs no running node)
+    AgentKey {
+        #[command(subcommand)]
+        command: agent_key_cli::AgentKeyCommand,
+    },
     /// Prints this node's record of an agent message it took for one of its teams (its sender, addressee, time and the SHA-256 of its text), as JSON, for the team's runtime to check a message against; reads no key and needs no running node
     AgentMessageRecord(agent_message_record_cli::AgentMessageRecordArgs),
     /// Prints the node's log (logs/node.jsonl and the closed files), oldest first, filtered; reads no key and needs no running node
@@ -175,7 +185,16 @@ async fn run(cli: Cli) -> Result<()> {
     if let Command::Init(args) = &cli.command {
         return init_cli::run(&data, args);
     }
+    if let Command::AgentKey {
+        command: agent_key_cli::AgentKeyCommand::New(args),
+    } = &cli.command
+    {
+        return agent_key_cli::new_key(args);
+    }
     data.check_format()?;
+    if let Command::AgentKey { command } = &cli.command {
+        return agent_key_cli::run(&data, command);
+    }
     if let Command::Funding { command } = &cli.command {
         let none = funding_cli::run(&data, command)?;
         std::process::exit(if none { 3 } else { 0 });
@@ -211,6 +230,7 @@ async fn run(cli: Cli) -> Result<()> {
         | Command::Funding { .. }
         | Command::Logs(_)
         | Command::AgentMessageRecord(_)
+        | Command::AgentKey { .. }
         | Command::Metrics(_)
         | Command::Progress(_)
         | Command::PlanSuggest(_)
@@ -267,6 +287,8 @@ async fn run(cli: Cli) -> Result<()> {
         Command::KpiRemove(args) => kpi_cli::kpi_remove(&node, args)?,
         Command::PlanAim(args) => kpi_cli::plan_aim(&node, args)?,
         Command::PlanUnaim(args) => kpi_cli::plan_unaim(&node, args)?,
+        Command::TargetSet(args) => target_cli::target_set(&node, args)?,
+        Command::TargetClear(args) => target_cli::target_clear(&node, args)?,
         Command::TeamSet(args) => team_cli::team_set(&node, args)?,
         Command::TeamRemove(args) => team_cli::team_remove(&node, args)?,
         Command::RootSign(args) => root_sign_cli::root_sign(&node, args).await?,

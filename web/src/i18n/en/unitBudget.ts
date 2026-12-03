@@ -1,5 +1,24 @@
 export const unitBudget = {
   weekly: 'This week’s budget and spend',
+  allocation: 'Budget allocation',
+  notSet: 'Not set',
+  unitCap: (amount: string) => `This unit’s budget ${amount}`,
+  unitCapPercent: (amount: string) => `This unit’s budget ${amount} (100%)`,
+  givenTotal: (amount: string) => `Total given ${amount}`,
+  allocationEmpty: 'Once this unit has a weekly budget, how it is shared with the units below shows here.',
+  allocationUncapped: 'This unit has no weekly budget yet. The right edge of each bar is the total given to the units below.',
+  allocationWithin: (cap: string, given: string, rest: string) => `Of this unit's weekly budget of ${cap}, ${given} is given to the units below. ${rest} is left. The % at the right is the share of this unit's budget.`,
+  allocationOver: (cap: string, given: string) => `Given to the units below: ${given}, against this unit's weekly budget of ${cap}. The % at the right is the share of this unit's budget.`,
+  overAllocation: "More is given than this unit's budget",
+  overAllocationDetail: (given: string, cap: string) => `The units below have ${given} in total; this unit's budget is ${cap}.`,
+  cap: (amount: string) => `Budget ${amount}`,
+  capPercent: (amount: string) => `Budget ${amount} (100%)`,
+  spentTotal: (amount: string) => `Spent ${amount}`,
+  spentAgainst: (cap: string, spent: string) => `${spent} spent against a budget of ${cap}`,
+  remaining: (amount: string) => `${amount} left`,
+  beyond: (amount: string) => `${amount} over`,
+  overSpend: 'The budget has been exceeded',
+  overSpendDetail: (cap: string, spent: string) => `${spent} spent against a weekly budget of ${cap}.`,
   since: (date: string) => `Since ${date}`,
   noBudget: 'This unit’s weekly budget has not been set yet.',
   noSpend: 'The amount spent is not known yet.',
@@ -28,4 +47,11 @@ export const unitBudget = {
   notOffered: 'This node does not offer subscription reads.',
   unavailable: 'This node’s subscriptions could not be read.',
   unsupported: 'This node does not offer these budget or subscription reads.',
+}
+
+// This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
+declare module '../words' {
+  interface EnglishWords {
+    unitBudget: typeof unitBudget
+  }
 }

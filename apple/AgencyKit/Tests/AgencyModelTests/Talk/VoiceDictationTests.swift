@@ -55,7 +55,7 @@ struct VoiceDictationTests {
             drafts: drafts, retry: .never, now: { [clock] in clock.now }
         )
         let voice = VoiceInputStore(
-            input: speech, preferences: MemorySpeechPreferences(language: .english), canListen: { [weak conversation] in conversation?.isSigning == false },
+            input: speech, settings: VoiceSettingsStore(input: speech, preferences: MemorySpeechPreferences(language: .english)), canListen: { [weak conversation] in conversation?.isSigning == false },
             write: { [weak conversation] words, separator in conversation?.appendDictated(words, separator: separator) }
         )
         conversation.willSign = { voice.stopForSending() }
@@ -187,7 +187,7 @@ struct VoiceDictationTests {
             signer: DeviceMessageSigner(poster: node, signer: signer, randomBytes: { (0..<16).map(UInt8.init) }, clock: { [clock] in clock.now }),
             drafts: drafts, retry: .never, now: { [clock] in clock.now }
         )
-        let voice = VoiceInputStore(input: Denied(), preferences: MemorySpeechPreferences(), canListen: { true }, write: { conversation.appendDictated($0, separator: $1) })
+        let voice = VoiceInputStore(input: Denied(), settings: VoiceSettingsStore(input: Denied(), preferences: MemorySpeechPreferences()), canListen: { true }, write: { conversation.appendDictated($0, separator: $1) })
         await voice.press()
         #expect(voice.state == .denied)
         conversation.draft = "typed instead"

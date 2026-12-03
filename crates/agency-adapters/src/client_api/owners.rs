@@ -175,6 +175,7 @@ mod tests {
                     "GET /api/orgs/{org}/tickets".to_owned(),
                     "only the node's owner may read the org's tickets"
                 ),
+                ("POST /api/conversations/search".to_owned(), talks),
                 (
                     "POST /api/orgs/{org}/outcomes/observations".to_owned(),
                     numbers
@@ -206,6 +207,26 @@ mod tests {
                 (
                     "POST /api/orgs/{org}/teams/{team}/aims/clear".to_owned(),
                     "only the node's owner changes the aim of a project"
+                ),
+                (
+                    "POST /api/orgs/{org}/teams/{team}/conversations/{target}/read".to_owned(),
+                    talks
+                ),
+                (
+                    "POST /api/orgs/{org}/units/{unit}/budget".to_owned(),
+                    "only the node's owner changes a unit's budget"
+                ),
+                (
+                    "POST /api/orgs/{org}/units/{unit}/budget/clear".to_owned(),
+                    "only the node's owner changes a unit's budget"
+                ),
+                (
+                    "POST /api/orgs/{org}/units/{unit}/targets".to_owned(),
+                    "only the node's owner changes a unit's target"
+                ),
+                (
+                    "POST /api/orgs/{org}/units/{unit}/targets/clear".to_owned(),
+                    "only the node's owner changes a unit's target"
                 ),
             ]
         );

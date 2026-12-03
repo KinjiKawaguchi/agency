@@ -29,7 +29,7 @@ struct NoStandInValuesTests {
             "a day with no value in a series draws no column: the chart only exists after the answer",
         Use(file: "AgencyKit/Sources/AgencyUI/Evaluation/EvaluationChartView.swift", line: "if chart.kind == .lines || (day.values[index] ?? 0) > 0 {"):
             "the same: a day without a value is not listed in the legend of the open day",
-        Use(file: "AgencyKit/Sources/AgencyUI/OrgChart/OrgChartRowView.swift", line: "if node.signals?.mine ?? 0 > 0 { Rectangle().fill(Color.accentColor).frame(width: 4).clipShape(RoundedRectangle(cornerRadius: 2)).padding(.vertical, 1) }"):
+        Use(file: "AgencyKit/Sources/AgencyUI/OrgChart/OrgChartRowView.swift", line: "if node.signals?.mine ?? 0 > 0 { Rectangle().fill(Color.accentColor).frame(width: 4).clipShape(RoundedRectangle(cornerRadius: Theme.barCorner)).padding(.vertical, 1) }"):
             "a bar is drawn only for a team that has signals saying something waits; none shows nothing, and the box says the team is loading or unavailable",
         Use(file: "AgencyKit/Sources/AgencyUI/Evaluation/EvaluationChartView.swift", line: "Text(day.shortDate + (day.totalText.map { \"  \" + $0 } ?? \"\")).font(.footnote.weight(.semibold))"):
             "text added after the date of an open day when the series has a total; the chart only exists after the answer",
@@ -39,6 +39,8 @@ struct NoStandInValuesTests {
             "the owner's own drafts kept on this device, not the node's",
         Use(file: "Shared/Native/InboxSeenDefaultsStorage.swift", line: "UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]"):
             "which replies the owner has seen, kept on this device, not the node's",
+        Use(file: "Shared/Native/SpeechPreferencesDefaults.swift", line: "func isOn() -> Bool { UserDefaults.standard.object(forKey: Self.onKey) as? Bool ?? true }"):
+            "whether voice input is on is the owner's own choice kept on this device, not the node's: until it is made, voice is on, as on the web",
         Use(file: "Shared/Native/TalkDraftDefaults.swift", line: "stored[key] ?? \"\""):
             "the owner's own draft of a message kept on this device, not the node's: no draft is an empty composer",
         Use(file: "Shared/Native/TalkDraftDefaults.swift", line: "private var stored: [String: String] { UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:] }"):

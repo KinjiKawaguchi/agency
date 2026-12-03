@@ -9,9 +9,7 @@ const ROUTES = [
   { path: '/desk', ready: '.inbox-card' },
   { path: '/overview', ready: 'article.ov-team' },
   { path: '/people', ready: 'article.mate' },
-  // With several orgs, /org draws every org in one chart; one org's own chart has its agents.
-  { path: '/org', ready: '.orgchart.all .oc-node.team' },
-  { path: '/org?org=acme', ready: '.orgchart .oc-node.agent' },
+  { path: '/org', ready: '.unit-tree [data-unit]' },
   { path: '/costs', ready: '.columns .column' },
   { path: '/evaluation', ready: '.ev-cols .ev-col' },
   { path: '/live', ready: '.lv-node' },
@@ -23,7 +21,7 @@ test.use({ hasTouch: true })
 let errors: () => string[]
 
 test.beforeEach(async ({ page, request }) => {
-  await resetNode(request, { usage: true, evaluation: true, activity: true, moreOrgs: true })
+  await resetNode(request, { usage: true, evaluation: true, activity: true, moreOrgs: true, chart: 'sample' })
   errors = trackErrors(page)
 })
 
@@ -98,7 +96,7 @@ for (const route of ROUTES) {
     // word, and a percentage are short values we format ourselves, so they are left as they are.
     // The menus are our own words, never an id or a path; they wrap onto rows, and every entry is held in sight by menu-ja.spec.ts.
     await page.evaluate(() => {
-      for (const element of Array.from(document.querySelectorAll('main *, .appbar *'))) {
+      for (const element of Array.from(document.querySelectorAll('main *, .rail *'))) {
         if (element.children.length === 0 && (element.textContent ?? '').trim() !== '' && element.closest('select, option, button, table, .mainnav, .subnav, .stamp-time, .decided-tag, .fund-pct, .fund-left') === null) {
           element.textContent = `${element.textContent} ${'x'.repeat(70)}`
         }

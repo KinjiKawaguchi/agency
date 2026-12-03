@@ -2,16 +2,18 @@ name: desktop-prototype
 
 on:
   pull_request:
-    paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/src/i18n/en/*.ts", "web/src/i18n/ja/*.ts", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml"]
+    paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/src/i18n/en/*.ts", "web/src/i18n/ja/*.ts", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml", ".github/actions/**"]
   push:
     branches: [main]
-    paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/src/i18n/en/*.ts", "web/src/i18n/ja/*.ts", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml"]
+    paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/src/i18n/en/*.ts", "web/src/i18n/ja/*.ts", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml", ".github/actions/**"]
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-prototype-${{ github.ref }}
+  group: desktop-prototype-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -32,12 +34,14 @@ jobs:
       CARGO_BUILD_JOBS: '2'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.15'
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
+          cache: 'false'
           components: rustfmt, clippy
       - name: Install Linux build and display dependencies
         if: runner.os == 'Linux'
@@ -45,10 +49,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools
       # The wording is the same on every platform, so one runner checks it against the web.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup-web
         if: runner.os == 'Linux'
         with:
-          node-version: 26
+          install: none
       - name: Check the inbox words against the web, with guard tests and mutants
         if: runner.os == 'Linux'
         run: |

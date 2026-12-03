@@ -12,6 +12,7 @@ export const inbox: Messages['desk']['inbox'] = {
   others: 'ほかのメンバーの返信待ち',
   filters: {
     places: '組織・チーム（いくつでも）',
+    withCount: (word, count) => `${word}（${count}）`,
     orgAll: (org) => `${org}（すべて）`,
     froms: '起案したエージェント',
     sort: '並び順',
@@ -43,7 +44,13 @@ export const inbox: Messages['desk']['inbox'] = {
   loading: '読み込み中です。',
   empty: { title: 'リクエストはありません', text: 'チームから届くと、ここに表示されます。' },
   noMatch: { title: '条件に合うリクエストはありません', text: '言葉や絞り込みを変えるか、解除してください。', clear: '条件をすべて外す' },
-  failed: { title: 'リクエストを読み込めませんでした', retry: 'もう一度読み込む' },
+  failed: {
+    title: 'リクエストを読み込めませんでした',
+    retry: 'もう一度読み込む',
+    unreachable: 'ノードに接続できません。少し待って、もう一度試してください。',
+    refused: 'ノードは、リクエストの一覧を渡しませんでした。',
+    other: 'ノードがいま、リクエストを返せませんでした。少し待って、もう一度試してください。',
+  },
   detail: {
     back: 'インボックス',
     from: (name, when) => `${name} から · ${when}`,
@@ -126,7 +133,7 @@ export const inbox: Messages['desk']['inbox'] = {
     ifNobodyDecides: '決めないと',
     terms: '言葉',
     caution: (author) => `${author} の注意`,
-    mock: 'モック',
+    mock: (author) => `${author} のモック`,
     mockDrawing: 'モックを表示しています…',
     mockNotDrawn: 'ここではモックを表示できませんでした。内容は次のとおりです。',
     source: '出典',

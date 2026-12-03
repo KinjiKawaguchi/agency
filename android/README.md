@@ -39,6 +39,35 @@ and exercises it on a hosted 16 KB Android runtime.
   is separate from enrollment. Tests use a disposable loopback fixture node and public pairing data.
   Software key generation and a production fallback are absent.
 
+## Conversation reads, search and read marks
+
+`NodeClient.conversations()` reads discovery and the admitted account, then supplies
+a `ConversationClient` for that session. Recreate it on reconnect or account change.
+All calls are blocking and belong on the host's I/O dispatcher. `available` requires
+an owner and `agentMessages`; guests cannot read conversations or send their writes.
+`canSearch` and `canMarkRead` additionally require `conversationSearch` and
+`conversationUnread` respectively. Unsupported operations fail before the API call.
+
+`list` and `conversation` retain the node's list order, unavailable teams, optional
+last line, read time and unread count. Absence never becomes zero or an empty list.
+Search sends the exact validated query only in the POST body, with the existing
+session write token. It never filters entries locally. An agent matching only by
+name or team has no hit. Unknown entry kinds stay inert; held replies expose no text.
+
+`markRead` is an explicit operation, never a side effect of fetching a conversation.
+The screen must call it only after the named entry has actually been visible. Its
+answer is the node's unread count; neither read marks nor counts are worked out or
+persisted on this client. A read on another client is reflected by the next list
+read. The host must reject stale completions after selection or session changes.
+
+HTTP failures retain only their status, allowing quiet handling of a 403, sign-in,
+not-found and retry states without exposing the node's error text. A 403 must stop
+the screen's reads and writes until fresh admission; it is not an empty answer.
+The only automatic retry is one fresh-session retry for the node's exact stale
+write-token response. Redirects are not followed. The list and conversation
+screens, including debounce and visibility tracking, are separate slices; message
+composition and sending are not provided by this boundary.
+
 ## Sign-in code exchange
 
 `SignInExchange` implements the code/verifier part of [App sign-in](../docs/protocol.md#app-sign-in).
@@ -124,6 +153,23 @@ origin and redirect boundaries, complete reads, owner turns, unknown fields and
 kinds, guest restrictions, enrollment identity and one-time token refresh.
 No live node is contacted. CI runs on Ubuntu with a Gradle dependency cache.
 
+Android CI calls `tools/gradle_retry.py` around each Gradle invocation. A dependency
+or plugin resolution failure is retried once after ten seconds; the first output
+stays in the log and the retry outcome goes into the Actions job summary. The retry
+uses `--refresh-dependencies` to recheck cached misses. A second
+failure keeps its exit status. Compilation and test failures are not retried.
+Client, Compose, WebView and protocol jobs cache dependencies; protocol and WebView
+caches fall back to earlier build-file keys. Release builds keep their uncached
+inputs and use the same bounded retry.
+
+`python3 android/tools/test_gradle_retry.py` checks classification, argument
+preservation, exit status and summaries. `python3 android/tools/test_gradle_fetch.py`
+runs real Gradle against a disposable Maven repository on loopback ports 4700–4799:
+every request in the first invocation gets HTTP 503, then the retry fetches the
+artifact and completes the build. It uses a temporary project/cache and reuses only
+the wrapper distribution. Both tests run in `android-client` CI.
+
+
 ## Compose inbox
 
 `inbox` is the first screen module: kinds fold while keeping their counts; search
@@ -155,7 +201,10 @@ A `mock` part carries a title, a static HTML document (at most 60,000 Unicode
 scalars) and a text fallback. At most two mocks fit in an explanation; their pages
 are excluded from its 30,000-character limit, while titles and fallbacks count.
 `MockView` draws it inside the author's post in a
-320 dp bordered frame with independent scrolling. The fallback labels the frame
+320 dp bordered frame with independent scrolling. An author heading precedes the
+part title and frame, using the glossary's mock word in each language. The dark
+frame uses the strong outline (#3a3e48); the light frame uses the hairline.
+The fallback labels the frame
 for assistive technology; previews, unavailable WebView providers and failed loads
 show it as native text. Search uses the title and fallback, never the markup.
 The page has no app origin (`loadDataWithBaseURL` with null base/history), no
@@ -282,6 +331,11 @@ node android/tools/inbox-words.mjs
 # After reviewing an intentional wording change:
 node android/tools/inbox-words.mjs --write
 ```
+
+The wording check also holds the English work vocabulary: **Task**, **Project**
+and **Sub-task**. It checks the fixed inbox wording and the app's string and plural
+resources. Authored request text and wire names such as `tickets`, `epic` and
+`WorkItem` are preserved; the shared explanation sample is request content.
 
 All modules are included with JDK 17 and SDK 36:
 

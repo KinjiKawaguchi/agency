@@ -1,72 +1,12 @@
-import { unitBudget } from './unitBudget'
 // Every user-visible string lives in this catalog, one module per area of the app. Other locales implement the same `Messages` type,
-// so a missing or mistyped key is a compile error.
+// so a missing or mistyped key is a compile error. The areas are not listed here: each file of `en/` adds its own to `EnglishWords` (see ../words.ts), and each area
+// registers itself (`areas/<area>.ts`).
+import '../areas/all'
+import { catalogOf } from '../registry'
 import type { Around } from './around'
-import { app, nav, settings, person, time, loading } from './shell'
-import { overview } from './overview'
-import { claim } from './claim'
-import { notices } from './notices'
-import { people } from './people'
-import { org } from './org'
-import { costs } from './costs'
-import { devices } from './devices'
-import { devicesPage } from './devicesPage'
-import { settingsScreen } from './settingsScreen'
-import { orgUnits } from './orgUnits'
-import { unitState } from './unitState'
-import { unitPerson } from './unitPerson'
-import { desk } from './desk'
-import { members } from './members'
-import { history } from './history'
-import { tickets } from './tickets'
-import { talk } from './talk'
-import { chart } from './chart'
-import { outcomes } from './outcomes'
-import { unitResults } from './unitResults'
-import { metrics } from './metrics'
-import { evaluation } from './evaluation'
-import { deviceCustody } from './deviceCustody'
-import { live } from './live'
-import { install } from './install'
-import { icons } from './icons'
+import type { EnglishWords } from '../words'
 
 export type { Around } from './around'
-
-export const en = {
-  unitBudget,
-  icons,
-  app,
-  nav,
-  settings,
-  person,
-  time,
-  overview,
-  claim,
-  notices,
-  people,
-  org,
-  costs,
-  devices,
-  devicesPage,
-  settingsScreen,
-  orgUnits,
-  unitState,
-  unitPerson,
-  desk,
-  members,
-  history,
-  tickets,
-  talk,
-  chart,
-  outcomes,
-  unitResults,
-  metrics,
-  evaluation,
-  deviceCustody,
-  loading,
-  live,
-  install,
-} as const
 
 type Widen<T> = T extends string
   ? string
@@ -80,4 +20,7 @@ type Widen<T> = T extends string
           ? { -readonly [K in keyof T]: Widen<T[K]> }
           : T
 
-export type Messages = Widen<typeof en>
+export type Messages = Widen<EnglishWords>
+
+/** Every area, for a test or a tool that needs the whole catalog. A page takes its words from its own areas (`areas/<area>.ts`), never from this: the code of a page that imports it loads every area. */
+export const en: Messages = catalogOf('en')

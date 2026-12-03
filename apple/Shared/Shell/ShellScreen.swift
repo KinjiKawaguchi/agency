@@ -21,6 +21,7 @@ struct ShellScreen: View {
         case .organization:
             OrganizationScreen(
                 orgChart: session.orgChart, people: session.people, tickets: session.tickets, talk: talkKit, page: Bindable(model.router).organizationPage,
+                unitToOpen: Bindable(model.router).unitToOpen,
                 onOpenDesk: { model.router.tab = .desk }, onOpenTeamDesk: { model.router.openDesk(on: $0) },
                 onOpenOrgResults: { model.router.openResults(of: $0) }, onOpenConversation: { model.router.showConversation($0) }, onSignInAgain: signInAgain,
                 extraPage: { organizationPage($0) }
@@ -34,6 +35,7 @@ struct ShellScreen: View {
                 widgets: session.widgets.preferences,
                 devices: session.devices,
                 nodeSpeed: session.evaluation.nodeSpeed,
+                voice: session.voice,
                 nodeSendsPushKinds: session.nodeSendsPushKinds,
                 pushKinds: session.offeredPushKinds,
                 onSwitchHomeNode: model.switchHomeNode(to:),
@@ -57,7 +59,7 @@ struct ShellScreen: View {
                     onSignInAgain: signInAgain
                 )
             )
-        case .orgChart, .tickets, .people:
+        case .orgChart, .units, .tickets, .people:
             AnyView(EmptyView())
         }
     }
@@ -65,8 +67,13 @@ struct ShellScreen: View {
     /// The talk with agents: the list the node gave, the kept messages, and how a conversation is made with this phone's key.
     private var talkKit: TalkKit {
         let (client, outbox, signer, drafts) = (session.client, session.messageOutbox, session.messageSigner, session.talkDrafts)
+        // The link goes to the page of units, which is offered once the node's chart of some org is written in units.
+        let router = model.router
+        var seeInOrg: (@MainActor (UnitRoute) -> Void)?
+        if session.orgChart.hasUnits { seeInOrg = { router.openUnit(org: $0.org, unit: $0.unit) } }
         return TalkKit(
-            store: session.talk, outbox: outbox, deviceCustody: signer?.custody, voice: VoiceKit(input: PlatformSpeechInput.shared, preferences: SpeechPreferencesDefaults())
+            store: session.talk, outbox: outbox, deviceCustody: signer?.custody, voice: VoiceKit(input: PlatformSpeechInput.shared, settings: session.voice, openSettings: { [router = model.router] in router.openSettings(row: .voice) }),
+            seeInOrg: seeInOrg
         ) { agent in
             ConversationStore(
                 org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,

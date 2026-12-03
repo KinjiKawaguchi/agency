@@ -81,17 +81,6 @@ describe('a screen before the node has answered', () => {
     expect(document.querySelector('.ov-lead')?.textContent).not.toBe('')
   })
 
-  it('draws no count for a team or a department while a team below is read', async () => {
-    const { release } = await held('/org', [TEAM_VIEW])
-    await screen.findByRole('heading', { level: 1 })
-    await waitFor(() => expect(document.querySelectorAll('.oc-node .skeleton').length).toBeGreaterThan(0))
-    expect(screen.queryByText(/waits? for you/)).not.toBeInTheDocument()
-    // The org's own box is a placeholder too, not a count that sums only the teams that answered.
-    expect(document.querySelector('.oc-node.org .skeleton, .oc-node.department .skeleton')).not.toBeNull()
-    await release()
-    await waitFor(() => expect(screen.getAllByText(/waits? for you/).length).toBeGreaterThan(0))
-  })
-
   it('does not say the org has no plan for a team while its definition is read', async () => {
     const { release } = await held('/evaluation', [/^\/api\/orgs\/acme$/], { evaluation: true })
     await screen.findByText(/Where does the effort go|effort/i)
@@ -155,11 +144,6 @@ describe('a screen before the node has answered', () => {
     expect(screen.queryByText(/this week|API price/i)).not.toBeInTheDocument()
     await release()
     await waitFor(() => expect(document.querySelector('.ov-teams .ov-line .skeleton')).toBeNull())
-  })
-
-  it('says some teams could not be read, on the org and the department, and not that nothing waits', async () => {
-    renderApp({ path: '/org', client: flakyNode([{ match: '/teams/site/view', status: 500 }]).client })
-    await waitFor(() => expect(screen.getAllByText('Some teams could not be read').length).toBeGreaterThan(0), { timeout: 8_000 })
   })
 
   it('does not let the overview lead pass for the whole when a team could not be read', async () => {

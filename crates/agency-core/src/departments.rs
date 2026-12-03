@@ -56,6 +56,7 @@ pub(crate) fn held_by(body: &OrgDefinition, id: &Id) -> Vec<String> {
         .chain(seats.map(|one| format!("seat {}", one.id)))
         .chain(agents.map(|one| format!("agent {}", one.id)))
         .chain(teams.map(|one| format!("team {}", one.id)))
+        .chain(crate::targets::held_targets(body, id))
         .collect();
     in_it
 }

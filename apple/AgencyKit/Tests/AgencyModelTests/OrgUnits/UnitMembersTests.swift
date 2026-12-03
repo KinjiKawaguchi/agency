@@ -58,6 +58,23 @@ struct UnitMembersTests {
         UnitMembers.states(from: [snapshot(people: people.map { ($0.0, $0.1) }, parties: parties.map { ($0.0, $0.1) })])
     }
 
+    @Test("the members of every place at once are the members of each place asked for alone, for a unit, a member heading two places, and the org itself")
+    func allAtOnce() {
+        let units = [unit("app", head: "lead"), unit("site", head: "ann"), unit("empty")]
+        let list = [
+            member("lead", "agent", unit: "app"), member("swe", "agent", unit: "site"), member("ann", "person", unit: "app", team: "app"),
+            member("qa", "agent", unit: nil), member("far", "agent", unit: "gone"),
+        ]
+        let chart = orgChart(units: units, members: list, head: "qa")
+        let states = linkedStates
+        let talk: (String) -> TalkableAgent? = { $0 == "swe" ? talkable(orgAgent: $0) : nil }
+        let all = UnitMembers.all(in: chart, states: states, talkAgent: talk)
+        for unit in chart.units { #expect(all[unit.id] == UnitMembers.members(of: unit, in: chart, states: states, talkAgent: talk), "\(unit.id)") }
+        #expect(all[UnitMembers.orgPlace] == UnitMembers.members(ofOrgIn: chart, states: states, talkAgent: talk))
+        #expect(all["app"]?.map(\.member.id) == ["lead", "ann"] && all["site"]?.map(\.member.id) == ["ann", "swe"], "a head sitting in another place is drawn first, as a copy")
+        #expect(all["empty"] == [] && all["gone"] == nil, "a place the chart has no unit for has no entry")
+    }
+
     @Test("the lead is first, then the others in the order the chart gave, and only the ones the org puts in the unit")
     func order() {
         let list = members([member("swe", "agent"), member("lead", "agent"), member("qa", "agent"), member("far", "agent", unit: "other"), member("none", "agent", unit: nil)])

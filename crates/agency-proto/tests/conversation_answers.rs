@@ -1,7 +1,8 @@
 //! The Client API's answers for conversations with agents, as the clients read them: the shared samples parse into the
 //! types and write back the same JSON, and a value the node does not know is left out, never written as a stand-in.
 use agency_proto::conversation_answers::{
-    Conversation, ConversationItem, ConversationList, LastEntry, MessageState,
+    Conversation, ConversationItem, ConversationList, LastEntry, LastEntryKind, MessageState,
+    ReadThrough, SearchHit, SearchQuery,
 };
 use serde_json::Value;
 
@@ -48,11 +49,13 @@ fn the_last_line_is_in_the_sample_and_is_left_out_never_null_when_the_node_gives
         Some("Done: the fix is in the next build.")
     );
     let held = LastEntry {
+        kind: LastEntryKind::Held,
         text: None,
         ..lead.clone()
     };
     let written = serde_json::to_value(&held).unwrap();
     assert!(written.get("text").is_none(), "{written}");
+    assert_eq!(written["kind"], "held", "{written}");
     let older: LastEntry = serde_json::from_value(
         serde_json::json!({ "at": "2026-11-29T12:01:30Z", "kind": "reply" }),
     )
@@ -210,4 +213,94 @@ fn a_view_answer_names_at_most_two_hundred_person_parties_with_names_within_the_
         read.check_person_parties().is_err(),
         "a name beyond the limit"
     );
+}
+
+#[test]
+fn a_read_mark_body_is_one_entry_id_and_nothing_else() {
+    let one: ReadThrough = serde_json::from_value(serde_json::json!({ "through": "r-1" })).unwrap();
+    assert_eq!(one.problem(), None);
+    for body in [
+        serde_json::json!({}),
+        serde_json::json!({ "through": "r-1", "device": "phone" }),
+        serde_json::json!({ "through": 5 }),
+    ] {
+        assert!(
+            serde_json::from_value::<ReadThrough>(body.clone()).is_err(),
+            "{body}"
+        );
+    }
+    for through in [
+        "".to_owned(),
+        "a".repeat(ReadThrough::MOST_ID_CHARACTERS + 1),
+        "r\n1".to_owned(),
+    ] {
+        assert!(ReadThrough { through }.problem().is_some());
+    }
+    let longest = ReadThrough {
+        through: "a".repeat(ReadThrough::MOST_ID_CHARACTERS),
+    };
+    assert_eq!(longest.problem(), None);
+    for (length, refused) in [(200, false), (201, true)] {
+        let through = "a".repeat(length);
+        assert_eq!(
+            ReadThrough { through }.problem().is_some(),
+            refused,
+            "{length}"
+        );
+    }
+}
+
+#[test]
+fn a_search_body_is_one_query_of_one_to_a_hundred_characters_with_something_in_it() {
+    let query = |q: &str| SearchQuery { q: q.to_owned() };
+    assert_eq!(query("deploy").problem(), None);
+    assert_eq!(
+        query(" a ").problem(),
+        None,
+        "spaces around words are the person's"
+    );
+    assert_eq!(
+        query(&"あ".repeat(SearchQuery::MOST_CHARACTERS)).problem(),
+        None
+    );
+    for refused in ["", " ", "\t\n \u{3000}"] {
+        assert!(query(refused).problem().is_some(), "{refused:?}");
+    }
+    let too_long = "a".repeat(SearchQuery::MOST_CHARACTERS + 1);
+    assert!(query(&too_long).problem().is_some());
+    for body in [
+        serde_json::json!({}),
+        serde_json::json!({ "q": "x", "limit": 5 }),
+        serde_json::json!({ "q": 1 }),
+    ] {
+        assert!(
+            serde_json::from_value::<SearchQuery>(body.clone()).is_err(),
+            "{body}"
+        );
+    }
+    assert_eq!(SearchQuery::MOST_CHARACTERS, 100);
+}
+
+#[test]
+fn a_hit_is_written_with_its_entry_and_left_out_of_an_agent_that_has_none() {
+    let hit: SearchHit = serde_json::from_value(serde_json::json!({
+        "id": "r-1", "at": "2026-11-24T12:00:10Z", "kind": "reply", "text": "The deploy is done."
+    }))
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(&hit).unwrap(),
+        serde_json::json!({
+            "id": "r-1", "at": "2026-11-24T12:00:10Z", "kind": "reply", "text": "The deploy is done."
+        })
+    );
+    let list: ConversationList = serde_json::from_str(include_str!(
+        "../../../testdata/conversation-list.sample.json"
+    ))
+    .unwrap();
+    let written = serde_json::to_value(&list).unwrap();
+    assert!(written["agents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|agent| agent.get("hit").is_none()));
 }

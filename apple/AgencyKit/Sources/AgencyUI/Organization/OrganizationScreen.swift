@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The organization entry: the org chart, the tasks, the participants and work, and, until each unit's own page carries them, the team overview and the results, behind a switch at the top.
+/// The organization entry: the org chart, the tree of units, the tasks, the participants and work, and, until each unit's own page carries them, the team overview and the results, behind a switch at the top.
 public struct OrganizationScreen: View {
     private let orgChart: OrgChartStore
     private let people: PeopleStore
@@ -16,11 +16,13 @@ public struct OrganizationScreen: View {
     private let onSignInAgain: () -> Void
     private let extraPage: (OrganizationPage) -> AnyView
     @Binding private var page: OrganizationPage
+    @Binding private var unitToOpen: UnitRoute?
 
     /// - Parameters:
     ///   - tickets: the owner's screen of all the work; its page is offered only when the node lets the owner read it.
     ///   - talk: the talk with agents; `nil` draws no "Talk to" on a card.
     ///   - page: the page shown; the shell sets it, for a banner that leads to the participants.
+    ///   - unitToOpen: the unit a link names (the link 組織で見る of a conversation), which the page of units takes; the viewer's own choice of a page forgets it.
     ///   - onOpenConversation: shows a conversation, in the talk entry (a "Talk to" on a card).
     ///   - extraPage: the pages the shell draws (the team overview and the results), which hold their own stores.
     ///   - onOpenDesk: shows the desk, for a team or a participant that waits on the viewer.
@@ -28,7 +30,7 @@ public struct OrganizationScreen: View {
     ///   - onOpenOrgResults: shows the evaluation of one org, a link on the same heading.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
-        orgChart: OrgChartStore, people: PeopleStore, tickets: TicketsStore, talk: TalkKit? = nil, page: Binding<OrganizationPage>, onOpenDesk: @escaping () -> Void,
+        orgChart: OrgChartStore, people: PeopleStore, tickets: TicketsStore, talk: TalkKit? = nil, page: Binding<OrganizationPage>, unitToOpen: Binding<UnitRoute?> = .constant(nil), onOpenDesk: @escaping () -> Void,
         onOpenTeamDesk: @escaping (TeamScope) -> Void, onOpenOrgResults: @escaping (String) -> Void, onOpenConversation: @escaping (ConversationRoute) -> Void = { _ in },
         onSignInAgain: @escaping () -> Void, extraPage: @escaping (OrganizationPage) -> AnyView = { _ in AnyView(EmptyView()) }
     ) {
@@ -37,6 +39,7 @@ public struct OrganizationScreen: View {
         self.tickets = tickets
         self.talk = talk
         _page = page
+        _unitToOpen = unitToOpen
         self.onOpenDesk = onOpenDesk
         self.onOpenTeamDesk = onOpenTeamDesk
         self.onOpenOrgResults = onOpenOrgResults
@@ -47,7 +50,7 @@ public struct OrganizationScreen: View {
 
     /// The page drawn, and the one the switch shows selected: the chosen one when it is on offer, else the org chart.
     private var shownPage: OrganizationPage {
-        OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable)
+        OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits)
     }
 
     /// What a card needs to offer "Talk to": nothing without the talk, or until the node has let the owner read the agents.
@@ -66,13 +69,15 @@ public struct OrganizationScreen: View {
         NavigationStack {
             VStack(spacing: 0) {
                 UnderlineTabs(
-                    items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable), title: \.title,
-                    label: Ja.Tabs.organization, selection: Binding(get: { shownPage }, set: { page = $0 })
+                    items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits), title: \.title,
+                    label: Ja.Tabs.organization, selection: Binding(get: { shownPage }, set: { unitToOpen = nil; page = $0 })
                 )
                 .padding(.horizontal, Theme.gutter)
                 switch shownPage {
                 case .orgChart:
                     OrgChartPage(store: orgChart, talk: talkEntry, screenLinks: screenLinks, onSignInAgain: onSignInAgain)
+                case .units:
+                    UnitsPage(store: orgChart, tickets: tickets, talk: talkEntry, toOpen: $unitToOpen, onSignInAgain: onSignInAgain)
                 case .tickets:
                     TicketsPage(store: tickets, onSignInAgain: onSignInAgain)
                 case .people:

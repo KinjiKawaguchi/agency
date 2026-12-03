@@ -20,6 +20,7 @@ on:
       - 'web/src/i18n/ja/shell.ts'
       - 'web/src/i18n/en/desk.ts'
       - 'web/src/i18n/ja/desk.ts'
+      - '.github/actions/**'
   push:
     branches: [main]
     paths:
@@ -40,18 +41,20 @@ on:
       - 'web/src/i18n/ja/shell.ts'
       - 'web/src/i18n/en/desk.ts'
       - 'web/src/i18n/ja/desk.ts'
+      - '.github/actions/**'
   workflow_dispatch:
     inputs:
       update_references:
         description: Generate preview references for review
         type: boolean
         default: false
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-inbox-${{ github.ref }}
+  group: android-inbox-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -68,9 +71,11 @@ jobs:
           persist-credentials: false
       - name: Use disposable build outputs
         run: |
-          printf 'ANDROID_OUTPUT_DIR=%s/android-inbox\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          printf 'CARGO_TARGET_DIR=%s/android-inbox/cargo\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME" >> "$GITHUB_ENV"
+          {
+            printf 'ANDROID_OUTPUT_DIR=%s/android-inbox\n' "$RUNNER_TEMP"
+            printf 'CARGO_TARGET_DIR=%s/android-inbox/cargo\n' "$RUNNER_TEMP"
+            printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
+          } >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -87,26 +92,27 @@ jobs:
         with:
           path: ${{ env.GRADLE_USER_HOME }}/wrapper
           key: android-inbox-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup-web
         with:
-          node-version: 24
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+          node-version: '24'
+          install: none
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
+          cache: 'false'
           targets: aarch64-linux-android,x86_64-linux-android
       - name: Install Android compile packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
       - name: Check the shared words
         run: node android/tools/inbox-words.mjs
       - name: Build and test the Compose inbox and app
-        run: android/gradlew -p android -Pcompose=true :inbox:assembleDebug :inbox:testDebugUnitTest :app:testDebugUnitTest --console=plain
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebug :inbox:testDebugUnitTest :app:testDebugUnitTest --console=plain
       - name: Check release admission and merged network security settings
-        run: android/gradlew -p android -Pcompose=true :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
       - name: Update preview references for review
         if: github.event_name == 'workflow_dispatch' && inputs.update_references
-        run: android/gradlew -p android -Pcompose=true :inbox:updateDebugScreenshotTest --console=plain
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:updateDebugScreenshotTest --console=plain
       - name: Compare the Compose previews
-        run: android/gradlew -p android -Pcompose=true :inbox:validateDebugScreenshotTest --console=plain
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:validateDebugScreenshotTest --console=plain
       - name: Keep Compose screenshots and test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -137,13 +143,22 @@ jobs:
         run: |
           printf 'ANDROID_OUTPUT_DIR=%s/android-mocks\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME" >> "$GITHUB_ENV"
+      - name: Cache WebView test dependencies and Gradle wrapper
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.GRADLE_USER_HOME }}/caches
+            ${{ env.GRADLE_USER_HOME }}/wrapper
+          key: android-mock-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            android-mock-gradle-${{ runner.os }}-${{ runner.arch }}-
       - name: Install build and emulator packages
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             'platforms;android-36' 'build-tools;36.0.0' 'emulator' \
             'system-images;android-35;google_apis;x86_64'
       - name: Build the real WebView tests
-        run: android/gradlew -p android -Pcompose=true :inbox:assembleDebugAndroidTest --console=plain
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebugAndroidTest --console=plain
       - name: Enable KVM on the disposable hosted runner
         run: |
           test -c /dev/kvm

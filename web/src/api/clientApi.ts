@@ -47,3 +47,6 @@ export interface DecisionAnswer {
   choiceLabel?: string
   text: string
 }
+
+export type { UnitBudget } from '../../../bindings/UnitBudget'
+export type { UnitBudgets } from '../../../bindings/UnitBudgets'

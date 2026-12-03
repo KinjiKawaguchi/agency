@@ -4,6 +4,7 @@
 
 pub mod about;
 pub mod activity;
+pub mod agent_keys;
 pub mod agent_messages;
 pub mod agent_tools;
 pub mod aims;
@@ -80,10 +81,12 @@ pub mod seats;
 pub mod ships;
 pub mod signed_decisions;
 pub mod talk_check;
+pub mod targets;
 pub(crate) mod team_moves;
 pub mod teams;
 pub(crate) mod ticket_creation;
 pub mod tickets;
+pub mod unit_budget_changes;
 pub mod unit_budgets;
 pub mod unit_changes;
 pub mod unit_delegations;

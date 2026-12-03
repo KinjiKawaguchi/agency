@@ -58,6 +58,8 @@ final class NativeSession {
     let messageSigner: DeviceMessageSigner?
     /// Where what was written to an agent and not sent is kept.
     let talkDrafts: any TalkDraftStorage
+    /// What the owner chose about voice input: the one the voice row of the settings changes and the composer's microphone reads.
+    let voice = VoiceSettingsStore(input: PlatformSpeechInput.shared, preferences: SpeechPreferencesDefaults())
     /// What the app observed of its calls to this home node, for the node to show beside its own timing.
     let telemetry: ClientTelemetry
     /// What is new since the last read, as banners.

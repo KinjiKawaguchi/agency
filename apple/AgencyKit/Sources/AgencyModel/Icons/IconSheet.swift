@@ -28,10 +28,13 @@ public struct IconDrawing: Equatable, Sendable {
     public let parts: [IconPart]
 }
 
-/// The owner's icon sheet (`apple/Icons/icons.svg`, kept as it is in `IconSheetSource`): 24 by 24 grid, line 1.5, round ends and joins, the current colour, one soft fill on
+/// The owner's icon sheet (`design/icons/icons.svg`, kept as it is in `IconSheetSource`): 24 by 24 grid, line 1.5, round ends and joins, the current colour, one soft fill on
 /// the main shape. Read here once, with the few elements the sheet uses (`symbol`, `title`, `desc`, `circle`, `rect`, `path`), and drawn by the UI from that data.
 public enum IconSheet {
     public static let all: [String: IconDrawing] = parse(IconSheetSource.svg)
+
+    /// The `fill-opacity` the sheet gives the soft fill of an icon's main shape, as the sheet writes it: the UI tells that fill from a solid one by it.
+    public static let softFill = 0.13
 
     public static func drawing(_ name: IconName) -> IconDrawing? { all[name.symbolID] }
     public static func drawing(_ name: StateMarkName) -> IconDrawing? { all[name.symbolID] }

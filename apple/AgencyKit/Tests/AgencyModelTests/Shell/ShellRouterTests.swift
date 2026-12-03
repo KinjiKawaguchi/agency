@@ -217,7 +217,7 @@ struct ShellRouterTests {
         }
         #expect(AppTab.allCases == [.desk, .talk, .organization, .settings])
         #expect(AppTab.allCases.map(\.title) == ["インボックス", "会話", "組織", "設定"])
-        #expect(OrganizationPage.allCases.map(\.title) == [Ja.Tabs.orgChart, Ja.Tabs.tickets, Ja.Tabs.people, Ja.Tabs.overview, Ja.Tabs.results])
+        #expect(OrganizationPage.allCases.map(\.title) == [Ja.Tabs.orgChart, Ja.OrgUnits.title, Ja.Tabs.tickets, Ja.Tabs.people, Ja.Tabs.overview, Ja.Tabs.results])
     }
 
     @Test("the settings entry is the settings: it opens on the list, closes to the inbox, and forgets the row that was open")
@@ -299,5 +299,24 @@ struct ShellRouterTests {
         #expect(router.tab == .organization && router.organizationPage == .results && router.resultsOrg == "acme")
         router.tab = .desk
         #expect(router.resultsOrg == "acme", "going elsewhere first does not take it: the results screen does")
+    }
+
+    @Test("a unit opened from a link: the page of units of the organization and the unit, and the unit stays until the page has taken it")
+    func openUnitOfAnOrg() {
+        let router = ShellRouter(standing: .member)
+        router.tab = .desk
+        router.openUnit(org: "acme", unit: "app")
+        #expect(router.tab == .organization && router.organizationPage == .units && router.unitToOpen == UnitRoute(org: "acme", unit: "app"))
+        router.tab = .desk
+        #expect(router.unitToOpen == UnitRoute(org: "acme", unit: "app"), "going elsewhere first does not take it: the page of units does")
+    }
+
+    @Test("a viewer who does not have the organization is taken to the desk by a link to a unit, and no unit is kept for the day they have it")
+    func openUnitForAGuest() {
+        let router = ShellRouter(standing: .guest(GuestRef(member: "erin", org: "acme")))
+        router.openUnit(org: "acme", unit: "app")
+        #expect(router.tab == .desk && router.unitToOpen == nil)
+        router.standing = .member
+        #expect(router.unitToOpen == nil && router.tab == .desk)
     }
 }

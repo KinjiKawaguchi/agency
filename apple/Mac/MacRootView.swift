@@ -1,3 +1,4 @@
+import AgencyUI
 import SwiftUI
 
 /// The Mac's window: the shell the app holds, or the setup when there is no home node.
@@ -13,6 +14,7 @@ struct MacRootView: View {
                 SetupView(onSave: model.save)
             }
         }
+        .roundControls()
         .pushPrompt(push)
     }
 }

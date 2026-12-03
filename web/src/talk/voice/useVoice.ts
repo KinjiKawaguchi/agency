@@ -9,8 +9,8 @@ interface Options {
   language: VoiceLanguage
   /** Whether the owner agreed to speak in `language` knowing that the browser sends the audio away. */
   hasAgreed: boolean
-  /** The owner agrees, so it is kept. */
-  onAgree: (language: VoiceLanguage) => void
+  /** The browser sends the audio away and the owner has not agreed to that yet: nothing is listened to, and this says where to agree (the voice row of the settings). */
+  onNeedsAgreement: () => void
   /** Words the browser finished, as it heard them. They are for the field and nowhere else. */
   onWords: (words: string) => void
 }
@@ -20,12 +20,8 @@ export interface Voice {
   /** What the browser still guesses at: shown, never kept in a draft and never sent. */
   interim: string
   problem: VoiceProblem | undefined
-  /** The browser sends the audio away and the owner has not agreed to that yet: the page asks before it listens. */
-  isAsking: boolean
   /** Starts listening, or stops it when it is listening. */
   press: () => void
-  /** The owner agreed to the audio going away: listens. */
-  agree: () => void
   /** Stops at once and drops what was not finished: for a send, a hidden page, another language and leaving the page. */
   abort: () => void
 }
@@ -34,16 +30,17 @@ export interface Voice {
  * One listening at a time, started only by a press. What it hears is handed to `onWords`, which is all it does: it signs nothing and sends nothing.
  * It stops when the page is hidden, and drops what it has when the page is left.
  */
-export function useVoice({ recognition, language, hasAgreed, onAgree, onWords }: Options): Voice {
+export function useVoice({ recognition, language, hasAgreed, onNeedsAgreement, onWords }: Options): Voice {
   const [state, setState] = useState<VoiceState>('idle')
   const [interim, setInterim] = useState('') // stand-in-ok(device): what this browser's recognizer still guesses at, nothing before it listens
   const [problem, setProblem] = useState<VoiceProblem | undefined>(undefined)
-  const [isAsking, setIsAsking] = useState(false)
   const current = useRef<Recognition | undefined>(undefined)
   // A press that is still finding out whether the browser keeps the audio on the device is dropped by an abort.
   const pressCount = useRef(0)
   const onWordsRef = useRef(onWords)
   onWordsRef.current = onWords
+  const onNeedsAgreementRef = useRef(onNeedsAgreement)
+  onNeedsAgreementRef.current = onNeedsAgreement
 
   const abort = useCallback(() => {
     pressCount.current += 1
@@ -57,7 +54,6 @@ export function useVoice({ recognition, language, hasAgreed, onAgree, onWords }:
     }
     setState('idle')
     setInterim('')
-    setIsAsking(false)
   }, [])
 
   const begin = useCallback(
@@ -85,7 +81,6 @@ export function useVoice({ recognition, language, hasAgreed, onAgree, onWords }:
       }
       current.current = listening
       setProblem(undefined)
-      setIsAsking(false)
       setState('listening')
       try {
         listening.start()
@@ -113,15 +108,10 @@ export function useVoice({ recognition, language, hasAgreed, onAgree, onWords }:
       if (isLocal || hasAgreed) begin(isLocal)
       else {
         setState('idle')
-        setIsAsking(true)
+        onNeedsAgreementRef.current()
       }
     })
   }, [state, recognition, language, hasAgreed, begin])
-
-  const agree = useCallback(() => {
-    onAgree(language)
-    begin(false)
-  }, [onAgree, language, begin])
 
   // Another language is another recognition, and may keep the audio elsewhere: the one running is dropped, and the page asks again where it must.
   const lastLanguage = useRef(language)
@@ -145,5 +135,5 @@ export function useVoice({ recognition, language, hasAgreed, onAgree, onWords }:
     }
   }, [abort])
 
-  return { state, interim, problem, isAsking, press, agree, abort }
+  return { state, interim, problem, press, abort }
 }

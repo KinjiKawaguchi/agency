@@ -1,4 +1,5 @@
 import { Loading, Skeleton } from '../shared/Skeleton'
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { DecisionEntry, DecisionState, Me } from '../api/clientApi'
@@ -38,6 +39,12 @@ function priorityLine(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry):
   return t.desk.recent.prioritySet(entry.target, named === undefined ? entry.choice : t.desk.recent.priorityNames[named])
 }
 
+/** The log's words for a decision that makes a ticket: that it is a new one, and its priority when it had one. */
+function newTicketLine(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry): string {
+  const named = NAMED_PRIORITIES.find((one) => one === entry.choice)
+  return named === undefined ? t.desk.recent.newTicket : t.desk.recent.newTicketWith(t.desk.recent.priorityNames[named])
+}
+
 function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: string }) {
   const { t, fmt } = useI18n()
   const isRefused = entry.state.kind === 'refused'
@@ -50,6 +57,8 @@ function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: str
       <p className="decided-answer">
         {entry.kind === 'prioritize' ? (
           <b>{priorityLine(t, entry)}</b>
+        ) : entry.kind === 'createTicket' ? (
+          <b>{newTicketLine(t, entry)}</b>
         ) : (
           <>
             {entry.choice === undefined ? null : <b>{t.desk.recent.chose(entry.choiceLabel ?? entry.choice)}</b>}

@@ -33,6 +33,25 @@ pub enum OwnerChange {
         epic: String,
         kpi: Id,
     },
+    /// `unit` gets `target`, in place of the one it has for the same KPI (docs/protocol.md, "A target, from the owner's
+    /// client"). The target's own date is `target.by`.
+    SetTarget {
+        by: Id,
+        unit: Id,
+        target: agency_proto::target::Target,
+    },
+    /// The target of `unit` for `kpi` is taken out.
+    ClearTarget { by: Id, unit: Id, kpi: Id },
+    /// `unit` gets a weekly budget of `weekly_budget_usd` whole US dollars (docs/protocol.md, "A unit's budget, from the
+    /// owner's client").
+    #[serde(rename_all = "camelCase")]
+    SetUnitBudget {
+        by: Id,
+        unit: Id,
+        weekly_budget_usd: u32,
+    },
+    /// The weekly budget of `unit` is taken away.
+    ClearUnitBudget { by: Id, unit: Id },
 }
 
 /// What the owner's desk shows of a held owner change beside its words (`RootChangeRef`).
@@ -42,13 +61,22 @@ pub(crate) struct DeskFields {
     pub epic: Option<String>,
     pub kpi: Option<Id>,
     pub replaces: Option<Id>,
+    pub unit: Option<Id>,
+    pub value: Option<agency_proto::target::TargetValue>,
+    pub by: Option<agency_proto::timestamp::Date>,
+    pub weekly_budget_usd: Option<u32>,
 }
 
 impl OwnerChange {
     /// The owner who asked.
     pub fn by(&self) -> &Id {
         match self {
-            Self::SetAim { by, .. } | Self::ClearAim { by, .. } => by,
+            Self::SetAim { by, .. }
+            | Self::ClearAim { by, .. }
+            | Self::SetTarget { by, .. }
+            | Self::ClearTarget { by, .. }
+            | Self::SetUnitBudget { by, .. }
+            | Self::ClearUnitBudget { by, .. } => by,
         }
     }
 
@@ -56,6 +84,10 @@ impl OwnerChange {
         match self {
             Self::SetAim { .. } => RootChangeKind::SetAim,
             Self::ClearAim { .. } => RootChangeKind::ClearAim,
+            Self::SetTarget { .. } => RootChangeKind::SetTarget,
+            Self::ClearTarget { .. } => RootChangeKind::ClearTarget,
+            Self::SetUnitBudget { .. } => RootChangeKind::SetUnitBudget,
+            Self::ClearUnitBudget { .. } => RootChangeKind::ClearUnitBudget,
         }
     }
 
@@ -79,6 +111,18 @@ impl OwnerChange {
                     error
                 }
             }),
+            Self::SetTarget { unit, target, .. } => {
+                crate::targets::put_target(body, unit, target.clone())
+            }
+            Self::ClearTarget { unit, kpi, .. } => crate::targets::drop_target(body, unit, kpi),
+            Self::SetUnitBudget {
+                unit,
+                weekly_budget_usd,
+                ..
+            } => crate::unit_budget_changes::apply(body, unit, Some(*weekly_budget_usd)),
+            Self::ClearUnitBudget { unit, .. } => {
+                crate::unit_budget_changes::apply(body, unit, None)
+            }
         }
     }
 
@@ -86,15 +130,22 @@ impl OwnerChange {
     /// needs a field a node may not read.
     pub(crate) fn may_need_a_capability(&self) -> bool {
         match self {
-            Self::SetAim { .. } => true,
-            Self::ClearAim { .. } => false,
+            Self::SetAim { .. } | Self::SetTarget { .. } | Self::SetUnitBudget { .. } => true,
+            Self::ClearAim { .. } | Self::ClearTarget { .. } | Self::ClearUnitBudget { .. } => {
+                false
+            }
         }
     }
 
-    /// The words of the change, naming each KPI by its label as `label` gives it. A project and a label are text
-    /// someone wrote, so each is quoted, shown printable, and has its own quote and backslash escaped: it can never end
-    /// the quote and read as another change in a presence prompt (RED-116).
-    pub(crate) fn words(&self, label: impl Fn(&Id) -> String) -> String {
+    /// The words of the change, naming each KPI and unit by its label in `current`, the org's definition now, or by its id
+    /// when there is none to read. A project and a label are text someone wrote, so each is quoted, shown printable, and
+    /// has its own quote and backslash escaped: it can never end the quote and read as another change in a presence
+    /// prompt (RED-116).
+    pub(crate) fn words(&self, current: Option<&OrgDefinition>) -> String {
+        let label = |kpi: &Id| {
+            let named = current.and_then(|body| body.kpis.iter().find(|one| &one.id == kpi));
+            named.map_or_else(|| kpi.to_string(), |one| one.label.clone())
+        };
         match self {
             Self::SetAim {
                 team,
@@ -126,6 +177,18 @@ impl OwnerChange {
                 quoted(&label(kpi)),
                 quoted(epic)
             ),
+            Self::SetTarget { unit, target, .. } => {
+                crate::targets::words(unit, &target.kpi, Some(target), current)
+            }
+            Self::ClearTarget { unit, kpi, .. } => crate::targets::words(unit, kpi, None, current),
+            Self::SetUnitBudget {
+                unit,
+                weekly_budget_usd,
+                ..
+            } => crate::unit_budget_changes::words(unit, Some(*weekly_budget_usd), current),
+            Self::ClearUnitBudget { unit, .. } => {
+                crate::unit_budget_changes::words(unit, None, current)
+            }
         }
     }
 
@@ -142,6 +205,7 @@ impl OwnerChange {
                 epic: Some(printable(epic)),
                 kpi: Some(kpi.clone()),
                 replaces: replaces.clone(),
+                ..DeskFields::default()
             },
             Self::ClearAim {
                 team, epic, kpi, ..
@@ -149,7 +213,32 @@ impl OwnerChange {
                 team: Some(team.clone()),
                 epic: Some(printable(epic)),
                 kpi: Some(kpi.clone()),
-                replaces: None,
+                ..DeskFields::default()
+            },
+            Self::SetTarget { unit, target, .. } => DeskFields {
+                kpi: Some(target.kpi.clone()),
+                unit: Some(unit.clone()),
+                value: Some(target.value.clone()),
+                by: Some(target.by.clone()),
+                ..DeskFields::default()
+            },
+            Self::ClearTarget { unit, kpi, .. } => DeskFields {
+                kpi: Some(kpi.clone()),
+                unit: Some(unit.clone()),
+                ..DeskFields::default()
+            },
+            Self::SetUnitBudget {
+                unit,
+                weekly_budget_usd,
+                ..
+            } => DeskFields {
+                unit: Some(unit.clone()),
+                weekly_budget_usd: Some(*weekly_budget_usd),
+                ..DeskFields::default()
+            },
+            Self::ClearUnitBudget { unit, .. } => DeskFields {
+                unit: Some(unit.clone()),
+                ..DeskFields::default()
             },
         }
     }
@@ -179,12 +268,19 @@ pub(crate) fn quoted(text: &str) -> String {
 /// own refusals, against the definition now), made on a copy of the next version with the checks the commands make and
 /// against the nodes that must read it, then held for `agency root-sign` (`RootAnswer::Pending`) or, when the root key
 /// signs without asking, signed at once. The same request again while one waits answers the same handle.
+///
+/// From the read of the definition to the held file, or to the version signed at once, it holds the lock of the org's
+/// versions: two requests at once wait for each other, so that neither passes the limit or holds the change the other
+/// is holding on a count or a list read before the other wrote.
 pub(crate) fn request(
     node: &Node,
     org: &Id,
     change: OwnerChange,
     checks: impl FnOnce(&OrgDefinition) -> Result<()>,
 ) -> Result<RootAnswer> {
+    // An org this node does not have is refused before its lock file is made.
+    crate::orgs::load(node, org).map_err(|_| Error::not_found("not found"))?;
+    let versions = crate::orgs::hold_versions(node, org)?;
     let current = crate::orgs::load(node, org).map_err(|_| Error::not_found("not found"))?;
     if !crate::orgs::is_root(node, &current) {
         return Err(Error::new(
@@ -197,7 +293,13 @@ pub(crate) fn request(
     change.apply(&mut trial)?;
     crate::capabilities::check_before_signing(node, &current.body, &trial)?;
     if !must_hold(node, &current) {
-        let doc = crate::orgs::amend(node, org, |body| change.apply(body))?;
+        let doc = crate::orgs::amend_with_held(
+            node,
+            org,
+            &versions,
+            |body| change.apply(body),
+            |_| Ok(()),
+        )?;
         return Ok(RootAnswer::Signed(Box::new(doc)));
     }
     let held = RootChange::Owner(change);
@@ -269,6 +371,7 @@ mod quoted_tests {
                 kpi: id("activation"),
             }),
             signed_version: None,
+            signing: None,
         };
         assert_eq!(held.as_ref_for_desk().epic.as_deref(), Some("app?#10?next"));
     }

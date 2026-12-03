@@ -51,11 +51,92 @@ pub struct TalkableAgent {
     pub last: Option<LastEntry>,
     /// A message of the account's was delivered, or waits, and no reply has come after it.
     pub is_awaiting_reply: bool,
+    /// How many of the agent's replies (those held back included) the account has not read: the replies after the
+    /// conversation's read mark. Left out by a node that keeps no read marks, so a missing `unread` never means 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unread: Option<u32>,
+    /// In the answer of a search only: the newest entry of the conversation that holds the text searched for. Left out
+    /// when the agent matched by its name or its team alone, and always in the list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hit: Option<SearchHit>,
     /// The key custodies a device must have for the team's node to take its messages (the team's `talk.custody`), so
     /// that a client says before anyone writes whether this device can. Left out while the team takes none: its
     /// setting is wrong, and messages to its agents are off.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub takes_custody: Vec<crate::org::Custody>,
+}
+
+/// The body of `POST /api/orgs/<org>/teams/<team>/conversations/<talkWith>/read`: the newest entry of the conversation
+/// that has been on the screen. The node takes it as it is given, and moves the read mark only forward.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReadThrough {
+    /// The id of an entry of the conversation (a message's, a reply's, or a held reply's).
+    pub through: String,
+}
+
+impl ReadThrough {
+    /// The most characters an entry's id can have in a body.
+    pub const MOST_ID_CHARACTERS: usize = 200;
+
+    /// Why the body is not one, in the node's words, or `None`.
+    pub fn problem(&self) -> Option<&'static str> {
+        let chars = self.through.chars().count();
+        if chars == 0
+            || chars > Self::MOST_ID_CHARACTERS
+            || self.through.chars().any(char::is_control)
+        {
+            return Some("through must be the id of an entry of the conversation");
+        }
+        None
+    }
+}
+
+/// The body of `POST /api/conversations/search`: the words to look for. They are in the body and never in a URL, which a
+/// proxy or an access service logs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[ts(export)]
+pub struct SearchQuery {
+    pub q: String,
+}
+
+impl SearchQuery {
+    /// The most characters a query can have.
+    pub const MOST_CHARACTERS: usize = 100;
+
+    /// Why the body is not a query, in the node's words (which never hold the query), or `None`.
+    pub fn problem(&self) -> Option<&'static str> {
+        if self.q.trim().is_empty() {
+            return Some("q must have something in it");
+        }
+        if self.q.chars().count() > Self::MOST_CHARACTERS {
+            return Some("q is too long");
+        }
+        None
+    }
+}
+
+/// The newest entry of a conversation that holds the words searched for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SearchHit {
+    /// The entry's id, as `ReadThrough` names it.
+    pub id: String,
+    pub at: Timestamp,
+    pub kind: LastEntryKind,
+    /// The entry's words as one short line around the match, cut as `LastEntry::text` is.
+    pub text: String,
+}
+
+/// The answer to a read mark: the conversation's `unread` after it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReadMarked {
+    pub unread: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -65,7 +146,7 @@ pub struct LastEntry {
     pub at: Timestamp,
     pub kind: LastEntryKind,
     /// The entry's words as one short line, cut by the node (at most 160 characters, `…` last when it was cut). Left out
-    /// for a reply held back, whose words were never kept, and for an entry with nothing on any line.
+    /// for a reply held back (`held`), whose words were never kept, and for an entry with nothing on any line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
 }
@@ -76,8 +157,10 @@ pub struct LastEntry {
 pub enum LastEntryKind {
     /// The account's message.
     Message,
-    /// The agent's reply, or a reply that was held back.
+    /// The agent's reply.
     Reply,
+    /// A reply that was held back: its words were never kept, so the entry has no `text`.
+    Held,
 }
 
 /// One conversation of the account with one agent, oldest entry first.

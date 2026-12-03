@@ -14,6 +14,8 @@ struct SettingsEntry: View {
     let widgets: WidgetPreferencesStore
     let devices: DevicesStore?
     let nodeSpeed: NodeSpeedStore?
+    /// What the owner chose about voice input, which the composer's microphone reads.
+    let voice: VoiceSettingsStore
     let nodeSendsPushKinds: Bool?
     let pushKinds: [PushKind]
     let onSwitchHomeNode: (HomeNodeURL) -> Void
@@ -48,7 +50,7 @@ struct SettingsEntry: View {
     private var values: SettingsValues {
         SettingsValues(
             deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
-            isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.answers[1])
+            isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.answers[1]), voice: voice.summary
         )
     }
 
@@ -62,6 +64,46 @@ struct SettingsEntry: View {
         case .node: nodeScreen
         case .speed: speedScreen
         case .notice: noticeScreen
+        case .voice: voiceScreen
+        }
+    }
+
+    /// Voice input on or off, the language, and where the audio is turned into words, with the agreement to send it to Apple's servers where the language goes there. The microphone in
+    /// the composer opens this row when voice is off or has no agreement yet: nothing about voice is chosen under the field.
+    private var voiceScreen: some View {
+        Form {
+            Section { SettingsHead(.voice) }
+            if voice.summary == .unavailable {
+                Section { Text(Ja.Settings.Voice.unavailable).foregroundStyle(.secondary) }
+            } else {
+                Section { Toggle(Ja.Settings.Voice.use, isOn: Binding(get: { voice.isOn }, set: { voice.setOn($0) })) }
+                if voice.isOn { voiceChoices }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var voiceChoices: some View {
+        Section {
+            Picker(Ja.Settings.Voice.language, selection: Binding(get: { voice.language }, set: { voice.choose($0) })) {
+                ForEach(SpeechLanguage.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.segmented)
+        }
+        switch voice.place {
+        case .onDevice:
+            Section { Text(Ja.Settings.Voice.onDevice).foregroundStyle(.secondary) }
+        case .viaServers(let isAgreed):
+            Section {
+                Text(Ja.Settings.Voice.note)
+                if isAgreed {
+                    Text(Ja.Settings.Voice.agreed).foregroundStyle(.secondary)
+                } else {
+                    Button(Ja.Settings.Voice.agree) { voice.agree() }
+                }
+            }
+        case .unavailable(let why):
+            Section { Text(why == .languageNotSupported ? Ja.Talk.Voice.languageNotSupported : Ja.Talk.Voice.notAvailableNow).foregroundStyle(.secondary) }
         }
     }
 

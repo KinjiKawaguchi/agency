@@ -104,6 +104,12 @@ pub trait ConversationStore {
         team: &Id,
         records: &[crate::conversations::ConversationRecord],
     ) -> Result<()>;
+    /// The account's read marks, and when the node began keeping them; `None` before it has (`begin_reads`).
+    fn conversation_reads(&self) -> Option<crate::conversations::ConversationReads>;
+    fn save_conversation_reads(
+        &self,
+        reads: &crate::conversations::ConversationReads,
+    ) -> Result<()>;
     /// What is kept of a team's conversations beside its entries; the default when nothing is.
     fn conversation_marks(&self, org: &Id, team: &Id) -> crate::conversations::ConversationMarks;
     fn save_conversation_marks(
@@ -219,6 +225,17 @@ pub trait DeviceRequestStore {
     /// go (a command of the CLI); without, it tries for a couple of seconds and answers `None` while another still
     /// holds it (the node that serves, which never stalls on a holder that is alive).
     fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
+}
+
+/// The agent keys this node's owner granted (`agent_keys`). A file that is not there is no grants; one that is there
+/// and cannot be read or parsed is an error, so that nothing writes over it and no key passes for granted.
+pub trait AgentKeyStore {
+    fn agent_keys(&self) -> Result<Vec<crate::agent_keys::AgentKeyGrant>>;
+    fn save_agent_keys(&self, grants: &[crate::agent_keys::AgentKeyGrant]) -> Result<()>;
+    /// Held across processes until the guard is dropped, as `DeviceRequestStore::lock_device_requests` is: a writer
+    /// of the grants (a command of the CLI, the node that serves) takes it before it reads them and keeps it until it
+    /// has written them back.
+    fn lock_agent_keys(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
 }
 
 /// The owner's registered APNs device tokens, and the requests already notified.
@@ -340,6 +357,7 @@ pub trait Store:
     + ReplicaStore
     + DecisionLogStore
     + DeviceRequestStore
+    + AgentKeyStore
     + PushStore
     + OutcomeStore
     + ShipLedger
@@ -366,6 +384,7 @@ impl<
             + ReplicaStore
             + DecisionLogStore
             + DeviceRequestStore
+            + AgentKeyStore
             + PushStore
             + OutcomeStore
             + ShipLedger

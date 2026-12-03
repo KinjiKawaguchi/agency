@@ -68,6 +68,8 @@ pub struct Node {
     left_out_said: crate::views::LeftOutSaid,
     /// The held answers to messages that the node has not read back yet (see `agent_tools::talk_reply`).
     held_answers: crate::agent_tools::HeldAnswers,
+    /// The calls agent keys made: the signatures taken and each key's last minute (see `agent_keys::admit`).
+    agent_calls: crate::agent_keys::AgentCalls,
 }
 
 /// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
@@ -104,6 +106,7 @@ impl Node {
     /// `key` is this node's account key; it never leaves the node.
     pub fn open(ports: Ports, key: AccountKey) -> Result<Self> {
         let config = ports.store.load_config()?;
+        let started_at = ports.clock.now();
         let node = Self {
             ports,
             key,
@@ -123,8 +126,10 @@ impl Node {
             progress_github: Mutex::default(),
             left_out_said: crate::views::LeftOutSaid::default(),
             held_answers: crate::agent_tools::HeldAnswers::default(),
+            agent_calls: crate::agent_keys::AgentCalls::new(started_at),
         };
         node.remember_own_origin()?;
+        crate::conversations::begin_reads(&node)?;
         Ok(node)
     }
 
@@ -341,6 +346,10 @@ impl Node {
 
     pub(crate) fn held_answers(&self) -> &crate::agent_tools::HeldAnswers {
         &self.held_answers
+    }
+
+    pub(crate) fn agent_calls(&self) -> &crate::agent_keys::AgentCalls {
+        &self.agent_calls
     }
 
     pub(crate) fn journal(&self) -> &dyn Journal {

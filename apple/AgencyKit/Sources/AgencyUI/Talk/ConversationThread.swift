@@ -7,19 +7,23 @@ import SwiftUI
 /// this view only places them. A state, a time or a count is the node's, and a state it has not given is not drawn.
 struct ConversationThread: View {
     let store: ConversationStore
+    /// Shows the unit of the agent's team on the org screen (the link under the name); `nil` offers none.
+    var onSeeInOrg: (() -> Void)?
     var onSendAgain: ((String) -> Void)?
     var onDiscard: ((String) -> Void)?
     /// Unfolds the earlier entries and takes the reader to the first of them.
     var onToFirst: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing) {
-            header
+        VStack(alignment: .leading, spacing: 0) {
+            header.padding(.bottom, Theme.spacing)
             notices
             let thread = store.thread
             if store.hiddenCount > 0 { fold }
             ForEach(store.shownThread) { entry in
-                MessageRow(entry: entry, line: store.stateLine(of: entry), isBusy: store.isSigning, onSendAgain: onSendAgain, onDiscard: onDiscard)
+                MessageRow(
+                    entry: entry, agent: store.label, line: store.stateLine(of: entry), isBusy: store.isSigning, onSendAgain: onSendAgain, onDiscard: onDiscard
+                )
                     .id(entry.id)
             }
             if thread.isEmpty, store.answer != nil, !store.isBeingRead {
@@ -36,110 +40,61 @@ struct ConversationThread: View {
         }
         .buttonStyle(.bordered)
         .font(.subheadline)
+        .frame(maxWidth: .infinity)
     }
 
+    /// Who the conversation is with: the agent's face with the ring of the state its team gives, their name, that state and the team in words, the link 組織で見る to its place on the org
+    /// screen, and a hairline under it.
     private var header: some View {
-        HStack(alignment: .top, spacing: Theme.spacing) {
-            Face(label: store.label, kind: .agent)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: Theme.spacing) {
+                Face(label: store.label, kind: .agent, presence: store.presence, size: .large)
+                VStack(alignment: .leading, spacing: 3) {
                     ExpandableTitle(text: store.label)
-                    if let state = Ja.Talk.state(store.answer?.state?.rawValue) { Tag(text: state, color: .secondary) }
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        if let state = Ja.Talk.state(store.answer?.state?.rawValue) { Text(state) }
+                        if let team = store.answer?.teamLabel { Text(Ja.Talk.team(team)).wrapping() }
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 }
-                if let team = store.answer?.teamLabel { Text(Ja.Talk.team(team)).font(.footnote).foregroundStyle(.secondary).wrapping() }
+            }
+            // Not part of the combined name above: it is a button of its own.
+            .accessibilityElement(children: .combine)
+            if let onSeeInOrg {
+                Button(action: onSeeInOrg) {
+                    Text(Ja.Talk.seeInOrg).font(.subheadline).foregroundStyle(Color.accentColor).frame(minHeight: 44, alignment: .leading)
+                }
+                .buttonStyle(.plain)
             }
         }
-        .accessibilityElement(children: .combine)
+        .padding(.bottom, Theme.spacing)
+        .overlay(alignment: .bottom) { Theme.hairline.frame(height: 1) }
     }
 
+    /// What the read and the agent say, each a thin rule at its left and never a box: the agent is not running, a read failed and the lines are the last ones read.
     @ViewBuilder
     private var notices: some View {
         switch store.loading {
         case .failed(let reason) where store.answer == nil:
-            FailedRegion(what: Ja.Talk.conversationWith(store.label), why: reason)
+            FailedRegion(what: Ja.Talk.conversationWith(store.label), why: reason).padding(.top, Theme.spacing)
         case .idle, .loading:
-            if store.answer == nil { ForEach(0..<2, id: \.self) { _ in SkeletonCard() } }
+            if store.answer == nil { ForEach(0..<2, id: \.self) { _ in SkeletonCard().padding(.top, Theme.spacing) } }
         case .loaded, .failed:
             EmptyView()
         }
         if store.answer?.state == .away {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Ja.Talk.awayTitle(store.label)).font(.footnote.weight(.semibold))
-                Text(Ja.Talk.away).font(.footnote)
+                Text(Ja.Talk.away).font(.footnote).wrapping()
             }
             .foregroundStyle(Theme.warning)
+            .notice(Theme.warning)
             .accessibilityElement(children: .combine)
+            .padding(.vertical, Theme.spacing)
         }
-        if store.isBeingRead { Text(Ja.Talk.reading).font(.footnote).foregroundStyle(.secondary).wrapping() }
-        if store.isStale { Text(Ja.Talk.readFailed).font(.footnote).foregroundStyle(Theme.warning).wrapping() }
-    }
-}
-
-/// One line of the thread: the owner's message on one side with where it stands, the agent's reply on the other, and for a message kept on this
-/// device the buttons to send it again or let go of it.
-struct MessageRow: View {
-    let entry: ThreadEntry
-    let line: String?
-    /// A message is being signed: what a kept one offers waits, so that nothing is sent or put in the composer meanwhile.
-    var isBusy = false
-    var onSendAgain: ((String) -> Void)?
-    var onDiscard: ((String) -> Void)?
-
-    var body: some View {
-        switch entry.content {
-        case .item(.message(_, let at, let text, _, _)):
-            ownerBubble(text: text, time: at.date, isFailed: false, kept: nil)
-        case .item(.reply(_, let at, let text, _)):
-            agentBubble(text: text, time: at.date)
-        case .item(.held(_, let at, _)):
-            agentBubble(text: Ja.Talk.held, time: at.date, isHeld: true)
-        case .kept(let pending):
-            ownerBubble(text: pending.text, time: pending.createdAt, isFailed: pending.isFinallyRefused, kept: pending)
-        }
-    }
-
-    private func ownerBubble(text: String, time: Date, isFailed: Bool, kept: PendingMessage?) -> some View {
-        VStack(alignment: .trailing, spacing: 4) {
-            Text(text).font(.body).multilineTextAlignment(.leading).wrapping()
-                .padding(10)
-                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(isFailed ? Theme.danger : Color.clear, lineWidth: 1))
-            if let line { Text(line).font(.caption).foregroundStyle(isFailed ? Theme.danger : .secondary).multilineTextAlignment(.trailing).wrapping() }
-            Text(JaFormat.dateTime(time)).font(.caption2).foregroundStyle(.secondary)
-            if let kept { keptButtons(kept) }
-        }
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.leading, 40)
-        .accessibilityElement(children: .contain)
-    }
-
-    private func agentBubble(text: String, time: Date, isHeld: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            // Plain text: a reply is never read as HTML, no link in it is fetched or opened, and what hides or reorders text is already `?`.
-            Text(verbatim: text).font(.body).foregroundStyle(isHeld ? .secondary : .primary).multilineTextAlignment(.leading).wrapping()
-                .padding(10)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.hairline))
-            Text(JaFormat.dateTime(time)).font(.caption2).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.trailing, 40)
-    }
-
-    @ViewBuilder
-    private func keptButtons(_ pending: PendingMessage) -> some View {
-        if pending.canSendAgain || pending.canDiscard {
-            HStack(spacing: 8) {
-                if pending.canSendAgain { Button(Ja.Outbox.sendAgain) { onSendAgain?(pending.id) } }
-                if pending.canDiscard { Button(Ja.Outbox.discard, role: .destructive) { onDiscard?(pending.id) } }
-            }
-            .buttonStyle(.bordered)
-            .font(.subheadline)
-            .disabled(isBusy)
-            if pending.canDiscard {
-                Text(Ja.Talk.Kept.discardExplain).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).wrapping()
-            }
-        }
+        if store.isBeingRead { Text(Ja.Talk.reading).font(.footnote).foregroundStyle(.secondary).wrapping().padding(.top, Theme.spacing) }
+        if store.isStale { Text(Ja.Talk.readFailed).font(.footnote).foregroundStyle(.secondary).wrapping().notice(Color.secondary).padding(.top, Theme.spacing) }
     }
 }
 #endif

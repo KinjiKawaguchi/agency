@@ -4,14 +4,17 @@ import AgencyModel
 import AgencyProtocol
 import SwiftUI
 
-/// The platform's speech recognizer and what the owner chose about voice, which the app gives the composer. Voice only writes the draft.
+/// The platform's speech recognizer and what the owner chose about voice (the voice row of the settings changes it), which the app gives the composer, and what the microphone does when voice is off or has no
+/// agreement yet: it shows the voice row of the settings. Voice only writes the draft.
 public struct VoiceKit: Sendable {
     public let input: any SpeechInput
-    public let preferences: any SpeechPreferences
+    public let settings: VoiceSettingsStore
+    public let openSettings: @MainActor @Sendable () -> Void
 
-    public init(input: any SpeechInput, preferences: any SpeechPreferences) {
+    public init(input: any SpeechInput, settings: VoiceSettingsStore, openSettings: @escaping @MainActor @Sendable () -> Void) {
         self.input = input
-        self.preferences = preferences
+        self.settings = settings
+        self.openSettings = openSettings
     }
 }
 
@@ -26,15 +29,18 @@ public struct TalkKit {
     public let conversation: @MainActor (TalkableAgent) -> ConversationStore
     /// What the composer needs to take words by voice; `nil` offers no voice button.
     public let voice: VoiceKit?
+    /// Shows the unit of an agent's team on the org screen, the link 組織で見る of a conversation; `nil` offers no link.
+    public let seeInOrg: (@MainActor (UnitRoute) -> Void)?
 
     public init(
-        store: TalkStore, outbox: MessageOutbox, deviceCustody: DeviceKeyCustody?, voice: VoiceKit? = nil,
+        store: TalkStore, outbox: MessageOutbox, deviceCustody: DeviceKeyCustody?, voice: VoiceKit? = nil, seeInOrg: (@MainActor (UnitRoute) -> Void)? = nil,
         conversation: @escaping @MainActor (TalkableAgent) -> ConversationStore
     ) {
         self.store = store
         self.outbox = outbox
         self.deviceCustody = deviceCustody?.word
         self.voice = voice
+        self.seeInOrg = seeInOrg
         self.conversation = conversation
     }
 

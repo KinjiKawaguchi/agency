@@ -1,3 +1,5 @@
+import { namesOf } from './list'
+
 // The 状態 tab of a unit's page: what is happening in its teams. Its Japanese follows the owner's mock v24 and docs/glossary.md.
 export const unitState = {
   title: 'Happening now',
@@ -11,7 +13,7 @@ export const unitState = {
   flow: {
     title: 'What happened',
     empty: 'Nothing has happened in this unit yet.',
-    unread: (teams: readonly string[]) => `What happened in ${teams.join(', ')} cannot be read yet.`,
+    unread: (teams: readonly string[]) => `What happened in ${namesOf(teams)} cannot be read yet.`,
     from: (from: string, to: string) => `${from} → ${to}`,
     messageTo: 'a message',
     added: (ref: string) => `${ref} was added`,
@@ -22,3 +24,10 @@ export const unitState = {
   },
   status: { backlog: 'Backlog', next: 'Next', inProgress: 'In progress', release: 'Waiting for release', done: 'Done' },
 } as const
+
+// This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
+declare module '../words' {
+  interface EnglishWords {
+    unitState: typeof unitState
+  }
+}

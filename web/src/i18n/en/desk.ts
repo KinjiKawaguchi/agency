@@ -1,18 +1,10 @@
 // The decision desk.
 import type { Around } from './around'
 import { inbox } from './inbox'
+import { rootChanges } from './rootChanges'
 
 export const desk = {
-  rootChanges: {
-    label: 'Changes waiting for the root key',
-    title: (count: number) => (count === 1 ? '1 change waits for the root key’s signature.' : `${count} changes wait for the root key’s signature.`),
-    item: (what: string, org: string, when: string) => `${what} (${org}, asked ${when})`,
-    unknownChange: 'A change this page cannot describe',
-    addMember: (label: string, member: string) => `Add member ${label} (${member})`,
-    addDevice: (label: string, member: string) => `Add device ${label} for ${member}`,
-    removeDevice: (device: string, member: string) => `Remove device ${device} of ${member}`,
-    command: ['Sign them together on the root key’s node: run ', ' there.'] satisfies Around,
-  },
+  rootChanges,
   recovery: {
     label: 'Recovery of an org',
     started: (org: string) => `A recovery of ${org} was started.`,
@@ -47,7 +39,6 @@ export const desk = {
     sendAgainFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',
     discardFor: (title: string) => `Discard: ${title}`,
-    discardNote: 'Discarding gives the request back to the pile with what you wrote.',
     discardMessageNote: 'Discarding gives the message back to its conversation to write again.',
     more: (count: number) => `+${count} more`,
     // What the team's node said when it refused a priority, in words of this page.
@@ -55,6 +46,11 @@ export const desk = {
       harness: 'The team’s harness cannot take priorities yet.',
       owner: 'Only the owner of the team sets a priority.',
       newer: 'A newer decision for this task was already applied.',
+    },
+    // The words of the node's refusal of a new ticket.
+    ticketRefusals: {
+      harness: 'This team’s board does not take tasks from here.',
+      owner: 'Only this team’s owner can make a task here.',
     },
   },
   recent: {
@@ -66,6 +62,9 @@ export const desk = {
     priorityNames: { highest: 'Highest', high: 'High', medium: 'Medium', low: 'Low', deferred: 'Deferred' },
     prioritySet: (task: string, priority: string) => `Set the priority of ${task} to ${priority}.`,
     priorityCleared: (task: string) => `Cleared the priority of ${task}.`,
+    // A decision that makes a task: it answers no request, so the log says what was asked for.
+    newTicket: 'A new task.',
+    newTicketWith: (priority: string) => `A new task, priority ${priority}.`,
     unavailable: (reason: string) => `Recent decisions could not be loaded: ${reason}`,
   },
   paper: {
@@ -81,3 +80,10 @@ export const desk = {
     refused: (reason: string) => `The team’s node refused the decision: ${reason}`,
   },
 } as const
+
+// This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
+declare module '../words' {
+  interface EnglishWords {
+    desk: typeof desk
+  }
+}

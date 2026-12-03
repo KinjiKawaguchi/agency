@@ -1,3 +1,4 @@
+import AgencyUI
 import SwiftUI
 
 struct RootView: View {
@@ -16,6 +17,7 @@ struct RootView: View {
         #if os(iOS)
         .task { await LegacyWebData.removeOnce() }
         #endif
+        .roundControls()
         .pushPrompt(push)
     }
 }

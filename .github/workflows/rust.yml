@@ -1,0 +1,43 @@
+name: rust
+
+# Rust: formatting, the tests of the workspace (a failing test is run once more), clippy and the generated TypeScript bindings.
+# Called by ci.yml (a check of it reports as `<job of ci.yml> / <job here>`), and run by hand from the Actions tab.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The key stays `rust`, the name this job had in ci.yml: the cache main saved under it is still the one restored, and the mutation shards
+      # (mutation-rust.yml) restore the same key.
+      - uses: ./.github/actions/setup-rust
+        with:
+          components: clippy, rustfmt
+          shared-key: rust
+      - run: cargo fmt --all -- --check
+      # A test that fails is run once more. One that then passes is a flake: the run stays green and the
+      # summary below names it, so it is seen and not left to come back.
+      - name: Run the tests
+        env:
+          FLAKY_REPORT: ${{ runner.temp }}/flaky-rust.txt
+        run: scripts/ci/cargo-test-retry.sh --workspace --locked
+      - name: Show the tests that passed only on a retry
+        if: always()
+        uses: ./.github/actions/flaky-summary
+        with:
+          name: rust
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Check that generated TypeScript bindings match the Rust types
+        run: scripts/check-bindings.sh
+      - name: Check that the tests left the tree as it was
+        run: |
+          set -o pipefail
+          /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash

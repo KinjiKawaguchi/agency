@@ -33,6 +33,11 @@ pub struct OidcConfig {
     /// The claim that holds the signed-in email (default `email`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email_claim: Option<String>,
+    /// Where a person signs out: the gateway's sign-out, which ends the session it holds, and which may go on to the
+    /// provider's. An `https` address or a path of the node's host name, either with a query. Left out, the node says
+    /// no sign-out: the provider's own would leave the gateway's session, and the person signed in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sign_out_url: Option<String>,
 }
 
 impl OidcConfig {
@@ -50,6 +55,7 @@ impl OidcConfig {
             keys_url: None,
             token_header: None,
             email_claim: None,
+            sign_out_url: None,
         }
     }
 
@@ -73,6 +79,14 @@ impl OidcConfig {
     pub fn with_email_claim(self, claim: impl Into<String>) -> Self {
         Self {
             email_claim: Some(claim.into()),
+            ..self
+        }
+    }
+
+    /// The same setting, sending a person who signs out to `place`.
+    pub fn with_sign_out_url(self, place: impl Into<String>) -> Self {
+        Self {
+            sign_out_url: Some(place.into()),
             ..self
         }
     }
@@ -134,6 +148,16 @@ impl OidcConfig {
                 "is empty or holds a space or a control character",
             );
         }
+        if self
+            .sign_out_url
+            .as_deref()
+            .is_some_and(|place| !is_sign_out_place(place))
+        {
+            return field(
+                "signOutUrl",
+                "is not https://<host>[:<port>][/<path>] or a path that starts with one /, with an optional query",
+            );
+        }
         Ok(())
     }
 
@@ -177,6 +201,25 @@ pub fn is_https_url(url: &str) -> bool {
         .bytes()
         .all(|b| b.is_ascii_graphic() && !matches!(b, b'?' | b'#' | b'\\'));
     is_host(host) && is_port && is_path
+}
+
+/// Where a browser may be sent to sign out: an `https` address as `is_https_url` takes it, or a path of the node's own
+/// host that starts with a single `/` (so `//host`, which leaves the host, is refused), either with a query and never
+/// with a fragment, a backslash, a space or a control character. Nothing else is taken, so no `javascript:` or other
+/// scheme reaches a link the web client draws.
+pub fn is_sign_out_place(place: &str) -> bool {
+    let (base, query) = place.split_once('?').unwrap_or((place, ""));
+    let is_query = query
+        .bytes()
+        .all(|b| b.is_ascii_graphic() && !matches!(b, b'#' | b'\\'));
+    let is_path = base.starts_with('/')
+        && !base.starts_with("//")
+        && base
+            .bytes()
+            .all(|b| b.is_ascii_graphic() && !matches!(b, b'#' | b'\\'));
+    place.chars().count() <= agency_proto::about::MAX_SIGN_OUT
+        && is_query
+        && (is_https_url(base) || is_path)
 }
 
 fn is_token_text(text: &str) -> bool {
@@ -261,6 +304,52 @@ mod tests {
         assert!(named(valid().with_keys_url("http://keys")).starts_with("oidc.keysUrl"));
         assert!(named(valid().with_token_header("x auth")).starts_with("oidc.tokenHeader"));
         assert!(named(valid().with_email_claim("")).starts_with("oidc.emailClaim"));
+    }
+
+    #[test]
+    fn a_sign_out_is_an_https_address_or_a_path_of_this_host_with_an_optional_query() {
+        for good in [
+            "/oauth2/sign_out",
+            "/oauth2/sign_out?rd=https%3A%2F%2Flogin.example.com%2Flogout",
+            "https://agency.example.com/oauth2/sign_out",
+            "https://login.example.com/logout?client_id=app&post_logout_redirect_uri=https%3A%2F%2Fagency.example.com",
+            "/",
+        ] {
+            assert!(is_sign_out_place(good), "{good}");
+            assert_eq!(valid().with_sign_out_url(good).check(), Ok(()), "{good}");
+        }
+        for bad in [
+            "javascript:alert(1)",
+            "JavaScript:alert(1)",
+            "data:text/html,x",
+            "//evil.example.com/sign_out",
+            "///evil.example.com",
+            "/\\evil.example.com",
+            "http://login.example.com/logout",
+            "https://user@login.example.com/logout",
+            "https://login.example.com/logout#frag",
+            "/sign_out#frag",
+            "/sign_out?rd=a b",
+            "/sign_out?rd=x#frag",
+            "/sign_out?rd=\\evil",
+            "/sign out",
+            "oauth2/sign_out",
+            "",
+            "/a\u{7f}",
+            "https://",
+        ] {
+            assert!(!is_sign_out_place(bad), "{bad}");
+            assert!(
+                valid()
+                    .with_sign_out_url(bad)
+                    .check()
+                    .unwrap_err()
+                    .starts_with("oidc.signOutUrl"),
+                "{bad}"
+            );
+        }
+        let long = format!("/s?{}", "a".repeat(agency_proto::about::MAX_SIGN_OUT));
+        assert!(!is_sign_out_place(&long), "longer than an About may say");
     }
 
     #[test]

@@ -36,8 +36,8 @@ struct IconGuardTests {
     }
 
     static let required: [(code: String, why: String)] = [
-        (".accessibilityLabel(Ja.Icon.word(name))", "an icon-only button says its word to VoiceOver"),
-        (".help(Ja.Icon.word(name))", "and shows it to the pointer"),
+        (".accessibilityLabel(word ?? Ja.Icon.word(name))", "an icon-only button says its word to VoiceOver, or the one it is given when it does one of two things"),
+        (".help(word ?? Ja.Icon.word(name))", "and shows it to the pointer"),
         (".frame(width: 44, height: 44)", "the touch target is 44 points"),
         (".accessibilityLabel(Ja.Icon.word(state))", "a state mark says its word: never colour alone"),
         ("private var tint: Color { state == .working ? .green : .secondary }", "working is green, the other two are plain"),

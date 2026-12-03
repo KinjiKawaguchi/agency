@@ -1,3 +1,4 @@
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { ApiError } from '../api/client'
 import { useApi } from '../api/context'
@@ -19,7 +20,7 @@ export type TicketsAccess = AccessSummary & { byOrg: ReadonlyMap<string, OrgTick
  * The node's answer to anyone who is not the owner, or has no such org: nothing to show, and nothing to say. The history's access says the same;
  * it is not imported from there, since importing the history's module here makes the bundler split the script every page loads in two.
  */
-const isNotTheOwner = (error: unknown): boolean => error instanceof ApiError && (error.status === 403 || error.status === 404)
+export const isNotTheOwner = (error: unknown): boolean => error instanceof ApiError && (error.status === 403 || error.status === 404)
 
 export function useTicketsAccess(): TicketsAccess {
   const api = useApi()
