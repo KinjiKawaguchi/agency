@@ -1,0 +1,168 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { createApiClient } from '../../api/client'
+import { renderApp } from '../../test/render'
+import { createTestNode } from '../../test/testDevice'
+
+const pathOf = (request: Request): string => new URL(request.url, 'http://mock.local').pathname
+const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+/** Dana: a person of the app unit, whose team's view names her `owner` and says what she is doing, as the home node would put it in the answer (`personParties`). */
+const DANA = { id: 'dana', label: 'Dana', kind: 'person', unit: 'app', heads: [], team: 'app' }
+
+interface Options {
+  /** The node answers the app team's view with this status. */
+  viewFails?: number
+  /** The app team's view names Dana (`personParties`). */
+  names?: boolean
+  /** The state the app team's view gives its `owner`. */
+  state?: 'working' | 'idle' | 'unknown'
+  /** A unit of no team of its own under the app unit, which Dana sits in. */
+  danaInDocs?: boolean
+}
+
+function open(path: string, locale: 'en' | 'ja', { viewFails, names = true, state = 'working', danaInDocs = false }: Options = {}) {
+  const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
+  const client = createApiClient(async (request) => {
+    const path = pathOf(request)
+    if (path === '/api/orgs/acme/teams/app/view' && viewFails !== undefined) return json({ error: 'The runtime of the team is restarting.' }, viewFails)
+    const answer = await node.handle(request)
+    if (path === '/api/orgs/acme/chart') {
+      const chart = (await answer.json()) as { members: object[]; units: object[] }
+      const docs = { id: 'app-docs', label: 'App docs', parent: 'app', holds: { people: 1, agents: 0 }, waiting: 0 }
+      return json({ ...chart, ...(danaInDocs ? { units: [...chart.units, docs] } : {}), members: [...chart.members, danaInDocs ? { ...DANA, unit: 'app-docs' } : DANA] })
+    }
+    if (path === '/api/orgs/acme/teams/app/view') {
+      const snapshot = (await answer.json()) as { view: { people: Array<{ id: string }> } }
+      const people = snapshot.view.people.map((person) => (person.id === 'owner' ? { ...person, state, since: '2026-11-24T11:40:00Z', status: 'Reviewing the plan' } : person))
+      return json({ ...snapshot, view: { ...snapshot.view, people }, agentParties: [{ name: 'lead', id: 'app-lead' }], ...(names ? { personParties: [{ name: 'owner', id: 'dana' }] } : {}) })
+    }
+    return answer
+  })
+  return renderApp({ path, locale, node, client, enrolled: true, retryDelays: [0] })
+}
+
+describe('the state of a person on their page', () => {
+  it('is the state the team gives the participant the node says is the person, with since and the runtime’s line, in English', async () => {
+    open('/org/acme/app?person=dana', 'en')
+    await screen.findByRole('heading', { level: 2, name: /Dana/ })
+    const head = document.querySelector('.person-head') as HTMLElement
+    await waitFor(() => expect(head.textContent).toMatch(/Person · Working/))
+    expect(within(head).getByText('Reviewing the plan')).toBeInTheDocument()
+  })
+
+  it('is told in Japanese with the owner’s words', async () => {
+    open('/org/acme/app?person=dana', 'ja')
+    await screen.findByRole('heading', { level: 2, name: /Dana/ })
+    const head = document.querySelector('.person-head') as HTMLElement
+    await waitFor(() => expect(head.textContent).toMatch(/人 · 作業中/))
+    expect(within(head).getByText('Reviewing the plan')).toBeInTheDocument()
+  })
+
+  it('is not drawn for a person the node does not name, and the page says a member’s state is shown only when the team’s runtime gives it', async () => {
+    open('/org/acme/app?person=dana', 'en', { names: false })
+    expect(await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
+    expect(document.querySelector('.person-head')?.textContent).not.toMatch(/Working|Idle|Not running/)
+    expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
+  })
+
+  it('is not drawn when the team does not know it: unknown is never idle', async () => {
+    open('/org/acme/app?person=dana', 'en', { state: 'unknown' })
+    await screen.findByText('Reviewing the plan')
+    expect(document.querySelector('.person-head')?.textContent).not.toMatch(/Working|Idle|Not running/)
+  })
+
+  it('says in Japanese that a member’s state is shown only when the runtime gives it', async () => {
+    open('/org/acme/product?person=alice', 'ja')
+    expect(await screen.findByText('メンバーの状態は、チームのランタイムが返すときだけ出ます。')).toBeInTheDocument()
+  })
+
+  it.each([[503], [404]])('says the team could not be read, in our words, when its view fails with %i: not that the team does not report it', async (viewFails) => {
+    open('/org/acme/app?person=dana', 'en', { viewFails })
+    expect(await screen.findByText('The team could not be read, so the state is not known.')).toBeInTheDocument()
+    expect(screen.queryByText('A member’s state is shown only when the team’s runtime gives it.')).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('The runtime of the team is restarting.')
+  })
+
+  it('says it in Japanese for an agent whose team could not be read, and not that the team does not report its state', async () => {
+    open('/org/acme/app?person=app-lead', 'ja', { viewFails: 503 })
+    expect(await screen.findByText('チームを読めませんでした。状態は分かりません。')).toBeInTheDocument()
+    expect(screen.queryByText('チームは、状態を知らせていません。')).not.toBeInTheDocument()
+  })
+
+  it('draws a bar in the head while the team is read, and none of the sentences', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
+    const client = createApiClient(async (request) => {
+      const path = pathOf(request)
+      if (/\/teams\/[^/]+\/view$/.test(path)) return new Promise<Response>(() => undefined)
+      const answer = await node.handle(request)
+      if (path !== '/api/orgs/acme/chart') return answer
+      const chart = (await answer.json()) as { members: object[] }
+      return json({ ...chart, members: [...chart.members, DANA] })
+    })
+    renderApp({ path: '/org/acme/app?person=dana', node, client, enrolled: true })
+    await screen.findByRole('heading', { level: 2, name: /Dana/ })
+    await waitFor(() => expect(document.querySelector('.person-head .skeleton')).not.toBeNull())
+    expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument()
+    expect(screen.queryByText('A member’s state is shown only when the team’s runtime gives it.')).not.toBeInTheDocument()
+  })
+})
+
+describe('the recent activity and the tasks held of a person', () => {
+  it('are drawn for a person the node names, as for an agent, with the live mark', async () => {
+    open('/org/acme/app?person=dana', 'en')
+    expect(await screen.findByText('Recent activity')).toBeInTheDocument()
+    expect(document.querySelector('.person-now .us-live')).not.toBeNull()
+    expect(await screen.findByRole('region', { name: 'Tasks they hold' })).toBeInTheDocument()
+  })
+
+  it('are those of the team above a person who sits in a unit of no team of its own', async () => {
+    open('/org/acme/app-docs?person=dana', 'en', { danaInDocs: true })
+    expect(await screen.findByText('Recent activity')).toBeInTheDocument()
+    expect(screen.queryByText('No team under their unit reports activity.')).not.toBeInTheDocument()
+  })
+
+  it('are not drawn for a person in no team', async () => {
+    open('/org/acme/product?person=alice', 'en')
+    await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')
+    expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
+    expect(document.querySelector('.person-now .us-live')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Tasks they hold' })).not.toBeInTheDocument()
+  })
+})
+
+describe('the permissions on a page', () => {
+  const items = async (): Promise<string[]> => {
+    const section = await screen.findByRole('region', { name: /^(Permissions|権限)$/ })
+    return within(section).getAllByRole('listitem').map((item) => item.textContent ?? '')
+  }
+
+  it('are, for an agent, what it decides, signs and reads, in English', async () => {
+    open('/org/acme/app?person=app-lead', 'en')
+    expect(await items()).toEqual(['Decides: None', 'Signs: None (it holds no key)', 'Reads: Its own team'])
+  })
+
+  it('are, for an agent, in the owner’s Japanese words', async () => {
+    open('/org/acme/app?person=app-lead', 'ja')
+    expect(await items()).toEqual(['決める: なし', '署名: なし（鍵を持たない）', '読める: 自分のチーム'])
+  })
+
+  it('are, for a person, only what they decide, until the node says their role', async () => {
+    open('/org/acme/app?person=dana', 'en')
+    expect(await items()).toEqual(['Decides: Requests addressed to them'])
+    expect(screen.queryByText(/^Role/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Reads/)).not.toBeInTheDocument()
+  })
+
+  it('include the org changes of the root key on the viewer’s own page, on the node that holds the root, in both languages', async () => {
+    const { unmount } = open('/org/acme/studio?person=bob', 'en')
+    expect(await items()).toEqual(['Decides: Requests addressed to them', 'Org changes: The root key (this node)'])
+    unmount()
+    open('/org/acme/studio?person=bob', 'ja')
+    expect(await items()).toEqual(['決める: 自分宛てのリクエスト', '組織の変更: 組織の鍵（このノード）'])
+  })
+
+  it('leave the org changes out of another person’s page on the same node', async () => {
+    open('/org/acme/product?person=alice', 'en')
+    expect(await items()).toEqual(['Decides: Requests addressed to them'])
+  })
+})

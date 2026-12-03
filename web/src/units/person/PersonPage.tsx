@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { lazy, Suspense, useMemo } from 'react'
 import type { OrgChart } from '../../api/clientApi'
 import type { TaggedEvent } from '../../live/stream'
+import type { Messages } from '../../i18n/en'
 import { useI18n } from '../../i18n'
 import { useActivityStream } from '../../live/useActivityStream'
 import { Face } from '../../people/Face'
@@ -9,7 +10,9 @@ import { TalkToOrgAgent } from '../../talk/TalkTo'
 import { teamsUnder } from '../subtree'
 import { useTeamStates } from '../../api/queries'
 import { useAgentStates, type AgentReading } from '../useAgentStates'
-import { namesOfAgent } from './agentNames'
+import { usePersonStates } from '../usePersonStates'
+import { memberTeamOf, namesOfAgent, namesOfPerson, type MemberTeam } from './agentNames'
+import { permissionItems, type PermissionItem } from './permissions'
 import { Line } from '../tabs/state/FlowFeed'
 import { useTasksAccess } from '../tabs/tasks/useTasksAccess'
 import { WaitingOnYou } from './WaitingOnYou'
@@ -78,11 +81,16 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
   const text = t.unitPerson
   const isAgent = member.kind === 'agent'
   const access = useTasksAccess({ org })
-  const { readings, isLoading } = useAgentStates(org)
+  const agents = useAgentStates(org)
+  const persons = usePersonStates(org)
+  const { readings, isLoading } = isAgent ? agents : persons
   const reading = readings.get(member.id)
   const { orgs } = useTeamStates()
-  const names = namesOfAgent(orgs.find(({ org: ref }) => ref.id === org), member.id)
-  const isStateAwaited = reading === undefined && isLoading
+  const states = orgs.find(({ org: ref }) => ref.id === org)
+  const names = isAgent ? namesOfAgent(states, member.id) : namesOfPerson(states, member.id)
+  const team = memberTeamOf(states, member.team)
+  // A person in no team has no state to wait for: the node gives none for them.
+  const isStateAwaited = reading === undefined && isLoading && (isAgent || member.team !== undefined)
   return (
     <>
       <header className="person-head">
@@ -96,47 +104,73 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
             {isAgent ? text.kinds.agent : text.kinds.person}
             {reading === undefined || reading.state === 'unknown' ? null : ` · ${t.talk.states[reading.state]}${reading.since === undefined ? '' : ` ${t.unitState.agents.since(fmt.clock(reading.since))}`}`}
           </p>
-          {isStateAwaited && isAgent ? <Skeleton kind="short" /> : null}
+          {isStateAwaited ? <Skeleton kind="short" /> : null}
           {reading === undefined || reading.note === '' ? null : <p className="muted">{reading.note}</p>}
         </div>
       </header>
-      {isAgent ? <AgentNow chart={chart} member={member} reading={reading} isStateAwaited={isStateAwaited} /> : <PersonNow org={org} isViewer={chart.viewer === member.id} />}
-      {isAgent && access !== 'none' ? (
+      <MemberNow org={org} chart={chart} member={member} reading={reading} team={team} isStateAwaited={isStateAwaited} />
+      {(isAgent || member.team !== undefined) && access !== 'none' ? (
         <Suspense fallback={<HeldLoading />}>
           <HeldTasks org={org} chart={chart} identity={names} isAccessAwaited={access === 'loading'} />
         </Suspense>
       ) : null}
+      <Permissions org={org} chart={chart} member={member} />
       <Places org={org} chart={chart} member={member} />
     </>
   )
 }
 
-function PersonNow({ org, isViewer }: { org: string; isViewer: boolean }) {
+interface NowProps {
+  org: string
+  chart: OrgChart
+  member: Member
+  reading: AgentReading | undefined
+  team: MemberTeam
+  isStateAwaited: boolean
+}
+
+/**
+ * What a member is doing now: for the viewer's own page, the requests that wait for their answer; and, for an agent and for a person the node names in a team, the events
+ * their team reports under their name. What could not be read is said as that, and a state nobody gives is said as unknown, never as nothing having happened.
+ */
+function MemberNow({ org, chart, member, reading, team, isStateAwaited }: NowProps) {
   const { t } = useI18n()
+  const text = t.unitPerson
+  const isAgent = member.kind === 'agent'
+  const isViewer = !isAgent && chart.viewer === member.id
+  const hasEvents = isAgent || reading !== undefined
   // The viewer's own page talks to them about what waits for them, so it does not carry the third-person heading of the others'.
-  const title = isViewer ? t.unitPerson.now.waiting.title : t.unitPerson.now.title
+  const title = isViewer ? text.now.waiting.title : text.now.title
   return (
     <section className="person-now" aria-label={title}>
       <div className="us-head">
         <h3>{title}</h3>
+        {hasEvents ? (
+          <span className="us-live">
+            <i aria-hidden="true" />
+            {text.now.live}
+          </span>
+        ) : null}
       </div>
-      {isViewer ? <WaitingOnYou org={org} /> : <p className="muted">{t.unitPerson.now.human}</p>}
+      {isViewer ? <WaitingOnYou org={org} /> : null}
+      {reading === undefined && !isStateAwaited ? <p className="muted">{unknownState(text, team, isAgent, isViewer)}</p> : null}
+      {hasEvents ? <RecentActivity chart={chart} member={member} reading={reading} /> : null}
     </section>
   )
 }
 
-interface AgentNowProps {
-  chart: OrgChart
-  member: Member
-  reading: AgentReading | undefined
-  isStateAwaited: boolean
+/** Why a member has no state: their team could not be read, or it does not say (an agent no participant names; a person the node does not name). Nothing for the viewer's own page, which says what waits for them. */
+function unknownState(text: Messages['unitPerson'], team: MemberTeam, isAgent: boolean, isViewer: boolean): string | null {
+  if (team === 'failed') return text.now.teamFailed
+  if (isViewer) return null
+  return isAgent ? text.now.unreadable : text.now.human
 }
 
-/** What an agent is doing now: the events its teams report under its name there, with what could not be read said as that, never as nothing having happened. */
-function AgentNow({ chart, member, reading, isStateAwaited }: AgentNowProps) {
+/** The events their teams report under the member's name, newest first. */
+function RecentActivity({ chart, member, reading }: { chart: OrgChart; member: Member; reading: AgentReading | undefined }) {
   const { t } = useI18n()
   const text = t.unitPerson
-  const sitsIn = member.unit
+  const sitsIn = member.kind === 'agent' ? member.unit : member.team
   const teams = useMemo(() => (sitsIn === undefined ? [] : teamsUnder(chart, sitsIn)), [chart, sitsIn])
   const stream = useActivityStream(teams, RECENT_WINDOW_MS)
   const labels = useMemo(() => new Map(teams.map((team) => [`${team.org}/${team.team}`, team.label])), [teams])
@@ -144,19 +178,34 @@ function AgentNow({ chart, member, reading, isStateAwaited }: AgentNowProps) {
   const recent = recentOf(stream.events, nameIn, new Set(), Date.now())
   const unread = [...new Set([...stream.failing, ...stream.unreported, ...stream.neverRead])].map((key) => labels.get(key) ?? key)
   return (
-    <section className="person-now" aria-label={text.now.title}>
-      <div className="us-head">
-        <h3>{text.now.title}</h3>
-        <span className="us-live">
-          <i aria-hidden="true" />
-          {text.now.live}
-        </span>
-      </div>
-      {reading === undefined && !isStateAwaited ? <p className="muted">{text.now.unreadable}</p> : null}
-      <div className="us-col">
-        <div className="us-h">{text.recent.title}</div>
-        <Recent recent={recent} labels={labels} unread={unread} isReading={stream.pending.length > 0} hasTeams={teams.length > 0} />
-      </div>
+    <div className="us-col">
+      <div className="us-h">{text.recent.title}</div>
+      <Recent recent={recent} labels={labels} unread={unread} isReading={stream.pending.length > 0} hasTeams={teams.length > 0} />
+    </div>
+  )
+}
+
+/** The permissions of a member as short items: what they decide, sign and read. A person's role and what they read wait for the node to say their role. */
+function Permissions({ org, chart, member }: { org: string; chart: OrgChart; member: Member }) {
+  const { t } = useI18n()
+  const text = t.unitPerson.permissions
+  const { orgs } = useTeamStates()
+  const isRootNode = orgs.find(({ org: ref }) => ref.id === org)?.org.isRoot === true
+  const items = permissionItems({ kind: member.kind, isViewer: chart.viewer === member.id, isRootNode })
+  const value: Record<PermissionItem, string> = {
+    decides: member.kind === 'agent' ? text.none : text.addressedToThem,
+    signs: text.holdsNoKey,
+    reads: text.ownTeam,
+    orgChanges: text.rootKeyHere,
+  }
+  return (
+    <section className="person-permissions" aria-label={text.title}>
+      <div className="us-h">{text.title}</div>
+      <ul>
+        {items.map((item) => (
+          <li key={item}>{text.line(text[item], value[item])}</li>
+        ))}
+      </ul>
     </section>
   )
 }

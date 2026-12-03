@@ -64,7 +64,7 @@ describe('the page of a person or an agent', () => {
     open('/org/acme/dev?person=dev-lead')
     expect(await screen.findByText('The team does not report its state.')).toBeInTheDocument()
     open('/org/acme/product?person=alice')
-    expect(await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
+    expect(await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
   })
 
   describe('the tasks an agent holds', () => {
@@ -259,7 +259,7 @@ describe('the page of a person or an agent', () => {
 
   it('has no recent activity and no live mark for a person, who has no events by a runtime name', async () => {
     open('/org/acme/product?person=alice')
-    await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')
+    await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
     expect(within(document.querySelector('.person-page') as HTMLElement).queryByText('Live')).not.toBeInTheDocument()
   })
