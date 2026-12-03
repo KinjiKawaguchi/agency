@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider, useQueries, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, QueryClient, QueryClientProvider, useQueries, useQuery } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { useReading, useReadings } from './useReading'
+import { PLACEHOLDER_PART, useReading, useReadings } from './useReading'
 
 const wrapper = (client: QueryClient) =>
   function Wrapper({ children }: { children: ReactNode }) {
@@ -30,6 +30,22 @@ describe('useReading', () => {
     const before = result.current
     rerender()
     expect(result.current).toBe(before)
+  })
+})
+
+describe('useReading with the last answer kept while the next is asked', () => {
+  it('is partial with the last answer until the new one comes, then complete: a count of the last one is not a count', async () => {
+    let answerNew: (value: string[]) => void = () => undefined
+    const { result, rerender } = renderHook(
+      ({ period }: { period: number }) =>
+        useReading(useQuery({ queryKey: ['period', period], queryFn: () => (period === 1 ? Promise.resolve(['one']) : new Promise<string[]>((resolve) => (answerNew = resolve))), placeholderData: keepPreviousData })),
+      { wrapper: wrapper(quiet()), initialProps: { period: 1 } },
+    )
+    await waitFor(() => expect(result.current).toStrictEqual({ status: 'complete', value: ['one'] }))
+    rerender({ period: 2 })
+    expect(result.current).toStrictEqual({ status: 'partial', readSoFar: ['one'], missing: [{ part: PLACEHOLDER_PART, state: 'loading' }] })
+    answerNew(['two'])
+    await waitFor(() => expect(result.current).toStrictEqual({ status: 'complete', value: ['two'] }))
   })
 })
 

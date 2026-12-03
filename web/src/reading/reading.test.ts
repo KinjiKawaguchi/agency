@@ -1,5 +1,5 @@
 import { complete, countOf, loading, mapReading, partial, readingOfParts, unreadable, type Reading } from './reading'
-import { readingOfQuery } from './useReading'
+import { PLACEHOLDER_PART, readingOfQuery } from './useReading'
 
 const names = ['loading', 'partial', 'unreadable', 'complete'] as const
 const all: Record<(typeof names)[number], Reading<readonly string[]>> = {
@@ -8,6 +8,16 @@ const all: Record<(typeof names)[number], Reading<readonly string[]>> = {
   unreadable: unreadable([{ why: 'The node is down.' }]),
   complete: complete(['a', 'b']),
 }
+
+describe('a reading', () => {
+  it('has the shape its cases name, and a complete one carries refreshFailed only when a later read failed', () => {
+    expect(complete(1)).toStrictEqual({ status: 'complete', value: 1 })
+    expect(complete(1, 'later read failed')).toStrictEqual({ status: 'complete', value: 1, refreshFailed: 'later read failed' })
+    expect(partial(1, [{ part: 'b', state: 'loading' }])).toStrictEqual({ status: 'partial', readSoFar: 1, missing: [{ part: 'b', state: 'loading' }] })
+    expect(unreadable([{ why: 'down' }])).toStrictEqual({ status: 'unreadable', failures: [{ why: 'down' }] })
+    expect(loading()).toStrictEqual({ status: 'loading' })
+  })
+})
 
 describe('a count', () => {
   it('is a number only from a complete reading, and undefined from every other, so that no screen can draw 0 for what it has not read', () => {
@@ -52,6 +62,10 @@ describe('the reading of a read in parts', () => {
     )
   })
 
+  it('names a part that failed without a reason as missing, with no reason made up', () => {
+    expect(readingOfParts([read, { part: 'docs', reading: unreadable<readonly string[]>([]) }])).toStrictEqual(partial([{ part: 'app', value: ['x'] }], [{ part: 'docs', state: 'unreadable' }]))
+  })
+
   it('counts a part that is itself partial as read so far and as missing', () => {
     expect(readingOfParts([{ part: 'app', reading: all.partial }])).toEqual(partial([{ part: 'app', value: ['a'] }], [{ part: 'app', state: 'partial' }]))
   })
@@ -75,28 +89,28 @@ describe('the reading of a TanStack result', () => {
   const error = new Error('The node is down.')
 
   it('is loading while there is no answer and no failure', () => {
-    expect(readingOfQuery({ data: undefined, error: null, status: 'pending' })).toEqual(loading())
+    expect(readingOfQuery({ data: undefined, error: null, isPlaceholderData: false })).toStrictEqual(loading())
   })
 
   it('is the answer, complete', () => {
-    expect(readingOfQuery({ data: ['a'], error: null, status: 'success' })).toEqual(complete(['a']))
+    expect(readingOfQuery({ data: ['a'], error: null, isPlaceholderData: false })).toStrictEqual(complete(['a']))
   })
 
   it('is complete, empty, for an answer that is empty: 0 means 0 once the node has said it', () => {
-    expect(readingOfQuery({ data: [], error: null, status: 'success' })).toEqual(complete([]))
+    expect(readingOfQuery({ data: [], error: null, isPlaceholderData: false })).toStrictEqual(complete([]))
   })
 
   it('is unreadable for a failure with nothing read, keeping the failure itself', () => {
-    expect(readingOfQuery({ data: undefined, error, status: 'error' })).toEqual(unreadable([{ why: 'The node is down.', cause: error }]))
+    expect(readingOfQuery({ data: undefined, error, isPlaceholderData: false })).toStrictEqual(unreadable([{ why: 'The node is down.', cause: error }]))
   })
 
   it('keeps an answer after a later read failed, and says the read failed', () => {
-    expect(readingOfQuery({ data: ['a'], error, status: 'error' })).toEqual(complete(['a'], 'The node is down.'))
+    expect(readingOfQuery({ data: ['a'], error, isPlaceholderData: false })).toStrictEqual(complete(['a'], 'The node is down.'))
   })
 
   it('is partial for placeholder data, the answer to another question, so a screen may keep it in view and cannot count it', () => {
-    const reading = readingOfQuery({ data: ['old'], error: null, status: 'success', isPlaceholderData: true })
-    expect(reading.status).toBe('partial')
+    const reading = readingOfQuery({ data: ['old'], error: null, isPlaceholderData: true })
+    expect(reading).toStrictEqual(partial(['old'], [{ part: PLACEHOLDER_PART, state: 'loading' }]))
     expect(countOf(reading, (list) => list.length)).toBeUndefined()
   })
 })
