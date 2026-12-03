@@ -4,6 +4,7 @@
 mod common;
 
 use agency_adapters::files::DataDir;
+use agency_adapters::memory::AgentMessageGate;
 use agency_core::agent_keys;
 use agency_core::agent_messages::{
     copies_of, read_back, retell_due, SentRecord, SentState, KEY_GONE,
@@ -156,6 +157,41 @@ async fn the_node_forgets_a_keyed_request_once_it_has_left_the_view() {
     assert_eq!(status, StatusCode::OK, "{second}");
 
     assert_eq!(noted(&alice), [second["id"].as_str().unwrap()]);
+}
+
+/// Two keyed asks at once, through the tools: the first has read the view and waits in the runtime while the second
+/// is filed and noted; then the first is filed and noted against the view it read, which does not have the second's.
+/// Both keep their marks.
+#[tokio::test]
+async fn two_keyed_asks_at_once_both_keep_their_marks() {
+    let (alice, memory) = team().await;
+    grant_in(&alice, "app", 1, "backend");
+    let gate = AgentMessageGate::default();
+    memory.lock().unwrap().ask_gate = Some(gate.clone());
+    let target = format!("{BACKEND}/ask");
+    let asked_first = question("First?");
+    let first = call(&alice, 1, "POST", &target, &asked_first);
+    let second = async {
+        gate.entered.notified().await;
+        alice.clock.advance(Duration::seconds(1));
+        let answer = call(&alice, 1, "POST", &target, &question("Second?")).await;
+        // The runtime takes its time with the first: the view it was checked against is older than the second's mark.
+        alice.clock.advance(Duration::seconds(1));
+        gate.release.notify_one();
+        answer
+    };
+    let ((status, first), (second_status, second)) = tokio::join!(first, second);
+    assert_eq!(status, StatusCode::OK, "{first}");
+    assert_eq!(second_status, StatusCode::OK, "{second}");
+    let (first, second) = (
+        first["id"].as_str().unwrap(),
+        second["id"].as_str().unwrap(),
+    );
+
+    assert_eq!(noted(&alice), [second, first]);
+    let seen = vias(&alice).await;
+    assert_eq!(via_of(&seen, first), "agent-key");
+    assert_eq!(via_of(&seen, second), "agent-key");
 }
 
 /// The requests `agent-asks.json` holds, in its order.
