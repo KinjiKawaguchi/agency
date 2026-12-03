@@ -35,7 +35,7 @@ How they fit together:
 | `e2e.yml` | `workflow_call`, `workflow_dispatch` | The end-to-end runs: the web client in a browser against the mock node (`browser`), and against real nodes (`nodes`). |
 | `flaky-weekly.yml` | `schedule`, `workflow_dispatch` | Every Monday, posts the tests that passed only on a retry on the standing issue. |
 | `machine-ready.yml` | `workflow_run` | Sets and takes off `merge-ready` for a pull request that needs no reviewer (`scripts/ci/machine-ready.md`). |
-| `macos.yml` | `push`, `schedule`, `workflow_call`, `workflow_dispatch` | The Rust tests of `agency-node` and `agency-adapters` on macOS, where `cfg(target_os = "macos")` code is compiled (advisory). A pull request runs it as the `macos` area when a file named in `MACOS_CODE` (`scripts/ci/pick-checks.py`) changes; it also runs after each merge to `main` (a newer push replaces the run of the one before) and every Monday. |
+| `macos.yml` | `push`, `schedule`, `workflow_call`, `workflow_dispatch` | The Rust tests inside `agency-node` and `agency-adapters` (`--lib`) on macOS, where `cfg(target_os = "macos")` code is compiled (advisory). A pull request runs it as the `macos` area when a file named in `MACOS_CODE` (`scripts/ci/pick-checks.py`) changes; it also runs after each merge to `main` (a newer push replaces the run of the one before) and every Monday. |
 | `mutation-rust.yml` | `pull_request`, `workflow_call` | Mutation testing of the Rust lines a pull request changes: a survivor makes the check red, and it is advisory. |
 | `mutation-web.yml` | `pull_request`, `workflow_call` | Mutation testing of the web lines a pull request changes (advisory). |
 | `pr-changes.yml` | `pull_request` | Reports recent reversals and the areas that carry no label (advisory). |

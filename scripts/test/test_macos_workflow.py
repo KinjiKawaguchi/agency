@@ -37,9 +37,9 @@ class MacosWorkflow(unittest.TestCase):
         self.assertIn('timeout-minutes', self.job)
         self.assertEqual(self.document['permissions'], {'contents': 'read'})
 
-    def test_it_tests_the_two_crates_that_hold_macos_code_with_the_lockfile_and_a_retry(self) -> None:
+    def test_it_tests_the_two_crates_that_hold_macos_code_inside_them_with_the_lockfile_and_a_retry(self) -> None:
         (run,) = [step['run'] for step in self.job['steps'] if 'cargo-test-retry' in step.get('run', '')]
-        self.assertEqual(run, 'scripts/ci/cargo-test-retry.sh -p agency-node -p agency-adapters --locked')
+        self.assertEqual(run, 'scripts/ci/cargo-test-retry.sh -p agency-node -p agency-adapters --lib --locked')
         self.assertNotIn('--workspace', run)
 
     def test_the_flaky_report_is_written_where_the_summary_reads_it(self) -> None:
