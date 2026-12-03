@@ -30,11 +30,30 @@ def me(state):
     return body
 
 
-def team(mine):
+def long_thread():
+    """Eight posts after the first explanation, so that the older ones fold: one is the owner's, one chose."""
+    posts = [{"from": "backend" if index % 2 else "frontend", "at": f"2026-01-0{2 + index // 4}T0{index}:00:00Z",
+              "text": f"Note {index + 1} on the key: what was checked, and what is left to check before it is made."}
+             for index in range(8)]
+    posts[6]["by"], posts[6]["from"], posts[6]["text"] = "alice", "owner", "Make it after the review."
+    posts[7]["choice"] = "make"
+    return posts
+
+
+def team(state):
     body = fixture("team-snapshot-local.json")
-    body["mine"] = mine
-    body["view"]["requests"][0]["thread"] = [
-        {"from": "lead", "text": "The key is ready to make once you agree.", "at": "2026-01-02T00:00:00Z"}]
+    body["mine"] = [] if state in ("empty", "change") else ["r-1", "r-2"]
+    request = body["view"]["requests"][0]
+    if state == "item":
+        request["context"] = "The signing key for the release is due. Make it now, or after the review of the build?"
+        request["options"] = [{"key": "make", "text": "Make it now", "isRecommended": True},
+                              {"key": "wait", "text": "After the review", "isRecommended": False}]
+        request["blocks"] = ["backend"]
+        request["document"] = "# Release key\n\nThe key signs the desktop builds. It is kept on the release machine."
+        request["thread"] = long_thread()
+    else:
+        request["thread"] = [
+            {"from": "lead", "text": "The key is ready to make once you agree.", "at": "2026-01-02T00:00:00Z"}]
     return body
 
 
@@ -61,7 +80,7 @@ class Node(http.server.BaseHTTPRequestHandler):
         elif self.path == "/api/me":
             body = me(state)
         elif self.path == "/api/orgs/acme/teams/app/view":
-            body = team([] if state == "empty" else ["r-1", "r-2"])
+            body = team(state)
         else:
             code = 404
         data = json.dumps(body if body is not None else {"error": "fixture"}).encode()
@@ -173,10 +192,19 @@ def capture(address, state, locale, theme, width, before_save=lambda _: None):
 
 
 def read_again_after_failing(window):
-    """Fail the next read, then press the heading's "Read again" (top right of the 720 px column at 1000 px)."""
+    """Fail the next read, then press the heading's "Read again" (top right of the 340 px list at 1000 px)."""
     Node.state = "other"
-    command("xdotool", "mousemove", "--window", window, "800", "32", "click", "1")
+    command("xdotool", "mousemove", "--window", window, "290", "35", "click", "1")
     time.sleep(2)
+
+
+def open_first_row(width):
+    """Open the first row of the list: 340 px wide from the left edge of a column of at most 1200 px."""
+    def click(window):
+        left = (width - min(width, 1200)) // 2 if width >= 720 else 0
+        command("xdotool", "mousemove", "--window", window, str(left + 150), "285", "click", "1")
+        time.sleep(2)
+    return click
 
 
 def main():
@@ -196,6 +224,10 @@ def main():
                 captured.append(capture(address, state, locale, "light", 1000))
             captured.append(capture(closed, "unreachable", locale, "light", 1000))
             captured.append(capture(address, "kept", locale, "light", 1000, read_again_after_failing))
+            for theme in ["light", "dark"]:
+                for width in [390, 1000, 1560]:
+                    captured.append(capture(address, "item", locale, theme, width, open_first_row(width)))
+            captured.append(capture(address, "change", locale, "light", 1000, open_first_row(1000)))
     finally:
         node.shutdown()
         node.server_close()

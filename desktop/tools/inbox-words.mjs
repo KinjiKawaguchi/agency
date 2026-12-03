@@ -16,6 +16,8 @@ const labels = {
   failed_refused: 'failed.refused', failed_other: 'failed.other', back: 'detail.back', nothing_open: 'detail.nothingOpen',
   theme_light: 'settings.themeLight', theme_dark: 'settings.themeDark',
   root_unknown_change: 'rootChanges.unknownChange', just_now: 'time.justNow',
+  only_this_team: 'detail.onlyThisTeam', sign_here: 'detail.signHere', copy: 'detail.copy', copied: 'detail.copied',
+  you: 'thread.you', jump_to_first: 'thread.jumpToFirst', fold_older: 'thread.foldOlder',
 }
 const templates = {
   org_all: ['filters.orgAll', ['org', '&str']], query: ['applied.query', ['words', '&str']],
@@ -25,8 +27,10 @@ const templates = {
   root_add_member: ['rootChanges.addMember', ['label', '&str'], ['member', '&str']],
   root_add_device: ['rootChanges.addDevice', ['label', '&str'], ['member', '&str']],
   root_remove_device: ['rootChanges.removeDevice', ['device', '&str'], ['member', '&str']],
+  from: ['detail.from', ['name', '&str'], ['when', '&str']], chose: ['thread.chose', ['choice', '&str']],
+  read_document: ['thread.readDocument', ['characters', '&str']],
 }
-const counts = { posts: 'card.posts', new_replies: 'card.newReplies' }
+const counts = { posts: 'card.posts', new_replies: 'card.newReplies', blocked: 'detail.blocked', show_older: 'thread.showOlder' }
 // How long ago, in the browser's words: the web says these with Intl.RelativeTimeFormat
 // (`fmt.relative` in web/src/i18n/format.ts), and the desktop has no browser to ask.
 const relatives = { minutes_ago: 'minute', hours_ago: 'hour', days_ago: 'day' }

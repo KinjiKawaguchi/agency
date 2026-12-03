@@ -78,6 +78,21 @@ for name, deciding, replacement, test in [
     ("ago-group", "is_multiple_of(3)", "is_multiple_of(4)", "counts_are_grouped_by_threes"),
 ]:
     run_case((name, "ago.rs", deciding, replacement, test), "desktop-words")
+for name, file, deciding, replacement, test in [
+    ("item-title-focus", "inbox/mod.rs", "window.focus(&self.title_focus);", "",
+     "opening_a_row_shows_the_request_beside_the_list_and_focuses_its_title"),
+    ("item-row-focus", "inbox/mod.rs", "window.focus(&self.row_focus);", "",
+     "below_the_wide_width_the_item_takes_the_lists_place_and_back_returns_to_its_row"),
+    ("item-narrow", "inbox/mod.rs", "let is_wide = window.viewport_size().width >= item::WIDE;", "let is_wide = true;",
+     "below_the_wide_width_the_item_takes_the_lists_place_and_back_returns_to_its_row"),
+    ("item-unfold", "inbox/item.rs", "this.opened.is_unfolded = true;", "",
+     "the_newest_six_posts_show_and_the_older_ones_fold"),
+    ("item-copy", "inbox/item.rs", "cx.write_to_clipboard(ClipboardItem::new_string(\n", "drop((\n",
+     "a_held_change_opens_to_the_command_that_signs_it"),
+    ("item-jump", "inbox/item.rs", "this.item_scroll.scroll_to_top_of_item(first_index);", "",
+     "the_jump_scrolls_to_the_first_explanation"),
+]:
+    run_case((name, file, deciding, replacement, test), "agency-desktop")
 run_case(("inbox-reason", "inbox/titles.rs",
           "Failure::Refused => (words.failed_title(), Some(words.failed_refused())),",
           "Failure::Refused => (words.failed_title(), Some(words.failed_other())),",

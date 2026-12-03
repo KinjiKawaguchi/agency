@@ -192,4 +192,53 @@ impl Words {
         }
     }
 
+    pub const fn only_this_team(self) -> &'static str {
+        match self {
+            Self::English => "Show only this team’s requests",
+            Self::Japanese => "このチームのリクエストだけ見る",
+        }
+    }
+
+    pub const fn sign_here(self) -> &'static str {
+        match self {
+            Self::English => "To sign them together, run this on the root key’s node:",
+            Self::Japanese => "まとめて署名するには、組織の鍵のノードで次を実行してください:",
+        }
+    }
+
+    pub const fn copy(self) -> &'static str {
+        match self {
+            Self::English => "Copy",
+            Self::Japanese => "コピー",
+        }
+    }
+
+    pub const fn copied(self) -> &'static str {
+        match self {
+            Self::English => "Copied.",
+            Self::Japanese => "コピーしました。",
+        }
+    }
+
+    pub const fn you(self) -> &'static str {
+        match self {
+            Self::English => "You",
+            Self::Japanese => "あなた",
+        }
+    }
+
+    pub const fn jump_to_first(self) -> &'static str {
+        match self {
+            Self::English => "To the first explanation ↓",
+            Self::Japanese => "最初の説明へ ↓",
+        }
+    }
+
+    pub const fn fold_older(self) -> &'static str {
+        match self {
+            Self::English => "Fold the older posts",
+            Self::Japanese => "古い投稿をたたむ",
+        }
+    }
+
 }
