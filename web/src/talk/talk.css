@@ -4,7 +4,12 @@
 .talk-link { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.25rem 0.75rem; padding: 0.75rem 1rem; color: inherit; text-decoration: none; }
 .talk-link:hover, .talk-link:focus-visible { background: var(--hover); }
 .talk-name { font-weight: 600; }
-.talk-team, .talk-last, .talk-state, .talk-awaiting { grid-column: 2; font-size: 0.9em; }
+/* The mark of what the agent is doing at the corner of its face: a mark and no word; an agent that is not running is at half strength. */
+.talk-face { position: relative; display: inline-flex; flex: none; }
+.talk-face.is-away .face { opacity: 0.5; }
+.talk-mark { position: absolute; right: -6px; bottom: -6px; display: inline-flex; }
+.talk-mark .state-ring { fill: var(--bg); }
+.talk-team, .talk-last, .talk-awaiting { grid-column: 2; font-size: 0.9em; }
 .talk-awaiting { font-weight: 600; }
 .talk-missing { margin-bottom: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-panel); }
 .talk-cannot { margin: 0; }

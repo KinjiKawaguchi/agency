@@ -35,7 +35,7 @@ async function withAgents(page: Page): Promise<void> {
       teamLabel: team.label,
       talkWith: label.toLowerCase().replace(/[^a-z]+/g, '-').slice(0, 12),
       label,
-      state: index % 3 === 0 ? 'working' : 'idle',
+      state: (['working', 'idle', 'away'] as const)[index % 3],
       isAwaitingReply: index === 1 || index === 4,
       last: { at: new Date(Date.now() - (index + 1) * 3_600_000).toISOString(), kind: 'reply' },
     }

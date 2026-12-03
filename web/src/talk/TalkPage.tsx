@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
 import type { ConversationListAnswer, ShownAgent } from '../api/conversationAnswers'
 import { conversationsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
+import { StateMark } from '../icons/StateMark'
 import { Face } from '../people/Face'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { NO_FILTER, filterAgents, type AgentFilter } from './agentFilter'
-import { presenceOf } from './presence'
 import { TalkHead } from './TalkHead'
 import { useTalkAccess } from './useTalkAccess'
 import './talk.css'
@@ -79,14 +79,22 @@ function Missing({ answer }: { answer: ConversationListAnswer }) {
 
 function AgentRow({ agent }: { agent: ShownAgent }) {
   const { t, fmt } = useI18n()
-  const presence = presenceOf(agent.state)
+  const markId = useId()
+  // A list shows what an agent is doing as a mark and no word (its own conversation says it in words); a state the node does not give has no mark, never one for idle.
+  const state = agent.state === 'working' || agent.state === 'idle' || agent.state === 'away' ? agent.state : undefined
   return (
     <li className="talk-row">
-      <Link className="talk-link" to="/talk/$org/$team/$talkWith" params={{ org: agent.org, team: agent.team, talkWith: agent.talkWith }} aria-label={t.talk.open(agent.label)}>
-        <Face label={agent.label} kind="agent" size="md" {...(presence === undefined ? {} : { state: presence })} />
+      <Link className="talk-link" to="/talk/$org/$team/$talkWith" params={{ org: agent.org, team: agent.team, talkWith: agent.talkWith }} aria-label={t.talk.open(agent.label)} aria-describedby={state === undefined ? undefined : markId}>
+        <span className={`talk-face${state === 'away' ? ' is-away' : ''}`}>
+          <Face label={agent.label} kind="agent" size="md" />
+          {state === undefined ? null : (
+            <span id={markId} className="talk-mark">
+              <StateMark kind={state} />
+            </span>
+          )}
+        </span>
         <span className="talk-name">{agent.label}</span>
         <span className="muted talk-team">{t.talk.team(agent.teamLabel)}</span>
-        {agent.state === 'working' || agent.state === 'idle' || agent.state === 'away' ? <span className="talk-state">{t.talk.states[agent.state]}</span> : null}
         {agent.isAwaitingReply ? <span className="talk-awaiting">{t.talk.awaitingReply}</span> : null}
         <span className="muted talk-last">{agent.last === undefined ? t.talk.noConversation : t.talk.last(agent.last.kind, fmt.relative(agent.last.at, t.time.justNow))}</span>
       </Link>
