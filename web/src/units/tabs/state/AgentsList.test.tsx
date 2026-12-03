@@ -53,6 +53,17 @@ describe('the agents of a unit by state', () => {
     for (const body of Array.from(document.querySelectorAll('.us-agent-body'))) expect(body.textContent).not.toMatch(/Working|Idle|Not running|since/)
   })
 
+  it('says in the title of the short time what it is: since when, with the date and the time of day, in the language of the screen', () => {
+    const since = '2026-12-03T01:41:00.000Z'
+    const when = (locale: 'en' | 'ja') => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(since))
+    const { unmount } = show(new Map([['a', reading('working', { since })], ['c', reading('away', { since })]]), { unit: 'mid' })
+    expect(within(rowOf('Agent a')).getByText(/ago|min|hr|day/).closest('.us-time')).toHaveAttribute('title', `since ${when('en')}`)
+    expect(rowOf('Agent c').querySelector('.us-time'), 'an agent that is not running has no time and so no title').toBeNull()
+    unmount()
+    show(new Map([['a', reading('working', { since })]]), { unit: 'mid', locale: 'ja' })
+    expect(rowOf('Agent a').querySelector('.us-time')).toHaveAttribute('title', `${when('ja')} から`)
+  })
+
   it('draws the agent of a row that is not running at half strength, and the other agents as they are', () => {
     show(new Map([['a', reading('away')], ['c', reading('working')]]), { unit: 'mid' })
     expect(rowOf('Agent a').querySelector('.participant-mark')).toHaveClass('is-away')
