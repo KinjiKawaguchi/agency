@@ -1,0 +1,17 @@
+name: Show the tests that passed only on a retry
+description: >-
+  A test that fails is run once more. One that then passes is a flake: the run stays green and this step names it, so it is seen and not
+  left to come back. The test step writes its report to `$RUNNER_TEMP/flaky-<name>.txt` (FLAKY_REPORT); use this step with `if: always()`.
+
+inputs:
+  name:
+    description: The name of the report (`rust` for flaky-rust.txt).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+      run: scripts/ci/flaky-summary.sh "$RUNNER_TEMP/flaky-$NAME.txt"

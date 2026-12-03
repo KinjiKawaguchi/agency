@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, Outlet, useParams } from '@tanstack/react-router'
 import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
 import type { ConversationListAnswer, ShownAgent } from '../api/conversationAnswers'
@@ -14,36 +14,83 @@ import { presenceOf } from './presence'
 import { TalkHead } from './TalkHead'
 import { useNodeSearch } from './useNodeSearch'
 import { useTalkCapabilities } from './useTalkCapabilities'
-import { useTalkAccess } from './useTalkAccess'
+import { useTalkAccess, type TalkAccess } from './useTalkAccess'
 import './talk.css'
 import '../i18n/areas/talk'
 
-/** The agents one can talk to, newest conversation first: each opens its conversation. */
+/**
+ * The talk screen: the agents one can talk to, newest conversation first, as the list beside the open conversation (a phone shows one of the two: the list, and the
+ * conversation once one is open). The space of both is kept while the list is read or cannot be, and what stands in each says only what is known: nothing asks to
+ * choose before the agents are known.
+ */
 export function TalkPage() {
   const { t } = useI18n()
   const access = useTalkAccess()
-  if (access.status === 'loading') return <Loading><Skeleton kind="short" /></Loading>
-  if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>
   if (access.status === 'none') return <p className="empty">{t.talk.unavailable}</p>
+  return <Split access={access} />
+}
+
+function Split({ access }: { access: Exclude<TalkAccess, { status: 'none' }> }) {
+  const { t } = useI18n()
+  const api = useApi()
+  const list = useQuery({ ...conversationsQuery(api), enabled: access.status === 'available' })
+  const isOpen = useParams({ strict: false }).talkWith !== undefined
+  // Nothing is offered to choose from a list that has no agent, that is being read, or that was not read.
+  const hasAgents = list.data !== undefined && list.data.agents.length > 0
   return (
-    <>
-      <h1 className="page-title">{t.talk.title}</h1>
-      <p className="muted talk-lead">{t.talk.lead}</p>
-      <Agents />
-    </>
+    <div className="talk-split" data-open={isOpen ? '' : undefined}>
+      <h1 className="sr-only">{t.talk.title}</h1>
+      <p className="sr-only">{t.talk.lead}</p>
+      <section className="talk-list-pane">
+        <ListPane access={access} list={list} />
+      </section>
+      <section className="talk-detail">
+        {isOpen ? (
+          <>
+            <Link className="talk-back" to="/talk">
+              <span aria-hidden="true">‹ </span>
+              {t.talk.back}
+            </Link>
+            {access.status === 'available' ? <Outlet /> : access.status === 'loading' ? <Loading><Skeleton kind="title" /><Skeleton /></Loading> : null}
+          </>
+        ) : hasAgents ? (
+          <p className="muted talk-choose">{t.talk.choose}</p>
+        ) : null}
+      </section>
+    </div>
   )
 }
 
-function Agents() {
+/** What the list pane says while the access is read, when it could not be read (with the way to read it again), and when the list is there. */
+function ListPane({ access, list }: { access: Exclude<TalkAccess, { status: 'none' }>; list: UseQueryResult<ConversationListAnswer> }) {
   const { t } = useI18n()
-  const api = useApi()
-  const list = useQuery(conversationsQuery(api))
+  const queryClient = useQueryClient()
+  if (access.status === 'loading') return <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading>
+  if (access.status === 'unknown') return <Failed message={failureText(t, access.error)} onRetry={() => void queryClient.refetchQueries({ predicate: (query) => query.state.status === 'error' })} />
+  return <Agents list={list} />
+}
+
+/** A failed read, as a failure, with the button to read again. */
+function Failed({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useI18n()
+  return (
+    <div className="empty talk-failed" role="alert">
+      <p>{message}</p>
+      <button className="btn" type="button" onClick={onRetry}>
+        {t.talk.readAgain}
+      </button>
+    </div>
+  )
+}
+
+function Agents({ list }: { list: UseQueryResult<ConversationListAnswer> }) {
+  const { t } = useI18n()
   const { canSearch } = useTalkCapabilities()
   const [filter, setFilter] = useState<AgentFilter>(NO_FILTER)
   const search = useNodeSearch(filter.query, canSearch)
   // What the rows were before a search that has not answered (or failed): they stay, and are not emptied for it.
   const lastRows = useRef<readonly ShownAgent[] | undefined>(undefined)
-  if (list.data === undefined) return list.error === null ? <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading> : <p className="empty" role="alert">{failureText(t, list.error)}</p>
+  if (list.data === undefined) return list.error === null ? <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading> : <Failed message={failureText(t, list.error)} onRetry={() => void list.refetch()} />
   const agents = list.data.agents
   const named = search.status === 'found' ? search.answer.agents : canSearch && search.status === 'off' ? agents : canSearch ? lastRows.current ?? agents : undefined
   // With the node's search the words are the node's to match; a node that does not search keeps the names-and-teams filter on this side. The team chips narrow either.
@@ -76,7 +123,7 @@ function Agents() {
           {shown.length === 0 && search.status !== 'searching' && search.status !== 'failed' ? (
             <p className="muted">{t.talk.head.noMatch}</p>
           ) : (
-            <ul className="card talk-list" aria-label={t.talk.list}>
+            <ul className="talk-list" aria-label={t.talk.list}>
               {shown.map((agent) => (
                 <AgentRow key={`${agent.org}/${agent.team}/${agent.talkWith}`} agent={agent} />
               ))}

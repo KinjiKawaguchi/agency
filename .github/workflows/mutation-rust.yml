@@ -1,8 +1,9 @@
 name: mutation-rust
 
 # Mutation testing of the Rust lines a pull request changes (agency#1736): cargo-mutants puts each of those lines wrong, one at a time, and the
-# tests must fail; the summary of each run names the mutants they let through. It reports and does not block: no check here is required, and a
-# survivor never stops a merge. scripts/ci/mutants-in-diff.sh says how a run is set.
+# tests must fail; the summary of each run names the mutants they let through. A survivor, a timeout, or a run that stopped at its limit with
+# mutants left makes the check red (MUTANTS_BLOCKING), so that the red check is the answer "not constrained" for whoever reads it (the machine that
+# sets merge-ready, #1746). No check here is required and the merge daemon lists it as advisory, so a red one does not stop a merge by itself. scripts/ci/mutants-in-diff.sh says how a run is set.
 #
 # This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
@@ -14,6 +15,7 @@ on:
       - .cargo/**
       - scripts/ci/mutants-in-diff.sh
       - .github/workflows/mutation-rust.yml
+      - '.github/actions/**'
 
 permissions:
   contents: read
@@ -24,29 +26,27 @@ concurrency:
 
 jobs:
   mutation-rust:
-    # The daemon's train drafts run the required checks and nothing else: each would start four shards next to them.
+    # The daemon's train drafts run the required checks and nothing else: each would start eight shards next to them.
     if: ${{ !startsWith(github.head_ref, 'train/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      # A large change is split in four, so that no run takes longer than the required checks do; MUTANTS_SHARD is k/n with k from 0.
+      # A large change is split in eight, so that no run takes longer than the required checks do: a mutant takes about nine minutes here (the
+      # workspace is built and tested again for each), so a share of two fits the 20 minutes; MUTANTS_SHARD is k/n with k from 0.
       matrix:
-        shard: ['0/4', '1/4', '2/4', '3/4']
+        shard: ['0/8', '1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      # A pull request restores the cache of main and does not save one (see .github/actions/setup-rust). The key is the one the job `rust` of
+      # ci.yml gets by default (`v0-rust-rust-...`), the cache main saves, so that a shard does not build the workspace cold.
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
-      # A pull request restores the cache of main and does not save one (see ci.yml). The key is the one the job `rust` of ci.yml gets by default
-      # (`v0-rust-rust-...`), the cache main saves, so that a shard does not build the workspace cold.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
+          save-cache: never
           shared-key: rust
-          save-if: false
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-mutants@27.1.0
@@ -54,5 +54,6 @@ jobs:
         env:
           MUTANTS_SHARD: ${{ matrix.shard }}
           MUTANTS_MINUTES: 20
+          MUTANTS_BLOCKING: 1
           BASE_REF: ${{ github.base_ref }}
         run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"
