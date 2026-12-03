@@ -129,14 +129,7 @@ public final class ConversationStore {
     public var label: String { answer?.label ?? agentLabel }
 
     /// The ring of the agent's face: the state the team's runtime gives, and none for a state it does not give, which is never drawn as idle.
-    public var presence: Presence? {
-        switch answer?.state {
-        case .working: .working
-        case .idle: .idle
-        case .away: .away
-        case .unknown, nil: nil
-        }
-    }
+    public var presence: Presence? { Presence(agentState: answer?.state) }
 
     // MARK: Reading
 
