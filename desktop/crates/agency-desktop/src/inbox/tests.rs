@@ -169,6 +169,8 @@ fn a_first_read_shows_the_list_shape_and_then_the_rows(cx: &mut TestAppContext) 
     }
     assert!(!app.shows("inbox-empty"));
     assert_eq!(app.calls(), 1);
+    app.click("inbox-reread");
+    assert_eq!(app.calls(), 2, "a complete list is read again when asked");
 }
 
 #[gpui::test]
@@ -222,8 +224,13 @@ fn each_kind_of_failed_answer_has_its_own_reason(cx: &mut TestAppContext) {
 fn a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails(cx: &mut TestAppContext) {
     let mut app = start(cx, Words::English, inbox(vec!["r-1", "r-2"]));
     app.visual.run_until_parked();
+    assert!(app.shows("inbox-reread"));
     app.answer(Answer::Fail(Error::Rejected(503)));
     app.reread();
+    assert!(
+        !app.shows("inbox-reread"),
+        "nothing to offer while a read is under way"
+    );
     assert!(app.shows("inbox-rereading"));
     assert!(
         app.shows("inbox-summary"),
@@ -237,6 +244,10 @@ fn a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails(cx: &mut TestAppC
     assert!(
         !app.shows("inbox-summary"),
         "no number while a failure is told"
+    );
+    assert!(
+        !app.shows("inbox-reread"),
+        "the failure offers its own way to read again"
     );
     assert_eq!(app.row_ids().len(), 2);
     assert!(app.shows("group-Question-expanded-2"));
