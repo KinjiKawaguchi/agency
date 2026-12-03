@@ -21,24 +21,24 @@ struct VoiceSettingsStoreTests {
         let preferences = MemorySpeechPreferences()
         let store = VoiceSettingsStore(input: mixed, preferences: preferences)
         #expect(store.isOn && preferences.isOn(), "nothing kept is on")
-        #expect(!store.canListen, "japanese goes by the servers and nothing is agreed yet")
+        #expect(store.place == .viaServers(isAgreed: false), "japanese goes by the servers and nothing is agreed yet")
         store.choose(.english)
-        #expect(store.language == .english && preferences.language() == .english && store.canListen)
+        #expect(store.language == .english && preferences.language() == .english)
         store.setOn(false)
-        #expect(!store.isOn && !preferences.isOn() && !store.canListen, "switched off, the microphone may not listen whatever is agreed")
+        #expect(!store.isOn && !preferences.isOn(), "switched off is kept")
         store.setOn(true)
-        #expect(preferences.isOn() && store.canListen)
+        #expect(preferences.isOn())
     }
 
     @Test("a language recognized by the servers needs the owner's agreement, kept per language, before the microphone may listen")
     func agreement() {
         let preferences = MemorySpeechPreferences()
         let store = VoiceSettingsStore(input: mixed, preferences: preferences)
-        #expect(store.place == .viaServers(isAgreed: false) && !store.canListen, "japanese goes by the servers: not before an agreement")
+        #expect(store.place == .viaServers(isAgreed: false), "japanese goes by the servers: not before an agreement")
         store.agree()
-        #expect(store.place == .viaServers(isAgreed: true) && store.canListen && preferences.acceptsServers(for: .japanese))
+        #expect(store.place == .viaServers(isAgreed: true) && preferences.acceptsServers(for: .japanese))
         store.choose(.english)
-        #expect(store.place == .onDevice && store.canListen && !preferences.acceptsServers(for: .english), "english is on the device: nothing was asked, nothing is agreed")
+        #expect(store.place == .onDevice && !preferences.acceptsServers(for: .english), "english is on the device: nothing was asked, nothing is agreed")
     }
 
     @Test("an agreement is only for a language the servers would recognize")
@@ -49,7 +49,7 @@ struct VoiceSettingsStoreTests {
         #expect(!preferences.acceptsServers(for: .english), "an on-device language is not agreed to the servers")
         let none = VoiceSettingsStore(input: Places(places: [:]), preferences: MemorySpeechPreferences(isOn: true))
         none.agree()
-        #expect(none.place == .unavailable(.languageNotSupported) && !none.canListen && none.agreedLanguages.isEmpty)
+        #expect(none.place == .unavailable(.languageNotSupported) && none.agreedLanguages.isEmpty)
     }
 
     @Test("what was kept is read back: on, the language and the agreements")

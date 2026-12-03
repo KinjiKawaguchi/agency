@@ -47,15 +47,6 @@ public final class VoiceSettingsStore {
         return isOn ? .on(language) : .off
     }
 
-    /// Whether the microphone in the composer may listen now: voice is on, the language can be recognized, and a recognition by the servers has the owner's agreement.
-    public var canListen: Bool {
-        guard isOn else { return false }
-        switch place {
-        case .onDevice, .viaServers(isAgreed: true): return true
-        case .viaServers(isAgreed: false), .unavailable: return false
-        }
-    }
-
     public func setOn(_ next: Bool) {
         guard next != isOn else { return }
         isOn = next
