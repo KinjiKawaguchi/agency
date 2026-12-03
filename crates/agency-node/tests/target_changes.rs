@@ -6,6 +6,7 @@
 mod common;
 
 use agency_core::pending_root::{self, MOST_HELD_AIMS_PER_ORG};
+use agency_core::ports::OrgStore;
 use agency_core::targets::{self, TargetChange};
 use agency_core::{kpis, units, ErrorKind};
 use agency_proto::outcome::{GoodWhen, Kpi, KpiKind, KpiUnit};
@@ -449,6 +450,36 @@ async fn the_same_request_at_once_holds_one_change_under_one_handle() {
         .collect();
     assert_eq!(handles.len(), 1, "{handles:?}");
     assert_eq!(held_ids(&alice).len(), 1);
+}
+
+/// A request while a command holds the org's versions tries for the lock a short while and is refused, as the docs say
+/// (503): it holds nothing on a count read beside the command.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_request_while_a_command_holds_the_versions_is_refused_after_a_short_try() {
+    let alice = alice_in_units().await;
+    alice.root_keys.ask_presence(true);
+    let _command = agency_adapters::files::DataDir::new(alice.data_dir())
+        .lock_versions(&id("acme"), true)
+        .unwrap()
+        .expect("the command takes it");
+    let refused = request(&alice, set("app", "activation", "40", "2027-01-31")).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Unavailable);
+    assert!(held_ids(&alice).is_empty(), "nothing held");
+}
+
+/// An org the node does not have is refused before its lock file is made: the owner's app cannot leave a file in
+/// `orgs/` for any id it names.
+#[tokio::test]
+async fn a_request_for_an_org_the_node_does_not_have_makes_no_lock_file() {
+    let alice = alice_in_units().await;
+    let refused = targets::request(
+        &alice.node,
+        &id("nonesuch"),
+        set("app", "activation", "40", "2027-01-31"),
+    )
+    .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::NotFound);
+    assert!(!alice.data_dir().join("orgs/nonesuch.lock").exists());
 }
 
 #[tokio::test]
