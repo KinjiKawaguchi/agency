@@ -1,0 +1,41 @@
+name: criteria
+
+# An issue's acceptance criteria are written as tests first, in a pull request whose body has `Criteria for #N` on its own line (agency#1747).
+# The implementation pull request that closes the issue may add to those tests and take their ignore marker off, and changes nothing else
+# in them; an edit of one is a flag, which the author answers with a line `Criteria changed: <why>` in the body. scripts/ci/criteria.md
+# says it in full, scripts/ci/criteria_held.py decides.
+#
+# The check reads the pull requests through the API only. The script is checked out from the base branch, not from the pull request, so
+# that a pull request cannot change the code that judges it, and the token is read-only. It is not a required check yet.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: criteria-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  criteria-held:
+    # The daemon's train drafts close nothing; the other advisory checks skip them too.
+    if: ${{ !startsWith(github.head_ref, 'train/') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Check that the criteria this pull request implements are kept
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/ci/criteria_held.py --repo "$GH_REPO" --pr "$PR_NUMBER"

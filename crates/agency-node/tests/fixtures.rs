@@ -368,6 +368,7 @@ async fn org_members_answer(alice: &Running) -> Value {
             change: Box::new(signed),
         },
         signed_version: None,
+        signing: None,
     };
     alice.node.store().put_pending_root(&held).unwrap();
     read(alice, "/api/orgs/acme/members").await

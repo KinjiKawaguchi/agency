@@ -129,7 +129,7 @@ struct TalkSnapshotTests {
         let store = try await conversation(keeping: kept)
         for scheme in [ColorScheme.light, .dark] {
             let view = VStack(alignment: .leading, spacing: 0) {
-                ConversationThread(store: store, onSendAgain: { _ in }, onDiscard: { _ in })
+                ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })
                 Composer(store: store, access: .allowed)
             }
             expectFits(Snapshot.capture("talk-conversation", view, scheme: scheme), "the conversation")
