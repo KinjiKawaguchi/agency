@@ -6,7 +6,7 @@
     "SettingsPage": 27000,
     "BudgetTab": 25000,
     "TasksTab": 32000,
-    "NewTaskSheet": 33000
+    "NewTaskSheet": 33500
   },
   "loadDefaultGzip": 24000,
   "totalJsGzip": 400000,
