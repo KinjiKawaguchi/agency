@@ -223,6 +223,172 @@ describe('the head of the list of agents', () => {
   })
 })
 
+describe('the list beside the open conversation', () => {
+  const split = () => document.querySelector('.talk-split') as HTMLElement
+  const rowOf = (name: string) => screen.findByRole('link', { name: `Open the conversation with ${name}` })
+
+  it('asks to choose a conversation, beside the list, while none is open', async () => {
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
+    await screen.findByRole('list', { name: 'Agents' })
+    expect(await screen.findByText('Choose a conversation')).toBeInTheDocument()
+    expect(split()).not.toHaveAttribute('data-open')
+  })
+
+  it('shows the open conversation beside the list, marks its row, and takes the choice away', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
+    await user.click(await rowOf('Lead'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
+    expect(split()).toHaveAttribute('data-open')
+    expect(screen.queryByText('Choose a conversation')).not.toBeInTheDocument()
+    expect(await rowOf('Lead')).toHaveAttribute('aria-current', 'page')
+    expect(await rowOf('SWE 1')).not.toHaveAttribute('aria-current')
+    // The list is still there to choose another from.
+    await user.click(await rowOf('SWE 1'))
+    await waitFor(async () => expect(await rowOf('SWE 1')).toHaveAttribute('aria-current', 'page'))
+    expect(await rowOf('Lead')).not.toHaveAttribute('aria-current')
+  })
+
+  it('opens a conversation at its address with the list drawn beside it', async () => {
+    renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
+    expect(await rowOf('Lead')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('keeps what was typed in the search, and the list that follows it, when a conversation is opened and left', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
+    await screen.findByRole('list', { name: 'Agents' })
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.type(screen.getByRole('searchbox'), 'lead')
+    await user.click(await rowOf('Lead'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toHaveValue('lead')
+    expect(within(screen.getByRole('list', { name: 'Agents' })).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('keeps the conversation open, with no row marked and nothing said, when the search leaves out its row', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Search' }))
+    await user.type(screen.getByRole('searchbox'), 'designer')
+    expect(screen.getByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
+    expect(document.querySelector('.talk-list [aria-current]')).toBeNull()
+    expect(screen.queryByText('No agent matches.')).not.toBeInTheDocument()
+  })
+
+  it('keeps the open conversation and the list as it was read when a later read of the list fails', async () => {
+    let isDown = false
+    const { node, client } = answering(() => (isDown ? json({ error: 'The node is unavailable.' }, 503) : json(listSample)))
+    renderApp({ path: '/talk/acme/app/lead', node, client, enrolled: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
+    await screen.findByRole('list', { name: 'Agents' })
+    isDown = true
+    await refreshQueries(['conversations'])
+    expect(screen.getByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Agents' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says the list could not be read as a failure with the button to read it again, and reads it again', async () => {
+    const user = userEvent.setup()
+    let isDown = true
+    const { node, client } = answering(() => (isDown ? json({ error: 'The node is unavailable.' }, 503) : json(listSample)))
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    const alert = await screen.findByRole('alert')
+    expect(alert.closest('.talk-list-pane')).not.toBeNull()
+    expect(screen.queryByText('Choose a conversation')).not.toBeInTheDocument()
+    isDown = false
+    await user.click(within(alert).getByRole('button', { name: 'Read again' }))
+    expect(await screen.findByRole('list', { name: 'Agents' })).toBeInTheDocument()
+    expect(await screen.findByText('Choose a conversation')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says that what the node can do could not be read as a failure in the list pane, with the button to read it again', async () => {
+    const user = userEvent.setup()
+    let isDown = true
+    const node = createTestNode({ conversations: true })
+    const client = createApiClient(async (request) => (isDown && new URL(request.url, 'http://mock.local').pathname === '/api/about' ? json({ error: 'The node is unavailable.' }, 400) : node.handle(request)))
+    renderApp({ path: '/talk/acme/app/lead', node, client, enrolled: true })
+    const alert = await screen.findByRole('alert')
+    expect(alert.closest('.talk-list-pane')).not.toBeNull()
+    expect(screen.queryByRole('list', { name: 'Conversation with Lead' })).not.toBeInTheDocument()
+    isDown = false
+    await user.click(within(alert).getByRole('button', { name: 'Read again' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Agents' })).toBeInTheDocument()
+  })
+
+  it('asks to choose a conversation beside the rows that were read when some teams could not be, and says which', async () => {
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
+    expect(await screen.findByText('These teams could not be read, so their agents are not listed:')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Agents' })).getAllByRole('listitem').length).toBeGreaterThan(0)
+    expect(await screen.findByText('Choose a conversation')).toBeInTheDocument()
+  })
+
+  it('marks no row, and sets no aria-current, while no conversation is open', async () => {
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
+    await screen.findByRole('list', { name: 'Agents' })
+    expect(document.querySelector('.talk-list [aria-current]')).toBeNull()
+  })
+
+  it('names the back link just Talk, with its mark hidden, and draws it before the list is read', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const { node, client } = answering(async () => {
+      await gate
+      return json(listSample)
+    })
+    renderApp({ path: '/talk/acme/app/lead', node, client, enrolled: true })
+    // The menu has a Talk link of its own: the back link is the one in the conversation's pane.
+    await waitFor(() => expect(document.querySelector('.talk-detail .talk-back')).not.toBeNull())
+    const back = within(document.querySelector('.talk-detail') as HTMLElement).getByRole('link', { name: 'Talk' })
+    expect(back).toHaveAttribute('href', '/talk')
+    expect(back.querySelector('[aria-hidden="true"]')).toHaveTextContent('‹')
+    expect(screen.queryByRole('list', { name: 'Agents' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Choose a conversation')).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByRole('list', { name: 'Agents' })).toBeInTheDocument()
+  })
+
+  it('draws no choice to make beside a list that is empty, or that was not read', async () => {
+    const empty = answering(() => json({ agents: [], unavailable: [] }))
+    const { unmount } = renderApp({ path: '/talk', node: empty.node, client: empty.client, enrolled: true })
+    expect(await screen.findByText(/No agent of your teams takes messages yet/)).toBeInTheDocument()
+    expect(screen.queryByText('Choose a conversation')).not.toBeInTheDocument()
+    unmount()
+    const failed = answering(() => json({ error: 'down' }, 503))
+    renderApp({ path: '/talk', node: failed.node, client: failed.client, enrolled: true })
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('Choose a conversation')).not.toBeInTheDocument()
+  })
+
+  it('reads the conversation for itself: its failure is in its own pane and the list is drawn', async () => {
+    renderApp({ path: '/talk/acme/app/nobody', node: createTestNode({ conversations: true }), enrolled: true })
+    expect(await screen.findByRole('list', { name: 'Agents' })).toBeInTheDocument()
+    expect(await screen.findByText(/no conversation|not found|could not be found/i)).toBeInTheDocument()
+  })
+
+  it('names the way back to the list ‹ Talk, in both languages', async () => {
+    const { unmount } = renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Lead' })
+    expect(document.querySelector('.talk-back')).toHaveTextContent('‹ Talk')
+    unmount()
+    renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
+    await screen.findByRole('heading', { level: 1, name: 'Lead' })
+    expect(document.querySelector('.talk-back')).toHaveTextContent('‹ 会話')
+  })
+
+  it('says it in Japanese: choose a conversation', async () => {
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
+    expect(await screen.findByText('会話を選んでください')).toBeInTheDocument()
+  })
+})
+
 describe('who is offered the page', () => {
   it('has a menu entry when the node lists the capability and answers the list', async () => {
     renderApp({ path: '/desk', node: createTestNode({ conversations: true }), enrolled: true })
