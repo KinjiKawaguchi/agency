@@ -68,7 +68,8 @@ pub fn p256_device(comment: &str) -> serde_json::Value {
     use p256::ecdsa::signature::Signer;
     let (key, public) = p256_key(0x0b);
     let message = Kind::Envelope.message(comment);
-    let signature: p256::ecdsa::Signature = key.sign(&message);
+    let signature: p256::ecdsa::Signature =
+        Signer::<p256::ecdsa::Signature>::sign(&key, &message).normalize_s();
     let signature = base64::engine::general_purpose::STANDARD.encode(signature.to_bytes());
     assert!(public.verify(&message, &signature));
     serde_json::json!({
@@ -78,6 +79,30 @@ pub fn p256_device(comment: &str) -> serde_json::Value {
         "pairingCode": public.pairing_code(),
         "deviceId": public.device_id(),
         "commentSignature": signature,
+    })
+}
+
+/// The comment envelope's signature by the P-256 device (scalar `0b`) with its low `s`, which every node takes,
+/// and the same signature with its high `s` (`n - s`), which no node takes: a P-256 signature is taken with the
+/// low `s` only, so that a document has one valid signature for each key.
+pub fn p256_high_s(comment: &str) -> serde_json::Value {
+    use base64::Engine;
+    use p256::ecdsa::signature::Signer;
+    let (key, public) = p256_key(0x0b);
+    let message = Kind::Envelope.message(comment);
+    let low: p256::ecdsa::Signature = key.sign(&message);
+    let low = low.normalize_s();
+    let high = p256::ecdsa::Signature::from_scalars(low.r(), -*low.s()).unwrap();
+    let encode = |signature: p256::ecdsa::Signature| {
+        base64::engine::general_purpose::STANDARD.encode(signature.to_bytes())
+    };
+    assert!(public.verify(&message, &encode(low)));
+    assert!(!public.verify(&message, &encode(high)));
+    serde_json::json!({
+        "publicKey": public.encoded(),
+        "signedText": String::from_utf8(message).unwrap(),
+        "lowS": encode(low),
+        "highS": encode(high),
     })
 }
 
@@ -99,7 +124,8 @@ pub fn p256_signed_change(change: &DeviceChange) -> serde_json::Value {
     let (key, public) = p256_key(0x0b);
     let canonical = canonical_of(change).unwrap();
     let message = Kind::Device.message(&canonical);
-    let signature: p256::ecdsa::Signature = key.sign(&message);
+    let signature: p256::ecdsa::Signature =
+        Signer::<p256::ecdsa::Signature>::sign(&key, &message).normalize_s();
     let signature = base64::engine::general_purpose::STANDARD.encode(signature.to_bytes());
     assert!(public.verify(&message, &signature));
     serde_json::json!({
@@ -151,7 +177,8 @@ pub fn message_p256(message: &agency_proto::Message) -> serde_json::Value {
     let (key, public) = p256_key(0x0b);
     let canonical = agency_proto::canonical::canonical_of(message).unwrap();
     let text = Kind::Message.message(&canonical);
-    let signature: p256::ecdsa::Signature = key.sign(&text);
+    let signature: p256::ecdsa::Signature =
+        Signer::<p256::ecdsa::Signature>::sign(&key, &text).normalize_s();
     let signature = base64::engine::general_purpose::STANDARD.encode(signature.to_bytes());
     let signed = agency_proto::Signed {
         body: message.clone(),
