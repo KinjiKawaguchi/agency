@@ -2,6 +2,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
 // Kept apart from vite.config.ts so tests do not load the dev-server mock node plugin.
+/** A number from the run's id, so that every run has its own order and a rerun the same; without one (another CI), from the time. */
+const seedOfRun = (runId: string | undefined): number => (runId !== undefined && /^\d+$/.test(runId) ? Number(runId) % 1_000_000 : Date.now() % 1_000_000)
+
 export default defineConfig({
   plugins: [react()],
   // The icons are one file shared with the iPhone and Android apps (design/icons), outside this folder.
@@ -20,6 +23,10 @@ export default defineConfig({
     // src/test/flakyReporter.ts) and shown in the summary of the run, so a flake does not stop a merge
     // but does not go unseen either.
     retry: process.env.CI ? 2 : 0,
+    // On CI the tests run in an order of the run's own, so that a test that only passes after another (a state it leaves, a page it left drawn) fails where it is found and not on the day
+    // a test is added. The seed comes from the run, so the rerun of a run has the order of the run, and the log says it ("Running tests with seed"): `npx vitest run --sequence.seed=<it>`
+    // runs it again here (with `--sequence.shuffle`).
+    sequence: process.env.CI ? { shuffle: true, seed: seedOfRun(process.env.GITHUB_RUN_ID) } : {},
     reporters: process.env.CI ? ['default', './src/test/flakyReporter.ts'] : ['default'],
   },
 })
