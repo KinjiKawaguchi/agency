@@ -1,6 +1,7 @@
 package agency.android.app.decisions
 
 import agency.android.app.enrollment.*
+import agency.android.app.signing.derToRaw
 import agency.android.client.inbox.*
 import agency.android.inbox.decision.*
 import agency.android.inbox.item.*
@@ -42,10 +43,11 @@ internal class OutboxFixture {
             putJsonObject("payload") { put("text", draft.text); put("choice", "yes") }
         }
         return prepareEnvelope(body.toString(), "approved-android", publicKey).use { prepared ->
-            val signature = Signature.getInstance("SHA256withECDSAinP1363Format").apply {
+            // The app's own conversion: the node takes only the low s (docs/protocol.md).
+            val der = Signature.getInstance("SHA256withECDSA").apply {
                 initSign(pair.private); update(prepared.signingText())
             }.sign()
-            prepared.completed(Base64.getEncoder().encodeToString(signature))
+            prepared.completed(Base64.getEncoder().encodeToString(derToRaw(der)))
         }
     }
 }
