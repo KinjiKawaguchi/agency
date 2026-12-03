@@ -14,6 +14,7 @@ pub use messages::{
     TakenEntry, ToSend, Written,
 };
 
+use crate::agent_keys;
 use crate::config::HostedTeam;
 use crate::conversations::{self, ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
@@ -22,6 +23,7 @@ use agency_proto::agent_tools::{
     check_name, limits, AgentClose, AgentInbox, AgentMessage, AgentReply, AgentTalkReply, Ask,
     Asked, TalkReplied,
 };
+use agency_proto::clock::OffsetDateTime;
 use agency_proto::runtime::{RuntimeError, RESERVED_NAMES};
 use agency_proto::view::PersonKind;
 use agency_proto::{Id, TeamView};
@@ -29,10 +31,21 @@ use agency_proto::{Id, TeamView};
 /// Who calls an agent's tools: a process on the node's own machine (`agency mcp` over loopback, which is the owner
 /// already), or the holder of an agent key (`agent_keys::admit`), which is held to an agent of the team and never to a
 /// participant name that is a member's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum By {
     OwnersMachine,
-    AgentKey,
+    /// The fingerprint of the key the call was admitted with.
+    AgentKey(String),
+}
+
+impl By {
+    /// The fingerprint of the agent key that called, if one did.
+    pub fn agent_key(&self) -> Option<&str> {
+        match self {
+            By::OwnersMachine => None,
+            By::AgentKey(fingerprint) => Some(fingerprint),
+        }
+    }
 }
 
 /// The team `team` of `org` as this node runs it, and its view, when `name` is one of the view's participants.
@@ -41,7 +54,7 @@ async fn agent_of(
     org: &Id,
     team: &Id,
     name: &str,
-    by: By,
+    by: &By,
 ) -> Result<(HostedTeam, TeamView)> {
     check_name("the agent's name", name).map_err(Error::bad_request)?;
     if RESERVED_NAMES.contains(&name) {
@@ -55,7 +68,7 @@ async fn agent_of(
         .ok_or_else(|| Error::not_found(format!("this node runs no team {org}/{team}")))?;
     let no_agent = || Error::not_found(format!("team {org}/{team} has no agent {name}"));
     // A member's runtime name is a person's, whatever the runtime says of it: a key never acts as one.
-    if by == By::AgentKey && hosted.people.contains_key(name) {
+    if by.agent_key().is_some() && hosted.people.contains_key(name) {
         return Err(no_agent());
     }
     // Both turns: an agent reads and replies to its requests after they were answered, which no other reader sees.
@@ -84,7 +97,7 @@ async fn agent_of(
         .people
         .iter()
         .any(|person| person.id == name && person.kind == PersonKind::Agent);
-    if by == By::AgentKey && !is_agent {
+    if by.agent_key().is_some() && !is_agent {
         return Err(no_agent());
     }
     Ok((hosted, view))
@@ -96,7 +109,7 @@ pub async fn directory(
     org: &Id,
     team: &Id,
     name: &str,
-    by: By,
+    by: &By,
 ) -> Result<agency_proto::directory::Directory> {
     agent_of(node, org, team, name, by).await?;
     crate::directory::directory(node, org)
@@ -127,8 +140,9 @@ fn refused(error: RuntimeError) -> Error {
 
 /// Files `ask` as a request of `name` in `team`, to the team's owner or to the participant `to` names. An agent with
 /// `limits::WAITING_REQUESTS` requests that wait for an answer is refused (429) before the runtime is run.
-pub async fn ask(node: &Node, org: &Id, team: &Id, name: &str, by: By, ask: Ask) -> Result<Asked> {
+pub async fn ask(node: &Node, org: &Id, team: &Id, name: &str, by: &By, ask: Ask) -> Result<Asked> {
     let ask = ask.settled().map_err(Error::bad_request)?;
+    let read_at = node.now();
     let (hosted, view) = agent_of(node, org, team, name, by).await?;
     let waiting = view
         .requests
@@ -143,10 +157,56 @@ pub async fn ask(node: &Node, org: &Id, team: &Id, name: &str, by: By, ask: Ask)
             ),
         ));
     }
-    node.runtime()
+    let asked = node
+        .runtime()
         .ask(&hosted, name, ask)
         .await
-        .map_err(refused)
+        .map_err(refused)?;
+    if let Some(fingerprint) = by.agent_key() {
+        let open = Open {
+            view: &view,
+            read_at,
+        };
+        note_keyed_ask(node, org, team, name, fingerprint, &asked, open);
+    }
+    Ok(asked)
+}
+
+/// The view an ask was checked against, and when the node began to read it.
+struct Open<'a> {
+    view: &'a TeamView,
+    read_at: OffsetDateTime,
+}
+
+/// Notes that `asked` was filed with the key `fingerprint`, so that the view says so. The request is filed whatever
+/// happens here: a failure is logged, never answered, or the agent would file it again.
+fn note_keyed_ask(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    name: &str,
+    fingerprint: &str,
+    asked: &Asked,
+    open: Open,
+) {
+    let filed = agent_keys::Filed {
+        org,
+        team,
+        participant: name,
+        request: &asked.id,
+        fingerprint,
+        open: open.view,
+        read_at: open.read_at,
+    };
+    if let Err(error) = agent_keys::note_ask(node.store(), &filed, node.now()) {
+        node.journal().warn(
+            "agent-keys",
+            &format!(
+                "agent-asks.json: request {} of {org}/{team}, filed with an agent key, was not noted ({error})",
+                asked.id
+            ),
+        );
+    }
 }
 
 /// The target the messages to `name` name (its `talkWith`, which a runtime may make differ from its name), or `None`
@@ -160,7 +220,7 @@ fn talk_target_of(view: &TeamView, name: &str) -> Option<String> {
 }
 
 /// `name`'s own requests, with their threads, and the messages members wrote to it that reached its session.
-pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str, by: By) -> Result<AgentInbox> {
+pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str, by: &By) -> Result<AgentInbox> {
     let (_, view) = agent_of(node, org, team, name, by).await?;
     let target = talk_target_of(&view, name);
     let requests = view
@@ -211,7 +271,7 @@ pub async fn reply(
     org: &Id,
     team: &Id,
     name: &str,
-    by: By,
+    by: &By,
     reply: AgentReply,
 ) -> Result<()> {
     reply.check().map_err(Error::bad_request)?;
@@ -246,7 +306,7 @@ pub async fn close(
     org: &Id,
     team: &Id,
     name: &str,
-    by: By,
+    by: &By,
     close: AgentClose,
 ) -> Result<()> {
     close.check().map_err(Error::bad_request)?;
@@ -282,7 +342,7 @@ pub async fn talk_reply(
     org: &Id,
     team: &Id,
     name: &str,
-    by: By,
+    by: &By,
     reply: AgentTalkReply,
 ) -> Result<TalkReplied> {
     reply.check().map_err(Error::bad_request)?;

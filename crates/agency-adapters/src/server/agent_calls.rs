@@ -129,8 +129,9 @@ async fn call(
             name: &name,
             caller: caller.as_deref(),
         };
-        admit(&fed.node, &auth, &call)?;
-        run(&fed.node, &org, &team, &name, tool, &body).await
+        let grant = admit(&fed.node, &auth, &call)?;
+        let by = By::AgentKey(grant.public_key.fingerprint());
+        run(&fed.node, &org, &team, &name, &by, tool, &body).await
     };
     respond(&fed, &method, &uri, result.await)
 }
@@ -141,10 +142,10 @@ async fn run(
     org: &Id,
     team: &Id,
     name: &str,
+    by: &By,
     tool: Tool,
     body: &Bytes,
 ) -> Result<serde_json::Value, Error> {
-    let by = By::AgentKey;
     match tool {
         Tool::Ask => json(agent_tools::ask(node, org, team, name, by, body_of::<Ask>(body)?).await),
         Tool::Requests => json(agent_tools::inbox(node, org, team, name, by).await),

@@ -48,6 +48,8 @@ interface EntryBase {
   status?: number
   /** It stopped because its signature is older than the protocol allows (`expiry.ts`): it was not sent, and the node gave no reason. */
   isExpired?: true
+  /** A message the home node did not take in the hour after it was written: the tries stopped because the node did not answer, not because it refused. */
+  isUnreachable?: true
 }
 
 /** A decision: an answer to a request, a ticket's priority, or a new ticket. */
@@ -107,17 +109,24 @@ export function classify(failure: { status?: number; message: string; isNetwork?
   return { kind: 'stop', reason: failure.message, ...(status === undefined ? {} : { status }) }
 }
 
+/** How long a message is tried for: the hour after which an agent that is away lets it expire. A home node that has not taken it by then has not been reached. */
+export const MESSAGE_TRIED_FOR_MS = 60 * 60 * 1000
+
 /** The entry after a try that ended: waiting for the next, or stopped. A refusal that will not change gives `failed`: a decision is then only discarded (sent again as it is, it would be refused again), a message can still be sent again. */
 export function afterFailure(entry: OutboxEntry, failure: Failure, now: number): OutboxEntry {
   if (failure.kind === 'sign-in') return { ...entry, phase: 'sending' }
   const attempts = entry.attempts + 1
+  // A message that the home node has not taken an hour after it was written is not tried again: it says so, with its way to be sent again or discarded.
+  if (failure.kind === 'retry' && entry.kind === 'message' && now - Date.parse(entry.createdAt) >= MESSAGE_TRIED_FOR_MS) {
+    return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason, isUnreachable: true }
+  }
   if (failure.kind === 'stop') return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason, ...(failure.status === undefined ? {} : { status: failure.status }) }
   const wait = failure.retryAfterMs === undefined ? backoffMs(attempts) : Math.max(failure.retryAfterMs, backoffMs(attempts))
   return { ...withoutNext(entry), attempts, phase: 'retrying', nextAt: new Date(now + wait).toISOString(), reason: failure.reason }
 }
 
 /** The entry without what a try that ended left: its next time and the status that stopped it. */
-const withoutNext = ({ nextAt: _nextAt, status: _status, ...rest }: OutboxEntry): OutboxEntry => rest
+const withoutNext = ({ nextAt: _nextAt, status: _status, isUnreachable: _isUnreachable, ...rest }: OutboxEntry): OutboxEntry => rest
 
 /** Whether a decision (never a message, which has its own hour) is too old to be sent: the receiver would refuse it. */
 export const isExpiredDecision = (entry: OutboxEntry, nowMs: number): boolean => entry.kind !== 'message' && isPastMaxAge(entry.envelope.body.at, nowMs)
