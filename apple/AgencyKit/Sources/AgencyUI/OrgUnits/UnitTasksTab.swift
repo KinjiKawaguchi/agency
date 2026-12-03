@@ -14,13 +14,22 @@ struct UnitTasksTab: View {
     let tickets: TicketsStore
     let onSignInAgain: () -> Void
 
+    /// Whether the org's tasks were read: they scroll on their own (the board's columns do), and what stands in their place scrolls here.
+    private var isAnswered: Bool { tickets.orgs.first(where: { $0.id == org })?.answer != nil }
+
+    /// Whether the read has something to say above the tasks (`readLine`).
+    private var hasReadLine: Bool {
+        guard !tickets.needsSignIn else { return true }
+        guard let read = tickets.orgs.first(where: { $0.id == org }) else { return false }
+        return read.isStale && read.readNotice != nil
+    }
+
     var body: some View {
-        ScrollView {
-            content
-                .padding(.horizontal, Theme.gutter)
-                .padding(.vertical, Theme.spacing)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 0) {
+            if hasReadLine { readLine.padding(.horizontal, Theme.gutter).padding(.top, Theme.spacing) }
+            if isAnswered { board } else { UnitTabScroll { board } }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .polling { await tickets.refresh() }
     }
 
@@ -39,14 +48,6 @@ struct UnitTasksTab: View {
     }
 
     @ViewBuilder
-    private var content: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing) {
-            readLine
-            board
-        }
-    }
-
-    @ViewBuilder
     private var board: some View {
         if let read = tickets.orgs.first(where: { $0.id == org }) {
             switch (read.answer, read.failure) {
@@ -58,6 +59,22 @@ struct UnitTasksTab: View {
             FailedRegion(what: Ja.UnitTasks.what, why: why) { Task { await tickets.refresh() } }
         } else {
             UnitTasksSkeleton()
+        }
+    }
+}
+
+/// What the tab's content is set in when it scrolls with the page: the page's gutter at its sides and a space above and below.
+struct UnitTabScroll<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        ScrollView {
+            content
+                .padding(.horizontal, Theme.gutter)
+                .padding(.vertical, Theme.spacing)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -94,45 +111,95 @@ struct UnitTasksSkeleton: View {
 /// answer is named, never counted as having none. What is cut from the answer is worked out when the view is made, and not again for a switch or a narrowing; the parent makes the view again when its own body runs, so a new read, or anything else that runs the parent, works it out again.
 struct UnitTasksView: View {
     enum Shown { case tasks, projects }
+    /// How the tasks are drawn: by state down the page, or by state side by side.
+    enum Layout { case list, board }
 
     private let chart: OrgChartAnswer
     private let scoped: UnitTasks
     private let items: (tasks: [UnitTask], projects: [UnitProject])
     @State private var shown: Shown
     @State private var filters: TaskFilters
+    @State private var layout: Layout
+    @State private var showDone: Bool
 
     /// - Parameters:
     ///   - shown: the list the switch starts at.
     ///   - filters: the narrowings the tab starts with.
-    init(chart: OrgChartAnswer, tree: UnitTree, unit: String, answer: OrgTicketsAnswer, shown: Shown = .tasks, filters: TaskFilters = .none) {
+    ///   - layout: how the tasks are drawn when they are the ones shown.
+    ///   - showDone: whether the board has the column of the finished tasks.
+    init(
+        chart: OrgChartAnswer, tree: UnitTree, unit: String, answer: OrgTicketsAnswer, shown: Shown = .tasks, filters: TaskFilters = .none,
+        layout: Layout = .list, showDone: Bool = false
+    ) {
         self.chart = chart
         let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))
         self.scoped = scoped
         items = UnitTaskItems.items(of: scoped.teams)
         _shown = State(initialValue: shown)
         _filters = State(initialValue: filters)
+        _layout = State(initialValue: layout)
+        _showDone = State(initialValue: showDone)
     }
 
     var body: some View {
         // The team a task comes from is named only where tasks come from more than one team: in a unit of one team it would say the same on every row.
         let teamName: ((String) -> String)? = scoped.teams.count > 1 ? { label(of: $0) } : nil
-        VStack(alignment: .leading, spacing: Theme.spacing) {
-            if !scoped.unavailable.isEmpty { missing(scoped.unavailable) }
-            if !scoped.hasTeam {
-                notice(Ja.UnitTasks.NoTeam.title, Ja.UnitTasks.NoTeam.text)
-            } else if items.tasks.isEmpty && items.projects.isEmpty {
-                if scoped.unavailable.isEmpty { notice(Ja.UnitTasks.Empty.title, Ja.UnitTasks.Empty.text) }
+        if scoped.hasTeam && !(items.tasks.isEmpty && items.projects.isEmpty) {
+            let assignees = UnitTaskList.assignees(of: shown == .tasks ? items.tasks.map(\.ticket) : items.projects.map(\.epic.ticket))
+            let projectChoices = items.projects.map { ($0.key, $0.epic.ticket.title) }
+            let offered = filters.offered(assignees: assignees, projects: projectChoices.map(\.0), showsNoProject: shown == .tasks)
+            let tasks = UnitTaskList.tasks(items.tasks, matching: offered)
+            // The board has the page's height to itself, its columns scroll; a narrowing that matches nothing says so in the list's place.
+            if shown == .tasks && layout == .board && !(tasks.isEmpty && offered.isNarrowing) {
+                VStack(alignment: .leading, spacing: Theme.spacing) {
+                    controls(assignees: assignees, projects: projectChoices, offered: offered).padding(.horizontal, Theme.gutter)
+                    UnitTaskBoard(tasks: tasks, showDone: showDone, teamName: teamName)
+                }
+                .padding(.top, Theme.spacing)
+                .frame(maxHeight: .infinity, alignment: .top)
             } else {
-                switcher(tasks: UnitTaskItems.openCount(items.tasks), projects: items.projects.count)
-                let assignees = UnitTaskList.assignees(of: shown == .tasks ? items.tasks.map(\.ticket) : items.projects.map(\.epic.ticket))
-                let projectChoices = items.projects.map { ($0.key, $0.epic.ticket.title) }
-                let offered = filters.offered(assignees: assignees, projects: projectChoices.map(\.0), showsNoProject: shown == .tasks)
-                TaskFilterBar(
-                    filters: Binding(get: { offered }, set: { filters = $0 }), assignees: assignees, projects: projectChoices, showsNoProject: shown == .tasks
-                )
-                list(matching: offered, teamName: teamName)
+                UnitTabScroll {
+                    VStack(alignment: .leading, spacing: Theme.spacing) {
+                        controls(assignees: assignees, projects: projectChoices, offered: offered)
+                        list(matching: offered, teamName: teamName)
+                    }
+                }
+            }
+        } else {
+            UnitTabScroll {
+                VStack(alignment: .leading, spacing: Theme.spacing) {
+                    if !scoped.unavailable.isEmpty { missing(scoped.unavailable) }
+                    if !scoped.hasTeam {
+                        notice(Ja.UnitTasks.NoTeam.title, Ja.UnitTasks.NoTeam.text)
+                    } else if items.tasks.isEmpty && items.projects.isEmpty {
+                        if scoped.unavailable.isEmpty { notice(Ja.UnitTasks.Empty.title, Ja.UnitTasks.Empty.text) }
+                    }
+                }
             }
         }
+    }
+
+    /// What stands above the tasks: the teams that did not answer, the switch between tasks and projects, the narrowings, and for the tasks how they are laid out.
+    private func controls(assignees: [String], projects: [(String, String)], offered: TaskFilters) -> some View {
+        VStack(alignment: .leading, spacing: Theme.spacing) {
+            if !scoped.unavailable.isEmpty { missing(scoped.unavailable) }
+            switcher(tasks: UnitTaskItems.openCount(items.tasks), projects: items.projects.count)
+            TaskFilterBar(
+                filters: Binding(get: { offered }, set: { filters = $0 }), assignees: assignees, projects: projects, showsNoProject: shown == .tasks
+            )
+            if shown == .tasks { layoutBar }
+        }
+    }
+
+    /// The list by state or the board, and on the board whether the finished tasks have a column.
+    private var layoutBar: some View {
+        FlowLine(spacing: 8) {
+            Button(Ja.UnitTasks.Layout.list) { layout = .list }.buttonStyle(ChoiceStyle(isSelected: layout == .list))
+            Button(Ja.UnitTasks.Layout.board) { layout = .board }.buttonStyle(ChoiceStyle(isSelected: layout == .board))
+            if layout == .board { Toggle(Ja.UnitTasks.showDone, isOn: $showDone).font(.subheadline).fixedSize() }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Ja.UnitTasks.Layout.label)
     }
 
     private func label(of team: String) -> String { chart.units.first { $0.id == team }?.label ?? team }
