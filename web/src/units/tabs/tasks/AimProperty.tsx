@@ -28,7 +28,8 @@ interface AimPropertyProps {
 
 /**
  * What the project aims at: each KPI the team's plan names for it, with the target the team's own unit has for that KPI. The aims are in the org definition, read here;
- * the KPIs and the targets are the chart's, which the page has read. A read not answered yet is a bar, and one that failed says so with a way to read again, never "no aim".
+ * the targets are the chart's, which the page has read, and so is each KPI a target names (the others are the definition's). A read not answered yet is a bar, and
+ * one that failed says so with a way to read again, never "no aim".
  */
 export function AimProperty({ org, chart, team, epic, teamName, isTeamsPage }: AimPropertyProps) {
   const api = useApi()
@@ -62,7 +63,7 @@ export function AimProperty({ org, chart, team, epic, teamName, isTeamsPage }: A
   )
 }
 
-/** One aim: the KPI by its label, and its target or that the team's unit has none. A KPI the chart does not list is named by its id, with no target, which cannot be shown without its unit. */
+/** One aim: the KPI by its label, and its target or that the team's unit has none. A KPI neither read lists is named by its id, with no target, which cannot be shown without its unit. */
 function AimOf({ aim, noTarget }: { aim: ProjectAim; noTarget: string }) {
   if (aim.known === undefined) return <span className="ut-aim-kpi">{aim.kpi}</span>
   return (

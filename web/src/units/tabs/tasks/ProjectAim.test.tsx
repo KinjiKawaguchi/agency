@@ -46,6 +46,7 @@ const definitionOf = (aims: Aims) => ({
   org: 'acme',
   label: 'Acme',
   version: 7,
+  kpis: KPIS,
   teams: Object.entries(aims).map(([id, held]) => ({
     id,
     label: `Unit ${id}`,
@@ -165,6 +166,16 @@ describe('the aim of a project', () => {
     expect(aim.queryByText(NONE)).not.toBeInTheDocument()
     expect(aim.queryByText(/^Target /)).not.toBeInTheDocument()
     expect(aim.queryByText(/has no target/)).not.toBeInTheDocument()
+  })
+})
+
+describe('the aim of a project at a KPI no unit has a target for', () => {
+  it('names the KPI by its label and says the unit has no target, as the node draws the chart: only the KPIs a target names are on it (#1896)', async () => {
+    // docs/protocol.md, "The chart": `kpis` lists the KPIs that a target of the chart names. `signups` has no target anywhere, so the chart does not list it; the definition does.
+    const chart: OrgChart = { ...CHART, kpis: KPIS.filter((kpi) => kpi.id !== 'signups') }
+    const aim = await aimOf({ aims: { app: [{ epic: 'app#10', kpi: 'signups' }] } }, { chart })
+    expect(await aim.findByText('Sign-ups')).toBeInTheDocument()
+    expect(aim.getByText(NO_TARGET)).toBeInTheDocument()
   })
 })
 
