@@ -12,7 +12,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
-@org.junit.Ignore("Criteria committed before delivery implementation")
 class MessageDeliveryCriteriaTest {
     @Test fun `retention precedes every POST and acceptance removes only that message`() = runTest {
         val f = DeliveryFixture(StandardTestDispatcher(testScheduler))
@@ -184,7 +183,9 @@ internal class DeliveryFixture(private val dispatcher: CoroutineDispatcher) {
     var now = Instant.parse("2026-12-04T00:00:00Z").toEpochMilli()
     var current = true
     var failBefore = false
+    var refuseWrite = false
     var failAfter = false
+    var afterWrite: ((List<KeptMessage>) -> Unit)? = null
     var sent: List<String> = emptyList()
     var authority: suspend () -> Boolean = { true }
     var onSend: suspend (KeptMessage) -> MessageSendResult = { MessageSendResult.Retryable() }
@@ -192,7 +193,9 @@ internal class DeliveryFixture(private val dispatcher: CoroutineDispatcher) {
         override fun read(scope: agency.android.app.enrollment.KeyScope) = files.read(scope)
         override fun write(previous: MessageSnapshot, entries: List<KeptMessage>): MessageSnapshot? {
             if (failBefore) throw MessageStoreUnavailable()
+            if (refuseWrite) return null
             val result = files.write(previous, entries)
+            afterWrite?.invoke(entries)
             if (failAfter) throw MessageStoreUnavailable()
             return result
         }

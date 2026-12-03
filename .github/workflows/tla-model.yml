@@ -14,6 +14,7 @@ on:
       - 'spec/android-drafts/**'
       - 'spec/android-signing/**'
       - 'spec/android-message-store/**'
+      - 'spec/android-message-delivery/**'
       - 'android/app/src/main/kotlin/agency/android/app/signing/**'
       - 'android/app/src/main/kotlin/agency/android/app/talk/signing/**'
       - 'android/app/src/main/kotlin/agency/android/app/talk/drafts/**'
@@ -55,3 +56,5 @@ jobs:
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-signing --module MessageSigning
       - name: Check Android signed-message retention and its deliberate breaks
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-message-store --module MessageRetention
+      - name: Check Android message delivery and deliberate breaks
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-message-delivery --module Delivery

@@ -1,0 +1,66 @@
+[
+  {
+    "break": "send without retention",
+    "invariant": "SafeStart",
+    "edits": [
+      [
+        "phase' = \"queued\" /\\ durable' = TRUE",
+        "phase' = \"queued\" /\\ durable' = FALSE"
+      ],
+      [
+        "/\\ durable /\\ current /\\ authorized",
+        "/\\ current /\\ authorized"
+      ]
+    ]
+  },
+  {
+    "break": "send after session close",
+    "invariant": "SafeStart",
+    "edits": [
+      [
+        "/\\ durable /\\ current /\\ authorized",
+        "/\\ durable /\\ authorized"
+      ]
+    ]
+  },
+  {
+    "break": "send without authority",
+    "invariant": "SafeStart",
+    "edits": [
+      [
+        "/\\ durable /\\ current /\\ authorized",
+        "/\\ durable /\\ current"
+      ]
+    ]
+  },
+  {
+    "break": "auto retry old signature",
+    "invariant": "AutomaticWithinHour",
+    "edits": [
+      [
+        "ELSE phase = \"queued\" /\\ due /\\ ~old",
+        "ELSE phase = \"queued\" /\\ due"
+      ]
+    ]
+  },
+  {
+    "break": "complete closed session",
+    "invariant": "NoLateCompletion",
+    "edits": [
+      [
+        "/\\ busy /\\ current",
+        "/\\ busy"
+      ]
+    ]
+  },
+  {
+    "break": "discard during send",
+    "invariant": "DiscardStaysGone",
+    "edits": [
+      [
+        "/\\ ~busy /\\ current /\\ durable",
+        "/\\ current /\\ durable"
+      ]
+    ]
+  }
+]
