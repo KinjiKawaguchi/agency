@@ -6,12 +6,14 @@ on:
   push:
     branches: [main]
     paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/src/i18n/en/*.ts", "web/src/i18n/ja/*.ts", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml", ".github/actions/**"]
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-prototype-${{ github.ref }}
+  group: desktop-prototype-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
