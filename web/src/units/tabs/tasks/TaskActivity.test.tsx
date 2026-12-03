@@ -8,7 +8,9 @@ import { readTickets } from '../../../api/ticketsAnswers'
 import { createTestNode } from '../../../test/testDevice'
 import { TabProviders } from './TabProviders'
 import { TasksView } from './TasksView'
-import { useTeamEvents } from './useTaskEvents'
+import { ApiError } from '../../../api/errors'
+import { complete, loading, unreadable } from '../../../reading/reading'
+import { isNotReported, useTeamEvents } from './useTaskEvents'
 
 // Criteria for #1733, for the activity of a task: what a task's detail says of what happened to it must come from a read that is whole (a `Reading`, src/reading).
 // "Nothing has happened" is true only of an answer the node gave whole, and what is cut, failed or not yet answered says so. The tests marked `it.skip` are unmet today
@@ -118,6 +120,27 @@ describe('what a task’s detail says of what happened to it', () => {
     const activity = within(await screen.findByRole('region', { name: 'Activity' }))
     expect(await activity.findAllByRole('listitem')).toHaveLength(2)
     expect(activity.getByText(CUT)).toBeInTheDocument()
+  })
+})
+
+describe('which failed read says that the team does not report activity', () => {
+  const notFound = { why: 'No such route.', cause: new ApiError('No such route.', 404) }
+  const unavailable = { why: 'Unavailable.', cause: new ApiError('Unavailable.', 503) }
+
+  it('is a read that failed with a 404, among others too', () => {
+    expect(isNotReported(unreadable([notFound]))).toBe(true)
+    expect(isNotReported(unreadable([unavailable, notFound]))).toBe(true)
+  })
+
+  it('is not a read that failed in any other way, or whose cause is not the node’s answer', () => {
+    expect(isNotReported(unreadable([unavailable]))).toBe(false)
+    expect(isNotReported(unreadable([{ why: 'Failed to fetch', cause: new TypeError('Failed to fetch') }]))).toBe(false)
+    expect(isNotReported(unreadable([{ why: 'Not found.' }]))).toBe(false)
+  })
+
+  it('is not a read that is loading or whole', () => {
+    expect(isNotReported(loading())).toBe(false)
+    expect(isNotReported(complete([]))).toBe(false)
   })
 })
 
