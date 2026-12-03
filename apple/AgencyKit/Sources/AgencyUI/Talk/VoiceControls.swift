@@ -5,23 +5,25 @@ import SwiftUI
 import AppKit
 #endif
 
-/// The voice button of the composer, the language of the voice, and what it says while it listens, when it cannot, or when it needs the owner's word. It
-/// writes into the field and nothing else: there is no send here, and what is heard is shown apart from the draft until it is written into it.
+/// The mic of the composer's row: an icon that starts listening and, while it listens, stops it (and says so in the danger colour and in its word).
+struct VoiceMicButton: View {
+    let voice: VoiceInputStore
+
+    var body: some View {
+        IconButton(name: .mic, word: voice.isListening ? Ja.Talk.Voice.stop : Ja.Talk.Voice.start) { Task { await voice.press() } }
+            .foregroundStyle(voice.isListening ? Theme.danger : Color.accentColor)
+    }
+}
+
+/// The language of the voice, and what it says while it listens, when it cannot, or when it needs the owner's word. The voice writes into the field and nothing
+/// else: there is no send here, and what is heard is shown apart from the draft until it is written into it.
 struct VoiceControls: View {
     @Bindable var voice: VoiceInputStore
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Button { Task { await voice.press() } } label: {
-                    Label(voice.isListening ? Ja.Talk.Voice.stop : Ja.Talk.Voice.start, systemImage: voice.isListening ? "stop.circle.fill" : "mic")
-                }
-                .buttonStyle(.bordered)
-                .tint(voice.isListening ? Theme.danger : .accentColor)
-                languagePicker
-            }
-            .font(.subheadline)
+            languagePicker.font(.subheadline)
             status
         }
         // Another app, the background, the window closing or leaving the page: it stops and lets the audio go.

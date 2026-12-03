@@ -1,5 +1,5 @@
 #if canImport(SwiftUI) && os(macOS)
-import AgencyModel
+@testable import AgencyModel
 import SwiftUI
 import Testing
 @testable import AgencyUI
@@ -39,11 +39,15 @@ struct InboxFlatSnapshotTests {
     @Test("a banner over the screens is told by its fill and a border, with no shadow around it")
     func bannerHasNoShadow() {
         for scheme in Self.schemes {
-            let banner = Text("A banner").padding(Theme.spacing).frame(maxWidth: .infinity).background(.background, in: RoundedRectangle(cornerRadius: Theme.corner))
-                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline))
-            let pixels = Pixels(Snapshot.capture("inbox-banner", banner, scheme: scheme))
-            #expect(pixels.isDrawn(16.0, 30), "a border at its edge (\(scheme))")
-            #expect(pixels.isBackground(14, 30) && pixels.isBackground(200, 16 + 50), "and nothing outside it (\(scheme))")
+            let banner = NewsBannerStack(banners: [NewsBanner(kind: .request, text: "A banner", count: 1, destination: .devices)], onOpen: { _ in }, onClose: {})
+            let result = Snapshot.capture("inbox-banner", banner, scheme: scheme)
+            let pixels = Pixels(result)
+            // The stack is inset by the gutter, so its box begins 16 + 16 in from the left and 16 down.
+            let (left, midway) = (CGFloat(32), result.size.height / 2)
+            #expect(pixels.isDrawn(left, midway), "a border at its edge (\(scheme))")
+            #expect(pixels.isBackground(left - 3, midway) && pixels.isBackground(200, result.size.height - 14), "and nothing outside it, no shadow (\(scheme))")
+            #expect(pixels.isBackground(left + 0.5, 16.5), "its corners are the panel's 20 points, so the very corner is rounded off (\(scheme))")
+            #expect(pixels.isBackground(left + 2, 16 + 2), "and 2 points in is still outside the curve (\(scheme))")
         }
     }
 }

@@ -158,7 +158,7 @@ struct TeamBox: View {
         }
         .card()
         .overlay(alignment: .leading) {
-            if node.signals?.mine ?? 0 > 0 { Rectangle().fill(Color.accentColor).frame(width: 4).clipShape(RoundedRectangle(cornerRadius: 2)).padding(.vertical, 1) }
+            if node.signals?.mine ?? 0 > 0 { Rectangle().fill(Color.accentColor).frame(width: 4).clipShape(RoundedRectangle(cornerRadius: Theme.barCorner)).padding(.vertical, 1) }
         }
         return Tappable(action: onOpen) { content }
     }
