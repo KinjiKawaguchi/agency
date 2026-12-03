@@ -106,37 +106,4 @@ pub fn warnings(body: &OrgDefinition, label: &str) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_value_is_quoted_with_the_quote_and_the_backslash_escaped() {
-        assert_eq!(quoted("plain"), "\"plain\"");
-        assert_eq!(quoted("a\"b"), "\"a\\\"b\"");
-        assert_eq!(quoted("a\\b"), "\"a\\\\b\"");
-        assert_eq!(quoted(""), "\"\"");
-    }
-
-    #[test]
-    fn letters_that_look_alike_read_the_same_and_case_and_spaces_do_not_matter() {
-        assert_eq!(skeleton("Аlice  Smith"), skeleton("alice smith"));
-        assert_eq!(skeleton("ＡＢＣ"), "abc");
-        // Upper-case lookalikes: a Greek Eta and Nu, a Cyrillic Ve, En, Te and Ka, each for its Latin capital.
-        assert_eq!(skeleton("Ηelen"), skeleton("Helen"));
-        assert_eq!(skeleton("Νina"), skeleton("Nina"));
-        assert_eq!(skeleton("ВНТК"), skeleton("BHTK"));
-        assert_ne!(skeleton("alice"), skeleton("alise"));
-    }
-
-    #[test]
-    fn a_word_that_mixes_a_latin_letter_with_a_lookalike_is_found_and_a_plain_or_wholly_other_one_is_not(
-    ) {
-        assert!(mixes_scripts("Plаnner"));
-        assert!(!mixes_scripts("Planner"));
-        assert!(
-            !mixes_scripts("Привет"),
-            "a whole word of one script is its own"
-        );
-        assert!(!mixes_scripts("プランナー"));
-    }
-}
+mod tests;
