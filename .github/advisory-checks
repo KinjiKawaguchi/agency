@@ -1,0 +1,13 @@
+# The checks that do not stop a merge by themselves: one name per line, `#` starts a comment, blank lines are ignored.
+#
+# The merge daemon reads this file from main, never from a pull request's own head, so a pull request cannot make its own red
+# check advisory. A name covers the check of that name, the legs of its matrix ("mutation-rust" covers "mutation-rust (0/4)") and the
+# jobs of a workflow it calls ("pr-changes" covers "pr-changes / report"); "e2e / nodes" is that one job and not "e2e / browser".
+# A file that cannot be read stops the merge, it never makes every check or none advisory. The checks the ruleset requires are
+# never read from here. scripts/test/test_advisory_checks.py checks that every name below is a job of a workflow.
+e2e / nodes
+workflow-lint
+pr-changes
+proto-kani
+mutation-rust
+mutation-web
