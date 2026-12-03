@@ -1,10 +1,10 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import type { ConversationAnswer, ShownItem } from '../api/conversationAnswers'
 import { useI18n } from '../i18n'
 import type { Messages } from '../i18n/en'
 import { Face } from '../people/Face'
 import { printable } from '../shared/printable'
-import type { KeptMessage } from '../outbox/entry'
+import { MESSAGE_ANCHOR, type KeptMessage } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { writeAgain } from './writeAgain'
 import './talk.css'
@@ -89,8 +89,13 @@ export function KeptEntry({ entry }: { entry: KeptMessage }) {
   const { t } = useI18n()
   const outbox = useOutbox()
   const isStopped = entry.phase === 'failed'
+  const row = useRef<HTMLLIElement>(null)
+  // The tray's row for a message that did not go opens its conversation at it.
+  useEffect(() => {
+    if (window.location.hash === `#${MESSAGE_ANCHOR}${entry.id}`) row.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [entry.id])
   return (
-    <li className={`talk-item is-mine is-kept is-${entry.phase}`}>
+    <li ref={row} id={`${MESSAGE_ANCHOR}${entry.id}`} className={`talk-item is-mine is-kept is-${entry.phase}`}>
       <Face label={t.talk.youWrote} kind="human" size="sm" />
       <div className="talk-body">
         <Head who={t.talk.youWrote} at={entry.createdAt} />
