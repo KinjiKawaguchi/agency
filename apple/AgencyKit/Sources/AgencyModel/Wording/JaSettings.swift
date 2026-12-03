@@ -10,6 +10,7 @@ extension Ja {
         public static let connections = "つながり"
         public static let notifications = "通知"
         public static let display = "表示"
+        public static let input = "入力"
 
         // The rows
         public static func title(of row: SettingsRow) -> String {
@@ -19,6 +20,7 @@ extension Ja {
             case .node: "ホームノード"
             case .speed: "ノードの応答速度"
             case .notice: "通知とウィジェット"
+            case .voice: "声で入力"
             }
         }
 
@@ -30,6 +32,7 @@ extension Ja {
             case .node: "あなた専用の窓口です。チームとのやりとりは、すべてここを通ります。"
             case .speed: "ノードが測った速さと、この画面が測った速さです。"
             case .notice: "あなたを待っているリクエストを、知らせる方法です。"
+            case .voice: "話した言葉を、入力欄に文字で書き込みます。送るまで、何も送られません。"
             }
         }
 
@@ -39,6 +42,7 @@ extension Ja {
         public static let unreadable = "読み込めません"
         public static let on = "オン"
         public static let off = "オフ"
+        public static let unavailable = "使えません"
 
         // The confirmation's screen
         public static let confirmSwitch = "決める前に、確認の画面を出す"

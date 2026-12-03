@@ -77,8 +77,8 @@ struct ConversationHost: View {
         // Voice writes the conversation's draft and nothing else: it is given the way to write it, and to ask whether it may listen, and no more.
         let voice = kit.voice.map { kit in
             VoiceInputStore(
-                input: kit.input, preferences: kit.preferences, canListen: { [weak conversation] in conversation?.isSigning == false },
-                write: { [weak conversation] words, separator in conversation?.appendDictated(words, separator: separator) }
+                input: kit.input, settings: kit.settings, canListen: { [weak conversation] in conversation?.isSigning == false },
+                write: { [weak conversation] words, separator in conversation?.appendDictated(words, separator: separator) }, openSettings: kit.openSettings
             )
         }
         conversation.willSign = { voice?.stopForSending() }

@@ -4,12 +4,12 @@ import Testing
 @testable import AgencyAPI
 @testable import AgencyModel
 
-@Suite("The settings are four headings with a row for each screen the app has")
+@Suite("The settings are headings with a row for each screen the app has")
 struct SettingsRowsTests {
     @Test("the headings and rows are in the owner's order, with only the rows this app has")
     func order() {
-        #expect(SettingsGroups.standard.map(\.heading) == ["セキュリティ", "つながり", "通知"])
-        #expect(SettingsGroups.standard.map(\.rows) == [[.devices, .confirm], [.node, .speed], [.notice]])
+        #expect(SettingsGroups.standard.map(\.heading) == ["セキュリティ", "つながり", "通知", "入力"])
+        #expect(SettingsGroups.standard.map(\.rows) == [[.devices, .confirm], [.node, .speed], [.notice], [.voice]])
         #expect(SettingsGroups.first == .devices)
     }
 
@@ -17,7 +17,7 @@ struct SettingsRowsTests {
     func complete() {
         let placed = SettingsGroups.standard.flatMap(\.rows)
         #expect(Set(placed) == Set(SettingsRow.allCases) && placed.count == SettingsRow.allCases.count)
-        #expect(SettingsRow.allCases.map(Ja.Settings.title(of:)) == ["署名に使うブラウザとアプリ", "決める前の確認", "ホームノード", "ノードの応答速度", "通知とウィジェット"])
+        #expect(SettingsRow.allCases.map(Ja.Settings.title(of:)) == ["署名に使うブラウザとアプリ", "決める前の確認", "ホームノード", "ノードの応答速度", "通知とウィジェット", "声で入力"])
     }
 
     @Test("a row says at its right end only what the app knows")
@@ -28,6 +28,14 @@ struct SettingsRowsTests {
         let unread = SettingsValues(deviceCount: nil, isConfirmationRequired: false, isNoticeOn: true, homeNodeHost: "h")
         #expect(unread.text(of: .devices) == nil, "a count that has not been read is not 0")
         #expect(unread.text(of: .confirm) == "表示しない" && unread.text(of: .notice) == "オン")
+    }
+
+    @Test("the voice row says off, on with the language it listens in, or that no language can be recognized")
+    func voiceValue() {
+        func text(_ voice: SettingsVoice) -> String? {
+            SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", voice: voice).text(of: .voice)
+        }
+        #expect(text(.off) == "オフ" && text(.on(.japanese)) == "オン · 日本語" && text(.on(.english)) == "オン · English" && text(.unavailable) == "使えません")
     }
 
     private func sampleMetrics(withoutSeries: Bool = false, from file: String = #filePath) throws -> Metrics {
@@ -55,7 +63,7 @@ struct SettingsRowsTests {
     @Test("the speed row is left out when there is no store, and for a viewer the node says is not its owner")
     @MainActor
     func speedOffered() async {
-        #expect(SettingsGroups.offering(speed: nil).flatMap(\.rows) == [.devices, .confirm, .node, .notice])
+        #expect(SettingsGroups.offering(speed: nil).flatMap(\.rows) == [.devices, .confirm, .node, .notice, .voice])
         struct Refusing: NodeSpeedSource {
             func metrics(days: Int, hourBuckets: Bool) async throws -> Metrics { throw NodeError.http(status: 403, message: nil) }
         }
@@ -64,7 +72,7 @@ struct SettingsRowsTests {
         await store.refresh()
         #expect(store.isHidden && !SettingsGroups.offering(speed: store).flatMap(\.rows).contains(.speed))
         #expect(SettingsGroups.offering(isSpeedOffered: true) == SettingsGroups.standard)
-        #expect(SettingsGroups.offering(isSpeedOffered: false).flatMap(\.rows) == [.devices, .confirm, .node, .notice])
+        #expect(SettingsGroups.offering(isSpeedOffered: false).flatMap(\.rows) == [.devices, .confirm, .node, .notice, .voice])
     }
 
     @Test("the sentence under a title is the web's")

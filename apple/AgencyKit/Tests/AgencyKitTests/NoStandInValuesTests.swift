@@ -39,6 +39,8 @@ struct NoStandInValuesTests {
             "the owner's own drafts kept on this device, not the node's",
         Use(file: "Shared/Native/InboxSeenDefaultsStorage.swift", line: "UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]"):
             "which replies the owner has seen, kept on this device, not the node's",
+        Use(file: "Shared/Native/SpeechPreferencesDefaults.swift", line: "func isOn() -> Bool { UserDefaults.standard.object(forKey: Self.onKey) as? Bool ?? true }"):
+            "whether voice input is on is the owner's own choice kept on this device, not the node's: until it is made, voice is on, as on the web",
         Use(file: "Shared/Native/TalkDraftDefaults.swift", line: "stored[key] ?? \"\""):
             "the owner's own draft of a message kept on this device, not the node's: no draft is an empty composer",
         Use(file: "Shared/Native/TalkDraftDefaults.swift", line: "private var stored: [String: String] { UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:] }"):
