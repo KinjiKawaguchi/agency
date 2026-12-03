@@ -5,6 +5,9 @@
 2. Each deliberate break of breaks.json (an edit that undoes one rule of the code) is applied to a copy of the model,
    and TLC must find a counterexample to the invariant the break names: an invariant no break can violate would be one
    that checks nothing.
+3. The two lists match: a break must name an invariant the configuration checks on the model (else taking that
+   invariant out of the configuration would leave it unchecked and every break still red), and every invariant the
+   configuration checks but `TypeOK` must have a break.
 
 The TLA+ tools are fetched once, at a pinned release, and checked against their SHA-256 before they run.
 
@@ -64,6 +67,16 @@ def summary(output: str) -> str:
     return "\n".join(line for line in output.splitlines() if any(word in line for word in wanted))
 
 
+def unmatched(invariants: list[str], breaks: list[dict]) -> list[str]:
+    """What keeps the configuration's invariants and the breaks' from being the same list, but `TypeOK`."""
+    broken = {one["invariant"] for one in breaks}
+    unchecked = [f"break '{one['break']}' names {one['invariant']}, which {MODULE}.cfg does not check"
+                 for one in breaks if one["invariant"] not in invariants]
+    unbroken = [f"{MODULE}.cfg checks {name}, which no break shows to be live"
+                for name in invariants if name != "TypeOK" and name not in broken]
+    return unchecked + unbroken
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--jar", type=pathlib.Path, default=pathlib.Path.home() / ".cache" / "tla" / "tla2tools-1.7.4.jar")
@@ -72,7 +85,8 @@ def main() -> int:
     jar = tools(args.jar)
     module = (SPEC_DIR / f"{MODULE}.tla").read_text()
     invariants = (SPEC_DIR / f"{MODULE}.cfg").read_text().split("INVARIANTS", 1)[1].split()
-    failed = []
+    breaks = json.loads((SPEC_DIR / "breaks.json").read_text())
+    failed = unmatched(invariants, breaks)
 
     print(f"== {MODULE}: every invariant ({', '.join(invariants)})", flush=True)
     output = tlc(jar, args.workers, module, config_with(invariants))
@@ -81,7 +95,7 @@ def main() -> int:
         print(output)
         failed.append("the model")
 
-    for one in json.loads((SPEC_DIR / "breaks.json").read_text()):
+    for one in breaks:
         broken = module
         for before, after in one["edits"]:
             if broken.count(before) != 1:

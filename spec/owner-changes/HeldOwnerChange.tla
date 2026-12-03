@@ -46,14 +46,14 @@
 (*                  change older than `PENDING_ROOT_DAYS`                  *)
 (*   Crash          the node stops: what is in memory is lost (the         *)
 (*                  requests, the run, the lock), the files stay           *)
-(*   peer           how many versions another node of the org took from    *)
-(*                  the root's node's outbox, in order (catch-up)          *)
 (*   listed         the handles the owner listed in some run: a ghost      *)
 (*                  variable, for the first property                       *)
 (*                                                                         *)
-(* What it leaves out: the signature bytes and the presence prompt (a      *)
-(* version is the root's or it is not), the words of the prompt, the 5     *)
-(* held changes of an account (joins and devices: they take the same       *)
+(* What it leaves out: signatures and the presence prompt (every version   *)
+(* is the root key's; what it checks is that a held change gets into one   *)
+(* only through a run the owner listed it in), the outbox and the other    *)
+(* nodes (they take versions as they are kept), the words of the prompt,   *)
+(* the 5 held changes of an account (joins and devices: they take the same *)
 (* lock and are signed by the same run), several orgs and units, time (an  *)
 (* expiry may come at any moment), and the client (only what the node      *)
 (* keeps is modelled, not what the app is answered).                       *)
@@ -74,14 +74,14 @@ None == 0
 Changes == Budgets \cup {None}
 (* `from` is the held change a version carries, or 0 for one made otherwise: the first version, a command, a request
    signed at once. *)
-Version == [budget: Changes, unit: BOOLEAN, from: Handles \cup {0}, signer: {"root", "other"}]
-First == [budget |-> None, unit |-> TRUE, from |-> 0, signer |-> "root"]
+Version == [budget: Changes, unit: BOOLEAN, from: Handles \cup {0}]
+First == [budget |-> None, unit |-> TRUE, from |-> 0]
 (* No mark: `at` 0 names no version. *)
 NoMark == [at |-> 0, doc |-> First]
 
-VARIABLES versions, held, req, run, lock, peer, listed
+VARIABLES versions, held, req, run, lock, listed
 
-vars == <<versions, held, req, run, lock, peer, listed>>
+vars == <<versions, held, req, run, lock, listed>>
 
 Last == versions[Len(versions)]
 
@@ -110,7 +110,7 @@ SignFrom(doc, hs) ==
     ELSE LET h == Head(hs)
              c == held[h].change
          IN IF Applies(c, doc)
-            THEN LET next == [budget |-> c, unit |-> doc.unit, from |-> h, signer |-> "root"]
+            THEN LET next == [budget |-> c, unit |-> doc.unit, from |-> h]
                      rest == SignFrom(next, Tail(hs))
                  IN [todo |-> <<[h |-> h, doc |-> next, step |-> "mark"]>> \o rest.todo,
                      dropped |-> rest.dropped]
@@ -126,7 +126,6 @@ Init ==
     /\ req = [r \in Requesters |-> IdleReq]
     /\ run = IdleRun
     /\ lock = "free"
-    /\ peer = 1
     /\ listed = {}
 
 ----------------------------------------------------------------------------
@@ -138,8 +137,8 @@ AtOnce(r, c) ==
     /\ req[r].pc = "idle"
     /\ lock = "free"
     /\ Applies(c, Last)
-    /\ versions' = Append(versions, [budget |-> c, unit |-> Last.unit, from |-> 0, signer |-> "root"])
-    /\ UNCHANGED <<held, req, run, lock, peer, listed>>
+    /\ versions' = Append(versions, [budget |-> c, unit |-> Last.unit, from |-> 0])
+    /\ UNCHANGED <<held, req, run, lock, listed>>
 
 (* The lock is taken, then the checks against the version now, and the read of what waits: the same change, and how
    many. *)
@@ -152,7 +151,7 @@ RequestCheck(r, c) ==
     /\ req' = [req EXCEPT ![r] = [pc |-> "checked", change |-> c,
                                   same |-> \E h \in Waiting : held[h].change = c,
                                   count |-> Cardinality(Waiting)]]
-    /\ UNCHANGED <<versions, held, run, peer, listed>>
+    /\ UNCHANGED <<versions, held, run, listed>>
 
 (* hold: the same change answers its handle; past the limit it is refused; else a new handle is kept. The lock is
    given back. *)
@@ -166,7 +165,7 @@ RequestHold(r) ==
               /\ held[h].state = "unused"
               /\ \A o \in Handles : o < h => held[o].state # "unused"
               /\ held' = [held EXCEPT ![h] = [state |-> "waiting", change |-> req[r].change, mark |-> NoMark]]
-    /\ UNCHANGED <<versions, run, peer, listed>>
+    /\ UNCHANGED <<versions, run, listed>>
 
 ----------------------------------------------------------------------------
 (* agency root-sign. *)
@@ -182,7 +181,7 @@ RunSign(S) ==
        IN run' = [pc |-> "publishing", todo |-> signed.todo, dropped |-> signed.dropped]
     /\ lock' = "run"
     /\ listed' = listed \cup S
-    /\ UNCHANGED <<versions, held, req, peer>>
+    /\ UNCHANGED <<versions, held, req>>
 
 Next1 == Head(run.todo)
 
@@ -193,7 +192,7 @@ RunMark ==
     /\ Next1.step = "mark"
     /\ held' = [held EXCEPT ![Next1.h].mark = [at |-> Len(versions) + 1, doc |-> Next1.doc]]
     /\ run' = [run EXCEPT !.todo = <<[Next1 EXCEPT !.step = "publish"]>> \o Tail(run.todo)]
-    /\ UNCHANGED <<versions, req, lock, peer, listed>>
+    /\ UNCHANGED <<versions, req, lock, listed>>
 
 (* orgs::publish of the signed version. *)
 RunPublish ==
@@ -202,7 +201,7 @@ RunPublish ==
     /\ Next1.step = "publish"
     /\ versions' = Append(versions, Next1.doc)
     /\ run' = [run EXCEPT !.todo = <<[Next1 EXCEPT !.step = "settle"]>> \o Tail(run.todo)]
-    /\ UNCHANGED <<held, req, lock, peer, listed>>
+    /\ UNCHANGED <<held, req, lock, listed>>
 
 (* settle(Some(version)): the held change is marked signed. *)
 RunSettle ==
@@ -211,7 +210,7 @@ RunSettle ==
     /\ Next1.step = "settle"
     /\ held' = [held EXCEPT ![Next1.h].state = "signed"]
     /\ run' = [run EXCEPT !.todo = Tail(run.todo)]
-    /\ UNCHANGED <<versions, req, lock, peer, listed>>
+    /\ UNCHANGED <<versions, req, lock, listed>>
 
 (* settle(None) for each dropped change, and the run ends. *)
 RunEnd ==
@@ -220,7 +219,7 @@ RunEnd ==
     /\ held' = [h \in Handles |-> IF h \in run.dropped THEN [held[h] EXCEPT !.state = "gone"] ELSE held[h]]
     /\ run' = IdleRun
     /\ lock' = "free"
-    /\ UNCHANGED <<versions, req, peer, listed>>
+    /\ UNCHANGED <<versions, req, listed>>
 
 ----------------------------------------------------------------------------
 (* What else happens on the root's node. *)
@@ -228,23 +227,23 @@ RunEnd ==
 CliBudget(c) ==
     /\ lock = "free"
     /\ Applies(c, Last)
-    /\ versions' = Append(versions, [budget |-> c, unit |-> TRUE, from |-> 0, signer |-> "root"])
-    /\ UNCHANGED <<held, req, run, lock, peer, listed>>
+    /\ versions' = Append(versions, [budget |-> c, unit |-> TRUE, from |-> 0])
+    /\ UNCHANGED <<held, req, run, lock, listed>>
 
 CliUnit ==
     /\ lock = "free"
-    /\ versions' = Append(versions, [budget |-> None, unit |-> ~Last.unit, from |-> 0, signer |-> "root"])
-    /\ UNCHANGED <<held, req, run, lock, peer, listed>>
+    /\ versions' = Append(versions, [budget |-> None, unit |-> ~Last.unit, from |-> 0])
+    /\ UNCHANGED <<held, req, run, lock, listed>>
 
 Refuse(h) ==
     /\ h \in Waiting
     /\ held' = [held EXCEPT ![h].state = "gone"]
-    /\ UNCHANGED <<versions, req, run, lock, peer, listed>>
+    /\ UNCHANGED <<versions, req, run, lock, listed>>
 
 Expire(h) ==
     /\ held[h].state \in {"waiting", "signed"}
     /\ held' = [held EXCEPT ![h].state = "gone"]
-    /\ UNCHANGED <<versions, req, run, lock, peer, listed>>
+    /\ UNCHANGED <<versions, req, run, lock, listed>>
 
 (* The node stops: the requests and the run in memory are lost, and so is the lock; the files stay. *)
 Crash ==
@@ -253,15 +252,7 @@ Crash ==
     /\ req' = [r \in Requesters |-> IdleReq]
     /\ run' = IdleRun
     /\ lock' = "free"
-    /\ UNCHANGED <<versions, held, peer, listed>>
-
-(* Another node takes the next version from the outbox; it takes a version only after the one before, and only the
-   root's. *)
-Deliver ==
-    /\ peer < Len(versions)
-    /\ versions[peer + 1].signer = "root"
-    /\ peer' = peer + 1
-    /\ UNCHANGED <<versions, held, req, run, lock, listed>>
+    /\ UNCHANGED <<versions, held, listed>>
 
 Next ==
     \/ \E r \in Requesters, c \in Changes : AtOnce(r, c) \/ RequestCheck(r, c)
@@ -272,7 +263,6 @@ Next ==
     \/ CliUnit
     \/ \E h \in Handles : Refuse(h) \/ Expire(h)
     \/ Crash
-    \/ Deliver
 
 Spec == Init /\ [][Next]_vars
 
@@ -291,13 +281,11 @@ TypeOK ==
          /\ held[h].change \in Changes
          /\ held[h].mark.at \in 0..(MaxVersions + 1)
     /\ lock \in {"free", "run"} \cup Requesters
-    /\ peer \in 1..Len(versions)
 
-(* Nothing is applied without the root's signature: every version the root's node or another node holds is the
-   root's, and a held change is in a version only after the owner listed it in a run of `agency root-sign`. *)
+(* Nothing is applied without the root's signature: a held change is in a version only after the owner listed it in
+   a run of `agency root-sign`, whose prompt names it. *)
 OnlyTheRootApplies ==
-    /\ \A i \in 1..Len(versions) : versions[i].signer = "root"
-    /\ \A i \in 1..Len(versions) : versions[i].from \in Handles => versions[i].from \in listed
+    \A i \in 1..Len(versions) : versions[i].from \in Handles => versions[i].from \in listed
 
 (* A held change is applied in one version at most: a repeat answered with its handle, a run that stopped before it
    settled, and a run of the same list again do not apply it twice. *)
