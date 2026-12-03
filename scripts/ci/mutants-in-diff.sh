@@ -64,6 +64,7 @@ diff_file="${work}/judged.diff"
 # the machine (every leg must be green) and for a reviewer. It is asked before the run, which mutates the checkout. An answer that cannot be
 # read is an error, never "none".
 unjudged=""
+test_code=""
 if [ "${shard%%/*}" = 0 ]; then
   stop_unjudged() { printf '%s\n\n%s\n' "${title}" "$1" | say; exit 1; }
   listed="${work}/mutants-listed.json"
@@ -83,15 +84,24 @@ if [ "${shard%%/*}" = 0 ]; then
     echo '{}' > "${items}"
   fi
   set +e
-  unjudged="$(python3 -I -B "${here}/mutants_unjudged.py" "${diff_file}" "${listed}" "${items}")"
+  unjudged="$(python3 -I -B "${here}/mutants_unjudged.py" "${diff_file}" "${listed}" "${items}" --test-code "${work}/test-code.txt")"
   unjudged_status=$?
   set -e
   if [ "${unjudged_status}" -gt 1 ]; then
     stop_unjudged "The list of the mutants could not be read (mutants_unjudged.py exit ${unjudged_status})."
   fi
+  test_code="$(cat "${work}/test-code.txt")" || stop_unjudged 'The lines in code compiled for tests only could not be read (mutants_unjudged.py).'
 fi
 # shellcheck disable=SC2016  # the backticks are for Markdown
-unjudged_text="$(printf '**Added lines no mutant is made of**: the run judges none of them, so it says nothing of them. They are under `mutants::skip` (or in code that carries it), outside every function, or in code compiled for tests only. A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${unjudged}" | sed 's/^/- `/; s/$/`/')")"
+unjudged_text="$(printf '**Added lines no mutant is made of**: the run judges none of them, so it says nothing of them. They are under `mutants::skip` (or in code that carries it), outside every function, or under a test attribute that is not on an item (a statement, a field). A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${unjudged}" | sed 's/^/- `/; s/$/`/')")"
+# shellcheck disable=SC2016  # the backticks are for Markdown
+test_code_text="$(printf '**Added lines in code compiled for tests only** (`#[cfg(test)]`, `#[test]`): no mutant can be made of them, so the run says nothing of them and is not red for them. A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${test_code}" | sed 's/^/- `/; s/$/`/')")"
+# What the run says beside its count: the added lines it did not judge, the lines of test code, and the files it does not reach.
+notes() {
+  [ -z "${unjudged}" ] || printf '\n%s\n' "${unjudged_text}"
+  [ -z "${test_code}" ] || printf '\n%s\n' "${test_code_text}"
+  [ -z "${outside_note}" ] || printf '\n%s\n' "${outside_note}"
+}
 blocked_by_unjudged() { [ "${MUTANTS_BLOCKING:-0}" = 1 ] && [ -n "${unjudged}" ]; }
 
 # It mutates the checkout itself, one mutant at a time (and puts the file back): a copy of the tree and its build for each of several mutants
@@ -122,7 +132,7 @@ not_judged_warning() { # <how many were left> <how many there were>, or nothing 
 outcomes="${work}/mutants.out/outcomes.json"
 if [ ! -f "${outcomes}" ]; then
   if [ "${status}" -eq 0 ]; then
-    { printf '%s\n\nNo mutant fell to this share.\n' "${title}"; [ -z "${unjudged}" ] || printf '\n%s\n' "${unjudged_text}"; [ -z "${outside_note}" ] || printf '\n%s\n' "${outside_note}"; } | say
+    { printf '%s\n\nNo mutant fell to this share.\n' "${title}"; notes; } | say
     blocked_by_unjudged && exit 1
     exit 0
   fi
@@ -137,8 +147,7 @@ if [ ! -f "${outcomes}" ]; then
       else
         printf '**Not judged in time: all the mutants of the share** (the run was stopped after %s minutes, before it judged one).\n' "${MUTANTS_MINUTES:-20}"
       fi
-      [ -z "${unjudged}" ] || printf '\n%s\n' "${unjudged_text}"
-      [ -z "${outside_note}" ] || printf '\n%s\n' "${outside_note}"
+      notes
     } | say
     blocked_by_unjudged && exit 1
     exit 0
@@ -181,12 +190,7 @@ costs="$(jq -r '
   if [ -n "${costs}" ]; then
     printf '\n**Time of each judged mutant** (its build and its tests, in seconds):\n\n| mutant | result | seconds |\n| --- | --- | --- |\n%s\n' "${costs}"
   fi
-  if [ -n "${unjudged}" ]; then
-    printf '\n%s\n' "${unjudged_text}"
-  fi
-  if [ -n "${outside_note}" ]; then
-    printf '\n%s\n' "${outside_note}"
-  fi
+  notes
 } | say
 
 # A run that broke is red even when it only reports: nobody should read an empty list as a clean one.

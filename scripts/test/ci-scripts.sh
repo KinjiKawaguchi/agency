@@ -186,6 +186,26 @@ summary_has "both, caught" "Not judged by this run"
 mutants none
 summary_has "both, no mutant for the share" "No mutant fell to this share."
 summary_has "both, no mutant for the share" "Not judged by this run"
+# Added lines in code compiled for tests only are shown and are not red: no mutant can be made of them.
+changed=(crates/agency-core/src/a.rs); base_members='"crates/agency-core"'; tree_members='"crates/agency-core"'
+mutants caught FAKE_LIST_NONE=1 FAKE_ITEMS_TESTS=1 MUTANTS_BLOCKING=1
+expect "an added line in code compiled for tests only is not red, whatever the listing says" "$status" 0
+summary_has "test code" "Added lines in code compiled for tests only"
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "test code" '- `crates/agency-core/src/a.rs:1`'
+case "$(cat "$work/summary")" in *"no mutant is made of**"*) fail "test code is named as an added line no mutant is made of: $(cat "$work/summary")" ;; esac
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "the same line outside test code is red" "$status" 1
+case "$(cat "$work/summary")" in *"compiled for tests only**"*) fail "a line outside test code is shown as test code: $(cat "$work/summary")" ;; esac
+mutants none FAKE_ITEMS_TESTS=1 MUTANTS_BLOCKING=1
+expect "a share with no mutant and only test code is not red" "$status" 0
+summary_has "no mutant, test code" "No mutant fell to this share."
+summary_has "no mutant, test code" "Added lines in code compiled for tests only"
+mutants missed FAKE_ITEMS_TESTS=1 MUTANTS_BLOCKING=1
+expect "a survivor is red beside test code" "$status" 1
+summary_has "survivor beside test code" "Added lines in code compiled for tests only"
+mutants caught FAKE_ITEMS_TESTS=1 MUTANTS_SHARD=1/2 MUTANTS_BLOCKING=1
+case "$(cat "$work/summary")" in *"compiled for tests only"*) fail "a shard other than the first says what the first one reads: $(cat "$work/summary")" ;; esac
 # The members are those of the base and of the checkout: a change that drops crates/agency-core from its own Cargo.toml still has its file judged
 # (it is still a member for the base), and one that adds a member has that member's files judged.
 changed=(crates/agency-core/src/a.rs); base_members='"crates/agency-core"'; tree_members='"crates/other"'
