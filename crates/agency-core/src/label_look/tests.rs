@@ -295,3 +295,13 @@ fn a_plain_label_that_matches_no_one_gets_no_warning() {
     assert!(warnings(&org_with_member("Alice"), "Planner").is_empty());
     assert!(warnings(&org_with_member("Alice"), "Привет").is_empty());
 }
+
+#[test]
+fn digits_and_signs_are_part_of_how_a_label_reads() {
+    assert_eq!(
+        warnings(&org_with_member("Team 1"), "Team1"),
+        [LOOKS_LIKE_MEMBER]
+    );
+    assert!(warnings(&org_with_member("Team 1"), "Team 2").is_empty());
+    assert!(warnings(&org_with_member("Team-1"), "Team_1").is_empty());
+}
